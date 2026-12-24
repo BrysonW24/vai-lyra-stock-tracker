@@ -1,0 +1,74 @@
+/**
+ * Why a pretend buy was made (paper_trade_ideas, migration 134). The reader's part is where the idea came
+ * from, their own reason, their stop and their target. The price, score and index are Lyra's part: a
+ * signed-in account has no right to write those columns, so they are written here with the server's own
+ * client, from Lyra's own reading, and never from anything the browser sent.
+ */
+import { z } from 'zod';
+import { getDashboardData } from '@/lib/data';
+import { tradingCurrency } from '@/lib/fx';
+import { markPrice } from '@/lib/mark-price';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { describeHolding } from '@/lib/world/fetch';
+import type { PaperFill } from './paper-bot';
+
+/** The same list and limits as the table's own rules. Anything else in the request is refused, not ignored. */
+export const PaperIdeaInput = z
+  .object({
+    cameFrom: z.enum(['stock_page', 'radar', 'small_caps', 'ask', 'message', 'plan', 'own_idea']),
+    reason: z.string().trim().max(300).optional(),
+    stopPrice: z.number().positive().finite().optional(),
+    targetPrice: z.number().positive().finite().optional(),
+  })
+  .strict();
+export type PaperIdea = z.infer<typeof PaperIdeaInput>;
+
+/** The idea as save_paper_fill takes it. */
+export function ideaForSave(idea: PaperIdea): Record<string, unknown> {
+  return { came_from: idea.cameFrom, reason: idea.reason || null, stop_price: idea.stopPrice ?? null, target_price: idea.targetPrice ?? null };
+}
+
+/** What a name is measured against: STW for Australian shares, and QQQ for American ones, as in Track Record. */
+export function indexFor(symbol: string): 'STW.AX' | 'QQQ' | null {
+  const currency = tradingCurrency(symbol);
+  return currency === 'AUD' ? 'STW.AX' : currency === 'USD' ? 'QQQ' : null;
+}
+
+/** The index fund's price: from the same scan as the share where Lyra scans it, else its latest daily close. */
+async function indexPrice(symbol: string): Promise<number | null> {
+  const data = await getDashboardData();
+  const scanned = markPrice(data.signals.find((signal) => signal.symbol === symbol));
+  if (scanned > 0) return scanned;
+  const move = await describeHolding(symbol, Date.now());
+  return move && move.last > 0 ? move.last : null;
+}
+
+/**
+ * Write Lyra's part beside the reader's. The trade and the idea are already kept, so a failure here never
+ * undoes them and is not told as one: the columns stay empty, which reads as "not known".
+ */
+export async function noteLyrasReading(input: { tradeId: string; userId: string; fill: PaperFill; signal: Record<string, unknown> | null | undefined }): Promise<void> {
+  try {
+    const service = createSupabaseServiceClient();
+    if (!service) return;
+    const index = indexFor(input.fill.symbol);
+    const at = index ? await indexPrice(index).catch(() => null) : null;
+    const score = input.signal?.score;
+    const status = input.signal?.status;
+    const { error } = await service
+      .from('paper_trade_ideas')
+      .update({
+        currency: tradingCurrency(input.fill.symbol),
+        entry_price: input.fill.fillPrice,
+        score_at_entry: typeof score === 'number' ? score : null,
+        status_at_entry: typeof status === 'string' ? status : null,
+        index_symbol: index,
+        index_entry_price: at,
+      })
+      .eq('paper_trade_id', input.tradeId)
+      .eq('user_id', input.userId);
+    if (error) console.warn(JSON.stringify({ event: 'lyra.paper_idea_reading_failed', code: error.code ?? 'unknown' }));
+  } catch {
+    console.warn(JSON.stringify({ event: 'lyra.paper_idea_reading_failed', code: 'threw' }));
+  }
+}

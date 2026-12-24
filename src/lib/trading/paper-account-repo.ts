@@ -17,6 +17,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { tradingCurrency } from '@/lib/fx';
+import { ideaForSave, noteLyrasReading, type PaperIdea } from './paper-idea';
 import { paperRates, ratesFrom, type PaperRates } from './paper-money';
 import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, type PaperAccountSummary } from './paper-account-store';
 import type { OrderIntent } from './types';
@@ -256,7 +257,7 @@ async function snapshotEquity(supabase: ServerClient, userId: string, account: {
  * Save a simulated fill for a signed-in reader: the trade, then the averaged position, then the order
  * line and a point on the equity curve. Answers false when there is no account to save to. Never throws.
  */
-export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent): Promise<false | SaveOutcome> {
+export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent, idea?: PaperIdea): Promise<false | SaveOutcome> {
   let started = false;
   try {
     const writer = await resolveWriter();
@@ -282,15 +283,21 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
         p_signal: intent.signalSnapshot ?? null,
         p_risk: intent.riskSnapshot ?? null,
         p_thesis: intent.aiExplanation ? { ai_explanation: intent.aiExplanation } : null,
+        ...(idea ? { p_idea: ideaForSave(idea) } : {}),
       });
       if (!error) {
-        const kept = (data as Array<{ already_saved: boolean }> | null)?.[0];
+        const kept = (data as Array<{ saved_trade_id: string; already_saved: boolean }> | null)?.[0];
         if (!kept) return 'unsure';
-        if (!kept.already_saved) await snapshotEquity(supabase, userId, account);
+        if (!kept.already_saved) {
+          await snapshotEquity(supabase, userId, account);
+          if (idea) await noteLyrasReading({ tradeId: kept.saved_trade_id, userId, fill, signal: intent.signalSnapshot });
+        }
         return 'saved';
       }
       // Until 134 is applied the function is not there, nothing was written, and the steps below save it.
       if (error.code !== 'PGRST202' && error.code !== '42883') return afterError(error);
+      // The older steps have nowhere to keep an idea. Saving the trade without it would lose the reader's reason in silence.
+      if (idea) return 'not_saved';
       started = false;
     }
 

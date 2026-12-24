@@ -9,6 +9,7 @@
  * simulation - re-validated at execution time so a condition change halts it. Paper-only is
  * structural: the risk engine refuses any non-paper mode and no broker adapter is wired.
  */
+import type { PaperIdea } from './paper-idea';
 import { tradingCurrency } from '@/lib/fx';
 import { moneyNamed, signedMoneyNamed } from '@/lib/money-named';
 import { runTradeReadiness, type AiCreds } from '@/lib/ai/run-agent';
@@ -62,7 +63,7 @@ export interface BotRun {
  * The signal as the readiness prompt and the stored intent see it. A missing score or change is
  * written as words ("no score yet", "first scan"), never a bare null a model could read as 0.
  */
-function snapshotOf(signal: SignalRow) {
+export function snapshotOf(signal: SignalRow) {
   return {
     symbol: signal.symbol,
     score: isKnown(signal.score) ? signal.score : NO_SCORE_YET,
@@ -75,7 +76,7 @@ function snapshotOf(signal: SignalRow) {
 }
 
 /** Paper-only settings. tradingMode is approval_required (the risk engine refuses anything live). */
-const PAPER_SETTINGS: TradingSettings = {
+export const PAPER_SETTINGS: TradingSettings = {
   ...DEFAULT_TRADING_SETTINGS,
   userId: 'local',
   tradingMode: 'approval_required',
@@ -86,7 +87,7 @@ const PAPER_SETTINGS: TradingSettings = {
   allowedStrategies: ['lyra_paper_bot'],
 };
 
-function buildPaperContext(settings: TradingSettings, portfolioValue: number): PreTradeContext {
+export function buildPaperContext(settings: TradingSettings, portfolioValue: number): PreTradeContext {
   return {
     settings,
     killSwitches: [],
@@ -218,7 +219,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
  * EXECUTE: re-run the risk gate at execution time (a passed proposal can be blocked if conditions
  * changed), then simulate the paper fill. Only an already-approved intent should reach here.
  */
-export async function executeBotRun(intent: OrderIntent, owner: string | null): Promise<BotRun> {
+export async function executeBotRun(intent: OrderIntent, owner: string | null, idea?: PaperIdea): Promise<BotRun> {
   const data = await getDashboardData();
   const signal = data.signals.find((s) => s.symbol === intent.symbol);
   const referencePrice = signal?.close ?? intent.notionalValue / Math.max(1, intent.quantity);
@@ -230,7 +231,7 @@ export async function executeBotRun(intent: OrderIntent, owner: string | null): 
   const fill = simulatePaperFill(intent, referencePrice);
   // Saved first: a signed-in reader is told it filled only when their account kept it. With no account
   // to save to (false) it is kept for the session, and the page says so before the tap.
-  const kept = await persistFillIfAuthed(fill, intent);
+  const kept = await persistFillIfAuthed(fill, intent, idea);
   if (kept && kept !== 'saved') return { status: 'error', error: FILL_NOT_KEPT[kept], saved: kept };
   // The session store takes a fill only when there is no account to keep it.
   if (!kept) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
