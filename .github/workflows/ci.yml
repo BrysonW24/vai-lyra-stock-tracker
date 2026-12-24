@@ -145,13 +145,17 @@ jobs:
           echo "files $(echo "$F" | wc -l), with a page $(echo "$F" | xargs grep -lE '@vitest-environment jsdom' | wc -l)"
           one() { echo "=== $1"; shift; "$@" $F 2>&1 | grep -E '^ *(Test Files|Tests|Duration)| FAIL ' || true; }
           one 'warm up' npx vitest run -c vitest.before.config.ts
+          echo '=== loading time by library, seconds, before'
+          npx vitest run -c vitest.before.config.ts --experimental.importDurations.print --experimental.importDurations.limit=100000 $F > /tmp/before.txt 2>&1 || true
+          node scripts/ci-measure.mjs /tmp/before.txt
           one 'before' npx vitest run -c vitest.before.config.ts
-          one 'icons in one file' npx vitest run
-          one 'icons, 4 workers' npx vitest run --maxWorkers=4
-          one 'icons, 4 workers, compile cache' env NODE_COMPILE_CACHE=/tmp/ncc npx vitest run --maxWorkers=4
+          one 'icons and dates in one file each' npx vitest run
+          one 'icons and dates, 4 workers' npx vitest run --maxWorkers=4
           one 'before, again' npx vitest run -c vitest.before.config.ts
-          D=$(echo "$F" | xargs grep -lE '@vitest-environment jsdom' | awk 'NR%12==0' | head -5)
-          for c in vitest.before.config.ts vitest.config.ts; do echo "=== what is loaded: $c"; npx vitest run -c $c --maxWorkers=1 --experimental.importDurations.print --experimental.importDurations.limit=12 $D 2>&1 | tail -60; done
+          one 'icons and dates, again' npx vitest run
+          echo '=== loading time by library, seconds, after'
+          npx vitest run --experimental.importDurations.print --experimental.importDurations.limit=100000 $F > /tmp/after.txt 2>&1 || true
+          node scripts/ci-measure.mjs /tmp/after.txt
 
   worker:
     runs-on: ubuntu-24.04

@@ -2,6 +2,8 @@ import path from 'path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
+const bundled = { enabled: true, include: ['lucide-react', 'date-fns'] };
+
 export default defineConfig({
   // JSX transform for component render tests (.tsx, via @testing-library/react). The node .ts tests
   // that make up the bulk of the suite are unaffected - only files containing JSX are transformed.
@@ -23,9 +25,9 @@ export default defineConfig({
     // isolation). Give headroom so import contention does not flake the suite.
     testTimeout: 20000,
     hookTimeout: 20000,
-    // lucide-react ships an ES module per icon, about 1,700 files, and every test file that reaches one icon loaded
-    // them all again: most of the suite's time went there. This bundles the library into one file, once per run.
-    // The tests still get the real icons. React stays outside the bundle (Vitest excludes it), so there is one React.
-    deps: { optimizer: { client: { enabled: true, include: ['lucide-react'] }, ssr: { enabled: true, include: ['lucide-react'] } } },
+    // lucide-react and date-fns ship a file per icon and per function, hundreds each, and every test file that
+    // reaches one icon or one date loaded them all again: a third of the suite's loading time. This bundles each into
+    // one file, once per run. The tests still get the real libraries, and React stays outside (Vitest excludes it).
+    deps: { optimizer: { client: bundled, ssr: bundled } },
   },
 });
