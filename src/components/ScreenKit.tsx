@@ -1254,8 +1254,9 @@ export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', e
       )}
       {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <LogoTile symbol={symbol} /> : null}
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
-        {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
+        {/* The number takes room from the words, so on a small phone they go onto another line and none are cut. */}
+        <span className={`${number === undefined ? 'line-clamp-2' : 'line-clamp-3'} text-body font-semibold leading-[1.3] text-ink`}>{title}</span>
+        {meta ? <span className={`block text-xs text-ink-3 ${number === undefined ? 'truncate' : 'break-words'}`}>{meta}</span> : null}
       </span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
