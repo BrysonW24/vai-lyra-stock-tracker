@@ -164,7 +164,7 @@ describe('Log a trade on a stock page', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Log a trade' });
     Object.defineProperty(within(dialog).getByLabelText(new RegExp(`^${DAY}`)), 'validity', { value: { badInput: true } });
     const form = await fillAndLog('');
-    expect(within(form).getByRole('alert').textContent).toBe('That day is not finished. Choose a day, or clear it.');
+    expect(within(form).getByRole('alert').textContent).toBe('Choose a whole day, or clear it.');
     expect(sent()).toEqual([]);
   });
 

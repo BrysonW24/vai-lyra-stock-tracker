@@ -29,7 +29,7 @@ const DAY_NOTE_ID = 'log-trade-day-note';
 const readersToday = () => localDayIso(new Date(), deviceTimezone());
 
 const NOT_YET = 'That day has not happened yet.';
-const UNFINISHED_DAY = 'That day is not finished. Choose a day, or clear it.';
+const UNFINISHED_DAY = 'Choose a whole day, or clear it.';
 /** A half-typed date reads as empty, so it would be saved as a day the reader does not know. Only the browser can say. */
 const unfinishedDay = (box: HTMLInputElement | null): boolean => !!box?.validity?.badInput;
 
