@@ -5,6 +5,7 @@ import { CommoditiesFailed, CommodityOpened, type ExposedRow } from '@/component
 import { commodityBySlug } from '@/lib/commodities';
 import { getDashboardData } from '@/lib/data';
 import { formatListingPrice, formatSignedPercent } from '@/lib/format';
+import { moveDayWords } from '@/lib/home-words';
 import { scannedCompaniesExposedTo } from '@/lib/value-chain';
 import { readCommodityPrices } from '@/lib/world/commodity-prices';
 import type { SignalRow } from '@/types/scanner';
@@ -15,13 +16,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: commodityBySlug(decodeURIComponent(slug))?.name ?? 'Commodities' };
 }
 
-/** Each scanned company on a link that uses the material, leading with its price and the day's move. */
+/** Each scanned company on a link that uses the material, leading with its price and the move, with the day the move is for. */
 function exposedRows(material: string, signals: readonly SignalRow[]): ExposedRow[] {
+  const signalOf = new Map(signals.map((signal) => [signal.symbol, signal]));
   return scannedCompaniesExposedTo(material, signals).map((company) => ({
     symbol: company.symbol,
     company: `${company.name} · ${company.link}`,
     price: formatListingPrice(company.close, company.symbol),
-    move: company.movePct === null ? undefined : formatSignedPercent(company.movePct),
+    move: company.movePct === null ? undefined : `${formatSignedPercent(company.movePct)} ${moveDayWords([signalOf.get(company.symbol)!])}`,
     tone: company.movePct === null || company.movePct === 0 ? 'flat' : company.movePct > 0 ? 'up' : 'down',
   }));
 }
@@ -44,6 +46,7 @@ export default async function CommodityPage({ params }: { params: Promise<{ slug
             commodity={commodity}
             price={read.status === 'ok' ? read.prices[commodity.name] : undefined}
             companies={exposedRows(commodity.name, data.signals)}
+            pricedBy={data.signals.some((signal) => !signal.sample) ? 'Yahoo Finance' : undefined}
             scanUnread={data.unavailable === true}
           />
         )}
