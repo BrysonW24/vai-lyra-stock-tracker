@@ -1,0 +1,8 @@
+{
+  "title": "Bringing the database back is now practised",
+  "highlights": [
+    "Whenever Lyra's database design changes, a test copies a database of made-up accounts, brings it back into an empty one and checks nothing was lost.",
+    "This tests the method only. Lyra does not keep a backup of the real database yet."
+  ],
+  "bump": "patch"
+}

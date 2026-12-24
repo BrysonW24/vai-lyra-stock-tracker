@@ -6,7 +6,7 @@
   "stats": {
     "sections": 43,
     "chains": 16,
-    "gates": 11,
+    "gates": 12,
     "layers": 5
   },
   "chains": [
@@ -977,6 +977,12 @@
       "command": "scripts/migrate-from-zero.sh",
       "enforces": "the whole schema BUILDS on an empty database - every migration in order plus the sql/ reconcile, against throwaway Postgres. Kills the fresh-clone-cannot-build class (0.36.0). First run found one fossil seed + 8 fossil indexes",
       "runsIn": "CI migrations-from-zero job"
+    },
+    {
+      "name": "Restore drill",
+      "command": "scripts/restore-drill.sh",
+      "enforces": "a copy of the database can be brought back whole. Made-up rows in every table, backed up (scripts/db-backup.sh), restored into an empty database as a role that is not a superuser (scripts/db-restore.sh), then compared: contents, constraints, policies, grants, functions, triggers. It also damages the copy eight ways and fails if the comparison misses one. A new table that no made-up row fits fails it by name. It never connects to the real database, so it does not say a backup of it exists",
+      "runsIn": "restore-drill workflow, when a migration or a backup script changes"
     },
     {
       "name": "Deploy smoke",
