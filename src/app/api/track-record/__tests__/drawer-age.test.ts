@@ -3,6 +3,8 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const rows = Array.from({ length: 20 }, (_, i) => ({
+  symbol: `N${i}`,
+  signal_status: 'strong_setup',
   return_20d: 2,
   return_5d: 1,
   signal_candle_time: `2026-07-${String(i + 1).padStart(2, '0')}T19:00:00Z`,
@@ -15,7 +17,7 @@ vi.mock('@/lib/supabase/server', () => ({
         select: () => chain,
         eq: () => chain,
         order: () => chain,
-        range: (from: number, to: number) => Promise.resolve({ data: rows.slice(from, to + 1), error: null }),
+        range: (from: number, to: number) => Promise.resolve({ data: rows.slice(from, to + 1), count: rows.length, error: null }),
         maybeSingle: () => Promise.resolve({ data: table === 'stock_tickers' ? { is_active: true } : null, error: null }),
       };
       return chain;

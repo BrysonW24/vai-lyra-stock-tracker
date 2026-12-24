@@ -277,8 +277,8 @@ describe('expectancy leaves the engine as a figure only from measured history', 
   });
 
   it('copies how past signals turned out where there is no measured expectancy', () => {
-    const text = renderTradePlanText(buildTradePlan(base), '4 of 6 past signals like this rose above costs after 20 trading days');
-    expect(text).toContain('- 4 of 6 past signals like this rose above costs after 20 trading days.');
+    const text = renderTradePlanText(buildTradePlan(base), '4 of 6 separate setups like this rose above costs after 20 trading days');
+    expect(text).toContain('- 4 of 6 separate setups like this rose above costs after 20 trading days.');
     expect(text).not.toContain('Expectancy');
   });
 
