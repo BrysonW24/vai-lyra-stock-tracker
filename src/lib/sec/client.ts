@@ -10,7 +10,8 @@ import { tickerNumbers, type ListedTicker } from './identity';
 
 const TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json';
 const DEFAULT_USER_AGENT = 'Lyra research audit (contact: research@vivacityai.com.au)';
-const ALL_TICKERS_KEY = 'sec:tickers:all:v1';
+// v2 since 24 Dec 2026: a v1 map kept the last of two companies listed for one ticker, and a kept one would go on guessing for a week.
+const ALL_TICKERS_KEY = 'sec:tickers:all:v2';
 const TICKERS_KEEP_SECONDS = 7 * 86_400;
 const REQUEST_TIMEOUT_MS = 8_000;
 

@@ -67,6 +67,20 @@ describe('which company a ticker is', () => {
   });
 });
 
+describe('a ticker map kept before this rule', () => {
+  it('is not used: a map that guessed one of the two companies does not decide any read', async () => {
+    // What the older code kept for a week: the last company listed, under the older keys.
+    store.set('sec:tickers:all:v1', { ZZ: 22, [FIRST]: 22 });
+    store.set('sec:tickers:v1', { [FIRST]: 22 });
+    const twice = { 0: { cik_str: 11, ticker: 'ZZ' }, 1: { cik_str: 22, ticker: 'ZZ' }, 2: { cik_str: 11, ticker: FIRST }, 3: { cik_str: 22, ticker: FIRST } };
+    const fetchImpl = sec(twice, (url) => (url.includes('submissions') ? index(22, ['ZZ', FIRST]) : facts(22)));
+    expect(await readForm4FromSec('ZZ', { nowMs: NOW, fetchImpl, spacingMs: 0 })).toEqual({ status: 'unclear' });
+    expect(await readSecCompany(FIRST, { nowMs: NOW, fetchImpl })).toMatchObject({ state: 'unclear' });
+    expect((await readSecFilings({ nowMs: NOW, fetchImpl, spacingMs: 0 })).unclear).toContain(FIRST);
+    expect(asked(fetchImpl)).toEqual([]);
+  });
+});
+
 describe('insider trades for a ticker SEC lists twice', () => {
   it('says so and asks SEC for neither company', async () => {
     const fetchImpl = sec({ 0: { cik_str: 11, ticker: 'ZZ' }, 1: { cik_str: 22, ticker: 'ZZ' } }, () => index(11, ['ZZ']));

@@ -19,7 +19,8 @@ const FACTS_URL = (cik: number) => `https://data.sec.gov/api/xbrl/companyfacts/C
 const DEFAULT_USER_AGENT = 'Lyra research audit (contact: research@vivacityai.com.au)';
 
 const CACHE_KEY = 'sec:fundamentals:v1';
-const TICKERS_KEY = 'sec:tickers:v1';
+// v2 since 24 Dec 2026: a v1 map kept the last of two companies listed for one ticker, and a kept one would go on guessing for a week.
+const TICKERS_KEY = 'sec:tickers:v2';
 /** A company is read again after a day; its last reading is kept a week for when SEC does not answer. */
 const FRESH_MS = 24 * 3_600_000;
 const KEEP_SECONDS = 7 * 86_400;
