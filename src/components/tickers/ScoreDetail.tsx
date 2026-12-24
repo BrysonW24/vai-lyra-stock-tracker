@@ -14,6 +14,7 @@ import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, t
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 import { figuresShown, macdWord, priceText, scoreText } from '@/lib/ticker-screen';
 import { changeText, isKnown } from '@/lib/score-words';
+import { Sentences } from '@/components/Sentences';
 
 /**
  * The score's detail, one tap down from the stock page on More about (mockups/ticker-v3.html, approved
@@ -53,7 +54,7 @@ function ExplanationList({ title, items, tone }: { title: string; items: string[
         {items.length > 0 ? items.map((item) => (
           <p className="text-sm leading-5 text-ink-title" key={item}>{item}</p>
         )) : (
-          <p className="text-sm text-ink-3">No backend entry.</p>
+          <p className="text-sm text-ink-3">Nothing listed.</p>
         )}
       </div>
     </div>
@@ -78,9 +79,17 @@ export function SetupReadPanel({ signal, solo }: { signal: SignalRow; solo: bool
   return (
     <div className="space-y-3" data-testid="more-setup-read">
       {/* The score in words, moved here from under the symbol: the render's score card shows the number and its tag. */}
-      <p className="max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
-        {isKnown(signal.score) ? `Score ${signal.score} out of 100, ${SCORE_BAND_CLAUSE[signal.status]}.` : 'No score yet.'} {signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
-      </p>
+      <div className="max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
+        <Sentences
+          plain
+          headline={isKnown(signal.score) ? `Score ${signal.score} out of 100, ${SCORE_BAND_CLAUSE[signal.status]}.` : 'No score yet.'}
+          lines={[
+            signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}.`,
+            'This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up.',
+            'It is research, not a call to buy or sell.',
+          ]}
+        />
+      </div>
       {/* The setup read and why it triggered, what is missing and the risks, moved here from the page body: the
           render (mockups/ticker.html) ends the page at the source line. */}
       <SetupScorecard signal={signal} solo={solo} />

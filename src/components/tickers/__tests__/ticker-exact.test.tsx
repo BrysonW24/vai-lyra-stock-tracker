@@ -189,8 +189,12 @@ describe('the ticker page, as its render draws it', () => {
       expect(more).toContain(`aria-label="Where ${label} comes from"`);
       expect(html).not.toContain(`aria-label="Where ${label} comes from"`);
     }
-    // The score in words, with its band and the signal state.
-    expect(more.replace(/<!-- -->/g, '')).toContain('Score 61 out of 100, in the watchlist band, the middle of the scale. Signal state: new signal.');
+    // The score in words, with its band and the signal state: read as text they follow each other, and on the
+    // screen each sentence has a line of its own (lyra-ux/PATTERNS.md).
+    expect(more.replace(/<[^>]+>/g, '')).toContain('Score 61 out of 100, in the watchlist band, the middle of the scale. Signal state: new signal. This is the oversold-recovery score');
+    for (const line of ['Score 61 out of 100, in the watchlist band, the middle of the scale.', 'Signal state: new signal.', 'It is research, not a call to buy or sell.']) {
+      expect(more).toMatch(new RegExp(`<span class="[^"]*\\bblock\\b[^"]*">${line.replace(/[.]/g, '\\.')}</span>`));
+    }
     // The link to the original quote page.
     expect(more).toContain('href="https://finance.yahoo.com/quote/NVDA"');
     // The who row is the tap that reaches More about.
