@@ -20,6 +20,9 @@ import { latestSession } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 
+/** Past this many unread names the card gives their count, not a list. */
+const MAX_NAMED = 3;
+
 /** How long a Solo price read may take before the book says what it could not read. */
 export const PRICE_WAIT_MS = 8000;
 
@@ -54,7 +57,9 @@ function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
 function beforeMove(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): (PortfolioHolding | null)[] {
   const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
   return holdings.map((holding) => {
-    const scanned = signals.get(holding.symbol)?.priceChange1d;
+    const signal = signals.get(holding.symbol);
+    // A stored signal with no day change holds a placeholder 0: that is not known, never a flat day.
+    const scanned = signal?.dayChangeUnread ? undefined : signal?.priceChange1d;
     // The scan's own change first, then this device's quote (Solo), then the change the server's quote carried.
     const move = scanned !== undefined && Number.isFinite(scanned) ? scanned : (quotes[holding.symbol]?.changePercent ?? holding.dayChangePct);
     return typeof move === 'number' && Number.isFinite(move) && move > -100
@@ -290,13 +295,17 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
             change
               ? `${sign}${formatWholeCurrency(Math.abs(change.money), book.currency)} (${sign}${Math.abs(change.pct).toFixed(2)}%) ${when}`
               : part
-                ? `${sign}${formatWholeCurrency(Math.abs(part.money), book.currency)} ${when}, from ${part.read} of ${part.of} holdings`
+                ? `${sign}${formatWholeCurrency(Math.abs(part.money), book.currency)} ${when}`
                 : undefined
           }
           tone={(!change && !part) || doubted ? 'flat' : moved > 0 ? 'up' : moved < 0 ? 'down' : 'flat'}
           // Not known is said in words. A missing move is never drawn as nothing, and never as zero.
-          sub={change ? undefined : part ? `No move read for ${part.unread.join(', ')}` : 'Latest move not known'}
-          lines={index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? 'up' : indexSide === 'down' ? 'down' : 'flat', words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []}
+          sub={change || part ? undefined : 'Latest move not known'}
+          lines={[
+            // The figure leads; then how much of the book it covers and what was not read. A long list is counted, not named.
+            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no price move for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')} ${when}` }] : []),
+            ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []),
+          ]}
           note={index ? undefined : 'S&P 500 move not known'}
         />
         {book.note && <p className="text-xs text-ink-3">{book.note}</p>}

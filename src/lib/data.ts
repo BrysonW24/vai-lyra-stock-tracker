@@ -270,6 +270,8 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       // Unmeasured stays NaN (renders '-'); a 0 here read as a flat hour that was never measured.
       priceChange1h: nullableNumberFromPayload(record.raw_payload, 'price_change_1h') ?? Number.NaN,
       priceChange1d: numberFromPayload(record.raw_payload, 'price_change_1d'),
+      // The 0 above stands in for a missing figure on other screens; the book's move must tell the two apart.
+      ...(nullableNumberFromPayload(record.raw_payload, 'price_change_1d') === null ? { dayChangeUnread: true as const } : {}),
       rsi: numberFromPayload(record.raw_payload, 'rsi_14'),
       previousRsi: numberFromPayload(record.raw_payload, 'previous_rsi_14'),
       rsiDelta: numberFromPayload(record.raw_payload, 'rsi_delta'),

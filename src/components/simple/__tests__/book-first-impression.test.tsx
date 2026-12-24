@@ -51,9 +51,8 @@ describe('Your book on Home', () => {
     await waitFor(() => expect(container.textContent).toContain('$5,800'));
     // NVDA: 1,800 now, 1,764.71 before a 2% rise.
     expect(container.textContent).toContain('+$35');
-    expect(container.textContent).toContain('from 1 of 2 holdings');
-    expect(container.textContent).toContain('No move read for MSFT');
-    expect(container.textContent).not.toContain('Latest move not known');
+    expect(container.textContent).toMatch(/1 of 2 holdings · no price move for MSFT/);
+    expect(container.textContent).not.toMatch(/Latest move not known|partial/i);
     // A part is never given as the book's percent, and the unread name is never a zero.
     expect(container.textContent).not.toMatch(/[+-]\$0\b|\(\+?0\.00%\)|\(\+\d/);
     expect(container.textContent).toContain('-0.31% S&P 500');
@@ -99,12 +98,34 @@ describe('the index figure', () => {
       expect(container.textContent).not.toContain('not known');
     });
 
+    it('counts the unread names when there are many, and never lists them all', async () => {
+      const unread = ['AAA', 'BBB', 'CCC', 'DDD'].map((symbol) => holding(symbol, 1000, null));
+      const { container } = render(<SimpleBook data={account([holding('VOO', 6000, 2), ...unread])} market={live} />);
+      await waitFor(() => expect(container.textContent).toContain('$10,000'));
+      expect(container.textContent).toMatch(/1 of 5 holdings · no price move for 4 holdings/);
+      expect(container.textContent).not.toContain('AAA');
+    });
+
+    // A stored signal with no day change holds a placeholder 0. For the book that is not known, never a flat day.
+    it('does not count a scanned holding whose signal carried no day change as a flat day', async () => {
+      const signal = (symbol: string, over: object) => ({ ...demoDashboardData.signals[0], symbol, sample: false, ...over });
+      const book = { ...account([holding('VOO', 5100), holding('IVV', 4900)]), signals: [signal('VOO', { priceChange1d: 2 }), signal('IVV', { priceChange1d: 0, dayChangeUnread: true })] } as DashboardData;
+      const { container } = render(<SimpleBook data={book} market={live} />);
+      await waitFor(() => expect(container.textContent).toContain('$10,000'));
+      expect(container.textContent).toContain('+$100');
+      expect(container.textContent).toMatch(/1 of 2 holdings · no price move for IVV/);
+      // A real flat day still counts: the whole book's move is given.
+      cleanup();
+      const flat = { ...book, signals: [signal('VOO', { priceChange1d: 2 }), signal('IVV', { priceChange1d: 0 })] } as DashboardData;
+      const second = render(<SimpleBook data={flat} market={live} />);
+      await waitFor(() => expect(second.container.textContent).toContain('+$100 (+1.01%)'));
+    });
+
     it('shows the read part as N of M when one holding carries no day change', async () => {
       const { container } = render(<SimpleBook data={account([holding('VOO', 5100, 2), holding('IVV', 4900, null)])} market={live} />);
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toContain('+$100');
-      expect(container.textContent).toContain('from 1 of 2 holdings');
-      expect(container.textContent).toContain('No move read for IVV');
+      expect(container.textContent).toMatch(/1 of 2 holdings · no price move for IVV/);
     });
   });
 });
