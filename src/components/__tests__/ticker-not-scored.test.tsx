@@ -48,15 +48,35 @@ describe('a listed name Lyra does not score', () => {
 });
 
 describe('a name Lyra does not know', () => {
-  it('takes the same score card, says why, names no price source, and offers the search and the scored names', () => {
-    const { container } = render(<TickerNotScanned symbol="ZZZZ" scannedCount={9} listedCount={62} examples={names} priceRead={{ valid: false }} />);
+  it('takes the same score card, says no listing was found, names no price source, and offers the search and the scored names', () => {
+    const { container } = render(<TickerNotScanned symbol="ZZZZ" examples={names} priceRead={{ valid: false }} />);
     expect(within(score()).getByText('-')).toBeTruthy();
-    expect(within(score()).getByRole('heading', { name: "We don't cover ZZZZ yet" })).toBeTruthy();
+    expect(within(score()).getByRole('heading', { name: 'No market listing found for ZZZZ' })).toBeTruthy();
+    expect(within(score()).getByText('Lyra found no price under this symbol.')).toBeTruthy();
+    expect(within(score()).getByText('Check the spelling, or search for the company.')).toBeTruthy();
+    // Not a real name whose price is late (Lyra-walk, 24 Dec): no "Price only" card, no "could not be read", no "yet".
+    expect(screen.queryByTestId('not-scanned-price')).toBeNull();
+    expect(container.textContent).not.toMatch(/Price only|could not be read|We don't cover|yet/);
+    expect(score().textContent).not.toMatch(/\d/);
     expect(screen.queryByTestId('ticker-price')).toBeNull();
     expect(container.querySelector('input')).toBeTruthy();
     expect(container.querySelector('a[href="/tickers/NVDA"]')).toBeTruthy();
     expect(screen.getByRole('link', { name: /See the full radar/ }).getAttribute('href')).toBe('/radar');
     expect(lastLine(container)).not.toContain('Prices:');
+  });
+
+  it('claims neither a price nor a missing listing when the server read did not come back: the browser asks', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    try {
+      const { container } = render(<TickerNotScanned symbol="ZZZZ" examples={names} priceRead={null} />);
+      expect(within(score()).queryByRole('heading')).toBeNull();
+      expect(score().textContent).toContain('Lyra has no score, RSI or chart for ZZZZ.');
+      expect(container.textContent).not.toContain('No market listing found');
+      expect(screen.getByTestId('not-scanned-price').textContent).toContain('Reading the price of ZZZZ');
+      expect(container.querySelector('input')).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows a name Lyra stopped covering with no price, no search and the reason', () => {

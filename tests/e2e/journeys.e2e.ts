@@ -155,7 +155,7 @@ test.describe('someone already set up', () => {
     await page.getByTestId('ticker-more').locator('summary').click();
     await expect(page.getByText(/current metrics/i)).toBeVisible();
     await page.goto('/tickers/ZZZZQQ');
-    await expect(page.getByRole('heading', { name: "We don't cover ZZZZQQ yet" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No market listing found for ZZZZQQ' })).toBeVisible();
     await expectNoCrash(page);
   });
 

@@ -11,7 +11,6 @@ import { formatCurrency } from '@/lib/format';
 import type { MarketQuote } from '@/lib/market/quote';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 import { NotScannedPrice, type Lookup } from '@/components/NotScannedPrice';
-import { scoredOfListed } from '@/lib/scan-coverage';
 
 /** The price card's figure when the server read one: the exchange's own quote, never a score. */
 interface KnownPrice {
@@ -27,12 +26,12 @@ interface KnownPrice {
  * scored"): who, the price when there is one, then the score card with "-" and the plain reason, the reader's
  * holding and the source line. It never shows a figure Lyra has not read. The who row opens More about, which
  * holds the ASX company basics and the names Lyra scores now (Lyra-comms ruling 9). A name with no price, which
- * may be a typing slip, also gets the search and those names here, so it is never a dead end.
+ * may be a typing slip, also gets the search and those names here, so it is never a dead end. When the server
+ * looked for its price and found none, the page says no listing was found (Lyra-walk, 24 Dec: /tickers/ZZZZ
+ * read as a real name whose price was late, under a card titled "Price only").
  */
 export function TickerNotScanned({
   symbol,
-  scannedCount,
-  listedCount,
   priceRead = null,
   examples,
   retired = false,
@@ -41,10 +40,11 @@ export function TickerNotScanned({
   coverage,
 }: {
   symbol: string;
-  scannedCount?: number | null;
-  /** How many names Lyra lists (it can price each); with it the page says scored-of-listed, not a bare count. */
-  listedCount?: number;
-  /** The server's own read of the name's price and when it was read, so a signed-out visitor sees it with no wait. */
+  /**
+   * The server's own read of the name's price and when it was read, so a signed-out visitor sees it with no wait.
+   * A read that came back with no price is how the page knows no listing was found; with no read at all the
+   * browser asks, and the page claims neither.
+   */
   priceRead?: Lookup | null;
   examples: { symbol: string; companyName: string }[];
   /** Lyra used to cover this symbol and switched it off - say that, with no name or price. */
@@ -59,7 +59,9 @@ export function TickerNotScanned({
   const priced = Boolean(asxClose) || Boolean(priceRead?.valid && typeof priceRead.price === 'number' && priceRead.price > 0);
   const known = retired ? null : knownPrice(clean, asxClose, priceRead);
   const company = retired ? null : asxClose?.name ?? (priced ? priceRead?.name : null) ?? null;
-  const heading = retired ? `Lyra no longer covers ${clean}` : priced ? null : `We don't cover ${clean} yet`;
+  // The server asked the price source and it has nothing under this symbol: not a name whose price is late.
+  const notFound = !retired && !priced && priceRead?.valid === false;
+  const heading = retired ? `Lyra no longer covers ${clean}` : notFound ? `No market listing found for ${clean}` : null;
   return (
     <div
       className="grid gap-[12px] pb-28 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-[16px] xl:pb-6"
@@ -81,7 +83,7 @@ export function TickerNotScanned({
             {known.href ? <SourceLink name={known.source} href={known.href} /> : null}
           </section>
         ) : null}
-        {!known && !retired ? <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} /> : null}
+        {!known && !retired && !notFound ? <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} /> : null}
       </div>
 
       <div className="grid min-w-0 gap-[12px]">
@@ -89,20 +91,25 @@ export function TickerNotScanned({
           <p className={kitLabelClass}>Score</p>
           <p className="mt-[2px] font-mono text-[34px] font-bold leading-none tracking-[-0.02em] text-ink">-</p>
           {heading ? <h2 className="mt-[12px] text-sub font-semibold text-ink">{heading}</h2> : null}
-          <p className={`${heading ? 'mt-1' : 'mt-[12px]'} text-sub leading-relaxed text-ink-2`}>
-            {retired ? (
-              <>
-                The company this symbol stood for is no longer tracked under it, so no price, score or
-                history is shown. A holding or watch you have under {clean} is kept.
-              </>
-            ) : priced ? (
-              <>Price only for {clean}. Lyra has no score, RSI or chart for this listing.</>
-            ) : (
-              <>
-                {scannedCount == null ? 'Coverage counts are unavailable for the last completed scan.' : listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured.
-              </>
-            )}
-          </p>
+          {notFound ? (
+            <>
+              <p className="mt-1 text-sub leading-relaxed text-ink-2">Lyra found no price under this symbol.</p>
+              <p className="text-sub leading-relaxed text-ink-2">Check the spelling, or search for the company.</p>
+            </>
+          ) : (
+            <p className={`${heading ? 'mt-1' : 'mt-[12px]'} text-sub leading-relaxed text-ink-2`}>
+              {retired ? (
+                <>
+                  The company this symbol stood for is no longer tracked under it, so no price, score or
+                  history is shown. A holding or watch you have under {clean} is kept.
+                </>
+              ) : priced ? (
+                <>Price only for {clean}. Lyra has no score, RSI or chart for this listing.</>
+              ) : (
+                <>Lyra has no score, RSI or chart for {clean}.</>
+              )}
+            </p>
+          )}
         </section>
         {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
       </div>

@@ -7,7 +7,8 @@ vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ mode: 'solo', si
 vi.mock('@/lib/intelligence-live', () => ({ getIntelligenceLive: async () => ({ feed: [], source: 'sample' }) }));
 vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => ({ events: [], source: 'sample' }) }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => null }));
-vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => null }));
+const lookup = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
+vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: lookup }));
 
 import TickerPage from '../page';
 
@@ -18,7 +19,7 @@ const notScanned = async (symbol: string) => {
   const panel = Children.toArray(page.props.children).find(
     (child) => isValidElement(child) && child.type === TickerNotScanned,
   );
-  if (!isValidElement<{ retired?: boolean; scannedCount?: number }>(panel)) throw new Error('TickerNotScanned missing');
+  if (!isValidElement<{ retired?: boolean; priceRead?: { valid: boolean } | null }>(panel)) throw new Error('TickerNotScanned missing');
   return panel.props;
 };
 
@@ -29,6 +30,12 @@ describe('Solo ticker page for a name Lyra stopped covering', () => {
 
   it('says an unknown name is only not scanned', async () => {
     expect((await notScanned('ZZZZ')).retired).toBe(false);
-    expect((await notScanned('ZZZZ')).scannedCount).toBeUndefined();
+  });
+
+  it('keeps apart a symbol the price source has nothing under and a read that did not come back', async () => {
+    lookup.mockResolvedValueOnce({ valid: false, symbol: 'ZZZZ', price: null, error: 'No dated market price found for ZZZZ.' });
+    expect((await notScanned('ZZZZ')).priceRead).toEqual({ valid: false });
+    lookup.mockRejectedValueOnce(new Error('the price source did not answer'));
+    expect((await notScanned('ZZZZ')).priceRead).toBeNull();
   });
 });
