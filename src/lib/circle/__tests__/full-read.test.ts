@@ -3,7 +3,8 @@ import { resetCacheForTests } from '@/lib/cache';
 import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supabase';
 import type { FilingRow } from '@/lib/investor-filings';
 import { marketSections, ownSections, type FullSection, type MarketInputs } from '../full-read';
-import { readMarketPart, readOwnPart } from '../full-read-data';
+import { dataCentreQuotes, readMarketPart, readOwnPart } from '../full-read-data';
+import type { MarketQuote } from '@/lib/market/quote';
 import type { LiveSources } from '../read-sources';
 import { board, eightAm, monday, quiet } from './read-fixtures';
 
@@ -110,6 +111,71 @@ describe('the reader’s part of the Full read', () => {
     const input = { ...quiet(null), world: null };
     expect(said(byId(ownSections({ ...input, asx: [quote('NXT.AX', DATE), quote('GMG.AX', DATE)] }, DATE), 'data-centres'))).toHaveLength(2);
     expect(byId(ownSections({ ...input, asx: [quote('NXT.AX', DATE), quote('GMG.AX', '2026-12-18')] }, DATE), 'data-centres')).toBeUndefined();
+  });
+
+  it('names the source each of the two closes came from', () => {
+    const quote = (symbol: string, source?: string) => ({ valid: true, symbol, name: symbol, price: 11, previousClose: 10, currency: 'AUD', exchange: 'ASX', changePercent: null, sessionDate: DATE, source });
+    const rows = said(byId(ownSections({ ...quiet(null), world: null, asx: [quote('NXT.AX', 'Yahoo Finance'), quote('GMG.AX', 'EODHD · ASX')] }, DATE), 'data-centres'));
+    expect(rows.map((row) => row.split(' · ').at(-1))).toEqual(['Yahoo Finance', 'EODHD']);
+  });
+});
+
+describe('the two ASX names: the first source before the capped feed', () => {
+  // 6:00pm Sydney on Mon 21 Dec 2026 (AEDT, UTC+11), as an absolute instant.
+  const SIX_PM = Date.parse('2026-12-21T07:00:00Z');
+  const CLOSE = '2026-12-21T05:10:30Z'; // 4:10pm Sydney that day
+  const yahoo = (more: Partial<MarketQuote> = {}) => async (symbol: string): Promise<MarketQuote> => ({ valid: true, symbol, name: symbol, price: 11, previousClose: 10, currency: 'AUD', exchange: 'ASX', changePercent: 10, asOf: CLOSE, source: 'Yahoo Finance', ...more });
+  const feedQuote = (symbol: string): MarketQuote => ({ valid: true, symbol, name: symbol, price: 12, previousClose: 10, currency: 'AUD', exchange: 'ASX', changePercent: null, sessionDate: '2026-12-21', source: 'EODHD · ASX' });
+
+  it('spends none of the feed when the first source has both closes', async () => {
+    const feed = vi.fn(async (symbol: string) => feedQuote(symbol));
+    const quotes = await dataCentreQuotes(SIX_PM, { first: yahoo(), feed });
+    expect(feed).not.toHaveBeenCalled();
+    expect(quotes.map((q) => [q.symbol, q.price, q.sessionDate, q.source])).toEqual([
+      ['NXT.AX', 11, '2026-12-21', 'Yahoo Finance'],
+      ['GMG.AX', 11, '2026-12-21', 'Yahoo Finance'],
+    ]);
+  });
+
+  it('reads a morning answer as the close of the day before', async () => {
+    const quotes = await dataCentreQuotes(eightAm('2026-12-22'), { first: yahoo(), feed: vi.fn() });
+    expect(quotes.map((q) => q.sessionDate)).toEqual(['2026-12-21', '2026-12-21']);
+  });
+
+  it.each([
+    ['a price from the middle of the session', { asOf: '2026-12-21T02:30:00Z' }],
+    ['a price stamped just before the closing auction', { asOf: '2026-12-21T05:09:59Z' }],
+    ['a price with no time', { asOf: null }],
+    ['a price stamped in the future', { asOf: '2026-12-21T09:00:00Z' }],
+    ['no close before it', { previousClose: null }],
+    ['a zero price', { price: 0 }],
+    ['another currency', { currency: 'USD' }],
+    ['no answer', { valid: false, price: null }],
+  ])('asks the feed when the first source gives %s', async (_, more) => {
+    const feed = vi.fn(async (symbol: string) => feedQuote(symbol));
+    const quotes = await dataCentreQuotes(SIX_PM, { first: yahoo(more as Partial<MarketQuote>), feed });
+    expect(feed).toHaveBeenCalledTimes(2);
+    expect(quotes.map((q) => q.source)).toEqual(['EODHD · ASX', 'EODHD · ASX']);
+  });
+
+  it('asks the feed for only the name the first source missed, and when the first source throws', async () => {
+    const feed = vi.fn(async (symbol: string) => feedQuote(symbol));
+    const first = async (symbol: string) => (symbol === 'GMG.AX' ? Promise.reject(new Error('down')) : yahoo()(symbol));
+    const quotes = await dataCentreQuotes(SIX_PM, { first, feed });
+    expect(feed.mock.calls.map((call) => call[0])).toEqual(['GMG.AX']);
+    expect(quotes.map((q) => q.source)).toEqual(['Yahoo Finance', 'EODHD · ASX']);
+  });
+
+  it('gives nothing for a name neither source has, and never a zero', async () => {
+    const quotes = await dataCentreQuotes(SIX_PM, { first: yahoo({ valid: false, price: null }), feed: async () => null });
+    expect(quotes).toEqual([]);
+  });
+
+  it('keeps an answer the price lookup already took from the feed', async () => {
+    const feed = vi.fn();
+    const quotes = await dataCentreQuotes(SIX_PM, { first: async (symbol) => feedQuote(symbol), feed });
+    expect(feed).not.toHaveBeenCalled();
+    expect(quotes).toHaveLength(2);
   });
 });
 

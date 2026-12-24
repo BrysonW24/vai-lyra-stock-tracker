@@ -189,3 +189,25 @@ export function createTableColumns(sql) {
   }
   return out;
 }
+
+/**
+ * check-data-economics: how long the database has at its present growth.
+ *
+ * Growth is what the last 7 days added, at each table's own average row size. It is before any trim
+ * frees space, so it errs toward warning early. `tables` is [{ bytes, rows, rows_7d }].
+ * Days are null when nothing was added (no growth to project) and 0 once a line is passed.
+ */
+export function databaseRunway(dbBytes, tables, failMb, limitMb) {
+  const MB = 1024 * 1024;
+  const perDayBytes = tables.reduce((sum, t) => sum + (t.rows > 0 ? (t.rows_7d / 7) * (t.bytes / t.rows) : 0), 0);
+  const daysTo = (mb) => (perDayBytes > 0 ? Math.max(0, Math.floor((mb * MB - dbBytes) / perDayBytes)) : null);
+  return { mbPerDay: perDayBytes / MB, daysToFail: daysTo(failMb), daysToLimit: daysTo(limitMb) };
+}
+
+/** One line a person can act on, sent weekly while the database is past its warning line. */
+export function runwayLine(dbMb, runway, failMb, limitMb) {
+  const size = `database ${dbMb.toFixed(0)} MB of ${limitMb} MB`;
+  if (runway.daysToFail === null) return `${size}; nothing was added in the last 7 days, so no date to give`;
+  const fail = runway.daysToFail === 0 ? `past the ${failMb} MB act-now line` : `about ${runway.daysToFail} days to the ${failMb} MB act-now line`;
+  return `${size}, growing about ${runway.mbPerDay.toFixed(1)} MB a day before trims: ${fail}, about ${runway.daysToLimit} days to the ${limitMb} MB limit`;
+}
