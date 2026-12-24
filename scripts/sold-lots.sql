@@ -1,4 +1,4 @@
--- sold-lots.sql - run by migrate-from-zero.sh after the migrations (sold_lots). As a signed-in reader: a sale
+-- sold-lots.sql - run by migrate-from-zero.sh after the migrations (128). As a signed-in reader: a sale
 -- saved twice counts once, two equal sales can both be kept, nothing saved is changed but undone_at, and one
 -- account sees nothing of another's.
 

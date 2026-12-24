@@ -1,4 +1,4 @@
--- NNN_sold_lots.sql
+-- 128_sold_lots.sql
 -- What a signed-in reader has sold: one row for each piece of a purchase a sale used. It is what lets the
 -- return on Portfolio count shares no longer held, and gives each sale its twelve-month date.
 --
