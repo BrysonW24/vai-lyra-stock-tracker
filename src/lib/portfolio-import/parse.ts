@@ -7,7 +7,8 @@
  */
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { lotSplit, lotToday, sharesEach, type SplitHistory } from '@/lib/portfolio-import/splits';
-import { normaliseSymbol } from '@/lib/symbols';
+import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
+import type { FileSale } from '@/lib/true-return/sold-lots';
 
 /** 'several' is a set of files from more than one of them. */
 export type Broker = 'commsec' | 'stake' | 'ibkr' | 'unknown' | 'several';
@@ -61,7 +62,15 @@ export interface ReadChoices {
 
 export type ParseResult =
   /** `traded` is every share in the files, held or not. `unplaced` is the shares whose exchange no file gives. */
-  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; traded: string[]; unplaced?: string[] }
+  | {
+      ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; traded: string[]; unplaced?: string[];
+      /** What was sold, with the purchases each sale used. A share sold out of has sales and no row. */
+      sales: FileSale[];
+      /** Shares the files sell more of than they show bought, so none of their sales is in `sales`. */
+      unmatchedSales: string[];
+      /** Shares whose sales cannot be told for another reason: no day, no exchange, a trade or its splits not read. */
+      unkeptSales: string[];
+    }
   /** `file` names the one file that stopped the read, when it was one file. */
   | { ok: false; error: string; file?: string; unmatched?: Unmatched };
 
@@ -661,6 +670,15 @@ export function parseBrokerFiles(files: BrokerFile[], { matches = [], market, sp
   const dated = new Map([...(traded?.ok ? byName(traded.rows) : [])].filter(([symbol, lots]) => names.has(symbol) && addsUp(lots, names.get(symbol)!, newest.held.until, splits)));
   const result = count(read.filter((table) => !table.statement || table === newest.held), several, market, splits, dated);
   if (!result.ok) return result;
+  if (traded?.ok) {
+    // The statement's sales are in its trades, not in its list. They count only where the trades come to what is held.
+    const holds = byName(traded.rows);
+    const agrees = (symbol: string) => (names.has(symbol) ? dated.has(symbol) : !holds.has(symbol));
+    const apart = traded.sales.flatMap(({ symbol }) => (agrees(symbol) ? [] : [symbol]));
+    result.sales.push(...traded.sales.filter(({ symbol }) => agrees(symbol)));
+    result.unmatchedSales = [...new Set([...result.unmatchedSales, ...traded.unmatchedSales])];
+    result.unkeptSales = [...new Set([...result.unkeptSales, ...traded.unkeptSales, ...apart])];
+  }
   const undated = [...names.keys()].filter((symbol) => !dated.has(symbol));
   if (dated.size) result.notes.push('Purchase dates and prices are from your trades, with sales taken off your oldest buys first.');
   if (undated.length) result.notes.push(`There is no purchase date for ${undated.join(', ')}, as the trades and the holding show different quantities.`);
@@ -840,11 +858,18 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
     return true;
   });
 
-  // Sales come off the oldest buys; on one day the buy is counted first.
-  once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
+  // Sales come off the oldest buys; on one day the buy is counted first. The sales of one day go smallest first, not
+  // in the order of the rows, so each uses the same purchases however a file lists them. What is left is the same.
+  const inTurn = (a: Trade, b: Trade) => (a.sell && b.sell ? a.quantity - b.quantity || a.averageBuyPrice - b.averageBuyPrice : 0);
+  once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || inTurn(a, b) || a.line - b.line);
   const lots = new Map<string, ImportRow[]>();
   const soldNames = new Set<string>();
-  for (const { sell, line, id: _id, table, ...trade } of once) {
+  const sales: FileSale[] = [];
+  const unmatchedSales = new Set<string>();
+  const unkeptSales = new Set<string>();
+  // A trade of theirs could not be read or was reversed, so which of their sales stand is not known.
+  const faulty = new Set(broken);
+  for (const { sell, line, id, table, ...trade } of once) {
     const held = lots.get(trade.symbol) ?? [];
     lots.set(trade.symbol, held);
     if (!sell) {
@@ -853,6 +878,20 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       continue;
     }
     soldNames.add(trade.symbol);
+    const pieces: FileSale['pieces'] = [];
+    if (!trade.purchaseDate || faulty.has(trade.symbol) || (placeless.has(trade.symbol) && !market)) unkeptSales.add(trade.symbol);
+    else {
+      sales.push({
+        symbol: trade.symbol,
+        currency: tradeCurrency(trade.symbol),
+        soldOn: trade.purchaseDate,
+        shares: trade.quantity,
+        price: trade.averageBuyPrice,
+        fee: trade.brokerageFee,
+        tradeNumber: id && table.broker !== 'unknown' ? `${table.broker}:${id}` : null,
+        pieces,
+      });
+    }
     let left = trade.quantity;
     while (left > TINY && held.length) {
       const oldest = held[0];
@@ -861,7 +900,9 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       if (each === null) break;
       const had = oldest.quantity * each;
       const taken = Math.min(had, left);
-      oldest.brokerageFee = round(oldest.brokerageFee * (1 - taken / had));
+      const feeLeft = round(oldest.brokerageFee * (1 - taken / had));
+      pieces.push({ shares: taken, boughtOn: oldest.purchaseDate ?? null, cost: (taken / each) * oldest.averageBuyPrice + oldest.brokerageFee - feeLeft });
+      oldest.brokerageFee = feeLeft;
       oldest.quantity -= taken / each;
       left -= taken;
       if (oldest.quantity * each <= TINY) held.shift();
@@ -877,6 +918,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
     }
     if (left > TINY && !broken.has(trade.symbol)) {
       broken.add(trade.symbol);
+      if (!unkeptSales.has(trade.symbol)) unmatchedSales.add(trade.symbol);
       issues.push({
         line,
         ...place(table),
@@ -940,7 +982,10 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   if (splitUndated.length) notes.push(`${splitUndated.join(', ')} ${splitUndated.length === 1 ? 'has' : 'have'} split in the past, so use Correct to add the date you bought, or Lyra may show no value.`);
   const unplaced = [...placeless].filter((symbol) => rows.some((row) => row.symbol === symbol));
   if (unplaced.length && !market) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
-  return { ok: true, broker, rows, issues, notes, traded: [...lots.keys()], ...(unplaced.length ? { unplaced } : {}) };
+  // For a share left out, or one whose splits could not be read, the purchases matched may not be the ones sold.
+  const sure = ({ symbol }: FileSale) => !broken.has(symbol) && splits?.[symbol] !== null;
+  for (const sale of sales) if (!sure(sale) && !unmatchedSales.has(sale.symbol)) unkeptSales.add(sale.symbol);
+  return { ok: true, broker, rows, issues, notes, traded: [...lots.keys()], sales: sales.filter(sure), unmatchedSales: [...unmatchedSales], unkeptSales: [...unkeptSales], ...(unplaced.length ? { unplaced } : {}) };
 }
 
 export type IfHeld = 'skip' | 'replace';

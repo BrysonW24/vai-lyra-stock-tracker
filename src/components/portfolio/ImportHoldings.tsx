@@ -22,6 +22,7 @@ import { lotSplit, lotToday, type SplitHistory } from '@/lib/portfolio-import/sp
 import { knownSplits } from '@/lib/holding-splits';
 import { holdingsKey, requestHoldingActions } from '@/lib/request-holding-actions';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { soldLots } from '@/lib/true-return/sold-lots';
 
 /**
  * Upload a broker file, check the rows, save. Nothing is written until Save, and only the rows Lyra
@@ -44,6 +45,7 @@ const place = ({ file, sheet, line }: ImportIssue) => {
 };
 const title = (files: string[]) => (files.length === 1 ? files[0] : `${files.length} files`);
 const unread = (file: string, why: string) => `Could not read ${file}. ${why}`;
+const sold = (count: number) => `${count} sale${count === 1 ? '' : 's'}`;
 const names = (count: number) => `${count} name${count === 1 ? '' : 's'}`;
 
 /** The split history is not waited for longer than this. */
@@ -73,6 +75,16 @@ interface Outcome {
   checkLevels: string[];
   /** Names bought on several days, on a device that keeps one record a name. */
   undated: string[];
+  /** What became of the sales in the file. Null on this device, which has no place for them. */
+  sales: (KeptSales & { unmatched: string[] }) | null;
+  /** The file has sales and this device is the book, so they were not saved. */
+  salesNeedAccount: boolean;
+}
+interface KeptSales {
+  added: number;
+  already: number;
+  /** Names whose sales were not saved. */
+  lost: string[];
 }
 
 const count = (quantity: number) => quantity.toLocaleString('en-AU', { maximumFractionDigits: 10 });
@@ -225,7 +237,13 @@ export function ImportHoldings({ held, onView, onSaving }: {
     const at = parsed.rows.findIndex((row) => row.symbol === symbol);
     const others = (rows: ImportRow[]) => rows.filter((row) => row.symbol !== symbol);
     const code = lots[0].symbol;
-    setParsed({ ...parsed, rows: mergeLots([...others(parsed.rows.slice(0, at)), ...lots, ...others(parsed.rows.slice(at))]) });
+    setParsed({
+      ...parsed,
+      rows: mergeLots([...others(parsed.rows.slice(0, at)), ...lots, ...others(parsed.rows.slice(at))]),
+      // Its sales were matched to the purchases as the file had them, under the file's code.
+      sales: parsed.sales.filter((sale) => sale.symbol !== symbol),
+      unkeptSales: parsed.sales.some((sale) => sale.symbol === symbol) ? [...new Set([...parsed.unkeptSales, symbol])] : parsed.unkeptSales,
+    });
     setCorrected((current) => [...current.filter((name) => name !== symbol && name !== code), code]);
     // What was agreed for the old code or quantity is asked again.
     setReplace((current) => current.filter((name) => name !== symbol && name !== code));
@@ -238,11 +256,18 @@ export function ImportHoldings({ held, onView, onSaving }: {
     setSaving(true);
     onSaving?.(true);
     setError(null);
+    // Only a ticked name's sales are sent. A share sold out of, or left out, has no row to tick: it is named after
+    // the save, and one the reader unticked is not.
+    const inFile = parsed?.sales ?? [];
+    const wanted = (symbol: string) => !unticked.includes(symbol);
+    const sales = soldLots(inFile.filter(({ symbol }) => chosenNames.includes(symbol)));
+    const unmatched = (parsed?.unmatchedSales ?? []).filter(wanted);
+    const unsent = [...(parsed?.unkeptSales ?? []), ...inFile.map(({ symbol }) => symbol).filter((symbol) => !chosenNames.includes(symbol))].filter(wanted);
     try {
       const response = await accountSave('/api/portfolio/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ holdings: chosen, ifHeld: 'skip', replace: replacing }),
+        body: JSON.stringify({ holdings: chosen, ifHeld: 'skip', replace: replacing, ...(sales.length ? { sales } : {}) }),
       }, 'device');
       const result = (await response.json()) as {
         ok: boolean;
@@ -250,6 +275,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
         held?: string[];
         failed?: Outcome['failed'];
         checkLevels?: string[];
+        sales?: KeptSales;
         error?: string;
       };
       let inBook = result.held ?? [];
@@ -270,8 +296,11 @@ export function ImportHoldings({ held, onView, onSaving }: {
         return;
       }
       const skipped = inBook.filter((symbol) => !replacing.includes(symbol));
+      // An answer that says nothing of the sales it was sent did not save them.
+      const got = result.sales ?? { added: 0, already: 0, lost: sales.map(({ symbol }) => symbol) };
+      const keptSales = { ...got, lost: [...new Set([...got.lost, ...unsent])], unmatched };
       const missed = new Set([...skipped, ...failed.map((f) => f.symbol)]);
-      setOutcome({ saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], undated: undated.filter((symbol) => !missed.has(symbol)) });
+      setOutcome({ saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + unmatched.length + unsent.length > 0 });
       setParsed(null);
       router.refresh();
     } catch {
@@ -322,7 +351,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
       <div className={small} data-import-note="privacy">
         <p>Your file is read on this device and is never uploaded.</p>
         <p>Its share codes are looked up for share splits, with no quantity, price or date.</p>
-        <p>Only the rows you tick are sent when you press Save in an account.</p>
+        <p>When you press Save in an account, the names you tick are sent, with their sales in this file.</p>
       </div>
       {reading && (
         <div className="flex items-center justify-between gap-2">
@@ -469,6 +498,16 @@ export function ImportHoldings({ held, onView, onSaving }: {
             {outcome.undated.length > 0 && (
               <p>{outcome.undated.join(', ')} saved with no purchase date, as this device keeps one record for each share and you bought on several days.</p>
             )}
+            {outcome.sales && outcome.sales.added > 0 && <p>Saved {sold(outcome.sales.added)} from the file.</p>}
+            {outcome.sales && outcome.sales.already > 0 && <p>{sold(outcome.sales.already)} {outcome.sales.already === 1 ? 'was already saved, so it is' : 'were already saved, so each is'} counted once.</p>}
+            {outcome.sales && outcome.sales.unmatched.length > 0 && (
+              <p>The file sells more {outcome.sales.unmatched.join(', ')} than it shows bought, so those sales were not saved.</p>
+            )}
+            {outcome.sales && outcome.sales.lost.length > 0 && (
+              <p>Your sales of {outcome.sales.lost.join(', ')} could not be saved.</p>
+            )}
+            {outcome.sales && outcome.sales.lost.length > 0 && outcome.skipped.length + outcome.failed.length === 0 && <p>Your holdings were.</p>}
+            {outcome.salesNeedAccount && <p>Sales are saved only in an account.</p>}
             {outcome.failed.map((failure, index) => (
               <p key={`${failure.symbol}-${index}`} className="text-negative-soft">
                 {failure.symbol} was not saved. {failure.reason}
