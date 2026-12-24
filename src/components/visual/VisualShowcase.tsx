@@ -9,6 +9,7 @@ import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop
 import { BrandLogo } from '@/components/BrandLogo';
 import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
@@ -153,6 +154,15 @@ export function VisualShowcase() {
           <ChartKeys label="Example dividends" keys={[{ name: 'EXA', value: '19 Feb', slot: 0 }, { name: 'EXB', value: '12 Mar', slot: 1 }, { name: 'EXC', value: '3 Apr', slot: 2 }]} />
           <p className="flex items-center gap-2 text-small text-ink-2"><CheckDots passed={5} total={6} quiet />Example: 5 of 6 checks pass</p>
           <p className="flex items-center gap-2 text-small text-ink-2"><NumberDot number={2} />Example: a numbered mark, as it leads its row</p>
+        </div>
+      ))}
+      {frame('Plan a trade: the price line and the range bar', (
+        <div className="grid gap-3">
+          <PlanLine label="Example: stop $170.00, buy $182.40, target $208.00, a loss of $124.00 at the stop and a gain of $256.00 at the target" stop={{ price: 170, text: '$170.00' }} buy={{ price: 182.4, text: '$182.40' }} target={{ price: 208, text: '$208.00' }} costs={{ price: 182.72, text: 'Costs covered: $182.72' }} loss="-$124.00" gain="+$256.00" />
+          <PlanLine label="Example: a buy at $100.00 with no stop and no target" buy={{ price: 100, text: '$100.00' }} costs={{ price: 100.4, text: 'Costs covered: $100.40' }} />
+          <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$12,400.00" gain="+$600.00" />
+          <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
+          <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
         </div>
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
