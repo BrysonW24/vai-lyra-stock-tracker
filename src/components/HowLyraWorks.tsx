@@ -269,7 +269,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>The track record shows the measured win rate, or says &quot;Not measured yet&quot;.</p>
           <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows the count and no rate.</p>
           <p>&quot;Measured since&quot; is the day of the first strong setup it counts.</p>
-          <p>Against the market counts each setup once and takes off trading costs.</p>
+          <p>Against the market counts each stock once in each four-week stretch and takes off trading costs.</p>
           <p>To pass, Strong setups must beat both the average scanned stock and the Nasdaq-100, in rising and in falling markets.</p>
           <p>Only a person changes the weights.</p>
         </Section>

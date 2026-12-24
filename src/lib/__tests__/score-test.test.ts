@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_SPELLS, ROUND_TRIP_COST_PCT, oncePerSetup, testScore, verdictWords, type ScoreTestRow } from '../score-test';
+import { MIN_SPELLS, ROUND_TRIP_COST_PCT, oncePerSetup, oncePerStretch, testScore, verdictWords, type ScoreTestRow } from '../score-test';
 
 /**
  * These keep the test of the score honest: one count per setup, the same hours for both sides, costs charged
@@ -46,7 +46,48 @@ describe('oncePerSetup', () => {
   });
 });
 
+describe('oncePerStretch', () => {
+  it('counts a stock once in each four weeks, however often it comes back', () => {
+    // Out of the band for over a week each time, so the first counting would count all five.
+    const rows = [setup('NVDA', 0, 1), setup('NVDA', 9, 2), setup('NVDA', 27, 3), setup('NVDA', 40, 4), setup('NVDA', 57, 5)];
+    expect(oncePerStretch(rows, START).map((row) => row.return_20d)).toEqual([1, 4, 5]);
+  });
+
+  it('counts again on the first day of the next stretch, and counts names and bands apart', () => {
+    const rows = [setup('NVDA', 28, 2), setup('NVDA', 27, 1), setup('AMD', 28, 3), setup('NVDA', 28, 4, 0, 0, 'watchlist_setup')];
+    expect(oncePerStretch(rows, START).map((row) => row.return_20d)).toEqual([1, 2, 3, 4]);
+  });
+});
+
 describe('testScore', () => {
+  it('judges on one count per stock per stretch, and keeps the first counting beside it', () => {
+    // One stock comes back in the same stretch with a big win: the first counting takes both, this one the first only.
+    const rows = [setup('A', 0, 1.3), setup('A', 14, 21.3), setup('B', 1, 1.3), setup('B', 30, 1.3)];
+    const test = testScore(rows);
+    expect(test.bands[0].setups).toBe(3);
+    expect(month(rows).scan).toMatchObject({ n: 3, spells: 2 });
+    expect(month(rows).scan!.differencePct).toBeCloseTo(1, 10);
+    expect(test.firstCounting).toMatchObject({ setups: 4, scan: { n: 4 }, index: { n: 4 } });
+    expect(test.firstCounting!.scan!.differencePct).toBeCloseTo(6, 10);
+  });
+
+  it('counts its stretches from the first signal in the record, though that one cannot be measured', () => {
+    const rows = [setup('A', 0, null), setup('B', 27, 2), setup('C', 28, 2)];
+    expect(month(rows).scan).toMatchObject({ n: 2, spells: 2 });
+  });
+
+  it('says which score it tests and the day it started', () => {
+    expect(testScore([setup('A', 0, 1)])).toMatchObject({ basis: 'hourly', startedOn: '2026-06-15', restartedOn: null });
+  });
+
+  it('starts again when the score changed: setups before that day are spent', () => {
+    const rows = [...spells([3, 2, 4, 3, 2, 3]), setup('NEW', 200, 1.3)];
+    const day = new Date(START + 200 * DAY).toISOString().slice(0, 10);
+    const test = testScore(rows, day);
+    expect(test).toMatchObject({ startedOn: day, restartedOn: day, passMark: 'too_early', firstCounting: { setups: 1 } });
+    expect(test.bands[0].setups).toBe(1);
+  });
+
   it('compares averages over the same setups, and takes the cost of trading off the setup', () => {
     const rows = [setup('A', 0, 4, 1, 2), setup('B', 1, 2, 1, 2), setup('C', 2, 50, null, null), setup('D', 3, null, 9, 9)];
     const { scan, index } = month(rows);
