@@ -9,9 +9,11 @@ import { formatWholeCurrency } from '@/lib/format';
  * to end without sharing a month, is given out.
  */
 
-/** The shortest and longest plan this answers for, in months. */
-export const SHORTEST_RANGE_MONTHS = 12;
-export const LONGEST_RANGE_MONTHS = 360;
+/** The shortest and longest plan this answers for. */
+export const SHORTEST_RANGE_YEARS = 1;
+export const LONGEST_RANGE_YEARS = 30;
+/** From here on, rising prices change what the money buys enough to say so beside the range. */
+export const INFLATION_BESIDE_YEARS = 10;
 /** One try is not a range. */
 export const LEAST_SEPARATE = 2;
 
@@ -32,23 +34,16 @@ export interface MarketHistory {
 export interface RangePlan {
   startAmount: number;
   /** Added at the end of each month, after that month's move. */
-  monthlyAddition: number;
-  /** Whole months, from SHORTEST_RANGE_MONTHS to LONGEST_RANGE_MONTHS. */
-  months: number;
-  /** The amount to reach, or null when the plan has none. */
-  target: number | null;
+  monthlyAmount: number;
+  /** From SHORTEST_RANGE_YEARS to LONGEST_RANGE_YEARS. Part years are taken to the nearest month. */
+  years: number;
 }
 
-/**
- * Where the stretches stood after this many months. `worst` and `best` are the lowest and highest any stood
- * at, 1 in 10 stood below `low`, half below `middle`, and 1 in 10 above `high`.
- */
+/** The lowest and highest any stretch stood at after this many months, and the level half stood below. */
 export interface RangePoint {
   month: number;
   worst: number;
-  low: number;
   middle: number;
-  high: number;
   best: number;
 }
 
@@ -67,8 +62,6 @@ export type GoalRange =
       /** The months the stretches that ended lowest and highest began. */
       worstBegan: string;
       bestBegan: string;
-      /** How many in 10 stretches ended at the target or more, rounded. Null when there is no target. */
-      reachedInTen: number | null;
     } & Drawn)
   | ({ status: 'only_one' } & Drawn)
   | ({ status: 'too_short' } & Drawn)
@@ -82,24 +75,19 @@ function monthAfter(month: string, later: number): string {
   return `${String(Math.floor(number / 12)).padStart(4, '0')}-${String((number % 12) + 1).padStart(2, '0')}`;
 }
 
-/** The value `share` of the way through a sorted list, between the two nearest when it falls between them. */
-function at(sorted: number[], share: number): number {
-  const place = (sorted.length - 1) * share;
-  const below = Math.floor(place);
-  const above = Math.min(below + 1, sorted.length - 1);
-  return sorted[below]! + (sorted[above]! - sorted[below]!) * (place - below);
-}
-
+/** The middle of a sorted list: halfway between the two middle ones when there is an even number. */
+const middleOf = (sorted: number[]) => (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.ceil((sorted.length - 1) / 2)]!) / 2;
+const monthsIn = (years: number) => Math.round(years * 12);
 const cents = (value: number) => Math.round(value * 100) / 100;
 const isMoney = (value: number) => Number.isFinite(value) && value >= 0;
 
 /** Replays every past stretch of the plan's length over the plan, each month in the order it happened. */
 export function replayPlan(history: MarketHistory, plan: RangePlan): GoalRange {
-  const { startAmount, monthlyAddition, months, target } = plan;
+  const { startAmount, monthlyAmount, years } = plan;
+  const months = monthsIn(years);
   const { firstMonth, moves } = history;
-  if (!isMoney(startAmount) || !isMoney(monthlyAddition) || startAmount + monthlyAddition === 0) return { status: 'unreadable' };
-  if (!Number.isInteger(months) || months < SHORTEST_RANGE_MONTHS || months > LONGEST_RANGE_MONTHS) return { status: 'unreadable' };
-  if (target !== null && !(Number.isFinite(target) && target > 0)) return { status: 'unreadable' };
+  if (!isMoney(startAmount) || !isMoney(monthlyAmount) || startAmount + monthlyAmount === 0) return { status: 'unreadable' };
+  if (!(years >= SHORTEST_RANGE_YEARS && years <= LONGEST_RANGE_YEARS)) return { status: 'unreadable' };
   if (!MONTH.test(firstMonth) || moves.length === 0 || !moves.every((move) => Number.isFinite(move) && move > 0)) return { status: 'unreadable' };
 
   const separate = Math.floor(moves.length / months);
@@ -108,27 +96,18 @@ export function replayPlan(history: MarketHistory, plan: RangePlan): GoalRange {
   if (separate < LEAST_SEPARATE) return { status: 'only_one', ...drawn };
 
   const standing = new Array<number>(moves.length - months + 1).fill(startAmount);
-  const points: RangePoint[] = [{ month: 0, worst: startAmount, low: startAmount, middle: startAmount, high: startAmount, best: startAmount }];
+  const points: RangePoint[] = [{ month: 0, worst: startAmount, middle: startAmount, best: startAmount }];
   for (let month = 1; month <= months; month += 1) {
-    for (let s = 0; s < standing.length; s += 1) standing[s] = standing[s]! * moves[s + month - 1]! + monthlyAddition;
+    for (let s = 0; s < standing.length; s += 1) standing[s] = standing[s]! * moves[s + month - 1]! + monthlyAmount;
     const sorted = [...standing].sort((a, b) => a - b);
-    points.push({
-      month,
-      worst: cents(sorted[0]!),
-      low: cents(at(sorted, 0.1)),
-      middle: cents(at(sorted, 0.5)),
-      high: cents(at(sorted, 0.9)),
-      best: cents(sorted[sorted.length - 1]!),
-    });
+    points.push({ month, worst: cents(sorted[0]!), middle: cents(middleOf(sorted)), best: cents(sorted[sorted.length - 1]!) });
   }
   const began = (ended: number) => monthAfter(firstMonth, standing.indexOf(ended));
-  const reached = target === null ? null : standing.filter((ended) => cents(ended) >= cents(target)).length / standing.length;
   return {
     status: 'ready',
     points,
     worstBegan: began(standing.reduce((a, b) => Math.min(a, b))),
     bestBegan: began(standing.reduce((a, b) => Math.max(a, b))),
-    reachedInTen: reached === null ? null : Math.round(reached * 10),
     ...drawn,
   };
 }
@@ -145,13 +124,6 @@ function stretchName(months: number, many: boolean): string {
   return `${word} of ${years} ${years === 1 ? 'year' : 'years'} ${rest} ${rest === 1 ? 'month' : 'months'}`;
 }
 
-/** The ends of the scale are never "all" or "none": a past that never failed is not a promise. */
-function inTen(tenths: number): string {
-  if (tenths >= 10) return 'More than 9 in 10';
-  if (tenths <= 0) return 'Fewer than 1 in 10';
-  return `About ${tenths} in 10`;
-}
-
 export interface RangeWords {
   /** Beside the range. */
   lead: string[];
@@ -163,24 +135,27 @@ export interface RangeWords {
 export function rangeWords(plan: RangePlan, planCurrency: string, range: GoalRange): RangeWords {
   if (range.status === 'unreadable') return { lead: ['The past range could not be worked out.'], about: [] };
   const since = range.firstMonth.slice(0, 4);
-  if (range.status === 'too_short') return { lead: [`US market history here starts in ${since}, so it holds no ${stretchName(plan.months, false)}.`], about: [] };
-  if (range.status === 'only_one') return { lead: [`Only one separate ${stretchName(plan.months, false)} to go on, so there's no range to draw.`], about: [] };
+  if (range.status === 'too_short') return { lead: [`US market history here starts in ${since}, so it holds no ${stretchName(monthsIn(plan.years), false)}.`], about: [] };
+  if (range.status === 'only_one') return { lead: [`Only one separate ${stretchName(monthsIn(plan.years), false)} to go on, so there's no range to draw.`], about: [] };
 
   const money = (value: number) => formatWholeCurrency(value, planCurrency);
   const end = range.points[range.points.length - 1]!;
-  const lead: string[] = [];
-  if (range.reachedInTen !== null && plan.target !== null) lead.push(`${inTen(range.reachedInTen)} of these stretches ended at ${money(plan.target)} or more.`);
-  lead.push(
+  const inflation = 'These amounts are not adjusted for inflation.';
+  const beside = plan.years >= INFLATION_BESIDE_YEARS;
+  const lead = [
     `The worst began in ${monthName(range.worstBegan)} and ended at ${money(end.worst)}.`,
+    `The middle one ended at ${money(end.middle)}.`,
     `The best began in ${monthName(range.bestBegan)} and ended at ${money(end.best)}.`,
-    `US market history: ${range.separate} separate ${stretchName(plan.months, true)} since ${since}.`,
+    `US market history: ${range.separate} separate ${stretchName(monthsIn(plan.years), true)} since ${since}.`,
+    ...(beside ? [inflation] : []),
     'This is what happened before, not a forecast.',
-  );
+  ];
   const about = [
-    `The range uses every ${stretchName(plan.months, false)} from ${monthName(range.firstMonth)} to ${monthName(range.lastMonth)}.`,
+    `The range uses every ${stretchName(monthsIn(plan.years), false)} from ${monthName(range.firstMonth)} to ${monthName(range.lastMonth)}.`,
     'Most of them share months with each other, so they are not separate tries.',
     'Returns are for the whole US share market, in US dollars, with dividends put back in.',
-    'They are before costs and tax, and are not adjusted for inflation.',
+    'They are before costs and tax.',
+    ...(beside ? [] : [inflation]),
   ];
   if (planCurrency !== 'USD') about.push('Your goal is not in US dollars, so the exchange rate would add a swing this does not show.');
   return { lead, about };
