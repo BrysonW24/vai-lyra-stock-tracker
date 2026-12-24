@@ -20,8 +20,8 @@ const SHOWN = 3;
 /** Today's move as the row's second figure: "+1.2% today", "-0.4% on Friday". A move that was not read says so. */
 function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
   const move = signal.priceChange1d;
-  // `dayChangeUnread` marks a placeholder 0 (scanner.ts), which is not a flat day.
-  if (signal.dayChangeUnread || typeof move !== 'number' || !Number.isFinite(move)) return { text: 'Move not read', tone: 'flat' };
+  // A move that was not read is NaN (scanner.ts), never a placeholder 0.
+  if (typeof move !== 'number' || !Number.isFinite(move)) return { text: 'Move not read', tone: 'flat' };
   return { text: `${formatSignedPercent(move)} ${moveDayWords([signal])}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' };
 }
 
