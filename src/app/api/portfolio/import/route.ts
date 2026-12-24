@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { saveSales } from '@/lib/portfolio-import/save-sales';
 import { lotKey, MAX_IMPORT_ROWS, rowProblem, type IfHeld, type ImportRow } from '@/lib/portfolio-import/parse';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
 import { normaliseSymbol } from '@/lib/symbols';
+import { isSoldLot, MAX_SOLD_LOTS, type SoldLot } from '@/lib/true-return/sold-lots';
 
 /**
  * Saves the rows a person confirmed from a broker file. It only ever adds, unless a name already in
  * the book is listed in `replace` (or `ifHeld` is 'replace', for every name sent); nothing is removed
  * for a name that did not save whole. A replaced name keeps the levels and notes its lots had.
  * Reads and writes go through the RLS client, so a person can only touch their own rows.
+ *
+ * `sales` is what the file shows sold. They are kept apart from the holdings, after them, and whatever becomes of
+ * them the holdings stand: `sales.lost` names the shares whose sales were not kept.
  */
 
 interface StoredLot {
@@ -53,7 +58,7 @@ export async function POST(request: NextRequest) {
     const user = userData.user;
     if (!user) return NextResponse.json({ ok: false, error: 'Sign in to save your portfolio.' }, { status: 401 });
 
-    const body = (await request.json()) as { holdings?: ImportRow[]; ifHeld?: IfHeld; replace?: string[] };
+    const body = (await request.json()) as { holdings?: ImportRow[]; ifHeld?: IfHeld; replace?: string[]; sales?: SoldLot[] };
     if (!Array.isArray(body.holdings) || body.holdings.length === 0 || body.holdings.length > MAX_IMPORT_ROWS) {
       return NextResponse.json({ ok: false, error: `Send between 1 and ${MAX_IMPORT_ROWS} holdings.` }, { status: 400 });
     }
@@ -85,6 +90,8 @@ export async function POST(request: NextRequest) {
     let added = 0;
     const held: string[] = [];
     const checkLevels: string[] = [];
+    /** Names the market lists under another code, so the code and currency their sales were read with are wrong. */
+    const renamed = new Set<string>();
     for (const [typed, rows] of wanted) {
       const ticker = await ensureTickerExists(typed);
       if (!ticker.ok) {
@@ -92,6 +99,7 @@ export async function POST(request: NextRequest) {
         continue;
       }
       const symbol = ticker.symbol;
+      if (symbol !== typed) renamed.add(typed);
       const lots = book.filter((lot) => lot.symbol === symbol);
       const active = lots.filter((lot) => lot.is_active);
       if (active.length) {
@@ -165,7 +173,14 @@ export async function POST(request: NextRequest) {
       added += rows.length;
     }
 
-    return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels });
+    const sent = Array.isArray(body.sales) ? body.sales : [];
+    if (!sent.length) return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels });
+    // A sale with one bad row is not kept in part, so its whole name is left.
+    const bad = new Set(sent.filter((lot) => !isSoldLot(lot) || renamed.has(lot.symbol)).map((lot) => String(lot?.symbol ?? '').slice(0, 12)));
+    const good = sent.filter((lot) => isSoldLot(lot) && !bad.has(lot.symbol));
+    const kept = sent.length > MAX_SOLD_LOTS ? null : good.length ? await saveSales(supabase, user.id, good) : { added: 0, already: 0 };
+    const lost = [...new Set([...bad, ...(kept ? [] : good.map(({ symbol }) => symbol))])].filter(Boolean);
+    return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels, sales: { added: 0, already: 0, ...kept, lost } });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
   }

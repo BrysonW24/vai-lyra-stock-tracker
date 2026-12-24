@@ -1,0 +1,122 @@
+/** Which sales of a broker file are new, which are already kept, and how kept ones are read back for the return. */
+import { describe, expect, it } from 'vitest';
+import { isSoldLot, planSales, soldFromLots, soldLots, type FileSale, type SoldLot, type StoredLot } from '@/lib/true-return/sold-lots';
+
+const sale = (over: Partial<FileSale> = {}): FileSale => ({
+  symbol: 'CBA.AX', currency: 'AUD', soldOn: '2026-05-04', shares: 10, price: 150, fee: 10, tradeNumber: null,
+  pieces: [{ shares: 10, boughtOn: '2025-02-03', cost: 1010 }], ...over,
+});
+let id = 0;
+const kept = (...sales: FileSale[]): StoredLot[] => soldLots(sales).map((lot) => ({ ...lot, id: `row-${(id += 1)}` }));
+/** A row of the table's own kind for a sale nobody could cost. */
+const uncosted = (one: FileSale): StoredLot[] => kept(one).map((lot) => ({ ...lot, boughtOn: null, cost: null }));
+const plan = (sales: FileSale[], stored: StoredLot[] = []) => planSales(soldLots(sales), stored);
+/** What the table holds once a plan is carried out. */
+const after = (stored: StoredLot[], sales: FileSale[]) => {
+  const { insert, undo } = plan(sales, stored);
+  return [...stored.filter((row) => !undo.includes(row.id)), ...insert.map((lot) => ({ ...lot, id: `row-${(id += 1)}` }))];
+};
+
+describe('soldLots', () => {
+  it('writes a row for each purchase a sale used, sharing what it brought in and its fee', () => {
+    const rows = soldLots([sale({ pieces: [{ shares: 4, boughtOn: '2025-02-03', cost: 404 }, { shares: 6, boughtOn: '2025-03-03', cost: 666 }] })]);
+    expect(rows.map(({ quantity, cost, proceeds, piece }) => [quantity, cost, proceeds, piece])).toEqual([[4, 404, 596, 1], [6, 666, 894, 2]]);
+    expect(new Set(rows.map(({ fingerprint }) => fingerprint))).toEqual(new Set(['2026-05-04|CBA.AX|sell|10|150|1']));
+  });
+
+  it('writes nothing for a sale no purchase matches', () => {
+    expect(soldLots([sale({ pieces: [] })])).toEqual([]);
+  });
+});
+
+describe('planSales', () => {
+  it('counts a file read twice once, with a trade number or without', () => {
+    for (const one of [sale(), sale({ tradeNumber: 'commsec:123' })]) {
+      expect(plan([one], kept(one))).toEqual({ insert: [], undo: [], added: 0, already: 1 });
+    }
+  });
+
+  it('keeps both of two equal sales in a day, and neither twice', () => {
+    expect(plan([sale(), sale()])).toMatchObject({ added: 2 });
+    expect(plan([sale(), sale()], kept(sale()))).toMatchObject({ added: 1, already: 1, undo: [] });
+    expect(plan([sale()], kept(sale(), sale()))).toMatchObject({ added: 0, already: 1, insert: [] });
+  });
+
+  it('goes by the trade number alone when both have one', () => {
+    const stored = kept(sale({ tradeNumber: 'commsec:123' }));
+    // One broker's files can write the day and the price differently.
+    expect(plan([sale({ tradeNumber: 'commsec:123', soldOn: '2026-05-06', price: 150.004 })], stored)).toMatchObject({ added: 0, already: 1, insert: [] });
+    expect(plan([sale({ tradeNumber: 'commsec:124' })], stored)).toMatchObject({ added: 1, already: 0 });
+  });
+
+  it('knows a numbered sale from the same one with no number, either way round', () => {
+    const numbered = sale({ tradeNumber: 'commsec:123' });
+    expect(plan([numbered], kept(sale()))).toMatchObject({ added: 0, already: 1, insert: [] });
+    expect(plan([sale()], kept(numbered))).toMatchObject({ added: 0, already: 1, insert: [] });
+    // Kept one at a time, each is the first of its day; read together they are the first and the second.
+    const two = [...kept(numbered), ...kept(sale({ tradeNumber: 'commsec:124' }))];
+    expect(plan([sale(), sale(), sale()], two)).toMatchObject({ added: 1, already: 2 });
+  });
+
+  it('lets an exact match go first, so a looser one cannot take its place', () => {
+    const [, second] = kept(sale(), sale());
+    const now = after([second], [sale(), sale()]);
+    expect(now.map(({ fingerprint }) => fingerprint.slice(-1)).sort()).toEqual(['1', '2']);
+  });
+
+  it('replaces a sale with no purchase day once a file shows it, and not the other way', () => {
+    const before = uncosted(sale());
+    expect(plan([sale()], before)).toMatchObject({ undo: [before[0].id], added: 0, already: 1, insert: [{ cost: 1010 }] });
+    const undated = sale({ pieces: [{ shares: 10, boughtOn: null, cost: 1010 }] });
+    expect(plan([undated], after(before, [sale()]))).toMatchObject({ insert: [], undo: [] });
+  });
+
+  it('replaces purchases with earlier ones a longer file shows, and settles there', () => {
+    const earlier = sale({ pieces: [{ shares: 10, boughtOn: '2023-02-03', cost: 800 }] });
+    const now = after(kept(sale()), [earlier]);
+    expect(now).toMatchObject([{ boughtOn: '2023-02-03', cost: 800 }]);
+    for (const file of [sale(), earlier]) expect(plan([file], now)).toMatchObject({ insert: [], undo: [], already: 1 });
+  });
+
+  it('keeps the trade number when a fuller file has none', () => {
+    expect(plan([sale()], uncosted(sale({ tradeNumber: 'commsec:123' }))).insert).toMatchObject([{ tradeNumber: 'commsec:123', cost: 1010 }]);
+  });
+});
+
+describe('isSoldLot', () => {
+  const [good] = soldLots([sale()]);
+  it('takes a row the table would take', () => {
+    expect(isSoldLot(good)).toBe(true);
+    expect(isSoldLot({ ...good, boughtOn: null })).toBe(true);
+  });
+  it.each<[string, Partial<Record<keyof SoldLot, unknown>>]>([
+    ['no shares', { quantity: 0 }], ['words for a figure', { proceeds: '10' }], ['a day that does not exist', { soldOn: '2026-02-30' }],
+    ['bought after it was sold', { boughtOn: '2026-06-01' }], ['a free purchase', { cost: 0 }], ['no purchase matched', { cost: null }], ['a code too long', { symbol: 'ABCDEFGHIJKLM' }],
+    ['no currency', { currency: '' }], ['no fingerprint', { fingerprint: '' }], ['a long number', { tradeNumber: 'x'.repeat(121) }], ['no piece', { piece: 0 }],
+  ])('refuses %s', (_why, wrong) => expect(isSoldLot({ ...good, ...wrong } as SoldLot)).toBe(false));
+  it('refuses nothing at all', () => expect(isSoldLot(null)).toBe(false));
+});
+
+describe('soldFromLots', () => {
+  const read = (sales: FileSale[], splits: Parameters<typeof soldFromLots>[1] = { 'CBA.AX': { splits: [], closes: {} } }) => soldFromLots(soldLots(sales), splits, '2026-12-25');
+
+  it('gives the return each parcel, with its identity and its twelve-month date', () => {
+    expect(read([sale({ tradeNumber: 'commsec:123' })])).toMatchObject({
+      parcels: [{ symbol: 'CBA.AX', shares: 10, sharesToday: 10, boughtOn: '2025-02-03', cost: 1010, soldOn: '2026-05-04', worth: 1490, tradeNumber: 'commsec:123', tax: { heldOverTwelveMonths: true, taxYear: '2025-26' } }],
+      leftOut: [],
+    });
+  });
+
+  it('counts shares sold before a split in the shares of today', () => {
+    const splits = { 'CBA.AX': { splits: [{ date: '2026-08-03', factor: 2, label: '2-for-1' }], closes: { '2026-05-04': 75 } } };
+    expect(read([sale()], splits).parcels).toMatchObject([{ shares: 10, sharesToday: 20 }]);
+  });
+
+  it('names what it cannot count, and why', () => {
+    const reasons = (...args: Parameters<typeof read>) => read(...args).leftOut.map(({ reason, worth }) => [reason, worth]);
+    expect(soldFromLots(uncosted(sale()), {}, '2026-12-25').leftOut).toMatchObject([{ reason: 'record', worth: 1490 }]);
+    expect(reasons([sale({ pieces: [{ shares: 10, boughtOn: null, cost: 1010 }] })])).toEqual([['date', 1490]]);
+    expect(reasons([sale()], { 'CBA.AX': null })).toEqual([['split', 1490]]);
+    expect(reasons([sale()], null)).toEqual([['checking', 1490]]);
+  });
+});

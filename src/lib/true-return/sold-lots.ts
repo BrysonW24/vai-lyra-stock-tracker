@@ -1,0 +1,169 @@
+/**
+ * The sales a broker's file lists, as the `sold_lots` table keeps them (migration 128): one row for each piece of a
+ * purchase a sale used. Pure. Three steps: write the rows, tell which of them are already kept, and read them back as
+ * the return counts them (`true-return.ts`).
+ */
+import { holdingSplit, knownSplits, type SplitActions } from '@/lib/holding-splits';
+import { saleFingerprints } from '@/lib/true-return/sale-fingerprint';
+import { soldTax, type SoldLeftOutReason, type SoldShares } from '@/lib/true-return/sold-shares';
+
+/** One sale in a file, and the purchases it used, oldest first. */
+export interface FileSale {
+  symbol: string;
+  currency: string;
+  /** YYYY-MM-DD. */
+  soldOn: string;
+  /** As counted on that day. */
+  shares: number;
+  /** For one share, before the fee. */
+  price: number;
+  fee: number;
+  /** "broker:number", from a file that numbers its trades, by a broker Lyra knows. */
+  tradeNumber: string | null;
+  /** `cost` is what was paid for these shares, with their part of the purchase fee. */
+  pieces: { shares: number; boughtOn: string | null; cost: number }[];
+}
+
+/** One row of `sold_lots`. The table also takes a sale with no `cost`; an import never writes one. */
+export interface SoldLot {
+  symbol: string;
+  currency: string;
+  quantity: number;
+  boughtOn: string | null;
+  cost: number | null;
+  soldOn: string;
+  proceeds: number;
+  tradeNumber: string | null;
+  fingerprint: string;
+  piece: number;
+}
+export type StoredLot = SoldLot & { id: string };
+
+export const MAX_SOLD_LOTS = 2000;
+const TINY = 1e-6;
+const round = (value: number) => Math.round(value * 1e6) / 1e6;
+
+/** The rows for every sale of the files read together. */
+export function soldLots(sales: FileSale[]): SoldLot[] {
+  const fingerprints = saleFingerprints(sales);
+  return sales.flatMap(({ symbol, currency, soldOn, shares, price, fee, tradeNumber, pieces }, i) =>
+    pieces.map((part, nth) => ({
+      symbol,
+      currency,
+      quantity: round(part.shares),
+      boughtOn: part.boughtOn,
+      cost: round(part.cost),
+      soldOn,
+      proceeds: round(part.shares * price - fee * (part.shares / shares)),
+      tradeNumber,
+      fingerprint: fingerprints[i],
+      piece: nth + 1,
+    })));
+}
+
+const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value;
+const isFigure = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isWord = (value: unknown, most: number) => typeof value === 'string' && value.length > 0 && value.length <= most;
+
+/** Whether this can be kept from an import: every check of the table's own, and a cost, which only a matched sale has. */
+export function isSoldLot(lot: Partial<SoldLot> | null | undefined): lot is SoldLot {
+  return !!lot && typeof lot.symbol === 'string' && /^[A-Z0-9.-]{1,12}$/.test(lot.symbol) && typeof lot.currency === 'string' && /^[A-Z]{3}$/.test(lot.currency)
+    && isFigure(lot.quantity) && lot.quantity > 0 && isDay(lot.soldOn) && isFigure(lot.proceeds)
+    && (lot.boughtOn === null || (isDay(lot.boughtOn) && lot.boughtOn! <= lot.soldOn!)) && isFigure(lot.cost) && lot.cost > 0
+    && (lot.tradeNumber === null || isWord(lot.tradeNumber, 120)) && isWord(lot.fingerprint, 200) && Number.isInteger(lot.piece) && lot.piece! > 0;
+}
+
+const costed = (lot: SoldLot) => lot.boughtOn !== null && lot.cost !== null;
+
+/** The rows of each sale together. A broker's number says which sale it is; the fingerprint does where there is none. */
+function bySale<T extends SoldLot>(lots: T[]): T[][] {
+  const sales = new Map<string, T[]>();
+  for (const lot of lots) {
+    const sale = lot.tradeNumber === null ? `f ${lot.fingerprint}` : `n ${lot.tradeNumber}`;
+    sales.set(sale, [...(sales.get(sale) ?? []), lot]);
+  }
+  return [...sales.values()];
+}
+
+/**
+ * Whether a file knows more about a sale than the rows kept: it costs more of the shares, or it finds earlier
+ * purchases for them, as sales come off the oldest first and only a longer history has older ones.
+ */
+function saysMore(sent: SoldLot[], kept: SoldLot[]): boolean {
+  const shares = (lots: SoldLot[]) => lots.filter(costed).reduce((sum, { quantity }) => sum + quantity, 0);
+  const age = (lots: SoldLot[]) => lots.filter(costed).reduce((sum, { quantity, boughtOn }) => sum + quantity * (Date.parse(boughtOn!) / 86_400_000), 0) / shares(lots);
+  const more = shares(sent) - shares(kept);
+  return Math.abs(more) > TINY ? more > 0 : shares(sent) > 0 && age(kept) - age(sent) > TINY;
+}
+
+export interface SalesPlan {
+  insert: SoldLot[];
+  /** Ids of the rows a fuller file replaces. They are marked undone, never deleted. */
+  undo: string[];
+  /** Sales, not rows. */
+  added: number;
+  already: number;
+}
+
+/** What to save so that each sale counts once. `kept` is every row of these names that has not been undone. */
+export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
+  const incoming = bySale(sent);
+  const waiting = new Set(bySale(kept));
+  const matches = new Map<SoldLot[], StoredLot[]>();
+  /** The sale without which of the equal ones on that day it is, which depends on the files it was read with. */
+  const facts = ([{ fingerprint }]: SoldLot[]) => fingerprint.slice(0, fingerprint.lastIndexOf('|'));
+  const match = (numbered: boolean, same: (sale: SoldLot, stored: SoldLot, factsAgree: boolean) => boolean) => {
+    for (const sale of incoming) {
+      if (matches.has(sale) || (sale[0].tradeNumber !== null) !== numbered) continue;
+      const found = [...waiting].find((stored) => same(sale[0], stored[0], facts(sale) === facts(stored)));
+      if (!found) continue;
+      waiting.delete(found);
+      matches.set(sale, found);
+    }
+  };
+  // Two numbers are two sales, however alike. The surest matches are taken first, so none is used up by a looser one.
+  match(true, (sale, stored) => sale.tradeNumber === stored.tradeNumber);
+  match(false, (sale, stored) => stored.tradeNumber === null && sale.fingerprint === stored.fingerprint);
+  match(true, (_sale, stored, factsAgree) => stored.tradeNumber === null && factsAgree);
+  match(false, (_sale, _stored, factsAgree) => factsAgree);
+
+  const plan: SalesPlan = { insert: [], undo: [], added: 0, already: 0 };
+  for (const sale of incoming) {
+    const stored = matches.get(sale);
+    if (stored) plan.already += 1;
+    else plan.added += 1;
+    if (!stored || saysMore(sale, stored)) {
+      plan.insert.push(...sale.map((lot) => ({ ...lot, tradeNumber: lot.tradeNumber ?? stored?.[0].tradeNumber ?? null })));
+      plan.undo.push(...(stored ?? []).map(({ id }) => id));
+    }
+  }
+  return plan;
+}
+
+/**
+ * Kept sales as the return counts them, beside the account's own lots, which are saved purchase by purchase and so
+ * need nothing in `kept`. `splits` and `today` are as in `soldShares`. The rows are in the shares of the day of the
+ * sale, so only a split since then changes the count, unless the broker had already restated the trade.
+ */
+export function soldFromLots(lots: SoldLot[], splits: Record<string, SplitActions | null> | null, today: string): SoldShares {
+  const out: SoldShares = { parcels: [], leftOut: [], kept: {} };
+  for (const lot of lots) {
+    const { symbol, currency, quantity: shares, boughtOn, cost, soldOn, proceeds: worth, fingerprint } = lot;
+    const identity = { fingerprint, ...(lot.tradeNumber === null ? {} : { tradeNumber: lot.tradeNumber }) };
+    const leave = (reason: SoldLeftOutReason) => out.leftOut.push({ symbol, currency, soldOn, shares, worth, reason, ...identity });
+    if (boughtOn === null || cost === null) {
+      leave(boughtOn !== null ? 'cost' : cost !== null ? 'date' : 'record');
+      continue;
+    }
+    const known = knownSplits(splits?.[symbol]);
+    const split = known && holdingSplit({ purchaseDate: soldOn, averagePrice: worth / shares }, known, today);
+    if (!splits) leave('checking');
+    else if (!known || split?.state === 'unknown') leave('split');
+    else {
+      const sharesToday = split?.state === 'before' ? shares * split.factor : shares;
+      out.parcels.push({ symbol, currency, shares, sharesToday, boughtOn, cost, soldOn, worth, tax: soldTax(boughtOn, soldOn), ...identity });
+    }
+  }
+  out.parcels.sort((a, b) => a.soldOn.localeCompare(b.soldOn) || a.symbol.localeCompare(b.symbol) || a.boughtOn.localeCompare(b.boughtOn));
+  return out;
+}
