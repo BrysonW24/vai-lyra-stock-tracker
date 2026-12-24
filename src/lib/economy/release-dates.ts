@@ -107,6 +107,17 @@ export function newerDueSince(indicatorId: string, readAt: Date, now: Date): str
   return days.find((day) => !passed(read, day) && passed(today, day)) ?? null;
 }
 
+/** The moment the ABS next publishes a figure (11:30am Sydney on its day), or null when no date is held. */
+export function nextAbsReleaseAt(indicatorId: string, now: Date): Date | null {
+  const release = absReleaseFor(indicatorId);
+  for (const day of release ? ABS_RELEASE_DAYS[release] : []) {
+    // 11:30am is 00:30 UTC in Sydney's summer time and 01:30 in winter: the one that reads 11:30 there.
+    const at = [`${day}T00:30:00Z`, `${day}T01:30:00Z`].map((iso) => new Date(iso)).find((d) => sydneyClock(d).minutes === 11 * 60 + 30);
+    if (at && at > now) return at;
+  }
+  return null;
+}
+
 export interface NextFigures {
   agency: 'RBA' | 'ABS';
   /** "9 Feb 2027" */

@@ -21,7 +21,7 @@ import { cacheGet, cacheSet } from '@/lib/cache';
 import { absSeriesUrl, fetchAbsSeries, type FetchImpl } from './abs';
 import { yearEarlier, periodEndMonth } from './period';
 import { fetchRbaColumn, fetchRbaSeries, rbaTableUrl } from './rba';
-import { ABS_SWITCHED_OFF, absSwitchedOff, newerDueSince } from './release-dates';
+import { ABS_SWITCHED_OFF, absSwitchedOff, newerDueSince, nextAbsReleaseAt } from './release-dates';
 import { CONTEXT_SERIES, ECONOMY_SERIES, seriesKeyLabel, type EconomySeriesDef, type EconomySourceSpec } from './series';
 import { RBA_TABLES_PAGE, STAND_INS } from './stand-ins';
 import type { EconomyDirection, EconomyIndicator, EconomyObservation } from './types';
@@ -95,13 +95,22 @@ async function keep(source: string, observations: EconomyObservation[]): Promise
   return cacheSet(`economy:au:kept:${CACHE_VERSION}:${source}`, copy, ECONOMY_KEPT_TTL_SECONDS);
 }
 
+/** How long a figure may open pages as the latest: never past the moment the ABS next publishes it, so the first page after that asks. */
+function freshSeconds(id: string, seconds: number, now: Date): number {
+  const next = nextAbsReleaseAt(id, now);
+  return next ? Math.max(1, Math.min(seconds, Math.floor((next.getTime() - now.getTime()) / 1000))) : seconds;
+}
+
 /**
  * The daily read's store: the copy that lasts, then the one pages open with. False for a part of a read, which replaces
  * neither. On the day a release is due the ABS may not have it up yet, so that day's copy is asked for again after six hours.
  */
-export async function storeDaily(source: string, observations: EconomyObservation[], releaseDay: boolean): Promise<boolean> {
+export async function storeDaily(id: string, source: string, observations: EconomyObservation[]): Promise<boolean> {
   if (!observations.length || !(await keep(source, observations))) return false;
-  return cacheSet(`economy:au:${CACHE_VERSION}:${source}`, observations, releaseDay ? ECONOMY_CACHE_TTL_SECONDS : ECONOMY_DAILY_TTL_SECONDS);
+  const now = new Date();
+  const releaseDay = newerDueSince(id, new Date(now.getTime() - 24 * 60 * 60 * 1000), now) !== null;
+  const seconds = freshSeconds(id, releaseDay ? ECONOMY_CACHE_TTL_SECONDS : ECONOMY_DAILY_TTL_SECONDS, now);
+  return cacheSet(`economy:au:${CACHE_VERSION}:${source}`, observations, seconds);
 }
 
 /** How long a page leaves the ABS alone after it did not answer: ten minutes, or an hour inside the shutdown it announced, and never past its end. */
@@ -131,7 +140,7 @@ export async function loadStandIn(id: string, options: EconomySnapshotOptions): 
 }
 
 /** Fetch one source spec through the cache, storing only a non-empty result. */
-async function loadSeries(spec: EconomySourceSpec, options: EconomySnapshotOptions, hasStandIn = false): Promise<LoadedSeries> {
+async function loadSeries(id: string, spec: EconomySourceSpec, options: EconomySnapshotOptions): Promise<LoadedSeries> {
   const useCache = options.useCache ?? true;
   const source = sourceOf(spec);
   const cacheKey = `economy:au:${CACHE_VERSION}:${source}`;
@@ -150,12 +159,12 @@ async function loadSeries(spec: EconomySourceSpec, options: EconomySnapshotOptio
   const observations = resting ? []
     : spec.agency === 'ABS' ? await fetchAbsSeries(spec, { ...fetchOpts, onNoAnswer: () => { unanswered = true; }, ...(off ? { maxAttempts: 1 } : {}) }) : await fetchRbaSeries(spec, fetchOpts);
   if (observations.length > 0) {
-    if (useCache) await Promise.all([cacheSet(cacheKey, observations, ECONOMY_CACHE_TTL_SECONDS), keep(source, observations)]);
+    if (useCache) await Promise.all([cacheSet(cacheKey, observations, spec.agency === 'ABS' ? freshSeconds(id, ECONOMY_CACHE_TTL_SECONDS, now) : ECONOMY_CACHE_TTL_SECONDS), keep(source, observations)]);
     return { observations };
   }
   const last = useCache && options.kept ? await loadKept(source) : null;
   // Outside that shutdown it rests only where there is something to show: a figure with nothing in its place is asked for again.
-  if (unanswered && useCache && (off || last || (options.kept && hasStandIn))) await cacheSet(restKey, true, restSeconds(now));
+  if (unanswered && useCache && (off || last || (options.kept && id in STAND_INS))) await cacheSet(restKey, true, restSeconds(now));
   return last ? { observations: last.observations, readAt: last.readAt } : { observations };
 }
 
@@ -311,8 +320,8 @@ export async function getEconomySnapshot(options: EconomySnapshotOptions = {}): 
   const loaded = await Promise.all(
     [...ECONOMY_SERIES, ...CONTEXT_SERIES].map(async (def) => {
       const [loadedSeries, loadedLevels] = await Promise.all([
-        loadSeries(def.source, options, def.id in STAND_INS),
-        def.levels ? loadSeries(def.levels, options, def.id in STAND_INS) : Promise.resolve<LoadedSeries>({ observations: [] }),
+        loadSeries(def.id, def.source, options),
+        def.levels ? loadSeries(def.id, def.levels, options) : Promise.resolve<LoadedSeries>({ observations: [] }),
       ]);
       const standIn = options.kept && def.source.agency === 'ABS' && !loadedSeries.observations.length ? await loadStandIn(def.id, options) : null;
       if (standIn) {

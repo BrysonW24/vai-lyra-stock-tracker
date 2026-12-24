@@ -4,7 +4,7 @@
  * series, changes nothing: the last copy stays, for up to 120 days from the day it was read. Counts only.
  */
 import { fetchAbsSeries } from './abs';
-import { absSwitchedOff, newerDueSince } from './release-dates';
+import { absSwitchedOff } from './release-dates';
 import { CONTEXT_SERIES, ECONOMY_SERIES, type AbsSeriesSpec } from './series';
 import { loadKept, loadStandIn, sourceOf, storeDaily, type EconomySnapshotOptions } from './snapshot';
 
@@ -35,17 +35,13 @@ function absRequests(): AbsRequest[] {
   return [...new Map(requests.map((request) => [sourceOf(request.spec), request])).values()];
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export async function refreshAbsFigures(options: Pick<EconomySnapshotOptions, 'fetchImpl' | 'sleep'> = {}): Promise<EconomyRefresh> {
-  const now = new Date();
-  const switchedOff = absSwitchedOff(now);
+  const switchedOff = absSwitchedOff(new Date());
   const requests = absRequests();
   const stored = new Set<string>();
   const readOne = async ({ spec, id }: AbsRequest) => {
     const observations = await fetchAbsSeries(spec, { ...options, ...(switchedOff ? { maxAttempts: 1 } : {}) });
-    const releaseDay = newerDueSince(id, new Date(now.getTime() - DAY_MS), now) !== null;
-    if (await storeDaily(sourceOf(spec), observations, releaseDay)) stored.add(sourceOf(spec));
+    if (await storeDaily(id, sourceOf(spec), observations)) stored.add(sourceOf(spec));
     return observations.length > 0;
   };
 

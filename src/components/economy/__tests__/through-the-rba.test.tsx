@@ -15,6 +15,7 @@ import { resetCacheForTests } from '@/lib/cache';
 import type { FetchImpl } from '@/lib/economy/abs';
 import { readEconomy } from '@/lib/economy/read';
 import { refreshAbsFigures } from '@/lib/economy/refresh';
+import { nextAbsReleaseAt } from '@/lib/economy/release-dates';
 import { getEconomySnapshot } from '@/lib/economy/snapshot';
 import { STAND_INS } from '@/lib/economy/stand-ins';
 
@@ -261,6 +262,36 @@ describe('the daily read', () => {
     at('2027-01-14T01:50:00Z');
     expect(await run(agencies({ all: POINTS.slice(0, 5) }).fetchImpl)).toMatchObject({ read: 0 });
     expect(figure(await take(agencies().fetchImpl), 'wages').value).toBe(2);
+  });
+
+  const OCT: Points = [['2026-09', 4.3], ['2026-10', 4.9]];
+  const NOV: Points = [...OCT, ['2026-11', 4.7]];
+
+  it.each([
+    ['yesterday\'s daily read', '2027-01-05T01:50:00Z', (fetchImpl: FetchImpl) => run(fetchImpl)],
+    ['a page opened that morning', '2027-01-06T00:00:00Z', (fetchImpl: FetchImpl) => take(fetchImpl)],
+  ])('%s does not outlast an 11:30am release: a page at 11:35am, before the job, has the new figure', async (_, when, store) => {
+    at(when);
+    await store(agencies({ all: OCT }).fetchImpl);
+    const out = agencies({ abs: { [CPI_KEY]: NOV } });
+    at('2027-01-06T00:29:00Z'); // 11:29am: still the latest, and nobody is asked
+    expect(figure(await take(out.fetchImpl), 'cpi')).toMatchObject({ value: 4.9, provenance: 'live' });
+    at('2027-01-06T00:35:00Z');
+    expect(figure(await take(out.fetchImpl), 'cpi')).toMatchObject({ value: 4.7, period: '2026-11', provenance: 'live' });
+  });
+
+  it('when the ABS does not answer at 11:35am, the old figure is kept, not live, and says a newer one was due', async () => {
+    at('2027-01-05T01:50:00Z');
+    await run(agencies({ all: OCT }).fetchImpl);
+    at('2027-01-06T00:35:00Z');
+    expect(figure(await take(agencies().fetchImpl), 'cpi')).toMatchObject({ value: 4.9, provenance: 'kept', kept: { newerDue: '2027-01-06' } });
+    expect(figure(await take(agencies().fetchImpl, false), 'cpi').provenance).toBe('unavailable');
+  });
+
+  it('knows 11:30am in winter time too', () => {
+    expect(nextAbsReleaseAt('cpi', new Date('2027-01-06T00:30:00Z'))!.toISOString()).toBe('2027-01-27T00:30:00.000Z');
+    expect(nextAbsReleaseAt('cpi', new Date('2027-04-10T00:00:00Z'))!.toISOString()).toBe('2027-04-28T01:30:00.000Z');
+    expect(nextAbsReleaseAt('housePrices', new Date('2027-01-06T00:00:00Z'))).toBeNull();
   });
 
   it('on a release day keeps the figure for six hours only, in case the ABS had not put the new one up yet', async () => {

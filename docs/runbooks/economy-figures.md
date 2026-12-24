@@ -1,6 +1,6 @@
 # Economy figures: the daily read, and when the ABS does not answer
 
-`economy-figures.yml` runs once a day at 01:50 UTC (12:50pm Sydney in summer, 11:50am in winter). It asks the app to read every ABS series and keep it in the shared store. Pages read that copy first, so a visitor does not wait on the ABS.
+`economy-figures.yml` runs once a day at 01:50 UTC (12:50pm Sydney in summer, 11:50am in winter). It asks the app to read every ABS series and keep it in the shared store. Pages read that copy first, so a visitor does not wait on the ABS. The copy stops being the latest at 11:30am Sydney on the day the ABS publishes a new figure, and the first page after that asks the ABS itself.
 
 ## What a page shows, in order
 
