@@ -16,7 +16,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
-import { latestSession } from '@/lib/home-words';
+import { moveDayWords } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 
@@ -65,6 +65,21 @@ function beforeMove(data: DashboardData, holdings: PortfolioHolding[], quotes: L
     return typeof move === 'number' && Number.isFinite(move) && move > -100
       ? { ...holding, marketValue: holding.marketValue / (1 + move / 100) }
       : null;
+  });
+}
+
+/**
+ * Where each read move is dated: the scan's own session for a scanned name, else the session or time of the quote
+ * the move came from. An ASX name, or a US name over a holiday, can be on another day than the rest of the book.
+ */
+export function bookMoveSources(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes) {
+  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
+  const before = beforeMove(data, holdings, quotes);
+  return holdings.filter((_, index) => before[index] !== null).map((holding) => {
+    const signal = signals.get(holding.symbol);
+    if (signal && !signal.dayChangeUnread && Number.isFinite(signal.priceChange1d)) return signal;
+    const quote = quotes[holding.symbol];
+    return { symbol: holding.symbol, sessionDate: quote?.sessionDate ?? holding.priceSessionDate, asOf: quote?.asOf ?? holding.priceAsOf };
   });
 }
 
@@ -278,8 +293,10 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
   const moved = change?.money ?? part?.money ?? 0;
   const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
   const unclearFix = splitUnclearFix(unresolved, holdings);
-  const session = latestSession(data);
-  const when = session ? (session.open ? 'today' : `on ${session.day}`) : 'over the last session';
+  // One day is named only when every move in the figure is from that day; otherwise no single date is claimed.
+  const day = moveDayWords(bookMoveSources(data, counted, soloMode ? visibleQuotes : {}));
+  const oneDay = day !== 'last session';
+  const when = oneDay ? day : "over each holding's latest session";
   const sign = moved < 0 ? '-' : '+';
   const doubted = counted.some((h) => h.splitCheck);
   const index = indexMove(market, data.mode === 'demo');
@@ -303,7 +320,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
           sub={change || part ? undefined : 'Latest move not known'}
           lines={[
             // The figure leads; then how much of the book it covers and what was not read. A long list is counted, not named.
-            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no price move for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')} ${when}` }] : []),
+            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no price move for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}${oneDay ? ` ${when}` : ''}` }] : []),
             ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []),
           ]}
           note={index ? undefined : 'S&P 500 move not known'}
