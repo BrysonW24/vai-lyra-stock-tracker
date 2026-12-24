@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { COMMAND_LAYOUT_KEY, homeStacks, saveCommandLayout } from '@/lib/command-layout';
+import { COMMAND_LAYOUT_KEY, OLD_DEFAULT_ORDER, homeStacks, saveCommandLayout } from '@/lib/command-layout';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -102,7 +102,8 @@ describe('Home on a laptop', () => {
   });
 
   describe('a saved order that is only Lyra\'s old default', () => {
-    const OLD_DEFAULT = ['markets-tape', 'book', 'needs-you', ...DEFAULT_ON.slice(3)];
+    // Written out as it stood on 23 Dec 2026, never built from today's order: the rule must still know it after a card moves.
+    const OLD_DEFAULT = ['markets-tape', 'book', 'needs-you', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
     const save = (order: string[], extra: object = {}) => window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order, hidden: [], seen: order, ...extra }));
 
     it('is not a choice anyone made: Home gives the new order, and the two stacks on a laptop', async () => {
@@ -142,6 +143,26 @@ describe('Home on a laptop', () => {
       saveCommandLayout({ order: OLD_DEFAULT, hidden: [] });
       render(<CommandLayout sections={sections} />);
       await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(OLD_DEFAULT));
+    });
+
+    it('still knows the old default after Lyra moves another card', async () => {
+      screenWidth(false);
+      // A later Home: Watching now leads, and a card that did not exist on 23 Dec sits third.
+      const later = ['watching', 'book', 'what-moved', 'needs-you', 'markets-tape', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+      save(OLD_DEFAULT);
+      render(<CommandLayout sections={later.map((id) => ({ id, node: <p>{`widget ${id}`}</p> }))} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('au-tape'));
+      expect(ids('[data-home-widgets] > [data-widget]')).toEqual(later);
+    });
+
+    it('knows it as Customise really saved it, with every card Home had and the rest off', async () => {
+      screenWidth(false);
+      const all = [...OLD_DEFAULT_ORDER];
+      const on = new Set(OLD_DEFAULT.filter((id) => id !== 'au-tape'));
+      window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order: all, hidden: all.filter((id) => !on.has(id)), seen: all }));
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('alerts'));
+      expect(ids('[data-home-widgets] > [data-widget]').slice(0, 3)).toEqual(['book', 'needs-you', 'markets-tape']);
     });
   });
 });
