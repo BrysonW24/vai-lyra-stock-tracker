@@ -13,13 +13,15 @@ export type FeedbackAnswer = {
 };
 
 /** Why it did not go up. The words are kept. */
-export type Trouble = { why: 'refused' | 'unsure' | 'limit' | 'failed'; headline: string; lines: string[] };
+export type Trouble = { why: 'refused' | 'unsure' | 'limit' | 'failed' | 'unchecked'; headline: string; lines: string[] };
 
 /** Said beside every public post before it goes up. */
 export const PUBLIC_LINES = ['Public on GitHub, and it stays there.', 'Lyra does not add your name.'] as const;
 
 const KEPT = 'Your words are still here.';
 const UNSURE: Trouble = { why: 'unsure', headline: 'GitHub did not answer.', lines: ['Lyra cannot tell whether it was posted.', KEPT] };
+/** The reader's own tickers could not be read, so one may still be in the words: nothing is sent. */
+export const UNCHECKED: Trouble = { why: 'unchecked', headline: 'Lyra could not check for tickers you hold or watch.', lines: ['Nothing was posted.', 'Please try again.'] };
 
 export function troubleFrom(answer: FeedbackAnswer, publicly: boolean): Trouble {
   if (answer.limit) {

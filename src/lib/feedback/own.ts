@@ -5,7 +5,7 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 
 /**
  * The tickers this reader holds or watches, for the feedback box to take out of a public post before it is
- * shown. `read` is false when the account's lists could not be read: the box then says it could not check.
+ * shown. `read` is false when the account's lists could not be read: the box then says so and posts nothing.
  */
 export type Own = { tickers: string[]; read: boolean };
 
@@ -21,8 +21,9 @@ export async function readOwn(): Promise<Own> {
     local = onDevice();
     // Signed in only: Solo and a guest have no account lists, so the device's are all there is and nothing is asked.
     const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
-    const session = client ? (await client.auth.getSession()).data.session : null;
-    if (!session) return { tickers: local, read: true };
+    const { data: { session }, error } = client ? await client.auth.getSession() : { data: { session: null }, error: null };
+    // No session and an error is a sign-in that could not be renewed, not a guest: there is a list, and it was not read.
+    if (!session) return { tickers: local, read: !error };
     const res = await fetch('/api/feedback/own', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
     const data = (await res.json()) as { ok?: unknown; own?: unknown };
     if (data.ok === true && Array.isArray(data.own)) {
@@ -37,7 +38,7 @@ export async function readOwn(): Promise<Own> {
 /**
  * The reader's own tickers, read each time `when` turns true (the sheet opens, the card is drawn). `own` is
  * null until the first read lands. `read` is that same read, for a button to wait on: one request, however
- * many ask.
+ * many ask. A read that failed is not kept, so the next press asks again.
  */
 export function useOwn(when: boolean): { own: Own | null; read: () => Promise<Own> } {
   const [own, setOwn] = useState<Own | null>(null);
@@ -46,7 +47,10 @@ export function useOwn(when: boolean): { own: Own | null; read: () => Promise<Ow
     if (asked.current) return asked.current;
     // An older read that lands after the sheet was opened again is not drawn over the newer one.
     const mine: Promise<Own> = readOwn().then((answer) => {
-      if (asked.current === mine) setOwn(answer);
+      if (asked.current === mine) {
+        setOwn(answer);
+        if (!answer.read) asked.current = null;
+      }
       return answer;
     });
     asked.current = mine;

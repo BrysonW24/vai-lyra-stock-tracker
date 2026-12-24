@@ -6,9 +6,10 @@ import { saveLocalWatchlist } from '@/lib/local-watchlist';
 
 let configured: boolean;
 let session: object | null;
+let signInError: object | null;
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => configured,
-  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session } }) } }),
+  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session }, error: signInError }) } }),
 }));
 
 import { readOwn } from '@/lib/feedback/own';
@@ -19,6 +20,7 @@ let answer: () => Promise<Response>;
 beforeEach(() => {
   configured = true;
   session = { user: { id: 'u1' } };
+  signInError = null;
   asked.length = 0;
   answer = async () => Response.json({ ok: true, own: ['NVDA', 'TSLA'] });
   window.localStorage.clear();
@@ -59,6 +61,13 @@ describe("the reader's own tickers", () => {
     ['answers with something else', async () => new Response('<html>', { status: 502 })],
   ])("are not known when the account %s: the device's are still used", async (_what, reply) => {
     answer = reply as () => Promise<Response>;
+    saveLocalWatchlist([{ symbol: 'BHP.AX' }]);
+    expect(await readOwn()).toEqual({ tickers: ['BHP.AX'], read: false });
+  });
+
+  it('are not known when the sign-in could not be renewed: that is not a guest', async () => {
+    session = null;
+    signInError = { message: 'Failed to fetch' };
     saveLocalWatchlist([{ symbol: 'BHP.AX' }]);
     expect(await readOwn()).toEqual({ tickers: ['BHP.AX'], read: false });
   });

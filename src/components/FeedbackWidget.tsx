@@ -13,7 +13,7 @@ import { forgetDraft, keepDraft, readDraft } from '@/lib/feedback/draft';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
 import { useOwn } from '@/lib/feedback/own';
 import { withoutPersonal } from '@/lib/feedback/personal';
-import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
+import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, UNCHECKED, type Trouble } from '@/lib/feedback/post';
 
 /** As long as the server takes. */
 const MOST_CHARACTERS = 4000;
@@ -35,7 +35,7 @@ const KINDS = (Object.keys(ASK) as FeedbackType[]).map((value) => ({ value, labe
  *
  * A public post never carries a link, an email address, a money amount or a ticker the reader holds or
  * watches. They are taken out before the post is drawn, each marked where it was, and what is drawn is what
- * is sent. A private send goes as typed.
+ * is sent. If the reader's tickers cannot be read, nothing is posted. A private send goes as typed.
  */
 export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [type, setType] = useState<FeedbackType>('idea');
@@ -126,8 +126,17 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       const publicly = Boolean(shown);
       // The reader's own tickers come out before the post is shown. If they were still being read when the
       // button was pressed and they change the post, the reader has not seen it yet: show it and stop.
-      const posting = publicly ? withoutPersonal(words, (await readOwn()).tickers).words : message;
-      if (publicly && (posting !== cleaned.words || posting.length > MOST_CHARACTERS)) return;
+      const mine = publicly ? await readOwn() : null;
+      // Not read, so a ticker of theirs may still be in the words: nothing is sent. A post that may already be up keeps its own warning.
+      if (mine && !mine.read) {
+        if (trouble?.why !== 'unsure') setTrouble({ ...UNCHECKED });
+        return;
+      }
+      const posting = mine ? withoutPersonal(words, mine.tickers).words : message;
+      if (mine && (posting !== cleaned.words || posting.length > MOST_CHARACTERS)) {
+        setTrouble((now) => (now?.why === 'unchecked' ? null : now));
+        return;
+      }
       setTrouble(null);
       // Until the answer is in, no other page's sheet offers the same words again.
       forgetDraft();
@@ -156,7 +165,8 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   const publicRepo = channel?.publicRepo ?? null;
   const preview = issueText(type, cleaned.words);
   /** The post is drawn beside the words on a laptop, and under them on a phone. */
-  const drawn = Boolean(publicRepo) && (!trouble || changed);
+  const unread = own ? !own.read : false;
+  const drawn = Boolean(publicRepo) && (!trouble || changed || unread);
   const full = `Shorten it to post it: with the marks it is past ${MOST_CHARACTERS.toLocaleString('en-AU')} characters.`;
   const waiting = busy ? (publicRepo ? 'This can take ten seconds.' : 'Sending.') : words ? (tooLong ? full : null) : publicRepo ? 'Write something to post it.' : 'Write your feedback above to send it.';
   const waits = waiting ? why : undefined;
@@ -240,7 +250,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
                 <>
                   <GroupLabel>What goes on GitHub</GroupLabel>
                   <IssueCard {...(words ? preview : {})} />
-                  {words ? <TakenOutNotice takenOut={cleaned.takenOut} unchecked={own ? !own.read : false} /> : null}
+                  {words ? <TakenOutNotice takenOut={cleaned.takenOut} unchecked={unread && trouble?.why !== 'unchecked'} /> : null}
                   {busy ? null : publicLine}
                 </>
               ) : null}
