@@ -71,15 +71,19 @@ describe('Your book, from the stored scan to the card', () => {
   });
 });
 
-describe('Setups turning up, from the stored scan to the row', () => {
+describe('Ones to watch, from the stored scan to the card', () => {
   const strong = { signal_score: 86, signal_status: 'strong_setup' };
 
-  it('says the move was not read, never +0.0%, for a strong stored setup the live prices did not answer for', async () => {
+  // The card lists a name only with a reason to show, and a stored row has none (watch-reasons.ts), so the
+  // name is not drawn as a row here. What must hold along the whole path is what the card says instead.
+  it("says the day's prices did not load, never a +0.0% move or a quiet day, for a strong stored setup the live prices did not answer for", async () => {
     priceSource(false);
     tables.stock_tickers = { data: [storedRow('MU', strong)], error: null };
-    const { container } = render(<SimpleSetups data={await getDashboardData()} />);
-    expect(container.textContent).toContain('MU');
-    expect(container.textContent).toContain('Move not read');
+    const data = await getDashboardData();
+    expect(data.signals.map((signal) => [signal.symbol, Number.isNaN(signal.priceChange1d)])).toEqual([['MU', true]]);
+    const { container } = render(<SimpleSetups data={data} />);
+    expect(container.textContent).toContain("The day's prices did not load just now.");
+    expect(container.textContent).not.toContain('Nothing new to watch today');
     expect(container.textContent).not.toMatch(/0\.0+%/);
   });
 });

@@ -44,7 +44,7 @@ describe('a sale after a split, from shares saved before it', () => {
     const { log, said } = await sell(50, 180);
     expect(log).toMatchObject({ quantity_delta: -50, fill_price: 180, split_factor: 10 });
     expect(held()).toMatchObject({ quantity: 50, averageBuyPrice: 54, brokerageFee: 9, purchaseDate: '2024-01-10' });
-    expect(said).toBe(`NVDA split ${splitDays(tenForOne)}, after you bought, so your 10 saved shares were counted as 100. You hold 50 now.`);
+    expect(said).toBe(`NVDA split ${splitDays(tenForOne)}, after you bought, so your 10 saved shares were counted as 100 and you hold 50 now.`);
   });
 
   it('does not close the holding when the saved number of shares is sold', async () => {
@@ -185,7 +185,7 @@ describe('a sale that is not converted', () => {
     hold({ purchaseDate: undefined });
     const { log, said } = await sell(50, 180);
     expect(log).toBeNull();
-    expect(said).toBe(`You have 10 NVDA saved, and NVDA split ${splitDays(tenForOne)}. Lyra can't tell if your saved shares are from before that. Check them on Portfolio, then log this sale.`);
+    expect(said).toBe(`NVDA split ${splitDays(tenForOne)}, and Lyra can't tell if your 10 saved shares are from before that, so check them on Portfolio, then log this sale.`);
   });
 
   it('does not wait for splits on a first buy, which has nothing saved to convert', async () => {
