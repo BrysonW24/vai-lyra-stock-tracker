@@ -22,6 +22,9 @@ class Answer:
             "meta": {
                 "symbol": symbol, "currency": "USD", "exchangeTimezoneName": zone, "instrumentType": "EQUITY", "longName": "Made Up Inc.",
                 "priceHint": 2, "dataGranularity": "1h", "validRanges": ["1d", "5d", "1mo", "max"], "regularMarketTime": times[-1],
+                # Yahoo sends each day's trading hours with hourly bars (read from its real answers for AAPL and CBA.AX on
+                # 24 December 2026). Without them yfinance asks once more, as it does for daily bars.
+                "tradingPeriods": [[{"timezone": "EST", "start": times[0], "end": times[-1], "gmtoffset": -18000}]],
                 "currentTradingPeriod": {part: {"start": times[0], "end": times[-1], "timezone": "EST", "gmtoffset": -18000} for part in ("pre", "regular", "post")},
             },
             "timestamp": times,
