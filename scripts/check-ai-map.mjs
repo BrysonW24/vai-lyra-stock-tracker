@@ -10,7 +10,7 @@
  *      not be in the code yet; and every job in src/lib/ai/ai-components.json has an entry that is built.
  *
  * The routes (src/lib/ai/system-map/routes.ts) are held to the same, a step at a time. So are the limits, the
- * open questions and the jobs (limits.ts): each night job's models are read from its own schedule file.
+ * open questions and the jobs (limits.ts): each scheduled job's models are read from its own schedule file.
  *
  * Build, switch or remove a part without changing the list and this fails: change the entry, then its
  * line here. File names live only here, because the page is public and shows none. What can be proved by
@@ -95,6 +95,10 @@ const PART_EVIDENCE = {
   'market-read': { has: [NIGHTLY('free-daily-read')] },
   'evening-news': { has: [NIGHTLY('free-briefing')] },
   'filing-summaries': { has: [NIGHTLY('filing-summaries')] },
+  'what-it-does': {
+    has: [NIGHTLY('company-facts'), ['workers/company_facts/main.py', /return \{"text": text, "quote": quote/]],
+    lacks: ['src/app/tickers/[symbol]/page.tsx', 'src/app/tickers/[symbol]/more/page.tsx', 'src/components/TickerDetail.tsx'].map((file) => [file, /<WhatItDoes/]),
+  },
   'second-look': { has: [NIGHTLY('free-content-review')] },
   'chart-read': { has: [[`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
   'telegram-reads': { has: [NIGHTLY('account-reads')] },
@@ -225,7 +229,7 @@ const JOBS = {
   chat: 'in-ask', explain_signal: 'a-score', daily_brief: 'your-day', findings_view: 'findings', research_analyst: 'one-company',
   trade_readiness: 'pretend-trade', scout_brief: 'community-ideas', market_story: 'the-market', smart_money: 'large-investors',
   circle_chat: 'on-telegram', circle_note: 'daily-reads', daily_read: 'market-read', evening_briefing: 'evening-news',
-  content_review: 'second-look', filing_summary: 'filing-summaries', indicator_read: 'chart-read',
+  company_sentence: 'what-it-does', content_review: 'second-look', filing_summary: 'filing-summaries', indicator_read: 'chart-read',
 };
 
 const found = (lack) => (lack instanceof RegExp ? FILES.filter((file) => lack.test(file)) : lack[1].test(read(lack[0])) ? [lack[0]] : []);
@@ -296,11 +300,12 @@ const NONE_EVIDENCE = {
   findings_view: [ROUTE('findings/genui'), /view: fallback, reason: reply\.reason/], research_analyst: [ROUTE('ai/agent'), NO_WORDS], trade_readiness: ['src/lib/trading/proposal-credentials.ts', /component: 'trade_readiness'/],
   scout_brief: [ROUTE('community/ideas/brief'), NO_WORDS], market_story: [ROUTE('ai/market-story'), NO_WORDS], smart_money: ['src/lib/smart-money-live.ts', /headline: origin\.headline/], circle_note: [NOTE, /if \(!written\) return null/],
 };
-/** The schedule file each night job's models are named in, and what it leaves when none answers. */
+/** The schedule file each scheduled job's models are named in, and what it leaves when none answers. */
 const NIGHT_EVIDENCE = {
   'market-read': ['free-daily-read', [`${WORKERS}/free_daily_read.py`, /NO_MODEL_NOTE = "No model could write/]],
   'evening-news': ['free-briefing', [ARTICLE, /"skip": \{"type": "boolean"\}/]],
   'filing-summaries': ['filing-summaries', [SUMMARY, /len\(supported\) < MIN_LINES/]],
+  'what-it-does': ['company-facts', ['workers/company_facts/main.py', /return None, label/]],
   'second-look': ['free-content-review', [`${WORKERS}/open_content_judge.py`, /return None/]],
   'chart-read': ['indicators', ['workers/indicators/read_guard.py', /return \(?f"No read today/]],
 };
@@ -322,7 +327,7 @@ function checkJobs(components, parts) {
   for (const [id, [file, piece]] of Object.entries(NONE_EVIDENCE)) if (!piece.test(read(file))) errors.push(`the models: "${id}", if none answers: ${file} no longer has ${piece}`);
 
   const atNight = Object.keys(components).filter((id) => components[id].runs !== 'app').map((id) => JOBS[id]);
-  for (const id of atNight) if (!NIGHT_JOBS.some((job) => job.id === id)) errors.push(`the models: "${id}" runs at night and the page does not list it`);
+  for (const id of atNight) if (!NIGHT_JOBS.some((job) => job.id === id)) errors.push(`the models: "${id}" runs on a schedule and the page does not list it`);
   sameIds('the models', NIGHT_JOBS.map((job) => job.id), NIGHT_EVIDENCE);
   for (const job of NIGHT_JOBS) {
     const [flow, [file, piece]] = NIGHT_EVIDENCE[job.id] ?? ['', ['', /^$/]];

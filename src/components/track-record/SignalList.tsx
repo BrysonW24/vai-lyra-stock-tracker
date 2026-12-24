@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Action, Notice, TickerRow, type Fact } from '@/components/ScreenKit';
+import { roundsToNothing } from '@/lib/format';
 import { formatPct } from '@/lib/track-record';
 import type { SignalListRow, SignalPeriod } from '@/lib/track-record-signals';
 
@@ -22,7 +23,7 @@ function periodFact({ horizon, returnPct }: SignalPeriod): Fact {
   const days = Number(horizon.replace('d', ''));
   const name = `${days} day${days === 1 ? '' : 's'}`;
   if (returnPct === null) return { text: `${name} not yet`, tone: 'muted' };
-  return { text: `${name} ${formatPct(returnPct)}`, tone: returnPct > 0 ? 'up' : returnPct < 0 ? 'down' : 'flat' };
+  return { text: `${name} ${formatPct(returnPct)}`, tone: roundsToNothing(returnPct) ? 'flat' : returnPct > 0 ? 'up' : 'down' };
 }
 
 /** "Thu 10 Dec 15:00 New York", with the year for a signal from another year. */

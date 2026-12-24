@@ -47,7 +47,7 @@ import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { loadOnboardingSummary, markSetupAnswered, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { markProductTourSeen } from '@/lib/product-tour';
 import Link from 'next/link';
-import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
+import { broughtByVisitor, clearOnboardingProgress, loadOnboardingProgress, saveOnboardingProgress, settleBrought } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { ChangeSetupMenu } from '@/components/onboarding/ChangeSetupMenu';
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
@@ -68,7 +68,7 @@ import { SceneSlider } from '@/components/activation/SceneSlider';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
 import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
-import { BroughtSetup } from '@/components/onboarding/BroughtSetup';
+import { BroughtSetup, answeredBeats } from '@/components/onboarding/BroughtSetup';
 import { addDeviceLists, clearDemoCarryover, haveFromDevice, loadDemoCarryover, saveDemoCarryover, withDeviceLists } from '@/lib/demo-carryover';
 
 /** Fire-and-forget activation beacon (closed slug set; not sent without an account, server no-ops anon). */
@@ -353,6 +353,9 @@ export default function OnboardingPage() {
     };
   }, []);
 
+  /** Counts openings: a setup that came along with a new account is settled first, then the page opens on it. */
+  const [opening, setOpening] = useState(0);
+
   // Mount: resume from a saved checkpoint if one exists (so a returning user picks up where they
   // left off), otherwise start a fresh setup. Done in an effect (client-only) to avoid an SSR/
   // hydration mismatch from reading localStorage.
@@ -415,6 +418,13 @@ export default function OnboardingPage() {
       return;
     }
 
+    if (opening === 0 && broughtByVisitor()) {
+      let live = true;
+      void settleBrought().then(() => live && setOpening(1));
+      return () => {
+        live = false;
+      };
+    }
     const saved = loadOnboardingProgress();
     const carried = isSupabaseConfigured() ? loadDemoCarryover() : null;
     // On an account the holdings kept on this device come along. On Look around they stay where they are.
@@ -436,7 +446,7 @@ export default function OnboardingPage() {
       const step = finishedPhase ? steps[0] : saved.currentStep === OLD_SUMMARY_STEP ? OLD_SUMMARY_STEP : resumeSetupQuestionStep(saved.currentStep, steps);
       setState(onAccount ? addDeviceLists(saved.state) : saved.state);
       setCurrentStep(step);
-      setPhase('questionnaire');
+      setPhase(saved.phase === 'brought' ? 'brought' : 'questionnaire');
     } else if (carried) {
       // Post-signup demo carryover: the visitor built a FULL setup in the read-only demo tour.
       // Rehydrate all of it and fast-path - skip the reveal + primer they already saw and land on
@@ -479,7 +489,7 @@ export default function OnboardingPage() {
       logActivation('onboarding_started');
     }
     setHydrated(true);
-  }, []);
+  }, [opening]);
 
   // Money opens on the currency already saved, or on AUD where none is, so an amount is typed beside the
   // one it is kept in. Read each time the step opens. The form waits for it, so the run holds the currency
@@ -617,8 +627,14 @@ export default function OnboardingPage() {
     void handleFinish(skippedState);
   };
 
-  /** What this device already had is kept when setup is skipped: it was never a question in this run. */
-  const notHad = (beats: Beat[]) => beats.filter((beat) => !(state.have as Beat[] | undefined)?.includes(beat));
+  /**
+   * What this device already had is kept when setup is skipped: it was never a question in this run. So is each question
+   * answered before the account was made, from the screen that lists them.
+   */
+  const notHad = (beats: Beat[]) => {
+    const had: Beat[] = phase === 'brought' ? answeredBeats(state) : state.have ?? [];
+    return beats.filter((beat) => !had.includes(beat));
+  };
 
   /** "Skip setup": leave now. This question and every unanswered one after it wait on home. */
   const handleSkipSetup = () => {

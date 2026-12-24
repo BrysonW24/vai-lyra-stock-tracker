@@ -20,7 +20,7 @@ export default function ModelsPage() {
       </section>
       <ModelKey models={models} ids={[...new Set([...app, ...night].flatMap((job) => job.order))]} />
       <Jobs label="In the app" jobs={app} models={models} />
-      <Jobs label="At night" jobs={night} models={models} />
+      <Jobs label="On a schedule" jobs={night} models={models} />
       <Jobs label="Not built yet" jobs={COMING_JOBS} models={models} />
     </Frame>
   );

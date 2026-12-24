@@ -137,6 +137,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
   const [profileProblems, setProfileProblems] = useState<{ name?: string | null; email?: string | null }>({});
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
+  const [pasteProblem, setPasteProblem] = useState<string | null>(null);
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [agentActions, setAgentActions] = useState(false);
   const [serverDeleteBusy, setServerDeleteBusy] = useState(false);
@@ -332,6 +333,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
   function commitAi(next: AiSettings) {
     setAiSaveError(null);
+    setPasteProblem(null);
     if (!saveAi(next)) {
       setAiSaveError('Could not save the AI settings on this device. The key was not stored.');
       return;
@@ -342,11 +344,15 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   }
 
   async function pasteAiKey() {
+    // Cleared first, so a second press that ends the same way is read out again.
+    setPasteProblem(null);
     try {
-      const text = await navigator.clipboard.readText();
-      if (text) setAi((prev) => ({ ...prev, apiKey: text.trim() }));
+      const key = (await navigator.clipboard.readText()).trim();
+      // Nothing to paste leaves whatever is already in the box. What was on the clipboard is never shown or logged.
+      if (key) setAi((prev) => ({ ...prev, apiKey: key }));
+      else setPasteProblem('There is no text on your clipboard, so copy the key first or type it in the box.');
     } catch {
-      /* clipboard unavailable - the user can long-press the field to paste instead */
+      setPasteProblem('Your browser did not let Lyra read the clipboard, so type the key in the box instead.');
     }
   }
 
@@ -634,7 +640,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     className={`${inputClass} min-w-0 flex-1`}
                     value={ai.apiKey}
                     placeholder={PROVIDER_META[ai.provider].keyPlaceholder}
-                    onChange={(event) => setAi({ ...ai, apiKey: event.target.value })}
+                    aria-describedby={pasteProblem ? 'acct-key-paste' : undefined}
+                    onChange={(event) => {
+                      setPasteProblem(null);
+                      setAi({ ...ai, apiKey: event.target.value });
+                    }}
                   />
                   <button
                     type="button"
@@ -653,6 +663,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     </button>
                   )}
                 </div>
+                <FieldError id="acct-key-paste" message={pasteProblem} />
               </div>
 
               <div className="grid min-w-0 gap-1">

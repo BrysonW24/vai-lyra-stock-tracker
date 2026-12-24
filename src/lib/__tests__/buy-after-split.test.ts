@@ -227,7 +227,8 @@ describe('what the return counts after such buys', () => {
         const have = lots.reduce((sum, lot) => sum + lot.shares, 0);
         if (next(2) || have <= 1) {
           const shares = 1 + next(400);
-          await trade('buy', shares, read.price);
+          // With no day a buy has no purchase day, and its sale is named and not costed (sold-shares.test.ts).
+          await trade('buy', shares, read.price, TODAY);
           lots.push({ shares, price: read.price });
         } else {
           let left = 1 + next(have - 1);

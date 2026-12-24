@@ -25,6 +25,8 @@ interface TrackRecordResponse extends TrackRecord {
   ok: boolean;
   demo?: boolean;
   window: { from: string; to: string } | null;
+  /** When these figures were worked out. The page is given the last good answer while a new one is measured. */
+  measuredAt?: string;
   /** Left out of replies cached before the test existed. */
   scoreTest?: ScoreTest | null;
 }
@@ -384,6 +386,7 @@ export function TrackRecordView() {
                       {data.demo ? <DataMark kind="sample" /> : null}
                       <span>
                         {withCommas(data.totalOutcomes)} signals recorded{data.window ? `, ${dayWords(data.window.from)} to ${dayWords(data.window.to)}` : ''}.
+                        {data.measuredAt ? ` Measured ${dayWords(new Date(data.measuredAt).toLocaleDateString('en-CA'))}.` : ''}
                       </span>
                     </p>
                     {tier ? <Notice kind="caution" headline={tier[0]} lines={[tier[1]]} /> : null}

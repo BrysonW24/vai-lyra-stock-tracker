@@ -249,8 +249,8 @@ describe('the models, the tests and the limits', () => {
     expect(screen.getByRole('region', { name: 'Jobs on free, open models' }).textContent).toContain(`${all.filter((one) => one.mode === 'open').length} of ${all.length}`);
     const rows = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('link').filter((link) => link.getAttribute('href')!.startsWith('/transparency/models/'));
     expect(rows('In the app')).toHaveLength(all.filter((one) => one.runs === 'app').length);
-    expect(rows('At night')).toHaveLength(all.filter((one) => one.runs !== 'app').length);
-    expect(rows('At night').map((link) => link.textContent)).toContain('100-chart read, built, switched off');
+    expect(rows('On a schedule')).toHaveLength(all.filter((one) => one.runs !== 'app').length);
+    expect(rows('On a schedule').map((link) => link.textContent)).toContain('100-chart read, built, switched off');
     for (const link of rows('Not built yet')) expect(link.textContent).toContain('not built yet');
   });
 
