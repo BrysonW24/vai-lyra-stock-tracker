@@ -6,7 +6,7 @@ import { DataLabel } from '@/components/phone/DataLabel';
 import { Notice, TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { buildNeedsYou } from '@/lib/today';
-import { useOneNameLimit } from '@/lib/use-one-name-limit';
+import { oneNameLimit } from '@/lib/size-limit';
 
 /** Home shows this many; the Portfolio page has the rest. */
 const SHOWN = 3;
@@ -43,8 +43,7 @@ export function SimpleNeedsYou({
   /** The server's clock, so the first paint and the browser agree on "today". */
   nowIso: string;
 }) {
-  // A visitor looking around answered setup on this device, and the trade check on Portfolio reads that answer too.
-  const limit = useOneNameLimit(maxPositionPct, mode === 'demo');
+  const limit = oneNameLimit(maxPositionPct);
   const card = (sub: string | undefined, children?: React.ReactNode, label?: React.ReactNode) => (
     <SimpleSection title="Needs you" icon={BellRing} href="/portfolio" linkLabel="Open portfolio" sub={sub} label={label} rows={Boolean(children)}>
       {children}
