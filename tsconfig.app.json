@@ -7,6 +7,8 @@
     "node_modules",
     "vitest.config.ts",
     "tests/e2e",
-    "playwright.config.ts"
+    "tests/walk",
+    "playwright.config.ts",
+    "playwright.walk.config.ts"
   ]
 }

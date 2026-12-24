@@ -107,7 +107,8 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
-      const byKey = new Map(lots.map((lot) => [lotKey(symbol, lot.purchase_date, Number(lot.average_buy_price)), lot]));
+      // A removed lot can share its day and price with one still held. The held one goes in last, so it is the one found.
+      const byKey = new Map([...lots.filter((lot) => !lot.is_active), ...active].map((lot) => [lotKey(symbol, lot.purchase_date, Number(lot.average_buy_price)), lot]));
       const values = (row: ImportRow) => ({
         quantity: row.quantity,
         // No cost: keep what is stored (null, or 0 where the older column takes no null).

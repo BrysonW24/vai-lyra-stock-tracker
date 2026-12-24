@@ -261,7 +261,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const [soloCashNoCurrency, setSoloCashNoCurrency] = useState(false);
   const [localHeld, setLocalHeld] = useState<readonly LocalHolding[]>([]);
   // With none saved, money is in the currency the chosen company is priced in; with no company chosen yet, it has none.
-  const localCurrency = tradeCurrency(symbol, lookedUp?.currency);
+  // A bare "CBA" is only known to be Australian once it is looked up, so until then its currency is not known.
+  const listingKnown = ctx !== undefined || lookedUp !== null || symbol.includes('.');
+  const localCurrency = listingKnown ? tradeCurrency(symbol, lookedUp?.currency) : 'unknown';
   const listedIn = symbol ? localCurrency : '';
   const activeCurrency = savedCurrency ?? (listedIn === 'unknown' ? '' : listedIn);
   const base = activeCurrency.toUpperCase();
