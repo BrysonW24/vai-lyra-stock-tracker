@@ -31,7 +31,7 @@ export type InsiderRole = (typeof ROLES)[keyof typeof ROLES];
 export interface CompanyFacts {
   does?: {
     text: string;
-    /** The day the report's year ended, when SEC gives it: "From its annual report for the year to 31 Dec 2025". */
+    /** The day the report's year ended, when SEC gives it: "Written from its annual report for the year to 31 Dec 2025". */
     yearEnded?: string;
     filed: string;
     sourceUrl: string;

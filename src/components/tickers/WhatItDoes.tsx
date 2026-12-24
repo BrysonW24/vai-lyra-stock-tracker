@@ -18,14 +18,14 @@ export function WhatItDoesLoading() {
   );
 }
 
-/** One sentence from the company's own annual report, and the report it came from, which opens at SEC. */
+/** One sentence an AI model wrote from the company's annual report and a second one checked, and the report, which opens at SEC. */
 export function WhatItDoesCard({ does }: { does: NonNullable<CompanyFacts['does']> }) {
   return (
     <CompanyCard title={TITLE}>
       <p className="break-words text-body text-ink">{does.text}</p>
       <p className="text-small text-ink-3">
         <a href={does.sourceUrl} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>
-          {does.yearEnded ? `From its annual report for the year to ${writtenDay(does.yearEnded)}` : `From its annual report, filed ${writtenDay(does.filed)}`}
+          {does.yearEnded ? `Written from its annual report for the year to ${writtenDay(does.yearEnded)}` : `Written from its annual report, filed ${writtenDay(does.filed)}`}
           <ArrowUpRight aria-hidden size={12} strokeWidth={ICON.stroke} className="ml-[2px] inline align-[-1px]" />
         </a>
       </p>

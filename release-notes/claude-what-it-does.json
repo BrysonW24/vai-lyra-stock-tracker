@@ -1,7 +1,7 @@
 {
   "title": "The stock page can say what a company does",
   "highlights": [
-    "A new card gives one sentence on what a US company does, from its own annual report, with a link to the report.",
+    "A new card gives one sentence on what a US company does. An AI model writes it from the company's annual report, a second one checks it, and a link opens the report.",
     "For an ASX company it says plainly that Lyra doesn't have this yet."
   ],
   "bump": "patch"

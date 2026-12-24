@@ -2,11 +2,12 @@
 
 import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
-import { Action, HeadlineRow, ICON, NOTICE_LINK, PlainRow } from '@/components/ScreenKit';
+import { Action, HeadlineRow, ICON, NOTICE_LINK } from '@/components/ScreenKit';
 import { ChartKeys, SplitBar } from '@/components/ScreenKitCharts';
 import type { CompanyFacts } from '@/lib/ingestion/company-facts';
+import { writtenDay } from '@/lib/local-day';
 import { CompanyCard } from './CompanyCard';
-import { BOUGHT, SOLD, initials, linkedIn, monthStrip, photoSrc, spanWords, tradeRows } from './who-runs-it';
+import { BOUGHT, SOLD, footnoteLines, initials, linkedIn, monthStrip, photoSrc, photoToShow, readSpan, spanWords, tradeRows } from './who-runs-it';
 
 const RUNS_TITLE = 'Who runs it';
 const TRADES_TITLE = 'Who is buying and selling';
@@ -53,6 +54,11 @@ function Person({ runs, companyName, photo, onPhotoFailed }: { runs: Runs; compa
         {runs.wikipediaUrl ? <Action href={runs.wikipediaUrl} external quiet wide>Wikipedia<Out /></Action> : null}
         <Action href={link.href} external quiet wide>{link.label}<Out /></Action>
       </div>
+      <p className="text-small text-ink-3">
+        <a href={runs.sourceUrl} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>Named in an SEC filing on {writtenDay(runs.filed)}</a>
+        {', and by '}
+        <a href={runs.wikidataUrl} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>Wikidata</a>
+      </p>
     </>
   );
 }
@@ -62,7 +68,7 @@ function Trades({ insiders }: { insiders: Insiders }) {
   if (rows.length === 0 && insiders.months.length === 0) {
     return (
       <ul>
-        <PlainRow tall name="No share trades filed" second="In the last 12 months" />
+        <HeadlineRow title="No buying or selling we could read" meta={`SEC filings, ${readSpan(insiders)}`} href={insiders.sourceUrl} external />
       </ul>
     );
   }
@@ -79,6 +85,7 @@ function Trades({ insiders }: { insiders: Insiders }) {
         ))}
       </ul>
       {insiders.latest.some((trade) => trade.onPlan) ? <p className="text-small text-ink-3">On a plan means the sale was arranged in advance.</p> : null}
+      {footnoteLines(insiders).map((line) => <p key={line} className="text-small text-ink-3">{line}</p>)}
     </>
   );
 }
@@ -100,7 +107,7 @@ function PhotoCredit({ photo }: { photo: NonNullable<Runs['photo']> }) {
  */
 export function WhoRunsItCard({ companyName, runs, insiders }: { companyName: string; runs?: Runs; insiders?: Insiders }) {
   const [photoFailed, setPhotoFailed] = useState(false);
-  const photo = photoFailed ? undefined : runs?.photo;
+  const photo = photoFailed ? undefined : photoToShow(runs?.photo);
   return (
     <CompanyCard title={runs ? RUNS_TITLE : TRADES_TITLE}>
       {runs ? <Person runs={runs} companyName={companyName} photo={photo} onPhotoFailed={() => setPhotoFailed(true)} /> : null}
