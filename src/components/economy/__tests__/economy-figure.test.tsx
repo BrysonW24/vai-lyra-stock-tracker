@@ -37,12 +37,33 @@ it('draws the chart in a card from 3 years, then the parts and the next figures'
   expect(container.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
   // The credit keeps its last two words together, with a no-break space.
   expect(container.querySelector('figcaption')?.textContent).toMatch(/^Lyra's chart from ABS\sdata\./);
+  // The card as frame 3 draws it: the chart, the ranges under it, the credit. The page is headed with the
+  // figure's name, so the card does not repeat it, and the chosen range says how far back the line goes.
+  const figure = container.querySelector('figure')!;
+  const range = within(figure).getByText('3 years', { selector: 'button' });
+  expect(figure.querySelector('[role=img]')!.compareDocumentPosition(range) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(figure).queryByText('Inflation')).toBeNull();
+  expect(figure.textContent).not.toContain('September 2023 ·');
+  // Every reading is still one tap down.
+  expect(within(figure).getByText('View readings')).toBeTruthy();
   const parts = screen.getByRole('region', { name: 'The parts' });
   expect(within(parts).getByText('Headline')).toBeTruthy();
   expect(within(parts).getByText('Trimmed mean')).toBeTruthy();
   expect(parts.textContent).toContain('ABS · 6 Jan 2027');
   // Both of these are for September, so neither row repeats the period the page is headed with.
   expect(parts.textContent).not.toContain('Sep 2026');
+});
+
+it('credits an RBA chart without naming the RBA twice, and says where the line starts and ends when there is no range to choose', () => {
+  const days = [{ period: '2026-11-17', value: 0.652 }, { period: '2026-12-17', value: 0.6603 }];
+  const dollar = indicator('dollar', { agency: 'RBA', unit: 'usd', value: 0.6603, previous: 0.659, period: '2026-12-17', history: days });
+  const { container } = render(<EconomyFigure read={{ ...readEconomy(JUNE_2026), context: [dollar] }} id="dollar" today="2026-12-18" />);
+  // Sentences keeps the last two words of a line together with a no-break space.
+  const words = container.querySelector('figure')?.textContent?.replace(/\u00a0/g, ' ') ?? '';
+  expect(words).toContain("Lyra's chart from RBA data.");
+  expect(words).toContain('Source: RBA, f11.1 FXRUSD, 17 Dec 2026.');
+  expect(words).toContain('17 Nov 2026 · US$0.6520');
+  expect(words).toContain('17 Dec 2026 · US$0.6603');
 });
 
 it('dates the second figure in the parts when it covers another period', () => {
@@ -101,7 +122,7 @@ it('says the cash rate is the month\'s average, on its label, in its parts and i
   render(<EconomyReport read={read} today="2026-12-18" />);
   const digest = within(screen.getByRole('region', { name: 'What changed since the last figures' }));
   expect(digest.getByText('Average cash rate rose to 4.60%, from 4.36%.')).toBeTruthy();
-  expect(digest.getByText('RBA monthly average · Oct 2026')).toBeTruthy();
+  expect(digest.getByText('RBA monthly average · Oct')).toBeTruthy();
   // The RBA's chart of that name draws its target, which this is not.
   expect(document.body.textContent).not.toContain('Cash Rate Target');
 });
@@ -112,7 +133,7 @@ it('names a figure that could not be fetched, and says so when nothing could be'
   // The figure's own block comes first; its related figures, one tap down, name it again.
   const block = screen.getAllByText('Not available')[0].parentElement!;
   expect(block.firstElementChild?.textContent).toBe('Cash rate');
-  expect(block.textContent).toContain('RBA figure did not load. Tried 11 Feb.');
+  expect(block.textContent).toContain('RBA table did not load. Tried 11 Feb.');
   // The next release date does not depend on this one having loaded.
   const parts = screen.getByRole('region', { name: 'The parts' });
   expect(within(parts).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Next cash rate decisionRBA · 23 Mar 2027']);
