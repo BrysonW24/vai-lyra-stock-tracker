@@ -71,7 +71,7 @@ def _repo(user_ids=(), positions=()):
     return repo
 
 
-def _run(monkeypatch, repo, provider=None, settings=None, dispatch=None, sends=None):
+def _run(monkeypatch, repo, provider=None, settings=None, dispatch=None, sends=None, decide=None):
     """Run the real scanner against fakes. Returns the Telegram sends as (message, chat_id)."""
     sends = [] if sends is None else sends
 
@@ -85,7 +85,7 @@ def _run(monkeypatch, repo, provider=None, settings=None, dispatch=None, sends=N
     monkeypatch.setattr(scanner, "should_run_now", lambda _s: True)
     monkeypatch.setattr(scanner, "_capture_market_context", lambda _r: None)
     monkeypatch.setattr(scanner, "send_telegram_message", fake_send)
-    monkeypatch.setattr(scanner, "signal_alert_decision", lambda *a: MagicMock(should_send=False))
+    monkeypatch.setattr(scanner, "signal_alert_decision", decide or (lambda *a: MagicMock(should_send=False)))
     if dispatch is not None:
         monkeypatch.setattr(scanner, "dispatch_notification", dispatch)
     scanner.main()
@@ -364,3 +364,23 @@ def test_a_message_inside_quiet_hours_is_sent_silently_never_dropped(monkeypatch
     scanner.main()
 
     assert sent == [True]
+
+
+def test_a_setup_alert_carries_its_days_move_and_whether_the_day_had_closed(monkeypatch) -> None:
+    """The short Telegram message shows both. They travel with the alert, not with every stored signal."""
+    figures = {"session_closed": False, "day_change_pct": 3.4}
+    routed: list[tuple] = []
+    monkeypatch.setattr(scanner, "reading_figures", lambda closes, zone: figures)
+    monkeypatch.setattr(scanner, "_route_signal_alert", lambda _r, _s, _id, _t, signal, decision, _m: routed.append((signal, decision)) or 1)
+
+    def strong(signal, *_):
+        return AlertDecision(True, signal.symbol, "strong_setup", "telegram", "New strong setup.", 6, signal.raw_payload, user_id=None)
+
+    repo = _repo()
+    repo.load_active_tickers.return_value = [Ticker(symbol="AAA", provider_symbol="AAA")]
+    _run(monkeypatch, repo, decide=strong)
+
+    [(signal, decision)] = routed
+    assert {key: decision.payload[key] for key in figures} == figures
+    assert decision.payload["close"] == signal.raw_payload["close"]
+    assert not figures.keys() & signal.raw_payload.keys()
