@@ -552,7 +552,7 @@ export async function addLocalTradeLog(input: {
   if (split && factor && before) notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${sharesWere(before.quantity, 'saved ')} counted as ${formatShares(inTodaysShares(before, factor).quantity)}.`);
   if (tradeFactor) notes.push(tradeNote(shares, tradeFactor));
   if (before && tradedBefore?.state === 'unknown') {
-    notes.push(`${symbol} split ${splitDays(tradedBefore)}, after this trade, and its price does not say if its ${sharesWere(shares)} typed before or after that. Lyra counted ${formatShares(shares)}. Check your ${symbol} shares on Portfolio.`);
+    notes.push(`${symbol} split ${splitDays(tradedBefore)}, after this trade, and its price does not say if its ${sharesWere(shares)} typed before or after that, so Lyra counted ${formatShares(shares)}.`, `Check your ${symbol} shares on Portfolio.`);
   }
   if (factor || tradeFactor) notes.push(`You hold ${formatShares(log.holding_after?.quantity ?? 0)} now.`);
   if (notes.length) input.onNotice?.(notes.join(' '));

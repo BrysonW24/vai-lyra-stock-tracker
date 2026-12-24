@@ -143,7 +143,7 @@ describe('a trade dated before the split, logged after the holding was counted i
     await count();
     const { said } = await trade('buy', 4, 200, '2024-01-10');
     expect(held()!.quantity).toBe(109);
-    expect(said).toContain('its price does not say if its 4 shares were typed before or after that. Lyra counted 4. Check your NVDA shares on Portfolio.');
+    expect(said).toContain('its price does not say if its 4 shares were typed before or after that, so Lyra counted 4. Check your NVDA shares on Portfolio.');
   });
 
   it('speaks of one share as one', async () => {
