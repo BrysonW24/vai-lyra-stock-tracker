@@ -185,7 +185,7 @@ describe.each([
   ['SourceLine', (href: string) => createElement(SourceLine, { source: 'Example source', href })],
   ['BackRow', (href: string) => createElement(BackRow, { label: 'NWR', href })],
   ['StepHeader', (href: string) => createElement(StepHeader, { step: 2, of: 3, backHref: href })],
-  ['StatusCard', (href: string) => createElement(StatusCard, { title: 'Example card', link: { label: 'Manage', href } })],
+  ['StatusCard', (href: string) => createElement(StatusCard, { icon: null, title: 'Example card', line: 'Example line', link: { label: 'Manage', href } })],
   ['NextSteps', (href: string) => createElement(NextSteps, { steps: [{ kind: 'go', label: 'Open', href }] })],
   ['MarketTiles', (href: string) => createElement(MarketTiles, { label: 'Markets', tiles: [{ name: 'Example market', move: '+1.0%', tone: 'up', href }] })],
   ['ThemeMap', (href: string) => createElement(ThemeMap, { label: 'Themes', blocks: [{ name: 'Example theme', weight: 1, move: 1, text: '+1.0%', href }] })],
