@@ -31,14 +31,17 @@ export async function rows<T>(query: Answer<T>): Promise<T[]> {
   return data;
 }
 
-/** The rows, or none when there is no database or the read failed. */
-export async function optional<T>(client: SupabaseLike | null, query: (db: SupabaseLike) => Answer<T>): Promise<T[]> {
+/** The rows, and whether the read failed: for a list whose being empty is told to the reader. */
+async function listed<T>(client: SupabaseLike | null, query: (db: SupabaseLike) => Answer<T>): Promise<{ list: T[]; unread: boolean }> {
   try {
-    return client ? await rows<T>(query(client)) : [];
+    return client ? { list: await rows<T>(query(client)), unread: false } : { list: [], unread: true };
   } catch {
-    return [];
+    return { list: [], unread: true };
   }
 }
+
+/** The rows, or none when there is no database or the read failed. */
+export const optional = async <T>(client: SupabaseLike | null, query: (db: SupabaseLike) => Answer<T>): Promise<T[]> => (await listed<T>(client, query)).list;
 
 const sydneyDate = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: SYDNEY });
 const plusDays = (ms: number, n: number) => sydneyDate(ms + n * 86_400_000);
@@ -79,10 +82,10 @@ async function recentScan(client: SupabaseLike, ms: number): Promise<{ scans: Sc
 export const scanInputs = (client: SupabaseLike, ms: number) => recentScan(client, ms).catch(() => ({ scans: [] as Scan[], prior: [] as Scan[] }));
 
 /** The companies' names and when they report. */
-export async function companyInputs(client: SupabaseLike | null, ms: number): Promise<Required<Pick<Inputs, 'companies' | 'earnings'>>> {
+export async function companyInputs(client: SupabaseLike | null, ms: number): Promise<Required<Pick<Inputs, 'companies' | 'earnings' | 'earningsUnread'>>> {
   const [companies, earnings] = await Promise.all([
     optional<NonNullable<Inputs['companies']>[number]>(client, (db) => db.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).limit(500)),
-    optional<{ symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null }>(client, (db) =>
+    listed<{ symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null }>(client, (db) =>
       db
         .from('company_events')
         .select('symbol,ticker,event_date,source_name')
@@ -94,22 +97,26 @@ export async function companyInputs(client: SupabaseLike | null, ms: number): Pr
   ]);
   return {
     companies,
-    earnings: earnings.flatMap((r) => {
+    earningsUnread: earnings.unread,
+    earnings: earnings.list.flatMap((r) => {
       const symbol = (r.symbol || r.ticker || '').toUpperCase();
       return symbol && r.event_date ? [{ symbol, date: r.event_date.slice(0, 10), source: r.source_name }] : [];
     }),
   };
 }
 
-/** The reader's own names: symbols and the level they set, nothing about their size. */
-export async function ownNames(client: SupabaseLike | null, user: string): Promise<Required<Pick<Inputs, 'holdings' | 'watched'>>> {
+/**
+ * The reader's own names: symbols and the level they set, nothing about their size. A read that lists every
+ * holding asks for more of them than one that counts them.
+ */
+export async function ownNames(client: SupabaseLike | null, user: string, most = 50): Promise<Required<Pick<Inputs, 'holdings' | 'watched'>>> {
   const [holdings, watched] = await Promise.all([
     optional<{ symbol: string }>(client, (db) => db.from('portfolio_positions').select('symbol').eq('user_id', user).eq('is_active', true).limit(1000)),
     optional<{ symbol: string; target_price: number | null }>(client, (db) => db.from('watchlist_items').select('symbol,target_price').eq('user_id', user).eq('is_active', true).limit(50)),
   ]);
   return {
     // A row is a purchase, and a name is asked about once.
-    holdings: [...new Set(holdings.flatMap((r) => (r.symbol ? [r.symbol.toUpperCase()] : [])))].slice(0, 50),
+    holdings: [...new Set(holdings.flatMap((r) => (r.symbol ? [r.symbol.toUpperCase()] : [])))].slice(0, most),
     watched: watched.flatMap((r) => (r.symbol ? [{ symbol: r.symbol.toUpperCase(), target_price: r.target_price }] : [])),
   };
 }
@@ -158,7 +165,7 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
         .gte('detected_at', new Date(ms - 36 * 3_600_000).toISOString())
         .limit(100),
     ),
-    optional<NonNullable<Inputs['calendar']>[number]>(client, (db) =>
+    listed<NonNullable<Inputs['calendar']>[number]>(client, (db) =>
       db
         .from('market_calendar_events')
         .select('event_date,title,importance,source_name')
@@ -184,7 +191,8 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
     world,
     reports,
     events,
-    calendar,
+    calendar: calendar.list,
+    calendarUnread: calendar.unread,
     ipos,
     ...pulse,
     // A story seen twice keeps its first copy, so the tagged ones come first.

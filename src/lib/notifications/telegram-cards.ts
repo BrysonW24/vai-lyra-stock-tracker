@@ -184,6 +184,33 @@ function followupCard(event: NotificationEvent, symbol: string, figures: Figures
 }
 
 /**
+ * A name the scan newly reads as a strong setup. It says what was read and the figures: the price at
+ * that reading with its move on the day, and the score with its change. It never says what to do about
+ * it. "On the day", with the day in the closing line: an alert held overnight must not read as today's.
+ */
+function setupCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
+  const score = number(figures.signal_score);
+  if (score === null) return null;
+  const price = number(figures.close);
+  const change = number(figures.score_delta);
+  const by = change === null ? 0 : Math.round(Math.abs(change));
+  const read = marketDay(figures.candle_time, event, symbol);
+  const pct = number(figures.day_change_pct);
+  const move = pct === null ? null : Number(pct.toFixed(1));
+  return card(
+    'Turning up after a fall',
+    // Lyra's own name for the company first; the name the alert carries only where Lyra has none.
+    companyLine(symbol, { ...figures, ticker_name: figures.ticker_name ?? tickerWords(symbol).name ?? figures.company_name }),
+    [
+      ...(price === null || price <= 0 ? [] : [`${move === null || move === 0 ? '' : `${arrow(move > 0)} `}<b>${escape(money(price, symbol))}${move === null ? '' : `, ${signed(move)} on the day`}</b>`]),
+      `Setup score ${Math.round(score)} out of 100${by === 0 ? '' : `, ${change! > 0 ? 'up' : 'down'} ${by}`}.`,
+    ],
+    read ? closing(figures.session_closed === true ? `${read} close` : `Reading of ${read}`) : RESEARCH,
+    { label: 'Why it qualified', path: `/tickers/${encodeURIComponent(symbol)}` },
+  );
+}
+
+/**
  * A year of holding coming up, from the reader's own records. A sale on the anniversary itself is a day
  * early, so the date is followed by the day it counts from.
  */
@@ -440,6 +467,8 @@ export function telegramCard(event: NotificationEvent): TelegramCard | null {
   if (event.type === 'portfolio_price_move') return holdingCard(event, symbol, figures);
   if (event.type === 'watchlist_price_move') return watchedCard(event, symbol, figures);
   if (event.type === 'signal_followup') return followupCard(event, symbol, figures);
+  // Only a new strong setup: a score jump, a forming setup and a setup that ended keep the longer look.
+  if (event.type === 'signal_alert' && event.dedupeKey.startsWith(`signal_alert:${symbol}:strong_setup:`)) return setupCard(event, symbol, figures);
   if (event.type === 'cgt_anniversary') return yearHeldCard(symbol, figures);
   return null;
 }
