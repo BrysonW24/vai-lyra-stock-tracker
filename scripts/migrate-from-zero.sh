@@ -47,6 +47,8 @@ echo "migrate-from-zero: asserting the trade functions are callable by signed-in
 $PSQL -f scripts/trade-function-grants.sql
 echo "migrate-from-zero: asserting a chat buy keeps its fee and day, and undo restores them (scripts/trade-fee-day.sql)"
 $PSQL -f scripts/trade-fee-day.sql
+echo "migrate-from-zero: asserting a buy whose day is not known saves none, and undo restores it (scripts/trade-day-unknown.sql)"
+$PSQL -f scripts/trade-day-unknown.sql
 echo "migrate-from-zero: asserting undo keeps a lot the reader changed since the buy (scripts/undo-keeps-account-changes.sql)"
 $PSQL -f scripts/undo-keeps-account-changes.sql
 echo "migrate-from-zero: asserting no currency is guessed: no default, a trade with none saved is refused and changes nothing (scripts/currency-not-guessed.sql)"
