@@ -1,0 +1,6 @@
+{
+  "title": "Feedback posts can be found by the word feedback",
+  "highlights": [
+    "A post you send as Other now has the plain word Feedback in its title on GitHub, so a search there finds it. Before, an unseen character sat inside the word, here and wherever you typed feedback yourself."
+  ]
+}
