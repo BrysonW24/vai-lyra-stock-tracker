@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import type { SentMessage } from '@/lib/messaging/centre';
+import { doubtLine, type SentMessage } from '@/lib/messaging/centre';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -49,6 +49,7 @@ const via = (message: SentMessage) => message.channels.map((channel) => channelN
 function outcomeLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return 'Not sent yet - waiting for quiet hours or your hourly limit';
   if (message.outcome === 'failed') return `Could not be delivered by ${via(message)}`;
+  if (message.outcome === 'unconfirmed') return doubtLine(message.doubt, via(message));
   return `Sent by ${via(message)}${message.opened ? ' - opened' : ''}`;
 }
 
@@ -56,6 +57,7 @@ function outcomeLine(message: SentMessage): string {
 function rowLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return ', held';
   if (message.outcome === 'failed') return ` \u00b7 Could not be delivered by ${via(message)}`;
+  if (message.outcome === 'unconfirmed') return ` \u00b7 ${doubtLine(message.doubt, via(message))}`;
   return `, ${via(message)}`;
 }
 

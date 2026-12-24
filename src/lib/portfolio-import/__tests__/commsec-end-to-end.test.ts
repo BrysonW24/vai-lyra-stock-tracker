@@ -195,6 +195,46 @@ describe('CommSec files, from the file to the return', () => {
     expect(result.rows).toEqual([{ symbol: 'WTC.AX', quantity: 500, averageBuyPrice: 20, brokerageFee: 12, purchaseDate: '2026-02-03' }]);
   });
 
+  it('a sale note whose code runs on from the security is read', async () => {
+    const note = { id: '120000004', code: 'CBA', units: '4', price: '160.000000', date: '09/11/2026', settles: '11/11/2026', consideration: '640.00', brokerage: '10.00', total: '630.00' };
+    const runOn = (security: string) => pdf('sale.pdf', sold(note).flatMap((placed): Placed[] => (placed[2] === 'SECURITY ORDINARY FULLY PAID' ? [[LEFT, 532, security]] : placed[2] === 'CBA' ? [] : [placed])));
+    const bought10 = confirmations('120000001,N150000001,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed');
+    const result = await readOk([bought10, runOn('SECURITY ORDINARY FULLY PAID CBA')]);
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual([BOOK[0]]);
+    // A word that still describes the security is not a code, so the note is refused whole.
+    expect(why(await read([runOn('SECURITY ORDINARY FULLY PAID CDI')]))).toMatch(/could not be read/);
+    expect(why(await read([runOn('SECURITY ORDINARY FULLY PAID')]))).toMatch(/could not be read/);
+  });
+
+  it('a ledger line that starts as a trade and cannot be read leaves its share out, and says so', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '09/11/2026,C120000004,S 4 CBA AT MARKET,,630.00,630.00',
+      '05/03/2026,C120000003,B 100 BHP @ 40.000000,4019.95,,-4019.95',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
+    expect(result.issues).toEqual([{ line: 2, symbol: 'CBA.AX', reason: 'The buy price must be more than zero. CBA.AX is left out so it is not half counted.' }]);
+  });
+
+  it('shares moved in on the ledger are named as not counted', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '10/03/2026,C120000009,B 50 WES TRANSFER IN,0.00,,0.00',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10]]);
+    expect(result.notes).toContain('Not counted, as they are not a buy or a sell: WES (Transfer).');
+  });
+
+  it('an older ledger, with its Type column and Detail in place of Details, is read the same', async () => {
+    const result = await readOk([csv('Transactions.csv', [
+      'Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($)',
+      '16/05/2019,R39000001,Receipt,,,4019.95,',
+      '14/05/2019,C89000001,Contract,B 100 BHP @ 40.0000,4019.95,,4019.95',
+    ])]);
+    expect(result.rows).toEqual([{ symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 40, brokerageFee: 19.95, purchaseDate: '2019-05-14' }]);
+  });
+
   it('a note with no code on it is refused, and a number alone on a lower line is not taken for one', async () => {
     const words = sold({ id: '120000012', code: '', units: '10', price: '5.000000', date: '09/09/2026', settles: '11/09/2026', consideration: '50.00', brokerage: '10.00', total: '40.00' })
       .filter(([, , text]) => text !== '');

@@ -1,7 +1,7 @@
 'use client';
 
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
-import { scannedWords } from '@/components/radar/words';
+import { rowMove, scannedWords } from '@/components/radar/words';
 import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { setupSymbols } from '@/lib/prime-setups';
 import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+import { priceText, type TickerPageMode } from '@/lib/ticker-screen';
 import { panelClass } from '@/lib/ui';
 import { bySizeChoice } from '@/lib/company-size';
 import { loadDeviceProfile } from '@/lib/preferences/device';
@@ -31,6 +32,11 @@ import { parseScoreBand, scoreBandEdge, scoreBandOf, type BandEdges, type ScoreB
  * the render's five chips, the indicator filters and the sort in one sheet, and the top rows first. A
  * row opens why it scored as its own view, and Open there goes to the ticker page. The engine decides
  * every score and status; this list only filters and orders them.
+ *
+ * One thing is not as the render draws it. A row leads with the price and the day's move, not the
+ * score chip (the founder, 24 Dec 2026: "every single data point is useful like the stock price or
+ * something and the movement not this random score thing, we can show that if it's clicked"). The list
+ * is still in score order, and the score is the first thing on the opened name.
  */
 
 type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
@@ -195,6 +201,7 @@ export function RadarList({
   portfolioSymbols,
   watchlistSymbols,
   solo,
+  mode = solo ? 'solo' : 'supabase',
   unavailable = false,
   readAt,
   readToday,
@@ -209,6 +216,8 @@ export function RadarList({
   watchlistSymbols: string[];
   /** No account: Your list and Portfolio are this device's lists. */
   solo: boolean;
+  /** The dashboard's own mode. Built-in examples show their made-up price only in 'demo'; beside real rows they show none. */
+  mode?: TickerPageMode;
   /** The live read failed. Nothing is drawn in its place. */
   unavailable?: boolean;
   /** The newest time a figure in the list was read; null when every row is an example. */
@@ -501,21 +510,27 @@ export function RadarList({
             <>
               <div ref={list}>
                 <ListCard>
-                  {visible.map((signal, row) => (
-                    <TickerRow
-                      key={signal.symbol}
-                      symbol={signal.symbol}
-                      company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
-                      score={signal.score}
-                      onOpen={() => openName(signal.symbol, row)}
-                      note={
-                        <>
-                          {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
-                          {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) ? <span className="text-xs font-medium text-ink-2">Under US$5</span> : null}
-                        </>
-                      }
-                    />
-                  ))}
+                  {visible.map((signal, row) => {
+                    // Price over the day's move. The score is on the opened name, with why.
+                    const move = rowMove(signal, mode);
+                    return (
+                      <TickerRow
+                        key={signal.symbol}
+                        symbol={signal.symbol}
+                        company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
+                        value={priceText(signal, mode)}
+                        sub={move?.text}
+                        subTone={move?.tone ?? 'flat'}
+                        onOpen={() => openName(signal.symbol, row)}
+                        note={
+                          <>
+                            {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
+                            {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) ? <span className="text-xs font-medium text-ink-2">Under US$5</span> : null}
+                          </>
+                        }
+                      />
+                    );
+                  })}
                 </ListCard>
               </div>
               {/* Side by side, as drawn; Filter and sort keeps the width when the whole list is out. */}

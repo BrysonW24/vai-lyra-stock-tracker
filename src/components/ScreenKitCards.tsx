@@ -1064,10 +1064,13 @@ export function FactorMeters({ factors, label }: { factors: Factor[]; label?: st
             <span className="flex items-baseline justify-between gap-[12px] text-sub">
               <span className="min-w-0 font-semibold text-ink">{name}</span>
               {/* A long reading wraps at 60% of the row. A shorter one never gives way: beside a long name, the name wraps. */}
-              <span className="max-w-[60%] shrink-0 break-words text-right text-ink-2">
-                {reading}
-                {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
-              </span>
+              <span className="max-w-[60%] shrink-0 break-words text-right text-ink-2">{reading}</span>
+              {/*
+                The bar in words, for a screen reader. It follows the reading and is not inside it: hidden words
+                inside the reading's box are still laid out at their full width, so the reading measured wider than
+                its box on a page that draws the meters as it loads (/themes/agi-infrastructure, "93px in 18px").
+              */}
+              {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
             </span>
             <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
               {shown ? <span className="block h-full rounded-full bg-blue" style={{ width: `${shown}%` }} /> : null}

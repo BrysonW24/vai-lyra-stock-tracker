@@ -141,13 +141,71 @@ describe('an item older than the chart is not pinned to its first session', () =
   });
 });
 
+/**
+ * Production does return such charts: the source drops a day whose close is blank, and Tuesday 22 Dec 2026 was
+ * missing for every name (lyra-reader-1, 24 Dec). The market traded that Tuesday.
+ */
+describe('a trading day missing from the chart does not move an item to the next day the chart holds', () => {
+  const noTuesday: ChartSessions = { dates: ['2026-12-18', '2026-12-21', '2026-12-23'], lastDayFinished: true };
+
+  it('published during the missing session: its close is missing, so it has no dot', () => {
+    expect(published('2026-12-22T15:30:00Z', noTuesday)).toEqual(none('no-close')); // Tuesday 10:30am New York
+    expect(published('2026-12-21T22:00:00Z', noTuesday)).toEqual(none('no-close')); // Monday 5pm: Tuesday's close came next
+  });
+
+  it('published after the missing session had closed: the next session is right', () => {
+    expect(published('2026-12-22T21:00:00Z', noTuesday)).toEqual(on('2026-12-23')); // Tuesday, at its close
+    expect(published('2026-12-22T22:00:00Z', noTuesday)).toEqual(on('2026-12-23')); // Tuesday 5pm
+  });
+
+  it('the sessions on either side of the gap are placed as ever', () => {
+    expect(published('2026-12-21T15:30:00Z', noTuesday)).toEqual(on('2026-12-21')); // Monday 10:30am
+    expect(published('2026-12-18T22:00:00Z', noTuesday)).toEqual(on('2026-12-21')); // Friday 5pm: over the weekend
+  });
+
+  it('two days missing in a row: an item from the first of them has no dot either', () => {
+    const noMondayOrTuesday: ChartSessions = { dates: ['2026-12-18', '2026-12-23'] };
+    expect(published('2026-12-21T15:30:00Z', noMondayOrTuesday)).toEqual(none('no-close'));
+  });
+
+  it('an event dated the missing day is not said to fall on a day the market was shut', () => {
+    expect(event('2026-12-22', noTuesday)).toEqual(none('no-close'));
+    expect(event('2026-12-19', noTuesday)).toEqual(none('not-a-session')); // a Saturday
+  });
+
+  it('a listed holiday inside the chart is still a day the market was shut', () => {
+    const overChristmas: ChartSessions = { dates: ['2026-12-24', '2026-12-28'] };
+    expect(event('2026-12-25', overChristmas)).toEqual(none('not-a-session'));
+    expect(published('2026-12-24T22:00:00Z', overChristmas)).toEqual(on('2026-12-28')); // after the 1pm close: Monday
+  });
+
+  it('tells the two apart for an ASX name by the ASX list', () => {
+    expect(event('2026-12-10', { dates: ['2026-12-09', '2026-12-11'] }, 'HGD.AX')).toEqual(none('no-close'));
+    // Monday 28 Dec 2026 is a holiday in Sydney and a session in New York.
+    const overBoxingDay: ChartSessions = { dates: ['2026-12-24', '2026-12-29'] };
+    expect(event('2026-12-28', overBoxingDay, 'HGD.AX')).toEqual(none('not-a-session'));
+    expect(event('2026-12-28', overBoxingDay)).toEqual(none('no-close'));
+  });
+});
+
 describe('a closing time that is not known is never assumed', () => {
   it('outside the years the calendar lists, an afternoon item on its own day is not placed: the day may have been short', () => {
     // Wednesday 24 Dec 2025 closed at 1pm, and the calendar starts in 2026.
     const lastYear: ChartSessions = { dates: ['2025-12-24', '2025-12-26', '2025-12-29'] };
     expect(published('2025-12-24T19:00:00Z', lastYear)).toEqual(none('close-unknown')); // 2pm New York
     expect(published('2025-12-24T16:00:00Z', lastYear)).toEqual(on('2025-12-24')); // 11am: before any close
-    expect(published('2025-12-24T22:00:00Z', lastYear)).toEqual(on('2025-12-26')); // 5pm: after any close
+  });
+
+  it('outside those years a weekday the chart skips may have been a holiday or a missing close: not known, so not placed', () => {
+    // Thursday 25 Dec 2025 was Christmas Day. The calendar starts in 2026 and cannot say so.
+    const lastYear: ChartSessions = { dates: ['2025-12-24', '2025-12-26', '2025-12-29'] };
+    expect(published('2025-12-24T22:00:00Z', lastYear)).toEqual(none('close-unknown')); // Wednesday 5pm New York
+    expect(published('2025-12-25T23:00:00Z', lastYear)).toEqual(on('2025-12-26')); // Thursday 6pm: after any close that day had
+    expect(published('2025-12-27T15:00:00Z', lastYear)).toEqual(on('2025-12-29')); // Saturday: a weekend is known in any year
+    expect(event('2025-12-25', lastYear)).toEqual(none('close-unknown'));
+    expect(event('2025-12-27', lastYear)).toEqual(none('not-a-session'));
+    // The same doubt at the chart's first day: it starts on Friday 26 Dec.
+    expect(published('2025-12-24T22:00:00Z', { dates: ['2025-12-26', '2025-12-29'] })).toEqual(none('close-unknown'));
   });
 
   it('a published item on an ASX name is not placed: Lyra holds no ASX closing times', () => {

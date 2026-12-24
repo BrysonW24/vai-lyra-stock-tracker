@@ -87,15 +87,23 @@ def _parse(value: object) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _part(row: dict[str, Any]) -> str:
+    """Which message of a read this row is for: "part2" for the second. Empty for the first, for its
+    retry and for anything sent as one message. The keys are written by src/lib/circle/send-edition.ts."""
+    tail = str(row.get("idempotency_key") or "").rpartition(":")[2]
+    return tail if tail.startswith("part") and tail[4:].isdigit() else ""
+
+
 def undelivered(rows: Iterable[dict[str, Any]]) -> list[Undelivered]:
     """Every (message, channel) with a failed or unfinished try and no delivered one. The kind is the
-    newest try's; an unfinished retry ("retrying") is unknown whatever its row says."""
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    newest try's; an unfinished retry ("retrying") is unknown whatever its row says. The morning read
+    is sent in parts, and each part has to arrive: the first one does not stand for the second."""
+    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for row in rows:
         if row.get("channel") in CHAT_CHANNELS and row.get("event_id"):
-            groups.setdefault((str(row["event_id"]), str(row["channel"])), []).append(row)
+            groups.setdefault((str(row["event_id"]), str(row["channel"]), _part(row)), []).append(row)
     out: list[Undelivered] = []
-    for (event_id, channel), tries in groups.items():
+    for (event_id, channel, _), tries in groups.items():
         if any(t.get("status") == "sent" for t in tries):
             continue
         bad = [t for t in tries if t.get("status") in ("failed", "retrying")]
