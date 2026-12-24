@@ -216,11 +216,9 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
                 <strong className="text-ink">held, never lost</strong> - late beats lost.
                 Safety-critical alerts always get through.
               </p>
-              <p>
-                Messages, in Account, lists your last 100 account messages. Direct Telegram deliveries
-                stay in your chat. The morning guide and the evening briefing go straight to Telegram
-                and are not listed there.
-              </p>
+              <p>Messages, in Account, lists your last 100 account messages.</p>
+              <p>Direct Telegram deliveries stay in your chat.</p>
+              <p>The morning guide and the evening briefing go straight to Telegram and are not listed there.</p>
             </>
           }
         >
