@@ -3,7 +3,7 @@
   "highlights": [
     "\"Now meets your rule\" is sent when a watched company starts meeting your rule, once. It no longer repeats about every 12 hours while nothing has changed. If the rule stops being met and is met again, you are told again.",
     "A price level you set is reported as crossed only when Lyra has the two hourly prices either side of it. If an hour of prices is missing, no crossing is reported from that gap.",
-    "Both changes mean fewer alerts, never more."
+    "Both changes mean fewer alerts."
   ],
   "bump": "patch"
 }
