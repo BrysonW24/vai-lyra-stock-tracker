@@ -8,7 +8,9 @@ export const metadata = { title: 'Trade log' };
 
 export default async function TradesPage() {
   const data = await getDashboardData();
-  const solo = !(
+  // A visitor on Look around has no account log: what they log is kept on their device, as on Solo, with
+  // their holdings. Asking the account's log for them would only say "Sign in".
+  const solo = data.lookAround === true || !(
     (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );

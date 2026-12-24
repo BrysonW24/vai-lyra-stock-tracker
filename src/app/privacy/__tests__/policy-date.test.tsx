@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import PrivacyPage from '../page';
 import { POLICY } from '../policy-date';
 
+// Back goes to the last Lyra page, else /welcome (PageHeader backFallback), so the page reads the router.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
