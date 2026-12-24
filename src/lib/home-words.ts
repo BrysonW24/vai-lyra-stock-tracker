@@ -33,7 +33,7 @@ type MoveSource = {
 };
 
 /** Date the move on its own exchange. A provider's session date takes priority over the fetch time. */
-function moveSession(source: MoveSource) {
+export function moveSession(source: MoveSource) {
   const supplied = source.sessionDate ?? source.priceDay;
   const stamp = source.asOf ?? source.lastUpdated;
   const day = supplied ?? (stamp && Number.isFinite(Date.parse(stamp)) ? localDayIso(new Date(stamp), listingOf(source.symbol).zone) : null);

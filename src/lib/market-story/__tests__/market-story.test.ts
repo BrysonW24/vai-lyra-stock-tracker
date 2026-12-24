@@ -162,6 +162,8 @@ describe('golden days', () => {
     expect(fact?.text).toBe('3 sources active on NVDA in the 10 trading days to Wed, 9 Dec: company filings, contract awards, news.');
     expect(fact?.text).not.toMatch(/hype|will|expect|bullish|bearish|2026-12-09/i);
     expect([fact?.source.url, ...(fact?.moreSources ?? []).map((s) => s.url)]).toEqual(['https://www.sec.gov/x', 'https://usaspending.gov/y', 'https://theverge.com/z']);
+    // Each source keeps its own read time, not the newest one's.
+    expect([fact?.source.readAt, ...(fact?.moreSources ?? []).map((x) => x.readAt)]).toEqual(['2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z', '2026-12-09T23:00:00Z']);
     expect(story.beats.find((b) => b.beat === 'yours')!.facts.some((f) => f.kind === 'crossover')).toBe(false);
   });
 
@@ -306,5 +308,23 @@ describe('a Friday headline is still told on the Tuesday after a holiday Monday'
     expect(facts.some((f) => f.kind === 'headline')).toBe(true);
     const noClose = buildFacts(base({ now, snapshot: snapshot({ sp500ChangePct: -2, capturedAt: '2027-01-15T21:05:00Z' }), headlines: [friday], previousCloseAt: null }));
     expect(noClose.some((f) => f.kind === 'headline')).toBe(false); // without a close, the 36 hour cap still applies
+  });
+});
+
+describe('when a fact was read', () => {
+  it('keeps an event to come apart from when its date was read', () => {
+    const event = (readAt?: string | null) => buildFacts(base({ catalysts: [{ ...nvdaEarnings, readAt }] })).find((f) => f.kind === 'catalyst')!;
+    expect(event('2026-12-09T20:00:00Z').observedAt).toBe('2026-12-09T20:00:00Z');
+    expect(event('2026-12-09T20:00:00Z').values.date).toBe('2026-12-16');
+    expect(event(null).observedAt).toBe('');
+    expect(event().observedAt).toBe('');
+  });
+
+  it('keeps the two newest headlines, newest first, by when they were published', () => {
+    const heads = [30, 2, 9].map((hours) => ({ ...headline(`Wall Street slides ${hours}`, hours), url: `https://example.com/${hours}` }));
+    const why = buildFacts(base({ snapshot: snapshot({ sp500ChangePct: -2.1 }), headlines: heads })).filter((f) => f.kind === 'headline');
+    expect(why.map((f) => f.source.url)).toEqual(['https://example.com/2', 'https://example.com/9']);
+    expect(why.map((f) => f.observedAt)).toEqual(['', '']);
+    expect(why[0]!.source.publishedAt).toBe(heads[1]!.at);
   });
 });
