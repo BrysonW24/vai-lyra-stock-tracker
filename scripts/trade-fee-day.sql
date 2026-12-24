@@ -1,6 +1,6 @@
--- trade-fee-day.sql - run by migrate-from-zero.sh after the migrations (093, board rows 396/502).
+-- trade-fee-day.sql - run by migrate-from-zero.sh after the migrations (093 and 129, board rows 396/502).
 -- A chat buy with a fee and a day: the fee comes out of cash and joins the lot's fees, the day dates a new
--- lot or moves a held lot earlier only, a future day or negative fee is refused, and undo restores the
+-- lot or moves a held lot earlier only, a held lot with no day keeps none, a future day or negative fee is refused, and undo restores the
 -- lot, its fee, its date and the cash exactly. Runs as `authenticated` with a JWT sub, where RLS applies.
 
 set client_min_messages = warning;
@@ -14,7 +14,7 @@ insert into public.profiles (id, email, display_name) values ('44444444-4444-444
 update public.profiles set base_currency = 'USD' where id = '44444444-4444-4444-4444-444444444444';
 insert into public.operator_profiles (user_id) values ('44444444-4444-4444-4444-444444444444') on conflict (user_id) do nothing;
 update public.operator_profiles set cash_available = 10000 where user_id = '44444444-4444-4444-4444-444444444444';
-insert into public.stock_tickers (symbol, company_name) values ('FEEDAY', 'Fee and day test ticker') on conflict (symbol) do nothing;
+insert into public.stock_tickers (symbol, company_name) values ('FEEDAY', 'Fee and day test ticker'), ('NODAY', 'No purchase day test ticker') on conflict (symbol) do nothing;
 
 -- Supabase grants table DML to `authenticated`; vanilla Postgres does not (see rls-tenant-fence.sql).
 grant select, insert, update on public.portfolio_positions, public.user_trade_logs, public.operator_profiles to authenticated;
@@ -142,3 +142,34 @@ end $$;
 reset role;
 delete from public.user_trade_logs where user_id = '44444444-4444-4444-4444-444444444444';
 delete from public.portfolio_positions where user_id = '44444444-4444-4444-4444-444444444444';
+
+-- A lot held with no purchase day keeps none through dated buys, early or late (129), and through their undo.
+insert into public.portfolio_positions (user_id, symbol, quantity, average_buy_price, currency, purchase_date, is_active)
+  values (auth.uid(), 'NODAY', 10, 100, 'USD', null, true);
+do $$
+declare r jsonb;
+begin
+  r := public.log_buy_trade('NODAY', 100, 1, 100, 'chat', null, 'USD', 0, date '2026-12-02');
+  insert into fd_ids values ('noday', (r->>'id')::uuid);
+end $$;
+do $$
+begin
+  perform public.log_buy_trade('NODAY', 100, 1, 100, 'chat', null, 'USD', 0, date '2020-01-02');
+  if not exists (select 1 from public.portfolio_positions where user_id = auth.uid() and symbol = 'NODAY' and is_active and quantity = 12 and purchase_date is null) then
+    raise exception 'a dated buy gave its day to shares held with none';
+  end if;
+  if (select count(*) from public.user_trade_logs where user_id = auth.uid() and symbol = 'NODAY' and traded_on in (date '2026-12-02', date '2020-01-02') and after_purchase_date is null) <> 2 then
+    raise exception 'the trade rows did not keep their own day beside a lot with none';
+  end if;
+end $$;
+do $$
+begin
+  perform public.undo_trade_log((select id from public.user_trade_logs where user_id = auth.uid() and symbol = 'NODAY' and traded_on = date '2020-01-02'));
+end $$;
+do $$
+begin
+  perform public.undo_trade_log((select id from fd_ids where tag = 'noday'));
+  if not exists (select 1 from public.portfolio_positions where user_id = auth.uid() and symbol = 'NODAY' and is_active and quantity = 10 and purchase_date is null) then
+    raise exception 'undo did not leave the lot as it was, with no day';
+  end if;
+end $$;
