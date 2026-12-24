@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAPER_BOT_MAX_SHARES, paperBotHref, readPaperBotStart } from '@/lib/paper-bot-link';
+import { PAPER_BOT_MAX_SHARES, paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 
 /** What the page would read from an address, the way Next hands it over. */
 const read = (href: string) => {

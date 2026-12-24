@@ -12,7 +12,7 @@ import { Insight } from '@/components/Insight';
 import { HowItWorksPanel } from './HowItWorksPanel';
 import { FlagsPanel } from './FlagsPanel';
 import { CliPanel } from './CliPanel';
-import type { PaperBotStart } from '@/lib/paper-bot-link';
+import type { PaperBotStart } from '@/lib/trading/paper-bot-link';
 import { runErrorText, type Account, type Action as PaperAction, type BotRun, type CliEntry, type Flag, type Intent, type MarketQuote } from './paper-bot-types';
 
 /**
@@ -38,7 +38,7 @@ const CLI_NOT_SAVED = 'You are not signed in, so a fill made here is not saved.'
 export function PaperBotView({ isTour, guest = false, start }: {
   isTour?: boolean;
   /**
-   * The company and shares the page's address named (src/lib/paper-bot-link.ts). The draft opens on them and
+   * The company and shares the page's address named (src/lib/trading/paper-bot-link.ts). The draft opens on them and
    * that is all: nothing is proposed until the person presses it. Read once, when the page opens.
    */
   start?: PaperBotStart;

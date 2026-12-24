@@ -1,6 +1,6 @@
 import { listAwards } from '@/lib/gov-awards';
 import { measuredOr } from '@/lib/not-available';
-import { paperBotHref } from '@/lib/paper-bot-link';
+import { paperBotHref } from '@/lib/trading/paper-bot-link';
 import { SMART_MONEY } from '@/lib/smart-money';
 import {
   FILING_CAVEAT,

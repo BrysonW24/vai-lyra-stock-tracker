@@ -15,7 +15,7 @@ vi.mock('@/lib/use-universe-search', () => ({ useUniverseSearch: () => [] }));
 vi.mock('@/components/Insight', () => ({ Insight: () => null }));
 
 import { PaperBotView } from '../PaperBotView';
-import { readPaperBotStart } from '@/lib/paper-bot-link';
+import { readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import { buildSmallCapResearchBackend } from '@/lib/small-cap-research';
 import type { SignalRow } from '@/types/scanner';
 
