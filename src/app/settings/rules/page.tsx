@@ -1,5 +1,5 @@
 import { AppShell } from "@/components/AppShell";
-import { ListCard, PlainRow, SourceLine } from "@/components/ScreenKit";
+import { ListCard, Notice, PlainRow, SourceLine } from "@/components/ScreenKit";
 import { PageHeader } from "@/components/ScreenKitForms";
 import { getDashboardData } from "@/lib/data";
 import { scanTimeframe, scoreTimeframe } from "@/lib/format";
@@ -28,10 +28,19 @@ export default async function StrategyRulesPage() {
           <PlainRow name="Worth watching" value={String(data.thresholds.watchlist)} />
           <PlainRow name="Counts as a change" value={`${data.thresholds.signalChange} points`} />
         </ListCard>
+        {/* Seven of the eight values are fixed and stay true whatever was read. The timeframe is worked out
+            from the last scan, so when that could not be read the row says so, and nothing is stated from an empty read. */}
+        {data.unavailable ? (
+          <Notice
+            kind="caution"
+            headline="The last scan could not be read"
+            lines={["So the timeframe of the scores shown is not known just now.", "The other values are fixed and have not changed."]}
+          />
+        ) : null}
         <ListCard title="What the score reads" titleLook="label">
           <PlainRow
             name="Timeframe"
-            value={inWords(timeframe)}
+            value={data.unavailable ? "Not known" : inWords(timeframe)}
             second={onScan > 0 ? `${onScan} ${onScan === 1 ? "name shows" : "names show"} the last scan's score, ${inWords(scanTimeframe(data)).toLowerCase()}` : undefined}
           />
           <PlainRow name="RSI period" value="14" />
