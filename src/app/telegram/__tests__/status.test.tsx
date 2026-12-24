@@ -120,6 +120,21 @@ describe('connected', () => {
     expect(within(card).queryByText('Not delivered')).toBeNull();
   });
 
+  it('keeps Message times when reads cannot be sent to the account, with no read switch', async () => {
+    for (const body of [{ ...account, channels: [chat] }, { ...account, channels: [chat], marketReads: { on: true }, briefingsOnly: true }]) {
+      serve({
+        'GET /api/notifications': { body },
+        'GET /api/messages': { body: { ok: true, messages: [] } },
+      });
+      const page = open();
+      const card = await screen.findByRole('region', { name: 'Your Telegram connection' });
+      expect(within(card).getByRole('link', { name: 'Message times' }).getAttribute('href')).toBe('/account/schedule');
+      expect(within(card).queryByRole('switch', { name: 'Morning and evening read' })).toBeNull();
+      expect(within(card).getByRole('button', { name: 'Reconnect Telegram' })).toBeTruthy();
+      page.unmount();
+    }
+  });
+
   it('saves only the read on a tap, and keeps the switch as it was when the save fails', async () => {
     serve({
       'GET /api/notifications': { body: { ...account, channels: [chat], marketReads: { on: true } } },

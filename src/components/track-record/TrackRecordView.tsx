@@ -102,23 +102,30 @@ function YardstickRow({ name, result }: { name: string; result: YardstickCompari
 }
 
 /** Strong setups, each counted once, against holding over the same 20 days. */
-export function AgainstTheMarket({ test }: { test: ScoreTest }) {
+export function AgainstTheMarket({ test, today = new Date().toISOString().slice(0, 10) }: { test: ScoreTest; today?: string }) {
   const month = test.bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
   // Nothing has a yardstick yet: say nothing rather than draw an empty comparison.
   if (!month || (!month.scan && !month.index)) return null;
   const words = [
     month.scan ? verdictWords(month.scan.verdict, 'the average stock Lyra scans') : null,
     month.index ? verdictWords(month.index.verdict, 'a Nasdaq-100 fund') : null,
+    // Ahead of the fund alone is not the score's doing when any scanned stock was.
+    test.listBeatFund ? 'The average scanned stock beat the fund too, so that lead comes from the list, not the score.' : null,
   ].filter((line): line is string => line !== null);
-  const judged = month.index ?? month.scan;
   const facts = [
     `Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`,
     `${ROUND_TRIP_COST_PCT}% comes off for trading costs.`,
     'To pass, Strong setups must beat both, in rising and in falling markets.',
   ];
-  // How much the result can be trusted yet, worked out from how far setups scatter.
-  if (judged?.detectablePct && judged.enoughFrom) {
-    facts.push(`So far this could only show a gap of about ${judged.detectablePct.toFixed(1)} points.`, `A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${dayWords(judged.enoughFrom)}.`);
+  // How much the result can be trusted yet, worked out from how far setups scatter. A reply cached before the
+  // test named what it waits on carries none, and a day already gone is not a promise.
+  const waiting = test.waitingOn ?? null;
+  if (waiting) {
+    const against = waiting.yardstick === 'scan' ? 'the average scanned stock' : 'the fund';
+    facts.push(`Against ${against}, the history so far could only show a gap of about ${waiting.detectablePct.toFixed(1)} points.`);
+    if (waiting.enoughFrom > today) {
+      facts.push(`A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${dayWords(waiting.enoughFrom)}.`, 'If no clear gap shows by then, the score does not pass.');
+    }
   }
   return (
     <>
@@ -132,9 +139,9 @@ export function AgainstTheMarket({ test }: { test: ScoreTest }) {
 }
 
 const PASS_WORDS: Record<PassMark, string> = {
-  passed: 'The score passes its test so far.',
-  not_passed: 'The score has not passed its test.',
-  too_early: 'It is too early to say whether the score works.',
+  passed: 'The score passes its market test.',
+  not_passed: 'The score does not pass its market test yet.',
+  too_early: 'There is not enough history yet to say whether the score passes.',
 };
 
 const STALE_RECORD_DAYS = 14;

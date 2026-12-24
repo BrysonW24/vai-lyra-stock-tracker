@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServiceClient: () => null }));
 
-import { logSend, readMessageLog, type LogClient } from '@/lib/messaging/log';
+import { logSend, readMessageLog, recordMuted, recordStopped, type LogClient } from '@/lib/messaging/log';
 
 type Row = Record<string, unknown>;
 let written: { table: string; row: Row }[];
@@ -74,6 +74,47 @@ describe('message log', () => {
       }),
       'u1',
     );
-    expect(read).toMatchObject({ status: 'ok', messages: [{ id: 'm1', sourceId: 'e1', events: [{ kind: 'rated', value: 'up' }] }] });
+    expect(read).toMatchObject({ status: 'ok', messages: [{ id: 'm1', sourceId: 'e1', notDelivered: null, events: [{ kind: 'rated', value: 'up' }] }] });
+  });
+
+  it('reads a send that did not go as that, with its kind, under the message\'s own type', async () => {
+    const row = (id: string) => ({ id, sent_at: '2026-12-21T21:00:00Z', type: 'daily_read_not_delivered', channel: 'telegram', cause: 'schedule:daily_read_not_delivered', reason: 'the evening read of the US session may not have arrived', source_id: null });
+    const read = await readMessageLog(
+      client(null, {
+        message_log: [row('m1'), row('m2'), row('m3'), { ...row('m4'), type: 'daily_read', cause: 'schedule:daily_read' }],
+        message_events: [
+          { message_id: 'm1', kind: 'not_delivered', value: 'refused_final', at: '2026-12-21T21:00:01Z' },
+          { message_id: 'm2', kind: 'not_delivered', value: 'something else', at: '2026-12-21T21:00:01Z' },
+          // m3 has no event: the database had not had migration 126 applied when it was written.
+          { message_id: 'm4', kind: 'delivered', value: null, at: '2026-12-21T21:00:01Z' },
+        ],
+      }),
+      'u1',
+    );
+    expect(read.status === 'ok' && read.messages.map((m) => [m.type, m.notDelivered])).toEqual([
+      ['daily_read', 'refused_final'],
+      ['daily_read', 'unknown'],
+      ['daily_read', 'unknown'],
+      ['daily_read', null],
+    ]);
+  });
+
+  it('records a STOP and a mute against the latest message that arrived, never one that did not go', async () => {
+    const tables = {
+      message_log: [
+        { id: 'failed', type: 'daily_read_not_delivered' },
+        { id: 'arrived', type: 'daily_read' },
+      ],
+    };
+    const newest = tables.message_log[0]!;
+    await recordStopped(client(newest, tables), 'u1', 'telegram');
+    await recordMuted(client(newest, tables), 'u1', 'telegram', 'NVDA');
+    expect(written.map((w) => [w.table, w.row.message_id, w.row.kind])).toEqual([
+      ['message_events', 'arrived', 'stopped'],
+      ['message_events', 'arrived', 'muted'],
+    ]);
+    written = [];
+    await recordStopped(client(newest, { message_log: [newest] }), 'u1', 'telegram');
+    expect(written).toEqual([]);
   });
 });

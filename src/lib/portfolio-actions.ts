@@ -14,7 +14,7 @@
  */
 import { NO_COST, hasCost, isPriced, onePerName } from '@/lib/portfolio-totals';
 import type { ActionState, PortfolioHolding } from '@/types/scanner';
-import { FIRST_SCAN, isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import { FIRST_SCAN, isKnown, NO_SCORE_YET, SCORE_UNTESTED } from '@/lib/score-words';
 
 export type PortfolioActionKind =
   | 'exit_invalidated'
@@ -261,7 +261,8 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
       continue;
     }
 
-    // 6. Fresh opportunity in a name you already hold and understand - add on strength.
+    // 6. A name you already hold has scored Strong again. Said as what happened: the score's market test has no
+    // verdict yet (Track Record), so the words must not make the score a reason to buy more.
     if (h.riskState === 'opportunity') {
       actions.push({
         id: `add-${sym}`,
@@ -273,7 +274,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
           { title: `${sym} has a setup open${move && ` (${move})`}`, detail: `A name you already hold. ${scoreRead(h)}` },
           {
             title: `${sym} is setting up again${move && ` (${move})`}`,
-            detail: `The engine flags ${sym} - a name you already hold - as an opportunity (${isKnown(h.signalScore) ? `score ${h.signalScore}` : NO_SCORE_YET}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Size any add against your plan and concentration cap first.`,
+            detail: `${sym}, a name you already hold, is in the Strong band (${isKnown(h.signalScore) ? `score ${h.signalScore}` : NO_SCORE_YET}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). ${SCORE_UNTESTED}`,
           },
         ),
         href,

@@ -731,6 +731,30 @@ describe('circle broadcast', () => {
     expect((await sendCircleRead('morning', NOW_MS + 60 * 60_000, broadcastIo(h, { send }))).status).toBe('already_sent');
   });
 
+  it('with delivery recovery on, never sends again a copy that timed out, and still retries one Telegram refused', async () => {
+    vi.stubEnv('DELIVERY_RECOVERY', 'on');
+    try {
+      const h = harness();
+      await h.store.saveMember(member());
+      await h.store.saveMember(member({ chatId: '1002', name: 'Alex' }));
+      await h.store.saveMember(member({ chatId: '1003', name: 'Sam' }));
+      let first = true;
+      const send: BroadcastIo['send'] = async (chatId, text, key, options) => {
+        h.sent.push({ chatId, text, key, options });
+        if (first && chatId === '1002') return { status: 'failed', failureKind: 'unknown', errorMessage: 'telegram sendMessage timed out after 20000ms' } as DeliveryRecord;
+        if (first && chatId === '1003') return { status: 'failed', failureKind: 'refused_retry', errorMessage: 'telegram sendMessage 429: Too Many Requests' } as DeliveryRecord;
+        return { status: 'sent' } as DeliveryRecord;
+      };
+      expect(await sendCircleRead('morning', NOW_MS, broadcastIo(h, { send }))).toMatchObject({ delivered: 1, failed: 2 });
+      first = false;
+      expect(await sendCircleRead('morning', NOW_MS + 30 * 60_000, broadcastIo(h, { send }))).toMatchObject({ delivered: 1, failed: 0, skipped: 2 });
+      // Alex's copy may have arrived, so Alex is not sent a second one. Sam's was refused, so Sam gets it.
+      expect(h.sent.map((entry) => entry.chatId)).toEqual(['1001', '1002', '1003', '1003']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('pauses a member who blocked the bot instead of failing them every day', async () => {
     const h = harness();
     await h.store.saveMember(member());
