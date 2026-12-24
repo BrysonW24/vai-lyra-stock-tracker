@@ -82,7 +82,7 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
   const summary = page.getByRole('group', { name: '20-day performance' });
   await expect(summary.getByText('Strong setups above costs after 20 days', { exact: true })).toBeVisible();
   await expect(summary.getByText('54%', { exact: true })).toBeVisible();
-  await expect(summary.getByText('of 120', { exact: true })).toBeVisible();
+  await expect(summary.getByText('of 120 signals', { exact: true })).toBeVisible();
   await expect(summary.getByText('Measured since 1 Jun 2026.', { exact: true })).toBeVisible();
   await fits(page);
   // The score bands open one tap deeper, and fit too.

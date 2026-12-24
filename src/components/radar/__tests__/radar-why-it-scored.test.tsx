@@ -127,14 +127,14 @@ describe('a name opened on the radar', () => {
     render(<WhyItScored signal={signal} record={ready([group(6558, 61)])} />);
     expect(words(screen.getByText('Setups like this before').closest('li'))).toBe('Setups like this before61 of 100 roseOver 20 days · Track Record');
     // The count is one tap deeper, in the sentence that says how the rate is counted.
-    expect(screen.getByText('61% of 6,558 strong setups rose more than 0.3% within 20 trading days.')).toBeTruthy();
+    expect(screen.getByText('61% of 6,558 signals like this rose more than 0.3% within 20 trading days.')).toBeTruthy();
     expect(screen.getByText('One stock can signal more than once, so the count overlaps.')).toBeTruthy();
     expect(screen.getByText(/^Signals to 10 Dec 2026/)).toBeTruthy();
   });
 
   it('shows the count and no rate under 20 results, and says so when there are none', () => {
     const few = render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
-    expect(screen.getByText('Only 12 strong setups have a 20-day result so far.')).toBeTruthy();
+    expect(screen.getByText('Only 12 signals like this have a 20-day result so far.')).toBeTruthy();
     expect(screen.getByText('Too few to judge')).toBeTruthy();
     expect(screen.queryByText(/75/)).toBeNull();
     few.unmount();
