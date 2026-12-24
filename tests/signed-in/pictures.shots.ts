@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, expectNoCrash, test } from '../e2e/support';
+import { expect, expectNoCrash, stubTickerLookup, test } from '../e2e/support';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
@@ -81,6 +81,50 @@ const pairing = (lastsMs: number) => async (page: Page) => {
     route.fulfill({ json: { ok: true, url: 'https://t.me/sample_lyra_bot?start=sample-token', expiresAt: new Date(Date.now() + lastsMs).toISOString() } }));
   await page.addInitScript(() => { window.open = () => null; });
 };
+/**
+ * A broker file with two names held after a sale each, one sold out of, and one sold with no purchase shown. The
+ * stand-in keeps no write, so the answer to Save is made up here, in the shape the route returns.
+ */
+const BROKER_FILE = [
+  'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage',
+  '03/02/2025,N1,B,ZZA.AX,10,100,10', '04/05/2026,N2,S,ZZA.AX,-4,150,10',
+  '03/02/2025,N3,B,ZZB.AX,10,100,10', '04/05/2026,N4,S,ZZB.AX,-4,150,10',
+  '03/02/2025,N5,B,ZZC.AX,10,100,10', '04/05/2026,N6,S,ZZC.AX,-10,150,10',
+  '04/05/2026,N7,S,ZZD.AX,-10,150,10',
+].join('\n');
+const importAnswers = (sales: { added: number; already: number; lost: string[] }) => async (page: Page) => {
+  await stubTickerLookup(page);
+  await page.route('**/api/holdings/actions', (route) => route.fulfill({ json: {
+    actions: Object.fromEntries(['ZZA', 'ZZB', 'ZZC', 'ZZD'].map((code) => [`${code}.AX`, { splits: [], closes: {}, dividends: [], currency: null, readAt: '2026-12-01T00:00:00Z' }])),
+  } }));
+  await page.route('**/api/portfolio/import', (route) => route.fulfill({ json: { ok: true, held: [], failed: [], checkLevels: [], sales } }));
+};
+const chooseBrokerFile = async (page: Page) => {
+  await page.getByRole('button', { name: 'Add holding' }).click();
+  await page.getByRole('button', { name: 'Import from a broker' }).click();
+  const card = page.locator('[data-card="import"]');
+  await card.locator('input[type="file"]').setInputFiles({ name: 'trades.csv', mimeType: 'text/csv', buffer: Buffer.from(BROKER_FILE) });
+  await expect(card.getByRole('button', { name: 'Save 2 names' })).toBeEnabled();
+  return card;
+};
+const saveBrokerFile = (line: string) => async (page: Page) => {
+  const card = await chooseBrokerFile(page);
+  await card.getByRole('button', { name: 'Save 2 names' }).click();
+  await expect(card.getByText('Saved 2 names.')).toBeVisible();
+  await expect(card.getByText(line)).toBeVisible();
+  await card.getByText('Saved 2 names.').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+};
+
+/** A price level typed in Watchlist's add form, before it is saved. `held` is the line that says no alert will follow, or null. */
+const typeALevel = (held: string | null) => async (page: Page) => {
+  await page.locator('input[name="symbol"]').fill('NVDA');
+  await page.locator('input[name="targetPrice"]').fill('150');
+  await page.locator('input[name="targetPrice"]').blur();
+  const line = page.locator('[data-level-held]');
+  if (held) await expect(line).toContainText(held);
+  else await expect(line).toHaveCount(0);
+  await page.locator('input[name="targetPrice"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+};
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
   {
@@ -97,6 +141,22 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(page.getByText('That 10-minute link has run out.')).toBeVisible({ timeout: 30_000 });
     },
   },
+  { name: 'import-before-save', path: '/portfolio', user: reader('alerts-reader@example.test'), before: importAnswers({ added: 2, already: 0, lost: [] }), open: async (page) => { await chooseBrokerFile(page); } },
+  {
+    name: 'import-saved-sales', path: '/portfolio', user: reader('alerts-reader@example.test'), before: importAnswers({ added: 2, already: 0, lost: [] }),
+    open: saveBrokerFile('Saved 2 sales from the file.'),
+  },
+  {
+    name: 'import-sales-saved-before', path: '/portfolio', user: reader('alerts-reader@example.test'), before: importAnswers({ added: 0, already: 2, lost: [] }),
+    open: saveBrokerFile('2 sales were already saved, so each is counted once.'),
+  },
+  {
+    name: 'import-sales-not-saved', path: '/portfolio', user: reader('alerts-reader@example.test'), before: importAnswers({ added: 0, already: 0, lost: ['ZZA.AX', 'ZZB.AX'] }),
+    open: saveBrokerFile('Your sales of ZZA.AX, ZZB.AX, ZZC.AX could not be saved.'),
+  },
+  { name: 'price-level-typed-alerts-on', path: '/watchlist', user: reader('alerts-reader@example.test'), open: typeALevel(null) },
+  { name: 'price-level-typed-briefs-only', path: '/watchlist', user: reader('briefs-reader@example.test'), open: typeALevel('your account gets the daily reads only') },
+  { name: 'price-level-typed-no-place', path: '/watchlist', user: reader('new-reader@example.test'), open: typeALevel('no place is connected') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];
@@ -153,7 +213,10 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
   await expectAScreen(page, 1_000);
 });
 
+/** This branch is for pictures of two pull requests alone, so only the screens they change are drawn. */
+const WANTED = /^(alerts-sheet|watchlist|portfolio|home|price-level|import-)/;
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
+  if (!WANTED.test(screen.name)) return;
   for (const width of WIDTHS) {
     for (const theme of themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
