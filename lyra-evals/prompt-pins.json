@@ -1,5 +1,5 @@
 {
-  "chat": { "version": "chat-answer-v8", "sha": "cdbbbe3c93a633f1" },
+  "chat": { "version": "chat-answer-v9", "sha": "7bd4bdbcb0be6c63" },
   "daily_brief": { "version": "daily-brief-v1", "sha": "4c013b22f953932b" },
   "explain_signal": { "version": "explain-signal-v1", "sha": "f39ded2da28b0913" },
   "findings_view": { "version": "findings-view-v2", "sha": "c255576c6071165f" },

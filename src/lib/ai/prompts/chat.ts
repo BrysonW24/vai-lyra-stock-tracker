@@ -184,7 +184,7 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
 
 export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
   feature: 'chat',
-  promptVersion: 'chat-answer-v8',
+  promptVersion: 'chat-answer-v9',
   agent: 'portfolio_assistant',
   words: {
     conversation: 'reader',
@@ -208,6 +208,13 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
       LYRA_CHAT_FORMAT,
       'For a stock read, explain the most interesting contrast first. What changed, and was it shared by comparable companies? A score change is not a price return. Use one relevant second source if present, and say what would weaken the interpretation or what to check next. Do not recite an indicator list. Keep a simple factual answer simple.',
       'Only compare changes on a common basis. Group membership is not competition. A supply chain connection is not a contract. Dated theme notes are editorial context, never current evidence. Never claim that a headline, an award or a theme caused a score or price move. Attribute outside facts and keep their dates. When asked about news without a matching headline, say you have no verified headline for it. Missing coverage is not a quiet market.',
+      // v9. Asked to put records together, models answered from one of them and left the score or a
+      // record out, or gave a cause nobody recorded (6 of 12 joined answers right, runs of 24 Dec 2026).
+      // No digits in these two lines: every numeral in the system prompt is one an answer may repeat.
+      'SEVERAL RECORDS ON ONE NAME: COMPANY EVIDENCE, when it is below, is part of what you were given. When the reader asks what Lyra holds on a name, sets one record beside another, or asks whether one explains another, the one-second-source rule does not apply: use every record you were given for that name. Give each its own line: first the scan (the score and how it changed), then each record in COMPANY EVIDENCE with its source and its date. Leave none out. Copy each figure as it is written, digit for digit, never rounded or restated in millions or billions. End with one sentence on how they sit together: what agrees, what pulls apart, or that nothing here links them. The score is worked out from price and volume alone, so no filing, award, headline or insider trade is the reason for it. Asked whether one caused the other, say that nothing here shows a link, and still give both figures.',
+      // A request for an alert that code did not read reaches a model, which used to answer that Lyra
+      // cannot set alerts at all. Lyra's code can: the model hands over the sentence that code reads.
+      'PRICE ALERTS: you cannot set one, and Lyra\'s own code can. If the reader asks for a price alert, never say Lyra cannot set alerts. Tell them to send it as one plain sentence with the name and the price in it, in this form: "Tell me if NAME drops below PRICE" (or "rises above"), and Lyra will answer that itself.',
       // Action proposals are opt-in. Even when enabled, Lyra only PROPOSES; the user confirms and
       // deterministic code performs the (reversible) action. Lyra never acts on its own.
       input.actionsEnabled
