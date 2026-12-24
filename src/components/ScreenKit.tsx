@@ -480,6 +480,20 @@ export function Tag({ children, kind = 'info' }: { children: string; kind?: keyo
   return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
 }
 
+/**
+ * "Sample", beside a page's title, as look-around-v3.html and ask-next-steps-v3.html draw it: the amber tag, on
+ * every page that shows the sample portfolio and not the reader's own. `PageHeader sample` draws it for a page
+ * with that header; a page that draws its own title puts this straight after the title's words. One a page.
+ * A single figure or card that is a sample keeps `DataMark` (phone/DataLabel.tsx), as now.
+ */
+export function SampleTag() {
+  return (
+    <span data-page-sample className="inline-flex shrink-0">
+      <Tag kind="caution">Sample</Tag>
+    </span>
+  );
+}
+
 const TEXT_ACTION = 'inline-flex min-h-11 min-w-11 justify-center shrink-0 items-center text-sub font-medium hover:underline';
 
 /**
@@ -920,7 +934,8 @@ export function ListCard({
 }
 
 const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-accent-tint', trouble: 'bg-negative-tint' } as const;
-const NOTICE_LINK = 'inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
+/** A link inside a small line: blue and underlined, 44px to tap without making the line taller. */
+export const NOTICE_LINK = 'inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
 
 /**
  * A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once.

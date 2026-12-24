@@ -75,6 +75,14 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   fact, one small line with its date, one quiet button, "Not now". The dot is blue for set-up, amber for a
   fact about a name, red for something that failed, and the words say it too. At most three. The fact is
   what Lyra holds; the button names a place or a set-up task, never what to do with a holding.
+- `SampleTag` and `PageHeader sample` (ask-next-steps-v3.html, look-around-v3.html): amber "Sample" beside a
+  page's title, on every page that shows the sample and not the reader's own. One a page. A single figure
+  or card that is a sample keeps `DataMark`.
+- `ActionCard` (`ScreenKitCards.tsx`, same render): a card in Ask that offers one thing: what it is, one line
+  saying what will happen, the main button, "Not now" under it. `name`, `children` and `foot` hold a ticker
+  row, typed figures and "You confirm", so a trade, a holding and a price alert are one card, not three.
+- `AnswerSources` (same file): what an answer was read from, each source with its date. A line breaks
+  between two sources, never inside a date. `href` opens the filing itself.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
