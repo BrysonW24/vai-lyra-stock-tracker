@@ -1,0 +1,8 @@
+{
+  "title": "New listings says plainly when the calendar cannot be read",
+  "highlights": [
+    "When the IPO calendar cannot be read, the page says so in one line: Lyra could not read the IPO calendar. Nothing is shown in its place.",
+    "Try again sits under that line, and no listing is drawn in the calendar's place."
+  ],
+  "bump": "patch"
+}
