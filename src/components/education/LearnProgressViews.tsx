@@ -182,7 +182,7 @@ export function ProgressScreen() {
           yet) the one button. The week keeps its own name for a screen reader. */}
       <section aria-label="Learned so far" className="terminal-panel rounded-panel">
         <div className="p-[16px]">
-          <HeadlineFigure label="Learned so far" value={String(learned)} unit={learned === 1 ? 'lesson' : 'lessons'} note={learned === 0 ? 'Three minutes is enough to start.' : 'Nicely done. Keep it easy.'} />
+          <HeadlineFigure label="Learned so far" value={String(learned)} unit={learned === 1 ? 'lesson' : 'lessons'} note={learned === 0 ? 'Three minutes is enough to start.' : 'Nicely done, and keep it easy.'} />
         </div>
         <section aria-labelledby="learn-this-week">
           <h2 id="learn-this-week" className="px-[16px] pb-[8px] text-body font-[650] text-ink">

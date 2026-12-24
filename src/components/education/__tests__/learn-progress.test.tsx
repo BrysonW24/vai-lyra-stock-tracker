@@ -179,7 +179,7 @@ describe('what reads it', () => {
     const today = localDay(new Date());
     seed({ 'lyra-itself/1': today, 'lyra-itself/2': today });
     render(<ProgressScreen />);
-    expect(await screen.findByText('Nicely done. Keep it easy.')).toBeTruthy();
+    expect(await screen.findByText('Nicely done, and keep it easy.')).toBeTruthy();
     expect(screen.getByText('2')).toBeTruthy();
     const week = within(screen.getByRole('region', { name: 'This week' })).getByRole('img');
     expect(week.getAttribute('aria-label')).toMatch(/^1 day this week/);
