@@ -20,7 +20,7 @@ import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
 import { recordFlag } from './notifications-store';
-import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware } from './paper-account-repo';
+import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, type SaveOutcome } from './paper-account-repo';
 
 export type BotRunStatus =
   | 'research_only'
@@ -50,6 +50,8 @@ export interface BotRun {
   fill?: PaperFill;
   requiresApproval?: boolean;
   error?: string;
+  /** Set when a signed-in reader's account did not keep the fill. */
+  saved?: Exclude<SaveOutcome, 'saved'>;
 }
 
 /**
@@ -106,6 +108,16 @@ function buildPaperContext(settings: TradingSettings, portfolioValue: number): P
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
+const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
+  not_saved: 'Lyra could not save this pretend trade, so nothing was bought. Try it again.',
+  unsure: 'Lyra cannot tell if this pretend trade was saved. Check your practice account before you try again.',
+};
+const CLOSE_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
+  not_saved: 'Lyra could not save this, so nothing was sold. Try it again.',
+  unsure: 'Lyra cannot tell if this sale was saved in full. Check your practice account before you try again.',
+};
 
 /**
  * Pure deterministic paper fill: market fill at reference + slippage, plus commission. No broker.
@@ -204,11 +216,13 @@ export async function executeBotRun(intent: OrderIntent, owner: string): Promise
   if (!report.passed) return { status: 'blocked_by_risk', intent: { ...intent, status: 'blocked' }, report };
 
   const fill = simulatePaperFill(intent, referencePrice);
+  // Saved first: a signed-in reader is told it filled only when their account kept it. With no account
+  // to save to (false) it is kept for the session, and the page says so before the tap.
+  const kept = await persistFillIfAuthed(fill, intent);
+  if (kept && kept !== 'saved') return { status: 'error', error: FILL_NOT_KEPT[kept], saved: kept };
   // The fill now LIVES in the paper account so it can be viewed + analysed (positions, P/L, track record).
   recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
   recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ $${fill.fillPrice} (notional $${fill.notional.toLocaleString()})` });
-  // Durable, per-user persistence for authenticated users (RLS-scoped); a no-op in demo mode.
-  await persistFillIfAuthed(fill, intent);
   return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill };
 }
 
@@ -251,8 +265,9 @@ export async function runClose(symbol: string, owner: string): Promise<CloseRun>
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
   const fill = simulatePaperFill(intent, referencePrice);
+  const kept = await persistCloseIfAuthed(sym, fill.fillPrice, fill.simulatedFee); // durable if authed
+  if (kept && kept !== 'saved') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
   const closed = closePaperPosition(sym, fill.fillPrice, fill.simulatedFee); // in-memory realised P/L
-  await persistCloseIfAuthed(sym, fill.fillPrice, fill.simulatedFee); // durable if authed
   const realisedPnl = closed?.realisedPnl;
   recordFlag(owner, {
     kind: 'fill',

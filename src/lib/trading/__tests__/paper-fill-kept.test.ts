@@ -1,0 +1,219 @@
+/**
+ * A signed-in reader is told a pretend trade filled, or closed, only when their account kept it. The
+ * real engine and the real save run here, over a small database held in memory that can refuse a write
+ * or lose its answer.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { demoDashboardData } from '@/lib/demo-data';
+
+type Row = Record<string, unknown>;
+type Failure = { code?: string; lost?: boolean };
+const db = vi.hoisted(() => ({
+  user: 'reader-a' as string | null,
+  signInError: null as { name: string } | null,
+  tables: {} as Record<string, Array<Record<string, unknown>>>,
+  /** Failures by "table.action", used once each. `lost`: the write lands and only its answer is lost. */
+  fail: {} as Record<string, { code?: string; lost?: boolean }>,
+  nextId: 1,
+}));
+
+function table(name: string) {
+  const rows = () => (db.tables[name] ??= []);
+  const tests: Array<(row: Row) => boolean> = [];
+  let action = 'select';
+  let payload: Row[] = [];
+  let one = false;
+  const matches = () => rows().filter((row) => tests.every((test) => test(row)));
+  const run = async () => {
+    const failure: Failure | undefined = db.fail[`${name}.${action}`];
+    delete db.fail[`${name}.${action}`];
+    if (failure && !failure.lost) return { data: null, error: { code: failure.code } };
+    let result: Row[] = [];
+    if (action === 'select') result = matches();
+    if (action === 'insert') {
+      result = payload.map((row) => ({ id: `row-${db.nextId++}`, ...row }));
+      rows().push(...result);
+    }
+    if (action === 'upsert') {
+      for (const row of payload) {
+        const held = rows().find((other) => other.paper_account_id === row.paper_account_id && other.symbol === row.symbol);
+        const given = Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined));
+        if (held) Object.assign(held, given);
+        else rows().push({ id: `row-${db.nextId++}`, ...given });
+      }
+    }
+    if (action === 'update') for (const row of matches()) Object.assign(row, payload[0]);
+    if (action === 'delete') {
+      const gone = matches();
+      db.tables[name] = rows().filter((row) => !gone.includes(row));
+    }
+    if (failure) return { data: null, error: { code: failure.code } };
+    return { data: one ? (result[0] ?? null) : result, error: null };
+  };
+  const query = {
+    select: () => query,
+    insert: (given: Row[]) => ((action = 'insert'), (payload = given), query),
+    upsert: (given: Row[]) => ((action = 'upsert'), (payload = given), query),
+    update: (given: Row) => ((action = 'update'), (payload = [given]), query),
+    delete: () => ((action = 'delete'), query),
+    eq: (column: string, value: unknown) => (tests.push((row) => row[column] === value), query),
+    is: (column: string, value: unknown) => (tests.push((row) => (row[column] ?? null) === value), query),
+    order: () => query,
+    limit: () => query,
+    maybeSingle: () => ((one = true), query),
+    single: () => ((one = true), query),
+    then: (done: (value: unknown) => unknown, failed: (reason: unknown) => unknown) => run().then(done, failed),
+  };
+  return query;
+}
+
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null }, error: db.signInError }) },
+    from: table,
+  }),
+}));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
+
+import { buildPaperOrderIntent } from '../order-intent-builder';
+import { listFlags } from '../notifications-store';
+import { executeBotRun, runClose } from '../paper-bot';
+import { runPaperBotCommand } from '../paper-bot-commands';
+import type { AiCreds } from '@/lib/ai/run-agent';
+
+const cheapest = [...demoDashboardData.signals].filter((s) => s.close > 0).sort((a, b) => a.close - b.close)[0];
+const NAME = cheapest.symbol;
+let clock = Date.parse('2026-12-24T02:00:00Z');
+/** An approved order for one share or more, a second after the last one, all on the same day. */
+const order = (quantity = 1) => ({
+  ...buildPaperOrderIntent({ userId: 'local', symbol: NAME, side: 'buy', quantity, referencePrice: cheapest.close, signalSnapshot: { score: 71 }, evidenceRefs: [], now: new Date((clock += 1000)) }),
+  status: 'approved' as const,
+});
+const trades = () => db.tables.paper_trades ?? [];
+const position = () => (db.tables.paper_positions ?? []).find((row) => row.symbol === NAME);
+let owner = '';
+let count = 0;
+const flags = () => listFlags(owner, 20).filter((flag) => flag.kind === 'fill');
+
+beforeEach(() => {
+  Object.assign(db, { user: 'reader-a', signInError: null, tables: {}, fail: {} });
+  owner = `reader-${count++}`;
+});
+
+describe('a pretend buy by a signed-in reader', () => {
+  it('is filled when the account kept it', async () => {
+    const run = await executeBotRun(order(2), owner);
+    expect(run.status).toBe('paper_executed');
+    expect(trades()).toHaveLength(1);
+    expect(position()).toMatchObject({ quantity: 2 });
+    expect(db.tables.paper_orders).toHaveLength(1);
+    expect(flags()).toHaveLength(1);
+  });
+
+  it('counts both buys of one name on the same day', async () => {
+    await executeBotRun(order(2), owner);
+    expect((await executeBotRun(order(3), owner)).status).toBe('paper_executed');
+    expect(trades().map((row) => row.quantity)).toEqual([2, 3]);
+    expect(position()).toMatchObject({ quantity: 5 });
+  });
+
+  it('keeps one trade when the same order is sent twice, and one for each reader who sends it', async () => {
+    const same = order(2);
+    await executeBotRun(same, owner);
+    expect((await executeBotRun(same, owner)).status).toBe('paper_executed');
+    expect(trades()).toHaveLength(1);
+    db.user = 'reader-b';
+    await executeBotRun(same, owner);
+    expect(trades().map((row) => row.user_id)).toEqual(['reader-a', 'reader-b']);
+  });
+
+  it.each([
+    ['the account cannot be made', 'paper_accounts.insert'],
+    ['the shares already held cannot be read', 'paper_positions.select'],
+    ['the trade is refused', 'paper_trades.insert'],
+    ['the position is refused', 'paper_positions.upsert'],
+  ])('is not filled when %s, and nothing is kept', async (_what, step) => {
+    db.fail[step] = { code: '42501' };
+    const run = await executeBotRun(order(), owner);
+    expect(run).toEqual({ status: 'error', saved: 'not_saved', error: 'Lyra could not save this pretend trade, so nothing was bought. Try it again.' });
+    expect(trades()).toHaveLength(0);
+    expect(position()).toBeUndefined();
+    expect(db.tables.paper_orders ?? []).toHaveLength(0);
+    expect(flags()).toHaveLength(0);
+  });
+
+  it('leaves the shares already held alone when they cannot be read', async () => {
+    await executeBotRun(order(5), owner);
+    db.fail['paper_positions.select'] = { code: '57014' };
+    expect((await executeBotRun(order(1), owner)).status).toBe('error');
+    expect(position()).toMatchObject({ quantity: 5 });
+    expect(trades()).toHaveLength(1);
+  });
+
+  it.each([
+    ['the answer to the trade is lost', { 'paper_trades.insert': { lost: true } }],
+    ['the answer to the position is lost', { 'paper_positions.upsert': { lost: true } }],
+    ['the position is refused and the trade cannot be taken back', { 'paper_positions.upsert': { code: '42501' }, 'paper_trades.delete': { code: '57014' } }],
+  ])('is not called filled or unfilled when %s', async (_what, fail) => {
+    Object.assign(db.fail, fail);
+    const run = await executeBotRun(order(), owner);
+    expect(run.saved).toBe('unsure');
+    expect(run.error).toBe('Lyra cannot tell if this pretend trade was saved. Check your practice account before you try again.');
+    expect(flags()).toHaveLength(0);
+  });
+
+  it('is not filled when the sign-in could not be checked', async () => {
+    Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
+    expect(await executeBotRun(order(), owner)).toMatchObject({ status: 'error', saved: 'not_saved' });
+  });
+
+  it('still fills when only the order line is missed: the account is right', async () => {
+    db.fail['paper_orders.insert'] = { code: '42501' };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
+    expect(position()).toMatchObject({ quantity: 1 });
+    expect(warn.mock.calls.flat().join(' ')).not.toContain(NAME);
+    warn.mockRestore();
+  });
+});
+
+describe('a pretend buy by nobody', () => {
+  it('fills for the session as before: the page has already said it is not saved', async () => {
+    Object.assign(db, { user: null, signInError: { name: 'AuthSessionMissingError' } });
+    expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
+    expect(trades()).toHaveLength(0);
+  });
+});
+
+describe('closing a pretend position', () => {
+  it('is closed when the account kept it', async () => {
+    await executeBotRun(order(2), owner);
+    expect((await runClose(NAME, owner)).status).toBe('closed');
+    expect(position()).toBeUndefined();
+    expect(trades()[0].exit_time).toBeTruthy();
+  });
+
+  it('is not closed when the sale is refused, and the shares are still held', async () => {
+    await executeBotRun(order(2), owner);
+    db.fail['paper_trades.update'] = { code: '42501' };
+    expect(await runClose(NAME, owner)).toEqual({ status: 'error', symbol: NAME, error: 'Lyra could not save this, so nothing was sold. Try it again.' });
+    expect(position()).toMatchObject({ quantity: 2 });
+    expect(flags()).toHaveLength(1); // the buy only
+  });
+
+  it('says it cannot tell when only part of the sale was kept', async () => {
+    await executeBotRun(order(2), owner);
+    db.fail['paper_positions.delete'] = { code: '42501' };
+    expect((await runClose(NAME, owner)).error).toBe('Lyra cannot tell if this sale was saved in full. Check your practice account before you try again.');
+  });
+});
+
+describe('the same at the command line', () => {
+  const run = (line: string) => runPaperBotCommand(line, { source: 'none' } as unknown as AiCreds, owner, owner);
+
+  it('says a sale was not saved, in the same words', async () => {
+    await executeBotRun(order(2), owner);
+    db.fail['paper_trades.update'] = { code: '42501' };
+    expect(await run(`close ${NAME}`)).toEqual({ ok: false, kind: 'error', lines: ['Lyra could not save this, so nothing was sold. Try it again.'] });
+  });
+});

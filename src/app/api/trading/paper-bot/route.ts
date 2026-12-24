@@ -210,6 +210,8 @@ export async function POST(request: NextRequest) {
       }
 
       const run = await executeBotRun(intent, flagOwner);
+      // The account did not keep it: say so in words, with no fill to show and no message sent.
+      if (run.status === 'error') return NextResponse.json({ ok: false, reason: run.error ?? 'error' });
       await dispatchPaperBotNotification({ action: 'execute', symbol: intent.symbol, run });
       return NextResponse.json({ ok: true, ...run });
     }

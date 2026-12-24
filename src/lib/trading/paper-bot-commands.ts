@@ -152,6 +152,11 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (!toFill) return { ok: false, kind: 'nothing', lines: ['Nothing to execute. `propose` then `approve` first.'] };
       if (toFill.status !== 'approved') return { ok: false, kind: 'guard', lines: ['Order is not approved. Type `approve` first.'] };
       const run = await executeBotRun(toFill, flagOwner);
+      if (run.saved) {
+        // Not known to be unsaved: a second `execute` could buy it twice, so the order is dropped.
+        if (run.saved === 'unsure') setPending(identity, null);
+        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'] };
+      }
       if (run.status !== 'paper_executed' || !run.fill) {
         return { ok: false, kind: run.status, lines: [`Execution ${run.status.replace(/_/g, ' ')}${run.error ? `: ${run.error}` : ''}.`] };
       }
@@ -166,7 +171,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       const run = await runClose(symbol, flagOwner);
       if (run.status === 'no_position') return { ok: false, kind: 'no_position', lines: [`No open ${symbol} position to close.`] };
       if (run.status === 'blocked_by_risk') return { ok: false, kind: 'blocked', lines: [`Close blocked by the risk gate for ${symbol}.`] };
-      if (run.status !== 'closed' || !run.fill) return { ok: false, kind: 'error', lines: [`Could not close ${symbol}${run.error ? `: ${run.error}` : ''}.`] };
+      if (run.status !== 'closed' || !run.fill) return { ok: false, kind: 'error', lines: [run.error ?? `Could not close ${symbol}.`] };
       return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${run.fill.fillPrice} · realised P/L ${run.realisedPnl !== undefined ? signed(run.realisedPnl) : 'n/a'}`] };
     }
 

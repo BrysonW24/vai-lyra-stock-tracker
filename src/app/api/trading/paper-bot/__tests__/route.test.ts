@@ -18,6 +18,7 @@ vi.mock('@/lib/notifications/dispatch', () => ({ dispatchNotificationEvent: vi.f
 
 import { POST } from '../route';
 import { guardAiRoute } from '@/lib/api/ai-guard';
+import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
 
 const IDENTITY = 'ip:tester';
@@ -98,5 +99,17 @@ describe('paper-bot route approval gate (signed capability, not client state)', 
     expect(json.ok).toBe(false);
     expect(json.reason).toBe('not_approved');
     expect(executeBotRun).not.toHaveBeenCalled();
+  });
+});
+
+describe('a fill the account did not keep', () => {
+  it('is answered as a failure in words, with no fill to show and no message sent', async () => {
+    (proposeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'proposed', intent: INTENT, report: { passed: true, requiresApproval: true }, verdict: {}, requiresApproval: true });
+    const proposed = await post({ action: 'propose', symbol: 'NVDA', quantity: 10, ai: { provider: 'anthropic', apiKey: 'k' }, tour: false });
+    const approved = await post({ action: 'approve', intent: proposed.intent, token: proposed.token, tour: false });
+    const words = 'Lyra could not save this pretend trade, so nothing was bought. Try it again.';
+    (executeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'error', saved: 'not_saved', error: words });
+    expect(await post({ action: 'execute', intent: approved.intent, token: approved.token, tour: false })).toEqual({ ok: false, reason: words });
+    expect(dispatchNotificationEvent).not.toHaveBeenCalled();
   });
 });
