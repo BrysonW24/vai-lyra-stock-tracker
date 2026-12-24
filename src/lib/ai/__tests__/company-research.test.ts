@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 import { researchFor, researchText } from '@/lib/ai/company-research';
-import { addStoredResearch, companyLines, storedLines } from '@/lib/ai/company-research-live';
+import { addStoredResearch, companyLines, storedLines, usdInWords } from '@/lib/ai/company-research-live';
 import { getIntelligenceLive, type IntelligenceDataset } from '@/lib/intelligence-live';
 import { getTickerFundamentals, type FundamentalsRead } from '@/lib/fundamentals-live';
 import type { NewContractList } from '@/lib/ingestion/new-contracts';
@@ -70,7 +70,25 @@ describe('Behind the read', () => {
   it('requires a linked award, with a date, without treating it as revenue', () => {
     const awards = { status: 'ok', contracts: [{ tickers: ['NVDA'], agency: 'Example department', amountUsd: 10000, awardedOn: '2026-12-18', sourceUrl: 'https://www.usaspending.gov/award/test' }] } as NewContractList;
     expect(storedLines('NVDA', now, undefined, undefined, awards)[0]?.detail).toContain('US$10,000. Award value is separate from revenue');
+    // From a million up the line also says it the short way, so an answer that does is not cut as an invented figure.
+    const award = (amountUsd: number) => storedLines('NVDA', now, undefined, undefined, { status: 'ok', contracts: [{ ...awards.contracts[0]!, amountUsd }] } as NewContractList)[0]?.detail;
+    expect(award(38_000_000)).toBe('Example department contract for US$38,000,000 (US$38 million). Award value is separate from revenue.');
+    expect(award(38_449_120)).toBe('Example department contract for US$38,449,120 (about US$38.4 million). Award value is separate from revenue.');
+    expect(award(1_234_567_890)).toBe('Example department contract for US$1,234,567,890 (about US$1.2 billion). Award value is separate from revenue.');
+    expect(award(999_999)).toBe('Example department contract for US$999,999. Award value is separate from revenue.');
     expect(storedLines('AMD', now, undefined, undefined, awards)).toEqual([]);
+  });
+
+  it('says an amount the short way only when it can say it truly', () => {
+    expect(usdInWords(1_000_000)).toBe('US$1 million');
+    expect(usdInWords(12_500_000_000)).toBe('US$12.5 billion');
+    // Rounded to one decimal, and said as about.
+    expect(usdInWords(1_250_000)).toBe('about US$1.3 million');
+    expect(usdInWords(38_449_120.55)).toBe('about US$38.4 million');
+    // Never "1000 million".
+    expect(usdInWords(999_949_999)).toBe('about US$999.9 million');
+    expect(usdInWords(999_950_000)).toBe('about US$1 billion');
+    for (const none of [999_999, 10_000, 0, -5_000_000, Number.NaN, Number.POSITIVE_INFINITY]) expect(usdInWords(none), String(none)).toBeNull();
   });
 
   it('keeps the other sources when a news read stalls', async () => {
