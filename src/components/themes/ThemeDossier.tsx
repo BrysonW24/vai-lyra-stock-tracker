@@ -1,6 +1,7 @@
 'use client';
 
 import { Action, KeyValueLine, ListCard, Notice, PlainRow, ScoreChip } from '@/components/ScreenKit';
+import { FactorMeters } from '@/components/ScreenKitCards';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
@@ -194,12 +195,12 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
   // What a company does, as the render's second line: its own words from the research, else the first link of the supply chain it sits on.
   const nodeName = (company: ScoredCompany) => company.whatItDoes ?? nodes.find((n) => n.id === company.nodes[0])?.name;
 
-  const scoreTiles: { label: string; value: number; risk?: boolean; word?: string }[] = [
+  const readings: { label: string; value: number; word?: string }[] = [
     { label: 'Price momentum', value: theme.momentum },
     { label: 'Capital going in', value: theme.capitalFlow },
     { label: 'Policy support', value: theme.policySupport },
     { label: 'Room for small companies', value: theme.smallCapOpportunity },
-    { label: 'Crowding', value: theme.crowdingRisk, risk: true, word: crowdingWord(theme.crowdingRisk) },
+    { label: 'Crowding', value: theme.crowdingRisk, word: crowdingWord(theme.crowdingRisk) },
     { label: 'News', value: theme.newsVelocity, word: newsWord(theme.newsVelocity) },
   ];
   return (
@@ -220,23 +221,16 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
           </div>
         </details>
       </section>
-      <section className="terminal-panel grid grid-cols-2 gap-x-5 gap-y-2 rounded-card p-[16px] md:grid-cols-6">
-        <div className="col-span-full flex items-center justify-between gap-3">
-          <h2 className="text-body font-semibold text-ink">How it scores</h2>
+      {/* The render's card (.fac): each reading's name with its figure beside it, and a bar under them, one to a row. */}
+      <section aria-label="How it scores" className="terminal-panel rounded-panel">
+        <div className="flex items-center justify-between gap-3 px-[16px] pt-[12px]">
+          <h2 className="text-body font-[650] text-ink">How it scores</h2>
           <HelpDrawer title="What the scores mean" ariaLabel="What the theme scores mean" terms={TERMS}
             intro={`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`}
             footnote="Only the momentum part of a company score comes from the scanner." />
         </div>
-        {/* Crowding and News read in words, as drawn; the bar keeps the level. The meters themselves wait for the kit's factor meter. */}
-        {scoreTiles.map((tile) => (
-          <div key={tile.label} className="col-span-2 flex items-center gap-3 text-sub md:col-span-3">
-            <span className="min-w-0 flex-1 break-words text-ink-2">{tile.label}</span>
-            <span aria-hidden className="h-[6px] w-1/4 overflow-hidden rounded-full bg-well">
-              <span className={`block h-full rounded-full ${tile.risk ? 'bg-ink-3' : 'bg-blue'}`} style={{ width: `${tile.value}%` }} />
-            </span>
-            <span className={`w-16 shrink-0 text-right font-semibold text-ink ${tile.word ? '' : 'font-mono'}`}>{tile.word ?? tile.value}</span>
-          </div>
-        ))}
+        {/* Crowding and News read in words, as drawn; the bar keeps the level, in the kit's one colour, so Crowding is not drawn as a score. */}
+        <FactorMeters label="The six readings" factors={readings.map(({ label, value, word }) => ({ name: label, reading: word ?? String(value), share: value / 100 }))} />
       </section>
       {theme.bottlenecks.length > 0 && (
         <ListCard title="Bottlenecks">

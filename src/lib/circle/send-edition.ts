@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BRIEFINGS_ONLY, SYDNEY } from '@/lib/notifications/briefing-mode';
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
-import { recoveryOn, taggedKind, tagReason } from '@/lib/notifications/delivery-kind';
+import { recoveryOn, SEND_TIMEOUT_MS, taggedKind, tagReason } from '@/lib/notifications/delivery-kind';
 import { isWithinQuietHours } from '@/lib/notifications/router';
 import type { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { visibleText } from '@/lib/notifications/telegram-templates';
@@ -12,6 +12,20 @@ import { companyInputs, marketInputs, ownNames, rows, scanInputs, type LiveSourc
 
 /** Room for Telegram's own words on both tries, and no more. */
 const ERROR_CHARS = 500;
+
+/** The longest wait for Telegram's answer: a slow yes or no beats a fast "nobody knows". */
+const READ_WAIT_MS = 20_000;
+/** The job is stopped at 60 seconds (maxDuration, api/notifications/briefings). The last 5 are for the record. */
+const SENT_BY_MS = 55_000;
+
+/**
+ * How long this read may wait, given how long it has taken so far. There is one chat, and at most two
+ * sends to it (formatted, then plain if Telegram refuses the markup), so each may have half of what is
+ * left. Never under the usual 8 seconds.
+ */
+export function readWait(elapsedMs: number): number {
+  return Math.max(SEND_TIMEOUT_MS, Math.min(READ_WAIT_MS, Math.floor((SENT_BY_MS - elapsedMs) / 2)));
+}
 
 interface IO extends LiveSources {
   client: SupabaseLike;
@@ -195,7 +209,7 @@ export async function sendEdition(io: IO) {
       ],
     ],
   };
-  if (claimed) return retryEdition(io, claimed.id, user, confirmed.chat, edition, body, replyMarkup);
+  if (claimed) return retryEdition(io, ms, claimed.id, user, confirmed.chat, edition, body, replyMarkup);
   const { data: event, error } = await client
     .from('notification_events')
     .insert({
@@ -215,7 +229,7 @@ export async function sendEdition(io: IO) {
   if (error?.code === '23505') return 'already_claimed';
   if (error || !event?.id) throw new Error('claim_failed');
   const attemptedAt = new Date(io.now()).toISOString();
-  const sent = await io.send(confirmed.chat, edition.html, `${event.id}:telegram`, { userId: user, eventId: event.id, parseMode: 'HTML', replyMarkup });
+  const sent = await io.send(confirmed.chat, edition.html, `${event.id}:telegram`, { userId: user, eventId: event.id, parseMode: 'HTML', replyMarkup, timeoutMs: readWait(io.now() - ms) });
   // Why it failed: the sender has already taken the bot token out of its reason.
   const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client.from('notification_deliveries').insert({
@@ -240,6 +254,7 @@ export async function sendEdition(io: IO) {
  */
 async function retryEdition(
   io: IO,
+  startedAt: number,
   eventId: string,
   user: string,
   chat: string,
@@ -262,7 +277,7 @@ async function retryEdition(
   if (claimError) return 'already_claimed';
   // What this try shows, so the next read does not repeat it. Losing this write loses nothing sent.
   await client.from('notification_events').update({ title: edition.label, body, payload: { editionKeys: edition.keys } }).eq('id', eventId);
-  const sent = await io.send(chat, edition.html, `${eventId}:telegram:retry1`, { userId: user, eventId, parseMode: 'HTML', replyMarkup, attempt: 2 });
+  const sent = await io.send(chat, edition.html, `${eventId}:telegram:retry1`, { userId: user, eventId, parseMode: 'HTML', replyMarkup, attempt: 2, timeoutMs: readWait(io.now() - startedAt) });
   const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client
     .from('notification_deliveries')
