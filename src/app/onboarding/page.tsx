@@ -68,7 +68,8 @@ import { SceneSlider } from '@/components/activation/SceneSlider';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
 import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
-import { addDeviceLists, clearDemoCarryover, loadDemoCarryover, saveDemoCarryover, withDeviceLists } from '@/lib/demo-carryover';
+import { BroughtSetup } from '@/components/onboarding/BroughtSetup';
+import { addDeviceLists, clearDemoCarryover, haveFromDevice, loadDemoCarryover, saveDemoCarryover, withDeviceLists } from '@/lib/demo-carryover';
 
 /** Fire-and-forget activation beacon (closed slug set; not sent without an account, server no-ops anon). */
 /**
@@ -275,7 +276,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState | null>(null);
   const [currentStep, setCurrentStep] = useState<number>(FIRST_QUESTION);
-  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover'>('questionnaire');
+  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover' | 'brought'>('questionnaire');
   const [isSaving, setIsSaving] = useState(false);
   // Set when the save met an alert choice the reader already made and left it alone: the finish says so before Home.
   const [alertsKept, setAlertsKept] = useState<string | null>(null);
@@ -448,8 +449,9 @@ export default function OnboardingPage() {
       logActivation('demo_carryover_resumed');
     } else {
       // A visitor who kept holdings or names without running setup: they are in the lists, so finishing saves them.
+      // look-around-v3.html, frame 8: what came from the device is not asked for again.
       const blank = createInitialOnboardingState('full_setup');
-      const fresh = onAccount ? addDeviceLists(blank) : blank;
+      const fresh = onAccount ? haveFromDevice(addDeviceLists(blank)) : blank;
       if (isSupabaseConfigured() && !onAccount) {
         const localHoldings = loadLocalHoldings();
         if (localHoldings.length > 0) {
@@ -472,6 +474,7 @@ export default function OnboardingPage() {
       }
       fresh.firstQuestion = 0;
       setState(fresh);
+      if (fresh.have) setPhase('brought');
       logActivation('onboarding_started');
     }
     setHydrated(true);
@@ -501,7 +504,8 @@ export default function OnboardingPage() {
   // and could resurrect the confirm screen after the user has moved into the questionnaire.
   useEffect(() => {
     if (hydrated && state && phase !== 'complete' && phase !== 'carryover') {
-      saveOnboardingProgress({ state, currentStep, phase, savedAt: new Date().toISOString() });
+      // The screen that says what setup already has is shown once; a reload opens the questions.
+      saveOnboardingProgress({ state, currentStep, phase: phase === 'brought' ? 'questionnaire' : phase, savedAt: new Date().toISOString() });
     }
   }, [hydrated, state, currentStep, phase]);
 
@@ -612,6 +616,9 @@ export default function OnboardingPage() {
     void handleFinish(skippedState);
   };
 
+  /** What this device already had is kept when setup is skipped: it was never a question in this run. */
+  const notHad = (beats: Beat[]) => beats.filter((beat) => !(state.have as Beat[] | undefined)?.includes(beat));
+
   /** "Skip setup": leave now. This question and every unanswered one after it wait on home. */
   const handleSkipSetup = () => {
     if (isSaving) return;
@@ -619,8 +626,8 @@ export default function OnboardingPage() {
     const left = steps.slice(steps.indexOf(currentStep)).filter((step) => step === currentStep || !state.completedSteps.includes(step));
     const skippedState = state.firstQuestion === undefined
       ? skipBeats(left.flatMap((step) => STEP_BEAT[step] ?? []))
-      : skipBeats(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital',
-        ...(isSupabaseConfigured() && !onDemoTour() ? ['alerts' as const] : [])]);
+      : skipBeats(notHad(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital',
+        ...(isSupabaseConfigured() && !onDemoTour() ? ['alerts' as const] : [])]));
     setState(skippedState);
     logActivation('step_skipped', { step: currentStep, path: state.path });
     void handleFinish(skippedState);
@@ -1143,6 +1150,19 @@ export default function OnboardingPage() {
           setCurrentStep(FIRST_QUESTION);
           setPhase('questionnaire');
         }}
+      />
+    );
+  }
+
+  // look-around-v3.html, frame 8: a new account after a look around sees what setup already has, and the rest.
+  if (phase === 'brought') {
+    return (
+      <BroughtSetup
+        state={state}
+        busy={isSaving}
+        error={saveError ? <p role="alert" className="text-sub text-negative-soft">{saveError}</p> : undefined}
+        onAnswer={() => setPhase('questionnaire')}
+        onSkip={handleSkipSetup}
       />
     );
   }
