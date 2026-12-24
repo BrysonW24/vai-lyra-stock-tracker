@@ -16,7 +16,7 @@ import { markPrice } from '@/lib/mark-price';
 import { isKnown } from '@/lib/score-words';
 import { signClaim, verifyClaim, type IntentClaim } from './intent-signing';
 import { buildPaperOrderIntent } from './order-intent-builder';
-import { checkPracticeBuy, executeBotRun, readRoom, simulatePaperFill, snapshotOf, type BotRun } from './paper-bot';
+import { checkPracticeBuy, executeBotRun, readRoom, simulatePaperFill, snapshotOf, type BotRun } from './paper-fills';
 import type { PaperIdea } from './paper-idea';
 import type { OrderIntent, PreTradeCheck } from './types';
 

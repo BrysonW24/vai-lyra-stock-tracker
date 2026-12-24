@@ -79,7 +79,7 @@ let visit = 0;
 const ask = async (body: unknown) => {
   const request = new NextRequest('http://localhost/api/trading/paper-try', { method: 'POST', body: JSON.stringify(body), headers: { 'x-forwarded-for': `203.0.113.${visit}` } });
   const response = await POST(request);
-  const answer = (await response.json()) as Record<string, unknown> & { ok: boolean; order: { id: string; symbol: string; quantity: number; price: number }; token: string };
+  const answer = (await response.json()) as Record<string, unknown> & { ok: boolean; blocking?: Array<{ id: string }>; order: { id: string; symbol: string; quantity: number; price: number }; token: string };
   return { ...answer, status: response.status };
 };
 const check = (over: object = {}) => ask({ action: 'check', symbol: NAME, quantity: 2, ...over });
@@ -151,7 +151,7 @@ describe('what it can never do', () => {
   it('refuses an order bigger than the practice account allows, and gives no token for it', async () => {
     const answer = await check({ quantity: 10_000 });
     expect(answer.ok).toBe(false);
-    expect((answer.blocking as Array<{ id: string }>).map((row) => row.id)).toContain('max_order_notional');
+    expect(answer.blocking?.map((row) => row.id)).toContain('max_order_notional');
     expect(answer.token).toBeUndefined();
   });
 
