@@ -1,10 +1,10 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { currencyLabel } from '@/lib/money-named';
 import { useRouter } from 'next/navigation';
-import { FileCheck2, Upload } from 'lucide-react';
-import { Action, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { ChevronDown, FileCheck2, Upload } from 'lucide-react';
+import { Action, ICON, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { Chips } from '@/components/ScreenKitForms';
 import { BrokerSteps } from '@/components/portfolio/BrokerSteps';
 import { CorrectLots } from '@/components/portfolio/CorrectLots';
@@ -19,7 +19,7 @@ import {
 } from '@/lib/portfolio-import/parse';
 import { openBrokerFiles } from '@/lib/portfolio-import/read-file';
 import { lotSplit, lotToday, type SplitHistory } from '@/lib/portfolio-import/splits';
-import { knownSplits } from '@/lib/holding-splits';
+import { knownSplits, longDate } from '@/lib/holding-splits';
 import { holdingsKey, requestHoldingActions } from '@/lib/request-holding-actions';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { soldLots, type FileSale } from '@/lib/true-return/sold-lots';
@@ -72,6 +72,8 @@ interface Outcome {
   holdings: number;
   /** A sold share was ticked too, so the names saved are not all the names that were ticked. */
   withSold: boolean;
+  /** Ticked shares the file shows all sold that the reader's own holdings still have. Nothing changes them. */
+  stillHeld: string[];
   saved: number;
   skipped: string[];
   failed: { symbol: string; reason: string }[];
@@ -128,6 +130,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
   // Consent to replace is given name by name, and only for the files on screen.
   const [replace, setReplace] = useState<string[]>([]);
   const readId = useRef(0);
+  // The file box moves out of view once a file is read, so someone on a keyboard goes on from the file's name.
+  const fileHead = useRef<HTMLHeadingElement>(null);
+  const hasRead = parsed !== null;
+  useEffect(() => {
+    if (hasRead && document.activeElement === document.body) fileHead.current?.focus({ preventScroll: true });
+  }, [hasRead]);
   // The opened files stay here so a choice below can be applied without choosing them again.
   const [opened, setOpened] = useState<BrokerFile[]>([]);
   const [choices, setChoices] = useState<ReadChoices>({});
@@ -311,7 +319,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
       const got = result.sales ?? { added: 0, already: 0, lost: sales.map(({ symbol }) => symbol) };
       const keptSales = { ...got, lost: [...new Set([...got.lost, ...unsent])], unmatched };
       const missed = new Set([...skipped, ...failed.map((f) => f.symbol)]);
-      setOutcome({ holdings: chosenNames.length, withSold: ticked.length > chosenNames.length, saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + unmatched.length + unsent.length > 0 });
+      setOutcome({ holdings: chosenNames.length, withSold: ticked.length > chosenNames.length, stillHeld: ticked.filter((symbol) => soldOut.has(symbol) && heldNow.has(symbol)), saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + unmatched.length + unsent.length > 0 });
       setParsed(null);
       router.refresh();
     } catch {
@@ -323,47 +331,98 @@ export function ImportHoldings({ held, onView, onSaving }: {
   };
 
   const small = 'text-xs leading-relaxed text-ink-3';
+  const toCheck = parsed?.notes.filter((note) => !parsed.explains.includes(note)) ?? [];
+  const sentLine = <p>When you press Save in an account, the names you tick are sent, with their sales in this file.</p>;
+  /** How to get a file, where to put it and what is done with it. Once a file is read this is one tap down, under the rows. */
+  const start = (
+    <>
+        <p className="text-sub text-ink-2">
+          Choose a file from CommSec, Stake or Interactive Brokers. Check the rows before saving.
+        </p>
+        <BrokerSteps />
+        <label
+          data-dropzone
+          data-dragging={dragging ? 'true' : 'false'}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!saving) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            void read(event.dataTransfer?.files);
+          }}
+          className="relative flex min-h-[44px] cursor-pointer items-center justify-center gap-3 rounded-control border border-dashed border-line-strong bg-panel px-3 py-4 text-left text-sub text-blue-info transition hover:bg-well focus-within:ring-2 focus-within:ring-blue-focus data-[dragging=true]:border-blue data-[dragging=true]:bg-blue-tint"
+        >
+          <Upload size={22} aria-hidden className="shrink-0" />
+          <span>
+            <span className="block font-semibold">Choose a file or drop it here</span>
+            <span className="text-xs text-ink-3">CSV, Excel or PDF, one or several, up to 1 MB each</span>
+          </span>
+          <input
+            type="file" multiple disabled={saving}
+            accept={`.csv,text/csv,.xlsx,${XLSX},.pdf,application/pdf`}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            onChange={(event) => {
+              void read(event.target.files);
+              event.target.value = '';
+            }}
+          />
+        </label>
+        <div className={small} data-import-note="privacy">
+          <p>Your file is read on this device and is never uploaded.</p>
+          <p>Its share codes are looked up for share splits, with no quantity, price or date.</p>
+          {!parsed && sentLine}
+        </div>
+    </>
+  );
+  const smallPrint = (
+    <div className={`${small} space-y-1`}>
+      <p data-import-note="pilot">Lyra is in pilot. Check each row against your broker before you rely on it.</p>
+      <p data-import-note="tax">This is not tax advice. For tax, use your broker&apos;s own statements.</p>
+    </div>
+  );
   return (
     <div className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
-      <p className="text-sub text-ink-2">
-        Choose a file from CommSec, Stake or Interactive Brokers. Check the rows before saving.
-      </p>
-      <BrokerSteps />
-      <label
-        data-dropzone
-        data-dragging={dragging ? 'true' : 'false'}
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!saving) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          void read(event.dataTransfer?.files);
-        }}
-        className="relative flex min-h-[44px] cursor-pointer items-center justify-center gap-3 rounded-control border border-dashed border-line-strong bg-panel px-3 py-4 text-left text-sub text-blue-info transition hover:bg-well focus-within:ring-2 focus-within:ring-blue-focus data-[dragging=true]:border-blue data-[dragging=true]:bg-blue-tint"
-      >
-        <Upload size={22} aria-hidden className="shrink-0" />
-        <span>
-          <span className="block font-semibold">Choose a file or drop it here</span>
-          <span className="text-xs text-ink-3">CSV, Excel or PDF, one or several, up to 1 MB each</span>
-        </span>
-        <input
-          type="file" multiple disabled={saving}
-          accept={`.csv,text/csv,.xlsx,${XLSX},.pdf,application/pdf`}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          onChange={(event) => {
-            void read(event.target.files);
-            event.target.value = '';
-          }}
-        />
-      </label>
-      <div className={small} data-import-note="privacy">
-        <p>Your file is read on this device and is never uploaded.</p>
-        <p>Its share codes are looked up for share splits, with no quantity, price or date.</p>
-        <p>When you press Save in an account, the names you tick are sent, with their sales in this file.</p>
-      </div>
+      {outcome && (
+        <div className="grid gap-3">
+          <div role="status" className="space-y-1 text-sub text-ink-2">
+            {outcome.holdings > 0 && <p className="text-body font-semibold text-ink">Saved {outcome.withSold ? `${outcome.saved} holding${outcome.saved === 1 ? '' : 's'}` : names(outcome.saved)}.</p>}
+            {outcome.skipped.length > 0 && <p>Left as they were, already held: {outcome.skipped.join(', ')}.</p>}
+            {outcome.checkLevels.length > 0 && (
+              <p>Your lots of {outcome.checkLevels.join(', ')} had different targets or stops, so set those again.</p>
+            )}
+            {outcome.undated.length > 0 && (
+              <p>{outcome.undated.join(', ')} saved with no purchase date, as this device keeps one record for each share and you bought on several days.</p>
+            )}
+            {outcome.sales && outcome.sales.added > 0 && <p>Saved {sold(outcome.sales.added)} from the file.</p>}
+            {outcome.sales && outcome.sales.already > 0 && <p>{sold(outcome.sales.already)} {outcome.sales.already === 1 ? 'was already saved, so it is' : 'were already saved, so each is'} counted once.</p>}
+            {outcome.sales && outcome.sales.unmatched.length > 0 && (
+              <p>The file sells more {outcome.sales.unmatched.join(', ')} than it shows bought, so those sales were not saved.</p>
+            )}
+            {outcome.sales && outcome.sales.lost.length > 0 && (
+              <p>Your sales of {outcome.sales.lost.join(', ')} could not be saved.</p>
+            )}
+            {outcome.sales && outcome.sales.lost.length > 0 && outcome.holdings > 0 && outcome.saved === outcome.holdings && <p>Your holdings were.</p>}
+            {outcome.stillHeld.length > 0 && (
+              <>
+                <p>{outcome.stillHeld.join(', ')} {outcome.stillHeld.length === 1 ? 'is' : 'are'} still in your holdings.</p>
+                <p>Check {outcome.stillHeld.length === 1 ? 'it' : 'them'} there.</p>
+              </>
+            )}
+            {outcome.salesNeedAccount && <p>Sales are saved only in an account.</p>}
+            {outcome.failed.map((failure, index) => (
+              <p key={`${failure.symbol}-${index}`} className="text-negative-soft">
+                {failure.symbol} was not saved. {failure.reason}
+              </p>
+            ))}
+          </div>
+          {/* No page shows saved sales yet, so after a file of sales alone there is nothing to view. */}
+          {onView && (outcome.holdings > 0 || outcome.stillHeld.length > 0) && <Action wide onClick={onView}>View holdings</Action>}
+        </div>
+      )}
+      {!parsed && start}
       {reading && (
         <div className="flex items-center justify-between gap-2">
           <p role="status" className="text-sub text-ink-2">Reading {title(fileNames)}…</p>
@@ -385,7 +444,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
           <div className="flex min-w-0 items-center gap-3">
             <FileCheck2 size={22} className="shrink-0 text-blue-info" aria-hidden />
             <div className="min-w-0">
-              <h2 className="text-body font-semibold text-ink">{title(fileNames)}</h2>
+              <h2 ref={fileHead} tabIndex={-1} className="text-body font-semibold text-ink outline-none">{title(fileNames)}</h2>
               {fileNames.length > 1 && <p className={small}>{fileNames.join(', ')}</p>}
               <p className={small}>{asked.length ? 'Read by the columns you matched.' : BROKER_NAMES[parsed.broker]}</p>
               {asked.map((table) => (
@@ -406,11 +465,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
               <p className={small}>If one is on the other market, use Correct on it afterwards.</p>
             </div>
           )}
-          {!!parsed.notes.length && (
+          {toCheck.length > 0 && (
             <div className={`${small} space-y-1`}>
-              {parsed.notes.map((note) => <p key={note}>{note}</p>)}
+              {toCheck.map((note) => <p key={note}>{note}</p>)}
             </div>
           )}
+          <p className={small}>Check each quantity against your broker.</p>
 
           {offered.length === 0 ? !askMarket && (
             <div className="space-y-1 text-sub text-ink-2">
@@ -453,7 +513,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
                               {money(lot.averageBuyPrice)}
                             </span>
                             <span className={small}>
-                              {lot.purchaseDate || 'No purchase date'}
+                              {lot.purchaseDate ? longDate(lot.purchaseDate) : 'No purchase date'}
                               {!!lot.purchaseDate && today(lot) !== lot.quantity && ` · ${count(today(lot))} shares today, after a share split`}
                               {!!lot.purchaseDate && lotSplit(lot, choices.splits)?.state === 'unknown' && ' · Split since, and this price does not show which shares it counts'}
                               {lot.brokerageFee > 0 && ` · Brokerage ${money(lot.brokerageFee)}`}
@@ -498,11 +558,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
                           <span key={`${sale.soldOn}-${index}`} className="block tabular-nums">
                             <span className="block text-sub text-ink">{count(sale.shares)} sold at {currencyLabel(sale.currency)} {money(sale.price)}</span>
                             <span className={small}>
-                              {sale.soldOn}
+                              {longDate(sale.soldOn)}
                               {sale.fee > 0 && ` · Brokerage ${money(sale.fee)}`}
                             </span>
                           </span>
                         ))}
+                        {heldNow.has(symbol) && <span className="block text-xs font-medium text-ink-2">Still in your holdings</span>}
                       </span>
                     </label>
                   </li>
@@ -524,45 +585,30 @@ export function ImportHoldings({ held, onView, onSaving }: {
               </ul>
             </div>
           )}
+          <div className={small}>{sentLine}</div>
           <HoldingSubmit busy={saving} label={`Save ${names(ticked.length)}`} wait={wait} />
           <Action quiet wide disabled={saving} onClick={reset}>Cancel</Action>
         </form>
       )}
 
-      {outcome && (
-        <div className="grid gap-3">
-          <div role="status" className="space-y-1 text-sub text-ink-2">
-            {outcome.holdings > 0 && <p className="text-body font-semibold text-ink">Saved {outcome.withSold ? `${outcome.saved} holding${outcome.saved === 1 ? '' : 's'}` : names(outcome.saved)}.</p>}
-            {outcome.skipped.length > 0 && <p>Left as they were, already held: {outcome.skipped.join(', ')}.</p>}
-            {outcome.checkLevels.length > 0 && (
-              <p>Your lots of {outcome.checkLevels.join(', ')} had different targets or stops, so set those again.</p>
+      {/* Its own group name: an OpeningRow here would turn the arrows of the broker rows inside it. */}
+      {parsed ? (
+        <details className="group/how">
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+            How this works
+            <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open/how:rotate-180" />
+          </summary>
+          <div className="grid min-w-0 gap-3">
+            {parsed.explains.length > 0 && (
+              <div className={`${small} space-y-1`}>
+                {parsed.explains.map((note) => <p key={note}>{note}</p>)}
+              </div>
             )}
-            {outcome.undated.length > 0 && (
-              <p>{outcome.undated.join(', ')} saved with no purchase date, as this device keeps one record for each share and you bought on several days.</p>
-            )}
-            {outcome.sales && outcome.sales.added > 0 && <p>Saved {sold(outcome.sales.added)} from the file.</p>}
-            {outcome.sales && outcome.sales.already > 0 && <p>{sold(outcome.sales.already)} {outcome.sales.already === 1 ? 'was already saved, so it is' : 'were already saved, so each is'} counted once.</p>}
-            {outcome.sales && outcome.sales.unmatched.length > 0 && (
-              <p>The file sells more {outcome.sales.unmatched.join(', ')} than it shows bought, so those sales were not saved.</p>
-            )}
-            {outcome.sales && outcome.sales.lost.length > 0 && (
-              <p>Your sales of {outcome.sales.lost.join(', ')} could not be saved.</p>
-            )}
-            {outcome.sales && outcome.sales.lost.length > 0 && outcome.holdings > 0 && outcome.saved === outcome.holdings && <p>Your holdings were.</p>}
-            {outcome.salesNeedAccount && <p>Sales are saved only in an account.</p>}
-            {outcome.failed.map((failure, index) => (
-              <p key={`${failure.symbol}-${index}`} className="text-negative-soft">
-                {failure.symbol} was not saved. {failure.reason}
-              </p>
-            ))}
+            {start}
+            {smallPrint}
           </div>
-          {onView && <Action wide onClick={onView}>View holdings</Action>}
-        </div>
-      )}
-      <div className={`${small} space-y-1`}>
-        <p data-import-note="pilot">Lyra is in pilot. Check each row against your broker before you rely on it.</p>
-        <p data-import-note="tax">This is not tax advice. For tax, use your broker&apos;s own statements.</p>
-      </div>
+        </details>
+      ) : smallPrint}
     </div>
   );
 }

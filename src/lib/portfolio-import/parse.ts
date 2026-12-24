@@ -5,6 +5,7 @@
  * accounted for is reported, never guessed. A name with one unreadable trade, or more sold than
  * bought, is left out whole: half a position is a wrong position.
  */
+import { longDate } from '@/lib/holding-splits';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { lotSplit, lotToday, sharesEach, type SplitHistory } from '@/lib/portfolio-import/splits';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
@@ -61,9 +62,9 @@ export interface ReadChoices {
 }
 
 export type ParseResult =
-  /** `traded` is every share in the files, held or not. `unplaced` is the shares whose exchange no file gives. */
+  /** `explains` is the notes that only say how the files were read; the others are about a row to check. `traded` is every share in the files, held or not. `unplaced` is the shares whose exchange no file gives. */
   | {
-      ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; traded: string[]; unplaced?: string[];
+      ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; explains: string[]; traded: string[]; unplaced?: string[];
       /** What was sold, with the purchases each sale used. A share sold out of has sales and no row. */
       sales: FileSale[];
       /** Shares the files sell more of than they show bought, so none of their sales is in `sales`. */
@@ -680,7 +681,11 @@ export function parseBrokerFiles(files: BrokerFile[], { matches = [], market, sp
     result.unkeptSales = [...new Set([...result.unkeptSales, ...traded.unkeptSales, ...apart])];
   }
   const undated = [...names.keys()].filter((symbol) => !dated.has(symbol));
-  if (dated.size) result.notes.push('Purchase dates and prices are from your trades, with sales taken off your oldest buys first.');
+  if (dated.size) {
+    const how = 'Purchase dates and prices are from your trades, with sales taken off your oldest buys first.';
+    result.notes.push(how);
+    result.explains.push(how);
+  }
   if (undated.length) result.notes.push(`There is no purchase date for ${undated.join(', ')}, as the trades and the holding show different quantities.`);
   return result;
 }
@@ -716,6 +721,12 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   });
   const issues: ImportIssue[] = [];
   const notes: string[] = [];
+  const explains: string[] = [];
+  /** A note with nothing in it to check. */
+  const explain = (note: string) => {
+    notes.push(note);
+    explains.push(note);
+  };
   const broken = new Set<string>();
   const trades: Trade[] = [];
   const isHistory = tables.some(isTrades);
@@ -935,15 +946,15 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   const rows = mergeLots([...lots].flatMap(([symbol, held]) => (broken.has(symbol) ? [] : held.map((lot) => ({ ...lot, quantity: round(lot.quantity) })))));
   if (rows.length > MAX_IMPORT_ROWS) return { ok: false, error: `That is more than ${MAX_IMPORT_ROWS} lots. Export fewer names at a time.` };
 
-  if (isHistory) notes.push(`Only the trades in ${several ? 'these files' : 'this file'} are counted. Check each quantity against your broker before saving.`);
+  if (isHistory) explain(`Only the trades in ${several ? 'these files' : 'this file'} are counted. Check each quantity against your broker before saving.`);
   const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
-  if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
-  if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
+  if (isHistory && days.length) explain(`The trades run from ${longDate(days[0])} to ${longDate(days[days.length - 1])}.`);
+  if (repeats) explain(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
   for (const { sheet, others } of tables) if (others?.length) notes.push(`Only the ${sheet} sheet is read, and not ${others.join(' or ')}.`);
   // A share left out for another reason is not said to be counted.
   const listed = [...listedAgain.values()].filter(({ trade }) => !broken.has(trade.symbol));
   for (const { trade, times } of listed.slice(0, MAX_LISTED_AGAIN_SHOWN)) {
-    const what = `${trade.quantity} ${trade.symbol} ${trade.sell ? 'sold' : 'bought'}${trade.purchaseDate ? ` on ${trade.purchaseDate}` : ''}`;
+    const what = `${trade.quantity} ${trade.symbol} ${trade.sell ? 'sold' : 'bought'}${trade.purchaseDate ? ` on ${longDate(trade.purchaseDate)}` : ''}`;
     notes.push(`Trade ${trade.id} is listed ${times === 2 ? 'twice' : `${times} times`} in ${place(trade.table).file ?? 'this file'}, so it is counted once: ${what}.`);
   }
   if (listed.length > MAX_LISTED_AGAIN_SHOWN) {
@@ -966,7 +977,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
     notes.push(`${more} more line${more === 1 ? '' : 's'} like it ${more === 1 ? 'does' : 'do'} not name a share.`);
   }
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
-  if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
+  if (soldNames.size) explain(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   const otherCurrency = [...otherFee].filter((symbol) => rows.some((row) => row.symbol === symbol));
   if (otherCurrency.length) notes.push(`The brokerage on ${otherCurrency.join(', ')} is in another currency than the share, or the file does not say which, so it is not in the cost.`);
   if (skipped.size) {
@@ -986,7 +997,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   // For a share left out, or one whose splits could not be read, the purchases matched may not be the ones sold.
   const sure = ({ symbol }: FileSale) => !broken.has(symbol) && splits?.[symbol] !== null;
   for (const sale of sales) if (!sure(sale) && !unmatchedSales.has(sale.symbol)) unkeptSales.add(sale.symbol);
-  return { ok: true, broker, rows, issues, notes, traded: [...lots.keys()], sales: sales.filter(sure), unmatchedSales: [...unmatchedSales], unkeptSales: [...unkeptSales], ...(unplaced.length ? { unplaced } : {}) };
+  return { ok: true, broker, rows, issues, notes, explains, traded: [...lots.keys()], sales: sales.filter(sure), unmatchedSales: [...unmatchedSales], unkeptSales: [...unkeptSales], ...(unplaced.length ? { unplaced } : {}) };
 }
 
 export type IfHeld = 'skip' | 'replace';

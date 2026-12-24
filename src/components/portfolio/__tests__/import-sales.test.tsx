@@ -20,14 +20,14 @@ const FILE = [
 
 let sent: { holdings?: { symbol: string }[]; sales?: { symbol: string; cost: number | null }[] };
 let body: string;
-const open = async (answer: unknown, file = FILE, first = 'ZZA.AX') => {
+const open = async (answer: unknown, file = FILE, first = 'ZZA.AX', held: { symbol: string; quantity: number; averageBuyPrice: number }[] = []) => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (url === '/api/holdings/actions') return { ok: true, status: 200, json: async () => ({ actions: Object.fromEntries(['ZZA', 'ZZB', 'ZZC', 'ZZD'].map((code) => [`${code}.AX`, { splits: [], closes: {}, dividends: [] }])) }) };
     body = String(init.body);
     sent = JSON.parse(body);
     return { ok: true, status: 200, json: async () => answer };
   });
-  render(<ImportHoldings held={[]} />);
+  render(<ImportHoldings held={held} onView={() => {}} />);
   fireEvent.change(screen.getByLabelText(/choose a file/i), { target: { files: [{ name: 'trades.csv', size: file.length, text: async () => file }] } });
   await screen.findByText(first);
 };
@@ -102,7 +102,7 @@ it('offers a share the file shows all sold beside the held ones, ticked, with wh
   await open({ ...ok, sales: { added: 3, already: 0, lost: [] } });
   expect(screen.getByText('3 of 3 names selected')).toBeTruthy();
   const row = screen.getByRole('checkbox', { name: /ZZC\.AX/ }).closest('li')!;
-  expect(row.textContent).toBe('ZZC.AXAll sold10 sold at AUD 150.002026-05-04 · Brokerage 10.00');
+  expect(row.textContent).toBe('ZZC.AXAll sold10 sold at AUD 150.004 May 2026 · Brokerage 10.00');
   await save();
   expect(sent.holdings!.map(({ symbol }) => symbol)).toEqual(['ZZA.AX', 'ZZB.AX']);
   expect(sent.sales!.map(({ symbol }) => symbol).sort()).toEqual(['ZZA.AX', 'ZZB.AX', 'ZZC.AX']);
@@ -140,4 +140,50 @@ it('says on a tour, where there is no account, why a file of sales cannot be sav
   } finally {
     document.cookie = 'lyra_demo=; max-age=0';
   }
+});
+
+const own = (symbol: string) => ({ symbol, quantity: 10, averageBuyPrice: 100 });
+
+it('says when a share the file shows all sold is still held, before and after Save, and does not touch it', async () => {
+  await open({ ...ok, sales: { added: 2, already: 0, lost: [] } }, ALL_SOLD, 'ZZC.AX', [own('ZZC.AX')]);
+  expect(screen.getByRole('checkbox', { name: /ZZC\.AX/ }).closest('li')!.textContent).toContain('Still in your holdings');
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 name' }));
+  const status = (await screen.findByText('Saved 2 sales from the file.')).closest('[role="status"]')!;
+  expect([...status.querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Saved 2 sales from the file.', 'ZZC.AX is still in your holdings.', 'Check it there.']);
+  expect(sent).toMatchObject({ holdings: [], replace: [] });
+  expect(screen.getByRole('button', { name: 'View holdings' })).toBeTruthy();
+});
+
+it('takes the same code on another market for another share, and offers no button to a page without the sales', async () => {
+  await open({ ...ok, sales: { added: 2, already: 0, lost: [] } }, ALL_SOLD, 'ZZC.AX', [own('ZZC')]);
+  expect(screen.queryByText('Still in your holdings')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 name' }));
+  await screen.findByText('Saved 2 sales from the file.');
+  expect(screen.queryByText(/still in your holdings/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View holdings' })).toBeNull();
+});
+
+it('leaves the file, the rows and Save once a file is read, with the rest under How this works and nothing dropped', async () => {
+  render(<ImportHoldings held={[]} />);
+  const before = ['How to get your file', 'Choose a file or drop it here', 'Your file is read on this device and is never uploaded.', 'Its share codes are looked up for share splits, with no quantity, price or date.', 'Lyra is in pilot. Check each row against your broker before you rely on it.', "This is not tax advice. For tax, use your broker's own statements."];
+  const sentLine = 'When you press Save in an account, the names you tick are sent, with their sales in this file.';
+  for (const words of [...before, sentLine]) expect(screen.getByText(words)).toBeTruthy();
+  cleanup();
+  await open(ok);
+  const more = screen.getByText('How this works').closest('details')!;
+  expect(more.open).toBe(false);
+  for (const words of [...before, 'The trades run from 3 Feb 2025 to 4 May 2026.', 'Sales are taken off your oldest buys first.']) expect(screen.getByText(words).closest('details')).not.toBeNull();
+  for (const words of [...before.slice(1), 'The trades run from 3 Feb 2025 to 4 May 2026.']) expect(more.contains(screen.getByText(words))).toBe(true);
+  // The broker rows inside turn their arrows by their own state, so they do not share the outer row's group.
+  expect(more.classList.contains('group/open')).toBe(false);
+  const form = screen.getByRole('button', { name: /^save/i }).closest('form')!;
+  for (const words of [sentLine, 'Check each quantity against your broker.', 'trades.csv']) expect(form.contains(screen.getByText(words))).toBe(true);
+  expect(form.textContent).not.toMatch(/\d{4}-\d\d-\d\d/);
+});
+
+it('keeps in view a note that asks the reader to check something', async () => {
+  const file = ['Symbol,Side,Units,Price,Currency', 'ZZA.AX,Buy,10,100,AUD'].join('\n');
+  await open(ok, file);
+  const form = screen.getByRole('button', { name: /^save/i }).closest('form')!;
+  expect(form.textContent).toContain('This file has no date column; rows are imported without a trade date.');
 });
