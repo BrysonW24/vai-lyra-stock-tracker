@@ -1,0 +1,5 @@
+{
+  "title": "Getting ready to compare a stock with its sector",
+  "highlights": ["Lyra can now set a stock's price beside its own sector's, day by day, to tell whether it is leading or lagging. Nothing on your screens changes yet: the chart comes later."],
+  "bump": "patch"
+}

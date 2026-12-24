@@ -30,6 +30,11 @@ export function available(i: EconomyIndicator | undefined): i is EconomyIndicato
   return !!i && i.provenance === 'live' && Number.isFinite(i.value);
 }
 
+/** A figure there is something to show for: read just now, or the last one read. Only `available` ones feed a move, a finding or a verdict. */
+export function readable(i: EconomyIndicator | undefined): i is EconomyIndicator {
+  return !!i && i.provenance !== 'unavailable' && Number.isFinite(i.value);
+}
+
 /** Preserve the exact reporting period. A quarter's change and its annual change
  * can only share a tile if the published levels end in that same quarter. */
 function annual(i: EconomyIndicator) {

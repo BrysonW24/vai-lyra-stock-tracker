@@ -168,7 +168,11 @@ def send_cgt_notices(
         }
         if split_history:
             # The close is in today's shares: a lot from before a split would read as a loss, and get no notice.
-            positions = adjust_positions_for_splits(positions, latest_closes, split_history, now)
+            positions = [
+                position
+                for position in adjust_positions_for_splits(positions, latest_closes, split_history, now)
+                if not position.splits_unread
+            ]
         for notice in cgt_notices_for(positions, latest_closes, sydney_today):
             title, body = compose_cgt_notice(notice)
             result = dispatch_notification(

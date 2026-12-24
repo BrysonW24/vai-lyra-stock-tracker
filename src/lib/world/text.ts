@@ -11,6 +11,7 @@
  * -1.4%"), and index futures, which trade through the night, stand on their own line under their own
  * date - never under the cash market's close.
  */
+import { sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import { readClock } from '@/lib/ticker-screen';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
@@ -530,6 +531,5 @@ export function closeDayWords(session: string, nowMs: number): string {
   const at = Date.parse(`${session}T00:00:00Z`);
   const dated = `${homeDay(sessionLabel(session))} close`;
   if (!Number.isFinite(at)) return dated;
-  const recent = (nowMs - at) / 86_400_000 < 6;
-  return recent ? `${new Date(at).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}'s close` : dated;
+  return withinTheWeek(session, new Date(nowMs)) ? `${sessionDayWords(session, new Date(nowMs))}'s close` : dated;
 }

@@ -5,12 +5,16 @@
  * scored row at all (examples only) neither would be true, so the card is left out.
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoMarketContext } from '@/lib/market-context';
 import type { DashboardData, PortfolioHolding, SignalRow, SignalStatus, WatchlistRow } from '@/types/scanner';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T02:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);

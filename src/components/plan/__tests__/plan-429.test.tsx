@@ -75,7 +75,7 @@ describe('the result explains itself (V4-040, V4-042)', () => {
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#plan');
     cleanup();
     render(<HowLyraWorks />);
-    expect(document.getElementById('plan')?.textContent).toContain('With a $10,000 account and 1% at risk, the risk budget is $100 before costs.');
+    expect(document.getElementById('plan')?.textContent).toContain('With a $10,000 account and 1% at risk, the risk budget is $100, and the cost to buy and sell counts towards it.');
   });
 
   it('a missing stop is a visible prompt, and a typed stop clears it and shows the worst case', () => {

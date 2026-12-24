@@ -9,6 +9,8 @@
  * simulation - re-validated at execution time so a condition change halts it. Paper-only is
  * structural: the risk engine refuses any non-paper mode and no broker adapter is wired.
  */
+import { tradingCurrency } from '@/lib/fx';
+import { moneyNamed, signedMoneyNamed } from '@/lib/money-named';
 import { runTradeReadiness, type AiCreds } from '@/lib/ai/run-agent';
 import { buildPaperOrderIntent } from './order-intent-builder';
 import { runPreTradeChecks } from './risk-engine';
@@ -20,7 +22,8 @@ import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
 import { recordFlag } from './notifications-store';
-import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, siteHasAccounts, type SaveOutcome } from './paper-account-repo';
+import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, type SaveOutcome } from './paper-account-repo';
+import { siteHasAccounts } from './site-accounts';
 
 export type BotRunStatus =
   | 'research_only'
@@ -40,6 +43,8 @@ export interface PaperFill {
   simulatedSlippage: number;
   fillTimestamp: string;
   sourceOrderIntentId: string;
+  /** The currency every figure here is in: the share's own. Null when Lyra cannot name it. */
+  currency?: 'USD' | 'AUD' | null;
 }
 
 export interface BotRun {
@@ -51,7 +56,7 @@ export interface BotRun {
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
-  saved?: Exclude<SaveOutcome, 'saved'>;
+  saved?: Exclude<SaveOutcome, 'saved'> | 'already_filled';
 }
 
 /**
@@ -110,7 +115,8 @@ function buildPaperContext(settings: TradingSettings, portfolioValue: number): P
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
-const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
+const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'> | 'already_filled', string> = {
+  already_filled: 'This order was filled before, so nothing more was bought.',
   not_saved: 'Nothing was bought because Lyra could not save it, so try again.',
   unsure: 'Check your practice account before you try again, because Lyra cannot tell if this trade was saved.',
 };
@@ -139,6 +145,7 @@ export function simulatePaperFill(intent: OrderIntent, referencePrice: number): 
     simulatedSlippage: round2(referencePrice * intent.quantity * PAPER_SLIPPAGE_RATE),
     fillTimestamp: new Date().toISOString(),
     sourceOrderIntentId: intent.id,
+    currency: tradingCurrency(intent.symbol),
   };
 }
 
@@ -162,6 +169,13 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
     return {
       status: 'blocked_missing_evidence',
       verdict: { readiness: 'blocked_missing_evidence', reasons: [`${signal.symbol} has no score yet, so there is nothing to judge readiness on.`], citations: [] },
+    };
+  }
+  // The account is kept in US dollars. A share Lyra cannot turn into them could not be counted in it.
+  if (tradingCurrency(signal.symbol) === null) {
+    return {
+      status: 'blocked_missing_evidence',
+      verdict: { readiness: 'blocked_missing_evidence', reasons: [`${signal.symbol} trades in a currency Lyra can't turn into US dollars yet, so it can't go in the practice account.`], citations: [] },
     };
   }
   const referencePrice = signal.close;
@@ -224,7 +238,7 @@ export async function executeBotRun(intent: OrderIntent, owner: string | null): 
   if (!kept && siteHasAccounts() && owner !== null) return { status: 'error', error: FILL_NOT_KEPT.not_saved, saved: 'not_saved' };
   // The session store is shared by everyone on this server, so it is only for a site with no accounts.
   if (!kept && !siteHasAccounts()) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
-  recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ $${fill.fillPrice} (notional $${fill.notional.toLocaleString()})` });
+  recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ ${moneyNamed(fill.fillPrice, fill.currency)} (notional ${moneyNamed(fill.notional, fill.currency)})` });
   return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill };
 }
 
@@ -268,16 +282,18 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, portfolioValue));
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
-  const fill = simulatePaperFill(intent, referencePrice);
-  const kept = await persistCloseIfAuthed(sym, fill.fillPrice, fill.simulatedFee); // durable if authed
+  const simulated = simulatePaperFill(intent, referencePrice);
+  const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee); // durable if authed
   if (typeof kept === 'string') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
   if (!kept && siteHasAccounts()) return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT.not_saved };
+  // The price the account kept, which is an earlier one when this finished an earlier close.
+  const fill = kept ? { ...simulated, fillPrice: kept.exitPrice, notional: round2(kept.exitPrice * simulated.quantity) } : simulated;
   // The figure comes from the reader's own saved trades; the session store only on a site with no accounts.
   const realisedPnl = kept ? kept.realisedPnl : closePaperPosition(sym, fill.fillPrice, fill.simulatedFee)?.realisedPnl;
   recordFlag(owner, {
     kind: 'fill',
     symbol: sym,
-    message: `Paper closed ${pos.quantity} ${sym} @ $${fill.fillPrice} · realised ${realisedPnl !== undefined ? `${realisedPnl >= 0 ? '+' : ''}${realisedPnl}` : 'n/a'}`,
+    message: `Paper closed ${pos.quantity} ${sym} @ ${moneyNamed(fill.fillPrice, fill.currency)} · realised ${realisedPnl !== undefined ? signedMoneyNamed(realisedPnl, fill.currency) : 'n/a'}`,
   });
   return { status: 'closed', symbol: sym, fill, realisedPnl, report };
 }
