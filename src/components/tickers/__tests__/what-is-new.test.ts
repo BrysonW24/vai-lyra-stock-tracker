@@ -4,7 +4,7 @@
  * Production: a figure that is not known is absent, and a made-up company.
  */
 import { describe, expect, it } from 'vitest';
-import { sourcedWatchReasons, usdShort, whatIsNew } from '@/components/tickers/what-is-new';
+import { sourcedWatchReasons, usdShort, whatIsNew, type AwardReason } from '@/components/tickers/what-is-new';
 import { whereADotSits } from '@/components/tickers/where-a-dot-sits';
 import type { SourcedReason } from '@/lib/ingestion/sourced-reasons';
 
@@ -15,7 +15,7 @@ const AWARD = 'https://www.usaspending.gov/award/CONT_AWD_NWR_1';
 const bought = (over: Partial<Extract<SourcedReason, { kind: 'insider_buy' }>> = {}): SourcedReason => ({
   kind: 'insider_buy', symbol: 'NWR', role: 'officer', date: '2026-12-10', dateIs: 'traded', valueUsd: 1_000_000, shares: 12_000, sourceUrl: FILING, readAt: READ, ...over,
 });
-const awarded = (over: Partial<Extract<SourcedReason, { kind: 'gov_award' }>> = {}): SourcedReason => ({
+const awarded = (over: Partial<AwardReason> = {}): AwardReason => ({
   kind: 'gov_award', symbol: 'NWR', agency: 'Department of Defense', date: '2026-09-11', amountUsd: 48_000_000, sourceUrl: AWARD, readAt: READ, ...over,
 });
 
@@ -59,6 +59,19 @@ describe('the rows', () => {
     ]);
   });
 
+  it('carries the record\'s own words for what was bought, as written, and none when it says nothing', () => {
+    expect(whatIsNew([awarded({ purpose: 'Warehouse robots and sorting arms' })])[0]!.purpose).toBe('Warehouse robots and sorting arms');
+    expect(whatIsNew([awarded()])[0]).not.toHaveProperty('purpose');
+    expect(whatIsNew([awarded({ purpose: '  ' })])[0]).not.toHaveProperty('purpose');
+  });
+
+  it('a contract dated by the day its work starts is never worded as signed, and has no dot', () => {
+    const [row] = whatIsNew([awarded({ dateIs: 'started', date: '2026-10-01' })]);
+    expect(row!.meta).toBe('Contract · work from 1 Oct');
+    expect(row!.dated).toBeNull();
+    expect(sourcedWatchReasons([awarded({ dateIs: 'started', date: '2026-10-01' })])[0]!.long).toBe('A Department of Defense contract, work from 1 Oct, US$48m committed so far');
+  });
+
   it('leaves out a figure the source did not give, and its "so far" with it', () => {
     const [contract] = whatIsNew([awarded({ amountUsd: undefined })]);
     expect(contract).not.toHaveProperty('value');
@@ -89,19 +102,19 @@ describe('each row carries what the dot rule needs', () => {
   const chart = { dates: ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15'], lastDayFinished: true };
 
   it('a trade sits on its own date', () => {
-    expect(whereADotSits(whatIsNew([bought()])[0]!.dated, chart, 'NWR')).toEqual({ placed: true, session: '2026-12-10' });
+    expect(whereADotSits(whatIsNew([bought()])[0]!.dated!, chart, 'NWR')).toEqual({ placed: true, session: '2026-12-10' });
   });
 
   it('a filing day with no time has a row and no dot', () => {
     const [row] = whatIsNew([bought({ dateIs: 'filed', date: '2026-12-14' })]);
-    expect(whereADotSits(row!.dated, chart, 'NWR')).toEqual({ placed: false, why: 'no-time' });
+    expect(whereADotSits(row!.dated!, chart, 'NWR')).toEqual({ placed: false, why: 'no-time' });
   });
 });
 
 describe('the reasons added to "Why it is one to watch"', () => {
   it('each carries its amount, the contract first', () => {
     expect(sourcedWatchReasons([bought(), awarded()])).toEqual([
-      { short: 'Department of Defense contract, US$48m so far', long: 'A Department of Defense contract, signed 11 Sep, with US$48m committed so far' },
+      { short: 'Department of Defense contract, US$48m so far', long: 'A Department of Defense contract, signed 11 Sep, US$48m committed so far' },
       { short: 'An officer bought US$1.0m', long: 'An officer bought US$1.0m of shares on 10 Dec' },
     ]);
   });
