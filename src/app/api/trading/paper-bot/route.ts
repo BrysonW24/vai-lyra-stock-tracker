@@ -1,3 +1,4 @@
+import { moneyNamed } from '@/lib/money-named';
 import { NextRequest, NextResponse } from 'next/server';
 import type { AiProvider } from '@/lib/ai/gateway';
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
@@ -82,7 +83,7 @@ async function dispatchPaperBotNotification(params: {
         type: 'paper_fill',
         severity: 'medium',
         title: `${params.run.fill.symbol} paper fill`,
-        body: `Paper filled ${params.run.fill.side.toUpperCase()} ${params.run.fill.quantity} ${params.run.fill.symbol} @ $${params.run.fill.fillPrice}.`,
+        body: `Paper filled ${params.run.fill.side.toUpperCase()} ${params.run.fill.quantity} ${params.run.fill.symbol} @ ${moneyNamed(params.run.fill.fillPrice, params.run.fill.currency)}.`,
         triggerReason: 'You approved the paper order and the simulator filled it.',
         symbol: params.run.fill.symbol,
         relatedEntityType: 'paper_fill',
