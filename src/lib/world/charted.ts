@@ -3,6 +3,7 @@
  * the commodities Lyra records, read from its own record of each session (table world_sessions). Nothing
  * here asks a live source, and nothing is filled in: a series with fewer than two recorded closes is left out.
  */
+import { COMMODITY_FUTURES } from './commodity-prices';
 import { cleanBars } from './compute';
 import { WORLD_INSTRUMENTS, isOffBoard, type WorldInstrument } from './instruments';
 import { readRecordedCloses } from './stored';
@@ -15,6 +16,8 @@ export interface ChartedSeries {
   tab: ChartedTab;
   /** 'index' or 'commodity': decides how the figure is written (a level, or US dollars). */
   kind: 'index' | 'commodity';
+  /** What a commodity's price buys, as Commodities names it: "pound", "million BTU". An index has none. */
+  per?: string;
   /** Recorded trading days, oldest first, YYYY-MM-DD. */
   days: string[];
   /** The close on each of `days`. */
@@ -29,6 +32,9 @@ export type ChartedRead = { status: 'none' } | { status: 'failed' } | { status: 
  * 131 sessions each are more than that, so each tab is its own read.
  */
 export const CHARTED_WINDOW_DAYS = 183;
+
+/** The unit each future is priced in, from the one list Commodities reads. */
+const PER = new Map(Object.values(COMMODITY_FUTURES).map(({ symbol, per }) => [symbol, per]));
 
 const tabOf = (instrument: WorldInstrument): ChartedTab | null => {
   // Every commodity recorded, including those kept off the regional board (silver, copper, natural gas, platinum).
@@ -65,7 +71,7 @@ export async function readChartedCloses(
       if (!stored) continue;
       const { closes, days } = cleanBars(stored.bars);
       if (closes.length < 2) continue;
-      series.push({ symbol: instrument.symbol, name: instrument.label, tab, kind: instrument.kind === 'commodity' ? 'commodity' : 'index', days, closes });
+      series.push({ symbol: instrument.symbol, name: instrument.label, tab, kind: instrument.kind === 'commodity' ? 'commodity' : 'index', per: PER.get(instrument.symbol), days, closes });
     }
   });
   return { status: 'ok', series };

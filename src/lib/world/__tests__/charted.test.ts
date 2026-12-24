@@ -37,6 +37,15 @@ describe('what each tab draws', () => {
 });
 
 describe('readChartedCloses', () => {
+  it('names the unit of every commodity it can draw, and none for an index', async () => {
+    const all = [...chartedInstruments('Markets'), ...chartedInstruments('Commodities')];
+    const read = await readChartedCloses(NOW, database(all.flatMap(({ symbol }) => [row(symbol, '2026-12-22', 10), row(symbol, '2026-12-23', 11)])), URL_, KEY);
+    expect(read.status).toBe('ok');
+    if (read.status !== 'ok') return;
+    expect(read.series).toHaveLength(all.length);
+    expect(read.series.filter((s) => (s.kind === 'commodity') !== Boolean(s.per)).map((s) => s.name)).toEqual([]);
+  });
+
   it('returns each recorded series oldest first, with the day of every close', async () => {
     const fetchImpl = database([
       row('GC=F', '2026-12-23', '4545.10'),
@@ -50,7 +59,7 @@ describe('readChartedCloses', () => {
     if (read.status !== 'ok') return;
     expect(read.series).toEqual([
       { symbol: '^GSPC', name: 'S&P 500', tab: 'Markets', kind: 'index', days: ['2026-12-22', '2026-12-23'], closes: [6800, 6845.5] },
-      { symbol: 'GC=F', name: 'Gold', tab: 'Commodities', kind: 'commodity', days: ['2026-12-21', '2026-12-22', '2026-12-23'], closes: [4490, 4500.5, 4545.1] },
+      { symbol: 'GC=F', name: 'Gold', tab: 'Commodities', kind: 'commodity', per: 'troy ounce', days: ['2026-12-21', '2026-12-22', '2026-12-23'], closes: [4490, 4500.5, 4545.1] },
     ]);
   });
 
@@ -67,8 +76,8 @@ describe('readChartedCloses', () => {
   it('draws silver, copper, natural gas and platinum once two closes are recorded', async () => {
     const rows = ['SI=F', 'HG=F', 'NG=F', 'PL=F'].flatMap((symbol) => [row(symbol, '2026-12-22', '4.10'), row(symbol, '2026-12-23', '4.25')]);
     const read = await readChartedCloses(NOW, database(rows), URL_, KEY);
-    expect(read.status === 'ok' && read.series.map((s) => [s.name, s.tab, s.kind, s.closes])).toEqual(
-      ['Silver', 'Copper', 'Natural gas', 'Platinum'].map((name) => [name, 'Commodities', 'commodity', [4.1, 4.25]]),
+    expect(read.status === 'ok' && read.series.map((s) => [s.name, s.tab, s.kind, s.per, s.closes])).toEqual(
+      [['Silver', 'troy ounce'], ['Copper', 'pound'], ['Natural gas', 'million BTU'], ['Platinum', 'troy ounce']].map(([name, per]) => [name, 'Commodities', 'commodity', per, [4.1, 4.25]]),
     );
   });
 
