@@ -179,12 +179,9 @@ export async function POST(request: NextRequest) {
     // A refusal by the database has a code. With none, its answer was lost on the way back, so the trade may be saved.
     if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
     if (error) {
-      // No code: the answer was lost on the way back, so the trade may be logged.
       const words = error.code === '23505'
         ? `This trade was not logged and your cash is as it was, because Lyra already has ${symbol} saved at this price on this day, perhaps from a buy you undid or a holding you removed.`
-        : error.code
-          ? 'Lyra could not log this trade, so nothing was saved and your cash is as it was.'
-          : 'Lyra could not confirm this trade was logged, so check your trade log before you try again.';
+        : 'Lyra could not log this trade, so nothing was saved and your cash is as it was.';
       return NextResponse.json({ ok: false, error: saveRefused(error, 'trades.log', words) }, { status: 400 });
     }
 
