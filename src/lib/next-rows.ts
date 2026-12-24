@@ -1,0 +1,291 @@
+/**
+ * The rows of "Next for you" on Home: at most three facts Lyra holds about this reader, each with its words, its
+ * date, one thing to open and a key that names the fact, so "Not now" hides that fact and not the next one.
+ *
+ * In this order:
+ * 1. A message to the reader failed. The next one would go the same way, so it hides everything else.
+ * 2. A line was reached: a price level they saved, the loss line, the size limit. It has already happened.
+ * 3. A date is coming: results for a name they hold or watch, the 12-month tax date. The sooner first.
+ * 4. A figure cannot be relied on: an old price, no price, a share count unclear after a split.
+ * 5. Something is not set up. It waits, so it comes last.
+ *
+ * It never says buy or sell. Lyra's score is no reason for a row, so "the setup has broken" and "rising risk",
+ * which are both read from the score, are left out. A fact that could not be read gives no row, and then nothing
+ * here says that all is quiet: see `quiet`.
+ */
+import { anniversaryOf, CGT_APPROACH_WINDOW_DAYS, cgtStatusFor } from '@/lib/cgt';
+import { formatCurrency } from '@/lib/format';
+import { dayInWords, DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
+import { isPriced, onePerName, uniqueNames } from '@/lib/portfolio-totals';
+import { priceAsOf } from '@/lib/price-as-of';
+import { oneNameLimit } from '@/lib/size-limit';
+import { tradeCurrency } from '@/lib/symbols';
+import { buildNeedsYou, everyReached, priceDay, type ReachedFact, type TodayInput } from '@/lib/today';
+import { clockIn } from '@/lib/timezone';
+import { tradeCheckHref } from '@/lib/trade-check';
+import type { PortfolioHolding } from '@/types/scanner';
+
+/** Home shows this many. */
+export const NEXT_ROWS = 3;
+/** Results are news for the week they are in. */
+export const RESULTS_DAYS = 7;
+
+export interface NextRow {
+  /** Names the fact. It changes when the fact does (another level, another date), and not with each day's price. */
+  key: string;
+  /** The kit's dot: something failed, something to look at, something to set up. */
+  kind: 'failed' | 'look' | 'setup';
+  text: string;
+  detail: string;
+  /** The day the fact is from, or the day it falls on (YYYY-MM-DD). Null for something not set up, which has none. */
+  date: string | null;
+  action: { label: string; href: string };
+}
+
+export interface NextInput extends TodayInput {
+  /**
+   * Whose names these are: Lyra's sample, a visitor's own on this device (on a site with accounts), an install that
+   * has no accounts, or an account.
+   */
+  place: 'sample' | 'visitor' | 'solo' | 'account';
+  /** An account's own facts, each null when it could not be read: a failed read is never a "no". */
+  account?: {
+    telegramConnected: boolean | null;
+    setupDone: boolean | null;
+    /** The newest message to Telegram, when Telegram refused it (messaging/centre lastTelegramFailure). */
+    failedMessage: { id: string; at: string } | 'none' | null;
+  };
+  /** The keys the reader put away with "Not now". */
+  putAway?: ReadonlySet<string>;
+}
+
+export interface NextRows {
+  rows: NextRow[];
+  /** Rows that are true as well and did not fit. */
+  more: number;
+  /** Rows the reader put away that are still true. */
+  putAway: number;
+  /** True only when every fact here was read, in full, and none gave a row. Only then may a screen say nothing needs them. */
+  quiet: boolean;
+  /** What was read and what could not be, in the reader's words. */
+  checked: string[];
+  unread: string[];
+  /** Every key that is true now, shown or not: a key put away that is not here any more can be forgotten. */
+  keys: string[];
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const inDays = (days: number) => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`);
+const openName = (symbol: string) => ({ label: `Open ${symbol}`, href: `/tickers/${symbol}` });
+const OPEN_PORTFOLIO = { label: 'Open portfolio', href: '/portfolio' };
+/** Steps of five points, so a share of the holdings that drifts by one is the same fact, and one that keeps growing is not. */
+const step = (value: number) => Math.floor(Math.abs(value) / 5) * 5;
+
+function reachedRows(input: NextInput): NextRow[] {
+  const limit = oneNameLimit(input.maxPositionPct);
+  const facts = everyReached(input);
+  const of = (kind: ReachedFact['kind'], sort: (a: ReachedFact, b: ReachedFact) => number) => facts.filter((fact) => fact.kind === kind).sort(sort);
+  const on = (fact: ReachedFact) => (fact.day ? ` · ${dayInWords(fact.day)}` : '');
+  return [
+    // The furthest past its line first.
+    ...of('level', (a, b) => a.value / (a.line ?? 1) - b.value / (b.line ?? 1)).map((fact): NextRow => {
+      const money = (value: number) => formatCurrency(value, tradeCurrency(fact.symbol));
+      return {
+        key: `level:${fact.symbol}:${fact.line}`,
+        kind: 'look',
+        text: `${fact.symbol} is at or below your ${money(fact.line as number)} level`,
+        detail: `${money(fact.value)}${fact.day ? ` on ${dayInWords(fact.day)}` : ''}`,
+        date: fact.day,
+        action: openName(fact.symbol),
+      };
+    }),
+    ...of('loss', (a, b) => a.value - b.value).map((fact): NextRow => ({
+      key: `loss:${fact.symbol}:${fact.line}:${step(fact.value)}`,
+      kind: 'look',
+      text: `${fact.symbol} is ${Math.abs(fact.value).toFixed(1)}% below what you paid`,
+      detail: `Past the ${Math.abs(fact.line as number)}% loss line${on(fact)}`,
+      date: fact.day,
+      action: openName(fact.symbol),
+    })),
+    ...of('size', (a, b) => b.value - a.value).map((fact): NextRow => {
+      const whole = Math.round(fact.value);
+      return {
+        key: `size:${fact.symbol}:${fact.line}:${step(fact.value)}`,
+        kind: 'look',
+        // 25.3% beside a limit of 25% needs its decimal, or the row contradicts itself.
+        text: `${fact.symbol} is ${whole > (fact.line as number) ? whole : fact.value.toFixed(1)}% of your portfolio`,
+        detail: `${limit.own ? `Above your limit of ${limit.pct}% in one name` : `Above ${limit.pct}% in one name, the limit until you set yours`}${on(fact)}`,
+        date: fact.day,
+        action: { label: 'Open the trade check', href: tradeCheckHref(fact.symbol) },
+      };
+    }),
+  ];
+}
+
+/** Whether the calendar was read. A set with no dates in it at all is not a calendar with nothing on. */
+const calendarRead = (input: NextInput) => input.calendarSource === 'live' && !input.calendarUnavailable && input.events.length > 0;
+
+function resultsRows(input: NextInput, today: string): { days: number; row: NextRow }[] {
+  if (!calendarRead(input)) return [];
+  const held = new Set(input.holdings.map((h) => h.symbol));
+  const watched = new Set(input.watchedSymbols);
+  const said = new Set<string>();
+  return [...input.events]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .flatMap((event) => {
+      const symbol = event.ticker;
+      const days = daysBetween(today, event.date);
+      if (event.type !== 'earnings' || !symbol || said.has(symbol) || !(held.has(symbol) || watched.has(symbol)) || !(days >= 0 && days <= RESULTS_DAYS)) return [];
+      said.add(symbol);
+      return [{
+        days,
+        row: {
+          key: `results:${symbol}:${event.date}`,
+          kind: 'look',
+          text: `${symbol} reports ${inDays(days)}`,
+          detail: `Results on ${dayInWords(event.date)} · ${held.has(symbol) ? 'you hold it' : 'on your watchlist'}`,
+          date: event.date,
+          action: openName(symbol),
+        } satisfies NextRow,
+      }];
+    });
+}
+
+/** The day a holding reaches 12 months, from its first shares, as the trade check gives it: only when every lot has its date. */
+function taxRows(input: NextInput, today: string): { days: number; row: NextRow }[] {
+  return uniqueNames(input.holdings).flatMap((symbol) => {
+    const lots = input.holdings.filter((h) => h.symbol === symbol);
+    const bought = [...new Set(lots.map((lot) => lot.purchaseDate?.slice(0, 10) ?? ''))].sort();
+    const status = bought[0] ? cgtStatusFor(bought[0], today) : null;
+    if (!status || status.daysToAnniversary < 0 || status.daysToAnniversary > CGT_APPROACH_WINDOW_DAYS) return [];
+    const day = anniversaryOf(bought[0]);
+    return [{
+      days: status.daysToAnniversary,
+      row: {
+        key: `tax:${symbol}:${day}`,
+        kind: 'look',
+        text: `${symbol}: tax date ${inDays(status.daysToAnniversary)}`,
+        detail: `You reach 12 months after ${dayInWords(day)}${bought.length > 1 ? ', for your first shares' : ''}`,
+        date: day,
+        action: { label: 'Open the trade check', href: tradeCheckHref(symbol, 'sell') },
+      } satisfies NextRow,
+    }];
+  });
+}
+
+function doubtRows(input: NextInput): NextRow[] {
+  const held = onePerName(input.holdings);
+  /** One row for a kind of doubt, however many holdings share it: a late price feed is one fact, not ten. */
+  const row = (kind: string, holdings: PortfolioHolding[], one: (h: PortfolioHolding) => Pick<NextRow, 'text' | 'detail'>, many: string): NextRow[] => {
+    const [first, ...rest] = [...holdings].sort((a, b) => a.symbol.localeCompare(b.symbol));
+    if (!first) return [];
+    const names = [first, ...rest].map((h) => h.symbol);
+    const days = [first, ...rest].flatMap((h) => priceDay(h) ?? []).sort();
+    return [{
+      key: `${kind}:${[first, ...rest].map((h) => `${h.symbol}@${priceDay(h) ?? ''}`).join(',')}`,
+      kind: 'look',
+      ...(rest.length === 0 ? one(first) : { text: `${names.length} holdings ${many}`, detail: `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}` }),
+      date: days[0] ?? null,
+      action: rest.length === 0 && kind === 'old-price' ? openName(first.symbol) : OPEN_PORTFOLIO,
+    }];
+  };
+  return [
+    ...row(
+      'old-price',
+      // Counted in the exchange's own trading days, so a price over Christmas is not called old.
+      held.filter((h) => isPriced(h) && priceDay(h) !== null && priceAsOf(h.priceAsOf, h.symbol, input.now)?.stale),
+      (h) => ({ text: `${h.symbol}: the price is from ${dayInWords(priceDay(h) as string)}`, detail: 'Lyra has no newer price' }),
+      'have an old price',
+    ),
+    ...row('split', held.filter((h) => h.splitUnclear), (h) => ({ text: `${h.symbol}: the share count is unclear after a split`, detail: 'It has no value or gain until that is fixed' }), 'have an unclear share count after a split'),
+    ...row('no-price', held.filter((h) => !isPriced(h) && !h.splitUnclear), (h) => ({ text: `${h.symbol} has no price`, detail: 'It is left out of your total' }), 'have no price'),
+  ];
+}
+
+/** The largest holding, when every holding has a share of the whole to be compared by. */
+function largest(input: NextInput): PortfolioHolding | null {
+  const held = onePerName(input.holdings);
+  if (!held.every((h) => isPriced(h) && !h.splitCheck && h.portfolioWeight > 0)) return null;
+  return [...held].sort((a, b) => b.portfolioWeight - a.portfolioWeight)[0] ?? null;
+}
+
+function setupRows(input: NextInput): NextRow[] {
+  const setup = (key: string, text: string, detail: string, label: string, href: string): NextRow => ({ key, kind: 'setup', text, detail, date: null, action: { label, href } });
+  const { place, account } = input;
+  if (place === 'sample') {
+    return [
+      setup('sample', 'This is a sample portfolio', 'Nothing here is yours yet', 'Load your file', '/portfolio#add-holding'),
+      setup('no-account', 'No account yet', 'A free account keeps what you add', 'Create an account', '/auth/signup'),
+    ];
+  }
+  const rows: NextRow[] = [];
+  const held = uniqueNames(input.holdings).length;
+  if (place === 'visitor' && !input.unavailable && held > 0) {
+    rows.push({ ...setup('device-only', `Your ${plural(held, 'holding')} ${held === 1 ? 'is' : 'are'} on this device only`, 'Clearing this browser removes them', 'Create an account', '/auth/signup'), kind: 'look' });
+  }
+  if (place === 'account' && account?.setupDone === false) rows.push(setup('setup', 'Your setup questions are unanswered', 'Lyra uses them to set your limits', 'Answer them', '/onboarding'));
+  if (place === 'account' && account?.telegramConnected === false) rows.push(setup('telegram', 'Telegram is not connected', 'Your evening read and alerts can come to you there', 'Connect Telegram', '/telegram'));
+  if (input.unavailable) return rows;
+  if (held === 0) rows.push(setup('nothing-held', 'Nothing you own is added yet', 'Portfolio is empty', 'Load your file', '/portfolio#add-holding'));
+  if (input.watchedSymbols.length === 0) rows.push(setup('nothing-watched', 'You are not watching any names yet', 'A watched name shows here when something changes', 'Add a name', '/watchlist#watch-rule'));
+  // Only an account is sent alerts, and only on names Lyra scans.
+  const top = place === 'account' ? largest(input) : null;
+  if (top && top.scanned !== false && !input.watchlist.some((w) => w.symbol === top.symbol && (w.targetBuyZone ?? 0) > 0)) {
+    rows.push(setup(`no-level:${top.symbol}`, `No price alert on ${top.symbol}`, 'Your largest holding has no level set', 'Set an alert', '/watchlist#watch-rule'));
+  }
+  return rows;
+}
+
+function failedRow({ id, at }: { id: string; at: string }): NextRow {
+  const sent = new Date(at);
+  const day = localDayIso(sent);
+  return {
+    key: `message:${id}`,
+    kind: 'failed',
+    text: 'A message to you failed',
+    detail: `Telegram, ${clockIn(sent, DEFAULT_DAY_ZONE)} ${dayInWords(day)}`,
+    date: day,
+    action: { label: 'Open messages', href: '/account/messages' },
+  };
+}
+
+export function nextRows(input: NextInput): NextRows {
+  const { place, account } = input;
+  const today = localDayIso(input.now);
+  // Lyra's sample names are nobody's, so nothing about them needs the reader.
+  const own = place !== 'sample' && !input.unavailable;
+  const failed = place === 'account' && account?.failedMessage && account.failedMessage !== 'none' ? account.failedMessage : null;
+  const dated = own ? [...resultsRows(input, today), ...taxRows(input, today)].sort((a, b) => a.days - b.days).map(({ row }) => row) : [];
+  const all: NextRow[] = [
+    ...(failed ? [failedRow(failed)] : []),
+    ...(own ? reachedRows(input) : []),
+    ...dated,
+    ...(own ? doubtRows(input) : []),
+    ...setupRows(input),
+  ];
+
+  const kept = all.filter((row) => !input.putAway?.has(row.key));
+  const facts: [string, boolean][] = [
+    ['your holdings', !input.unavailable],
+    ['your watchlist', !input.unavailable],
+    // An install that keeps no calendar has not failed to read one: it is named in neither list.
+    ...(place !== 'solo' || calendarRead(input) || input.calendarUnavailable ? [['the calendar', calendarRead(input)] as [string, boolean]] : []),
+    ...(place === 'account'
+      ? ([['your messages', account?.failedMessage != null], ['your Telegram connection', account?.telegramConnected != null], ['your setup answers', account?.setupDone != null]] as [string, boolean][])
+      : []),
+  ];
+  const listed = (read: boolean) => (place === 'sample' ? [] : facts.filter(([, was]) => was === read).map(([name]) => name));
+  const unread = listed(false);
+  // What the figures leave out (a split still being read, two currencies, an undated price): a limit may have been passed unseen.
+  const leftOut = own ? buildNeedsYou(input).note : undefined;
+  return {
+    rows: kept.slice(0, NEXT_ROWS),
+    more: Math.max(0, kept.length - NEXT_ROWS),
+    putAway: all.length - kept.length,
+    quiet: own && all.length === 0 && unread.length === 0 && !leftOut,
+    checked: listed(true),
+    unread,
+    keys: all.map((row) => row.key),
+  };
+}

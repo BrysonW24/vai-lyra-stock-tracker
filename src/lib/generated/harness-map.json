@@ -156,7 +156,8 @@
         "src/lib/trading/",
         "src/lib/edge/",
         "src/lib/trade-check.ts",
-        "src/lib/size-limit.ts"
+        "src/lib/size-limit.ts",
+        "src/lib/next-rows.ts"
       ],
       "chains": [
         "signal-quality"
