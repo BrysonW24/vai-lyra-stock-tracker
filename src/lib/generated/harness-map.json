@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 43,
+    "sections": 44,
     "chains": 16,
     "gates": 11,
     "layers": 5
@@ -155,7 +155,8 @@
         "src/lib/ml/",
         "src/lib/trading/",
         "src/lib/edge/",
-        "src/lib/trade-check.ts"
+        "src/lib/trade-check.ts",
+        "src/lib/size-limit.ts"
       ],
       "chains": [
         "signal-quality"
@@ -469,7 +470,8 @@
         "src/lib/watch-rule-reason.ts",
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
-        "src/lib/bar-basis.ts"
+        "src/lib/bar-basis.ts",
+        "src/lib/portfolio-lines.ts"
       ],
       "chains": [
         "data-integrity"
@@ -528,7 +530,8 @@
         "src/lib/fundamentals-live.ts",
         "src/lib/source-urls.ts",
         "src/lib/recent-tickers.ts",
-        "src/lib/ticker-words.ts"
+        "src/lib/ticker-words.ts",
+        "src/lib/request-holding-closes.ts"
       ],
       "chains": [
         "data-integrity"
@@ -622,7 +625,9 @@
         "workers/crossover/",
         "supabase/migrations/101_crossover_signals.sql",
         "workers/insider_buys/",
-        "supabase/migrations/125_insider_buys.sql"
+        "supabase/migrations/125_insider_buys.sql",
+        "workers/company_measure/",
+        ".github/workflows/company-facts-measure.yml"
       ],
       "chains": [
         "data-integrity"
@@ -675,6 +680,17 @@
       ],
       "chains": [
         "scout-intel"
+      ]
+    },
+    {
+      "section": "Coverage rehearsal (hand-started: scores the S&P 500 and the ASX 200 through the added-names path, prints counts, stores nothing)",
+      "paths": [
+        "workers/coverage_rehearsal/",
+        ".github/workflows/coverage-rehearsal.yml"
+      ],
+      "chains": [
+        "data-integrity",
+        "signal-quality"
       ]
     },
     {
@@ -852,6 +868,7 @@
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
+        "src/lib/use-one-name-limit.ts",
         "src/lib/use-watchlist-add.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",

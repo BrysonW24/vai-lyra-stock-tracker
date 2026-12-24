@@ -1,0 +1,160 @@
+{
+  "today": "2025-12-19",
+  "prices": {
+    "BHP.AX": 44,
+    "CBA.AX": 150,
+    "LYR.AX": 12,
+    "NVDA": 130,
+    "MSFT": 450,
+    "VAS.AX": 105
+  },
+  "actions": {
+    "BHP.AX": {
+      "currency": "AUD",
+      "dividends": [
+        {
+          "exDate": "2025-03-06",
+          "amount": 0.8
+        },
+        {
+          "exDate": "2025-09-04",
+          "amount": 0.5
+        }
+      ],
+      "splits": [],
+      "closes": {},
+      "readAt": "2025-12-19T06:00:00Z"
+    },
+    "CBA.AX": {
+      "currency": "AUD",
+      "dividends": [
+        {
+          "exDate": "2025-02-19",
+          "amount": 2.25
+        },
+        {
+          "exDate": "2025-08-20",
+          "amount": 2
+        }
+      ],
+      "splits": [],
+      "closes": {},
+      "readAt": "2025-12-19T06:00:00Z"
+    },
+    "WES.AX": {
+      "currency": "AUD",
+      "dividends": [],
+      "splits": [],
+      "closes": {},
+      "readAt": "2025-12-19T06:00:00Z"
+    },
+    "LYR.AX": {
+      "currency": "AUD",
+      "dividends": [],
+      "splits": [
+        {
+          "date": "2025-07-01",
+          "factor": 5,
+          "label": "5-for-1"
+        }
+      ],
+      "closes": {
+        "2025-01-15": 10,
+        "2025-06-30": 10.4,
+        "2025-09-19": 11
+      },
+      "readAt": "2025-12-19T06:00:00Z"
+    },
+    "NVDA": {
+      "currency": "USD",
+      "dividends": [
+        {
+          "exDate": "2024-03-05",
+          "amount": 0.004
+        },
+        {
+          "exDate": "2024-09-12",
+          "amount": 0.01
+        }
+      ],
+      "splits": [
+        {
+          "date": "2024-06-10",
+          "factor": 10,
+          "label": "10-for-1"
+        }
+      ],
+      "closes": {
+        "2024-01-10": 54,
+        "2024-06-07": 121,
+        "2024-08-01": 110
+      },
+      "readAt": "2025-12-19T06:00:00Z"
+    },
+    "MSFT": {
+      "currency": "USD",
+      "dividends": [
+        {
+          "exDate": "2024-02-14",
+          "amount": 0.75
+        },
+        {
+          "exDate": "2024-08-15",
+          "amount": 0.75
+        }
+      ],
+      "splits": [],
+      "closes": {},
+      "readAt": "2025-12-19T06:00:00Z"
+    },
+    "AAPL": {
+      "currency": "USD",
+      "dividends": [],
+      "splits": [],
+      "closes": {},
+      "readAt": "2025-12-19T06:00:00Z"
+    },
+    "VAS.AX": {
+      "currency": "AUD",
+      "dividends": [
+        {
+          "exDate": "2024-04-02",
+          "amount": 1.2
+        }
+      ],
+      "splits": [],
+      "closes": {},
+      "readAt": "2025-12-19T06:00:00Z"
+    }
+  },
+  "funds": {
+    "AUD": {
+      "dates": [
+        "2024-02-05",
+        "2025-01-15",
+        "2025-04-14",
+        "2025-08-05",
+        "2025-12-19"
+      ],
+      "closes": [
+        55,
+        60,
+        62.5,
+        64,
+        72
+      ]
+    },
+    "USD": {
+      "dates": [
+        "2024-01-10",
+        "2024-05-06",
+        "2025-12-19"
+      ],
+      "closes": [
+        100,
+        110,
+        150
+      ]
+    }
+  }
+}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadarList } from '@/components/radar/RadarList';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -17,6 +17,8 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => {
   installMemoryStorage();
   refresh.mockClear();
+  // Each test opens the list as a first visit: the list now keeps its choices on its own history entry.
+  window.history.replaceState(null, '', '/radar');
 });
 afterEach(cleanup);
 
@@ -51,19 +53,19 @@ const SIGNALS: SignalRow[] = [
   row('AAA', 22, 'overextended'),
 ];
 
-const draw = (props: Partial<Parameters<typeof RadarList>[0]> = {}) =>
-  render(
-    <RadarList
-      signals={SIGNALS}
-      groups={{ HHH: 'Semiconductors' }}
-      portfolioSymbols={[]}
-      watchlistSymbols={['EEE']}
-      solo={false}
-      readAt="2026-12-13T22:05:00Z"
-      readToday
-      {...props}
-    />,
-  );
+const list = (props: Partial<Parameters<typeof RadarList>[0]> = {}) => (
+  <RadarList
+    signals={SIGNALS}
+    groups={{ HHH: 'Semiconductors' }}
+    portfolioSymbols={[]}
+    watchlistSymbols={['EEE']}
+    solo={false}
+    readAt="2026-12-13T22:05:00Z"
+    readToday
+    {...props}
+  />
+);
+const draw = (props: Partial<Parameters<typeof RadarList>[0]> = {}) => render(list(props));
 
 // The names in order, by the ticker page each one's Open goes to. A row is one button that opens the name.
 const tickers = (container: HTMLElement) =>
@@ -86,6 +88,69 @@ describe('the sizes ticked at setup', () => {
     expect(screen.queryByText('Under US$5')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
     expect(screen.queryByText('My sizes first')).toBeNull();
+  });
+});
+
+describe('coming back to the list', () => {
+  const chip = (name: string) => within(screen.getByRole('group', { name: 'Which names' })).getByRole('button', { name });
+  const kept = (sort: string) => ({ radarList: { show: 'all', only: 'any', prime: false, setupsFromHome: false, sort, band: null, all: true } });
+
+  it('keeps the filter and the sort on the list\'s own history entry, and a list drawn on that entry starts as it was left', async () => {
+    const first = draw();
+    fireEvent.click(chip('Strong'));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Ticker, A to Z' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show 2 names' }));
+    await waitFor(() => expect(window.history.state).toMatchObject({ radarList: { show: 'strong', sort: 'ticker' } }));
+    expect(window.location.search).toBe('');
+
+    // Another page, then Back: the page is drawn afresh on the entry the list left.
+    first.unmount();
+    const { container } = draw();
+    await waitFor(() => expect(tickers(container)).toEqual(['/tickers/GGG', '/tickers/HHH']));
+    expect(chip('Strong').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('writes the choices back when a refresh of the page drops them from the entry', async () => {
+    const view = draw();
+    fireEvent.click(chip('Strong'));
+    await waitFor(() => expect(window.history.state).toMatchObject({ radarList: { show: 'strong' } }));
+    // A refresh writes the entry afresh, without what the list kept on it, and the same rows arrive again.
+    window.history.replaceState({ refreshed: true }, '', '/radar');
+    view.rerender(list({ signals: [...SIGNALS] }));
+    await waitFor(() => expect(window.history.state).toMatchObject({ refreshed: true, radarList: { show: 'strong' } }));
+    expect(chip('Strong').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('starts from its own choices on an entry that carries none', async () => {
+    const { container } = draw();
+    await waitFor(() => expect(window.history.state).toMatchObject({ radarList: { show: 'all', sort: 'score' } }));
+    expect(tickers(container)[0]).toBe('/tickers/HHH');
+    expect(chip('All').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps the sort a reader who ticked penny had chosen, and still lists their sizes first on a first visit', async () => {
+    const cheap = SIGNALS.map((signal) => ({ ...signal, close: signal.symbol === 'BBB' ? 4.99 : 50 }));
+    window.localStorage.setItem('lyra.preferences.v1', JSON.stringify({ capTiers: ['penny'] }));
+    window.history.replaceState(kept('ticker'), '', '/radar');
+    const back = draw({ signals: cheap });
+    await waitFor(() => expect(tickers(back.container).slice(0, 2)).toEqual(['/tickers/AAA', '/tickers/BBB']));
+    back.unmount();
+
+    window.history.replaceState(null, '', '/radar');
+    const fresh = draw({ signals: cheap });
+    await waitFor(() => expect(tickers(fresh.container)[0]).toBe('/tickers/BBB'));
+  });
+
+  it('lists names level on the chosen sort in the same order, however the scan listed them', () => {
+    const level = [row('ZZZ', 70, 'watchlist_setup'), row('MMM', 70, 'watchlist_setup'), row('AAA', 70, 'watchlist_setup'), row('TOP', 90, 'strong_setup')];
+    const order = ['/tickers/TOP', '/tickers/AAA', '/tickers/MMM', '/tickers/ZZZ'];
+    const one = draw({ signals: level });
+    expect(tickers(one.container)).toEqual(order);
+    one.unmount();
+    window.history.replaceState(null, '', '/radar');
+    expect(tickers(draw({ signals: [...level].reverse() }).container)).toEqual(order);
   });
 });
 
@@ -169,6 +234,8 @@ describe("Today's scan, drawn to its render", () => {
     // Picked in the sheet, not opened from Home: no "from Home" line.
     expect(container.querySelector('[data-setups-note]')).toBeNull();
     cleanup();
+    // The quiet scan below is a first visit, not a return to the list above with Prime setups still on.
+    window.history.replaceState(null, '', '/radar');
 
     // Nothing rising, no engine setup: no name is prime or closing in.
     const quiet = SIGNALS.map((signal) => ({ ...signal, status: 'no_signal' as const, scoreDelta: 0, rsiDelta: -1, volumeRatio: 0.5 }));
