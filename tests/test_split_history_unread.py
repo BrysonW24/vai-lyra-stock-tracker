@@ -89,3 +89,16 @@ def test_no_result_is_kept_for_a_call_until_its_splits_can_be_read(yahoo):
     yahoo.whole = days(split=10.0)
     assert label_calls(calls, YahooHistory(), NOW) == 1
     assert calls.saved[0]["return_5d"] == 0.0  # 100 before the split is 10 after it, not a 90% fall
+
+
+def test_a_call_from_before_a_reverse_split_is_not_kept_as_a_gain(yahoo):
+    calls = Calls()
+    yahoo.whole = LOST
+    with pytest.raises(RuntimeError):
+        label_calls(calls, YahooHistory(), NOW)
+    assert calls.saved == []
+
+    yahoo.whole = days(split=0.1)
+    yahoo.since = yahoo.whole.assign(Close=1000.0)
+    assert label_calls(calls, YahooHistory(), NOW) == 1
+    assert calls.saved[0]["return_5d"] == 0.0  # 100 before a 1-for-10 is 1,000 after it, not a gain of 900%

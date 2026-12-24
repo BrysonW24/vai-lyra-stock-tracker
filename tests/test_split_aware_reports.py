@@ -11,6 +11,7 @@ import pytest
 from tests.test_goal_standing import NOW as GOAL_NOW
 from tests.test_goal_standing import _repo as goal_repo
 from workers.stock_scanner import cgt_radar
+from workers.stock_scanner.alert_engine import portfolio_alert_decisions
 from workers.stock_scanner.digest_job import with_weekly_performance
 from workers.stock_scanner.goal_standing import standing
 from workers.stock_scanner.main import split_adjusted
@@ -146,6 +147,40 @@ def test_the_scan_saves_no_gain_for_a_holding_whose_splits_could_not_be_read():
 
     assert saved(Splits()) == {"NVDA": -8.3, "KO": 2.0}
     assert saved(NoAnswer()) == {"KO": 2.0}
+
+
+class Reverse(Splits):
+    """1-for-10 on 10 June 2026. 12 paid in January reads 120 in today's prices."""
+
+    def splits(self, symbol):
+        return [("2026-06-10", 0.1)]
+
+
+class ReverseUnread(Reverse):
+    def splits(self, symbol):
+        raise ConnectionError("no split history came back")
+
+
+def move_told(position, close, history):
+    """The gain the scan saves and the price-move alerts it raises, for one holding."""
+    prices = {position.symbol: SimpleNamespace(symbol=position.symbol, close=close, candle_time=NOW, rsi_14=50.0)}
+    signals = {position.symbol: SimpleNamespace(signal_score=50, signal_status="neutral", action_state="watch")}
+    held, _ = split_adjusted([position], [], {position.symbol: close}, history, "u1", NOW)
+    overlays = calculate_portfolio_overlays(held, prices, signals)
+    return [round(overlay.unrealised_pl_pct, 1) for overlay in overlays], [decision.alert_type for decision in portfolio_alert_decisions(overlays)]
+
+
+def test_no_price_move_is_told_while_the_splits_cannot_be_read():
+    """10-for-1 split: 1,200 paid against 122 today is +1.7%, not a fall of 90%."""
+    assert move_told(lot(), 122.0, Splits()) == ([1.7], [])
+    assert move_told(lot(), 122.0, NoAnswer()) == ([], [])
+
+
+def test_a_reverse_split_is_not_told_as_a_gain():
+    """1-for-10: 12 paid against 122 today is +1.7%, not a gain of 917%."""
+    before = lot(quantity=100, paid=12.0)
+    assert move_told(before, 122.0, Reverse()) == ([1.7], [])
+    assert move_told(before, 122.0, ReverseUnread()) == ([], [])
 
 
 def test_no_12_month_notice_is_sent_on_a_gain_that_could_be_from_before_a_split(monkeypatch):
