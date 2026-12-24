@@ -24,6 +24,28 @@ describe('a price alert in plain words is read by code', () => {
     expect(read(question)).toEqual(wanted);
   });
 
+  // Each of these went to the model on 24 Dec 2026, which answered that it cannot set price alerts.
+  it.each([
+    ['Set a price alert at 150 for NVDA', ['NVDA', null, 150, null]],
+    ['Set an alert below $150 on NVDA', ['NVDA', 'below', 150, null]],
+    ['Can you add an alert above US$1,250.50 for Nvidia please?', ['Nvidia', 'above', 1250.5, 'USD']],
+    ["Alert me at 90 on AMD's share price", ['AMD', null, 90, null]],
+    ['Set an alert under 40 AUD for BHP Group Limited', ['BHP Group Limited', 'below', 40, 'AUD']],
+    ['Set an alert if NVDA is above $150', ['NVDA', 'above', 150, null]],
+    ['Set an alert when NVDA drops below 150', ['NVDA', 'below', 150, null]],
+    ['Remind me when NVDA is under 150', ['NVDA', 'below', 150, null]],
+    ['I want an alert on NVDA at 150', ['NVDA', null, 150, null]],
+    ["I'd like a price alert for AMD below 90", ['AMD', 'below', 90, null]],
+    ['Price alert for BHP.AX under 40 AUD', ['BHP.AX', 'below', 40, 'AUD']],
+  ])('%s, in other words', (question, wanted) => {
+    expect(read(question)).toEqual(wanted);
+  });
+
+  it('reads the name after "for when", not "when" as part of it', () => {
+    expect(read('Set an alert for when NVDA drops below 150')).toEqual(['NVDA', 'below', 150, null]);
+    expect(read('Set an alert for NVDA when it drops below 150')).toEqual(['NVDA', 'below', 150, null]);
+  });
+
   it.each([
     'Tell me if NVDA is above $150',
     'Tell me if NVDA drops 5%',
@@ -37,6 +59,18 @@ describe('a price alert in plain words is read by code', () => {
     'What happens if NVDA drops below $150?',
     'Alert me on NVDA',
     'Did NVDA drop below $150?',
+    'Set a price alert at 150',
+    'Set an alert 150 for NVDA',
+    'Set an alert at 5% for NVDA',
+    'Set an alert below 5 percent for NVDA',
+    'Set an alert at $0 for NVDA',
+    'Set an alert at 80 for the score on NVDA',
+    'Set an alert at 150 for NVDA and tell me what to do then',
+    'How do I set an alert at 150 for NVDA?',
+    "Don't set an alert at 150 for NVDA",
+    'Is there an alert on NVDA at 150?',
+    'What does a price alert on NVDA at 150 do?',
+    'Remind me to look at NVDA at 150',
   ])('leaves "%s" alone', (question) => {
     expect(alertRequest(question)).toBeNull();
   });
@@ -70,6 +104,18 @@ describe('what Lyra offers for it', () => {
     expect(reply.offer).toEqual({ type: 'set_level', symbol: 'AMD', level: 90, watch: { id: 'w1', level: 80 } });
     expect(reply.text).toContain('It replaces the US$80.00 level you set.');
     expect(reply.text).not.toContain('adds AMD');
+  });
+
+  it('offers the same card when the price is said before the name', () => {
+    expect(say('Set a price alert at 150 for NVDA')).toEqual(say('Tell me when NVDA hits 150'));
+    expect(say('Set a price alert at 150 for NVDA').offer).toEqual({ type: 'set_level', symbol: 'NVDA', level: 150 });
+  });
+
+  it('says so, and sets nothing, when the name after the price is not one it knows', () => {
+    const reply = say('Set an alert at 150 for Zzzz Corp');
+    expect(reply.offer).toBeNull();
+    expect(reply.text).toContain('I could not tell which share you mean by "Zzzz Corp".');
+    expect(reply.text).toContain('Nothing was set.');
   });
 
   it('says when the price is already past it', () => {
