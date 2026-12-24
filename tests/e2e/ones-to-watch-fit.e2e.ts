@@ -58,3 +58,18 @@ for (const width of [320, 375, 393, 430]) {
     });
   }
 }
+
+test('from 640px the row is as drawn: the company under the ticker, beside the logo', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await asReturningVisitor(page);
+  await page.goto(ADDRESS);
+  const row = page.getByRole('main').getByRole('listitem').filter({ hasText: 'HGDX.AX' });
+  const [company, symbol, price] = await Promise.all([
+    row.getByText(/·/).boundingBox(),
+    row.getByText('HGDX.AX', { exact: true }).boundingBox(),
+    row.getByText(/^A?\$/).boundingBox(),
+  ]);
+  expect(Math.abs(company!.x - symbol!.x)).toBeLessThanOrEqual(1);
+  expect(company!.y).toBeGreaterThanOrEqual(symbol!.y + symbol!.height - 1);
+  expect(company!.x + company!.width).toBeLessThan(price!.x);
+});
