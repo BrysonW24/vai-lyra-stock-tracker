@@ -53,10 +53,7 @@ function whatItDoes(symbol: string): string | null {
 }
 
 /** What is said of a figure that is not a close yet, or null when it is one. */
-function goingOn(move: InstrumentMove): string | null {
-  const words = move.trading ? 'now' : unfinishedWords(move);
-  return words === 'now' ? 'still trading' : words;
-}
+const goingOn = (move: InstrumentMove): string | null => (move.trading ? 'still trading' : unfinishedWords(move));
 
 function row(move: InstrumentMove, day: string | null): string | null {
   if (move.change1d === null || !Number.isFinite(move.change1d)) return null;

@@ -11,8 +11,8 @@
  * -1.4%"), and index futures, which trade through the night, stand on their own line under their own
  * date - never under the cash market's close.
  */
+import { dateWords } from '@/lib/date-words';
 import { sessionDayWords, withinTheWeek } from '@/lib/local-day';
-import { readClock } from '@/lib/ticker-screen';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
 import { BOARD_INSTRUMENTS, instrumentsMentioned, REGION_LABEL, REGION_ORDER, type WorldRegion } from './instruments';
@@ -78,18 +78,29 @@ export function sessionLabel(session: string | null): string {
 
 const sinceWords = (day: string) => `since the ${sessionLabel(day)} close`;
 
-/** The board is kept for ten minutes and its prices run about ten behind: older than this is not "now". */
-const NOW_MS = 30 * 60_000;
-
 /**
- * What to say of a gauge (gold, a currency, the VIX) whose day has not finished: "now", or "at 9:00am today"
- * (Sydney) once it has stopped for its daily break or the weekend. Null when the figure is a close.
+ * When a gauge whose day has not finished (gold, a currency, the VIX) last traded: "at 7:58am", or "at 9:00am
+ * Sat" when that was not today, in Sydney. Never "now": a message is often read an hour after it is sent. Null
+ * when the figure is a close.
  */
 export function unfinishedWords(move: InstrumentMove, now: Date = new Date()): string | null {
-  if (!move.movingAt) return null;
-  if (now.getTime() - Date.parse(move.movingAt) <= NOW_MS) return 'now';
-  const clock = readClock(move.movingAt, 'Australia/Sydney', now);
-  return clock && `at ${clock}${clock.includes(',') ? '' : ' today'}`;
+  const at = move.movingAt ? dateWords(new Date(move.movingAt), 'Australia/Sydney') : null;
+  if (!at) return null;
+  const today = dateWords(now, 'Australia/Sydney');
+  const same = today !== null && at.day === today.day && at.month === today.month && at.year === today.year;
+  return `at ${at.clock.replace(' ', '')}${same ? '' : ` ${at.weekday}`}`;
+}
+
+/** The figures that share a time, under a lead that says it once ("At 7:58am: "), then the rest with no lead. */
+export function byTime(moves: InstrumentMove[], now: Date = new Date()): Array<{ lead: string; moves: InstrumentMove[] }> {
+  const groups = new Map<string, InstrumentMove[]>();
+  for (const move of moves) {
+    const words = unfinishedWords(move, now);
+    if (words) groups.set(words, [...(groups.get(words) ?? []), move]);
+  }
+  const shared = [...groups].filter(([, group]) => group.length > 1);
+  const rest = moves.filter((move) => !shared.some(([, group]) => group.includes(move)));
+  return [...shared.map(([words, group]) => ({ lead: `A${words.slice(1)}: `, moves: group })), ...(rest.length ? [{ lead: '', moves: rest }] : [])];
 }
 
 /** What a heading over closes adds, for the lines under it that `unfinishedFact` marks. */
@@ -99,10 +110,9 @@ export const UNLESS_UNFINISHED = 'except where a line says it is still trading o
  * The same for a model's facts line, a share or index in its open session included. '' for a close. It gives
  * no clock time: the guard lets a model write any number that is in its facts.
  */
-export function unfinishedFact(move: InstrumentMove, now: Date = new Date()): string {
+export function unfinishedFact(move: InstrumentMove): string {
   if (move.trading) return ' - still trading';
-  const words = unfinishedWords(move, now);
-  return words === null ? '' : words === 'now' ? ' - still trading' : ' - paused, its day not finished, not a close';
+  return move.movingAt ? ' - its day not finished: a price so far, not a close' : '';
 }
 
 /** The period a move's first figure covers, in words: "on the day", or the close it is really measured from. */
@@ -286,24 +296,6 @@ function chip(move: InstrumentMove, period: '1d' | '5d', against: string | null 
   return `${escapeHtml(move.label)} ${value}${own ? ` (${escapeHtml(sessionLabel(own))})` : ''}`;
 }
 
-/** "Now: " or "At 9:00am today: ", in front of figures that share it. */
-export const goingLead = (words: string) => `${words[0]!.toUpperCase()}${words.slice(1)}: `;
-
-/** The gauges: those that share a word such as "now" on a line that says it once, then the rest. */
-function gaugeLines(moves: InstrumentMove[], against: string | null): string[] {
-  const groups = new Map<string, InstrumentMove[]>();
-  for (const move of moves) {
-    const words = unfinishedWords(move);
-    if (words) groups.set(words, [...(groups.get(words) ?? []), move]);
-  }
-  const shared = [...groups].filter(([, group]) => group.length > 1);
-  const rest = moves.filter((move) => !shared.some(([, group]) => group.includes(move)));
-  return [
-    ...shared.map(([words, group]) => `${escapeHtml(goingLead(words))}${group.map((move) => gauge(move, against, '')).join(' · ')}`),
-    ...(rest.length ? [rest.map((move) => gauge(move, against)).join(' · ')] : []),
-  ];
-}
-
 /** A macro gauge: its level and day move - "VIX volatility 18.20 (+3.1%)", with its own day when it differs. */
 function gauge(move: InstrumentMove, against: string | null, going: string | null = unfinishedWords(move)): string {
   const own = ownDay(move, against);
@@ -329,7 +321,7 @@ export function regionHtml(region: RegionMoves): string {
   if (region.region === 'macro') {
     // Its gauges trade on different calendars: once one carries its own day, the others' day is said too.
     if (current.some((move) => move.session !== region.session)) lines[0] += escapeHtml(` - ${sessionLabel(region.session)} unless dated`);
-    lines.push(...gaugeLines(current, region.session));
+    for (const group of byTime(current)) lines.push(`${escapeHtml(group.lead)}${group.moves.map((move) => gauge(move, region.session, group.lead ? '' : undefined)).join(' · ')}`);
     for (const group of earlier) lines.push(asOf(group, (move) => gauge(move, group.session)));
     return lines.join('\n');
   }

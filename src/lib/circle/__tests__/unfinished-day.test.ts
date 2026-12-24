@@ -51,8 +51,8 @@ describe('the facts a model writes from', () => {
   it('never call the group closed while gold trades, and say which line is not a close', () => {
     const now = facts(TRADING);
     expect(now.head).not.toContain('closed');
-    expect(now.gold).toMatch(/ - still trading$/);
-    expect(now.vix).not.toContain('still trading');
+    expect(now.gold).toMatch(/not a close$/);
+    expect(now.vix).not.toContain('not a close');
   });
 
   it('say the day is not finished in the daily break, with no clock time for a model to quote', () => {
@@ -81,8 +81,8 @@ describe('the morning read and /world', () => {
   };
 
   it.each([
-    ['now', TRADING],
-    ['at 9:00am today', BREAK],
+    ['at 8:43am', TRADING],
+    ['at 9:00am', BREAK],
   ])('say %s beside gold', (words, at) => {
     expect(macro(at)).toContain(`Gold 3,652 (+0.9%, ${words})`);
     expect(world(at)).toContain(`Gold 3,652 (+0.9%, ${words})`);
@@ -98,7 +98,7 @@ describe('the morning read and /world', () => {
     clockTo('2026-12-24T13:30:00Z');
     const region = board(TRADING).regions.find((entry) => entry.region === 'macro')!;
     const moves = region.moves.map((move) => (move.symbol === 'GC=F' ? { ...move, movingAt: '2026-12-24T12:30:00Z' } : move));
-    expect(regionHtml({ ...region, moves })).toContain('Gold 3,652 (+0.9%, at 24 Dec, 11:30pm)');
+    expect(regionHtml({ ...region, moves })).toContain('Gold 3,652 (+0.9%, at 11:30pm Thu)');
   });
 });
 
@@ -109,9 +109,9 @@ describe('the reply when no answer can be written', () => {
   };
 
   it('never signs off with a close over a price still trading', () => {
-    expect(card(TRADING)).toContain('Gold +0.9% on the day, still trading');
+    expect(card(TRADING)).toContain('Gold +0.9% on the day, at 8:43am');
     expect(card(TRADING)).not.toContain('close');
-    expect(card(BREAK)).toContain('Gold +0.9% on the day, at 9:00am today');
+    expect(card(BREAK)).toContain('Gold +0.9% on the day, at 9:00am');
     expect(card(BREAK)).not.toContain('close');
   });
 
@@ -135,12 +135,13 @@ describe('a gauge with a closing bell', () => {
     // 11:00am in New York.
     const at = '2026-12-24T16:00:00Z';
     const card = figuresCard([one(symbol, '2026-12-24T15:58:00Z', at)], 'busy').text;
-    expect(card).toContain('still trading');
+    // 2:58am on Friday in Sydney.
+    expect(card).toContain('at 2:58am');
     expect(card).not.toContain('close');
     const facts = worldFactsText(only(symbol, '2026-12-24T15:58:00Z', at));
-    expect(facts).toContain(' - still trading');
+    expect(facts).toContain('a price so far, not a close');
     expect(facts).not.toContain(', closed');
-    expect(regionHtml(only(symbol, '2026-12-24T15:58:00Z', at).regions[0]!)).toContain(', now)');
+    expect(regionHtml(only(symbol, '2026-12-24T15:58:00Z', at).regions[0]!)).toContain(', at 2:58am)');
   });
 
   it('is moving before the start Yahoo gives, which the yield trades ahead of', () => {
@@ -157,13 +158,13 @@ describe('a gauge with a closing bell', () => {
   });
 });
 
-describe('figures that share a word', () => {
+describe('figures that share a time', () => {
   const both = (at: string) =>
     buildWorldSnapshot(new Map([['GC=F', bars(GOLD, at)], ['CL=F', bars([84, 84, 84, 84, 81.29, 80.53], at)], ['^VIX', vixBars('2026-12-24T21:15:01Z')]]), Date.parse(at));
 
   it.each([
-    ['Now', TRADING],
-    ['At 9:00am today', BREAK],
+    ['At 8:43am', TRADING],
+    ['At 9:00am', BREAK],
   ])('say "%s" once for the line', (lead, at) => {
     clockTo(at);
     const world = both(at);
@@ -172,6 +173,18 @@ describe('figures that share a word', () => {
     const note = composeMorning('2026-12-25', Date.parse(at), quiet(world), APP)!.messages.map((html) => visibleText(html)).join('\n');
     expect(note.split('\n')).toContain(line);
     expect(note).toMatch(/VIX 18\.00 \(\+5\.9%\)/);
+    expect(`${regionHtml(world.regions[0]!)}${note}`).not.toMatch(/\bnow\b/i);
+  });
+
+  it('never put one time over a price from another, and name the day once it is past', () => {
+    // Read at 7:00am on Saturday in Sydney, from prices of Friday morning there, bitcoin's a minute before the others.
+    const at = '2026-12-25T04:00:00Z';
+    clockTo('2026-12-25T20:00:00Z');
+    const coin = { ...bars([47000, 47000, 47000, 47000, 47000, 48504], TRADING), traded: Date.parse('2026-12-24T21:42:00Z') / 1000 };
+    const world = buildWorldSnapshot(new Map([['GC=F', bars(GOLD, TRADING)], ['CL=F', bars([84, 84, 84, 84, 81.29, 80.53], TRADING)], ['BTC-USD', coin]]), Date.parse(at));
+    const lines = regionHtml(world.regions[0]!).split('\n');
+    expect(lines).toContain('At 8:43am Fri: Gold 3,652 (+0.9%) · Crude oil 80.53 (-0.9%)');
+    expect(lines).toContain('Bitcoin 48,504 (+3.2%, at 8:42am Fri)');
   });
 });
 

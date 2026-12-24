@@ -16,7 +16,7 @@ import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import { tradeCurrency } from '@/lib/symbols';
 import { dayChangeSince, type InstrumentMove, type TechPulse, type WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
-import { formatChange as signedChange, formatLevel, goingLead, notableHtml, regionParts, sessionLabel as withComma, unfinishedWords } from '@/lib/world/text';
+import { formatChange as signedChange, formatLevel, byTime, notableHtml, regionParts, sessionLabel as withComma, unfinishedWords } from '@/lib/world/text';
 import { addDays, articles, companyReports, day, dollars, finite, https, inPast, link, nameDays, stamp, valid, type CalendarItem, type Inputs, type NameDay } from './briefing-edition';
 import { bellRung, forReader } from './daily-read';
 import { pulse, pulseSentence } from './pulse';
@@ -78,7 +78,7 @@ export function gauge(move: InstrumentMove, against: string | null, open = 'now'
   const when = own(move, against, open);
   return `${label(move)} ${level(move)} (${formatChange(move.change1d, move.unit)}${when ? `, ${esc(when)}` : ''})`;
 }
-/** The same for a gauge whose day has not finished: "now" or when it last traded, unless that is `said` already. */
+/** The same for a gauge whose day has not finished: the time it last traded, unless that is `said` already. */
 export function gaugeAt(move: InstrumentMove, against: string | null, ms: number, said = false): string {
   const going = unfinishedWords(move, new Date(ms));
   return going === null ? gauge(move, against) : gauge({ ...move, trading: true }, against, said ? '' : going);
@@ -152,13 +152,9 @@ function macro(world: WorldSnapshot, ms: number): Section | null {
   const read = GAUGES.map((group) => group.flatMap((symbol) => world.moves.find((m) => m.symbol === symbol && m.change1d !== null) ?? []));
   const session = mostSession(read.flat());
   if (!session) return null;
-  // Gold, currencies and bitcoin trade on past the day in the heading. A line whose figures all do says so once.
-  const line = (group: InstrumentMove[]) => {
-    const words = unfinishedWords(group[0]!, new Date(ms));
-    const shared = words !== null && group.length > 1 && group.every((m) => unfinishedWords(m, new Date(ms)) === words);
-    return `${shared ? esc(goingLead(words)) : ''}${dots(group.map((m) => gaugeAt(m, session, ms, shared)))}`;
-  };
-  return { head: `🧭 ${bold('Macro')} - ${esc(dayLabel(session))}`, lines: read.filter((g) => g.length).map(line) };
+  // Gold, currencies and bitcoin trade on past the day in the heading, so they give the time of their price.
+  const lines = read.flatMap((group) => byTime(group, new Date(ms)).map(({ lead, moves }) => `${esc(lead)}${dots(moves.map((m) => gaugeAt(m, session, ms, lead !== '')))}`));
+  return { head: `🧭 ${bold('Macro')} - ${esc(dayLabel(session))}`, lines };
 }
 
 export const TECH: Record<Exclude<TechPulse['level'], 'unknown'>, [string, string]> = {
