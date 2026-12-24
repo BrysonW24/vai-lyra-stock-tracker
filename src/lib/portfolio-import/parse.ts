@@ -342,7 +342,7 @@ function ledgerTrades(lines: string[][]): Table | null {
   });
   /** The share a line is about, by the number of a trade in this file. */
   const byNumber = (cells: string[], detail: string) =>
-    traded.find(({ id }) => id !== '' && (id === digits(cells[reference]) || (detail.match(/\d{5,}/g) ?? []).includes(id)))?.code;
+    traded.find(({ id }) => id !== '' && (id === digits(cells[reference]) || (id.length >= 5 && detail.split(/\D+/).includes(id))))?.code;
   /** The same by its code. Written as the file writes codes, so that "all" in a sentence is not the share ALL. */
   const byCode = (detail: string) => traded.find(({ code }) => detail.split(/[^A-Za-z0-9]+/).includes(code))?.code;
   const unnamed: NonNullable<Table['unnamed']> = [];
