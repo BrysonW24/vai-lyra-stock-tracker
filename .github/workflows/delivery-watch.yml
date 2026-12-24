@@ -72,7 +72,7 @@ jobs:
 
       - uses: ./.github/actions/setup-worker
 
-      # The response carries counts and reasons, no secrets and no message.
+      # This log is public: only the counts in the app's answer are printed, never the answer itself.
       - name: Retry what was refused
         if: ${{ env.APP_BASE_URL != '' && env.NOTIFICATION_DISPATCH_SECRET != '' }}
         run: |
@@ -82,7 +82,7 @@ jobs:
             -H "x-notification-secret: $NOTIFICATION_DISPATCH_SECRET" \
             --data '{"sweep":true,"retriesOnly":true}')
           echo "retry pass HTTP $STATUS"
-          cat "$RUNNER_TEMP/retry-body" || true; echo
+          python3 scripts/sweep-counts.py "$RUNNER_TEMP/retry-body"
           if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then exit 1; fi
 
       - name: Check the hour's messages were delivered

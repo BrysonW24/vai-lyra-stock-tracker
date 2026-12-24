@@ -15,8 +15,12 @@ name, an account id or a chat id.
 
   python -m workers.stock_scanner.delivery_watch
       The hourly check (.github/workflows/delivery-watch.yml, off unless DELIVERY_RECOVERY is on). Looks
-      at the whole Sydney hour before this one. Silent and green when every message in it was delivered;
+      at the whole clock hour before this one. Silent and green when every message in it was delivered;
       otherwise it writes one summary line for the pager and exits 1, so at most one page an hour.
+      A read whose slot was claimed and has no try recorded at all (the firing died in between) is
+      reported as unknown. A chat that refuses for good (the bot was blocked) is paged on its first
+      refusal of the Sydney day and not again that day, so it never pages every hour. Nothing here
+      disconnects anyone: that is their setting.
 
   python -m workers.stock_scanner.delivery_watch --rehearsal --days 14
       Replays that many days through the recovery rule and prints what it would have done. Sends
@@ -33,6 +37,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
+from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.delivery_kind import KINDS, kind_of, recovery_on, tagged_kind
@@ -47,6 +52,8 @@ READ_PREFIX = "sydney-read/"
 DIGEST_TYPES = {"daily_digest", "ai_briefing", "weekly_report", "monthly_review", "quarterly_review", "yearly_review"}
 ALERT_RETRY_WINDOW = timedelta(hours=1)
 PAGE = 1000
+SYDNEY = ZoneInfo("Australia/Sydney")
+COLUMNS = "event_id,user_id,channel,status,error_message,idempotency_key,created_at"
 
 
 @dataclass(frozen=True)
@@ -59,6 +66,7 @@ class Undelivered:
     first_failed: datetime
     retried: bool
     tagged: bool
+    user_id: str = ""
 
 
 def _parse(value: object) -> datetime | None:
@@ -96,9 +104,58 @@ def undelivered(rows: Iterable[dict[str, Any]]) -> list[Undelivered]:
                 first_failed=_parse(bad[0].get("created_at")) or datetime.min.replace(tzinfo=timezone.utc),
                 retried=any(str(t.get("idempotency_key") or "").endswith(":retry1") for t in tries),
                 tagged=tagged_kind(newest.get("error_message")) is not None,
+                user_id=str(newest.get("user_id") or ""),
             )
         )
     return out
+
+
+def never_tried(events: Iterable[dict[str, Any]], rows: Iterable[dict[str, Any]]) -> list[Undelivered]:
+    """Scheduled reads whose slot was claimed and that have no delivery row of any kind: the firing
+    stopped between the claim and the record. The message may have gone, so the outcome is unknown."""
+    seen = {str(row.get("event_id")) for row in rows}
+    out: list[Undelivered] = []
+    for event in events:
+        made = _parse(event.get("created_at"))
+        if slot_of(event.get("dedupe_key")) and made and str(event.get("id")) not in seen:
+            out.append(Undelivered(event_id=str(event["id"]), channel="telegram", kind="unknown", first_failed=made, retried=False, tagged=False, user_id=str(event.get("user_id") or "")))
+    return out
+
+
+def sydney_day_start(moment: datetime) -> datetime:
+    local = moment.astimezone(SYDNEY)
+    return local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+
+
+def worth_a_page(items: list[Undelivered], earlier: Iterable[dict[str, Any]], start: datetime) -> list[Undelivered]:
+    """Drop a refusal-for-good from a chat that already refused for good earlier the same Sydney day.
+    A blocked chat is news once; after that it is paged at most once a day while it stays blocked.
+    `earlier` is the day's delivery rows before the hour being checked."""
+    told = {
+        (str(row.get("user_id") or ""), str(row.get("channel")))
+        for row in earlier
+        if row.get("status") == "failed" and kind_of(row.get("error_message")) == "refused_final" and (_parse(row.get("created_at")) or start) < start
+    }
+    kept: list[Undelivered] = []
+    for item in sorted(items, key=lambda i: i.first_failed):
+        if item.kind != "refused_final":
+            kept.append(item)
+        elif (item.user_id, item.channel) not in told:
+            told.add((item.user_id, item.channel))  # two in the same hour from one chat are one page
+            kept.append(item)
+    return kept
+
+
+def refusing_chats(rows: Iterable[dict[str, Any]]) -> int:
+    """How many chats ended the period refusing for good: their newest try on that channel is such a refusal."""
+    newest: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        if row.get("channel") not in CHAT_CHANNELS or row.get("status") not in ("sent", "failed"):
+            continue
+        key = (str(row.get("user_id") or ""), str(row.get("channel")))
+        if key not in newest or str(row.get("created_at") or "") >= str(newest[key].get("created_at") or ""):
+            newest[key] = row
+    return sum(1 for row in newest.values() if row.get("status") == "failed" and kind_of(row.get("error_message")) == "refused_final")
 
 
 def slot_of(dedupe_key: str | None) -> str | None:
@@ -148,9 +205,25 @@ def _events(client: Any, ids: list[str]) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     for at in range(0, len(ids), 100):
         chunk = ids[at : at + 100]
-        for row in client.table("notification_events").select("id,type,dedupe_key,created_at").in_("id", chunk).execute().data or []:
+        for row in client.table("notification_events").select("id,user_id,type,dedupe_key,created_at").in_("id", chunk).execute().data or []:
             found[str(row["id"])] = row
     return found
+
+
+def _reads(client: Any, since: datetime, until: datetime | None = None) -> list[dict[str, Any]]:
+    """Scheduled reads claimed in the period, with whether any try was recorded for each."""
+    def apply(query: Any) -> Any:
+        query = query.like("dedupe_key", f"{READ_PREFIX}%").gte("created_at", since.isoformat())
+        return query.lt("created_at", until.isoformat()) if until else query
+
+    return _fetch(client, "notification_events", "id,user_id,type,dedupe_key,created_at", apply)
+
+
+def _tries_for(client: Any, ids: list[str]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for at in range(0, len(ids), 100):
+        rows.extend(client.table("notification_deliveries").select("event_id").in_("event_id", ids[at : at + 100]).execute().data or [])
+    return rows
 
 
 def _bucket(event: dict[str, Any] | None) -> str:
@@ -161,11 +234,16 @@ def _bucket(event: dict[str, Any] | None) -> str:
 
 def run_hourly(client: Any, now: datetime) -> int:
     start, end = hour_window(now)
-    # A message that failed in the window may have been delivered by a retry after it: read to now.
-    rows = _fetch(client, "notification_deliveries", "event_id,channel,status,error_message,idempotency_key,created_at", lambda q: q.gte("created_at", start.isoformat()))
-    items = [item for item in undelivered(rows) if start <= item.first_failed < end]
+    # From the start of the Sydney day (to know whether a blocked chat was already paged today) to now
+    # (a message that failed in the window may have been delivered by a retry after it).
+    day = min(start, sydney_day_start(start))
+    rows = _fetch(client, "notification_deliveries", COLUMNS, lambda q: q.gte("created_at", day.isoformat()))
+    claimed = _reads(client, start, end)
+    untried = never_tried(claimed, _tries_for(client, [str(event["id"]) for event in claimed]))
+    failed = [item for item in undelivered(rows) if start <= item.first_failed < end]
+    items = worth_a_page(failed, rows, start) + untried
     if not items:
-        LOGGER.info("delivery watch: every message in the hour was delivered")
+        LOGGER.info("delivery watch: nothing new to report for the hour (%d repeat refusals from a blocked chat)", len(failed))
         return 0
     events = _events(client, sorted({item.event_id for item in items}))
     slots = [slot for item in items if (slot := slot_of((events.get(item.event_id) or {}).get("dedupe_key")))]
@@ -180,12 +258,14 @@ def run_hourly(client: Any, now: datetime) -> int:
 
 def run_rehearsal(client: Any, now: datetime, days: int) -> int:
     since = now - timedelta(days=days)
-    rows = _fetch(client, "notification_deliveries", "event_id,channel,status,error_message,idempotency_key,created_at", lambda q: q.gte("created_at", since.isoformat()))
+    rows = _fetch(client, "notification_deliveries", COLUMNS, lambda q: q.gte("created_at", since.isoformat()))
     chat = [row for row in rows if row.get("channel") in CHAT_CHANNELS]
+    claimed = _reads(client, since)
+    untried = never_tried(claimed, _tries_for(client, [str(event["id"]) for event in claimed]))
     by_channel = Counter((row.get("channel"), row.get("status")) for row in chat if row.get("status") in ("sent", "failed"))
     for channel in CHAT_CHANNELS:
         print(f"rehearsal: {channel} rows sent={by_channel.get((channel, 'sent'), 0)} failed={by_channel.get((channel, 'failed'), 0)}")
-    items = undelivered(chat)
+    items = undelivered(chat) + untried
     events = _events(client, sorted({item.event_id for item in items}))
     plan: Counter[str] = Counter()
     kinds: Counter[str] = Counter()
@@ -209,7 +289,18 @@ def run_rehearsal(client: Any, now: datetime, days: int) -> int:
         print(f"rehearsal: would {key} = {plan[key]}")
     # The dates only: which of a day's reads it was stays out of a public log.
     print(f"rehearsal: dates with a read never delivered: {','.join(sorted({slot.split('/', 1)[0] for slot in slots})) or 'none'}")
-    print(f"rehearsal: pages the operator would have had (one an hour at most): {len({item.first_failed.replace(minute=0, second=0, microsecond=0) for item in items})}")
+    print(f"rehearsal: reads claimed with no try recorded at all: {len(untried)}")
+    print(f"rehearsal: chats refusing for good at the end of the period: {refusing_chats(chat)}")
+    # One page an hour at most, and a chat refusing for good is paged on its first refusal of a Sydney day only.
+    hours: set[datetime] = set()
+    told: set[tuple[str, str, str]] = set()
+    for item in sorted(items, key=lambda i: i.first_failed):
+        chat_day = (item.user_id, item.channel, item.first_failed.astimezone(SYDNEY).date().isoformat())
+        if item.kind == "refused_final" and chat_day in told:
+            continue
+        told.add(chat_day)
+        hours.add(item.first_failed.replace(minute=0, second=0, microsecond=0))
+    print(f"rehearsal: pages the operator would have had: {len(hours)}")
     print(f"rehearsal: today's rule sent again after an unknown outcome (possible second copy): {resent_unknown}")
     print("rehearsal: the recovery rule sends again after an unknown outcome: 0")
     return 0
