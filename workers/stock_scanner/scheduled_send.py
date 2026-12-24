@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.message_ledger import count_send
-from workers.stock_scanner.message_log import log_send
+from workers.stock_scanner.message_log import log_not_delivered, log_send
 from workers.stock_scanner.telegram import TelegramResult, send_telegram_message
 
 LOGGER = logging.getLogger(__name__)
@@ -103,4 +103,6 @@ def send_counted(
         log_send(client, user_id, f"{message_type}_part", "telegram", "sent")
     count_send(count_as or message_type, "telegram", result.sent_status)
     log_send(client, user_id, message_type, "telegram", result.sent_status)
+    # A read that did not go is on the record as that, under a type of its own, so the cap still lets a retry send.
+    log_not_delivered(client, user_id, message_type, "telegram", result.sent_status, result.error_message)
     return result
