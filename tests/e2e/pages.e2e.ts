@@ -22,6 +22,7 @@ const DYNAMIC: Record<string, string> = {
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
   // A chart of the registry: CI has no database, so the page says it has no figure.
   '/world/[chart]': '/world/EQ01',
+  '/world/then/[route]': '/world/then/oil_up',
   '/themes/[slug]': '/themes/fusion-energy',
   '/tickers/[symbol]': '/tickers/NVDA',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
