@@ -1018,6 +1018,9 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                             moves, diverging pairs, quotable changes, what is not current
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
+                       one publisher nothing could be read from (sources_down): its charts are set aside,
+                         9 in 10 of the rest must be current, and the read names it; only one a day,
+                         never Yahoo, and never under 90 charts
                        under 9 in 10 current charts: stored anyway, then the run fails -> failure pager
                      -> workers/indicators/indicator_read.py (same job, next step, runs even then;
                         OFF until ENABLE_INDICATOR_READ is 'true': the coverage standard comes first)
