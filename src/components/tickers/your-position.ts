@@ -81,12 +81,13 @@ function sharesWords(lots: readonly PortfolioHolding[]): string {
 /**
  * The reader's position in one name, or null when they hold none of it. `holdings` may be the whole book:
  * only this name's lots are read. `closes` is the name's daily closes when the page has them (the line
- * needs them); `signal` is the row the price card draws, for the day's move.
+ * needs them); `signal` is the row the price card draws, for the day's move; `now` is the time the day's words
+ * are read at, the present unless given.
  */
 export function yourPosition(
   holdings: readonly PortfolioHolding[],
   symbol: string,
-  options: { closes?: ClosesBySymbol[string]; signal?: Priced | null } = {},
+  options: { closes?: ClosesBySymbol[string]; signal?: Priced | null; now?: Date } = {},
 ): YourPosition | null {
   const upper = symbol.toUpperCase();
   const lots = holdings.filter((holding) => holding.symbol.toUpperCase() === upper && holding.retired !== true);
@@ -126,7 +127,7 @@ export function yourPosition(
     // The same move the price card prints, taken back to the previous close, times the shares held.
     const perShare = signal.close - signal.close / (1 + pct / 100);
     const money = perShare * lots.reduce((sum, lot) => sum + lot.quantity, 0);
-    const words = moveDayWords([{ ...signal, sample: false }]);
+    const words = moveDayWords([{ ...signal, sample: false }], options.now);
     today = {
       label: words.charAt(0).toUpperCase() + words.slice(1),
       text: `${money < 0 ? '-' : '+'}${named(formatCurrency(Math.abs(money), currency), currency)}`,
