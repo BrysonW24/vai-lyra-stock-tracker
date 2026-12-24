@@ -29,6 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from workers.stock_scanner.ended_listings import ended_on, ended_words
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.logger import get_logger
@@ -76,6 +77,7 @@ class PortfolioPerformance:
     positions_without_day: int = 0  # no buy day, and saved inside the window: held for part of it, nobody knows how much
     positions_split_unclear: int = 0  # the record does not say which side of a share split it is on
     positions_splits_unread: int = 0  # the split history could not be read this time
+    ended: tuple[str, ...] = ()  # one sentence for each name that was bought, renamed or switched off
 
 
 def _next_weekday(day: date) -> date:
@@ -257,6 +259,27 @@ def portfolio_performance_for_user(
         return None
     start_closes: dict[str, float | None] = {}
     latest_closes: dict[str, float | None] = {}
+    # A name that ended is measured to its last real price before that day, and says so. It never takes a later
+    # price (the letters may be another security's) or a split read under them.
+    stopped: list[PortfolioPosition] = []
+    ended: list[str] = []
+    for symbol in sorted({position.symbol for position in positions}):
+        ended_day = ended_on(symbol)
+        if ended_day is None:
+            continue
+        end = datetime(ended_day.year, ended_day.month, ended_day.day, tzinfo=timezone.utc)
+        last = repo.last_close_between(symbol, settings.default_timeframe, window_start, end) if end > window_start else None
+        lots = [p for p in positions if p.symbol == symbol and not (p.purchase_date and p.purchase_date[:10] >= ended_day.isoformat())]
+        why = ended_words(symbol)
+        why = why[0].lower() + why[1:]
+        if last and lots:
+            start_closes[symbol] = repo.first_close_at_or_after(symbol, settings.default_timeframe, window_start)
+            latest_closes[symbol] = last[1]
+            stopped += lots
+            ended.append(f"{symbol} counted to {last[0].day} {last[0]:%b %Y} - {why}")
+        else:
+            ended.append(f"{symbol} left out - {why}")
+    positions = [position for position in positions if ended_on(position.symbol) is None]
     for symbol in {position.symbol for position in positions}:
         start_closes[symbol] = repo.first_close_at_or_after(symbol, settings.default_timeframe, window_start)
         latest_closes[symbol] = repo.latest_close(symbol, settings.default_timeframe)
@@ -266,11 +289,11 @@ def portfolio_performance_for_user(
         unclear = len({position.symbol for position in positions} - {position.symbol for position in counted})
         unread = len({position.symbol for position in counted if position.splits_unread})
         positions = [position for position in counted if not position.splits_unread]
-    performance = compute_portfolio_performance(positions, start_closes, latest_closes, window_start.date())
-    if not unclear and not unread:
+    performance = compute_portfolio_performance([*positions, *stopped], start_closes, latest_closes, window_start.date())
+    if not unclear and not unread and not ended:
         return performance
     return replace(
-        performance or PortfolioPerformance(None, 0, 0, 0, ()), positions_split_unclear=unclear, positions_splits_unread=unread
+        performance or PortfolioPerformance(None, 0, 0, 0, ()), positions_split_unclear=unclear, positions_splits_unread=unread, ended=tuple(ended)
     )
 
 
@@ -293,6 +316,7 @@ def left_out_words(performance: PortfolioPerformance) -> str:
             without_day_words(performance.positions_without_day) if performance.positions_without_day else "",
             f"{unclear} position{'s' if unclear != 1 else ''} left out - share count unclear after a split" if unclear else "",
             f"{unread} position{'s' if unread != 1 else ''} left out - share split history could not be read" if unread else "",
+            *performance.ended,
         )
         if words
     )
