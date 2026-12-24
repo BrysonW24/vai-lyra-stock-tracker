@@ -1,0 +1,172 @@
+{
+  "about": "Which sector each stock is in. The two index lists are adapted from Wikipedia and stay under its licence, CC BY-SA 4.0: show a visible Wikipedia credit wherever a sector is shown. The industry codes are SEC's, which are public.",
+  "licence": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "readOn": "2026-12-24",
+  "sourcePages": {
+    "us": "https://en.wikipedia.org/w/index.php?oldid=1392937500",
+    "asx": "https://en.wikipedia.org/w/index.php?oldid=1390249775"
+  },
+  "wikipedia": {
+    "us": {
+      "page": "List of S&P 500 companies",
+      "revision": 1392937500,
+      "sectors": {
+        "communication": "APP CHTR CMCSA DIS ECHO FOX FOXA GOOG GOOGL LYV META NFLX NWS NWSA OMC RDDT SKYD T TKO TMUS TTWO VZ",
+        "consumer": "ABNB AMZN APTV AZO BBY BKNG CCL CMG CVNA DASH DECK DHI DPZ DRI EBAY EXPE F GM GPC GRMN HAS HD HLT LEN LOW LULU LVS MAR MCD MGM NCLH NKE NVR ORLY PHM RCL RL ROST SBUX SN TJX TPR TSCO TSLA ULTA WSM WYNN YUM",
+        "energy": "APA BKR COP CVX DVN EOG EQT EXE FANG HAL KMI LNG MPC OKE OXY PSX SLB TPL TRGP VLO WMB XOM",
+        "everyday": "ADM BF-B BG CASY CHD CL CLX COST DG DLTR EL GIS HRL HSY KDP KHC KMB KO KR MDLZ MKC MNST MO PEP PG PM SJM STZ SYY TGT TSN VYLR WMT",
+        "financials": "ACGL AFL AIG AIZ AJG ALL AMP AON APO ARES AXP BAC BEN BLK BNY BRK-B BRO BX C CB CBOE CFG CINF CME COF COIN CPAY EG ERIE FDS FIS FISV FITB GL GPN GS HBAN HIG HOOD IBKR ICE IVZ JKHY JPM KEY KKR L MA MCO MET MRSH MS MSCI MTB NDAQ NTRS PFG PGR PNC PRU PYPL RF RJF RKT SCHW SPGI STT SYF TFC TROW TRV USB V WFC WRB WTW XYZ",
+        "health": "A ABBV ABT ALGN AMGN BAX BDX BIIB BMY BSX CAH CI CNC COO COR CRL CVS DGX DHR DVA DXCM ELV EW GEHC GILD HCA HSIC HUM IDXX ILMN INCY IQV ISRG JNJ LH LLY MCK MDT MRK MRNA MTD PFE PODD REGN RMD ROIV RVTY SOLV STE SYK TMO UHS UNH VEEV VRTX VTRS WAT WST ZBH ZTS",
+        "industrials": "ADP ALLE AME AOS AXON BA BE BR CARR CAT CHRW CMI CPRT CSX CTAS DAL DD DE DOV EFX EME EMR ETN EXPD FAST FDX FDXF FERG FIX FTV GD GE GEV GNRC GWW HII HON HONA HUBB HWM IEX IR ITW J JBHT JCI LDOS LHX LII LMT LUV MAS MMM NDSN NOC NSC ODFL OTIS PAYX PCAR PH PNR PWR ROK ROL RSG RTX SNA SWK TDG TT TXT UAL UBER UNP UPS URI VLTO VRSK VRT WAB WM XYL",
+        "materials": "ALB AMCR APD AVY BALL CF CRH DOW ECL FCX IFF IP LIN LYB MLM NEM NUE PKG PPG SHW STLD SW VMC",
+        "property": "AMT BXP CBRE CCI CPT CSGP DLR DOC EQIX ESS EXR FRT HST INVH IRM KIM MAA O PLD PSA REG SBAC SPG UDR VICI VMRK VTR WELL WY",
+        "technology": "AAPL ACN ADBE ADI ADSK AKAM AMAT AMD ANET APH AVGO CDNS CDW CIEN COHR CRM CRWD CSCO CTSH DDOG DELL FFIV FICO FLEX FSLR FTNT GDDY GEN GLW HPE HPQ IBM INTC INTU IT JBL KEYS KLAC LITE LRCX MCHP MPWR MRVL MSFT MSI MU NOW NTAP NVDA NXPI OKTA ON ORCL P PANW PLTR PTC Q QCOM ROP SMCI SNDK SNPS STX SWKS TDY TEL TER TRMB TWLO TXN TYL VRSN WDAY WDC ZBRA",
+        "utilities": "AEE AEP ATO AWK CEG CMS CNP D DTE DUK ED EIX ES ETR EVRG EXC FE LNT NEE NI NRG PCG PEG PNW PPL SO SRE VST WEC XEL"
+      }
+    },
+    "asx": {
+      "page": "S&P/ASX 200",
+      "revision": 1390249775,
+      "sectors": {
+        "communication": "CAR CNU EVT NWS REA SEK SPK TLS TPG TUA",
+        "consumer": "ALL APE ARB BRG CTD FLT HVN JBH LNW LOV PMV SUL TAH TLC WES",
+        "energy": "ALD BPT DYL NHC NXG PDN STO VEA WDS WHC WOR",
+        "everyday": "A2M BGA COL EDV MTS TWE WOW",
+        "financials": "AFI AMP ANZ ARG ASX AUB BEN BFL BOQ CBA CGF GDG GQG HUB IAG IFL IFT L1G LSF MFF MFG MPL MQG MXT NAB NHF NWL PNI PPT QBE SDF SOL SUN WAM WBC WLE XYX ZIP",
+        "health": "4DX ANN COH CSL EBO FPH MSB PME REG RHC RMD RYM SHL SIG SNZ TLX",
+        "industrials": "AIA ALQ ALX ASB AZJ BXB CWY DBI DOW DRO EOS FBU FRW MND NWH QAN QUB RDX REH RWC SGH TCL VGN VNT",
+        "materials": "AAI ALK AMC BGL BHP BSL CIA CMM CSC CYL DNL DRR EMR EVN FMG GGP GMD IGO ILU IMD JHX LTR LYC MIN NEM NIC NST OBM ORA ORI PDI PLS PRN PRU RIO RMS RRL RSG S32 SFR SGM SMR VAU WAF WGX YAL ZIM",
+        "property": "ASK BWP CHC CIP CLW CQR DXS GMG GPT HDN LLC MGR NSR PXA RGN SCG SGP VCX",
+        "technology": "360 CDA CPU NXT TNE WTC XRO",
+        "utilities": "AGL APA CEN GNE MCY MEZ ORG"
+      }
+    }
+  },
+  "sec": {
+    "codes": {
+      "3559": "technology",
+      "3674": "technology",
+      "4832": "communication",
+      "6141": "financials",
+      "6199": "financials",
+      "7371": "technology",
+      "7372": "technology"
+    },
+    "companies": {
+      "AFRM": "6141",
+      "AI": "7372",
+      "ARM": "3674",
+      "ASML": "3559",
+      "CRWV": "7372",
+      "DBX": "7372",
+      "DOCU": "7372",
+      "ESTC": "7372",
+      "GFS": "3674",
+      "GTLB": "7372",
+      "HUBS": "7372",
+      "MDB": "7372",
+      "NET": "7372",
+      "PATH": "7372",
+      "QLYS": "7372",
+      "QRVO": "3674",
+      "RPD": "7372",
+      "S": "7372",
+      "SHOP": "7372",
+      "SNOW": "7372",
+      "SOFI": "6199",
+      "SPOT": "4832",
+      "TEAM": "7372",
+      "TENB": "7372",
+      "TSM": "3674",
+      "VRNS": "7372",
+      "WOLF": "3674",
+      "ZS": "7371"
+    }
+  },
+  "byHand": {
+    "APLD": {
+      "sector": "technology",
+      "why": "Data centres"
+    },
+    "BKSY": {
+      "sector": "industrials",
+      "why": "Satellites and their pictures"
+    },
+    "CAMT": {
+      "sector": "technology",
+      "why": "Machines that inspect chips"
+    },
+    "DOCN": {
+      "sector": "technology",
+      "why": "SEC's code covers all computer services; it rents out cloud computers"
+    },
+    "ENTG": {
+      "sector": "technology",
+      "why": "SEC's code says plastics; it makes materials and filters for chip makers"
+    },
+    "FLNC": {
+      "sector": "industrials",
+      "why": "Large batteries for power grids"
+    },
+    "HSAI": {
+      "sector": "technology",
+      "why": "Laser sensors for cars and robots"
+    },
+    "LEU": {
+      "sector": "energy",
+      "why": "Nuclear fuel"
+    },
+    "LUNR": {
+      "sector": "industrials",
+      "why": "Spacecraft"
+    },
+    "NB": {
+      "sector": "materials",
+      "why": "Mining"
+    },
+    "NBIS": {
+      "sector": "technology",
+      "why": "SEC's code covers all computer services; it rents out cloud computers"
+    },
+    "ONDS": {
+      "sector": "industrials",
+      "why": "Drones"
+    },
+    "PINS": {
+      "sector": "communication",
+      "why": "SEC's code covers all computer services; it is a social network paid by advertisers, like Meta"
+    },
+    "POWL": {
+      "sector": "industrials",
+      "why": "Electrical equipment"
+    },
+    "RBLX": {
+      "sector": "communication",
+      "why": "SEC's code says software; it is a games company, like Take-Two"
+    },
+    "RDW": {
+      "sector": "industrials",
+      "why": "Spacecraft parts"
+    },
+    "RGTI": {
+      "sector": "technology",
+      "why": "Quantum computers"
+    },
+    "SERV": {
+      "sector": "technology",
+      "why": "Delivery robots"
+    },
+    "SNAP": {
+      "sector": "communication",
+      "why": "SEC's code covers all computer services; it is a social network paid by advertisers, like Meta"
+    },
+    "UUUU": {
+      "sector": "energy",
+      "why": "Uranium"
+    },
+    "ZM": {
+      "sector": "technology",
+      "why": "SEC's code covers all computer services; it sells meeting software"
+    }
+  }
+}

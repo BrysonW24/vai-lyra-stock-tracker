@@ -1,0 +1,6 @@
+{
+  "title": "Saved leaves a price out when it has none to show",
+  "highlights": [
+    "A saved name whose price cannot be used no longer shows a lone dash where the price goes. The row leads with the day's move, or says the move was not read."
+  ]
+}
