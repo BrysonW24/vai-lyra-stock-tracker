@@ -39,13 +39,13 @@ import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { issueGuestTicket, validGuestTicket } from './guest-invite';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, readNamesReply } from './commands';
+import { HELP_HTML, HELP_KEYBOARD } from './ui';
 import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
 import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { EVERYONE, fullReadPage, shortReadsOn, withFullRead } from './short-reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
 import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
-import { HELP_HTML, HELP_KEYBOARD } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
