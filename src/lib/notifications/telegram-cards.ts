@@ -374,6 +374,57 @@ function weeklyCard(figures: Figures): TelegramCard | null {
   );
 }
 
+const counted = (count: number, one: string, many: string): string => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+
+/** The day's digest: the names that look like they are turning up, or a quiet day said plainly. */
+function digestCard(figures: Figures): TelegramCard | null {
+  const stored = words(figures.session_date);
+  const day = weekDay(stored);
+  const strong = number(figures.strong_setups);
+  const forming = number(figures.watchlist_setups) ?? 0;
+  if (!day || strong === null || strong < 0) return null;
+  // "Close" is said only of a day that was read to its last hour.
+  const footer = closing(figures.session_closed === true ? `${day} close` : `Readings of ${day}`);
+  if (strong > 0) {
+    const rows = (Array.isArray(figures.strong_names) ? figures.strong_names : []).flatMap((entry: unknown) => {
+      const found = record(entry);
+      const symbol = words(found?.symbol)?.toUpperCase();
+      if (!symbol) return [];
+      const pct = number(found?.day_change_pct);
+      const move = pct === null ? null : Number(pct.toFixed(1));
+      // A name that last closed on another day (an ASX name beside US ones) says its own day.
+      const own = words(found?.day);
+      const otherDay = own && own !== stored ? weekDay(own) : null;
+      return [`${move === null || move === 0 ? '' : `${arrow(move > 0)} `}${namedInList(symbol, figures)}${move === null ? '' : ` ${signed(move)}`}${otherDay ? ` · ${otherDay}` : ''}`];
+    });
+    const more = Math.max(strong - rows.length, 0);
+    const formingWords = forming === 1 ? '1 more is forming' : `${forming} more are forming`;
+    const rest = more > 0 && forming > 0 ? `${more} more like these, and ${formingWords}.` : more > 0 ? `${more} more like these.` : forming > 0 ? `${formingWords}.` : null;
+    return card(
+      strong === 1 ? '1 name looks like it is turning up' : `${strong} names look like they are turning up`,
+      null,
+      [...rows, ...(rest ? [rest] : [])],
+      footer,
+      { label: 'See all setups', path: '/radar' },
+    );
+  }
+  const alerts = number(figures.alerts_sent) ?? 0;
+  const checked = number(figures.levels_checked) ?? 0;
+  const unchecked = number(figures.levels_unchecked) ?? 0;
+  return card(
+    alerts > 0 ? 'A quiet day: no new setups' : 'A quiet day: nothing new for you',
+    null,
+    [
+      ...(forming > 0 ? [`${counted(forming, 'name is', 'names are')} forming.`] : []),
+      ...(checked > 0 && figures.level_crossed !== true ? ['None of your names crossed a level.'] : []),
+      ...(unchecked > 0 ? [`${unchecked} of your levels could not be checked.`] : []),
+      ...(alerts > 0 ? [`You had ${counted(alerts, 'alert', 'alerts')} in the last day.`] : []),
+    ],
+    footer,
+    { label: 'Open Lyra', path: '/radar' },
+  );
+}
+
 /** The short message for this event, or null when it keeps the longer look. */
 export function telegramCard(event: NotificationEvent): TelegramCard | null {
   const figures = event.payload;
@@ -381,6 +432,7 @@ export function telegramCard(event: NotificationEvent): TelegramCard | null {
   if (event.type === 'macro_event') return rateCard(figures);
   if (event.type === 'monthly_review' || event.type === 'quarterly_review' || event.type === 'yearly_review') return reviewCard(event, figures);
   if (event.type === 'weekly_report') return weeklyCard(figures);
+  if (event.type === 'daily_digest') return digestCard(figures);
   if (event.type === 'paper_approval_required' || event.type === 'risk_blocked' || event.type === 'paper_fill') return practiceCard(event, figures);
   const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
   if (!symbol) return null;
