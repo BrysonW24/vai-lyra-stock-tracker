@@ -99,6 +99,8 @@ describe('a post Ask draws', () => {
     // The press is answered at once, and nothing leaves while the list is still on its way.
     expect(screen.getByRole('button', { name: 'Posting' })).toBeTruthy();
     expect(posts).toEqual([]);
+    // land() hands the list over, so it does nothing until the app has asked for it.
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/feedback/own', expect.anything()));
     land(Response.json({ ok: true, own: ['NVDA'] }));
     await waitFor(async () => expect((await card()).textContent).toContain(`${T} page is blank`));
     await screen.findByRole('button', { name: 'Post it' });
@@ -121,6 +123,8 @@ describe('a post Ask draws', () => {
     await card();
     press('Post it');
     expect(screen.getByRole('button', { name: 'Posting' })).toBeTruthy();
+    // land() hands the list over, so it does nothing until the app has asked for it.
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/feedback/own', expect.anything()));
     land(Response.json({ ok: true, own: ['TSLA'] }));
     await screen.findByText('It is issue #12.');
     expect(posts).toHaveLength(1);
