@@ -204,7 +204,8 @@ describe('Log a trade on a stock page', () => {
       await follow();
       const form = await fillAndLog();
       const out = await within(form).findByText('Open your trade log');
-      expect(seen.some((part) => part.contains(out))).toBe(true);
+      // The form scrolls in an effect, which can run just after the words are drawn.
+      await waitFor(() => expect(seen.some((part) => part.contains(out))).toBe(true));
     } finally {
       Element.prototype.scrollIntoView = before;
     }

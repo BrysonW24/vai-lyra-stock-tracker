@@ -138,12 +138,12 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
         aria-expanded={open}
         aria-label="Account menu"
         aria-describedby={unseenRelease ? releaseDescription : undefined}
-        className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${daily ? 'xl:h-11 xl:w-11' : ''} ${TAP}`}
+        className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${daily ? 'lg:h-11 lg:w-11' : ''} ${TAP}`}
       >
-        <User aria-hidden size={20} strokeWidth={1.75} className={daily ? 'text-ink-2 sm:max-xl:hidden' : 'text-ink-2 sm:hidden'} />
-        <span aria-hidden className={daily ? 'hidden sm:max-xl:inline' : 'hidden sm:inline'}>{avatar}</span>
+        <User aria-hidden size={20} strokeWidth={1.75} className={daily ? 'text-ink-2 sm:max-lg:hidden' : 'text-ink-2 sm:hidden'} />
+        <span aria-hidden className={daily ? 'hidden sm:max-lg:inline' : 'hidden sm:inline'}>{avatar}</span>
         {unseenRelease && (
-          <span data-testid="unseen-release-dot" className={`absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden ${daily ? 'xl:block' : ''}`}>
+          <span data-testid="unseen-release-dot" className={`absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden ${daily ? 'lg:block' : ''}`}>
             <span id={releaseDescription} className="sr-only">New release notes are available in What’s new.</span>
           </span>
         )}
@@ -166,7 +166,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
           </div>
 
           {daily && (
-            <div className="hidden border-b border-line px-3 py-2.5 xl:block">
+            <div className="hidden border-b border-line px-3 py-2.5 lg:block">
               <ViewModeToggle mode="simple" hint={false} />
             </div>
           )}
@@ -253,7 +253,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             href="/wire"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 ${daily ? 'md:max-xl:hidden' : 'md:hidden'}`}
+            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 ${daily ? 'md:max-lg:hidden' : 'md:hidden'}`}
           >
             <Rss size={15} className="text-ink-3" /> Latest news
           </Link>
@@ -337,7 +337,7 @@ function GuestMenu({ daily, onClose, onTour, unseenRelease }: {
   ] as const;
   return (
     <Sheet open title="Not signed in" onClose={onClose}>
-      {daily && <div className="hidden xl:block"><ViewModeToggle mode="simple" hint={false} /></div>}
+      {daily && <div className="hidden lg:block"><ViewModeToggle mode="simple" hint={false} /></div>}
       <div role="menu" aria-label="Account menu">
         <button type="button" className={row} role="menuitem" data-testid="take-the-tour" onClick={onTour}>
           <IconTile icon={Play} group="learn" row />

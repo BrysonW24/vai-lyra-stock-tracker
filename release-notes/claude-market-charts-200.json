@@ -1,0 +1,10 @@
+{
+  "title": "Twice as many market charts behind the daily read of the markets",
+  "highlights": [
+    "Lyra now reads 200 market charts each weekday morning instead of 100: 23 more countries' shares, more commodities and currency pairs, and government bonds from the euro area, Japan, Canada and Norway.",
+    "Government bonds, currency rates and market stress come straight from the central banks and official bodies that publish them, where they do.",
+    "The US dollar against the Chinese yuan had stopped updating. It now comes from the European Central Bank.",
+    "No screen shows the new charts yet, so nothing on your screens changes."
+  ],
+  "bump": "minor"
+}

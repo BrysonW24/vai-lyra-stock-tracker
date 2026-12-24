@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { erasePerson } from '@/lib/person-data';
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     if (profileError) {
       return NextResponse.json(
-        { ok: false, error: `Failed to save profile: ${profileError.message}` },
+        { ok: false, error: saveRefused(profileError, 'account.profile', 'Lyra could not save your profile, try again.') },
         { status: 400 },
       );
     }
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
 
     if (settingsError) {
       return NextResponse.json(
-        { ok: false, error: `Failed to save settings: ${settingsError.message}` },
+        { ok: false, error: saveRefused(settingsError, 'account.settings', 'Lyra could not save your settings, try again.') },
         { status: 400 },
       );
     }

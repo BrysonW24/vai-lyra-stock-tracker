@@ -118,6 +118,25 @@ export function withYearChange(levels: EconomyObservation[], spec: RbaSeriesSpec
   return out;
 }
 
+/** The day the RBA published a column (ISO), from the table's own "Publication date" row. Null when it is not there. */
+export function parseRbaPublished(csv: string, seriesId: string): string | null {
+  let dates: string[] | null = null;
+  for (const line of csv.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const cells = splitCsvLine(line);
+    if (cells[0] === 'Publication date') dates = cells;
+    if (cells[0] !== 'Series ID') continue;
+    const column = cells.indexOf(seriesId);
+    return column > 0 ? rowDate(dates?.[column] ?? '')?.join('-') ?? null : null;
+  }
+  return null;
+}
+
+/** One column as read: its observations, and the day the RBA published them. */
+export interface RbaColumn {
+  observations: EconomyObservation[];
+  published: string | null;
+}
+
 export interface RbaFetchOptions {
   fetchImpl?: FetchImpl;
   timeoutMs?: number;
@@ -127,22 +146,31 @@ export interface RbaFetchOptions {
 
 /** Fetch one RBA series. [] on any failure. */
 export async function fetchRbaSeries(spec: RbaSeriesSpec, options: RbaFetchOptions = {}): Promise<EconomyObservation[]> {
+  return (await fetchRbaColumn(spec, options)).observations;
+}
+
+/** Fetch one RBA column with the day it was published. No observations on any failure. */
+export async function fetchRbaColumn(spec: RbaSeriesSpec, options: RbaFetchOptions = {}): Promise<RbaColumn> {
   const doFetch: FetchImpl =
     options.fetchImpl ?? ((url, init) => fetch(url, init) as unknown as ReturnType<FetchImpl>);
   const timeoutMs = options.timeoutMs ?? 8000;
 
   try {
-    const observations = await withRetry(
-      async () => {
+    const { observations, published } = await withRetry(
+      async (): Promise<RbaColumn> => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
           const res = await doFetch(rbaTableUrl(spec), { signal: controller.signal });
           if (!res.ok) {
-            if (res.status === 404) return [];
+            if (res.status === 404) return { observations: [], published: null };
             throw new Error(`RBA ${spec.table} HTTP ${res.status}`);
           }
-          return withYearChange(parseRbaSeries(await res.text(), spec.seriesId, spec.frequency), spec);
+          const csv = await res.text();
+          return {
+            observations: withYearChange(parseRbaSeries(csv, spec.seriesId, spec.frequency), spec),
+            published: parseRbaPublished(csv, spec.seriesId),
+          };
         } catch (err) {
           if (controller.signal.aborted) throw new Error(`RBA ${spec.table} timeout`);
           throw err;
@@ -153,8 +181,8 @@ export async function fetchRbaSeries(spec: RbaSeriesSpec, options: RbaFetchOptio
       { policy: { maxAttempts: options.maxAttempts ?? 2 }, sleep: options.sleep },
     );
     // Keep up to ten years of monthly points plus the starting point for the chart; a daily series keeps about a year.
-    return observations.slice(spec.frequency === 'daily' ? -260 : -121);
+    return { observations: observations.slice(spec.frequency === 'daily' ? -260 : -121), published };
   } catch {
-    return [];
+    return { observations: [], published: null };
   }
 }

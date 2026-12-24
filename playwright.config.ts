@@ -35,8 +35,8 @@ export default defineConfig({
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
-    // Safari's engine, for the few checks where it differs from Chrome's: its own file, and how it keeps history.
-    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts'] },
+    // Safari's engine, for the few checks where it differs from Chrome's: its own file, how it keeps history, and the laptop bar.
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/top-bar-from-1024.e2e.ts'] },
   ],
   webServer: [
     {
