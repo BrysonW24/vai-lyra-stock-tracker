@@ -136,9 +136,12 @@ export function closeOn({ dates, closes }: DailyPrices, day: string): number | n
   return close !== undefined && close > 0 && daysBetween(dates[at]!, day) <= MAX_CLOSED_DAYS ? close : null;
 }
 
-/** 2-for-1, 3-for-2, 1-for-10. A factor like 1.281 is a spin-off the price source wrote as a split: the share count did not change. */
+/**
+ * 2-for-1, 3-for-2, 1-for-10. A factor like 1.281 or 1.25 is read as a spin-off the price source wrote as a split, where the
+ * share count did not change. A real 5-for-4 split looks the same, so it gets no estimate rather than a wrong count.
+ */
 const isSplit = (factor: number) =>
-  [factor, 1 / factor].some((value) => value > 1 && [1, 2, 3, 4, 5].some((part) => Math.abs(value * part - Math.round(value * part)) < 1e-6));
+  [factor, 1 / factor].some((value) => value > 1 && [1, 2].some((part) => Math.abs(value * part - Math.round(value * part)) < 1e-6));
 
 /**
  * Each year's diluted shares in today's shares. Years before a jump no split explains (a listing, a merger, a split the

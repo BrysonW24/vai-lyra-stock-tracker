@@ -92,8 +92,12 @@ describe('splits', () => {
     expect(shown(fairValue(split, [], TODAY)).ownPast).toEqual(shown(fairValue(company(), [], TODAY)).ownPast);
   });
 
-  it('gives no estimate when a spin-off sits in the price history as a split', () => {
-    expect(fairValue(company({ splits: [{ date: '2025-02-24', factor: 1.323 }] }), [], TODAY)).toMatchObject({ state: 'none', reason: 'share_count' });
+  it.each([1.323, 1.25, 1.2, 4 / 3])('gives no estimate when a spin-off sits in the price history as a split of %f', (factor) => {
+    expect(fairValue(company({ splits: [{ date: '2025-02-24', factor }] }), [], TODAY)).toMatchObject({ state: 'none', reason: 'share_count' });
+  });
+
+  it.each([2, 10, 1.5, 2.5, 1 / 10])('reads a split of %f as a split', (factor) => {
+    expect(fairValue(company({ splits: [{ date: '2025-02-24', factor }] }), [], TODAY).state).toBe('shown');
   });
 
   it('drops the years before a jump in the share count that no split explains', () => {
