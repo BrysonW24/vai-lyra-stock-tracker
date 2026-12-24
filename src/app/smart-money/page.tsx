@@ -1,6 +1,6 @@
 import { bookFor } from '@/lib/updates/book';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { DataUnavailable } from '@/components/DataUnavailable';
+import { TryAgain } from '@/components/TryAgain';
 import { GroupLabel, HeadlineRow, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
 import { AppShell } from '@/components/AppShell';
 import { LocalTime } from '@/components/LocalTime';
@@ -69,7 +69,13 @@ export default async function SmartMoneyPage() {
         )}
         {read.status === 'unavailable' && (data.mode === 'solo'
           ? <Notice kind="caution" headline="Solo has no headlines feed" lines={['This copy of Lyra does not read market news, so there is nothing to load or retry.']} />
-          : <DataUnavailable what="the latest headlines" />)}
+          // The render's failed frame, in its words: what could not be read, and that nothing stands in for it.
+          : (
+            <section aria-label="Data unavailable" className="space-y-3">
+              <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the latest headlines.', 'Nothing is shown in its place.']} />
+              <TryAgain />
+            </section>
+          ))}
         {read.status !== 'unavailable' && <SourceLine words={`Headlines: Finnhub, read ${readClock}, ${eventDay(read.readAt)}`} />}
       </div>
     </AppShell>

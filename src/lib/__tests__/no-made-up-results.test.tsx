@@ -16,11 +16,12 @@ import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 interface Row { id: string; signal_status: string; return_5d: number | null; return_20d: number | null; signal_candle_time: string }
 type Failure = 'error' | 'throw' | 'no client' | 'no count' | 'one count' | 'hang' | null;
 
-const world = vi.hoisted(() => ({ rows: [] as unknown[], fail: null as string | null, data: null as unknown, constraints: null as unknown }));
+const world = vi.hoisted(() => ({ rows: [] as unknown[], fail: null as string | null, data: null as unknown, constraints: null as unknown, goodClients: 0 }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => {
-    if (world.fail === 'no client') throw new Error('the session could not be read');
+    // The drawer's route opens the database twice: once to check the name, then for its past results.
+    if (world.fail === 'no client' && world.goodClients-- <= 0) throw new Error('the session could not be read');
     return { from: (table: string) => query(table) };
   },
 }));
@@ -89,12 +90,13 @@ const be = (reader: (typeof readers)[number]) => {
 const INVENTED = /illustrative|sample data|73\.9|\b74%|6\.4%|12\.7|7\.1%|cost-exceeds-edge|gross edge|Costs outweigh|negative-expectancy/i;
 
 const drawerReply = async () => {
+  world.goodClients = 1;
   const res = await GET(new NextRequest('http://localhost/api/signals/NVDA'), { params: Promise.resolve({ symbol: 'NVDA' }) });
   return (await res.json()) as { outcome: { summary: string; sampleSize: number | null; state: string } };
 };
 const drawer = async () => {
   const reply = await drawerReply();
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown) => new Response(JSON.stringify(String(url).includes('/api/signals/') ? reply : { ok: false }))));
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown) => new Response(JSON.stringify(String(url).endsWith('/api/signals') ? reply : { ok: false }))));
   render(<SignalDrawer signal={live} onClose={() => {}} />);
   const heading = await screen.findByText('How setups like this resolved');
   return heading.parentElement!.parentElement!.textContent ?? '';
@@ -111,6 +113,7 @@ const ask = async () => (await readTradePlan({ symbol: 'NVDA', stopPrice: 90 }))
 beforeEach(() => {
   installMemoryStorage();
   world.fail = null;
+  world.goodClients = 0;
   world.rows = [];
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');

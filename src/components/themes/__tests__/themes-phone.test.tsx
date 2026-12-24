@@ -41,9 +41,7 @@ const STAGE: Record<string, string> = { early: 'Early', emerging: 'Early', accel
 
 /** The themes list as the page builds it. */
 function radar() {
-  const view = render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
-  fireEvent.click(view.getByRole('button', { name: `Show all ${getThemes().length}` }));
-  return view;
+  return render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
 }
 /** One theme's dossier as its page builds it, with every closed row opened. */
 function dossier(slug: string) {
@@ -212,7 +210,7 @@ describe('labels and names that must fit on a phone', () => {
   });
 });
 
-it('ranks six themes by the selected reading and keeps the order when expanded', () => {
+it('lists every theme by the selected reading with no tap, so none is hidden in any order', () => {
   const themes = getThemes();
   const view = render(<ThemeRadar themes={themes} />);
   const paths = () => [...view.container.querySelectorAll('a[href^="/themes/"]')].map((a) => a.getAttribute('href'));
@@ -222,10 +220,11 @@ it('ranks six themes by the selected reading and keeps the order when expanded',
     ['Least crowded', (a, b) => a.crowdingRisk - b.crowdingRisk],
   ] as [string, (a: typeof themes[number], b: typeof themes[number]) => number][]) {
     fireEvent.click(view.getByRole('button', { name: button }));
-    expect(paths()).toEqual([...themes].sort(compare).slice(0, 6).map((t) => `/themes/${t.slug}`));
+    expect(paths()).toEqual([...themes].sort(compare).map((t) => `/themes/${t.slug}`));
+    // Cybersecurity is eighth by capital and tenth by crowding: it is on the first view all the same.
+    expect(view.getByRole('link', { name: /^Cybersecurity/ }).getAttribute('href')).toBe('/themes/cybersecurity');
   }
-  fireEvent.click(view.getByRole('button', { name: `Show all ${themes.length}` }));
-  expect(paths()).toEqual([...themes].sort((a, b) => a.crowdingRisk - b.crowdingRisk).map((t) => `/themes/${t.slug}`));
+  expect(view.queryByRole('button', { name: /^Show all/ })).toBeNull();
 });
 
 it('renders compact US amounts without a trailing decimal on whole millions', () => {

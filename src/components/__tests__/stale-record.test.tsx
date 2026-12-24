@@ -36,13 +36,14 @@ describe('Track record age', () => {
   it('says the record is not current when its newest signal is old', async () => {
     recordEnding(120);
     render(<TrackRecordView />);
-    expect(await screen.findByText(/It is not current/)).toBeTruthy();
+    // One sentence: the date and how long ago it was.
+    expect(await screen.findByText(/The newest signal in this record is from \d+ \w{3} \d{4}, 120 days ago\./)).toBeTruthy();
   });
 
   it('says nothing when the record is recent', async () => {
     recordEnding(2);
     render(<TrackRecordView />);
     expect(await screen.findByText(/1 Jan 2026 to/)).toBeTruthy();
-    expect(screen.queryByText(/It is not current/)).toBeNull();
+    expect(screen.queryByText(/The newest signal in this record is from/)).toBeNull();
   });
 });

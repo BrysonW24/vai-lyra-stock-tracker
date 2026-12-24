@@ -29,7 +29,9 @@ export default async function PlanPage({ searchParams }: Props) {
   // "Other names Lyra scans" opens one tap deeper, as its own list.
   const allNames = params?.names === 'all';
   const data = await getDashboardData();
-  const soloMode = !(
+  // Solo keeps the reader's cash, limits and holdings in the browser, and so does a visitor on Look around:
+  // the server has none of them, so the plan and its check read them from the device.
+  const soloMode = data.lookAround === true || !(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
@@ -56,6 +58,13 @@ export default async function PlanPage({ searchParams }: Props) {
   const heldValue = book && book.currency === baseCurrency && book.valued.length === liveHoldings.length ? book.value : undefined;
   // How many were left unvalued, so the plan can say why no holding is counted.
   const unvaluedHoldings = book && heldValue === undefined ? Math.max(0, liveHoldings.length - book.valued.length) : 0;
+  // The check before the trade counts what is already held of the name being planned. Only from a book
+  // valued in full: part of a book would make every share of it look bigger than it is.
+  const heldByName: Record<string, number> = {};
+  for (const { holding, value } of heldValue === undefined ? [] : book?.valued ?? []) {
+    const name = holding.symbol.toUpperCase();
+    if (Number.isFinite(value)) heldByName[name] = (heldByName[name] ?? 0) + value;
+  }
   const themeOf = (sym: string) => companies.find((c) => c.symbol.toUpperCase() === sym.toUpperCase())?.theme;
   const themeValue = new Map<string, number>();
   for (const { holding, value } of heldValue === undefined ? [] : book?.valued ?? []) {
@@ -125,6 +134,8 @@ export default async function PlanPage({ searchParams }: Props) {
         hasCapitalOnFile={hasCapitalOnFile}
         cashWithoutCurrency={cashWithoutCurrency}
         heldValue={heldValue}
+        heldByName={heldByName}
+        heldNames={liveHoldings.map((holding) => holding.symbol)}
         unvaluedHoldings={unvaluedHoldings}
         allNames={allNames}
         soloMode={soloMode}

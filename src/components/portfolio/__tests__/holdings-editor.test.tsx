@@ -100,6 +100,26 @@ describe('HoldingsEditor', () => {
     expect(screen.queryByText(/sign in to save/i)).toBeNull();
   });
 
+  it('on Production, a visitor can add a holding without its cost, and an account is still asked for the price', async () => {
+    document.cookie = 'lyra_demo=1';
+    reply({ ok: false, error: 'Sign in to save your portfolio.' });
+    const page = render(<HoldingsEditor data={visitor} />);
+    press('Add holding');
+    type(/ticker/i, 'zzz');
+    type(/quantity/i, '2');
+    fireEvent.click(screen.getByRole('checkbox', { name: /know my cost/i }));
+    press('Add holding');
+    // The device keeps "no cost saved" as 0, never a made-up price.
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([expect.objectContaining({ symbol: 'ZZZ', quantity: 2, averageBuyPrice: 0 })]));
+    expect(calls).toEqual([]);
+    page.unmount();
+
+    document.cookie = 'lyra_demo=; max-age=0';
+    render(<HoldingsEditor data={account([])} />);
+    press('Add holding');
+    expect(screen.queryByRole('checkbox', { name: /know my cost/i })).toBeNull();
+  });
+
   it('accepts grouped quantities on the compact add screen', async () => {
     render(<HoldingsEditor data={solo} />);
     press('Add holding');
