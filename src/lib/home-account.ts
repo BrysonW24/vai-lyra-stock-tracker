@@ -13,8 +13,10 @@ export interface HomeAccount {
   /**
    * The reader's alerts as the worker would send them now: switched off, muted, or on for this many
    * distinct names. Null when signed out or when any of it could not be read: no count is guessed.
+   * `levels` is there while the scanner sends no moves: the count is then of price levels alone, and this
+   * says why it is 0.
    */
-  alerts: { state: 'off' } | { state: 'muted' } | { state: 'on'; names: number } | null;
+  alerts: { state: 'off' } | { state: 'muted' } | { state: 'on'; names: number; levels?: 'on' | 'none' | 'off' | 'muted' } | null;
 }
 
 const UNKNOWN: HomeAccount = { telegramConnected: null, alerts: null };
@@ -66,7 +68,9 @@ export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mu
       .filter((row) => !muted.has(row.symbol) && ((levels && row.target_price !== null) || (moves && watchMoveSteps(row).length > 0)))
       .map((row) => row.symbol),
   );
-  return { state: 'on', names: names.size };
+  if (movesSent) return { state: 'on', names: names.size };
+  const set = rows.some((row) => row.target_price !== null);
+  return { state: 'on', names: names.size, levels: names.size ? 'on' : !set ? 'none' : levels ? 'muted' : 'off' };
 }
 
 type AccountClient = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;

@@ -34,10 +34,26 @@ describe('Your alerts: the names an alert would go out for now', () => {
     expect(alertsNow(rows, null, [], now, true)).toEqual({ state: 'on', names: 3 });
   });
 
-  it('counts only the names with a level while the scanner sends no moves', () => {
+  it('says it counts price levels while the scanner sends no moves, never that no alerts are on', () => {
     const rows = [row('TXN', { target_price: 170 }), row('NVDA', { movement_alert_pcts: null }), row('AMD', { movement_alert_pcts: [5] })];
-    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('On for 1 name');
-    expect(alertsLine(alertsNow(rows.slice(1), null, [], now))).toBe('No alerts on yet');
+    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow([...rows, row('MSFT', { target_price: 400 })], null, [], now))).toBe('Price levels on 2 names');
+    // Holdings and strong setups still send to this reader.
+    expect(alertsLine(alertsNow(rows.slice(1), null, [], now))).toBe('No price levels set');
+  });
+
+  it('says why no price level is on: switched off, or on a muted name', () => {
+    const rows = [row('TXN', { target_price: 170 })];
+    expect(alertsLine(alertsNow(rows, { level_alerts: false }, [], now))).toBe('Price level alerts are off');
+    expect(alertsLine(alertsNow([], { level_alerts: false }, [], now))).toBe('No price levels set');
+    const mutes = [{ symbol: 'TXN', is_muted: true, muted_until: '2026-12-20T00:00:00Z' }];
+    expect(alertsLine(alertsNow(rows, null, mutes, now))).toBe('Price levels are muted');
+  });
+
+  it('keeps the words for every alert once moves are sent', () => {
+    const rows = [row('NVDA', { movement_alert_pcts: [5] })];
+    expect(alertsLine(alertsNow(rows, null, [], now, true))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow([], null, [], now, true))).toBe('No alerts on yet');
   });
 
   it('follows the reader switching a kind off, and a name muted until later', () => {
@@ -56,9 +72,9 @@ describe('Your alerts: the names an alert would go out for now', () => {
     expect(alertsLine(alertsNow(rows, { alerts_enabled: false }, [], now))).toBe('Off for every name');
     expect(alertsLine(alertsNow(rows, { mute_all: true }, [], now))).toBe('Muted for every name');
     expect(alertsLine(alertsNow(rows, { alert_mode: 'muted' }, [], now))).toBe('Muted for every name');
-    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('On for 1 name');
-    expect(alertsLine(alertsNow([row('NONE')], null, [], now))).toBe('No alerts on yet');
-    expect(alertsLine(alertsNow([], null, [], now))).toBe('No alerts on yet');
+    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow([row('NONE')], null, [], now))).toBe('No price levels set');
+    expect(alertsLine(alertsNow([], null, [], now))).toBe('No price levels set');
   });
 
   it('is left out only when nothing is added at all; holdings alone keep it, as on the first day', () => {
@@ -76,8 +92,8 @@ describe('Your alerts: the names an alert would go out for now', () => {
     const rows = [row('TXN', { target_price: 170 })];
     const prefs = { muted_until: '2026-12-15T11:01:00+11:00' };
     expect(alertsLine(alertsNow(rows, prefs, [], now))).toBe('Muted for every name');
-    expect(alertsLine(alertsNow(rows, prefs, [], new Date('2026-12-15T00:01:00Z')))).toBe('On for 1 name');
-    expect(alertsLine(alertsNow(rows, { muted_until: 'bad' }, [], now))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow(rows, prefs, [], new Date('2026-12-15T00:01:00Z')))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_until: 'bad' }, [], now))).toBe('Price levels on 1 name');
   });
 
   it('reads only the verified Telegram channel for Updates, withholding the offer on failure', async () => {
