@@ -1,4 +1,4 @@
-import { pageGuide } from './prompts/page-guide';
+import { pageGuide, type PageReader } from './prompts/page-guide';
 /**
  * What the chat is told about HOW FRESH its figures are and WHERE the reader is (board row 561).
  * Facts, not instructions the model can ignore: the scan's age and basis go into the grounding, the
@@ -202,10 +202,10 @@ export function cleanScreen(value: unknown): string | null {
   return typeof value === 'string' && /^\/(?!\/)(?:tickers\/[A-Za-z0-9.-]{1,12}|[A-Za-z0-9/_-]{0,60})$/.test(value) ? value : null;
 }
 
-export function screenLine(path: string | null, soloMode = false): string {
+export function screenLine(path: string | null, reader: PageReader = 'account'): string {
   if (!path) return '';
   const ticker = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(path);
-  const guide = pageGuide(path, soloMode);
+  const guide = pageGuide(path, reader);
   const label = guide?.[0] ?? (ticker ? `the page for ${ticker[1]!.toUpperCase()}` : SCREENS.find(([re]) => re.test(path))?.[1]);
   const facts = guide ? ` ${guide[1]} These are page features only. Never invent visible rows, settings, figures or actions taken.` : '';
   return label

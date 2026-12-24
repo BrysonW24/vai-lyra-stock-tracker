@@ -147,8 +147,11 @@ describe('the chat is given the screen it was opened from', () => {
 });
 
 describe('page help in the rendered Ask Lyra prompt', () => {
-  function ask(screen: string, soloMode = false) {
-    const dashboard = buildGrounding(demoDashboardData, NOW, undefined, { screen: cleanScreen(screen), soloMode });
+  /** What Production returns: an account's own data, and a visitor's empty book with the look-around mark. */
+  const account = { ...demoDashboardData, generatedFrom: 'supabase' as const, mode: 'supabase' as const };
+  const visitor = { ...account, lookAround: true as const, portfolio: [], watchlist: [] };
+  function ask(screen: string, soloMode = false, data: Parameters<typeof buildGrounding>[0] = account) {
+    const dashboard = buildGrounding(data, NOW, undefined, { screen: cleanScreen(screen), soloMode });
     return CHAT_ANSWER.render({
       conversation: [{ role: 'user', content: 'What can I do on this page?' }],
       actionsEnabled: false,
@@ -166,7 +169,7 @@ describe('page help in the rendered Ask Lyra prompt', () => {
     ['/plan', 'Plan a trade', 'Your limits', 'Copying a plan never places an order'],
     ['/trading', 'Live trading', 'Safety switches are display only', 'no broker execution'],
     ['/paper-bot', 'Paper Bot', 'A blocked order cannot be approved', 'Tour fills are examples'],
-    ['/holdings', 'Your holdings', 'CSV on the device', 'unless replacement is explicitly chosen'],
+    ['/holdings', 'Your holdings', 'CSV, Excel or PDF file on the device', 'unless replacement is explicitly chosen'],
     ['/saved', 'Saved', 'Bookmarks are saved on this device', 'A score change is not a return'],
     ['/twin', 'How you trade', 'Why Lyra says so', 'Never infer a risk preference'],
     ['/trades', 'the Trade log', 'money in or out including any fee', 'cannot reverse a broker trade'],
@@ -183,13 +186,44 @@ describe('page help in the rendered Ask Lyra prompt', () => {
     const notifications = ask('/account/notifications', true);
     expect(notifications).toContain('opened Ask Lyra from Notification limits');
     expect(notifications).toContain('no notification delivery in Solo');
-    expect(notifications).not.toContain('Save preferences');
+    expect(notifications).not.toContain('Save keeps the settings');
     expect(ask('/twin', true)).toContain('Solo has no account trading profile');
     expect(ask('/twin', true)).not.toContain('Why Lyra says so');
     expect(ask('/holdings', true)).toContain('An unknown cost is left out along with fees');
     expect(ask('/trades', true)).toContain('Logging updates the device portfolio');
     expect(ask('/trades')).not.toContain('Logging updates the device portfolio');
-    expect(ask('/calendar', true)).toContain('Solo has no synced calendar');
+    expect(ask('/paper-bot', true)).toContain('so they can disappear');
+    expect(ask('/paper-bot')).not.toContain('so they can disappear');
+    expect(ask('/calendar', true)).toContain('another copy of Solo has no calendar and says so');
+  });
+
+  const PAGES = ['/calendar', '/themes', '/economy', '/economy/how-to-read', '/economy/chart-pack', '/economy/cpi', '/awards', '/plan', '/trading',
+    '/paper-bot', '/holdings', '/saved', '/twin', '/trades', '/account/notifications'];
+  const guideOf = (system: string) => /SCREEN: [^\n]*/.exec(system)![0];
+
+  it.each(PAGES)('never tells a signed-in reader or a Solo reader to sign in, on %s', (path) => {
+    expect(guideOf(ask(path))).not.toMatch(/\bsign in to\b|until they sign in|needs an account/i);
+    expect(guideOf(ask(path, true))).not.toMatch(/\bsign in to\b|until they sign in/i);
+  });
+
+  it('tells a signed-in reader how a trade gets into the log, and offers no form the page does not have', () => {
+    const system = ask('/trades');
+    expect(system).toContain('The reader is signed in. This page has no form to log a trade');
+    expect(system).toContain('telling Lyra in chat');
+    expect(system).not.toContain('Log a trade opens');
+  });
+
+  it('tells a visitor what stays on the device and what needs an account', () => {
+    const as = (path: string) => guideOf(ask(path, false, visitor));
+    expect(as('/trades')).toContain('Log a trade opens Bought or Sold');
+    expect(as('/trades')).toContain('no sign-in needed');
+    expect(as('/holdings')).toContain('saved on this device, not to an account');
+    expect(as('/holdings')).not.toContain('go to the account');
+    expect(as('/twin')).toContain('This page needs an account');
+    expect(as('/twin')).not.toContain('Why Lyra says so');
+    expect(as('/account/notifications')).toContain('switched off until they sign in');
+    expect(as('/paper-bot')).toContain('a fill made now is not saved');
+    expect(as('/calendar')).toContain('My names needs an account here');
   });
 
   it('never forwards private query data, unsupported subpaths or lookalike routes', () => {
