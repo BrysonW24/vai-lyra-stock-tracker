@@ -22,6 +22,6 @@
     "content_review": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The nightly review of what the workers sent" },
     "company_sentence": { "runs": "worker", "mode": "open", "allows": ["open"], "what": "The one sentence saying what a company does, written from its annual report and checked against it" },
     "filing_summary": { "runs": "worker", "mode": "open", "allows": ["open"], "what": "The checked summary of a new SEC filing, shown when a filing is opened" },
-    "indicator_read": { "runs": "worker", "mode": "open", "allows": ["open"], "what": "The daily read of the 100 market charts, written from the compiled indicator summary and checked against it" }
+    "indicator_read": { "runs": "worker", "mode": "open", "allows": ["open"], "what": "The daily read of the 200 market charts, written from the compiled indicator summary and checked against it" }
   }
 }

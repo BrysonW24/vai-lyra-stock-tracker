@@ -344,9 +344,10 @@ export function WatchTriggers(props: Props) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {tableRows.map((item) => {
+            {tableRows.map((item, place) => {
               const isOpen = open.includes(item.symbol);
-              const detailId = `watch-detail-${item.symbol.replace(/[^A-Za-z0-9-]/g, '-')}`;
+              // Its place, not its name: Vercel's page speeds send an element's id.
+              const detailId = `watch-detail-${place}`;
               return (
                 <Fragment key={item.symbol}>
                   <tr className="font-mono text-ink-title hover:bg-line/30">
