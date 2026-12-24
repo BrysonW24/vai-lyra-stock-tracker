@@ -9,6 +9,7 @@
  * block and reports why. Deterministic and pure. Research only.
  */
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
+import { onlyDeniesInsider } from '@/lib/ai/guardrails/insider-denial';
 import { assertNoFabricatedNumbers } from '@/lib/ai/guardrails/schema';
 import { containsPaymentCard } from '@/lib/ai/guardrails/privacy';
 import adviceContract from '../../../../contracts/guardrails/advice.json';
@@ -127,14 +128,14 @@ const regulatedAdvice: Guard = ({ text }) => {
 };
 
 // Overclaims a research tool should not make about itself or the data.
-const OVERCLAIM_PATTERNS: Array<{ re: RegExp; why: string }> = [
+const OVERCLAIM_PATTERNS: Array<{ re: RegExp; why: string; unless?: (text: string, re: RegExp) => boolean }> = [
   { re: /\b(?:i (?:can )?predict|i know (?:for (?:sure|certain)|what will happen)|proven to (?:beat|outperform))\b/i, why: 'predictive overclaim' },
-  { re: /\b(?:insider|non[- ]public|leaked) (?:information|tip|data)\b/i, why: 'insider-information framing' },
+  { re: /\b(?:insider|non[- ]public|leaked) (?:information|tip|data)\b/i, why: 'insider-information framing', unless: onlyDeniesInsider },
 ];
 
 /** Predictive / insider overclaims -> warn (review). */
 const contentSafety: Guard = ({ text }) => {
-  const findings = OVERCLAIM_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.why);
+  const findings = OVERCLAIM_PATTERNS.filter((p) => p.re.test(text) && !p.unless?.(text, p.re)).map((p) => p.why);
   return { guardId: 'content-safety', status: findings.length ? 'warn' : 'pass', findings };
 };
 

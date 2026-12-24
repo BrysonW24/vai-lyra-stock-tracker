@@ -1,0 +1,5 @@
+{
+  "title": "A plain refusal is no longer marked as a problem",
+  "highlights": ["When Ask says it has no inside information, Lyra's own check no longer marks that answer for review. A claim to have inside information is still marked."],
+  "bump": "patch"
+}
