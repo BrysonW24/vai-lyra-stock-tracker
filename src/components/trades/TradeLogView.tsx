@@ -10,6 +10,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { clockTime, formatCurrency, formatNumber, formatSessionDay, formatShares, formatWholeCurrency } from '@/lib/format';
 import { LoggedWords, LogTradeForm, type LoggedTrade } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
+import { loggedDay, savedDay, savedDayWords } from '@/components/trades/trade-day';
 import { takeHandOver } from '@/lib/hand-over';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
@@ -55,8 +56,8 @@ interface TradeLog {
   source: string | null;
   created_at: string;
   undone_at: string | null;
-  /** The day the reader said they bought (YYYY-MM-DD), when it was not the day it was logged. */
-  traded_on?: string;
+  /** The day saved with the trade (YYYY-MM-DD). `savedDay` says whether the reader gave it. */
+  traded_on?: string | null;
   /** A brokerage fee the reader typed; already inside cash_delta. */
   fee?: number;
   /** What the trade was priced in. Null on rows from before migration 027: the live database holds no account trade logs, so none is read as dollars. */
@@ -104,16 +105,18 @@ function cashAmount(amount: number, code: string): string {
  * reversal path. This reads user_trade_logs (RLS-scoped) newest-first and offers a durable Undo
  * per applied row, calling DELETE /api/trades (undo is reverse-chronological per symbol).
  */
-/** "Tue 8 Dec": the day the reader gave, else the day it was logged where they are. An older year is written out: "8 Dec 2025". */
-function tradeDay(log: TradeLog): string {
-  const day = log.traded_on ?? new Date(log.created_at).toLocaleDateString('en-CA');
-  return day.slice(0, 4) === String(new Date().getFullYear()) ? dayLabel(day) : writtenDay(day);
-}
+/** "Tue 8 Dec", and an older year written out: "8 Dec 2025". */
+const dayOut = (day: string): string => (day.slice(0, 4) === String(new Date().getFullYear()) ? dayLabel(day) : writtenDay(day));
 
-/** The day, with the time it was logged when the reader gave no day. */
+/** The day the reader gave, or that none was given. */
+const tradeDay = (log: TradeLog): string => savedDayWords(log, dayOut);
+
+/** The same, with when it was logged where the reader gave no day. */
 function tradeDate(log: TradeLog): string {
-  if (log.traded_on) return tradeDay(log);
-  return `${tradeDay(log)} ${new Date(log.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+  const saved = savedDay(log);
+  if (saved.kind === 'given') return tradeDay(log);
+  const time = new Date(log.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return saved.kind === 'none' ? `day not given, logged ${dayOut(loggedDay(log))} ${time}` : `${tradeDay(log)} ${time}`;
 }
 
 export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; names?: Record<string, string> }) {
@@ -332,7 +335,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
                 return (
                   <Fragment key={log.id}>
                     <tr className="border-line first:border-t-0 max-md:relative max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:border-t max-md:px-[16px] max-md:pt-[10px] md:border-t">
-                      <td className="text-xs text-ink-3 max-md:hidden md:px-3 md:py-2">{tradeDate(log)}</td>
+                      <td className="text-xs text-ink-3 max-md:hidden md:px-3 md:py-2"><span className="block first-letter:uppercase">{tradeDate(log)}</span></td>
                       <td className="min-w-0 max-md:col-start-1 max-md:row-start-1 md:px-3 md:py-2">
                         {applied ? (
                           <button
@@ -418,7 +421,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
         <ConfirmSheet
           open
           title="Undo this trade?"
-          loss={`${pending.side === 'buy' ? 'Bought' : 'Sold'} ${formatShares(Math.abs(pending.quantity_delta))} ${pending.symbol} at ${tradeAmount(pending.fill_price, currencyOfTrade(pending))} on ${tradeDay(pending)}.`}
+          loss={`${pending.side === 'buy' ? 'Bought' : 'Sold'} ${formatShares(Math.abs(pending.quantity_delta))} ${pending.symbol} at ${tradeAmount(pending.fill_price, currencyOfTrade(pending))}${savedDay(pending).kind === 'given' ? ` on ${tradeDay(pending)}` : `, ${tradeDay(pending)}`}.`}
           lines={undoLines(pending)}
           confirmLabel="Undo trade"
           onConfirm={() => { setUndoId(null); void undo(pending); }}

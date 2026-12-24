@@ -13,6 +13,7 @@ import {
   type PriceSeries,
   type TradeReason,
 } from '@/lib/trade-journal';
+import { savedDay } from '@/components/trades/trade-day';
 import { plannedReason, savePlannedReason } from '@/lib/trade-check';
 import { LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { formatSignedPercent } from '@/lib/format';
@@ -23,8 +24,8 @@ interface Trade {
   symbol: string;
   side?: string;
   created_at: string;
-  /** The day the reader said they bought (YYYY-MM-DD): the day the journal names and counts from. */
-  traded_on?: string;
+  /** The day saved with the trade (YYYY-MM-DD). The journal counts from it when the reader gave it. */
+  traded_on?: string | null;
 }
 
 interface ReasonsResponse {
@@ -37,7 +38,10 @@ interface ReasonsResponse {
 }
 
 /** When the trade counts from: the day the reader said, else the moment it was logged. */
-const tradeAt = (trade: Trade) => (trade.traded_on ? `${trade.traded_on}T00:00:00Z` : trade.created_at);
+function tradeAt(trade: Trade): string {
+  const saved = savedDay(trade);
+  return saved.kind === 'given' ? `${saved.day}T00:00:00Z` : trade.created_at;
+}
 
 async function readingNow(symbol: string): Promise<{ score: number | null; status: string | null }> {
   try {
@@ -131,13 +135,15 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
   }
 
   const outcomes = OUTCOME_DAYS.map((days) => outcomeAfter(series ?? null, tradeAt(trade), days));
+  // With no day given the count starts when it was logged, and says so.
+  const given = savedDay(trade).kind === 'given';
   const late = daysAfterTrade(tradeAt(trade), saved.createdAt);
   return (
     <li>
       {title}
       <p className="my-1 break-words text-sub leading-5 text-ink-title">{saved.reason}</p>
       <p className="text-xs leading-4 text-ink-3">
-        {late > 0 ? `Written ${late} day${late === 1 ? '' : 's'} after the trade. ` : ''}
+        {late > 0 ? `Written ${late} day${late === 1 ? '' : 's'} after ${given ? 'the trade' : 'you logged it'}. ` : ''}
         {saved.engineScore !== null
           ? `Engine when you wrote it: score ${Math.round(saved.engineScore)}, ${(saved.engineStatus ?? 'no status').replaceAll('_', ' ')}.`
           : 'No engine reading was recorded.'}
@@ -152,7 +158,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
                 : series === undefined
                   ? 'loading'
                   : 'no price';
-          return `${outcome.days} days on: ${value}.`;
+          return `${outcome.days} days ${given ? 'on' : 'after you logged it'}: ${value}.`;
         }).join(' ')}
       </p>}
       {outcomes.some((outcome) => outcome.state === 'measured') && <p className="text-xs leading-4 text-ink-3">From Yahoo Finance daily closes</p>}
