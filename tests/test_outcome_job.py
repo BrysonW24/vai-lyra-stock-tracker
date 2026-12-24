@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -8,6 +9,7 @@ from workers.stock_scanner.outcome_engine import OutcomeDistribution
 from workers.stock_scanner.outcome_job import (
     FOLLOWUP_MIN_BARS,
     build_followup_body,
+    cohort_figures,
     label_outcomes,
     parse_ts,
 )
@@ -134,6 +136,12 @@ def test_followup_body_is_engine_owned_and_carries_the_cohort_baseline() -> None
     figures, research = body.split("\n")
     assert research == "Research, not advice."
     assert "Research" not in figures
+
+    # The short message is drawn from figures: the same cohort, with the bar a rise has to clear.
+    assert cohort_figures(distribution) == {"cohort_sample_size": 41, "cohort_win_rate": 63.0, "cohort_win_threshold_pct": 0.3}
+    # Under five similar setups the sentence says nothing of them, and neither do the figures.
+    assert cohort_figures(replace(distribution, sample_size=4)) == {}
+    assert cohort_figures(None) == {}
     assert figures.endswith("win rate 63%.")
 
 

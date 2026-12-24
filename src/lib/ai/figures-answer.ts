@@ -62,7 +62,7 @@ function signalLine(signal: SignalRow): string {
   const status = STATUS_WORDS[signal.status] ?? signal.status.replace(/_/g, ' ');
   return (
     `- ${signal.symbol}: ${isKnown(signal.score) ? `score ${scoreText(signal.score)} (${changeText(signal.scoreDelta, signal.score)})` : 'no score yet'}, ${status}, ` +
-    `${formatSignedPercent(signal.priceChange1d)} on the day, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}`
+    `${isKnown(signal.priceChange1d) ? `${formatSignedPercent(signal.priceChange1d)} on the day` : "day's move not read"}, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}`
   );
 }
 

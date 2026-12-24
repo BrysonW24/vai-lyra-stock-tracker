@@ -1,0 +1,9 @@
+{
+  "title": "What you kept on Look around comes along when you create an account",
+  "highlights": [
+    "Holdings and watched names you kept on this device while looking around now come along when you create an account, with their fees and dates.",
+    "If you ran setup on Look around and then loaded a broker file or removed a name, your account gets the lists as they are now, not as they were when setup ended.",
+    "A holding you take off the list during setup stays off."
+  ],
+  "bump": "patch"
+}
