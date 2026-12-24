@@ -1,0 +1,8 @@
+{
+  "title": "Public feedback leaves your details out",
+  "highlights": [
+    "Feedback you post to GitHub no longer carries a link, an email address, a money amount or a ticker you hold or watch. Lyra takes them out before it shows you the post, marks where each one was and says what it took out.",
+    "You still see the post exactly as it will go up, and you can still cancel. Feedback that is sent privately goes as you typed it."
+  ],
+  "bump": "patch"
+}
