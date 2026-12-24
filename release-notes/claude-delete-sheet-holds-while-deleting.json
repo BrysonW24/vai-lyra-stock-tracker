@@ -1,7 +1,0 @@
-{
-  "title": "Delete my account stays open while the delete runs",
-  "highlights": [
-    "While your account is being deleted the sheet can no longer be closed, and the box to type DELETE in is switched off until the server has answered.",
-    "If the delete fails, the sheet says so and you can try again or close it."
-  ]
-}
