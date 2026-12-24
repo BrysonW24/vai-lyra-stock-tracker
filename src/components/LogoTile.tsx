@@ -13,6 +13,8 @@ const CORNER: Record<LogoSize, number> = { small: 6, tile: 8, row: 10, head: 13 
 type LogoTileProps = ({ symbol: string; broker?: undefined } | { broker: LogoBroker; symbol?: undefined }) & {
   /** `row` in a list row, `tile` in a holding tile or a mover, `head` on a page about one company, `small` where several sit in a line. */
   size?: LogoSize;
+  /** The company's or the broker's name, shown when a mouse rests on the box. */
+  name?: string;
 };
 
 /**
@@ -26,9 +28,9 @@ type LogoTileProps = ({ symbol: string; broker?: undefined } | { broker: LogoBro
  * never asks another site for a logo, because that request would name a stock the reader may hold.
  *
  * The box is decoration: the ticker or the broker's name is printed beside it, so it is hidden from
- * screen readers.
+ * screen readers. `name` gives a mouse the full name on hover.
  */
-export function LogoTile({ symbol, broker, size = 'row' }: LogoTileProps) {
+export function LogoTile({ symbol, broker, size = 'row', name }: LogoTileProps) {
   const who = broker ? `broker:${broker}` : `ticker:${symbol}`;
   const sources = broker ? brokerLogoSources(broker) : tickerLogoSources(symbol ?? '');
   // How many of this name's files have failed. Kept with the name it belongs to, so a row that is
@@ -45,10 +47,13 @@ export function LogoTile({ symbol, broker, size = 'row' }: LogoTileProps) {
     <span
       aria-hidden="true"
       data-logo={size}
-      className={`relative grid shrink-0 place-items-center overflow-hidden border bg-well font-semibold leading-none text-ink-2 ${src ? 'border-line-strong' : 'border-transparent'}`}
+      // Drawn by the stylesheet, not written into the row: the letters are no part of a row's words,
+      // so they are not copied, searched or read with it.
+      data-letters={size === 'small' ? letters.slice(0, 1) : letters}
+      title={name}
+      className={`relative grid shrink-0 place-items-center overflow-hidden border bg-well font-semibold leading-none text-ink-2 before:content-[attr(data-letters)] ${src ? 'border-line-strong' : 'border-transparent'}`}
       style={{ width: `${px}px`, height: `${px}px`, borderRadius: `${CORNER[size]}px`, fontSize: size === 'head' ? '16px' : '12px' }}
     >
-      {size === 'small' ? letters.slice(0, 1) : letters}
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small file of Lyra's own with a fallback underneath; next/image adds nothing here.
         <img

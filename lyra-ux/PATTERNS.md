@@ -165,7 +165,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   company. The letters are always in the box and the mark is laid over them, so the box is the same
   with a mark, without one, while it loads and after it fails. Every mark is one of Lyra's own files:
   the browser never asks another site for a logo. A broker shows its letters until that broker has
-  said yes in writing to its mark being shown.
+  said yes in writing to its mark being shown. Company logos come from Logo.dev, fetched once by
+  `scripts/fetch-ticker-logos.mjs` (founder, 24 Dec: "yes to logos and logo.dev"). `OpeningRow
+  broker` puts a broker's box before the row's name.
 - Bottom bar: six tabs in this order: Home, Watchlist, Portfolio, Updates, Ask, Explore. The current
   one is blue text, with no ring or fill. On a phone every page keeps the bar, inner pages too, with
   the tab it belongs to lit; Account lights none. It is hidden only during first setup and behind an

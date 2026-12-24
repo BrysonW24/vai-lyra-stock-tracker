@@ -17,7 +17,7 @@
 import { Fragment, useId } from 'react';
 import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
-import { TickerLogo } from '@/components/TickerLogo';
+import { LogoTile } from '@/components/LogoTile';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
 export type SeriesSlot = number | 'other';
@@ -748,7 +748,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
-              <TickerLogo symbol={symbol} companyName={company} size={28} drawn />
+              <LogoTile symbol={symbol} name={company} size="tile" />
               <span className="min-w-0">
                 <span className="block truncate text-sub font-semibold text-ink">{symbol}</span>
                 <span className={`block text-small tabular-nums ${MOVE_TEXT[sinceTone]}`}>{since}</span>

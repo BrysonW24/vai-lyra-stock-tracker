@@ -3,6 +3,9 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LOGO_SIZES, LogoTile, type LogoSize } from '@/components/LogoTile';
+import { BrokerSteps } from '@/components/portfolio/BrokerSteps';
+import { HeadlineRow, TickerRow } from '@/components/ScreenKit';
+import { MoverPair } from '@/components/ScreenKitCards';
 import manifest from '@/lib/generated/ticker-logo-manifest.json';
 import { allTickerSymbols, type LogoBroker } from '@/lib/ticker-logos';
 
@@ -19,14 +22,14 @@ describe('LogoTile', () => {
     const img = container.querySelector('img');
     expect(img?.getAttribute('src')).toBe((manifest as Record<string, string>)[held]);
     expect(img?.getAttribute('src')).toMatch(/^\/logos\//);
-    expect(box(container).textContent).toBe(held.slice(0, 2));
+    expect(box(container).dataset.letters).toBe(held.slice(0, 2));
   });
 
   it('shows the ticker letters, without its exchange ending, when Lyra holds no mark', () => {
     for (const [symbol, letters] of [['NWR', 'NW'], ['CBA.AX', 'CB'], ['BRK-B', 'BR'], ['wow.ax', 'WO']]) {
       const { container, unmount } = render(<LogoTile symbol={symbol} />);
       expect(container.querySelector('img')).toBeNull();
-      expect(box(container).textContent).toBe(letters);
+      expect(box(container).dataset.letters).toBe(letters);
       unmount();
     }
   });
@@ -47,7 +50,7 @@ describe('LogoTile', () => {
 
   it('has room for one letter at the small size', () => {
     const { container } = render(<LogoTile symbol="NWR" size="small" />);
-    expect(box(container).textContent).toBe('N');
+    expect(box(container).dataset.letters).toBe('N');
   });
 
   it('drops a picture that fails and keeps the letters in the same box', () => {
@@ -55,7 +58,7 @@ describe('LogoTile', () => {
     const before = box(container).style.width;
     fireEvent.error(container.querySelector('img') as HTMLImageElement);
     expect(container.querySelector('img')).toBeNull();
-    expect(box(container).textContent).toBe(held.slice(0, 2));
+    expect(box(container).dataset.letters).toBe(held.slice(0, 2));
     expect(box(container).style.width).toBe(before);
   });
 
@@ -71,7 +74,7 @@ describe('LogoTile', () => {
     for (const [broker, letters] of [['commsec', 'CS'], ['stake', 'ST'], ['ibkr', 'IB']] as Array<[LogoBroker, string]>) {
       const { container, unmount } = render(<LogoTile broker={broker} />);
       expect(container.querySelector('img')).toBeNull();
-      expect(box(container).textContent).toBe(letters);
+      expect(box(container).dataset.letters).toBe(letters);
       unmount();
     }
   });
@@ -95,5 +98,41 @@ describe('LogoTile', () => {
     const { container } = render(<LogoTile symbol={held} />);
     expect(box(container).getAttribute('aria-hidden')).toBe('true');
     expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
+  });
+});
+
+describe('the logo box in the kit', () => {
+  const boxes = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-logo]')];
+
+  it('leads a company row at the row size, with the letters when Lyra holds no mark and the name on hover', () => {
+    const { container } = render(<ul><TickerRow symbol="NWR" company="Northwind Robotics" value="US$84.10" /></ul>);
+    const [logo] = boxes(container);
+    expect(logo.dataset.logo).toBe('row');
+    expect(logo.dataset.letters).toBe('NW');
+    expect(logo.getAttribute('title')).toBe('Northwind Robotics');
+    expect(container.querySelector('img')).toBeNull();
+    // The letters are drawn, not written: the row's own words are unchanged.
+    expect(logo.textContent).toBe('');
+  });
+
+  it('leads a headline about a company at the row size', () => {
+    const { container } = render(<ul><HeadlineRow title="Northwind wins a contract" symbol="NWR" /></ul>);
+    expect(boxes(container).map((el) => [el.dataset.logo, el.dataset.letters])).toEqual([['row', 'NW']]);
+  });
+
+  it('draws a mover at the tile size', () => {
+    const mover = { symbol: 'NWR', company: 'Northwind Robotics', move: '+8.7%', tone: 'up' as const, href: '/tickers/NWR' };
+    const { container } = render(<MoverPair up={[mover]} down={[]} />);
+    expect(boxes(container).map((el) => el.dataset.logo)).toEqual(['tile']);
+  });
+
+  it('puts each broker beside its name on Import from a broker, as letters, with no picture', () => {
+    const { container } = render(<BrokerSteps />);
+    expect(boxes(container).map((el) => [el.dataset.letters, el.getAttribute('title')])).toEqual([
+      ['CS', 'CommSec'],
+      ['ST', 'Stake'],
+      ['IB', 'Interactive Brokers'],
+    ]);
+    expect(container.querySelector('img')).toBeNull();
   });
 });
