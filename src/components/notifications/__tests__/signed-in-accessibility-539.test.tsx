@@ -24,6 +24,7 @@ describe('signed-in notification controls', () => {
     const settings = (await screen.findByRole('group', { name: 'Notification settings' })) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
 
+    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
     fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
     const more = screen.getByRole('dialog', { name: 'More alerts' });
     const controls = [...settings.querySelectorAll('button, input'), ...more.querySelectorAll('button[role=switch]'), ...screen.getByRole('group', { name: 'Alerts' }).querySelectorAll('button')];
@@ -51,6 +52,7 @@ describe('signed-in notification controls', () => {
     render(<PushNotificationSetup />);
     const settings = (await screen.findByRole('group', { name: 'Notification settings' })) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
     fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
     const instant = screen.getByRole('switch', { name: 'Instant alerts' });
     fireEvent.click(instant);
