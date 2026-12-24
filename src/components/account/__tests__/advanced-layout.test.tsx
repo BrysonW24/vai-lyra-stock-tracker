@@ -38,7 +38,7 @@ describe('Advanced layout', () => {
     expect(screen.getByRole('link', { name: 'Strategy rules' }).getAttribute('href')).toBe('/settings/rules');
     const help = screen.getByRole('region', { name: 'Help' });
     expect(within(help).getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
-    expect(within(help).getByRole('link', { name: new RegExp(`^What is new\\s*${APP_VERSION.replace(/\./g, '\\.')}$`) }).getAttribute('href')).toBe('/whats-new');
+    expect(within(help).getByRole('link', { name: new RegExp(`^What's new\\s*${APP_VERSION.replace(/\./g, '\\.')}$`) }).getAttribute('href')).toBe('/whats-new');
     expect(within(help).getByRole('link', { name: 'Take the tour' }).getAttribute('href')).toBe('/');
   });
 
@@ -47,7 +47,12 @@ describe('Advanced layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
     const sheet = screen.getByRole('dialog', { name: 'Device lock' });
     // The drawing's one line, in sight under the button; what the panel said about sign-in is behind More.
-    expect(within(sheet).getByText('Locks this browser only. Forgotten PINs cannot be recovered.').closest('details')).toBeNull();
+    // One sentence to a line, each its own block, in sight and never behind More.
+    const covers = within(sheet).getByText('Locks this browser only.');
+    const forgotten = within(sheet).getByText('Forgotten PINs cannot be recovered.');
+    expect(covers.closest('p')).toBe(forgotten.closest('p'));
+    expect(covers).not.toBe(forgotten);
+    expect(forgotten.closest('details')).toBeNull();
     expect(within(sheet).getByText('Not account-level security.').closest('details')).not.toBeNull();
     expect(within(sheet).getByText('The PIN is stored as a one-way hash in this browser only.').closest('details')).not.toBeNull();
     // What a reset clears is in sight above the button with nothing opened, never behind More.

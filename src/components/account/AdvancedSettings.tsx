@@ -5,6 +5,7 @@ import { BookOpen, Flag, Gift, List, Lock, SlidersHorizontal, Target } from 'luc
 import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { PageHeader, Sheet, fieldLabelClass, compactFieldClass } from '@/components/ScreenKitForms';
 import { ActRow } from '@/components/account/ActRow';
+import { Sentences } from '@/components/Sentences';
 import { TOUR_REPLAY_KEY } from '@/components/ProductTour';
 import { DEFAULT_LOCK, type LockSettings, hashPin, loadLock, saveLock } from '@/lib/account';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
@@ -118,7 +119,7 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
         <PlainRow name="How Lyra works" href="/account/how-it-works" icon={BookOpen} group="learn" chevron />
         <ActRow icon={Flag} group="learn" name="Take the tour" href="/" onClick={markTour} chevron />
         <PlainRow name="Change my setup" href={CHANGE_SETUP_HREF} icon={SlidersHorizontal} group="learn" chevron />
-        <PlainRow name="What is new" value={APP_VERSION} href="/whats-new" icon={Gift} group="learn" chevron />
+        <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Gift} group="learn" chevron />
       </ListCard>
 
       {/* The drawing's foot line carries no link: How Lyra works is the first Help row, just above. */}
@@ -188,7 +189,9 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
               <Lines lines={pinError} />
             </p>
           )}
-          <p className="text-xs leading-relaxed text-ink-3">Locks this browser only. Forgotten PINs cannot be recovered.</p>
+          <p className="text-xs leading-relaxed text-ink-3">
+            <Sentences plain headline="Locks this browser only." lines={['Forgotten PINs cannot be recovered.']} />
+          </p>
           <details>
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">
               More
