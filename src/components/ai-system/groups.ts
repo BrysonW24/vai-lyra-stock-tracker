@@ -26,4 +26,7 @@ export const PARTS_AT = '/transparency/parts';
 export const CAN_DO_AT = '/transparency/can-do';
 export const BUILT_FIRST = '/transparency/built-first';
 export const ROUTES_AT = '/transparency/routes';
+export const MODELS_AT = '/transparency/models';
+export const TESTS_AT = '/transparency/tests';
+export const LIMITS_AT = '/transparency/limits';
 export const RULES = '/transparency/rules';

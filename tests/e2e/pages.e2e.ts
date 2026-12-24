@@ -29,6 +29,9 @@ const DYNAMIC: Record<string, string> = {
   '/transparency/parts/[group]': '/transparency/parts/reads',
   '/transparency/parts/[group]/[item]': '/transparency/parts/reads/prices-scores',
   '/transparency/routes/[route]': '/transparency/routes/ask',
+  '/transparency/models/[job]': '/transparency/models/chat',
+  '/transparency/tests/[item]': '/transparency/tests/useful',
+  '/transparency/limits/[item]': '/transparency/limits/trade',
 };
 
 /**

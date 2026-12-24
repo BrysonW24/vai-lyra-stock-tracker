@@ -3,9 +3,11 @@
  * times. A switch that is off turns its part to "Built, switched off", and a time that cannot be read is
  * said as "couldn't check", never guessed.
  */
+import components from '@/lib/ai/ai-components.json';
 import { DEFAULT_POOL, parsePool, poolTargets } from '@/lib/ai/free-pool';
 import { readConfig } from '@/lib/ai/langfuse/transport';
 import { CAN_DO, MODEL_NAMES, PARTS, type Group, type Item, type LiveId, type SwitchId } from '@/lib/ai/system-map/parts';
+import { APP_JOBS, NIGHT_JOBS, type Job } from '@/lib/ai/system-map/limits';
 import { ROUTES, type Route } from '@/lib/ai/system-map/routes';
 import { readLatestBriefing } from '@/lib/briefing-live';
 import { cuesOn } from '@/lib/circle/cues';
@@ -61,6 +63,13 @@ export function routesNow(): Route[] {
       ? { ...route, steps: [...models.map((item, at) => ({ kind: 'model' as const, title: item.name, line: at ? 'If the one before is busy' : 'Asked first' })), ...route.steps] }
       : route,
   );
+}
+
+/** Every job a model does, with the models each asks today, and how many of them run on free, open models. */
+export function jobsNow(): { app: Job[]; night: Job[]; free: number; all: number } {
+  const order = modelItems().filter((item) => item.state === 'working').map((item) => item.id);
+  const every = Object.values(components.components);
+  return { app: APP_JOBS.map((job) => ({ ...job, order, state: 'working' })), night: NIGHT_JOBS, free: every.filter((one) => one.mode === 'open').length, all: every.length };
 }
 
 /** "9:41pm, 14 Dec" in Sydney. */

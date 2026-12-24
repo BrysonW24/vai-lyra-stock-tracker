@@ -241,3 +241,46 @@ describe('the routes', () => {
     expect(screen.getByRole('link', { name: /The route it takes/ }).getAttribute('href')).toBe('/transparency/routes/telegram');
   });
 });
+
+describe('the models, the tests and the limits', () => {
+  it('lists every job a model does, once, with the count from the list of jobs', async () => {
+    await draw((await import('@/app/transparency/models/page')).default());
+    const all = Object.values((await import('@/lib/ai/ai-components.json')).default.components);
+    expect(screen.getByRole('region', { name: 'Jobs on free, open models' }).textContent).toContain(`${all.filter((one) => one.mode === 'open').length} of ${all.length}`);
+    const rows = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('link').filter((link) => link.getAttribute('href')!.startsWith('/transparency/models/'));
+    expect(rows('In the app')).toHaveLength(all.filter((one) => one.runs === 'app').length);
+    expect(rows('At night')).toHaveLength(all.filter((one) => one.runs !== 'app').length);
+    expect(rows('At night').map((link) => link.textContent)).toContain('100-chart read, built, switched off');
+    for (const link of rows('Not built yet')) expect(link.textContent).toContain('not built yet');
+  });
+
+  it('opens a job to the models it asks, and what you get when none answers', async () => {
+    const job = async (id: string) => draw(await (await import('@/app/transparency/models/[job]/page')).default({ params: Promise.resolve({ job: id }) }));
+    await job('market-read');
+    expect(within(screen.getByRole('region', { name: 'Who is asked' })).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/transparency/parts/models/gpt-oss-120b', '/transparency/parts/models/small-gemma']);
+    expect(screen.getByRole('region', { name: 'If none answers' }).textContent).toContain('Figures only');
+    cleanup();
+    await job('why-this-idea');
+    expect(screen.getByRole('region', { name: 'Today' }).textContent).toContain('Not built yet');
+    expect(screen.queryByRole('region', { name: 'Who is asked' })).toBeNull();
+  });
+
+  it('opens every limit and every open question on its own page', async () => {
+    const { LIMITS, MEASURES } = await import('@/lib/ai/system-map/limits');
+    await draw((await import('@/app/transparency/limits/page')).default());
+    const working = LIMITS.filter((one) => one.state === 'working').length;
+    expect(within(screen.getByRole('region', { name: 'In place today' })).getAllByRole('link')).toHaveLength(working);
+    expect(within(screen.getByRole('region', { name: 'New powers need new limits' })).getAllByRole('link')).toHaveLength(LIMITS.length - working);
+    cleanup();
+    await draw((await import('@/app/transparency/tests/page')).default());
+    const open = screen.getByRole('region', { name: 'What nobody can say yet' });
+    expect(within(open).getAllByRole('link')).toHaveLength(MEASURES.length);
+    expect(open.textContent).toContain('Not built yet: Thumbs under every answer');
+    cleanup();
+    await draw(await (await import('@/app/transparency/limits/[item]/page')).default({ params: Promise.resolve({ item: 'trade' }) }));
+    expect(screen.getByRole('region', { name: 'Today' }).textContent).toContain('In place');
+    cleanup();
+    await draw(await (await import('@/app/transparency/tests/[item]/page')).default({ params: Promise.resolve({ item: 'ideas-pay' }) }));
+    expect(screen.getByRole('region', { name: 'Today' }).textContent).toContain('Not built yet');
+  });
+});

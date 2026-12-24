@@ -7,7 +7,10 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
  * bottom bar covers nothing. A visitor who is only looking around sees all of it.
  * Each size leaves pictures in import-shots, which CI keeps whether or not the run passes.
  */
-const PAGES = ['/transparency', '/transparency/routes', '/transparency/routes/ask', '/transparency/routes/press'];
+const PAGES = [
+  '/transparency', '/transparency/routes', '/transparency/routes/ask', '/transparency/routes/press',
+  '/transparency/models', '/transparency/models/chat', '/transparency/tests', '/transparency/limits', '/transparency/limits/trade',
+];
 
 const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `import-shots/${name}-light.png`, fullPage: true });
@@ -67,7 +70,15 @@ test('a row opens its route, and a step on a laptop says what happens there', as
   await expect(main.getByText('Yes: answered with no model')).toBeVisible();
   await expect(page).toHaveURL(/\/transparency\/routes$/);
   await shot(page, `ai-${info.project.name}-1280-routes`);
+  await page.goto('/transparency/models');
+  await expect(main.getByText('Asked first').first()).toBeVisible();
+  await shot(page, `ai-${info.project.name}-1280-models`);
+  await page.goto('/transparency/limits');
+  await shot(page, `ai-${info.project.name}-1280-limits`);
+  await page.goto('/transparency/routes');
   // The narrowest width that shows the laptop rows: thirteen pictures still fit beside the name and the count.
   await page.setViewportSize({ width: 1024, height: 900 });
+  expect(await main.evaluate((element) => [...element.querySelectorAll('*')].filter((one) => one.getBoundingClientRect().right > innerWidth + 1).length)).toBe(0);
+  await page.goto('/transparency/models');
   expect(await main.evaluate((element) => [...element.querySelectorAll('*')].filter((one) => one.getBoundingClientRect().right > innerWidth + 1).length)).toBe(0);
 });

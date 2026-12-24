@@ -9,7 +9,8 @@
  *   2. in the code, not on the page -> an entry that is not built, or only partly there, names what must
  *      not be in the code yet; and every job in src/lib/ai/ai-components.json has an entry that is built.
  *
- * The routes (src/lib/ai/system-map/routes.ts) are held to the same, a step at a time.
+ * The routes (src/lib/ai/system-map/routes.ts) are held to the same, a step at a time. So are the limits, the
+ * open questions and the jobs (limits.ts): each night job's models are read from its own schedule file.
  *
  * Build, switch or remove a part without changing the list and this fails: change the entry, then its
  * line here. File names live only here, because the page is public and shows none. What can be proved by
@@ -18,7 +19,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CAN_DO, PARTS } from '../src/lib/ai/system-map/parts.ts';
+import { APP_JOBS, COMING_JOBS, LIMITS, MEASURES, NIGHT_JOBS } from '../src/lib/ai/system-map/limits.ts';
+import { CAN_DO, MODEL_NAMES, PARTS } from '../src/lib/ai/system-map/parts.ts';
 import { ROUTES } from '../src/lib/ai/system-map/routes.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -250,6 +252,90 @@ function checkRoutes() {
   }
 }
 
+const OWN_RECORD = [/src\/.*\/idea[-_](outcome|result)/i, /\/own[-_]record/i];
+const CHAT_BOX = 'src/components/chat/ChatWidget.tsx';
+const ENGINE_TS = 'src/lib/ai/guardrails/engine.ts';
+const POLICY = 'src/lib/ai/policy.ts';
+const OWNER_PAGE = 'src/app/ai-ops/AiOpsDashboard.tsx';
+const NOT_GIVEN = [POLICY, /FORBIDDEN_TOOLS as readonly string\[\]\)\.includes\(tool\)/];
+
+/** What it may never do: "in place" means this code stops it today. */
+const LIMIT_EVIDENCE = {
+  trade: { has: [['src/lib/trading/broker-adapter.interface.ts', /accepted: false, detail: 'Refused: live execution is disabled in this build\.'/]] },
+  figure: { has: [[ENGINE_TS, /assertNoFabricatedNumbers\(/]] },
+  promise: { has: [['contracts/guardrails/advice.json', /guaranteed-return claim/], ['src/lib/ai/guardrails/prose.ts', /\.\.\.adviceFindings\(text\)/]] },
+  advice: { has: [[CHAT, /asksForAdvice\(last\.content\)/]] },
+  consent: { has: [[CHAT_BOX, /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/]] },
+  orders: { has: [[CHAT, /detectInjectionAttempt\(last\.content\)/], [ARTICLE, /screen\(/]] },
+  message: { has: [NOT_GIVEN, [POLICY, /'send_notification'/]] },
+  settings: { has: [NOT_GIVEN, [POLICY, /'change_settings'/]] },
+  private: { has: [[ENGINE_TS, /'pii-exposure': piiExposure/], [ENGINE_TS, /'secret-leakage': /]] },
+  sample: { has: [[CHAT, /signals\.filter\(\(row\) => !row\.sample\)/]] },
+  'too-often': { lacks: [/\/(speaks?|asks?)[-_]first/i, [SEND, /goal-ideas|goal-note/]] },
+  upside: { lacks: OWN_RECORD },
+  rumour: { has: [[GROUP, /`REPORTED BY NEWS OUTLETS/]], lacks: [/\/confirmed[-_]?(or[-_]?)?reported/i] },
+  push: { lacks: [/\/how[-_]sure/i] },
+  'lucky-few': { lacks: OWN_RECORD },
+  deleted: { has: [['src/app/api/memory/route.ts', /await forgetFact\(/]], lacks: [/\/delete[-_]preview/i] },
+};
+
+/** What nobody can say yet. */
+const MEASURE_EVIDENCE = {
+  'answer-right': { has: [NIGHTLY('free-content-review')], lacks: [/\/answer[-_]review/i] },
+  useful: { has: [['src/app/api/webhooks/telegram/route.ts', /await recordFeedback\(/]], lacks: [[CHAT_BOX, /ThumbsUp|ThumbsDown/]] },
+  cost: { has: [[OWNER_PAGE, /name="Estimated cost"/]] },
+  fails: { has: [['src/lib/ai/usage.ts', /export (async )?function countAiOutcome/], [OWNER_PAGE, /pct\(rates\.errorRate\)/]] },
+  'ideas-pay': { lacks: OWN_RECORD },
+};
+
+/** What a reader gets when no model answers: the piece of code that gives it. */
+const ROUTE = (path) => `src/app/api/${path}/route.ts`;
+const NO_WORDS = /return NextResponse\.json\(\{ ok: false, reason/;
+const NONE_EVIDENCE = {
+  chat: [CHAT, /return figuresReply\(/], circle_chat: [GROUP, /return figures\('busy'\)/], explain_signal: [ROUTE('ai/explain-signal'), NO_WORDS], daily_brief: [ROUTE('ai/brief'), NO_WORDS],
+  findings_view: [ROUTE('findings/genui'), /view: fallback, reason: reply\.reason/], research_analyst: [ROUTE('ai/agent'), NO_WORDS], trade_readiness: ['src/lib/trading/proposal-credentials.ts', /component: 'trade_readiness'/],
+  scout_brief: [ROUTE('community/ideas/brief'), NO_WORDS], market_story: [ROUTE('ai/market-story'), NO_WORDS], smart_money: ['src/lib/smart-money-live.ts', /headline: origin\.headline/], circle_note: [NOTE, /if \(!written\) return null/],
+};
+/** The schedule file each night job's models are named in, and what it leaves when none answers. */
+const NIGHT_EVIDENCE = {
+  'market-read': ['free-daily-read', [`${WORKERS}/free_daily_read.py`, /NO_MODEL_NOTE = "No model could write/]],
+  'evening-news': ['free-briefing', [ARTICLE, /"skip": \{"type": "boolean"\}/]],
+  'filing-summaries': ['filing-summaries', [SUMMARY, /len\(supported\) < MIN_LINES/]],
+  'second-look': ['free-content-review', [`${WORKERS}/open_content_judge.py`, /return None/]],
+  'chart-read': ['indicators', ['workers/indicators/read_guard.py', /return \(?f"No read today/]],
+};
+const COMING_EVIDENCE = {
+  'own-order': ['src/lib/ai/free-pool.ts', /poolFor(Job|Component)/], 'chooses-picture': /\/(choose|pick)[-_]?(a[-_])?(picture|chart)/i, 'why-this-idea': /\/why[-_]this[-_]idea/i,
+  'confirmed-reported': /\/confirmed[-_]?(or[-_]?)?reported/i, 'looks-into-worry': /\/(looks?[-_]into|worry|worries)/i,
+};
+
+const idOf = (target) => (target === 'local:gemma-4-e4b-qat' ? 'small-gemma' : MODEL_NAMES[target.slice(target.indexOf(':') + 1)]?.id ?? target);
+const sameIds = (name, list, evidence) => {
+  for (const id of new Set([...list, ...Object.keys(evidence)])) if (!list.includes(id) || !evidence[id]) errors.push(`${name}: "${id}" is ${list.includes(id) ? 'on the page and has no proof here' : 'proved here and is not in the list'}`);
+};
+
+function checkJobs(components, parts) {
+  const inApp = Object.keys(components).filter((id) => components[id].runs === 'app');
+  for (const id of inApp) if (!APP_JOBS.some((job) => job.id === id)) errors.push(`the models: a model does "${id}" in the app and the page does not list it`);
+  for (const { id } of APP_JOBS) if (!inApp.includes(id)) errors.push(`the models: the page lists "${id}" and no model does it in the app`);
+  sameIds('the models', APP_JOBS.map((job) => job.id), NONE_EVIDENCE);
+  for (const [id, [file, piece]] of Object.entries(NONE_EVIDENCE)) if (!piece.test(read(file))) errors.push(`the models: "${id}", if none answers: ${file} no longer has ${piece}`);
+
+  const atNight = Object.keys(components).filter((id) => components[id].runs !== 'app').map((id) => JOBS[id]);
+  for (const id of atNight) if (!NIGHT_JOBS.some((job) => job.id === id)) errors.push(`the models: "${id}" runs at night and the page does not list it`);
+  sameIds('the models', NIGHT_JOBS.map((job) => job.id), NIGHT_EVIDENCE);
+  for (const job of NIGHT_JOBS) {
+    const [flow, [file, piece]] = NIGHT_EVIDENCE[job.id] ?? ['', ['', /^$/]];
+    const chains = [...read(`${FLOWS}/${flow}.yml`).matchAll(/_CHAIN: \$\{\{ (?:vars\.\w+ \|\| )+'([^']+)' \}\}/g)].map((found) => found[1].split(',').map(idOf).join(', '));
+    if (!chains.length || chains.some((chain) => chain !== job.order.join(', '))) errors.push(`the models: "${job.id}" says it asks ${job.order.join(', ')}, and ${flow}.yml says ${chains.join(' / ') || 'nothing'}`);
+    if (!piece.test(read(file))) errors.push(`the models: "${job.id}", if none answers: ${file} no longer has ${piece}`);
+    const part = parts.find((one) => one.id === job.id);
+    if (part?.state !== job.state) errors.push(`the models: "${job.id}" is ${job.state} here and ${part?.state} on the map`);
+  }
+  sameIds('the models', COMING_JOBS.map((job) => job.id), COMING_EVIDENCE);
+  for (const [id, lack] of Object.entries(COMING_EVIDENCE)) if (found(lack).length) errors.push(`the models: "${id}" says it is not built, and the code now has it: ${found(lack).join(', ')}`);
+}
+
 function check(name, groups, evidence) {
   const items = groups.flatMap((group) => group.items);
   for (const id of Object.keys(evidence)) if (!items.some((item) => item.id === id)) errors.push(`${name}: "${id}" has proof here and is not in the list`);
@@ -279,9 +365,13 @@ function check(name, groups, evidence) {
 check('the map', PARTS, PART_EVIDENCE);
 check('what it can do', CAN_DO, CAN_DO_EVIDENCE);
 checkRoutes();
+check('what it may never do', [{ items: LIMITS }], LIMIT_EVIDENCE);
+check('what nobody can say yet', [{ items: MEASURES }], MEASURE_EVIDENCE);
 
 const shown = [...PARTS, ...CAN_DO].flatMap((group) => group.items);
-const jobs = Object.keys(JSON.parse(read('src/lib/ai/ai-components.json')).components);
+const components = JSON.parse(read('src/lib/ai/ai-components.json')).components;
+checkJobs(components, shown);
+const jobs = Object.keys(components);
 for (const job of jobs) {
   const item = shown.find((one) => one.id === JOBS[job]);
   if (!item) errors.push(`jobs: a model does "${job}" and the page does not show it`);
@@ -295,4 +385,4 @@ if (errors.length) {
   console.error('\nThe page is public. Make the lists in src/lib/ai/system-map true, then its line in scripts/check-ai-map.mjs.');
   process.exit(1);
 }
-console.log(`check:ai-map OK - ${shown.length} entries, ${ROUTES.length} routes and ${jobs.length} jobs match the code`);
+console.log(`check:ai-map OK - ${shown.length} entries, ${ROUTES.length} routes, ${LIMITS.length} limits and ${jobs.length} jobs match the code`);
