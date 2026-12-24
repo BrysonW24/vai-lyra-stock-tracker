@@ -253,9 +253,9 @@ describe('closing a pretend position', () => {
     const before = structuredClone(db.tables);
     const told = flags();
     scan.change = change;
-    const refused = "Lyra has no price for this share right now, so it can't be sold yet. Your holding is unchanged.";
-    expect(await runClose(NAME, owner)).toEqual({ status: 'error', symbol: NAME, error: refused });
-    expect(await runPaperBotCommand(`close ${NAME}`, { source: 'none' } as unknown as AiCreds, owner, owner)).toMatchObject({ ok: false, lines: [refused] });
+    const refused = ["Lyra has no price for this share right now, so it can't be sold yet.", 'Your holding is unchanged.'];
+    expect(await runClose(NAME, owner)).toEqual({ status: 'error', symbol: NAME, error: refused.join('\n') });
+    expect(await runPaperBotCommand(`close ${NAME}`, { source: 'none' } as unknown as AiCreds, owner, owner)).toMatchObject({ ok: false, lines: refused });
     expect(db.tables).toEqual(before);
     expect(flags()).toEqual(told);
 

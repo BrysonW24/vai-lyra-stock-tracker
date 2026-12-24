@@ -249,6 +249,7 @@ export interface CloseRun {
   fill?: PaperFill;
   realisedPnl?: number;
   report?: PreTradeReport;
+  /** Each sentence is on its own line. */
   error?: string;
 }
 
@@ -269,7 +270,7 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const signal = data.signals.find((s) => s.symbol === sym);
   // A sale at the price paid would be kept as a trade that broke even, which nobody measured. A sample price is not a price.
   const referencePrice = markPrice(signal);
-  if (!referencePrice) return { status: 'error', symbol: sym, error: "Lyra has no price for this share right now, so it can't be sold yet. Your holding is unchanged." };
+  if (!referencePrice) return { status: 'error', symbol: sym, error: "Lyra has no price for this share right now, so it can't be sold yet.\nYour holding is unchanged." };
   const intent = buildPaperOrderIntent({
     userId: 'local',
     symbol: sym,
