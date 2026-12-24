@@ -21,7 +21,11 @@ export const PUBLIC_LINES = ['Public on GitHub, and it stays there.', 'Lyra does
 const KEPT = 'Your words are still here.';
 const UNSURE: Trouble = { why: 'unsure', headline: 'GitHub did not answer.', lines: ['Lyra cannot tell whether it was posted.', KEPT] };
 /** The reader's own tickers could not be read, so one may still be in the words: nothing is sent. */
-export const UNCHECKED: Trouble = { why: 'unchecked', headline: 'Lyra could not check for tickers you hold or watch.', lines: ['Nothing was posted.', 'Please try again.'] };
+export function notChecked(signedOut = false): Trouble {
+  return signedOut
+    ? { why: 'unchecked', headline: 'Lyra could not find your sign-in.', lines: ['Nothing was posted.', 'Sign in again, then press Try again.'] }
+    : { why: 'unchecked', headline: 'Lyra could not check for tickers you hold or watch.', lines: ['Nothing was posted.', 'Please try again.'] };
+}
 
 export function troubleFrom(answer: FeedbackAnswer, publicly: boolean): Trouble {
   if (answer.limit) {

@@ -6,8 +6,37 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 /**
  * The tickers this reader holds or watches, for the feedback box to take out of a public post before it is
  * shown. `read` is false when the account's lists could not be read: the box then says so and posts nothing.
+ * `signedOut` is why, when this page was opened for an account whose sign-in is no longer there.
  */
-export type Own = { tickers: string[]; read: boolean };
+export type Own = { tickers: string[]; read: boolean; signedOut?: true };
+
+/**
+ * This page has seen a sign-in. One that ends elsewhere, or can no longer be renewed, is deleted without a word
+ * (by the browser's client, or by the server on any request), and then looks just like a guest's. It is not one:
+ * there is a list, and it was not read. A full page load starts again.
+ */
+let hadAccount = false;
+
+/** The reader signed out here, on purpose: from now on they are a guest. */
+export function forgetAccount(): void {
+  hadAccount = false;
+}
+
+async function signIn(): Promise<'in' | 'guest' | 'ended' | 'unread'> {
+  const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
+  if (!client) return 'guest';
+  const { data: { session }, error } = await client.auth.getSession();
+  if (session || error) hadAccount = true;
+  if (session) return 'in';
+  return error ? 'unread' : hadAccount ? 'ended' : 'guest';
+}
+
+/** Asked when a page with a feedback box opens, so a sign-in that ends before the first post is still known. */
+export function rememberAccount(): void {
+  signIn().catch(() => {
+    /* a read before a post asks again, and says so if it cannot */
+  });
+}
 
 /** What this device holds for a reader with no account (Solo), which no server knows. */
 function onDevice(): string[] {
@@ -20,11 +49,13 @@ export async function readOwn(): Promise<Own> {
   try {
     local = onDevice();
     // Signed in only: Solo and a guest have no account lists, so the device's are all there is and nothing is asked.
-    const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
-    const { data: { session }, error } = client ? await client.auth.getSession() : { data: { session: null }, error: null };
-    // No session and an error is a sign-in that could not be renewed, not a guest: there is a list, and it was not read.
-    if (!session) return { tickers: local, read: !error };
+    const who = await signIn();
+    if (who === 'guest') return { tickers: local, read: true };
+    if (who === 'ended') return { tickers: local, read: false, signedOut: true };
+    if (who === 'unread') return { tickers: local, read: false };
     const res = await fetch('/api/feedback/own', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
+    // The server found no sign-in: signed out on another device, which this browser learns only later.
+    if (res.status === 401) return { tickers: local, read: false, signedOut: true };
     const data = (await res.json()) as { ok?: unknown; own?: unknown };
     if (data.ok === true && Array.isArray(data.own)) {
       return { tickers: [...local, ...data.own.filter((symbol): symbol is string => typeof symbol === 'string')], read: true };
@@ -56,6 +87,7 @@ export function useOwn(when: boolean): { own: Own | null; read: () => Promise<Ow
     asked.current = mine;
     return mine;
   }, []);
+  useEffect(rememberAccount, []);
   useEffect(() => {
     if (!when) return;
     asked.current = null;

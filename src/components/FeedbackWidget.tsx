@@ -13,7 +13,7 @@ import { forgetDraft, keepDraft, readDraft } from '@/lib/feedback/draft';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
 import { useOwn } from '@/lib/feedback/own';
 import { withoutPersonal } from '@/lib/feedback/personal';
-import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, UNCHECKED, type Trouble } from '@/lib/feedback/post';
+import { afterPosting, notChecked, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
 
 /** As long as the server takes. */
 const MOST_CHARACTERS = 4000;
@@ -129,7 +129,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       const mine = publicly ? await readOwn() : null;
       // Not read, so a ticker of theirs may still be in the words: nothing is sent. A post that may already be up keeps its own warning.
       if (mine && !mine.read) {
-        if (trouble?.why !== 'unsure') setTrouble({ ...UNCHECKED });
+        if (trouble?.why !== 'unsure') setTrouble(notChecked(mine.signedOut));
         return;
       }
       const posting = mine ? withoutPersonal(words, mine.tickers).words : message;
@@ -250,7 +250,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
                 <>
                   <GroupLabel>What goes on GitHub</GroupLabel>
                   <IssueCard {...(words ? preview : {})} />
-                  {words ? <TakenOutNotice takenOut={cleaned.takenOut} unchecked={unread && trouble?.why !== 'unchecked'} /> : null}
+                  {words ? <TakenOutNotice takenOut={cleaned.takenOut} unchecked={unread && trouble?.why !== 'unchecked'} signedOut={own?.signedOut} /> : null}
                   {busy ? null : publicLine}
                 </>
               ) : null}

@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
 import { forgetDraft } from '@/lib/feedback/draft';
+import { forgetAccount } from '@/lib/feedback/own';
 import { MARK } from '@/lib/feedback/personal';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist } from '@/lib/local-watchlist';
@@ -14,9 +15,10 @@ import { saveLocalWatchlist } from '@/lib/local-watchlist';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
 
 let session: object | null;
+let whoAsked: number;
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => true,
-  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session } }) } }),
+  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => { whoAsked += 1; return { data: { session } }; } } }),
 }));
 
 const issue = { number: 12, url: 'https://github.com/owner/repo/issues/12', at: '2026-12-21T04:00:00Z' };
@@ -28,6 +30,8 @@ const asked: string[] = [];
 
 beforeEach(() => {
   session = null;
+  whoAsked = 0;
+  forgetAccount();
   channel = { ok: true, publicRepo: 'owner/repo', privateContact: false };
   account = async () => Response.json({ ok: true, own: [] });
   reply = { ok: true, filed: true, issue, keep: null };
@@ -170,6 +174,30 @@ describe('a public post from the feedback box', () => {
     press('Post it on GitHub');
     await screen.findByText('#12');
     expect(posts).toEqual([{ type: 'bug', message: `${T} is blank`, email: '', agreedPublic: true }]);
+  });
+
+  it('sends nothing when the sign-in is gone before the sheet opens, says to sign in, and checks once they have', async () => {
+    session = { user: { id: 'u1' } };
+    const page = render(<FeedbackWidget open={false} onClose={() => {}} />);
+    await waitFor(() => expect(whoAsked).toBeGreaterThan(0));
+    session = null;
+    page.rerender(<FeedbackWidget open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Bug' }));
+    type('NVDA is blank');
+    expect(await screen.findByText('Sign in again before you post.')).toBeTruthy();
+    press('Post it on GitHub');
+    expect(await screen.findByText('Lyra could not find your sign-in.')).toBeTruthy();
+    expect(screen.getByText('Nothing was posted.')).toBeTruthy();
+    expect(card().textContent).toContain('Bug: NVDA is blank');
+    expect(posts).toEqual([]);
+
+    // Signed in again, in another tab.
+    session = { user: { id: 'u1' } };
+    account = async () => Response.json({ ok: true, own: ['NVDA'] });
+    press('Try again');
+    await screen.findByRole('button', { name: 'Post it on GitHub' });
+    expect(card().textContent).toContain(`Bug: ${T} is blank`);
+    expect(posts).toEqual([]);
   });
 
   it('posts from the first press when the tickers that arrive change nothing', async () => {

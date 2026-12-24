@@ -26,6 +26,7 @@ import { AskFeedback, OpenIssue, type FeedbackDraft } from '@/components/feedbac
 import { useModalDialog } from '@/components/useModalDialog';
 import { askAgain, feedbackAsked } from '@/lib/feedback/asked';
 import { readChannel } from '@/lib/feedback/channel';
+import { rememberAccount } from '@/lib/feedback/own';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
@@ -284,6 +285,8 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
 export function ChatWidget({ open, onClose, question, pageFigures = false }: ChatWidgetProps) {
   const [ai, setAi] = useState<AiSettings | null>(null);
   const pathname = usePathname();
+  // A post drawn here later must still know this page was opened for an account.
+  useEffect(rememberAccount, []);
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);

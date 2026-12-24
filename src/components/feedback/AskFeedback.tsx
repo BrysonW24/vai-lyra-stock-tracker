@@ -10,7 +10,7 @@ import type { AskedFeedback } from '@/lib/feedback/asked';
 import { issueText, plainWords, type FiledIssue } from '@/lib/feedback/issue';
 import { useOwn } from '@/lib/feedback/own';
 import { withoutPersonal } from '@/lib/feedback/personal';
-import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, UNCHECKED, type Trouble } from '@/lib/feedback/post';
+import { afterPosting, notChecked, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
 import { panelClass } from '@/lib/ui';
 
 /** A post Ask has drawn for the reader to approve. The chat keeps it, so closing Ask never loses or repeats one. */
@@ -72,7 +72,7 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
       // goes back to how it was, now drawn with the marks, for the reader to read and press again.
       const mine = await readOwn();
       // Not read, so a ticker of theirs may still be in the words: nothing is sent. A post that may already be up keeps its own warning.
-      if (!mine.read) return onChange(unsure ? draft : { ...draft, status: 'trouble', trouble: UNCHECKED });
+      if (!mine.read) return onChange(unsure ? draft : { ...draft, status: 'trouble', trouble: notChecked(mine.signedOut) });
       const words = withoutPersonal(plainWords(message), mine.tickers).words;
       if (words !== cleaned.words) return onChange(trouble?.why === 'unchecked' ? { ...draft, status: 'proposed', trouble: undefined } : draft);
       await sendIt(words);
@@ -93,7 +93,7 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
   return (
     <div className={`${panelClass} grid gap-[12px] p-[16px]`}>
       <IssueCard {...issueText(type, cleaned.words, 'ask')} />
-      <TakenOutNotice takenOut={cleaned.takenOut} unchecked={own ? !own.read && trouble?.why !== 'unchecked' : false} />
+      <TakenOutNotice takenOut={cleaned.takenOut} unchecked={own ? !own.read && trouble?.why !== 'unchecked' : false} signedOut={own?.signedOut} />
       <p className="text-sub text-ink-2">
         {PUBLIC_LINES.map((line) => (
           <span key={line} className="block">
