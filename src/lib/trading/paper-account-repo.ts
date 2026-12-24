@@ -42,7 +42,7 @@ const savedFills = new Set<string>();
 export type SaveOutcome = 'saved' | 'not_saved' | 'unsure';
 
 /** An answer from the database refused the write. With no code, the write may have landed and only the answer was lost. */
-const afterError = (error: { code?: string }): SaveOutcome => (error.code ? 'not_saved' : 'unsure');
+const afterError = (error: { code?: string }): Exclude<SaveOutcome, 'saved'> => (error.code ? 'not_saved' : 'unsure');
 
 // ---- Pure mapping (unit-tested, no I/O) -----------------------------------
 
@@ -184,7 +184,7 @@ export async function alertOwner(caller: { authenticated: boolean; identity: str
   return reader ? 'unread' : { owner: null };
 }
 
-export const SIGN_IN_UNREAD = 'Lyra could not check your sign-in, so nothing was done. Try it again.';
+export const SIGN_IN_UNREAD = 'Nothing was done because Lyra could not check your sign-in, so try again.';
 
 async function getOrCreateAccount(supabase: ServerClient, userId: string): Promise<{ id: string; starting_cash: number } | null> {
   const { data: existing, error: readErr } = await supabase

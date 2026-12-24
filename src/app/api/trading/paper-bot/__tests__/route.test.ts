@@ -107,7 +107,7 @@ describe('a fill the account did not keep', () => {
     (proposeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'proposed', intent: INTENT, report: { passed: true, requiresApproval: true }, verdict: {}, requiresApproval: true });
     const proposed = await post({ action: 'propose', symbol: 'NVDA', quantity: 10, ai: { provider: 'anthropic', apiKey: 'k' }, tour: false });
     const approved = await post({ action: 'approve', intent: proposed.intent, token: proposed.token, tour: false });
-    const words = 'Lyra could not save this pretend trade, so nothing was bought. Try it again.';
+    const words = 'Nothing was bought because Lyra could not save it, so try again.';
     (executeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'error', saved: 'not_saved', error: words });
     expect(await post({ action: 'execute', intent: approved.intent, token: approved.token, tour: false })).toEqual({ ok: false, reason: words });
     expect(dispatchNotificationEvent).not.toHaveBeenCalled();

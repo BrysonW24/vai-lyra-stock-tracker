@@ -64,7 +64,7 @@ const HELP: string[] = [
 const money = (n: number) => `$${n.toLocaleString()}`;
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
 
-const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now. Try again soon.'] };
+const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now, so try again soon.'] };
 
 function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSummary>>>): string[] {
   return [

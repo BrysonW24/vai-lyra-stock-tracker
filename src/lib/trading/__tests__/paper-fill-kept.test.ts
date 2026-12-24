@@ -143,7 +143,7 @@ describe('a pretend buy by a signed-in reader', () => {
   ])('is not filled when %s, and nothing is kept', async (_what, step) => {
     db.fail[step] = { code: '42501' };
     const run = await executeBotRun(order(), owner);
-    expect(run).toEqual({ status: 'error', saved: 'not_saved', error: 'Lyra could not save this pretend trade, so nothing was bought. Try it again.' });
+    expect(run).toEqual({ status: 'error', saved: 'not_saved', error: 'Nothing was bought because Lyra could not save it, so try again.' });
     expect(trades()).toHaveLength(0);
     expect(position()).toBeUndefined();
     expect(db.tables.paper_orders ?? []).toHaveLength(0);
@@ -166,7 +166,7 @@ describe('a pretend buy by a signed-in reader', () => {
     Object.assign(db.fail, fail);
     const run = await executeBotRun(order(), owner);
     expect(run.saved).toBe('unsure');
-    expect(run.error).toBe('Lyra cannot tell if this pretend trade was saved. Check your practice account before you try again.');
+    expect(run.error).toBe('Check your practice account before you try again, because Lyra cannot tell if this trade was saved.');
     expect(flags()).toHaveLength(0);
   });
 
@@ -204,7 +204,7 @@ describe('closing a pretend position', () => {
   it('is not closed when the sale is refused, and the shares are still held', async () => {
     await executeBotRun(order(2), owner);
     db.fail['paper_trades.update'] = { code: '42501' };
-    expect(await runClose(NAME, owner)).toEqual({ status: 'error', symbol: NAME, error: 'Lyra could not save this, so nothing was sold. Try it again.' });
+    expect(await runClose(NAME, owner)).toEqual({ status: 'error', symbol: NAME, error: 'Nothing was sold because Lyra could not save it, so try again.' });
     expect(position()).toMatchObject({ quantity: 2 });
     expect(flags()).toHaveLength(1); // the buy only
   });
@@ -212,7 +212,7 @@ describe('closing a pretend position', () => {
   it('says it cannot tell when only part of the sale was kept', async () => {
     await executeBotRun(order(2), owner);
     db.fail['paper_positions.delete'] = { code: '42501' };
-    expect((await runClose(NAME, owner)).error).toBe('Lyra cannot tell if this sale was saved in full. Check your practice account before you try again.');
+    expect((await runClose(NAME, owner)).error).toBe('Check your practice account before you try again, because Lyra cannot tell if this sale was saved in full.');
   });
 });
 
@@ -222,7 +222,7 @@ describe('the same at the command line', () => {
   it('says a sale was not saved, in the same words', async () => {
     await executeBotRun(order(2), owner);
     db.fail['paper_trades.update'] = { code: '42501' };
-    expect(await run(`close ${NAME}`)).toEqual({ ok: false, kind: 'error', lines: ['Lyra could not save this, so nothing was sold. Try it again.'] });
+    expect(await run(`close ${NAME}`)).toEqual({ ok: false, kind: 'error', lines: ['Nothing was sold because Lyra could not save it, so try again.'] });
   });
 });
 
@@ -272,7 +272,7 @@ describe('a practice account that cannot be read', () => {
     await othersBuy();
     await executeBotRun(order(2), owner);
     db.fail['paper_positions.select'] = { code: '57014' };
-    expect(await runClose(NAME, owner)).toMatchObject({ status: 'error', error: 'Lyra could not read your practice account, so nothing was sold. Try it again.' });
+    expect(await runClose(NAME, owner)).toMatchObject({ status: 'error', error: 'Nothing was sold because Lyra could not read your practice account, so try again.' });
     expect(position()).toMatchObject({ quantity: 4 });
     expect((db.tables.paper_positions ?? []).map((row) => row.quantity)).toEqual([4, 2]);
   });
@@ -326,7 +326,7 @@ describe('typed commands', () => {
   it('do nothing when the sign-in could not be checked', async () => {
     Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
     for (const line of ['flags', 'approve', 'execute', `close ${NAME}`]) {
-      expect(await type(line)).toMatchObject({ ok: false, lines: ['Lyra could not check your sign-in, so nothing was done. Try it again.'] });
+      expect(await type(line)).toMatchObject({ ok: false, lines: ['Nothing was done because Lyra could not check your sign-in, so try again.'] });
     }
   });
 

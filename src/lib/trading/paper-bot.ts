@@ -111,12 +111,12 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
 const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
-  not_saved: 'Lyra could not save this pretend trade, so nothing was bought. Try it again.',
-  unsure: 'Lyra cannot tell if this pretend trade was saved. Check your practice account before you try again.',
+  not_saved: 'Nothing was bought because Lyra could not save it, so try again.',
+  unsure: 'Check your practice account before you try again, because Lyra cannot tell if this trade was saved.',
 };
 const CLOSE_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
-  not_saved: 'Lyra could not save this, so nothing was sold. Try it again.',
-  unsure: 'Lyra cannot tell if this sale was saved in full. Check your practice account before you try again.',
+  not_saved: 'Nothing was sold because Lyra could not save it, so try again.',
+  unsure: 'Check your practice account before you try again, because Lyra cannot tell if this sale was saved in full.',
 };
 
 /**
@@ -244,7 +244,7 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const sym = symbol.toUpperCase();
   const data = await getDashboardData();
   const summary = await getPaperAccountSummaryAuthAware();
-  if (!summary) return { status: 'error', symbol: sym, error: 'Lyra could not read your practice account, so nothing was sold. Try it again.' };
+  if (!summary) return { status: 'error', symbol: sym, error: 'Nothing was sold because Lyra could not read your practice account, so try again.' };
   const pos = summary.positions.find((p) => p.symbol === sym);
   if (!pos || pos.quantity <= 0) return { status: 'no_position', symbol: sym };
 
