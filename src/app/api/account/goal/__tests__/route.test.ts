@@ -130,7 +130,7 @@ describe('saving the goal (PUT)', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, goal: { ...sent, currency: 'AUD' } });
     expect(db.calls).toEqual([
-      ['save_account_goal', { p_kind: 'amount', p_target_value: 250000, p_target_date: '2034-06-30', p_starting_amount: 82000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_addition_day: 15, addition_day: 15, p_currency: 'AUD' }],
+      ['save_account_goal', { p_kind: 'amount', p_target_value: 250000, p_target_date: '2034-06-30', p_starting_amount: 82000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_addition_day: 15, p_currency: 'AUD' }],
     ]);
     // The currency was read from the signed-in account's own profile.
     expect(db.reads).toEqual([expect.objectContaining({ table: 'profiles', columns: 'base_currency', filters: [['id', 'owner']] })]);
