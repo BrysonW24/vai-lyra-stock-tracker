@@ -63,7 +63,6 @@ const page = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof Tick
   renderToStaticMarkup(
     <TickerDetail signal={signal} intel={intel} now={NOW} book={<div data-testid="book-slot" />} {...extra} />,
   );
-const at = (html: string, needle: string) => html.indexOf(needle);
 const section = (html: string, testId: string) => html.match(new RegExp(`data-testid="${testId}"[^>]*>([\\s\\S]*?)</section>`))?.[1] ?? '';
 
 beforeEach(() => {
@@ -73,13 +72,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the ticker page, as its render draws it', () => {
-  it('runs who, price, the two buttons, the score with what moves it, your book, news, then ends on the source line', () => {
-    const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
+  it('runs who, price, the two buttons, the score with what moves it, how it is doing, news, what is new, your book, More about, then ends on the source line', () => {
+    const html = page(read, { doing: <div data-testid="doing-slot" />, whatIsNew: <div data-testid="new-slot" />, intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const at = (needle: string) => html.indexOf(needle);
     // Save and Share, the chart with indicators, earnings, outcomes, filings, research, the setup read and the
-    // figures behind the score are on More about (the who row opens it); news is the last card above the source
-    // line, which ends the page (ticker-v3.html, approved 24 Dec 2026).
-    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'ticker-drivers', 'book-slot', 'ticker-news', 'ticker-source'].map(at);
+    // figures behind the score are on More about (the who row opens it); your book and the More about row are the last cards above
+    // the source line, which ends the page (ticker-v3.html, approved 24 Dec 2026).
+    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'ticker-drivers', 'doing-slot', 'ticker-news', 'new-slot', 'book-slot', 'ticker-about-row', 'ticker-source'].map(at);
     expect(order.every((position) => position > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     for (const moved of ['Setup read', 'Current metrics', 'Triggered because', 'More detail']) expect(html).not.toContain(moved);
@@ -91,23 +90,28 @@ describe('the ticker page, as its render draws it', () => {
     expect(html).not.toContain('Save to your research queue');
   });
 
-  it('places each piece in the render\'s laptop columns: who, price and news left; the rest right', () => {
+  it('is two columns under the name on a laptop: the price and the reading left; the buttons, your book, More about and the source right', () => {
     const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
-    const classOf = (testId: string) => html.match(new RegExp(`<[a-z]+ [^>]*(?:class="([^"]*)"[^>]*data-testid="${testId}"|data-testid="${testId}"[^>]*class="([^"]*)")`))?.slice(1).find(Boolean) ?? '';
-    expect(classOf('ticker-who')).toContain('lg:col-start-1 lg:row-start-1');
-    expect(classOf('ticker-score')).toContain('lg:col-start-2 lg:row-start-2');
-    expect(classOf('ticker-source')).toContain('lg:col-start-2 lg:row-start-4');
-    // The price card spans the score's row, your book's and the stretching row after, so a tall price card grows
-    // that last row and not the score's (measured at 1280 in tests/e2e/ticker-width.e2e.ts).
-    expect(classOf('ticker-screen')).toContain('lg:grid-rows-[auto_auto_auto_1fr_auto]');
-    expect(classOf('ticker-quote')).toContain('lg:col-start-1 lg:row-span-3 lg:row-start-2');
-    // News sits in the left-hand block in the row after the price card. What moves the score is inside the score row
-    // (ticker-v3.html frame 2, approved 24 Dec 2026).
-    expect(classOf('ticker-moves-news')).toContain('lg:col-start-1 lg:row-start-5');
-    expect(section(html, 'ticker-score')).toContain('What moves the score');
-    expect(at(html, 'ticker-moves-news')).toBeLessThan(at(html, 'ticker-news'));
-    // With no book to draw, the source line moves up under the score.
-    expect(classOf('ticker-screen')).toContain('lg:[&amp;:has(&gt;[data-book]:empty)&gt;[data-source]]:row-start-3');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const piece = (id: string) => doc.querySelector(`[data-testid="${id}"]`)!;
+    expect(piece('ticker-who').className).toContain('lg:col-span-2 lg:row-start-1');
+    expect(piece('ticker-quote').className).toContain('lg:col-start-1 lg:row-span-2 lg:row-start-2');
+    expect(piece('ticker-actions').closest('[class*="lg:col-start-"]')!.className).toContain('lg:col-start-2 lg:row-start-2');
+    expect(piece('ticker-reading').className).toContain('lg:col-start-1 lg:row-start-4');
+    expect(piece('ticker-yours').className).toContain('lg:col-start-2 lg:row-span-2 lg:row-start-3');
+    // The third row stretches, so a tall price card never pushes the right column's cards apart (measured at 1280
+    // in tests/e2e/ticker-width.e2e.ts).
+    expect(piece('ticker-screen').className).toContain('lg:grid-rows-[auto_auto_1fr_auto]');
+    for (const id of ['ticker-score', 'ticker-news']) expect(piece('ticker-reading').contains(piece(id)), id).toBe(true);
+    for (const id of ['book-slot', 'ticker-about-row', 'ticker-source']) expect(piece('ticker-yours').contains(piece(id)), id).toBe(true);
+  });
+
+  it('ends on a row to More about this name, over the source line', () => {
+    const doc = new DOMParser().parseFromString(page(read), 'text/html');
+    const link = doc.querySelector('[data-testid="ticker-about-row"] a')!;
+    expect(link.getAttribute('href')).toBe('/tickers/NVDA/more');
+    expect(link.textContent).toContain('More about NVDA');
+    expect(link.textContent).toContain('Every figure, filing and trade');
   });
 
   it('prices the name with the day move in dollars and percent, and the session it is from', () => {
