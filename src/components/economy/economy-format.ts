@@ -2,7 +2,7 @@
  * Display formatting for economy indicators. Formatting only - meaning lives in the read
  * engine (src/lib/economy/read.ts) and is never recomputed here.
  */
-import { periodLabel } from '@/lib/economy/period';
+import { gapPeriod, periodLabel } from '@/lib/economy/period';
 import type { EconomyIndicator, EconomyVerdict } from '@/lib/economy/types';
 
 /**
@@ -47,7 +47,9 @@ export function secondaryFigure(i: EconomyIndicator): string {
   if (i.unit === 'percentChange' || i.unit === 'points') return when;
   if (!Number.isFinite(i.previous)) return when;
   const dp = TWO_PLACES.has(i.id) ? 2 : 1;
-  return `${when} - was ${i.previous.toFixed(dp)}%`;
+  // Across a left-out period, the earlier figure is named by its own period.
+  const gap = gapPeriod(i);
+  return `${when} - was ${i.previous.toFixed(dp)}%${gap ? ` in ${periodLabel(gap)}` : ''}`;
 }
 
 export const VERDICT_LABEL: Record<EconomyVerdict, string> = {

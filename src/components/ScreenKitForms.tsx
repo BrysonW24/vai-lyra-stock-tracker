@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
-import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, SampleTag, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
@@ -105,7 +105,8 @@ export function BackRow({ label, href, onBack }: { label: string } & ({ href: st
  * Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name.
  * `large` puts the name on its own line under the back arrow and the mark, at 34px: the renders' .q, for sign
  * in, create account and the setup steps. `onBack` is a back button for a step inside one page (a form's
- * second state), in place of a link.
+ * second state), in place of a link. `sample` puts the Sample tag after the name, on a page that shows the
+ * sample and not the reader's own.
  */
 export function PageHeader({
   title,
@@ -116,9 +117,12 @@ export function PageHeader({
   onBack,
   mark,
   large = false,
+  sample = false,
 }: {
   title: string;
   sub?: string;
+  /** The page shows the sample portfolio: "Sample" beside its name. */
+  sample?: boolean;
   backHref?: string;
   /**
    * `false` stops the back link loading its page ahead of a tap (next/link prefetches by default).
@@ -146,6 +150,16 @@ export function PageHeader({
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
     </Link>
   ) : null;
+  /** The tag sits after the name and drops under a long one. It is outside the h1, so the page's name stays its name. */
+  const name = (look: string, above = '') =>
+    sample ? (
+      <div className={`flex flex-wrap items-center gap-x-[8px] gap-y-[4px] ${above}`}>
+        <h1 className={look}>{title}</h1>
+        <SampleTag />
+      </div>
+    ) : (
+      <h1 className={`${above} ${look}`}>{title}</h1>
+    );
   if (large) {
     return (
       <div>
@@ -155,7 +169,7 @@ export function PageHeader({
             {mark ? <span className="inline-flex shrink-0">{mark}</span> : null}
           </div>
         ) : null}
-        <h1 className={`${back || mark ? 'mt-[12px]' : ''} text-figure font-bold leading-[1.1] tracking-[-0.02em] text-ink`}>{title}</h1>
+        {name('text-figure font-bold leading-[1.1] tracking-[-0.02em] text-ink', back || mark ? 'mt-[12px]' : '')}
         {sub ? <p className="mt-[12px] text-sub text-ink-2">{sub}</p> : null}
       </div>
     );
@@ -165,7 +179,7 @@ export function PageHeader({
       {back}
       {mark ? <span className="mr-1 inline-flex shrink-0">{mark}</span> : null}
       <div className="min-w-0">
-        <h1 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">{title}</h1>
+        {name('text-title font-bold leading-tight tracking-[-0.01em] text-ink')}
         {sub ? <p className="text-sm text-ink-3">{sub}</p> : null}
       </div>
     </div>
