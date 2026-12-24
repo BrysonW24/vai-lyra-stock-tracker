@@ -41,6 +41,9 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Code,Comment,Deal,Quantity,Price': {
     broker: 'unknown', verified: false, note: 'a made-up trades file with a comment before its Buy and Sell column',
   },
+  'Symbol,Trade Date,Side,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a reader\'s own list of trades with no currency or market column, made up to check the day of a time in UTC',
+  },
   'Symbol,Side,Units,Price,Currency': {
     broker: 'stake', verified: false, note: 'Stake-like file with no date column',
   },

@@ -234,10 +234,14 @@ function isoDate(raw: string, broker: Broker): string | null {
 /** A time a file gives in UTC. Any other time is taken to be on the day it says. */
 const UTC_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?\s*(?:\(?UTC\)?|Z|\+00:?00)$/i;
 
-/** The day of a trade where it was made: 11pm UTC in March is already the next day in Sydney. */
+/**
+ * The day of a trade where it was made: 11pm UTC in March is already the next day in Sydney. Exactly midnight UTC is
+ * how some files write a day with no time, so it stays the day it says. In Sydney that is the same day anyway.
+ */
 function tradeDay(raw: string, broker: Broker, asx: boolean): string | null {
   const utc = UTC_TIME.exec(raw.trim());
   if (!utc) return isoDate(raw, broker);
+  if (/^00:00(:00)?$/.test(utc[2])) return isoDate(utc[1], broker);
   const at = new Date(`${utc[1]}T${utc[2]}Z`);
   if (Number.isNaN(at.getTime()) || !isoDate(utc[1], broker)) return null;
   return new Intl.DateTimeFormat('en-CA', { timeZone: asx ? 'Australia/Sydney' : 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
@@ -723,7 +727,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
       if (unsaid) placeless.add(symbol);
 
-      const date = columns.date === undefined ? null : tradeDay(cell('date'), source, asx);
+      const date = columns.date === undefined ? null : tradeDay(cell('date'), source, symbol.endsWith('.AX'));
       // Stake, CMC Invest and Superhero list the GST on the fee in a column of its own.
       const charged = round(Math.abs(amount(cell('fee')) || 0) + (table.gstApart ? Math.abs(amount(cell('gst')) || 0) : 0));
       // A fee in another currency than the share cannot be added to its cost.

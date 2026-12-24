@@ -58,6 +58,19 @@ describe('a time given in UTC', () => {
     expect(result.issues).toEqual([]);
     expect(result.rows[0].purchaseDate).toBe(day);
   });
+
+  it.each([
+    ['an ASX code in summer', '2025-03-05T23:00:00Z', 'CBA.AX', '2025-03-06'],
+    ['an ASX code at 10am in winter', '2025-07-02T00:00:00Z', 'CBA.AX', '2025-07-02'],
+    ['an ASX code a minute later', '2025-07-02T00:01:00Z', 'CBA.AX', '2025-07-02'],
+    // Midnight UTC is how some files write a day with no time. As a US time it would be the evening before, here a Sunday.
+    ['a US share at midnight UTC, winter', '2025-02-03T00:00:00Z', 'ACME', '2025-02-03'],
+    ['a US share at midnight UTC, summer', '2025-07-02 00:00:00.000000 (UTC)', 'ACME', '2025-07-02'],
+  ])('with no currency or market column, goes by the code: %s', async (_, when, code, day) => {
+    const result = await read(csv('mine.csv', ['Symbol,Trade Date,Side,Quantity,Price', `${code},${when},Buy,5,100`]), { market: 'US' });
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual([{ symbol: code, quantity: 5, averageBuyPrice: 100, brokerageFee: 0, purchaseDate: day }]);
+  });
 });
 
 describe('Pearler, historical trades', () => {
