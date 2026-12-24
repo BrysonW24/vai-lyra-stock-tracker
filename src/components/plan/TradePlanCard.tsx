@@ -553,7 +553,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const costsAt = plan.costsCoveredPrice;
   // The plan's levels in the share's own currency, which a pretend trade keeps them in. Left out when there is no rate back.
   const ownLevel = (price: number | null) =>
-    price === null ? undefined : sameCurrency ? price : converts && audRate ? Math.round((price / audRate.rate) * 100) / 100 : undefined;
+    price === null ? undefined : sameCurrency ? price : converts && audRate ? Number((price / audRate.rate).toFixed(price / audRate.rate < 1 ? 4 : 2)) : undefined;
   const lineWords = [
     stopSet ? `Stop ${cur(plan.stopPrice)}` : null,
     `buy ${cur(plan.entryPrice)}`,
@@ -750,6 +750,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           {(fits || problemCount > 0) && <Action wide disabled={!fits} onClick={copyTicket}>{copied ? 'Copied' : 'Copy these numbers'}</Action>}
           {/* A pretend trade is whole shares at Lyra's own price, so it needs a scan of the name. */}
           {fits && ctx && <TryWithPretendMoney key={symbol} symbol={symbol} cameFrom="plan" plan={{ shares: Math.floor(plan.shares) || undefined, stop: ownLevel(plan.stopPrice), target: ownLevel(gain === null ? null : plan.targetPrice) }} />}
+          {fits && !ctx && symbol && <p className="text-center text-xs text-ink-3">You can&apos;t try this one with pretend money yet, because Lyra has no scan of it.</p>}
           <SourceLine source={source} href={howItWorks('plan')} />
         </div>
       </div>

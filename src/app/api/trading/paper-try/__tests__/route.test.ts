@@ -425,11 +425,11 @@ describe('what each amount buys', () => {
     db.results = '2026-12-24';
     expect((await offer()).risk).toEqual({ fact: 'It reports results today.', from: 'They may already be out (Finnhub).' });
     vi.setSystemTime(new Date('2026-12-26T17:00:00Z'));
-    expect((await offer()).risk).toMatchObject({ fact: 'Its biggest fall in the past year was 25%.' });
+    expect((await offer()).risk).toMatchObject({ fact: 'Its biggest fall in the past year was 25%, July to October.' });
   });
 
   it('says what could go wrong before anything is bought', async () => {
-    expect((await offer()).risk).toEqual({ fact: 'Its biggest fall in the past year was 25%.', from: 'US$120.00 on 14 July to US$90.00 on 9 Oct (Yahoo).' });
+    expect((await offer()).risk).toEqual({ fact: 'Its biggest fall in the past year was 25%, July to October.', from: 'US$120.00 on 14 July to US$90.00 on 9 Oct (Yahoo).' });
     expect(db.saves).toEqual([]);
   });
 });

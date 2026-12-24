@@ -27,16 +27,28 @@ describe('what could go wrong', () => {
   });
 
   it('and otherwise its biggest fall in the past year, whatever its size, with both prices and days', () => {
-    expect(riskLine(FACTS)).toEqual({ fact: 'Its biggest fall in the past year was 23%.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' });
+    expect(riskLine(FACTS)).toEqual({ fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' });
     const calm = { currency: 'AUD', points: [point('2025-12-29', 10), point('2026-05-04', 9.9), point('2026-12-23', 10.5)] };
-    expect(riskLine({ ...FACTS, prices: calm }).fact).toBe('Its biggest fall in the past year was 1.0%.');
+    expect(riskLine({ ...FACTS, prices: calm }).fact).toBe('Its biggest fall in the past year was 1.0%, December to May.');
   });
 
   it('says how far back the prices go when that is not a year', () => {
-    expect(riskLine({ ...FACTS, prices: { currency: 'USD', points: YEAR.points.slice(1) } }).fact).toBe('Its biggest fall since 14 July was 23%.');
+    expect(riskLine({ ...FACTS, prices: { currency: 'USD', points: YEAR.points.slice(1) } }).fact).toBe('Its biggest fall since 14 July was 23%, July to October.');
   });
 
-  it('never says a share has no risk: with nothing read, Lyra could not check', () => {
+  it('names the months of the fall, once when it was within one', () => {
+    const inOne = { currency: 'USD', points: [point('2025-12-26', 80), point('2026-10-02', 90), point('2026-10-09', 72), point('2026-12-23', 84)] };
+    expect(riskLine({ ...FACTS, prices: inOne }).fact).toBe('Its biggest fall in the past year was 20%, in October.');
+    const wholeYear = { currency: 'USD', points: [point('2025-12-26', 90), point('2026-12-23', 72)] };
+    expect(riskLine({ ...FACTS, prices: wholeYear }).fact).toBe('Its biggest fall in the past year was 20%, December 2025 to December 2026.');
+  });
+
+  it('says no risk was found in what Lyra reads when the prices were read and never fell', () => {
+    const rising = { currency: 'USD', points: [point('2026-12-14', 20), point('2026-12-18', 21), point('2026-12-23', 23)] };
+    expect(riskLine({ ...FACTS, prices: rising })).toEqual({ fact: 'No risk found in what Lyra reads.', from: 'It has not closed lower since 14 Dec, but other risks can exist.' });
+  });
+
+  it('with nothing read, says Lyra could not check', () => {
     for (const prices of [null, { currency: 'USD', points: [] }, { currency: 'USD', points: [point('2026-12-23', 84)] }]) {
       expect(riskLine({ ...FACTS, prices })).toEqual({
         fact: 'Lyra could not check what could go wrong.',

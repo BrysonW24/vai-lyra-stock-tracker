@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Action, KeyValueRow, ListCard, Notice, ReasonTags, TickerRow } from '@/components/ScreenKit';
+import { Action, KeyValueLine, KeyValueRow, ListCard, Notice, ReasonTags, TickerRow } from '@/components/ScreenKit';
 import { DoneLine, Segmented, Sheet, TextField } from '@/components/ScreenKitForms';
+import { PinnedFoot } from '@/components/practice/PinnedFoot';
 import type { PlanToTry } from '@/components/practice/TryWithPretendMoney';
 import { dayInWords } from '@/lib/local-day';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
@@ -13,7 +14,8 @@ import type { PaperTryChecks, PaperTryFill, PaperTryOffer, PaperTrySize } from '
 /**
  * The sheet behind "Try it with pretend money" (mockups/pretend-trade, the founder's yes of 25 Dec 2026). It
  * shows the price, one thing that could go wrong, what the pretend money buys with its costs, and then buys.
- * It says pretend at every step, and the address it posts to can only write to the practice account.
+ * It says pretend at every step, and the address it posts to can only write to the practice account. The total
+ * and Buy stay in view however short the phone is, so it is two taps and nobody buys with the cost out of sight.
  *
  * Every figure is the server's. The browser sends back the order it was given, the levels typed and the most it
  * may cost, so a price that has gone up since is asked about again and never spent.
@@ -23,7 +25,7 @@ const TITLE = 'Try it with pretend money';
 const ADDRESS = '/api/trading/paper-try';
 /** Where these trades are shown with their results. */
 const RESULTS = '/track-record#pretend-trades';
-const PRACTICE = { label: 'Practice account', href: '/paper-bot' };
+const PRACTICE = '/paper-bot';
 /** How long a typed number of shares rests before it is priced. */
 const TYPING_MS = 400;
 
@@ -67,11 +69,11 @@ function countOf(text: string): number | null {
   return count >= 1 && count <= PAPER_BOT_MAX_SHARES ? count : null;
 }
 
-/** Null when no answer came back. An answer that is not Lyra's own has no reason in it. */
+/** Null when no answer came back. One that is not Lyra's own, or was cut off, has no reason in it. */
 async function post<T>(body: unknown): Promise<{ status: number; answer: T | Refused } | null> {
   try {
     const response = await fetch(ADDRESS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    return { status: response.status, answer: (await response.json().catch(() => ({ ok: false }))) as T | Refused };
+    return { status: response.status, answer: ((await response.json().catch(() => null)) ?? { ok: false }) as T | Refused };
   } catch {
     return null;
   }
@@ -117,13 +119,14 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
     if (step.at === 'done') done.current?.focus();
   }, [step.at]);
 
-  // It can land below the edge of the sheet, where a press would look as if it did nothing.
-  useEffect(() => {
-    if (trouble) said.current?.scrollIntoView?.({ block: 'center' });
-  }, [trouble]);
-
   const close = () => {
     if (!buying) onClose();
+  };
+  /** Nothing is changed while it is buying, nor once it may have bought: a new check would offer to buy again. */
+  const change = (make: () => void) => {
+    if (buying || trouble?.look) return;
+    make();
+    setTrouble(null);
   };
   const again = () => {
     setTrouble(null);
@@ -150,11 +153,12 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
     });
     if (reply?.answer.ok) {
       setStep({ at: 'done', shares: reply.answer.order.quantity, symbol: reply.answer.order.symbol, checks: reply.answer.checks });
-    } else if (!reply) {
+    } else if (!reply || !(reply.answer as Refused).reason) {
+      // Without words of Lyra's own it may have been saved: a timeout can come after the save.
       setTrouble({ look: true, said: { headline: 'Lyra did not get an answer.', lines: ['Check your practice account before you try again.'] } });
     } else {
       const refused = reply.answer as Extract<PaperTryFill, { ok: false }> & Refused;
-      const said = { headline: refused.reason ?? 'Nothing was bought, so try again in a minute.', lines: refused.blocking?.map((check) => check.detail) };
+      const said = { headline: refused.reason!, lines: refused.blocking?.map((check) => check.detail) };
       if (refused.signIn) setStep({ at: 'stopped', signIn: true, said });
       else {
         setTrouble({ said, look: reply.status >= 500 && reply.status !== 503 || refused.saved === 'unsure' || refused.saved === 'already_filled' });
@@ -184,8 +188,8 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
         <Ready
           offer={step.offer}
           picked={picked}
-          onPick={(amount) => { if (!buying) { setPicked(amount); setTrouble(null); } }}
-          shares={planned ? { typed, count, onType: (text) => { if (!buying) { setTyped(text); setTrouble(null); } } } : null}
+          onPick={(amount) => change(() => setPicked(amount))}
+          shares={planned ? { typed, count, onType: (text) => change(() => setTyped(text)) } : null}
           levels={{ stop, target, setStop, setTarget }}
           buying={buying}
           trouble={trouble}
@@ -247,10 +251,10 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   const stopWrong = stopAt === null ? undefined : Number.isNaN(stopAt) ? 'Enter a price.' : stopAt >= offer.price ? 'Needs to be below the price.' : undefined;
   const targetWrong = targetAt === null ? undefined : Number.isNaN(targetAt) ? 'Enter a price.' : targetAt <= offer.price ? 'Needs to be above the price.' : undefined;
 
-  const cost = (chosen: PaperTrySize) => {
-    const own = offer.rate ? `${moneyNamed(chosen.costOwn, currency)} with costs, at ${offer.rate.rate} on ${dayAndMonth(offer.rate.day)}` : 'With costs';
-    return chosen.mostShares ? `${own}, the most shares one pretend trade can hold` : own;
-  };
+  const enough = size?.shares === 0 ? offer.sizes.find((other) => other.shares > 0 && other.amount !== null) : undefined;
+  const count = shares ? shares.count : size?.shares ?? 0;
+  const able = Boolean(size) && count !== null && size?.shares !== 0 && (!size?.refused || pricing);
+
   const body = () => {
     if (!size) {
       return (
@@ -261,38 +265,69 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
         />
       );
     }
-    if (shares && shares.count === null) return null;
-    if (size.shares === 0) return <TooDear offer={offer} size={size} whole={whole} onPick={onPick} />;
+    if (count === null) return null;
+    if (size.shares === 0) return <TooDear offer={offer} amount={size.amount ?? 0} whole={whole} />;
     if (size.refused && !pricing) return <Notice kind="caution" headline={size.refused.headline} lines={[size.refused.line]} />;
     return (
       <>
-        <ListCard label={shares ? 'What it costs' : 'What it buys'}>
-          <KeyValueRow label={shares ? 'You pay' : `Buys ${sharesWords(size.shares)}`} value={pricing ? '...' : whole(size.cost)} second={pricing ? undefined : cost(size)} />
-          {pricing || size.currencyCost === 0 ? null : (
-            <KeyValueRow label="Currency cost" value={size.currencyCost === null ? 'Not counted' : moneyNamed(size.currencyCost, account)} second={size.currencyCost === null ? undefined : 'For changing money, included above'} />
-          )}
-          <KeyValueRow label="Practice cash left" value={pricing ? '...' : whole(size.cashLeft)} />
-        </ListCard>
+        {/* The long words on the left never squeeze a figure onto two lines. */}
+        <div className="[&_[data-key-value]>b]:shrink-0 [&_[data-key-value]>b]:whitespace-nowrap">
+          <ListCard label="What it costs">
+            {offer.rate ? (
+              <KeyValueRow label={currency === 'USD' ? 'In US dollars' : 'In Australian dollars'} value={pricing ? '...' : moneyNamed(size.costOwn, currency)} second={`With costs, at ${offer.rate.rate} on ${dayAndMonth(offer.rate.day)}`} />
+            ) : null}
+            {pricing || size.currencyCost === 0 ? null : (
+              <KeyValueRow label="Currency cost" value={size.currencyCost === null ? 'Not counted' : moneyNamed(size.currencyCost, account)} second={size.currencyCost === null ? "Lyra can't tell your account's currency" : 'To change money, in the total below'} />
+            )}
+            {size.mostShares ? <KeyValueRow label="Most shares in one trade" value={PAPER_BOT_MAX_SHARES.toLocaleString('en-AU')} /> : null}
+            <KeyValueRow label="Practice cash left" value={pricing ? '...' : whole(size.cashLeft)} second={offer.rate ? undefined : 'After the price and its costs'} />
+          </ListCard>
+        </div>
         <div>
           <div className="grid grid-cols-2 items-start gap-3">
-            <TextField compact label={`Stop (${unit})`} inputMode="decimal" value={levels.stop} onChange={levels.setStop} placeholder="Optional" error={stopWrong} />
-            <TextField compact label={`Target (${unit})`} inputMode="decimal" value={levels.target} onChange={levels.setTarget} placeholder="Optional" error={targetWrong} />
+            <div data-field><TextField compact label={`Stop (${unit})`} inputMode="decimal" value={levels.stop} onChange={levels.setStop} placeholder="Optional" error={stopWrong} /></div>
+            <div data-field><TextField compact label={`Target (${unit})`} inputMode="decimal" value={levels.target} onChange={levels.setTarget} placeholder="Optional" error={targetWrong} /></div>
           </div>
           <p className="mt-1 text-xs text-ink-3">Kept as a note: nothing is sold and no alert is sent.</p>
         </div>
-        {trouble ? <div ref={troubleRef}><Notice kind="caution" headline={trouble.said.headline} lines={trouble.said.lines} link={trouble.look ? PRACTICE : undefined} /></div> : null}
-        {trouble?.look ? null : (
-          <Action block disabled={buying || pricing || Boolean(stopWrong || targetWrong)} onClick={() => onBuy(size)}>
-            {buying ? 'Buying...' : `Buy ${(shares?.count ?? size.shares).toLocaleString('en-AU')} with pretend money`}
-          </Action>
-        )}
-        <Small>No real money and no real order.</Small>
+        {trouble ? <div ref={troubleRef}><Notice kind="caution" headline={trouble.said.headline} lines={trouble.said.lines} /></div> : null}
+      </>
+    );
+  };
+
+  const foot = () => {
+    if (trouble?.look) return <Action block href={PRACTICE}>Open your practice account</Action>;
+    if (enough?.amount) {
+      return (
+        <>
+          <Action block onClick={() => onPick(enough.amount!)}>Use {whole(enough.amount)} instead</Action>
+          <Small>{whole(enough.amount)} buys {sharesWords(enough.shares)} for {whole(enough.cost)}.</Small>
+        </>
+      );
+    }
+    if (count === null) {
+      return (
+        <>
+          <p className="text-sub text-ink-3">Type how many shares to see the cost.</p>
+          <Action block disabled>Buy with pretend money</Action>
+        </>
+      );
+    }
+    if (!size || !able) return null;
+    return (
+      <>
+        <div data-total className="whitespace-nowrap text-[16px] leading-6">
+          {pricing ? <p role="status" className="text-ink-3">Working out what {sharesWords(count)} cost...</p> : <KeyValueLine label={`Buys ${sharesWords(size.shares)}`} value={whole(size.cost)} />}
+        </div>
+        <Action block disabled={buying || pricing || Boolean(stopWrong || targetWrong)} onClick={() => onBuy(size)}>
+          {buying ? 'Buying...' : `Buy ${count.toLocaleString('en-AU')} with pretend money`}
+        </Action>
       </>
     );
   };
 
   return (
-    <div className="space-y-3">
+    <PinnedFoot clear={{ current: troubleRef.current, when: trouble }} foot={<>{foot()}<Small>No real money and no real order.</Small></>}>
       <ul className="-mt-2">
         <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={offer.move.text} subTone={offer.move.tone} />
       </ul>
@@ -303,14 +338,16 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
         <p className="mt-[2px] text-xs text-ink-3">{offer.risk.from}</p>
       </section>
       {shares ? (
-        <TextField
-          compact
-          label="Shares, from your plan"
-          inputMode="numeric"
-          value={shares.typed}
-          onChange={shares.onType}
-          error={shares.count === null ? `Enter a whole number from 1 to ${PAPER_BOT_MAX_SHARES.toLocaleString('en-AU')}.` : undefined}
-        />
+        <div data-field>
+          <TextField
+            compact
+            label="Shares, from your plan"
+            inputMode="numeric"
+            value={shares.typed}
+            onChange={shares.onType}
+            error={shares.count === null ? `Enter a whole number from 1 to ${PAPER_BOT_MAX_SHARES.toLocaleString('en-AU')}.` : undefined}
+          />
+        </div>
       ) : size ? (
         <div>
           <p className="mb-1 text-sub font-medium text-ink">How much pretend money</p>
@@ -323,25 +360,13 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
         </div>
       ) : null}
       {body()}
-    </div>
+    </PinnedFoot>
   );
 }
 
-/** One share costs more than the amount: said plainly, with the smallest amount that does buy one. */
-function TooDear({ offer, size, whole, onPick }: { offer: PaperTryOffer; size: PaperTrySize; whole: (amount: number) => string; onPick: (amount: number) => void }) {
-  const amount = size.amount ?? 0;
+/** One share costs more than the amount: said plainly. The smallest amount that does buy one is the button below. */
+function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {
   // To the cent when whole dollars would read as the same figure twice.
   const one = Math.round(offer.oneCosts) > amount ? whole(offer.oneCosts) : moneyNamed(offer.oneCosts, offer.account);
-  const enough = offer.sizes.find((other) => other.shares > 0 && other.amount !== null);
-  return (
-    <>
-      <Notice kind="caution" headline={`One share costs ${one}.`} lines={[`That is more than ${whole(amount)}, so this buys nothing.`]} />
-      {enough?.amount ? (
-        <>
-          <Action block onClick={() => onPick(enough.amount!)}>Use {whole(enough.amount)} instead</Action>
-          <Small>{whole(enough.amount)} buys {sharesWords(enough.shares)} for {whole(enough.cost)}.</Small>
-        </>
-      ) : null}
-    </>
-  );
+  return <Notice kind="caution" headline={`One share costs ${one}.`} lines={[`That is more than ${whole(amount)}, so this buys nothing.`]} />;
 }
