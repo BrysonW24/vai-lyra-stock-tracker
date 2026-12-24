@@ -18,6 +18,11 @@ export interface MarketQuote {
   asOf?: string | null;
   /** Exchange calendar day when the provider supplies a closing price without an instant. */
   sessionDate?: string;
+  /**
+   * Set when the close for `expectedSession` could not be checked: `price` is the last close that was, under its
+   * own `sessionDate`. An older figure, to be said as one.
+   */
+  olderClose?: { expectedSession: string };
   /** Who the price came from, as the reader is told (the trade card names it). */
   source?: string;
   /** Set when Lyra no longer covers the name: the source was not asked. */

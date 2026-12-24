@@ -22,6 +22,11 @@ const lastLine = (container: HTMLElement) => container.querySelector('[data-test
 describe('a listed name Lyra does not score', () => {
   const close = { valid: true, symbol: 'CBA.AX', name: 'Commonwealth Bank of Australia', price: 158.2, currency: 'AUD', sessionDate: '2026-12-11', source: 'EODHD' } as unknown as MarketQuote;
 
+  it('says so when the close is the last one checked and a newer one could not be read', () => {
+    render(<TickerNotScanned symbol="cba.ax" examples={names} asxClose={{ ...close, olderClose: { expectedSession: '2026-12-14' } }} priceRead={{ valid: false }} />);
+    expect(screen.getByTestId('ticker-price').textContent).toContain('Last checked ASX close, Fri 11 Dec');
+  });
+
   it('draws who, the dated price, "-" with one plain reason, and ends on the source line', () => {
     const { container } = render(<TickerNotScanned symbol="cba.ax" examples={names} asxClose={close} priceRead={{ valid: false }} coverage={<p>Coverage footnote</p>} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('CBA.AX');
