@@ -30,6 +30,7 @@
  * capability durable across every instance.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { OrderIntent } from './types';
 
 export type IntentStage = 'proposed' | 'approved';
 
@@ -86,4 +87,9 @@ export function verifyClaim(c: IntentClaim, token: unknown): boolean {
   const b = Buffer.from(token);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
+}
+
+/** The claim for an intent at a given stage, bound to the caller and the tour flag. */
+export function claimFor(intent: Pick<OrderIntent, 'id' | 'symbol' | 'side' | 'quantity'>, owner: string, stage: IntentStage, tour: boolean): IntentClaim {
+  return { id: intent.id, symbol: intent.symbol, side: intent.side, quantity: intent.quantity, owner, stage, tour };
 }

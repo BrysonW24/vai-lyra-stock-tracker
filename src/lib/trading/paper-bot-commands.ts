@@ -12,18 +12,23 @@
  * bleed the security audit flagged. Still in-memory (best-effort on serverless); durable per-user
  * sessions arrive with the Supabase persistence pass.
  */
+import { z } from 'zod';
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { proposeBotRun, executeBotRun, runClose } from './paper-bot';
 import { getPaperAccountSummaryAuthAware as getPaperAccountSummary } from './paper-account-repo';
 import { listFlags } from './notifications-store';
 import { activeChannels } from './notify-delivery';
+import { claimFor, signClaim, verifyClaim, type IntentStage } from './intent-signing';
+import { siteHasAccounts } from './site-accounts';
 import type { OrderIntent } from './types';
 
 export interface CommandResult {
   ok: boolean;
   kind: string;
   lines: string[];
+  /** The draft for the page to hold and send with its next command. Null: let go of it. Absent: no change. */
+  draft?: SignedDraft | null;
 }
 
 /** Why a proposal could not be assessed, in words - never a bare code or a check's own text. */
@@ -32,19 +37,30 @@ function proposeFailureWords(error: string | undefined, symbol: string): string 
   return aiFailureMessage(normaliseAiFailureReason(error));
 }
 
-const MAX_PENDING = 10_000;
-const pendingByIdentity = new Map<string, OrderIntent>();
-
-function getPending(identity: string): OrderIntent | null {
-  return pendingByIdentity.get(identity) ?? null;
+/**
+ * The page that made a draft holds it, signed, and sends it back with the next command. The server keeps
+ * none, so a draft also outlives a restart.
+ */
+export interface SignedDraft {
+  intent: OrderIntent;
+  token: string;
 }
-function setPending(identity: string, intent: OrderIntent | null): void {
-  if (intent === null) {
-    pendingByIdentity.delete(identity);
-    return;
-  }
-  if (pendingByIdentity.size > MAX_PENDING) pendingByIdentity.clear(); // crude memory guard
-  pendingByIdentity.set(identity, intent);
+
+const draftShape = z.object({
+  intent: z.object({ id: z.string(), symbol: z.string(), side: z.enum(['buy', 'sell']), quantity: z.number().positive() }).passthrough(),
+  token: z.string(),
+});
+
+const sign = (intent: OrderIntent, identity: string, stage: IntentStage): SignedDraft => ({ intent, token: signClaim(claimFor(intent, identity, stage, false)) });
+
+/** The draft the page sent and the step its signature proves. Null for none, or one Lyra did not sign for this caller. */
+function readDraft(sent: unknown, identity: string): { intent: OrderIntent; stage: IntentStage } | null {
+  const draft = draftShape.safeParse(sent);
+  if (!draft.success) return null;
+  const intent = draft.data.intent as unknown as OrderIntent;
+  if (verifyClaim(claimFor(intent, identity, 'approved', false), draft.data.token)) return { intent: { ...intent, status: 'approved' }, stage: 'approved' };
+  if (verifyClaim(claimFor(intent, identity, 'proposed', false), draft.data.token)) return { intent, stage: 'proposed' };
+  return null;
 }
 
 const HELP: string[] = [
@@ -74,12 +90,12 @@ function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSum
 }
 
 /**
- * Execute one command line for a specific caller. `identity` scopes the pending-intent state so
- * one user's proposal cannot be approved/executed by another; `flagOwner` (from
+ * Execute one command line for a specific caller. `sent` is the draft their page holds, signed for
+ * `identity`, so one person's proposal cannot be approved or executed by another; `flagOwner` (from
  * alertOwner; null for a visitor) scopes the notification feed so one user's flags never surface to another.
  * Reads/writes the in-memory stores and the engine.
  */
-export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identity: string, flagOwner: string | null): Promise<CommandResult> {
+export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identity: string, flagOwner: string | null, sent?: unknown): Promise<CommandResult> {
   const line = rawLine.trim();
   if (!line) return { ok: false, kind: 'noop', lines: ['Type `help` for commands.'] };
   const [verb, ...args] = line.split(/\s+/);
@@ -99,7 +115,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
       const channels = activeChannels();
-      return { ok: true, kind: 'status', lines: [...statusLines(s), `channels: ${channels.length ? channels.join(', ') : 'in-app only (set TELEGRAM_* to enable Telegram)'}`] };
+      return { ok: true, kind: 'status', lines: [...statusLines(s), `channels: ${channels.length ? channels.join(', ') : siteHasAccounts() ? 'in the app only' : 'in-app only (set TELEGRAM_* to enable Telegram)'}`] };
     }
 
     case 'pos':
@@ -126,7 +142,6 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
         const v = run.verdict as { readiness?: string; reasons?: string[] } | undefined;
         return { ok: true, kind: run.status, lines: [`${symbol}: ${run.status.replace(/_/g, ' ')}`, ...(v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`)] };
       }
-      setPending(identity, run.intent ?? null);
       const v = run.verdict as { readiness?: string; confidence?: number; reasons?: string[] } | undefined;
       return {
         ok: true,
@@ -137,37 +152,32 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
           `intent: ${run.intent?.side.toUpperCase()} ${run.intent?.quantity} ${symbol} · ${money(run.intent?.notionalValue ?? 0)} · ${run.intent?.status}`,
           'Type `approve` then `execute` to simulate the fill.',
         ],
+        draft: run.intent ? sign(run.intent, identity, 'proposed') : null,
       };
     }
 
     case 'approve': {
-      const pending = getPending(identity);
+      const pending = readDraft(sent, identity);
       if (!pending) return { ok: false, kind: 'nothing', lines: ['Nothing to approve. `propose <SYM> <QTY>` first.'] };
-      if (pending.status !== 'pending_approval' && pending.status !== 'approved') {
-        return { ok: false, kind: 'nothing', lines: [`Pending order is ${pending.status}, not approvable.`] };
-      }
-      const approved = { ...pending, status: 'approved' as const };
-      setPending(identity, approved);
-      return { ok: true, kind: 'approved', lines: [`Approved ${approved.side.toUpperCase()} ${approved.quantity} ${approved.symbol}. Type \`execute\` to fill on paper.`] };
+      const approved = { ...pending.intent, status: 'approved' as const };
+      return { ok: true, kind: 'approved', lines: [`Approved ${approved.side.toUpperCase()} ${approved.quantity} ${approved.symbol}. Type \`execute\` to fill on paper.`], draft: sign(approved, identity, 'approved') };
     }
 
     case 'fill':
     case 'execute': {
-      const toFill = getPending(identity);
+      const toFill = readDraft(sent, identity);
       if (!toFill) return { ok: false, kind: 'nothing', lines: ['Nothing to execute. `propose` then `approve` first.'] };
-      if (toFill.status !== 'approved') return { ok: false, kind: 'guard', lines: ['Order is not approved. Type `approve` first.'] };
-      const run = await executeBotRun(toFill, flagOwner);
+      if (toFill.stage !== 'approved') return { ok: false, kind: 'guard', lines: ['Order is not approved. Type `approve` first.'] };
+      const run = await executeBotRun(toFill.intent, flagOwner);
       if (run.saved) {
         // Not known to be unsaved: a second `execute` could buy it twice, so the order is dropped.
-        if (run.saved === 'unsure') setPending(identity, null);
-        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'] };
+        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'], ...(run.saved === 'unsure' ? { draft: null } : {}) };
       }
       if (run.status !== 'paper_executed' || !run.fill) {
         return { ok: false, kind: run.status, lines: [`Execution ${run.status.replace(/_/g, ' ')}${run.error ? `: ${run.error}` : ''}.`] };
       }
-      setPending(identity, null);
       const f = run.fill;
-      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${f.fillPrice} · notional ${money(f.notional)} (fee ${f.simulatedFee}, slippage ${f.simulatedSlippage}).`] };
+      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${f.fillPrice} · notional ${money(f.notional)} (fee ${f.simulatedFee}, slippage ${f.simulatedSlippage}).`], draft: null };
     }
 
     case 'close': {
@@ -195,7 +205,9 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
         kind: 'channels',
         lines: ch.length
           ? [`Flags are delivered to: ${ch.join(', ')}.`]
-          : ['In-app only. Set TELEGRAM_BOT_TOKEN + TELEGRAM_PAPER_CHAT_ID to deliver flags to Telegram. WhatsApp is the next provider.'],
+          : siteHasAccounts()
+            ? ['These alerts show in the app only.']
+            : ['In-app only. Set TELEGRAM_BOT_TOKEN + TELEGRAM_PAPER_CHAT_ID to deliver flags to Telegram. WhatsApp is the next provider.'],
       };
     }
 

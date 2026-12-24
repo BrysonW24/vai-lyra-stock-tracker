@@ -80,6 +80,8 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const [cliLog, setCliLog] = useState<CliEntry[]>([]);
   const [cliInput, setCliInput] = useState('');
   const [cliBusy, setCliBusy] = useState(false);
+  // The typed draft waiting for approval, signed by the server. It lives in this page and nowhere else.
+  const cliDraft = useRef<unknown>(null);
   const [closing, setClosing] = useState<string | null>(null);
   const cliEndRef = useRef<HTMLDivElement>(null);
 
@@ -168,9 +170,10 @@ export function PaperBotView({ isTour, guest = false, start }: {
       const res = await fetch('/api/trading/paper-bot/command', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ line: cmd, ai: { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } }),
+        body: JSON.stringify({ line: cmd, draft: cliDraft.current ?? undefined, ai: { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } }),
       });
-      const data = (await res.json()) as { ok: boolean; lines: string[] };
+      const data = (await res.json()) as { ok: boolean; lines: string[]; draft?: unknown };
+      if (data.draft !== undefined) cliDraft.current = data.draft;
       setCliLog((prev) => [...prev.slice(-30), { cmd, ok: data.ok, lines: data.lines ?? [] }]);
     } catch {
       setCliLog((prev) => [...prev.slice(-30), { cmd, ok: false, lines: ['network error'] }]);

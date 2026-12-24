@@ -20,7 +20,8 @@ import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
 import { recordFlag } from './notifications-store';
-import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, siteHasAccounts, type SaveOutcome } from './paper-account-repo';
+import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, type SaveOutcome } from './paper-account-repo';
+import { siteHasAccounts } from './site-accounts';
 
 export type BotRunStatus =
   | 'research_only'

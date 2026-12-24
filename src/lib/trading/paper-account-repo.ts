@@ -12,6 +12,7 @@
  * requires a configured Supabase project + an authenticated session (the demo/sim has neither).
  */
 import { DEMO_OWNER } from './notifications-store';
+import { siteHasAccounts } from './site-accounts';
 import { markPrice } from '@/lib/mark-price';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
@@ -166,7 +167,7 @@ export function rollupPersisted(input: {
  * Only a clear answer means nobody is signed in: no error, no session, or the sign-in service refusing the
  * session. Too many requests, a lost connection or a reply that is not the service's own is no answer.
  */
-function nobodySignedIn(error: { name?: string; status?: number } | null): boolean {
+export function nobodySignedIn(error: { name?: string; status?: number } | null): boolean {
   if (!error || error.name === 'AuthSessionMissingError') return true;
   const status = error.status ?? 0;
   return error.name === 'AuthApiError' && status >= 400 && status < 500 && status !== 429;
@@ -181,7 +182,21 @@ async function resolveWriter(): Promise<{ supabase: ServerClient; userId: string
   return nobodySignedIn(error) ? false : 'not_saved';
 }
 
-export const siteHasAccounts = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
+/** A read that takes longer than this is answered as one that could not be made. */
+export const READ_LIMIT_MS = 8_000;
+
+/** The answer, or `late` once the limit has passed. For reads only: a write that is late may still land. */
+async function inTime<T>(read: Promise<T>, late: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<T>((done) => {
+    timer = setTimeout(() => done(late), READ_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([read, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Whose alerts a request reads and writes: the reader's own when signed in, none for a visitor, and the
@@ -190,7 +205,7 @@ export const siteHasAccounts = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_UR
 export async function alertOwner(caller: { authenticated: boolean; identity: string }): Promise<{ owner: string | null } | 'unread'> {
   if (caller.authenticated) return { owner: caller.identity };
   if (!siteHasAccounts()) return { owner: DEMO_OWNER };
-  const reader = await resolveWriter().catch(() => 'not_saved' as const);
+  const reader = await inTime(resolveWriter().catch(() => 'not_saved' as const), 'not_saved');
   return reader ? 'unread' : { owner: null };
 }
 
@@ -442,6 +457,10 @@ export async function readPersistedSummary(
  * accounts at all.
  */
 export async function getPaperAccountSummaryAuthAware(): Promise<PaperAccountSummary | null> {
+  return inTime(readSummary(), null);
+}
+
+async function readSummary(): Promise<PaperAccountSummary | null> {
   const hasAccounts = siteHasAccounts();
   try {
     const writer = await resolveWriter();

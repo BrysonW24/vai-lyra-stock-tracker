@@ -1,0 +1,8 @@
+{
+  "title": "A typed practice order stays with the page that made it",
+  "highlights": [
+    "A practice order you type and have not approved yet now stays in the page you typed it in.",
+    "If your practice account takes too long to read, Lyra says so instead of leaving you waiting."
+  ],
+  "bump": "patch"
+}
