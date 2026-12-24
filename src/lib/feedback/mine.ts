@@ -28,6 +28,23 @@ export async function signedInReader(): Promise<Reader | null> {
   }
 }
 
+/**
+ * The tickers a signed-in reader holds or watches now, for the feedback box to take out of a public post
+ * before it is shown. Null when either list could not be read, so the box can say it could not check.
+ */
+export async function ownTickers({ supabase, userId }: Reader): Promise<string[] | null> {
+  try {
+    const [held, watched] = await Promise.all(
+      (['portfolio_positions', 'watchlist_items'] as const).map((table) => supabase.from(table).select('symbol').eq('user_id', userId).eq('is_active', true)),
+    );
+    if (held.error || watched.error) return null;
+    const symbols = [...(held.data ?? []), ...(watched.data ?? [])].map((row) => String((row as { symbol?: unknown }).symbol ?? '').trim());
+    return [...new Set(symbols.filter(Boolean))];
+  } catch {
+    return null;
+  }
+}
+
 /** Keep a posted issue on the account. False when it was not, so the reader's device keeps it instead. */
 export async function keepOnAccount({ supabase, userId }: Reader, issue: RaisedIssue): Promise<boolean> {
   try {

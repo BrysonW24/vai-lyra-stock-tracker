@@ -138,6 +138,34 @@ describe('what the comparison leaves out', () => {
     expect(notComparedWords(missing[1]!)).toBe('The ASX 200 could not be read, so your AUD holdings are not set against it.');
   });
 
+  it('says it is the fund figures that start too late when the money is set against the fund', () => {
+    const fund = { dates: ['2026-01-02', '2026-01-06', '2026-12-04'], closes: [100, 105, 122] };
+    const none: ActionsBySymbol[string] = { currency: 'USD', dividends: [], splits: [], readAt: '', closes: {} };
+    const [row] = compareWithIndex([held({}), held({ symbol: 'MU', purchaseDate: '2019-01-01' })], { USD: index }, { USD: fund }, { NVDA: none, MU: none });
+    expect(row).toMatchObject({ withDividends: true, index: 'S&P 500 fund (SPY)', seriesFrom: '2026-01-02' });
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom, row!.withDividends)).toBe('Left out: MU (bought before the fund figures start, 2 Jan 2026).');
+  });
+
+  it('names three and counts the rest when one reason leaves out more than four', () => {
+    const undated = (symbol: string) => held({ symbol, purchaseDate: undefined, marketValue: 1 });
+    const many = ['AMD', 'MU', 'INTC', 'TSLA', 'KO', 'PEP'].map(undated);
+    const [row] = compareWithIndex([held({}), ...many], { USD: index });
+    // Every name is still in the result; the sentence alone is shortened.
+    expect(row!.leftOut.map(({ symbol }) => symbol)).toEqual(['AMD', 'MU', 'INTC', 'TSLA', 'KO', 'PEP']);
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: AMD, MU, INTC and 3 more (no purchase date).');
+    const [four] = compareWithIndex([held({}), ...many.slice(0, 4)], { USD: index });
+    expect(leftOutWords(four!.leftOut, four!.seriesFrom)).toBe('Left out: AMD, MU, INTC and TSLA (no purchase date).');
+  });
+
+  it('does not call a split check still running one that failed', () => {
+    const [row] = compareWithIndex([held({}), held({ symbol: 'TSLA', splitCheck: 'pending' }), held({ symbol: 'AMD', splitCheck: 'failed' })], { USD: index });
+    expect(row!.leftOut).toEqual([
+      { symbol: 'TSLA', reason: 'checking', partly: false },
+      { symbol: 'AMD', reason: 'split', partly: false },
+    ]);
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: TSLA (checking for a split); AMD (split not checked).');
+  });
+
   it('does not name a currency that was compared, or one with no holdings', () => {
     const compared = compareWithIndex([held({})], { USD: index });
     expect(notCompared([held({})], compared, { USD: index })).toEqual([]);

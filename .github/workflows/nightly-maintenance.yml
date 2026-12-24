@@ -93,6 +93,30 @@ jobs:
         shell: bash
         run: node scripts/check-data-economics.mjs --require-db 2>&1 | tee "$RUNNER_TEMP/data-economics.log"
 
+      # The size warning used to be a line in this log and nothing else: at 277 MB on 24 Dec 2026 the only
+      # reason anyone heard was that one table had also passed its own budget. While the database is past
+      # its warning line (250 MB) a person now gets one message a week, with the days left at the present
+      # growth, whether or not anything else failed. Past the act-now line the run is red and pages nightly.
+      # Monday's run (UTC) is Tuesday 9am in Sydney.
+      - name: Weekly size warning
+        id: size
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        shell: bash
+        run: |
+          line=$(grep -oE 'RUNWAY: .*' "$RUNNER_TEMP/data-economics.log" 2>/dev/null | head -1 | sed 's/^RUNWAY: //' || true)
+          if grep -qE '^\s+(WARN|FAIL): database ' "$RUNNER_TEMP/data-economics.log" 2>/dev/null && [ "$(date -u +%u)" = "1" ] && [ -n "$line" ]; then
+            echo "text=$line" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Send the size warning
+        if: ${{ !cancelled() && steps.size.outputs.text != '' }}
+        uses: ./.github/actions/notify-failure
+        with:
+          title: 'Lyra database is past its 250 MB warning line'
+          detail: ${{ steps.size.outputs.text }}
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
+
       # And the read side of drift: a column the app names that production does not have turns
       # every dashboard read into a 400 and the app into its demo dataset.
       - name: Every column the app names exists in production

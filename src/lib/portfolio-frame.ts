@@ -64,7 +64,7 @@ export interface IndexSeries {
 }
 
 /** Why a purchase is not in the comparison: the first of these that holds, in this order. */
-export type LeftOutReason = 'price' | 'split' | 'cost' | 'date' | 'early';
+export type LeftOutReason = 'price' | 'checking' | 'split' | 'cost' | 'date' | 'early';
 
 export interface LeftOut {
   symbol: string;
@@ -99,7 +99,7 @@ export interface Comparison {
    * the share cannot be worked out.
    */
   coveredPct: number | null;
-  /** The first day the index figures reach. A purchase before it is left out. */
+  /** The first day of the figures the money is set against: the fund's when dividends count, else the index's. A purchase before it is left out. */
   seriesFrom: string;
 }
 
@@ -128,7 +128,8 @@ function closeAt(series: IndexSeries, date: string): number | null {
 
 function whyLeftOut(holding: PortfolioHolding, series: IndexSeries): LeftOutReason | null {
   if (!isPriced(holding)) return 'price';
-  if (holding.splitCheck) return 'split';
+  // A check still running is not one that failed: the first clears by itself, the second does not.
+  if (holding.splitCheck) return holding.splitCheck === 'pending' ? 'checking' : 'split';
   if (!hasCost(holding)) return 'cost';
   if (!holding.purchaseDate) return 'date';
   return closeAt(series, holding.purchaseDate) ? null : 'early';
@@ -273,20 +274,28 @@ export function coverWords(row: Comparison): string {
   return `Part of your ${row.currency} holdings (${share < 1 ? 'under 1' : share}% of their value)`;
 }
 
-const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+/** More names than this for one reason and the sentence gives the first three and counts the rest: a broker file can leave out thirty. */
+const NAMED = 4;
+const list = (names: string[]) => {
+  if (names.length > NAMED) return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+};
 
 /**
  * The names left out and why, as one sentence, or null when nothing was:
  * "Left out: CBA.AX and BHP.AX (no purchase date); part of NVDA (bought before the index figures start, 4 Jan 2022)."
+ * `fund` is the row's `withDividends`: the money is then set against the fund, so it is the fund's figures that start too late.
  */
-export function leftOutWords(leftOut: LeftOut[], seriesFrom: string | null): string | null {
+export function leftOutWords(leftOut: LeftOut[], seriesFrom: string | null, fund = false): string | null {
   if (leftOut.length === 0) return null;
+  const figures = fund ? 'fund figures' : 'index figures';
   const why: Record<LeftOutReason, string> = {
     price: 'no price',
+    checking: 'checking for a split',
     split: 'split not checked',
     cost: 'no cost saved',
     date: 'no purchase date',
-    early: seriesFrom ? `bought before the index figures start, ${dayWords(seriesFrom)}` : 'bought before the index figures start',
+    early: seriesFrom ? `bought before the ${figures} start, ${dayWords(seriesFrom)}` : `bought before the ${figures} start`,
   };
   const groups: Array<{ reason: LeftOutReason; partly: boolean; names: string[] }> = [];
   for (const row of leftOut) {
