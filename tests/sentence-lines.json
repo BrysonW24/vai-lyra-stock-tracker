@@ -161,7 +161,7 @@
   "src/lib/economy/series.ts": 8,
   "src/lib/economy/snapshot.ts": 1,
   "src/lib/edge/trade-plan.ts": 3,
-  "src/lib/education.ts": 87,
+  "src/lib/education.ts": 85,
   "src/lib/email/subscribe-templates.ts": 3,
   "src/lib/emerging-winner/demo.ts": 7,
   "src/lib/emerging-winner/load.ts": 3,
