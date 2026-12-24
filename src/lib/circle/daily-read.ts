@@ -271,8 +271,6 @@ function yourLines(c: Context): Line[] {
   const soon = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7)).map((e) => [e.symbol, e.date]));
   const mine = [...c.holdings, ...c.watched.map((w) => w.symbol).filter((s) => !c.holdings.includes(s))];
   const moved = c.holdings.flatMap((s) => c.days.get(s)?.change ?? []);
-  // The day the first line gives, when there is one: a move from that day need not say it again.
-  const said = moved.length ? c.session : null;
   for (const symbol of mine) {
     const due = soon.get(symbol);
     if (due) items.push({ rank: 90, symbol, line: line(`• ${c.ticker(symbol)} reports ${due === c.date ? 'today' : `on ${esc(sessionLabel(due))}`}`) });
@@ -282,13 +280,12 @@ function yourLines(c: Context): Line[] {
     if (change !== null && Math.abs(change) >= 3) {
       // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
       const on = scanned !== null ? c.session : (listed?.session ?? null);
-      const open = scanned === null && Boolean(listed?.trading);
-      const when = on === null ? '' : moveDay(on, c.ms, c.date, open, said);
+      // Whole or cut to its lead, the line says its own day. The section's first line gives a day too, but
+      // that line can be dropped for room while this one is kept, so nothing here leans on it.
+      const when = on === null ? '' : moveDay(on, c.ms, c.date, scanned === null && Boolean(listed?.trading), null);
       const news = onFile(c, symbol);
-      const start = `• ${c.ticker(symbol)} ${signed(change)}`;
-      // The lead stands in for the line when room is short, and the first line can be dropped while it is kept: it always says its own day.
-      const lead = `${start}${on === null ? '' : moveDay(on, c.ms, c.date, open, null)}`;
-      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${start}${when}${news.html}`, ...news.keys), symbol, lead } });
+      const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
+      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
     }
   }
   for (const w of c.watched) {

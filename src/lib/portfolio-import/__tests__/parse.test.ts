@@ -44,9 +44,18 @@ describe('parseBrokerCsv', () => {
     expect(result.issues).toEqual([{ line: 2, symbol: 'A2M', reason: 'This A2M trade is not marked Confirmed, so it is not counted.' }]);
   });
 
-  it('CommSec account transactions: names the file to download instead', () => {
+  it('CommSec account transactions: the trade written in Details is read, with the brokerage that is in its amount', () => {
+    const result = read(
+      ['Date,Reference,Details,Debit($),Credit($),Balance($)', '05/02/2026,R2,Direct Transfer,,1010.00,0', '03/02/2026,C1,B 10 CBA @ 100.000000,1010.00,,-1010.00'].join('\n'),
+    );
+    expect(result.broker).toBe('commsec');
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 10, purchaseDate: '2026-02-03' }]);
+    expect(result.issues).toEqual([]);
+  });
+
+  it('CommSec account transactions with no trade in them: names the file to download instead', () => {
     const result = parseBrokerCsv(
-      ['Date,Reference,Details,Debit($),Credit($),Balance($)', '03/02/2026,C1,B 10 CBA @ 100.000000,1010.00,,0'].join('\n'),
+      ['Date,Reference,Details,Debit($),Credit($),Balance($)', '05/02/2026,R2,Direct Transfer,,1010.00,0'].join('\n'),
     );
     expect(result).toMatchObject({ ok: false });
     expect(result.ok ? '' : result.error).toMatch(/Confirmations/);

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { demoDashboardData } from '@/lib/demo-data';
-import { capitalEventSource, crowdingWord, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, newsWord, scoreThemeCompanies } from '@/lib/world-radar';
+import { capitalEventSource, crowdingWord, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemeCompanies, getThemes, newsWord, scoreThemeCompanies } from '@/lib/world-radar';
 import { writtenDay } from '@/lib/local-day';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -35,6 +35,9 @@ afterEach(() => {
 });
 
 const momentum = knownScores(demoDashboardData.signals);
+
+/** The stage word explore-themes.html writes for each stage the research gives a theme. */
+const STAGE: Record<string, string> = { early: 'Early', emerging: 'Early', accelerating: 'Scaling', crowded: 'Mature', 'bubble-risk': 'Bubble risk', cooling: 'Cooling' };
 
 /** The themes list as the page builds it. */
 function radar() {
@@ -169,17 +172,26 @@ describe('labels and names that must fit on a phone', () => {
 
   it('the opened theme gives the same date and the scale, in its help, as the render draws no note', () => {
     const view = dossier(slugs[0]);
-    fireEvent.click(view.getByRole('button', { name: 'What the World Radar scores mean' }));
+    fireEvent.click(view.getByRole('button', { name: 'What the theme scores mean' }));
     expect(document.body.textContent).toContain(`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`);
   });
 
-  it('says what every stage means in the same help, now that Home gives the leading theme only', () => {
+  it('says what every stage word on the page means in the same help, now that Home gives the leading theme only', () => {
     const view = dossier(slugs[0]);
-    fireEvent.click(view.getByRole('button', { name: 'What the World Radar scores mean' }));
-    for (const what of [
-      'The theme is taking shape and evidence is still limited.', 'The first signs of adoption or investment are visible.', 'Evidence of adoption and investment is building.',
-      'Many investors already favour the theme, leaving it more exposed if sentiment turns.', 'Expectations may have run ahead of the evidence.', 'Interest and investment are slowing.',
-    ]) expect(document.body.textContent).toContain(what);
+    fireEvent.click(view.getByRole('button', { name: 'What the theme scores mean' }));
+    // The help explains the words a reader sees under a theme's name: the render's three, and the two no theme carries today.
+    for (const [term, what] of [
+      ['Early', 'The theme is taking shape: the first signs of adoption or investment are visible, and evidence is still limited.'],
+      ['Scaling', 'Evidence of adoption and investment is building.'],
+      ['Mature', 'Many investors already favour the theme, leaving it more exposed if sentiment turns.'],
+      ['Bubble risk', 'Expectations may have run ahead of the evidence.'],
+      ['Cooling', 'Interest and investment are slowing.'],
+    ]) {
+      expect(document.body.textContent).toContain(what);
+      expect(within(document.body).getAllByText(term).length).toBeGreaterThan(0);
+    }
+    // Every word a theme row can show is one of the words explained.
+    for (const t of getThemes()) expect(['Early', 'Scaling', 'Mature', 'Bubble risk', 'Cooling']).toContain(STAGE[t.maturity]);
   });
 });
 
@@ -208,6 +220,22 @@ it('renders compact US amounts without a trailing decimal on whole millions', ()
 });
 
 describe('/themes as explore-themes.html draws it', () => {
+  it('writes a theme\'s stage and its count of companies as one plain line under its name, in the render\'s three stage words', () => {
+    const { container } = radar();
+    const rows = [...container.querySelectorAll<HTMLAnchorElement>('a[href^="/themes/"]')];
+    expect(rows).toHaveLength(getThemes().length);
+    for (const row of rows) {
+      const t = getThemes().find((x) => `/themes/${x.slug}` === row.getAttribute('href'))!;
+      const count = getThemeCompanies(t.slug).length;
+      const line = within(row).getByText(`${STAGE[t.maturity]} · ${count} ${count === 1 ? 'company' : 'companies'}`);
+      // One line of words, with no tag inside it.
+      expect(line.children).toHaveLength(0);
+      expect(line.className).not.toMatch(/\bborder\b|\bbg-/);
+    }
+    // The research's own words for a stage are not on the list.
+    expect(rows.map((row) => row.textContent).join(' ')).not.toMatch(/accelerating|crowded|emerging/i);
+  });
+
   it('opens on the count in words and the dated notice, with the score help one tap deeper, by How it scores', () => {
     const themes = getThemes();
     const three = render(<ThemeRadar themes={themes.slice(0, 3)} />);
@@ -215,12 +243,12 @@ describe('/themes as explore-themes.html draws it', () => {
     expect(three.getByText(`Written research to ${RESEARCH_AS_OF}`)).toBeTruthy();
     expect(three.getByText('Not a live feed.')).toBeTruthy();
     expect(three.getByText('Theme scores are research scores.')).toBeTruthy();
-    expect(three.queryByRole('button', { name: 'What the World Radar scores mean' })).toBeNull();
+    expect(three.queryByRole('button', { name: 'What the theme scores mean' })).toBeNull();
     cleanup();
     expect(render(<ThemeRadar themes={themes.slice(0, 1)} />).getByText('One theme and the companies in it')).toBeTruthy();
     cleanup();
     const opened = dossier(themes[0].slug);
-    const help = opened.getByRole('button', { name: 'What the World Radar scores mean' });
+    const help = opened.getByRole('button', { name: 'What the theme scores mean' });
     expect(help.parentElement?.textContent).toBe('How it scores');
   });
 
@@ -254,7 +282,7 @@ describe('/themes as explore-themes.html draws it', () => {
 
   it('says a failed read in two lines, with no count it cannot know, and offers Try again', () => {
     const view = render(<ThemeRadar themes={[]} />);
-    expect(view.getByRole('heading', { level: 1 }).textContent).toBe('World Radar');
+    expect(view.getByRole('heading', { level: 1 }).textContent).toBe('Themes');
     expect(view.getByText('Data unavailable')).toBeTruthy();
     expect(view.getByText('Lyra could not read the themes.')).toBeTruthy();
     expect(view.getByText('Nothing is shown in its place.')).toBeTruthy();
@@ -266,15 +294,19 @@ describe('/themes as explore-themes.html draws it', () => {
 describe('an opened theme as explore-themes.html draws it', () => {
   const theme = (slug: string) => getThemes().find((t) => t.slug === slug)!;
 
-  it('heads with the count of companies, keeps the stage, and keeps confidence and the years one tap deeper', () => {
+  it('heads with the stage and the count of companies in one line, and keeps confidence, the years and the research\'s own stage word one tap deeper', () => {
     const grid = theme('power-grid');
     const companies = scoreThemeCompanies('power-grid', momentum);
     const view = dossier('power-grid');
-    expect(view.getByText(`${companies.length} companies`)).toBeTruthy();
+    // The render's sub: "Early · 16 companies". The research calls this theme accelerating, which the render writes as Scaling.
+    expect(grid.maturity).toBe('accelerating');
+    expect(view.getByText(`Scaling · ${companies.length} companies`)).toBeTruthy();
     expect(view.queryByText(new RegExp(`companies · ${grid.horizon}`))).toBeNull();
-    expect(view.getByText(grid.maturity)).toBeTruthy();
     const more = view.getByText('More about the idea').closest('details') as HTMLDetailsElement;
     expect(more.open).toBe(false);
+    // The research's own word is kept, one tap down, and nowhere above it.
+    expect(within(more).getByText('Stage in the research').parentElement?.textContent).toBe('Stage in the researchAccelerating');
+    for (const el of view.queryAllByText(/^accelerating$/i)) expect(more.contains(el)).toBe(true);
     expect(within(more).getByText('Confidence')).toBeTruthy();
     expect(within(more).getByText(`${grid.confidence} of 100`)).toBeTruthy();
     expect(within(more).getByText(grid.horizon.replace('-', ' to '))).toBeTruthy();

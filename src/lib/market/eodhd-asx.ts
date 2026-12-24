@@ -5,6 +5,7 @@ import { localDayIso } from '@/lib/local-day';
 import type { UniverseTicker } from '@/lib/universe';
 import type { MarketQuote } from './quote';
 import type { HoldingActions } from './corporate-actions';
+import { asxCloseWindow, assessAsxCloses, type AsxCloses } from './asx-close';
 
 const SYMBOL = /^[A-Z0-9-]{1,9}\.AX$/;
 export const EODHD_ASX_SOURCE = 'EODHD · ASX';
@@ -115,28 +116,49 @@ async function readCloses(symbol: string, from: string, to: string): Promise<Clo
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** A checked pair of closes outlives a long weekend, so a failed refresh still has something dated to show. */
+const CHECKED_KEEP_SECONDS = 8 * 86_400;
+/** How long a refused reply stands before the provider is asked again: reloads must not spend the day's calls. */
+const RETRY_SECONDS = 1_800;
+const checkedKey = (symbol: string) => `eodhd:asx:checked:v1:${symbol}`;
+
+function quoteOf(symbol: string, name: string | null, closes: AsxCloses): MarketQuote {
+  return {
+    valid: true, symbol, name, price: closes.latest.close, previousClose: closes.prior.close, currency: 'AUD', exchange: 'ASX',
+    changePercent: null, sessionDate: closes.latest.session, source: EODHD_ASX_SOURCE,
+  };
+}
+
+/**
+ * The latest ASX close with the close of the session just before it, so the two make one day's move. A reply
+ * that does not hold exactly those two sessions is refused; the last pair that was checked is then given
+ * under its own date and marked `olderClose`, never the refused figures.
+ */
 export async function readAsxQuote(symbol: string, now = new Date()): Promise<MarketQuote | null> {
   if (!asxFeedEnabled() || !isAsxSymbol(symbol)) return null;
   const listing = (await readAsxDirectory()).find((row) => row.symbol === symbol);
   if (!listing) return null;
-  const today = localDayIso(now);
-  const hour = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23' }).format(now);
-  // A morning read can return yesterday's close. Refresh for the 6 pm Sydney briefing and reuse that read on the ticker page.
-  const slot = Number(hour) >= 18 ? 'evening' : 'day';
-  const key = `eodhd:asx:close:v2:${symbol}:${today}:${slot}`;
+  const window = asxCloseWindow(now);
+  if (!window) return null;
+  // A morning read expects yesterday's close; from 6 pm Sydney the day's own. Each slot is read once.
+  const key = `eodhd:asx:close:v3:${symbol}:${window.day}:${window.slot}`;
   const kept = await cacheGet<MarketQuote>(key);
   if (kept) return kept;
-  const closes = await readCloses(symbol, localDayIso(new Date(now.getTime() - 21 * DAY_MS)), today);
-  const latest = closes?.at(-1);
-  if (!latest) return null;
-  const prior = closes?.filter(row => row.date < latest.date).at(-1);
-  const quote: MarketQuote = {
-    ...(prior && Date.parse(latest.date) - Date.parse(prior.date) <= 5 * DAY_MS ? {previousClose: prior.close} : {}),
-    valid: true, symbol, name: listing.name, price: latest.close, currency: 'AUD', exchange: 'ASX',
-    changePercent: null, sessionDate: latest.date, source: EODHD_ASX_SOURCE,
-  };
-  await cacheSet(key, quote, 86_400);
-  return quote;
+  const last = await cacheGet<AsxCloses>(checkedKey(symbol));
+  if (!(await cacheGet<string>(`${key}:refused`))) {
+    const rows = await read<unknown>(`eod/${providerSymbol(symbol)}`, { from: window.previous, to: window.session, period: 'd' });
+    const result = assessAsxCloses(symbol, window, rows, now.toISOString(), last);
+    if ('closes' in result) {
+      const quote = quoteOf(symbol, listing.name, result.closes);
+      await cacheSet(checkedKey(symbol), result.closes, CHECKED_KEEP_SECONDS);
+      await cacheSet(key, quote, 86_400);
+      return quote;
+    }
+    await cacheSet(`${key}:refused`, result.refused, RETRY_SECONDS);
+  }
+  if (!last || last.symbol !== symbol || last.latest.session > window.session) return null;
+  const quote = quoteOf(symbol, listing.name, last);
+  return last.latest.session === window.session ? quote : { ...quote, olderClose: { expectedSession: window.session } };
 }
 
 export interface AsxFundamentals {
