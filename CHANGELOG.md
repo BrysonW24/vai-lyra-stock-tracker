@@ -501,7 +501,7 @@ Losing your connection no longer costs you the page.
 
 ### Changed
 
-- If part of a page fails to load while you are offline, Lyra keeps the page open and offers a Reload button. Before, it reloaded by itself, and you lost the page and anything you had typed.
+- If part of a page fails to load while you are offline, Lyra no longer reloads by itself. It offers a Reload button for when you are back online.
 
 ## [0.823.1] - 2026-12-24
 
@@ -594,7 +594,7 @@ One person's failed read no longer holds up everyone else's.
 
 ### Changed
 
-- If Lyra hits an error while preparing one person's Telegram read, everyone after them now gets theirs on time. Before, they waited for the next try, up to half an hour later. Nobody is sent the same read twice.
+- If Lyra hits an error while preparing one person's Telegram read, everyone after them now gets theirs on time. Before, they waited for the next try, up to half an hour later.
 
 ## [0.815.0] - 2026-12-24
 
@@ -897,7 +897,7 @@ Charts: a long note on a mark wraps, and two dates on one day both show.
 
 ### Changed
 
-- The words that open on a mark in a chart now wrap inside the card on a narrow phone instead of running off it.
+- In the picture library, the words that open on a mark in a chart now wrap inside the card on a narrow phone instead of running off it.
 - Two dividend dates on the same day no longer hide each other: the second sits just above the first.
 - A holding kept in two accounts gets a tile for each.
 - Health dots draw nothing when the count of checks was not read, instead of a broken figure.
