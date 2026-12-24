@@ -12,6 +12,7 @@ import { Insight } from '@/components/Insight';
 import { HowItWorksPanel } from './HowItWorksPanel';
 import { FlagsPanel } from './FlagsPanel';
 import { CliPanel } from './CliPanel';
+import type { PaperBotStart } from '@/lib/trading/paper-bot-link';
 import { runErrorText, type Account, type Action as PaperAction, type BotRun, type CliEntry, type Flag, type Intent, type MarketQuote } from './paper-bot-types';
 
 /**
@@ -34,13 +35,18 @@ const NOT_SAVED = {
 /** The same, where a fill is typed and not tapped. */
 const CLI_NOT_SAVED = 'You are not signed in, so a fill made here is not saved.';
 
-export function PaperBotView({ isTour, guest = false }: {
+export function PaperBotView({ isTour, guest = false, start }: {
   isTour?: boolean;
+  /**
+   * The company and shares the page's address named (src/lib/trading/paper-bot-link.ts). The draft opens on them and
+   * that is all: nothing is proposed until the person presses it. Read once, when the page opens.
+   */
+  start?: PaperBotStart;
   /** Nobody is signed in on a site with accounts: position alerts are kept per account, so they are not asked for. */
   guest?: boolean;
 }) {
-  const [symbol, setSymbol] = useState('NVDA');
-  const [quantityInput, setQuantityInput] = useState('10');
+  const [symbol, setSymbol] = useState(start?.symbol ?? 'NVDA');
+  const [quantityInput, setQuantityInput] = useState(String(start?.quantity ?? 10));
   // The paper intent builder executes whole shares.
   const parsedQuantity = Number(quantityInput);
   const quantity = /^\d+$/.test(quantityInput.trim()) && Number.isSafeInteger(parsedQuantity) && parsedQuantity > 0
@@ -50,7 +56,7 @@ export function PaperBotView({ isTour, guest = false }: {
   const [liveQuote, setLiveQuote] = useState<MarketQuote | null>(null);
   const [alertsOn, setAlertsOn] = useState(true);
   const [tour, setTour] = useState(false);
-  const [form, setForm] = useState(false);
+  const [form, setForm] = useState(Boolean(start));
   const [loading, setLoading] = useState(true);
   const [closeError, setCloseError] = useState('');
   const [details, setDetails] = useState(false);
