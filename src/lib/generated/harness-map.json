@@ -896,6 +896,7 @@
         "src/lib/lessons.ts",
         "src/lib/glossary.ts",
         "src/lib/learn-progress.ts",
+        "src/lib/learn-level.ts",
         "src/lib/practice.ts",
         "src/lib/trade-reflections.ts",
         "src/lib/flags.ts",
