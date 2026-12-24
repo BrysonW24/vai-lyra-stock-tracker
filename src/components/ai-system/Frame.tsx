@@ -19,7 +19,7 @@ export async function Frame({ title, sub, backHref, beside, narrow = false, chil
           {beside}
         </div>
         {children}
-        <SourceLine words="A check compares this list with the app's code on every change." href={RULES} linkLabel="Rules and checks" />
+        <SourceLine words="On every change, a check looks for each part in the app's code." href={RULES} linkLabel="Rules and checks" />
       </div>
     </AppShell>
   );

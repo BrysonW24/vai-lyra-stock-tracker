@@ -3,7 +3,7 @@
  * state. /transparency draws its map and its counts from here, so a count is never typed.
  *
  * The words are public. No file names, addresses, table names, limits or how a guard could be got round:
- * say what a guard protects. Which file proves each entry is in __tests__/evidence.test.ts, which fails
+ * say what a guard protects. Which file proves each entry is in scripts/check-ai-map.mjs, which fails
  * when an entry and the code disagree. Change the entry here when you build, switch or remove a part.
  */
 export type State = 'working' | 'partly' | 'off' | 'planned';
@@ -83,7 +83,7 @@ export const PARTS: Group[] = [
       { id: 'calendar', name: 'Calendar', state: 'working', today: ['Company reports and economic dates.'] },
       { id: 'economy', name: 'Economy', state: 'working', today: ['Official Australian figures.'] },
       { id: 'past-chats', name: 'Past chats', state: 'working', today: ['Your last few turns, unless you switched that off.'] },
-      { id: 'your-press', name: 'Your press', state: 'planned', first: 'stories', today: ['Ask is not given news about the names you own.'], later: 'Reads the stories about your names' },
+      { id: 'your-press', name: 'Your press', state: 'partly', first: 'stories', today: ['Ask about a name and it may be given one recent headline on it.', 'It does not read the news on everything you own.'], later: 'Reads the stories about your names' },
       { id: 'past-ideas', name: 'Past ideas', state: 'planned', first: 'idea-record', today: ['It cannot read back an idea it gave you.'], later: 'Reads how its earlier ideas went' },
     ],
   },
@@ -128,9 +128,9 @@ export const PARTS: Group[] = [
       { id: 'ideas', name: 'Ideas', state: 'working', today: ["A short brief on an idea Lyra's scout found."] },
       { id: 'updates', name: 'Updates', state: 'working', today: ["The last US session, and the evening's news."] },
       { id: 'filing-page', name: 'Filing page', state: 'working', today: ['A checked summary, shown when you open a filing.'] },
-      { id: 'telegram', name: 'Telegram', state: 'partly', today: ['Answers questions only in an invited group.', 'Any other connected chat gets commands, not answers.'] },
+      { id: 'telegram', name: 'Telegram', state: 'partly', today: ['Answers questions only for invited people, in their own chat.', 'Any other connected chat gets commands, not answers.'] },
       { id: 'page-help', name: 'Page help', state: 'partly', first: 'pages-tell', today: ['Ask can explain some pages, not all of them.'], later: 'Knows what is on the page you are looking at' },
-      { id: 'speaks-first', name: 'Speaks first', state: 'planned', today: ['Nothing opens a conversation with you.', 'You always go first.'], later: 'Opens with one thing worth your time' },
+      { id: 'speaks-first', name: 'Speaks first', state: 'planned', today: ['Lyra sends reads and alerts, but never starts a conversation.'], later: 'Opens with one thing worth your time' },
     ],
   },
   {
@@ -143,7 +143,7 @@ export const PARTS: Group[] = [
       { id: 'second-look', name: 'Second look', state: 'working', seen: '2026-12-24', today: ['A model marks the market read after it is published.'] },
       { id: 'chart-read', name: '100-chart read', state: 'off', seen: '2026-12-25', today: ['Would write a few lines on 100 market charts.'] },
       { id: 'telegram-reads', name: 'Telegram reads', state: 'working', switch: 'accountReads', today: ['A morning and evening read to every connected chat.'] },
-      { id: 'press-watch', name: 'Press watch', state: 'planned', first: 'stories', today: ['Nothing looks for your names in the news.'], later: 'Looks for your names in the news' },
+      { id: 'press-watch', name: 'Press watch', state: 'partly', first: 'stories', today: ['The evening briefing puts items on your names first.', 'Nothing searches the wider news for them.'], later: 'Searches the news for your names' },
       { id: 'looks-into-it', name: 'Looks into it', state: 'planned', first: 'notes', today: ['Nothing reads up on a worry you told it about.'], later: 'Reads up on what worries you' },
       { id: 'idea-results', name: 'Idea results', state: 'planned', first: 'idea-record', today: ['Nothing looks back at an idea it gave you.'], later: 'Checks each idea after 20 trading days' },
     ],
@@ -153,6 +153,7 @@ export const PARTS: Group[] = [
     name: 'What it keeps',
     items: [
       { id: 'chats', name: 'Chats', state: 'working', today: ['The question and the answer when you are signed in, unless you switched that off.'] },
+      { id: 'telegram-chats', name: 'Telegram chats', state: 'working', today: ["An invited person's last few messages, for up to 7 days."] },
       { id: 'your-trades', name: 'Your trades', state: 'working', today: ['Kept only after you press Confirm.'] },
       { id: 'your-alerts', name: 'Your alerts', state: 'working', today: ['The price you set for a name you watch.'] },
       { id: 'your-facts', name: 'Your facts', state: 'partly', first: 'notes', today: ['Short facts you type in Account are saved.', 'They can shape a suggested question, but never the words of an answer.'], later: 'Ask uses them, and says when it did' },
@@ -183,7 +184,7 @@ export const CAN_DO: Group[] = [
     items: [
       { id: 'in-ask', name: 'In Ask', state: 'working', today: ['Answers a typed question in the app.'] },
       { id: 'many-sources', name: 'Many sources', state: 'working', today: ['Reads the scan, your names, filings, fund moves, the calendar and the economy for one answer.'] },
-      { id: 'on-telegram', name: 'On Telegram', state: 'partly', today: ['Answers a question sent by message, only in an invited group.'] },
+      { id: 'on-telegram', name: 'On Telegram', state: 'partly', today: ['Answers questions only for invited people, in their own chat.'] },
       { id: 'its-sources', name: 'Its sources', state: 'partly', first: 'figure-source', today: ['A question about a company lists the records behind the answer.', 'A figure in the text does not carry its own source and date.'], later: 'Each figure says where it came from, and when' },
       { id: 'one-picture', name: 'One picture', state: 'partly', first: 'figure-source', today: ["Draws one line: the first name's score over 30 days."], later: 'The picture that suits the question' },
       { id: 'live-charts', name: 'Live charts', state: 'planned', first: 'figure-source', today: ['No chart in an answer can be touched or changed.'], later: 'Charts you can touch, inside an answer' },
@@ -233,7 +234,7 @@ export const CAN_DO: Group[] = [
       { id: 'your-price', name: 'Your price', state: 'working', today: ['Tells you when an hourly close crosses the price you set.'] },
       { id: 'big-moves', name: 'Big moves', state: 'working', today: ['Tells you when something you own passes a set gain or loss.'] },
       { id: 'daily-reads', name: 'Daily reads', state: 'working', switch: 'accountReads', today: ['A morning and evening read to every connected chat.'] },
-      { id: 'bad-press', name: 'Bad press', state: 'planned', first: 'stories', today: ['Nothing matches a bad story to what you own.'], later: 'Tells you, because you own it' },
+      { id: 'bad-press', name: 'Bad press', state: 'planned', first: 'stories', today: ['Nothing tells a bad story from a good one.'], later: 'Tells you, because you own it' },
       { id: 'the-reason', name: 'The reason', state: 'planned', first: 'stories', today: ['An alert says what happened, not why.'], later: 'Says what was reported that day' },
     ],
   },

@@ -1,40 +1,45 @@
+#!/usr/bin/env node
 /**
- * The map of the AI against the code. Every entry names the file that proves it and a piece of that file,
- * and a part that is not built, or only partly there, names what must NOT be in the code yet. Build,
- * switch or remove a part without changing parts.ts and this fails: change the entry, then its line here.
+ * check:ai-map - the public map of Lyra's AI (/transparency) cannot say something the code does not.
  *
- * File names live only in this test. The page is public and shows none (the last block checks that).
+ * The page is drawn from one list, src/lib/ai/system-map/parts.ts. This compares that list with the code,
+ * both ways:
+ *
+ *   1. on the page, not in the code -> every entry names the file that proves it and a piece of that file.
+ *   2. in the code, not on the page -> an entry that is not built, or only partly there, names what must
+ *      not be in the code yet; and every job in src/lib/ai/ai-components.json has an entry that is built.
+ *
+ * Build, switch or remove a part without changing the list and this fails: change the entry, then its
+ * line here. File names live only here, because the page is public and shows none. What can be proved by
+ * running code (the models, the guards, the words a reader sees) is in the tests beside the list.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import components from '@/lib/ai/ai-components.json';
-import pool from '@/lib/ai/model-pool.json';
-import { AI_AGENTS_NOT_WIRED } from '@/lib/ai/policy';
-import { CAN_DO, FIRST, MODEL_NAMES, PARTS, allItems, countOf, findItem } from '@/lib/ai/system-map/parts';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CAN_DO, PARTS } from '../src/lib/ai/system-map/parts.ts';
 
-const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const errors = [];
+const read = (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), 'utf8') : '');
 const CHAT = 'src/app/api/ai/chat/route.ts';
 const WORKERS = 'workers/stock_scanner';
 const FLOWS = '.github/workflows';
 
-const tree = (dir: string): string[] =>
-  readdirSync(join(process.cwd(), dir), { withFileTypes: true }).flatMap((entry) =>
+
+const tree = (dir) =>
+  readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? (/^(node_modules|__pycache__|\..*)$/.test(entry.name) ? [] : tree(`${dir}/${entry.name}`)) : [`${dir}/${entry.name}`],
   );
-const FILES = ['src', 'workers', 'supabase'].flatMap(tree);
+/** The page's own files are named after the parts, so they prove nothing. */
+const FILES = ['src', 'workers', 'supabase'].flatMap(tree).filter((file) => !/ai\/system-map|components\/ai-system/.test(file));
 
-/** In the code today: a file, and a piece of it. */
-type Proof = [file: string, piece: RegExp];
-interface Evidence {
-  has?: Proof[];
-  /** What must not be there yet: a piece of a file, or any file with such a name. */
-  lacks?: Array<Proof | RegExp>;
-}
+/*
+ * One line an entry. `has` is in the code today: a file, and a piece of it. `lacks` must not be there yet:
+ * a piece of a file, or any file with such a name.
+ */
+const NIGHTLY = (name) => [`${FLOWS}/${name}.yml`, /^\s+- cron: /m];
 
-const NIGHTLY = (name: string): Proof => [`${FLOWS}/${name}.yml`, /^\s+- cron: /m];
-
-const PART_EVIDENCE: Record<string, Evidence> = {
+const PART_EVIDENCE = {
   'prices-scores': { has: [[`${WORKERS}/main.py`, /Scanner finished/]] },
   'your-names': { has: [['src/lib/ai/context-card.ts', /goal_target_amount/]] },
   filings: { has: [['src/lib/ai/company-research-live.ts', /filing/i]] },
@@ -43,7 +48,7 @@ const PART_EVIDENCE: Record<string, Evidence> = {
   calendar: { has: [[CHAT, /readCalendarForAi\(\)/]] },
   economy: { has: [[CHAT, /readEconomyForAi\(/]] },
   'past-chats': { has: [[CHAT, /loadRecentChatTurns\(/]] },
-  'your-press': { lacks: [[CHAT, /marketHeadlines|worldNews/], /(bad|your)[-_]press/i] },
+  'your-press': { has: [['src/lib/ai/company-research-live.ts', /story\.tickers\.includes\(symbol\)/]], lacks: [[CHAT, /marketHeadlines|worldNews/], /(bad|your)[-_]press/i] },
   'past-ideas': { lacks: [/\/idea[-_](record|result|history)/i] },
   limits: { has: [['src/lib/ai/answer.ts', /chargeFreeCaps/]] },
   'hidden-orders': { has: [[CHAT, /detectInjectionAttempt\(/]] },
@@ -64,7 +69,7 @@ const PART_EVIDENCE: Record<string, Evidence> = {
   ideas: { has: [['src/components/community/ScoutProposals.tsx', /ideas\/brief/]] },
   updates: { has: [['src/app/updates/page.tsx', /latestReadForPage\(/], ['src/app/updates/page.tsx', /readLatestBriefing\(/]] },
   'filing-page': { has: [['src/app/filings/[accession]/page.tsx', /filing-summaries/]] },
-  telegram: { has: [['src/lib/circle/converse.ts', /circle/]] },
+  telegram: { has: [['src/lib/circle/converse.ts', /circle/], ['src/lib/circle/handle.ts', /Only private chats hold a conversation/]] },
   'page-help': { has: [['src/lib/ai/prompts/page-guide.ts', /switch \(path\)/], ['src/lib/ai/prompts/page-guide.ts', /return null/]] },
   'speaks-first': { lacks: [/\/(speaks?|asks?)[-_]first/i] },
   'market-read': { has: [NIGHTLY('free-daily-read')] },
@@ -73,10 +78,11 @@ const PART_EVIDENCE: Record<string, Evidence> = {
   'second-look': { has: [NIGHTLY('free-content-review')] },
   'chart-read': { has: [[`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
   'telegram-reads': { has: [NIGHTLY('account-reads')] },
-  'press-watch': { lacks: [/\/press[-_]?(watch|match)/i] },
+  'press-watch': { has: [['src/lib/updates/personalise.ts', /holdingsItems/], [`${WORKERS}/briefing_subscribers.py`, /def personalise/]], lacks: [/\/press[-_]?(watch|match)/i] },
   'looks-into-it': { lacks: [/\/(looks?[-_]into|worry|worries)/i] },
   'idea-results': { lacks: [/src\/.*\/idea[-_](outcome|result)/i] },
   chats: { has: [[CHAT, /appendChatTurns\(/]] },
+  'telegram-chats': { has: [['src/lib/circle/store.ts', /TURNS_TTL = 7 \* 86_400/]] },
   'your-trades': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
   'your-alerts': { has: [['src/lib/ai/alert-request.ts', /set_level/]] },
   'your-facts': { has: [['src/app/api/memory/route.ts', /rememberFact\(/], ['src/lib/ai/reader-interests.ts', /listFacts/]], lacks: [[CHAT, /listFacts/], ['src/lib/ai/chat-context.ts', /listFacts|person_facts/], ['src/lib/ai/context-card.ts', /listFacts|person_facts/]] },
@@ -91,10 +97,10 @@ const PART_EVIDENCE: Record<string, Evidence> = {
   'your-thumbs': { has: [['src/app/api/webhooks/telegram/route.ts', /feedback/i]], lacks: [['src/components/chat/ChatWidget.tsx', /ThumbsUp|ThumbsDown/]] },
 };
 
-const CAN_DO_EVIDENCE: Record<string, Evidence> = {
+const CAN_DO_EVIDENCE = {
   'in-ask': { has: [[CHAT, /CHAT_ANSWER/]] },
   'many-sources': { has: [[CHAT, /readCalendarForAi\(\), readEconomyForAi\(/]] },
-  'on-telegram': { has: [['src/lib/circle/converse.ts', /circle/]] },
+  'on-telegram': { has: [['src/lib/circle/converse.ts', /circle/], ['src/lib/circle/handle.ts', /Only private chats hold a conversation/]] },
   'its-sources': { has: [['src/components/chat/ResearchNotes.tsx', /Behind the read on/]] },
   'one-picture': { has: [[CHAT, /async function answerChart/]] },
   'live-charts': { lacks: [/\/(live|touch)[-_]?chart/i] },
@@ -120,7 +126,7 @@ const CAN_DO_EVIDENCE: Record<string, Evidence> = {
   'your-price': { has: [[`${WORKERS}/alert_engine.py`, /def reader_level_decisions/]] },
   'big-moves': { has: [[`${WORKERS}/alert_engine.py`, /portfolio_price_move_/]] },
   'daily-reads': { has: [['src/lib/circle/account-reads.ts', /OFF unless ACCOUNT_READS_ENABLED/]] },
-  'bad-press': { lacks: [/\/bad[-_]press/i] },
+  'bad-press': { lacks: [/\/bad[-_]press/i, ['src/lib/circle/cues.ts', /\bbad\b|negative|sentiment/i]] },
   'the-reason': { lacks: [/\/alert[-_](reason|why)/i] },
   'a-buy': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
   'watched-names': { has: [['src/lib/ai/add-request.ts', /export function addRequest/]] },
@@ -135,77 +141,56 @@ const CAN_DO_EVIDENCE: Record<string, Evidence> = {
   'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /trade_readiness/]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
 };
 
-describe.each([
-  ['the map', PARTS, PART_EVIDENCE],
-  ['what it can do', CAN_DO, CAN_DO_EVIDENCE],
-] as const)('%s matches the code', (_name, groups, evidence) => {
-  const items = allItems([...groups]);
+/** Where the page shows each job a model does. */
+const JOBS = {
+  chat: 'in-ask', explain_signal: 'a-score', daily_brief: 'your-day', findings_view: 'findings', research_analyst: 'one-company',
+  trade_readiness: 'pretend-trade', scout_brief: 'community-ideas', market_story: 'the-market', smart_money: 'large-investors',
+  circle_chat: 'on-telegram', circle_note: 'daily-reads', daily_read: 'market-read', evening_briefing: 'evening-news',
+  content_review: 'second-look', filing_summary: 'filing-summaries', indicator_read: 'chart-read',
+};
 
-  it('has evidence for every entry, and none for an entry that is gone', () => {
-    expect(Object.keys(evidence).sort()).toEqual(items.map((item) => item.id).sort());
-  });
-
-  it.each(items.map((item) => [item.id, item] as const))('%s', (id, item) => {
-    const { has = [], lacks = [] } = evidence[id]!;
-    for (const [file, piece] of has) expect(read(file), `${id} says it is ${item.state}: ${file} no longer has ${piece}`).toMatch(piece);
+function check(name, groups, evidence) {
+  const items = groups.flatMap((group) => group.items);
+  for (const id of Object.keys(evidence)) if (!items.some((item) => item.id === id)) errors.push(`${name}: "${id}" has proof here and is not in the list`);
+  for (const item of items) {
+    const { id, state } = item;
+    const proof = evidence[id];
+    if (!proof) {
+      errors.push(`${name}: "${id}" is on the page and has no proof here`);
+      continue;
+    }
+    const { has = [], lacks = [] } = proof;
+    for (const [file, piece] of has) if (!piece.test(read(file))) errors.push(`${name}: "${id}" says it is ${state}, and ${file} no longer has ${piece}`);
     for (const lack of lacks) {
-      if (lack instanceof RegExp) {
-        expect(FILES.filter((file) => lack.test(file) && !/ai\/system-map|components\/ai-system/.test(file)), `${id} is ${item.state} in parts.ts, and the code now has it`).toEqual([]);
-      } else {
-        expect(read(lack[0]), `${id} is ${item.state} in parts.ts, and ${lack[0]} now has it`).not.toMatch(lack[1]);
-      }
+      const found = lack instanceof RegExp ? FILES.filter((file) => lack.test(file)) : lack[1].test(read(lack[0])) ? [lack[0]] : [];
+      if (found.length) errors.push(`${name}: "${id}" says it is ${state}, and the code now has it: ${found.join(', ')}`);
     }
     // Something that works, or half works, is proved. Something not built never claims to work.
-    if (item.state !== 'planned') expect(has.length).toBeGreaterThan(0);
-    else expect(item.later, `${id} says what it would do`).toBeTruthy();
-    if (item.later) expect(['planned', 'partly']).toContain(item.state);
+    if (state !== 'planned' && !has.length) errors.push(`${name}: "${id}" says it is ${state} and nothing proves it`);
+    if (state === 'planned' && !has.length && !lacks.length) errors.push(`${name}: "${id}" says it is not built and nothing would notice it being built`);
+    if (state === 'planned' && !item.later) errors.push(`${name}: "${id}" does not say what it would do`);
+    if (item.later && !['planned', 'partly'].includes(state)) errors.push(`${name}: "${id}" is ${state} and still says what comes later`);
     // A state the app cannot read for itself says the day someone last looked.
-    if (item.state === 'off') expect(item.seen).toMatch(/^\d{4}-\d\d-\d\d$/);
-  });
-});
+    if (state === 'off' && !/^\d{4}-\d\d-\d\d$/.test(item.seen ?? '')) errors.push(`${name}: "${id}" is off and does not say when someone last looked`);
+  }
+}
 
-describe('the facts that are counted or named', () => {
-  it('names every free model the app asks, and no other', () => {
-    const models = pool.freePool.map((target) => target.slice(target.indexOf(':') + 1));
-    expect(Object.keys(MODEL_NAMES).sort()).toEqual([...models].sort());
-    for (const target of pool.freePool) {
-      const by = target.startsWith('cloudflare:') ? 'Cloudflare' : 'Groq';
-      expect(MODEL_NAMES[target.slice(target.indexOf(':') + 1)]!.line).toContain(`run by ${by}`);
-    }
-  });
+check('the map', PARTS, PART_EVIDENCE);
+check('what it can do', CAN_DO, CAN_DO_EVIDENCE);
 
-  it('says free because every job is on open models', () => {
-    expect(Object.values(components.components).every((component) => component.mode === 'open')).toBe(true);
-  });
+const shown = [...PARTS, ...CAN_DO].flatMap((group) => group.items);
+const jobs = Object.keys(JSON.parse(read('src/lib/ai/ai-components.json')).components);
+for (const job of jobs) {
+  const item = shown.find((one) => one.id === JOBS[job]);
+  if (!item) errors.push(`jobs: a model does "${job}" and the page does not show it`);
+  else if (item.state === 'planned') errors.push(`jobs: a model does "${job}" and the page says "${item.id}" is not built`);
+}
+for (const job of Object.keys(JOBS)) if (!jobs.includes(job)) errors.push(`jobs: the page shows "${job}" and no model does it any more`);
 
-  it('counts six guards because there are six', async () => {
-    const { STOCK_OPS_GUARDS } = await import('@/lib/ai/guardrails/engine');
-    expect(STOCK_OPS_GUARDS).toHaveLength(6);
-    expect(findItem(PARTS, 'six-guards')!.item.name).toBe('Six guards');
-  });
-
-  it('has nothing writing the reason for an alert', () => {
-    expect(AI_AGENTS_NOT_WIRED).toContain('alert_composer');
-  });
-
-  it('keeps each id once, and points only at parts that exist', () => {
-    for (const groups of [PARTS, CAN_DO]) {
-      const ids = allItems(groups).map((item) => item.id);
-      expect(new Set(ids).size).toBe(ids.length);
-      for (const item of allItems(groups)) for (const used of item.uses ?? []) expect(findItem(PARTS, used), used).not.toBeNull();
-    }
-    for (const id of Object.keys(FIRST)) expect(allItems(CAN_DO).some((item) => item.first === id), id).toBe(true);
-    const count = countOf(allItems(CAN_DO));
-    expect(count.working + count.partly + count.planned + count.off).toBe(allItems(CAN_DO).length);
-  });
-
-  it('shows a reader no file name, address, setting, table or number a caller could plan around', () => {
-    const words = [...PARTS, ...CAN_DO].flatMap((group) => [group.name, ...group.items.flatMap((item) => [item.name, ...item.today, item.later ?? ''])]);
-    words.push(...Object.values(FIRST).flatMap((one) => [one.name, one.line]), ...Object.values(MODEL_NAMES).flatMap((one) => [one.name, one.line]));
-    for (const line of words) {
-      expect(line).not.toMatch(/\.(ts|tsx|py|yml|json|sql)\b|\/api\/|https?:|[a-z]+_[a-z]+|[A-Z]{3,}_[A-Z]+/);
-      expect(line).not.toMatch(/\d+ (a|per) (day|minute|person)|answers a day/i);
-      expect(line).not.toMatch(/\u2014/);
-    }
-  });
-});
+if (errors.length) {
+  console.error('check:ai-map FAILED\n');
+  for (const line of errors) console.error(`  - ${line}`);
+  console.error('\nThe page is public. Make src/lib/ai/system-map/parts.ts true, then its line in scripts/check-ai-map.mjs.');
+  process.exit(1);
+}
+console.log(`check:ai-map OK - ${shown.length} entries and ${jobs.length} jobs match the code`);
