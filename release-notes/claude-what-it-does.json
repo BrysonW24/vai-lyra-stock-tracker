@@ -1,0 +1,8 @@
+{
+  "title": "The stock page can say what a company does",
+  "highlights": [
+    "A new card gives one sentence on what a US company does, from its own annual report, with a link to the report.",
+    "For an ASX company it says plainly that Lyra doesn't have this yet."
+  ],
+  "bump": "patch"
+}
