@@ -49,6 +49,8 @@ interface TickerDetailProps {
   accountLevel?: number;
   /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
   doing?: ReactNode;
+  /** The "What is new" card (ticker-v3.html), read by the page; it draws nothing when the name has no dated item. */
+  whatIsNew?: ReactNode;
 }
 
 function MetricBar({ label, value }: { label: string; value: number }) {
@@ -102,7 +104,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing, whatIsNew }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
@@ -180,6 +182,8 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           {/* ticker-v3.html: How it is doing sits just before the news. */}
           {doing}
           <TickerNews signal={signal} {...intel} />
+          {/* ticker-v3.html: What is new follows the news. */}
+          {whatIsNew}
         </div>
 
         {/* Save and Share, the chart with indicators, the month of prices, earnings, past setups, company figures,
