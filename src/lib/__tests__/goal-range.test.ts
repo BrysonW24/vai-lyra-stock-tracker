@@ -1,120 +1,118 @@
 import { describe, expect, it } from 'vitest';
-import { LEAST_STRETCHES, monthEnds, rangeLines, replayPlan, type IndexHistory, type RangePlan } from '../goal-range';
+import { rangeWords, replayPlan, type MarketHistory, type RangePlan } from '../goal-range';
 
-/** A made-up index: `moves` are monthly factors, the first applied in Jan 1990. */
-function index(moves: number[], over: Partial<IndexHistory> = {}): IndexHistory {
-  let value = 100;
-  const months = [{ month: '1989-12', value }];
-  moves.forEach((move, i) => {
-    value *= move;
-    months.push({ month: `${1990 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, value });
-  });
-  return { name: 'Sample 500', currency: 'USD', dividends: 'before_tax', months, ...over };
-}
-const steady = (n: number, factor: number) => new Array<number>(n).fill(factor);
-const uneven = (n: number) => Array.from({ length: n }, (_, i) => 1 + 0.04 * Math.sin(i * 1.7) + 0.005);
+/** Made-up moves, the first in Jan 1990. */
+const history = (moves: number[]): MarketHistory => ({ firstMonth: '1990-01', moves });
+const steady = (n: number, move: number) => new Array<number>(n).fill(move);
+const uneven = (n: number) => Array.from({ length: n }, (_, i) => 1.005 + 0.04 * Math.sin(i * 1.7) + 0.01 * Math.sin(i / 23));
 const plan = (over: Partial<RangePlan> = {}): RangePlan => ({ startAmount: 1000, monthlyAddition: 0, months: 12, target: null, ...over });
-
-describe('monthEnds', () => {
-  it('keeps the last close of each month and leaves the newest month off', () => {
-    expect(monthEnds(['2020-01-30', '2020-01-31', '2020-02-03', '2020-02-28', '2020-03-02'], [1, 2, 3, 4, 5])).toEqual([
-      { month: '2020-01', value: 2 },
-      { month: '2020-02', value: 4 },
-    ]);
-  });
-  it('crosses a year end', () => {
-    expect(monthEnds(['2019-12-31', '2020-01-31', '2020-02-03'], [1, 2, 3])).toHaveLength(2);
-  });
-  it.each([
-    ['a missing month', ['2020-01-31', '2020-03-31', '2020-04-01'], [1, 2, 3]],
-    ['dates out of order', ['2020-02-03', '2020-01-31', '2020-03-02'], [1, 2, 3]],
-    ['a close of nought', ['2020-01-31', '2020-02-28', '2020-03-02'], [1, 0, 3]],
-    ['a close that is not a number', ['2020-01-31', '2020-02-28'], [Number.NaN, 2]],
-    ['lists of different lengths', ['2020-01-31'], [1, 2]],
-  ])('refuses %s', (_, dates, closes) => {
-    expect(monthEnds(dates as string[], closes as number[])).toBeNull();
-  });
-});
+function ready(moves: number[], wanted: RangePlan) {
+  const range = replayPlan(history(moves), wanted);
+  if (range.status !== 'ready') throw new Error(range.status);
+  return range;
+}
+/** The slow way: one stretch at a time. */
+const ends = (moves: number[], { startAmount, monthlyAddition, months }: RangePlan) =>
+  Array.from({ length: moves.length - months + 1 }, (_, s) => moves.slice(s, s + months).reduce((held, move) => held * move + monthlyAddition, startAmount));
 
 describe('replayPlan', () => {
-  it('counts one stretch for every month that can hold a whole one', () => {
-    const range = replayPlan(index(uneven(240)), plan({ months: 60 }));
-    expect(range).toMatchObject({ status: 'ready', stretches: 181, separate: 4, firstStart: '1990-01', lastStart: '2005-01' });
+  it('gives the separate count and the dates, and never how many overlapping stretches it replayed', () => {
+    const range = ready(uneven(250), plan({ months: 60 }));
+    expect(range).toMatchObject({ separate: 4, firstMonth: '1990-01', lastMonth: '2010-10' });
+    expect(Object.values(range)).not.toContain(191);
   });
   it('adds each month at its end, after the move', () => {
-    const range = replayPlan(index(steady(240, 1.01)), plan({ monthlyAddition: 100 }));
-    if (range.status !== 'ready') throw new Error(range.status);
+    const { points } = ready(steady(240, 1.01), plan({ monthlyAddition: 100 }));
     const expected = 1000 * 1.01 ** 12 + (100 * (1.01 ** 12 - 1)) / 0.01;
-    expect(range.points).toHaveLength(13);
-    expect(range.points[1]!.middle).toBeCloseTo(1110, 2);
-    expect(range.points[12]!.low).toBeCloseTo(expected, 2);
-    expect(range.points[12]!.high).toBeCloseTo(expected, 2);
+    expect(points).toHaveLength(13);
+    expect(points[1]!.middle).toBeCloseTo(1110, 2);
+    expect(points[12]!.worst).toBeCloseTo(expected, 2);
+    expect(points[12]!.best).toBeCloseTo(expected, 2);
   });
-  it('orders the stretches at each month, checked against a slow count', () => {
+  it('keeps the months in order: a fall after the deposits costs more than one before them', () => {
+    const fallFirst = [0.5, ...steady(11, 1)];
+    const fallLast = [...steady(11, 1), 0.5];
+    const wanted = plan({ startAmount: 0, monthlyAddition: 100 });
+    const { points, worstBegan, bestBegan } = ready([...fallFirst, ...fallLast], wanted);
+    expect(points[12]).toMatchObject({ worst: 650, best: 1200 });
+    expect([worstBegan, bestBegan]).toEqual(['1991-01', '1990-01']);
+  });
+  it('matches a slow count, from the worst stretch to the best', () => {
     const moves = uneven(200);
-    const range = replayPlan(index(moves), plan({ months: 24, target: 1100 }));
-    if (range.status !== 'ready') throw new Error(range.status);
-    const ends = Array.from({ length: 177 }, (_, s) => moves.slice(s, s + 24).reduce((held, move) => held * move, 1000));
+    const wanted = plan({ months: 24, monthlyAddition: 50, target: 2600 });
+    const range = ready(moves, wanted);
+    const slow = ends(moves, wanted);
     const last = range.points[24]!;
-    expect(range.reached).toBe(ends.filter((end) => end >= 1100).length);
-    expect(ends.filter((end) => end < last.low).length / 177).toBeCloseTo(0.1, 1);
-    expect(ends.filter((end) => end > last.high).length / 177).toBeCloseTo(0.1, 1);
-    expect(last.low).toBeLessThan(last.middle);
-    expect(last.middle).toBeLessThan(last.high);
+    expect(last.worst).toBeCloseTo(Math.min(...slow), 2);
+    expect(last.best).toBeCloseTo(Math.max(...slow), 2);
+    expect(slow.filter((end) => end < last.low).length / slow.length).toBeCloseTo(0.1, 1);
+    expect(slow.filter((end) => end > last.high).length / slow.length).toBeCloseTo(0.1, 1);
+    expect(range.reachedInTen).toBe(Math.round((slow.filter((end) => end >= 2600).length / slow.length) * 10));
   });
   it('counts a stretch that lands exactly on the target', () => {
-    expect(replayPlan(index(steady(240, 1)), plan({ monthlyAddition: 0.1, target: 1001.2 }))).toMatchObject({ reached: 229 });
+    expect(ready(steady(240, 1), plan({ monthlyAddition: 0.1, target: 1001.2 })).reachedInTen).toBe(10);
   });
-  it('draws nothing from too few stretches', () => {
-    expect(replayPlan(index(uneven(240 + LEAST_STRETCHES - 2)), plan({ months: 240 })).status).toBe('too_few');
-    expect(replayPlan(index(uneven(240 + LEAST_STRETCHES - 1)), plan({ months: 240 })).status).toBe('ready');
-  });
-  it('says when the plan is longer than the history', () => {
-    expect(replayPlan(index(uneven(100)), plan({ months: 120 }))).toEqual({ status: 'too_short', historyMonths: 100 });
+  it('draws nothing from one separate stretch, and draws from two', () => {
+    expect(replayPlan(history(uneven(479)), plan({ months: 240 }))).toMatchObject({ status: 'only_one', separate: 1 });
+    expect(replayPlan(history(uneven(480)), plan({ months: 240 }))).toMatchObject({ status: 'ready', separate: 2 });
+    expect(replayPlan(history(uneven(239)), plan({ months: 240 }))).toMatchObject({ status: 'too_short', separate: 0 });
   });
   it.each([
     ['part of a month', { months: 12.5 }],
     ['under a year', { months: 11 }],
-    ['over twenty years', { months: 241 }],
+    ['over thirty years', { months: 361 }],
     ['nothing to replay', { startAmount: 0 }],
     ['money below nought', { monthlyAddition: -1 }],
     ['a target of nought', { target: 0 }],
   ])('refuses %s', (_, over) => {
-    expect(replayPlan(index(uneven(400)), plan(over)).status).toBe('unreadable');
+    expect(replayPlan(history(uneven(1200)), plan(over))).toEqual({ status: 'unreadable' });
   });
-  it('refuses a history with a month missing', () => {
-    const history = index(uneven(300));
-    history.months.splice(50, 1);
-    expect(replayPlan(history, plan()).status).toBe('unreadable');
+  it.each([
+    ['no months', { firstMonth: '1990-01', moves: [] }],
+    ['a move of nought', { firstMonth: '1990-01', moves: [...steady(40, 1), 0] }],
+    ['a first month that is not one', { firstMonth: '1990-13', moves: steady(40, 1) }],
+  ])('refuses a history with %s', (_, broken) => {
+    expect(replayPlan(broken, plan())).toEqual({ status: 'unreadable' });
   });
 });
 
-describe('rangeLines', () => {
-  const lines = (history: IndexHistory, wanted: RangePlan, currency = 'USD') => rangeLines(history, wanted, currency, replayPlan(history, wanted));
+describe('rangeWords', () => {
+  const words = (moves: number[], wanted: RangePlan, currency = 'USD') => rangeWords(wanted, currency, replayPlan(history(moves), wanted));
 
-  it('says the count, the overlap, the index and what is left out', () => {
-    expect(lines(index(steady(240, 1.01)), plan({ months: 90, target: 2000 }), 'AUD')).toEqual([
-      '151 of 151 past stretches ended at A$2,000 or more.',
-      '151 past stretches of 7 years 6 months, one starting each month from Jan 1990 to Jul 2002.',
-      'They overlap: only 2 fit end to end without sharing a month.',
-      'The index is the Sample 500, with dividends put back in, before tax, in US dollars.',
-      'Your plan is in another currency, and moves in the exchange rate are left out.',
-      'Fees and your own tax are left out.',
-      'This is what happened before, not what will happen.',
-    ]);
+  it('says the worst as plainly as the best, and keeps what is left out one tap down', () => {
+    const moves = [0.5, ...steady(23, 1)];
+    expect(words(moves, plan({ target: 900 }), 'AUD')).toEqual({
+      lead: [
+        'About 9 in 10 of these stretches ended at A$900 or more.',
+        'The worst began in Jan 1990 and ended at A$500.',
+        'The best began in Feb 1990 and ended at A$1,000.',
+        'US market history: 2 separate 1-year stretches since 1990.',
+        'This is what happened before, not a forecast.',
+      ],
+      about: [
+        'The range uses every 1-year stretch from Jan 1990 to Dec 1991.',
+        'Most of them share months with each other, so they are not separate tries.',
+        'Returns are for the whole US share market, in US dollars, with dividends put back in.',
+        'They are before costs and tax, and are not adjusted for inflation.',
+        'Your goal is not in US dollars, so the exchange rate would add a swing this does not show.',
+      ],
+    });
   });
-  it('says so when only one stretch fits, and draws no figure from it', () => {
-    expect(lines(index(uneven(300)), plan({ months: 240, target: 5 }))).toEqual([
-      'There are too few past stretches to draw a range.',
-      '61 past stretches of 20 years, one starting each month from Jan 1990 to Jan 1995.',
-      'They overlap so much that only 1 fits without sharing a month.',
-    ]);
+  it('leaves the exchange rate line out for a US dollar goal, and the target line when there is none', () => {
+    const { lead, about } = words(uneven(240), plan());
+    expect(lead.join(' ')).not.toContain('or more');
+    expect(about.join(' ')).not.toContain('exchange rate');
   });
-  it('leaves the target line out when there is no target', () => {
-    expect(lines(index(uneven(240)), plan()).join(' ')).not.toContain('or more');
+  it('writes a length that is not whole years', () => {
+    expect(words(uneven(240), plan({ months: 90 })).lead).toContain('US market history: 2 separate stretches of 7 years 6 months since 1990.');
   });
-  it('never gives odds', () => {
-    const said = [lines(index(uneven(240)), plan({ target: 900 })), lines(index(uneven(60)), plan({ months: 120 })), lines(index([]), plan())].flat().join(' ');
-    expect(said).not.toMatch(/chance|probab|likely|odds|expect|forecast|%/i);
+  it('says there is only one to go on', () => {
+    expect(words(uneven(300), plan({ months: 240 }))).toEqual({ lead: ["Only one separate 20-year stretch to go on, so there's no range to draw."], about: [] });
+  });
+  it('never says all, none, a percentage or odds, even when every stretch got there or none did', () => {
+    const said = [words(steady(240, 1.01), plan({ target: 900 })), words(steady(240, 1), plan({ target: 5000 })), words(uneven(60), plan({ months: 120 })), words([], plan())];
+    expect(said[0]!.lead[0]).toContain('More than 9 in 10');
+    expect(said[1]!.lead[0]).toContain('Fewer than 1 in 10');
+    expect(JSON.stringify(said)).not.toMatch(/always|never|\ball\b|none|chance|probab|likely|odds|expect|will|%/i);
   });
 });
