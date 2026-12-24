@@ -8,7 +8,7 @@
 import { dateWords } from '@/lib/date-words';
 import { sessionDay } from '@/lib/saved-price-since';
 import { dayInWords, localDayIso } from '@/lib/local-day';
-import { exchangeOf, isTradingDayOn, tradingDaysBetween } from '@/lib/market-calendar';
+import { exchangeOf, isTradingDayOn, tradingDaysBetween, US_MARKET_HALF_DAYS } from '@/lib/market-calendar';
 
 export interface PriceAsOf {
   /** "close, Wed 9 Dec" or "15:42 New York". */
@@ -185,8 +185,8 @@ export function priceDayOf(row: { symbol: string; priceDay?: string | null; last
 }
 
 /**
- * The last session that has finished on the listing's exchange, by its own calendar and the 4pm close `quoteWhen`
- * uses. A price from before this day is an old one. US and ASX listings only.
+ * The last session that has finished on the listing's exchange, by its own calendar and a 4pm close, half days
+ * included. A price from before this day is an old one. US and ASX listings only.
  */
 export function lastFinishedSession(symbol: string, now: Date): string {
   const zone = zoneOf(symbol);
@@ -204,10 +204,13 @@ export type QuoteWhen = { live: true } | { live: false; at: string };
 /** A price this fresh, from a session still open, is the price "now". Yahoo's own delay is under this. */
 const NOW_WINDOW_MS = 30 * 60_000;
 
+/** The hour a session shuts on the exchange's own clock: 4pm, or 1pm on a New York half day. */
+const shutHour = (day: string, exchange: 'US' | 'ASX') => (exchange === 'US' && US_MARKET_HALF_DAYS.has(day) ? 13 : 16);
+
 /**
  * Whether a looked-up price may be called the price "now", and when it is from if not. "Now" needs a
  * stamp from the exchange's open session in the last half hour. Anything else is named: "Friday's
- * close" (a stamp at or after 4pm exchange time, or any earlier day), "the close on Fri 11 Dec" for one more than a trading day old, or "15:42 New York" for an
+ * close" (a stamp at or after the session shut, or any earlier day), "the close on Fri 11 Dec" for one more than a trading day old, or "15:42 New York" for an
  * older price in a session still open. A price with no stamp and no session day is never "now".
  */
 export function quoteWhen(quote: { symbol: string; asOf?: string | null; sessionDate?: string | null }, now: Date = new Date()): QuoteWhen {
@@ -223,13 +226,14 @@ export function quoteWhen(quote: { symbol: string; asOf?: string | null; session
     const place = placeOf(quote.symbol);
     return { live: false, at: `the close on ${read.label.slice('close, '.length)} (${place})` };
   }
-  // A stamp at or after 4pm on the exchange's own clock is the day's closing price, not one still moving.
-  const atClose = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(at)) >= 16;
+  // A stamp at or after the exchange shut, on its own clock, is the day's closing price, not one still moving.
+  const shutAt = shutHour(dayIn(at, zone), sessions);
+  const atClose = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(at)) >= shutAt;
   if (!read.label.startsWith('close, ') && !atClose) {
     const age = now.getTime() - at.getTime();
     // After the exchange has shut for the day, its last price before the bell is not the price now,
     // and it is not the closing price either (that comes from the closing auction): it says its time.
-    const shut = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(now)) >= 16;
+    const shut = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(now)) >= shutAt;
     return age >= 0 && age < NOW_WINDOW_MS && !read.stale && !shut ? { live: true } : { live: false, at: read.label };
   }
   if (read.stale && !read.label.startsWith('close, ')) return { live: false, at: read.label };

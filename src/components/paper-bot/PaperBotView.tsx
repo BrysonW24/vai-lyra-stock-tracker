@@ -6,6 +6,7 @@ import { Bell, Terminal } from 'lucide-react';
 import { Action, ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { formatSignedPercent } from '@/lib/format';
 import { wholeMoneyNamed } from '@/lib/money-named';
 import { PaperAccountPanel, cashText, hasPaperTrades, sharePrice } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
@@ -275,7 +276,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
             onSymbolChange={setSymbol} onQuantityChange={setQuantityInput} onQuoteResolved={setLiveQuote} />
         </fieldset>
         {!tour && liveQuote && <p className="text-sub text-ink-2">{liveQuote.symbol} · {liveQuote.name} · {liveQuote.currency} {liveQuote.price ?? 'Price unavailable'}
-          {liveQuote.changePercent != null && ` (${liveQuote.changePercent.toFixed(2)}%)`}
+          {liveQuote.changePercent != null && ` (${formatSignedPercent(liveQuote.changePercent, 2)})`}
           {liveQuote.price != null && ` ${quoteWhenWords(quoteWhen({ symbol: liveQuote.symbol, asOf: liveQuote.asOf, sessionDate: liveQuote.sessionDate }))}`}</p>}
         {!tour && estimate !== null && <p className="text-sub">About {quoted(estimate)}. {free !== null && sameCurrency &&
           (estimate > free ? 'More than your cash.' : `Cash after: ${cashText(free - estimate, account?.currency)} before fees.`)}</p>}
