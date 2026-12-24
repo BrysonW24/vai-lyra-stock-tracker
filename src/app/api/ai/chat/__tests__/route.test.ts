@@ -819,8 +819,11 @@ describe('Ask on Solo is given what the company page shows', () => {
   });
 
   it('gives the model the insider trades in the words the page uses', async () => {
+    // One read, and the date is taken from it: just after midnight UTC a read made an hour ago carries yesterday's date.
+    const read = trades();
+    mocks.insiders.mockResolvedValue(read);
     await ask(QUESTION);
-    expect(shown()).toContain(`SEC insider filings, read ${new Date().toISOString().slice(0, 10)}: ${insiderLine(trades())}.`);
+    expect(shown()).toContain(`SEC insider filings, read ${read.predictedAt.slice(0, 10)}: ${insiderLine(read)}.`);
   });
 
   it('lists SEC as a source under the answer, with its link', async () => {
