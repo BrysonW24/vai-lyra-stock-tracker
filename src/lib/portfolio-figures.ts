@@ -6,8 +6,9 @@
  * and said in words: never a nought.
  */
 import type { StatTile } from '@/components/ScreenKitCards';
-import { formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { formatWholeCurrency } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
+import { signedPct } from '@/lib/portfolio-first-card';
 import { dayPushes } from '@/lib/portfolio-lines';
 import { uniqueNames } from '@/lib/portfolio-totals';
 import type { HoldingActions } from '@/lib/market/corporate-actions';
@@ -125,8 +126,6 @@ export interface BookFigures {
 
 const named = (names: string[]) => (names.length > MAX_NAMED ? `${names.length} holdings` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''));
 const signed = (money: number, currency: string) => `${Math.round(money) > 0 ? '+' : ''}${formatWholeCurrency(money, currency)}`;
-/** One decimal, with a sign only when there is a move at that size: a flat day is "0.0%". */
-const signedPct = (pct: number) => (Math.abs(pct) < 0.05 ? '0.0%' : formatSignedPercent(pct));
 const toneOf = (money: number): StatTile['tone'] => (Math.round(money) > 0 ? 'up' : Math.round(money) < 0 ? 'down' : undefined);
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
