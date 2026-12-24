@@ -85,6 +85,18 @@ describe('what is not known is left out, never drawn as a dash or a zero', () =>
     expect(box.textContent).toContain('Checking share splits for NWR.');
   });
 
+  it('splits that could not be read: the value stays, and the gain reads "Share count unclear"', () => {
+    const box = card({ value: 'US$400', sinceBought: null, noGain: 'Share count unclear', line: null, today: null, notes: ['Share splits could not be read for NWR: value, weights and gain may not account for a split.'] });
+    const rows = within(box).getAllByRole('listitem');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain('US$400');
+    expect(rows[0]!.textContent).toContain('Share count unclear');
+    expect(box.textContent).not.toContain('%');
+    expect(box.textContent).not.toContain('since bought');
+    expect(box.querySelector('svg path[data-line]')).toBeNull();
+    expect(box.textContent).toContain('Share splits could not be read for NWR');
+  });
+
   it('no price: the share count stands alone', () => {
     const box = card({ value: null, sinceBought: null, noGain: 'No cost saved', line: null, today: null, notes: ['1 holding not priced: NWR'] });
     expect(within(box).getAllByRole('listitem')[0]!.textContent).toContain('40 shares');

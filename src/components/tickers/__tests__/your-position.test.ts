@@ -110,10 +110,23 @@ describe('a figure Portfolio holds back is held back here', () => {
     expect(position.notes.join(' ')).toContain('Share count unclear after a split for NWR');
   });
 
-  it('splits that could not be read: the figures show, with Portfolio\'s caution beside them', () => {
-    const position = yourPosition([lot({ splitCheck: 'failed' })], 'NWR', { signal })!;
-    expect(position.value).toBe('US$3,364');
+  // lyra-reader-1, 24 Dec: the one split doubt an account's holding carries. 40 shares saved at 100, now 10 after
+  // a 10 for 1 split that was not read: a "-90%" and a day's money on 40 shares would both be wrong.
+  it('splits that could not be read: the value stays under its caution, with no gain and no day\'s money', () => {
+    const position = yourPosition([lot({ splitCheck: 'failed', averagePrice: 100, currentPrice: 10 })], 'NWR', { signal: { ...signal, close: 10 }, closes })!;
+    expect(position.value).toBe('US$400');
+    expect(position.shares).toBe('40 shares');
+    expect(position.sinceBought).toBeNull();
+    expect(position.noGain).toBe('Share count unclear');
+    expect(position.line).toBeNull();
+    expect(position.today).toBeNull();
     expect(position.notes.join(' ')).toContain('Share splits could not be read for NWR');
+  });
+
+  it('says why the gain is missing in Portfolio\'s order: no cost first, then the check, then the count', () => {
+    expect(yourPosition([lot({ averagePrice: 0, splitCheck: 'failed' })], 'NWR')!.noGain).toBe(NO_COST);
+    expect(yourPosition([lot({ splitCheck: 'pending' })], 'NWR')!.noGain).toBe('Checking splits');
+    expect(yourPosition([lot({ id: 'a' }), lot({ id: 'b', splitCheck: 'failed' })], 'NWR')!.noGain).toBe('Share count unclear');
   });
 
   it('a lot with no price has no value and no gain', () => {
@@ -138,11 +151,45 @@ describe('today is left out when the price has no day change', () => {
 });
 
 describe('the line since bought', () => {
-  it('starts at nothing on the day bought and ends on the gain', () => {
+  it('starts at what was paid, runs a point a day and ends on the gain', () => {
     const line = yourPosition([lot()], 'NWR', { signal, closes })!.line!;
-    expect(line[0]).toBeCloseTo(0, 5);
+    expect(line[0]).toBe(0);
+    expect(line).toHaveLength(closes.dates.length + 1);
     expect(line.at(-1)).toBeCloseTo((84.1 / 68.95 - 1) * 100, 5);
-    expect(line).toHaveLength(closes.dates.length);
+  });
+
+  // lyra-reader-1, 24 Dec: the first close is rarely the price paid, and the small line takes its colour and its
+  // dashed level from its first point. Each case below drew a line that contradicted the figure beside it.
+  const days = ['2026-12-01', '2026-12-02', '2026-12-22', '2026-12-23'];
+  const run = (first: number, last: number) => ({ dates: days, closes: [first, (first + last) / 2, last, last], lastDayFinished: true });
+  const rises = (line: (number | null)[]) => (line.at(-1) as number) >= (line[0] as number);
+
+  it('paid 100, first close 90, now 95: the figure is down and so is the line', () => {
+    const position = yourPosition([lot({ averagePrice: 100, currentPrice: 95 })], 'NWR', { closes: run(90, 95) })!;
+    expect(position.sinceBought).toEqual({ text: '-5.0%', tone: 'down' });
+    expect(position.line![0]).toBe(0);
+    expect(rises(position.line!)).toBe(false);
+  });
+
+  it('paid 90, first close 100, now 95: the figure is up and so is the line', () => {
+    const position = yourPosition([lot({ averagePrice: 90, currentPrice: 95 })], 'NWR', { closes: run(100, 95) })!;
+    expect(position.sinceBought).toEqual({ text: '+5.6%', tone: 'up' });
+    expect(rises(position.line!)).toBe(true);
+  });
+
+  it('two lots, 10 at 50 then 30 at 100, now 80: down on what was paid for all of them, and so is the line', () => {
+    const two = [lot({ id: 'a', quantity: 10, averagePrice: 50, currentPrice: 80 }), lot({ id: 'b', quantity: 30, averagePrice: 100, currentPrice: 80, purchaseDate: '2026-12-02' })];
+    const position = yourPosition(two, 'NWR', { closes: run(50, 80) })!;
+    expect(position.sinceBought).toEqual({ text: '-8.6%', tone: 'down' });
+    expect(position.line![0]).toBe(0);
+    expect(rises(position.line!)).toBe(false);
+  });
+
+  it('a last close on the other side of the price paid from the live price: no line, so nothing contradicts the figure', () => {
+    // Paid 100. The last close read is 98, and the live price is 101.
+    const position = yourPosition([lot({ averagePrice: 100, currentPrice: 101 })], 'NWR', { closes: run(99, 98) })!;
+    expect(position.sinceBought).toEqual({ text: '+1.0%', tone: 'up' });
+    expect(position.line).toBeNull();
   });
 
   it('is not drawn without closes, or without a purchase day to start it on', () => {
