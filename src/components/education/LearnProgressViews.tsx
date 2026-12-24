@@ -177,35 +177,41 @@ export function ProgressScreen() {
   const today = localDay(new Date());
   const next = nextLesson(progress);
   return (
-    <div className="space-y-3">
-      <div className="terminal-panel rounded-panel px-4 py-3">
-        <HeadlineFigure label="Learned so far" value={String(learned)} unit={learned === 1 ? 'lesson' : 'lessons'} note={learned === 0 ? 'Three minutes is enough to start.' : 'Nicely done, and keep it easy.'} />
-      </div>
-      <ListCard title="This week">
-        {/* The kit's week: a dot for each day with a finished lesson, today marked, read as words. */}
-        <li className="pb-[14px]">
-          <WeekDots days={week.map((d) => ({ day: d.day, learned: d.learned, today: d.date === today }))} />
-        </li>
-      </ListCard>
-      <ListCard title="Tracks">
-        {TRACKS.map((track) => {
-          const done = doneInTrack(progress, track);
-          return <PlainRow key={track.id} name={track.title} second={`${done} of ${lessonsWord(track.lessons.length)}`} value={done === track.lessons.length ? 'Done' : undefined} tone="up" href={trackHref(track.id)} chevron />;
-        })}
-      </ListCard>
-      {next ? (
+    <div className="space-y-[12px]">
+      {/* One card, as drawn: the figure, then this week under its own title, then (with nothing done
+          yet) the one button. The week keeps its own name for a screen reader. */}
+      <section aria-label="Learned so far" className="terminal-panel rounded-panel">
+        <div className="p-[16px]">
+          <HeadlineFigure label="Learned so far" value={String(learned)} unit={learned === 1 ? 'lesson' : 'lessons'} note={learned === 0 ? 'Three minutes is enough to start.' : 'Nicely done. Keep it easy.'} />
+        </div>
+        <section aria-labelledby="learn-this-week">
+          <h2 id="learn-this-week" className="px-[16px] pb-[8px] text-body font-[650] text-ink">
+            This week
+          </h2>
+          {/* The kit's week: a dot for each day with a finished lesson, today marked, read as words. */}
+          <div className="px-[16px] pb-[14px]">
+            <WeekDots days={week.map((d) => ({ day: d.day, learned: d.learned, today: d.date === today }))} />
+          </div>
+        </section>
+        {learned === 0 && next ? (
+          <div className="px-[16px] pb-[16px]">
+            <Action wide href={lessonHref(next.track.id, next.n)}>
+              Start lesson 1
+            </Action>
+          </div>
+        ) : null}
+      </section>
+      {/* Learn's own Tracks card: each track's tile, its bar and Done, so the two pages never disagree. */}
+      <TracksCard />
+      {/* Next is drawn only once something is done; before that the button above is the way in. */}
+      {learned > 0 && next ? (
         <ListCard title="Next">
-          <PlainRow name={next.track.lessons[next.n - 1]!.title} second={`${next.track.title} · about ${next.track.lessons[next.n - 1]!.minutes} minutes`} href={lessonHref(next.track.id, next.n)} chevron />
+          <PlainRow name={next.track.lessons[next.n - 1]!.title} second={`${next.track.title} · ${next.track.lessons[next.n - 1]!.minutes} minutes`} href={lessonHref(next.track.id, next.n)} chevron tall />
         </ListCard>
-      ) : null}
-      {learned === 0 && next ? (
-        <Action block href={lessonHref(next.track.id, next.n)}>
-          Start lesson 1
-        </Action>
       ) : null}
       <ListCard label="Level">
         {/* The level choice (learn-progress.html's Level row): the three levels and each one's topics, on their own page. */}
-        <PlainRow name="Level" value={level ?? ''} second="From your setup answers" href="/education/path" chevron />
+        <PlainRow name="Level" value={level ?? ''} href="/education/path" chevron tall />
       </ListCard>
       <p className="text-xs text-ink-3">Your progress is kept on this device only.</p>
       {learned > 0 ? (
