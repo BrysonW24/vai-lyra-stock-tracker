@@ -1,0 +1,6 @@
+{
+  "title": "Home's alert count leaves out names you turned off",
+  "highlights": [
+    "Home's Alerts card no longer counts a name you turned alerts off for. Before, it kept counting it, so the card could say alerts were on for more names than they were."
+  ]
+}
