@@ -74,7 +74,7 @@
   about the rails, because it is built from them.</p>
 
   <div class="stats">
-    <span class="stat"><b>43</b> mapped sections</span>
+    <span class="stat"><b>44</b> mapped sections</span>
     <span class="stat"><b>16</b> skill chains</span>
     <span class="stat"><b>11</b> deterministic gates</span>
     <span class="stat"><b>5</b> enforcement layers</span>
@@ -316,6 +316,11 @@
       <div class="area" data-chains="ai-quality data-integrity" data-text="filing summaries (new sec filings summarised nightly on open models, each line checked against its passage; the opened filing on /filings) workers/filing_summaries/ .github/workflows/filing-summaries.yml supabase/migrations/117_filing_summaries.sql src/lib/sec/filing-summaries.ts src/lib/sec/filing-accession.ts src/app/filings/[accession]/ ai-quality data-integrity">
         <div class="aname">Filing summaries (new SEC filings summarised nightly on open models, each line checked against its passage; the opened filing on /filings)</div>
         <div class="apaths"><code>workers/filing_summaries/</code> <code>.github/workflows/filing-summaries.yml</code> <code>supabase/migrations/117_filing_summaries.sql</code> <code>src/lib/sec/filing-summaries.ts</code> <code>src/lib/sec/filing-accession.ts</code> <code>src/app/filings/[accession]/</code></div>
+        <div class="aowners"><button class="badge" data-chain="ai-quality" type="button">/ai-quality</button> <button class="badge" data-chain="data-integrity" type="button">/data-integrity</button></div>
+      </div>
+      <div class="area" data-chains="ai-quality data-integrity" data-text="company facts (what a company does, who runs it, where it sits, its insiders&#39; year; for the stock page) workers/company_facts/ .github/workflows/company-facts.yml supabase/migrations/129_company_facts.sql ai-quality data-integrity">
+        <div class="aname">Company facts (what a company does, who runs it, where it sits, its insiders&#39; year; for the stock page)</div>
+        <div class="apaths"><code>workers/company_facts/</code> <code>.github/workflows/company-facts.yml</code> <code>supabase/migrations/129_company_facts.sql</code></div>
         <div class="aowners"><button class="badge" data-chain="ai-quality" type="button">/ai-quality</button> <button class="badge" data-chain="data-integrity" type="button">/data-integrity</button></div>
       </div>
       <div class="area" data-chains="data-integrity" data-text="reference stock list (weekly finnhub list for type-ahead, logos, company size) workers/reference_stocks/ .github/workflows/reference-stocks.yml supabase/migrations/089_reference_stocks.sql src/app/api/reference/ src/lib/use-universe-search.ts data-integrity">

@@ -1,0 +1,8 @@
+{
+  "title": "Lyra starts gathering what a company does, who runs it and where it sits",
+  "highlights": [
+    "A daily job reads scanned US companies from SEC, Wikidata and Wikimedia: one checked sentence on what the company does, its chief executive when two sources agree, its town and country, and a year of insider buying and selling by role.",
+    "Nothing on screen changes yet. The stock page will read it next."
+  ],
+  "bump": "patch"
+}

@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 43,
+    "sections": 44,
     "chains": 16,
     "gates": 11,
     "layers": 5
@@ -651,6 +651,18 @@
         "src/lib/sec/filing-summaries.ts",
         "src/lib/sec/filing-accession.ts",
         "src/app/filings/[accession]/"
+      ],
+      "chains": [
+        "ai-quality",
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Company facts (what a company does, who runs it, where it sits, its insiders' year; for the stock page)",
+      "paths": [
+        "workers/company_facts/",
+        ".github/workflows/company-facts.yml",
+        "supabase/migrations/129_company_facts.sql"
       ],
       "chains": [
         "ai-quality",
