@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Book, Compass, FlaskConical } from 'lucide-react';
 import { Action, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { LessonCard, LineChart } from '@/components/ScreenKitCards';
 import { Chips, PageHeader, fieldLabelClass } from '@/components/ScreenKitForms';
@@ -9,7 +10,6 @@ import { tradeDay, tradeWords, useTradeLogs, type HoldingTrade } from '@/compone
 import { formatSignedPercent } from '@/lib/format';
 import type { PastSetup, PracticeRead } from '@/lib/practice';
 import { FEELING_ANSWERS, PLAN_ANSWERS, loadReflections, saveReflection, type FeelingAnswer, type PlanAnswer } from '@/lib/trade-reflections';
-import { OpenRow } from '@/app/ai-ops/OpenRow';
 
 type View = 'pattern' | 'setup' | 'reflect';
 const VIEWS: readonly View[] = ['pattern', 'setup', 'reflect'];
@@ -178,7 +178,8 @@ function Reflect({ trade }: { trade: HoldingTrade }) {
       </Action>
       {saved === 'saved' ? <Notice kind="good" headline="Saved on this device." /> : null}
       {saved === 'failed' ? <Notice kind="trouble" headline="This browser would not save it." /> : null}
-      <p className="text-xs text-ink-3">Only you see this; it is kept on this device only.</p>
+      {/* The drawing says "kept with the trade"; the answers are kept in this browser, so the line says that. */}
+      <p className="text-xs text-ink-3">Only you see this. It is kept on this device only.</p>
     </div>
   );
 }
@@ -232,7 +233,17 @@ export function PracticeView({ read, solo }: { read: PracticeRead; solo: boolean
       <div className="space-y-3">
         <PageHeader title={TITLES[view]} onBack={back} />
         {view === 'reflect' ? (
-          latest ? <Reflect trade={latest} /> : <ListCard label="Reflect"><PlainRow name="Log a trade first." second="Reflect asks about your latest logged trade." /></ListCard>
+          latest ? (
+            <Reflect trade={latest} />
+          ) : (
+            <ListCard label="Reflect">
+              {trades.state === 'unavailable' ? (
+                <PlainRow name="Your trades could not be read just now." second="Try again in a while." />
+              ) : (
+                <PlainRow name="Log a trade first." second="Reflect asks about your latest logged trade." />
+              )}
+            </ListCard>
+          )
         ) : read.state !== 'ready' ? (
           <NoSetups read={read} />
         ) : view === 'pattern' ? (
@@ -259,12 +270,19 @@ export function PracticeView({ read, solo }: { read: PracticeRead; solo: boolean
       ) : (
         <NoSetups read={read as Exclude<PracticeRead, { state: 'ready' }>} />
       )}
+      {/* The drawn rows: a tile each (a compass, a flask, a book), in the kit's own row. */}
       <ListCard label="More practice">
-        {first ? <OpenRow name="What would you do?" second="A past setup, then what happened" onOpen={() => open('setup')} /> : null}
-        <PlainRow name="Try it with fake money" second="Opens the Paper Bot" href="/paper-bot" chevron />
-        {latest ? <OpenRow name="Reflect on a trade" second={`Your ${latest.symbol} trade, ${tradeDay(latest)}`} onOpen={() => open('reflect')} /> : <PlainRow name="Reflect on a trade" second="After you log one" />}
+        {first ? <PlainRow name="What would you do?" second="A past setup, then what happened" icon={Compass} group="learn" onClick={() => open('setup')} chevron /> : null}
+        <PlainRow name="Try it with fake money" second="Opens the Paper Bot" icon={FlaskConical} group="research" href="/paper-bot" chevron />
+        {latest ? (
+          <PlainRow name="Reflect on a trade" second={`Your ${latest.symbol} trade, ${tradeDay(latest)}`} icon={Book} group="learn" onClick={() => open('reflect')} chevron />
+        ) : (
+          // "After you log one" is only true once the trades were read and there are none. A read that
+          // failed says so; one still under way says nothing yet.
+          <PlainRow name="Reflect on a trade" second={trades.state === 'ready' ? 'After you log one' : trades.state === 'unavailable' ? 'Your trades could not be read just now' : undefined} icon={Book} group="learn" />
+        )}
       </ListCard>
-      <SourceLine words="Past data only; practice is not advice." />
+      <SourceLine words="Past data only. Practice is not advice." />
     </div>
   );
 }
