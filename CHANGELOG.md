@@ -74,14 +74,6 @@ Twice as many market charts behind the daily read of the markets.
 - The US dollar against the Chinese yuan had stopped updating. It now comes from the European Central Bank.
 - No screen shows the new charts yet, so nothing on your screens changes.
 
-## [0.959.1] - 2026-12-25
-
-A check on Log a trade no longer depends on timing.
-
-### Changed
-
-- Nothing changes on any screen. The check that a lost answer brings Open your trade log into view now waits for the page to scroll, so it no longer fails at random.
-
 ## [0.959.0] - 2026-12-25
 
 The 5-day follow-up counts similar setups properly.
@@ -118,14 +110,6 @@ Visitor counts keep to the page and a fixed button name.
 
 - Lyra's visitor counts now send only the kind of page you opened and whether Ask or Explore was opened from the menu.
 - The privacy page says exactly what is counted.
-
-## [0.957.2] - 2026-12-25
-
-A steadier check on Back.
-
-### Changed
-
-- One of our own browser checks on the Back button now waits for the page to arrive first. Nothing on any screen changes.
 
 ## [0.957.1] - 2026-12-25
 

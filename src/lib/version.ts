@@ -91,14 +91,6 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.959.1',
-    date: '2026-12-25',
-    title: 'A check on Log a trade no longer depends on timing',
-    highlights: [
-      'Nothing changes on any screen. The check that a lost answer brings Open your trade log into view now waits for the page to scroll, so it no longer fails at random.',
-    ],
-  },
-  {
     version: '0.959.0',
     date: '2026-12-25',
     title: 'The 5-day follow-up counts similar setups properly',
@@ -133,14 +125,6 @@ export const RELEASES: Release[] = [
     highlights: [
       'Lyra\'s visitor counts now send only the kind of page you opened and whether Ask or Explore was opened from the menu.',
       'The privacy page says exactly what is counted.',
-    ],
-  },
-  {
-    version: '0.957.2',
-    date: '2026-12-25',
-    title: 'A steadier check on Back',
-    highlights: [
-      'One of our own browser checks on the Back button now waits for the page to arrive first. Nothing on any screen changes.',
     ],
   },
   {
