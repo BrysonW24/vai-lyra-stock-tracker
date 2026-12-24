@@ -59,8 +59,8 @@ describe('accountsHistory', () => {
   });
 
   it('still gives no total two years after the report that showed the part beside it', () => {
-    const got = accountsHistory(facts({ Revenues: [flow(2024, 300 * M)], [CONTRACTS]: [2024, 2025, 2026].map((year) => flow(year, (100 + year - 2024) * M)) }))!;
-    expect(got.years.map((year) => year.sales)).toEqual([300 * M, null, null]);
+    const got = accountsHistory(facts({ Revenues: [flow(2024, 300 * M)], [CONTRACTS]: [flow(2024, 100 * M), ...[2024, 2025, 2026].map((year) => flow(year, (100 + year - 2024) * M, '2027-02-10'))] }))!;
+    expect(got.years.map((year) => year.sales)).toEqual([null, null, null]);
   });
 
   it('uses the restated year, not the larger total from before a division was sold', () => {

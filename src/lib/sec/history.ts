@@ -67,10 +67,10 @@ function salesByYear(facts: CompanyFacts, ends: string[]): Array<number | null> 
     return points.map((point) => (point && point.filed === latest ? point.val : null));
   });
   const largest = (values: Array<number | null>) => values.reduce<number | null>((most, value) => (value === null ? most : most === null ? value : Math.max(most, value)), null);
-  return byTag.map((own, year) => {
+  return byTag.map((own) => {
     const total = largest(own);
     const chosen = own.indexOf(total);
-    if (total === null || own.some((value, tag) => value === null && isPart(facts, REVENUE[chosen]!, REVENUE[tag]!, ends[year]!))) return null;
+    if (total === null || own.some((value, tag) => value === null && isPart(facts, REVENUE[chosen]!, REVENUE[tag]!))) return null;
     const onlyPart = byTag.some((other) => {
       const same = largest(other.map((value, tag) => (own[tag] === null ? null : value)));
       const all = largest(other);
