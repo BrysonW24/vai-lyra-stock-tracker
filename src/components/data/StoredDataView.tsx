@@ -1,15 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Action, GroupLabel, HeadlineFigure, Notice, SourceLine } from '@/components/ScreenKit';
+import { TrendingUp } from 'lucide-react';
+import { Action, GroupLabel, HeadlineFigure, IconTile, Notice, SourceLine } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { Chips } from '@/components/ScreenKitForms';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { regionWords, subjectParts } from '@/lib/stored-subject';
+import { regionWords, subjectParts, type IndexNames } from '@/lib/stored-subject';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import type { StoredRow, StoredTableData } from '@/lib/stored-tables';
 
@@ -30,8 +30,8 @@ const sign = (n: number) => { const r = round(n); return `${r > 0 ? '+' : r < 0 
 const DIRECTION: Record<string, string> = { up: 'Up', down: 'Down', flat: 'Flat', rise: 'Up', fall: 'Down' };
 const NUMBERS = new Set(['move_pct', 'market_cap', 'revenue_growth_yoy', 'gross_margin', 'pe_ratio', 'price_to_sales', 'rule_of_40']);
 /** One stored value as the opened row says it: codes in words, numbers rounded like the row above. */
-function cell(table: StoredTableData['spec']['table'], key: string, value: unknown, region: unknown, subject: unknown): string {
-  if (table === 'market_events' && key === 'subject') return subjectParts(subject, region).name;
+function cell(table: StoredTableData['spec']['table'], key: string, value: unknown, region: unknown, subject: unknown, indexes: IndexNames): string {
+  if (table === 'market_events' && key === 'subject') return subjectParts(subject, region, indexes).name;
   if (table === 'market_events' && key === 'region') return regionWords(region) || '-';
   if (key === 'direction' && typeof value === 'string') return DIRECTION[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/[_-]+/g, ' ');
   if (NUMBERS.has(key) && typeof value === 'number') return String(round(value) + 0);
@@ -42,19 +42,19 @@ function cell(table: StoredTableData['spec']['table'], key: string, value: unkno
 type Names = Record<string, { company?: string; industry?: string }>;
 
 /** The ticker a row is about, when it is about one name. */
-function tickerOf(table: StoredTableData['spec']['table'], row: StoredRow): string {
+function tickerOf(table: StoredTableData['spec']['table'], row: StoredRow, indexes: IndexNames): string {
   if (table !== 'market_events') return typeof row.symbol === 'string' ? row.symbol : '';
-  const part = subjectParts(row.subject, row.region);
+  const part = subjectParts(row.subject, row.region, indexes);
   return part.kind ? '' : part.name;
 }
 
 /** What one stored row says in a line: a title, a muted line under it, and a value with its tone. */
-function line(spec: StoredTableData['spec'], row: StoredRow, names: Names): { title: string; support: string; value: string; tone: 'up' | 'down' | 'flat' } {
+function line(spec: StoredTableData['spec'], row: StoredRow, names: Names, indexes: IndexNames): { title: string; support: string; value: string; tone: 'up' | 'down' | 'flat' } {
   const table = spec.table;
-  const known = names[tickerOf(table, row)];
+  const known = names[tickerOf(table, row, indexes)];
   const who = [known?.company, known?.industry].filter(Boolean).join(' · ');
   if (table === 'market_events') {
-    const part = subjectParts(row.subject, row.region);
+    const part = subjectParts(row.subject, row.region, indexes);
     // A fall from a high is not a day's move, so every row says which it is.
     const measured = spec.columns.find((c) => c.key === 'kind')?.words?.[String(row.kind)];
     const move = typeof row.move_pct === 'number' ? row.move_pct : Number(row.move_pct);
@@ -84,7 +84,11 @@ const dayOf = (spec: StoredTableData['spec'], row: StoredRow, zone?: string | nu
  * The stored tables, one tab at a time: a headline figure for the newest row, rows under their day that open
  * to every column and the original source, and Show older. Solo has no database and says so.
  */
-export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {} }: { tables: StoredTableData[]; zone?: string | null; names?: Names }) {
+export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, indexes = {} }: {
+  tables: StoredTableData[]; zone?: string | null; names?: Names;
+  /** The indexes a market event can be about, by stored code, so a row reads "Taiex" and never "^TWII". */
+  indexes?: IndexNames;
+}) {
   const [tab, setTab] = useState(tables[0]?.spec.table ?? '');
   const [shown, setShown] = useState(FIRST);
   const [open, setOpen] = useState<string | null>(null);
@@ -112,12 +116,13 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {} }: 
         solo ? (
           <>
             <Notice headline="Solo stores no data." lines={['These tables fill only on the full site.']} />
-            <SourceLine words="Nothing is shown here until it is real." />
+            <SourceLine words="Nothing is shown here until it is real" />
           </>
         ) : (
           <>
             <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
             <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+            <SourceLine words="If a last good read is kept, it shows here with its time" />
           </>
         )
       ) : (
@@ -138,25 +143,26 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {} }: 
                   <ul className="terminal-panel rounded-panel px-4">
                     {dayRows.map((row, i) => {
                       const key = `${spec.table}:${day}:${i}`;
-                      const say = line(spec, row, names);
-                      const ticker = tickerOf(spec.table, row);
+                      const say = line(spec, row, names, indexes);
+                      const ticker = tickerOf(spec.table, row, indexes);
+                      // A theme or an index is not a company: it takes the render's tile, not a logo.
+                      const group = spec.table === 'market_events' && Boolean(subjectParts(row.subject, row.region, indexes).kind);
                       const isOpen = open === key;
                       return (
                         <li key={key} className="border-b border-line last:border-b-0">
                           <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}
                             className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left">
-                            {names[ticker] ? <TickerLogo symbol={ticker} companyName={names[ticker]?.company ?? ticker} size={36} drawn /> : null}
+                            {group ? <IconTile icon={TrendingUp} row /> : names[ticker] ? <TickerLogo symbol={ticker} companyName={names[ticker]?.company ?? ticker} size={36} drawn /> : null}
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-body font-semibold text-ink">{say.title}</span>
                               {say.support && <span className="block truncate text-xs text-ink-3">{say.support}</span>}
                             </span>
                             <span className={`shrink-0 font-mono text-body font-semibold ${say.tone === 'up' ? 'text-positive' : say.tone === 'down' ? 'text-negative' : 'text-ink'}`}>{say.value}</span>
-                            {isOpen ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
                           </button>
                           {isOpen && (
                             <div className="space-y-1 pb-3 text-sub text-ink-2">
                               {spec.columns.map((c) => (
-                                <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? cell(spec.table, c.key, row[c.key], row.region, row.subject)}</p>
+                                <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? cell(spec.table, c.key, row[c.key], row.region, row.subject, indexes)}</p>
                               ))}
                               {spec.rowProvenance && (
                                 <SourceLink
