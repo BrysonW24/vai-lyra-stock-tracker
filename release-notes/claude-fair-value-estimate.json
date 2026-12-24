@@ -1,0 +1,8 @@
+{
+  "title": "The sums behind a fair-value estimate for US stocks",
+  "highlights": [
+    "Lyra can now work out price ranges for a US stock three ways: against its own past five years, against similar companies, and from its cash flow. Each range keeps its inputs and dates.",
+    "It gives a reason and no range for a company that lost money, a bank or insurer, a foreign report, or too little history.",
+    "Nothing on screen changes yet. The ranges are not shown until the method has been looked over."
+  ]
+}
