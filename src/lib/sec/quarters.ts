@@ -104,8 +104,8 @@ function rowsOf(facts: CompanyFacts, tag: string): Seen[] {
 
 interface Reported {
   first: Seen;
-  /** The newest filing that gives this period, whether or not it changed the figure. */
-  last: Seen;
+  /** Every filing that gives this period, oldest first, whether or not it changed the figure. */
+  filings: Seen[];
   revisions: Revision[];
 }
 
@@ -134,7 +134,7 @@ function firstReported(rows: Seen[], accepted: Record<string, string>): Reported
     revisions.push({ value: row.val, accession: row.accession, filed: row.filed, form: row.form });
     last = row.val;
   }
-  return { first, last: ordered.at(-1)!, revisions };
+  return { first, filings: ordered, revisions };
 }
 
 interface Found {
@@ -152,17 +152,23 @@ const figureOf = ({ first, revisions }: Reported): QuarterFigure => ({
 /**
  * What later filings did to a worked-out fourth quarter. Its new figure is known only when the year was given
  * again at or after the nine months' own restatement; a year on one footing less nine months on another is no quarter.
+ * So when the year is restated once more after that, the quarter is not known until the nine months are given again too.
  */
 function fourthQuarterRevisions(year: Reported, months: Reported): Revision[] {
   const changed = [...year.revisions, ...months.revisions].sort((a, b) => a.filed.localeCompare(b.filed)).at(-1);
   if (!changed) return [];
   const monthsChanged = months.revisions.at(-1);
-  if (!monthsChanged || year.last.filed < monthsChanged.filed) return [{ ...changed, value: null }];
-  const value = year.last.val - months.last.val;
+  const joined = monthsChanged ? year.filings.findIndex((filing) => filing.filed >= monthsChanged.filed) : -1;
+  if (joined < 0) return [{ ...changed, value: null }];
+  const lastYear = year.filings.at(-1)!;
+  const lastMonths = months.filings.at(-1)!;
+  const restatedAgain = year.filings.slice(joined + 1).filter((filing, i) => filing.val !== year.filings[joined + i]!.val).at(-1);
+  if (restatedAgain && lastMonths.filed < restatedAgain.filed) return [{ ...changed, value: null }];
+  const value = lastYear.val - lastMonths.val;
   if (value === year.first.val - months.first.val) return [];
   return [{
-    value, accession: year.last.accession, filed: year.last.filed, form: year.last.form,
-    derivedFrom: { yearAccession: year.last.accession, nineMonthsAccession: months.last.accession },
+    value, accession: lastYear.accession, filed: lastYear.filed, form: lastYear.form,
+    derivedFrom: { yearAccession: lastYear.accession, nineMonthsAccession: lastMonths.accession },
   }];
 }
 
@@ -264,10 +270,22 @@ export function quarterlyFigures(facts: CompanyFacts, accepted: Record<string, s
   });
 }
 
-/** The newest quarter beside the same quarter a year earlier, or null when either is missing. */
-export function againstYearEarlier(quarters: Quarter[]): { latest: Quarter; yearEarlier: Quarter } | null {
+/**
+ * The last day of the newest period the company has reported sales or net income for, whether or not a quarter's
+ * figure could be read from it. Kept beside the quarters, so a newest quarter that is not known can be told from none.
+ */
+export function newestPeriodEnd(facts: CompanyFacts): string | null {
+  const ends = [...TAGS.sales, ...TAGS.netIncome].flatMap((tag) => rowsOf(facts, tag).filter((row) => days(row.start, row.end) >= QUARTER_DAYS[0]).map((row) => row.end));
+  return ends.sort().at(-1) ?? null;
+}
+
+/**
+ * The newest quarter beside the same quarter a year earlier, or null when either is missing. `newestEnd` is
+ * `newestPeriodEnd`: when the newest quarter is not known, the one before it is never compared in its place.
+ */
+export function againstYearEarlier(quarters: Quarter[], newestEnd: string | null): { latest: Quarter; yearEarlier: Quarter } | null {
   const latest = quarters.at(-1);
-  if (!latest) return null;
+  if (!latest || latest.periodEnd !== newestEnd) return null;
   const fits = quarters.filter((quarter) => within(days(quarter.periodEnd, latest.periodEnd), YEAR_DAYS));
   return fits.length === 1 ? { latest, yearEarlier: fits[0]! } : null;
 }
