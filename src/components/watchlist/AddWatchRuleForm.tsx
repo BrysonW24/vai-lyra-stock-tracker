@@ -21,6 +21,7 @@ import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen, quotedPriceLine, type QuoteWhen } from '@/lib/price-as-of';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 import { useAlertSheetOpen, useLevelHeld } from '@/components/watchlist/BookAlerts';
+import { savedButHeld } from '@/lib/alert-status';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 /**
@@ -319,7 +320,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
       {/* Said while a level is in the box, before it is saved. */}
       {levelHeld && formData.targetPrice.trim() !== '' && (
         <p data-level-held role="status" className="text-sub text-ink-2">
-          {levelHeld.line}{levelHeld.settings && <> <TextAction label="Settings" href="/account/notifications" /></>}
+          {savedButHeld(levelHeld.line)}{levelHeld.settings && <> <TextAction label="Settings" href="/account/notifications" /></>}
         </p>
       )}
       {priceNote && <p data-price-note className="text-sub text-ink-3">{priceNote}</p>}

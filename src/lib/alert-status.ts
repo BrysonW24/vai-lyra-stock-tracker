@@ -92,12 +92,15 @@ export function alertFactsFromRow(
 /** Why a level the reader sets sends no alert, in the senders' order (should_send_alert_to_user, then router.ts isReaderLevel). */
 export type LevelHold = 'briefs' | 'paused' | 'off';
 
-/** Said wherever a level is set, so nobody waits for an alert that will not come. */
+/** Said wherever a level is set or listed, here and on Telegram, so nobody waits for an alert that will not come. */
 export const LEVEL_HELD: Record<LevelHold, string> = {
-  briefs: 'You get briefs only, so no alert is sent at this level.',
-  paused: 'Your alerts are paused, so none is sent at this level.',
-  off: 'Your price level alerts are off, so none is sent at this level.',
+  briefs: 'Your account gets the daily reads only, so no alert will be sent.',
+  paused: 'Your alerts are paused, so no alert will be sent.',
+  off: 'Your price level alerts are off, so no alert will be sent.',
 };
+
+/** The same words after what is still done: the price itself is saved. */
+export const savedButHeld = (held: string) => `Lyra saves this price, but ${held.charAt(0).toLowerCase()}${held.slice(1)}`;
 
 export function levelHold(
   row: (AlertStatusRow & { level_alerts?: boolean | null }) | null,

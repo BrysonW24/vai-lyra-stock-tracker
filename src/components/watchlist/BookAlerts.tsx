@@ -170,7 +170,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   // Settings has no way off briefs only, so that line offers no link.
   const levelHeld: LevelHeld = setup === 'Briefs only' ? { line: LEVEL_HELD.briefs, settings: false }
     : setup === 'Alerts paused' ? { line: LEVEL_HELD.paused, settings: true }
-    : setup === 'Connect alerts' ? { line: 'No place is connected, so no alert is sent at this level.', settings: true }
+    : setup === 'Connect alerts' ? { line: 'No place is connected, so no alert will be sent.', settings: true }
     : prefs.levelAlerts === false ? { line: LEVEL_HELD.off, settings: true } : null;
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
