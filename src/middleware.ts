@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { rememberDestination, resumeDestination } from '@/lib/auth/return-to';
+import { checkSignIn } from '@/lib/auth/sign-in-check';
+import { SIGN_IN_UNCHECKED_PAGE } from '@/lib/auth/unchecked-page';
 
 /**
  * Refreshes the Supabase auth session on every request, and gates the app behind
@@ -46,6 +48,17 @@ function isPublicPath(pathname: string): boolean {
     PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     pathname.startsWith('/api')
   );
+}
+
+/** A saved sign-in, as @supabase/ssr names its cookies. A visitor on the read-only tour has none. */
+const holdsSignIn = (request: NextRequest): boolean => request.cookies.getAll().some(({ name }) => /^sb-.+-auth-token/.test(name));
+
+/** The sign-in could not be checked, so no page is served and no one is called signed out: this same address says so. */
+function unchecked(kept: NextResponse): NextResponse {
+  const page = new NextResponse(SIGN_IN_UNCHECKED_PAGE, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } });
+  // A sign-in renewed on the way here must still reach the browser, or the next check has only the spent one.
+  for (const cookie of kept.cookies.getAll()) page.cookies.set(cookie);
+  return page;
 }
 
 export async function middleware(request: NextRequest) {
@@ -94,10 +107,10 @@ export async function middleware(request: NextRequest) {
   // guard, `getUser()` throwing (auth service blip, edge fetch failure, malformed env at the edge)
   // returned MIDDLEWARE_INVOCATION_FAILED - a 500 on EVERY route, a total site outage from one
   // failed network call. A gate is not allowed to take down the whole app. On any failure we
-  // FAIL SAFE: API/public paths pass through (they enforce their own auth), and app pages are
-  // treated as signed-out - redirected to the public landing, never served, never 500.
-  let user: { user_metadata?: Record<string, unknown> } | null = null;
-  try {
+  // FAIL SAFE: API/public paths pass through (they enforce their own auth), and an app page is
+  // not served. Only a clear "nobody is signed in" goes to the public landing; a check with no
+  // answer says so at the same address (503), so a signed-in person is never taken for a visitor.
+  const signIn = await checkSignIn<{ user_metadata?: Record<string, unknown> }>(() => {
     const supabase = createServerClient(url, key, {
       cookies: {
         getAll() {
@@ -110,14 +123,14 @@ export async function middleware(request: NextRequest) {
         },
       },
     });
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
-  } catch {
-    // Auth unavailable. Public/API through; app pages fail closed to /welcome (a demo-tour
-    // cookie still gets the read-only tour, matching the signed-out branch below).
-    if (isPublic || request.cookies.get('lyra_demo')?.value === '1') return response;
-    return rememberDestination(request, NextResponse.redirect(new URL('/welcome', request.url)));
+    return supabase.auth.getUser();
+  });
+  if (signIn.state === 'unknown') {
+    // A visitor on the read-only tour has no sign-in to check, so the tour stays open.
+    if (isPublic || (request.cookies.get('lyra_demo')?.value === '1' && !holdsSignIn(request))) return response;
+    return unchecked(response);
   }
+  const user = signIn.state === 'in' ? signIn.user : null;
 
   if (!user && !isPublic) {
     // Read-only demo tour (set by /api/demo): doctrine says a visitor sees the product
