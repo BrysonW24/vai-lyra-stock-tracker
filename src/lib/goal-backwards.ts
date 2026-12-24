@@ -137,8 +137,8 @@ export function goingBackwards(lots: readonly HeldLot[], book: PriceBook, today:
 /** What the colour means, in plain words, for one tap down. */
 export const BACKWARDS_MEANING = {
   amber: [
-    `Amber means your shares lost more than ${BACKWARDS_PCT}% in the month to today, and in the month to a week ago.`,
-    'It goes when a month ends level or better.',
+    `Amber starts when your shares lose more than ${BACKWARDS_PCT}% in a month, and lost more than ${BACKWARDS_PCT}% in the month to a week before.`,
+    'It stays, even when the loss gets smaller, until a month ends level or better.',
   ],
   red: [`Red means your shares lost more than ${BACKWARDS_PCT}% in each of the last three months.`, 'It turns amber once one of those months holds up, and goes when a month ends level or better.'],
   counted: 'Each share counts only while you held it, in its own currency, and dividends are left out.',
