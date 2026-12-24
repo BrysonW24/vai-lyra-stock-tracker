@@ -246,6 +246,33 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
     const account = await getOrCreateAccount(supabase, userId);
     if (!account) return 'not_saved';
 
+    // A buy is saved in one step: all of it or none, and the same order never twice (migration 134).
+    if (fill.side === 'buy') {
+      started = true;
+      const { data, error } = await supabase.rpc('save_paper_fill', {
+        p_account_id: account.id,
+        p_order_id: intent.id,
+        p_symbol: fill.symbol,
+        p_quantity: fill.quantity,
+        p_fill_price: fill.fillPrice,
+        p_fee: fill.simulatedFee,
+        p_slippage: fill.simulatedSlippage,
+        p_reason_code: intent.reasonCode,
+        p_signal: intent.signalSnapshot ?? null,
+        p_risk: intent.riskSnapshot ?? null,
+        p_thesis: intent.aiExplanation ? { ai_explanation: intent.aiExplanation } : null,
+      });
+      if (!error) {
+        const kept = (data as Array<{ already_saved: boolean }> | null)?.[0];
+        if (!kept) return 'unsure';
+        if (!kept.already_saved) await snapshotEquity(supabase, userId, account);
+        return 'saved';
+      }
+      // Until 134 is applied the function is not there, nothing was written, and the steps below save it.
+      if (error.code !== 'PGRST202' && error.code !== '42883') return afterError(error);
+      started = false;
+    }
+
     // Read before anything is written. An unread position is not an empty one: averaging a buy into
     // nothing would replace the shares already held.
     const { data: existing, error: readErr } = await supabase

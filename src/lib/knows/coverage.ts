@@ -29,7 +29,7 @@ export const KEPT_GROUPS: readonly KeptGroup[] = [
   { label: 'What you said about your monthly amount', tables: ['account_deposits'] },
   {
     label: 'Paper trading records',
-    tables: ['paper_accounts', 'paper_equity_snapshots', 'paper_positions', 'paper_trades'],
+    tables: ['paper_accounts', 'paper_equity_snapshots', 'paper_positions', 'paper_trades', 'paper_trade_ideas'],
     page: { href: '/paper-bot', label: 'Paper Bot' },
   },
   {
