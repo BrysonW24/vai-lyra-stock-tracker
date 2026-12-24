@@ -5,7 +5,8 @@ import { createBrowserClient } from '@supabase/ssr';
 /**
  * A renewal turned away for too many requests is passed on as "busy" (503). The sign-in library then keeps the saved
  * sign-in and tries again, as it does when the service is down. Told 429, it empties the sign-in of a tab woken late.
- * Signing in, signing out and a renewal the service clearly refuses are passed on as they came.
+ * Signing in and a renewal the service clearly refuses are passed on as they came. The Sign out buttons do not rely on
+ * any answer: they clear this device first (lib/auth/sign-out.ts).
  */
 const fetchKeepingSignIn: typeof fetch = async (input, init) => {
   const res = await fetch(input, init);

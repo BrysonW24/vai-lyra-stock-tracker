@@ -10,12 +10,13 @@ vi.mock('next/headers', () => ({
 }));
 
 import { POST as signOut } from '@/app/auth/signout/route';
+import { TELL_MS } from '@/lib/auth/sign-out';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const NAME = 'sb-x-auth-token';
 const DUE = `base64-${Buffer.from(JSON.stringify({ access_token: 'a.b.c', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: 1, user: { id: 'u1' } })).toString('base64url')}`;
 const HEADERS = { 'x-supabase-api-version': '2024-01-01' };
-const answers = (answer: () => Response) => vi.stubGlobal('fetch', vi.fn(async () => answer()));
+const answers = (answer: () => Response | Promise<Response>) => vi.stubGlobal('fetch', vi.fn(async () => answer()));
 const tooMany = () => Response.json({ code: 'over_request_rate_limit', message: 'slow down' }, { status: 429, headers: HEADERS });
 
 beforeEach(() => {
@@ -27,6 +28,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -68,9 +70,20 @@ it.each(['renewed', 'refused'])('keeps the first of two renewals in one request 
   expect(Buffer.from(jar.get(NAME)!.slice('base64-'.length), 'base64url').toString()).toContain('renewal-1');
 });
 
-it('signing out empties it, even when the service says too many requests', async () => {
-  answers(tooMany);
-  const res = await signOut(new Request('https://app.test/auth/signout', { method: 'POST' }));
+it.each<[string, () => Response | Promise<Response>]>([
+  ['says too many requests', tooMany],
+  ['is down', () => new Response(null, { status: 503 })],
+  ['cannot be reached', () => Promise.reject(new TypeError('fetch failed'))],
+  ['never answers', () => new Promise<Response>(() => {})],
+])('signing out empties it when the service %s, and goes to the welcome page', async (_what, answer) => {
+  vi.useFakeTimers();
+  jar.set('theme', 'dark');
+  answers(answer);
+  const leaving = signOut(new Request('https://app.test/auth/signout', { method: 'POST' }));
+  await vi.advanceTimersByTimeAsync(TELL_MS);
+  const res = await leaving;
   expect(res.status).toBe(303);
+  expect(res.headers.get('location')).toBe('https://app.test/welcome');
   expect(jar.get(NAME)).toBe('');
+  expect(jar.get('theme')).toBe('dark');
 });
