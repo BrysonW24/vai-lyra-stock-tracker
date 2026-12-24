@@ -21,6 +21,9 @@ const db = vi.hoisted(() => ({
   /** When the scan read its prices, and the index fund's closes. NOW is Thursday 24 December, 18:00 in New York. */
   scanned: '',
   indexCloses: {} as Record<string, number>,
+  /** The account's currency for one unit of the share's own, or none. */
+  rate: 1.5 as number | null,
+  year: { currency: 'USD', points: [{ date: '2025-12-26', value: 100 }, { date: '2026-07-14', value: 120 }, { date: '2026-10-09', value: 90 }, { date: '2026-12-23', value: 110 }] },
 }));
 const model = vi.hoisted(() => vi.fn(() => Promise.reject(new Error('a model was asked'))));
 
@@ -67,7 +70,12 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => client(db.own, () => null),
   createSupabaseServiceClient: () => client(db.service, () => db.serviceError),
 }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, signals: [...demoDashboardData.signals, { ...cheapest, symbol: ASX_NAME }].map((row) => ({ ...row, lastUpdated: db.scanned })) }) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async (history?: { symbol: string; receive: (series: unknown) => void }) => (history?.receive(db.year), { ...demoDashboardData, signals: [...demoDashboardData.signals, { ...cheapest, symbol: ASX_NAME }].map((row) => ({ ...row, lastUpdated: db.scanned })) }) }));
+// The risk line's two SEC reads. What they answer is tested beside the line itself (paper-risk.test.ts).
+vi.mock('@/lib/sec/read', () => ({ readSecCompany: async () => null }));
+vi.mock('@/lib/emerging-winner/insider-filings', () => ({ getInsiderFilings: async () => ({ status: 'unavailable' }) }));
+vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async (from: string, to: string) => (db.rate ? { rate: db.rate, from, to, session: '2026-12-23' } : null) }));
+vi.mock('@/lib/cache', async (original) => ({ ...(await original<typeof import('@/lib/cache')>()), cached: (_key: string, _seconds: number, read: () => unknown) => read() }));
 vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<typeof import('@/lib/world/fetch')>()), fetchDailyBars: async (symbol: string) => {
   const [timezone, hour] = symbol.endsWith('.AX') ? ['Australia/Sydney', '01'] : ['America/New_York', '17'];
   return { closes: Object.values(db.indexCloses), times: Object.keys(db.indexCloses).map((day) => Date.parse(`${day}T${hour}:00:00Z`) / 1000), timezone, period: null };
@@ -90,7 +98,15 @@ const ask = async (body: unknown) => {
   const answer = (await response.json()) as Record<string, unknown> & { ok: boolean; blocking?: Array<{ id: string }>; order: { id: string; symbol: string; quantity: number; price: number }; token: string };
   return { ...answer, status: response.status };
 };
-const check = (over: object = {}) => ask({ action: 'check', symbol: NAME, quantity: 2, ...over });
+type Size = { amount: number | null; shares: number; cost: number; costOwn: number; cashLeft: number; token: string | null; mostShares: boolean; refused?: { headline: string; line: string } };
+type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
+const offer = async (over: object = {}) => (await ask({ action: 'offer', symbol: NAME, ...over })) as unknown as Offer;
+/** The first tap for a set number of shares, as a plan makes it: the one order it allows. */
+const check = async ({ quantity = 2, ...over }: { quantity?: number; symbol?: string } = {}) => {
+  const answer = await offer({ shares: quantity, ...over });
+  const size = answer.sizes?.[0];
+  return { ...answer, ok: answer.ok && Boolean(size?.token), order: { id: answer.id, symbol: answer.symbol, quantity }, token: size?.token ?? undefined, refused: size?.refused };
+};
 const idea = { cameFrom: 'stock_page', reason: ' Sales are growing ' };
 const buy = async (over: object = {}) => {
   const { order, token } = await check();
@@ -100,7 +116,7 @@ const outside = vi.fn(() => Promise.reject(new Error('the network was used')));
 
 beforeEach(() => {
   visit += 1;
-  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
+  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', rate: 1.5, indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
   model.mockClear();
   outside.mockClear();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -116,11 +132,14 @@ afterEach(() => {
 describe('two taps', () => {
   it('checks the order, then buys it with pretend money and keeps the idea in the same save', async () => {
     const first = await check();
-    expect(first).toMatchObject({ ok: true, order: { symbol: NAME, quantity: 2, currency: 'USD' } });
+    expect(first).toMatchObject({ ok: true, order: { symbol: NAME, quantity: 2 }, currency: 'USD' });
     expect(db.saves).toEqual([]);
 
-    const second = await ask({ action: 'buy', ...first.order, token: first.token, idea, price: undefined, total: undefined, fee: undefined, currency: undefined });
-    expect(second).toMatchObject({ ok: true, order: { symbol: NAME, quantity: 2, price: first.order.price } });
+    const second = await ask({ action: 'buy', ...first.order, token: first.token, idea, upTo: first.sizes[0].costOwn });
+    expect(second).toMatchObject({ ok: true, order: { symbol: NAME, quantity: 2 } });
+    const { price, total, fee } = second.order as unknown as { price: number; total: number; fee: number };
+    expect(total + fee).toBeCloseTo(first.sizes[0].costOwn, 2);
+    expect(price).toBeGreaterThan(first.price);
     expect(db.saves).toHaveLength(1);
     expect(db.saves[0]).toMatchObject({
       name: 'save_paper_fill', p_order_id: first.order.id, p_symbol: NAME, p_quantity: 2, p_reason_code: 'paper_try',
@@ -159,14 +178,14 @@ describe('what it can never do', () => {
   it('refuses an order bigger than the practice account allows, and gives no token for it', async () => {
     const answer = await check({ quantity: 10_000 });
     expect(answer.ok).toBe(false);
-    expect(answer.blocking?.map((row) => row.id)).toContain('max_order_notional');
+    expect(answer.refused?.headline).toBeTruthy();
     expect(answer.token).toBeUndefined();
   });
 
   it('refuses an order over the practice cash at either tap', async () => {
     db.cash = 100;
     const refused = await check();
-    expect(refused).toMatchObject({ ok: false, blocking: [{ id: 'practice_cash' }] });
+    expect(refused).toMatchObject({ ok: false, refused: { headline: 'More than your practice cash.' } });
     expect(refused.token).toBeUndefined();
 
     db.cash = 5000;
@@ -176,9 +195,9 @@ describe('what it can never do', () => {
     expect(db.saves).toEqual([]);
   });
 
-  it('warns about a large position and still lets it through', async () => {
+  it('lets a position through that is large for the practice account', async () => {
     db.cash = cheapest.close * 4;
-    expect(await check()).toMatchObject({ ok: true, warnings: [{ id: 'max_position_pct' }] });
+    expect(await check()).toMatchObject({ ok: true });
   });
 
   it.each([
@@ -333,5 +352,69 @@ describe('when it cannot be done', () => {
 
   it('says so when Lyra has no scan for the name', async () => {
     expect(await check({ symbol: 'NOSUCH' })).toMatchObject({ ok: false, reason: 'Lyra has no scan for NOSUCH yet, so there is no price to use.' });
+  });
+});
+
+describe('what each amount buys', () => {
+  it('is as many whole shares as fit with the fee, and never more than the practice cash', async () => {
+    const answer = await offer();
+    expect(answer.sizes.map((size) => size.amount)).toEqual([500, 1000, 2000]);
+    for (const size of answer.sizes) {
+      expect(size.cost).toBeLessThanOrEqual(size.amount!);
+      expect(size.cost + answer.price * 1.01).toBeGreaterThan(size.amount!);
+      expect(size.cashLeft).toBeCloseTo(5000 - size.cost, 2);
+    }
+    db.cash = 1500;
+    expect((await offer()).sizes.map((size) => size.amount)).toEqual([500, 1000]);
+    db.cash = 400;
+    expect(await offer()).toMatchObject({ ok: true, cash: 400, smallest: 500, sizes: [] });
+  });
+
+  it("is worked out in the account's own currency, at a rate with its day", async () => {
+    db.currency = 'AUD';
+    const answer = await offer();
+    expect(answer).toMatchObject({ account: 'AUD', currency: 'USD', rate: { rate: 1.5, day: '2026-12-23' } });
+    for (const size of answer.sizes) {
+      expect(size.cost).toBeLessThanOrEqual(size.amount!);
+      expect(size.cost).toBeCloseTo(size.costOwn * 1.5, 1);
+    }
+    db.rate = null;
+    expect(await offer()).toMatchObject({ ok: false, reason: `Lyra has no exchange rate for ${NAME} right now, so try again.` });
+  });
+
+  it('is nothing, with no way to buy, when one share costs more than the amount', async () => {
+    db.currency = 'AUD';
+    db.rate = 1200 / cheapest.close;
+    const answer = await offer();
+    expect(answer.oneCosts).toBeGreaterThan(1000);
+    expect(answer.sizes.map(({ shares, token }) => [shares, Boolean(token)])).toEqual([[0, false], [0, false], [1, true]]);
+  });
+
+  it('can be bought once: every amount in one offer is the same order', async () => {
+    const { id, sizes } = await offer();
+    const press = (size: Size) => ask({ action: 'buy', id, symbol: NAME, quantity: size.shares, token: size.token, idea });
+    const both = await Promise.all([press(sizes[0]), press(sizes[1])]);
+    expect(both.map((answer) => answer.ok).sort()).toEqual([false, true]);
+    expect(db.saves).toHaveLength(1);
+  });
+
+  it('says what could go wrong before anything is bought', async () => {
+    expect((await offer()).risk).toEqual({ fact: 'Its biggest fall in the past year was 25%.', from: 'US$120.00 on 14 July to US$90.00 on 9 Oct (Yahoo).' });
+    expect(db.saves).toEqual([]);
+  });
+});
+
+describe('the second tap', () => {
+  it('buys nothing when it would now cost more than was picked', async () => {
+    const { id, sizes } = await offer();
+    const order = { action: 'buy', id, symbol: NAME, quantity: sizes[1].shares, token: sizes[1].token, idea };
+    expect(await ask({ ...order, upTo: sizes[1].costOwn - 0.01 })).toMatchObject({ ok: false, checkAgain: true, reason: 'Nothing was bought because the price has gone up since you checked.' });
+    expect(db.saves).toEqual([]);
+    expect(await ask({ ...order, upTo: sizes[1].costOwn })).toMatchObject({ ok: true });
+  });
+
+  it('names the days Lyra looks again, from the day of the price, and the fund it is set against', async () => {
+    // Thursday 24 December. Christmas Day, New Year's Day and Martin Luther King Day are not counted.
+    expect(await buy()).toMatchObject({ checks: { index: 'QQQ', days: [{ days: 5, on: '2027-01-04' }, { days: 20, on: '2027-01-26' }, { days: 60, on: '2027-03-24' }] } });
   });
 });
