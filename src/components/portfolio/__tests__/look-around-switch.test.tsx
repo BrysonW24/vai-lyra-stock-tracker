@@ -86,7 +86,8 @@ describe('Look around on Portfolio', () => {
     saveLocalHoldings([{ symbol: 'NVDA', quantity: 3, averageBuyPrice: 90, purchaseDate: '2026-11-03' }]);
     render(<PortfolioView data={visitor} sample={SAMPLE} />);
     await waitFor(() => expect(chosen()).toBe('Mine'));
-    expect(screen.getAllByLabelText('Remove NVDA').length).toBeGreaterThan(0);
+    // Its rows are drawn once its price is read.
+    await waitFor(() => expect(screen.getAllByLabelText('Remove NVDA').length).toBeGreaterThan(0));
 
     fireEvent.click(screen.getByRole('radio', { name: 'Sample' }));
     await waitFor(() => expect(sampleTag()).toHaveLength(1));
@@ -121,7 +122,8 @@ describe('Look around on Portfolio', () => {
   it('with holdings kept here it opens on Mine, priced, with one row to create an account', async () => {
     saveLocalHoldings([BHP, CBA]);
     render(<PortfolioView data={visitor} sample={SAMPLE} />);
-    const total = screen.getByRole('region', { name: 'Portfolio total' });
+    // The total is drawn once the prices are read (frame 5 draws none before that).
+    const total = await screen.findByRole('region', { name: 'Portfolio total' });
     // 10 at 44 and 5 at 150.
     await waitFor(() => expect(total.textContent).toContain('A$1,190'));
     expect(chosen()).toBe('Mine');

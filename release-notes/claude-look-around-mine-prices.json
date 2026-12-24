@@ -1,0 +1,9 @@
+{
+  "title": "Your own holdings on Look around, while prices are read and when they cannot be",
+  "highlights": [
+    "While the prices of your own holdings are read, Portfolio draws grey shapes in place of the page, never a total of zero.",
+    "When the prices cannot be read, Portfolio says so, lists each holding with its share count, draws no total or chart, and offers Try again.",
+    "Your holdings stay on this device either way."
+  ],
+  "bump": "patch"
+}

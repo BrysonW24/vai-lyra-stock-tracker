@@ -30,11 +30,11 @@ import { RISK_READ } from '@/lib/portfolio-actions';
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
-import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { readPricesAgain, useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
-import { Action, EmptyState, HeadlineFigure, KeyValueLine, ListCard, PlainRow, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
+import { Action, EmptyState, HeadlineFigure, KeyValueLine, ListCard, Notice, PlainRow, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
 import { TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { bookDayChange } from '@/components/simple/SimpleBook';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
@@ -424,6 +424,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const pendingSymbols = new Set(holdings.filter(waitingFor).map((holding) => holding.symbol));
   const pendingCosts = savedHoldings.filter((holding) => pendingSymbols.has(holding.symbol));
   const notPriced = pricesPending ? null : unpricedNote(holdings.filter((holding) => !splitUnresolved(holding)));
+  // look-around-v3.html, frames 5 and 6: the visitor's own holdings while their prices are read, and when a read
+  // gave no answer. Either way no total, chart or gain is drawn. A name with no listing is not a failed read.
+  const mine = onTour && !sampleBook && bookRead && holdings.length > 0;
+  const mineReading = mine && pricesPending;
+  const mineUnread = mine && !pricesPending && holdings.some((holding) => !isPriced(holding) && quotes[holding.symbol]?.unread === true);
+  const mineWaits = mineReading || mineUnread;
   // Strong, Risky and the scan timeframe describe scanned names; a book of price-only names has none.
   const anyScanned = holdings.some((h) => h.scanned !== false && !h.retired);
   const noCost = gainNotes(holdings);
@@ -559,7 +565,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map(priceStampOf));
   const priceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax` : 'Gain is before tax';
   // A visitor's own holdings on Look around: where they are kept comes before where the prices came from.
-  const sourceWords = onTour && !sampleBook && !empty ? `Kept on this device, not in an account. ${priceWords}` : priceWords;
+  // While its prices are read, or when they could not be, there is no price day to name.
+  const sourceWords = mineWaits ? 'Kept on this device, not in an account' : onTour && !sampleBook && !empty ? `Kept on this device, not in an account. ${priceWords}` : priceWords;
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -704,7 +711,48 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           />
         </div>
       )}
-      {bookRead && !empty && !adding && !opened && (
+      {mineReading && !adding && !opened && (
+        <div aria-busy data-state="reading-prices" className="grid gap-[12px]">
+          <span className="sr-only">Reading prices for your holdings</span>
+          <div className="terminal-panel grid gap-[8px] rounded-card p-4">
+            {['h-[12px] w-1/2', 'h-[34px] w-3/5', 'h-[44px] w-full', 'h-[176px] w-full', 'h-[20px] w-4/5'].map((shape) => <span key={shape} data-skeleton className={`block ${shape} ${SKELETON}`} />)}
+          </div>
+          <div className="grid grid-cols-2 gap-[8px]">
+            {[0, 1, 2, 3].map((stat) => <span key={stat} data-skeleton className={`block h-[20px] w-4/5 ${SKELETON}`} />)}
+          </div>
+          <div className="terminal-panel rounded-card p-4">
+            <span data-skeleton className={`block h-[16px] w-2/5 ${SKELETON}`} />
+            <div className="mt-[12px] grid grid-cols-2 gap-[12px]">
+              {[0, 1, 2, 3].map((tile) => (
+                <div key={tile} className="grid gap-[6px]">
+                  {['h-[36px] w-[70%]', 'h-[36px] w-full', 'h-[12px] w-[90%]', 'h-[12px] w-3/5'].map((shape) => <span key={shape} data-skeleton className={`block ${shape} ${SKELETON}`} />)}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {mineUnread && !adding && !opened && (
+        <>
+          <div className="terminal-panel grid gap-[12px] rounded-card p-4">
+            <HeadlineFigure label="Your holdings" value={holdings.length === 1 ? '1 holding' : `${formatNumber(holdings.length, 0)} holdings`} note="No total until every price is read" />
+            <Notice kind="caution" headline="Prices could not be read just now" lines={['So no chart or total is drawn.', 'Your holdings are still on this device.']} />
+            <Action wide quiet onClick={readPricesAgain}>Try again</Action>
+          </div>
+          <ListCard title="Your holdings">
+            {holdings.map((holding) => (
+              <TickerRow
+                key={keyOf(holding)}
+                symbol={holding.symbol}
+                note={<span className="block text-xs text-ink-3">{formatShares(holding.quantity)} {holding.quantity === 1 ? 'share' : 'shares'}</span>}
+                value={Number.isFinite(holding.currentPrice) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : undefined}
+                sub={Number.isFinite(holding.currentPrice) ? undefined : 'No price right now'}
+              />
+            ))}
+          </ListCard>
+        </>
+      )}
+      {bookRead && !empty && !adding && !opened && !mineWaits && (
       <div className="space-y-2">
         <section className="px-1" aria-label="Portfolio total">
           {pricesPending ? (
@@ -761,7 +809,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
       <section className={opened ? 'hidden' : 'grid gap-[12px]'}>
-        {bookRead && !empty && !adding && !opened && (
+        {bookRead && !empty && !adding && !opened && !mineWaits && (
         <div className="overflow-hidden rounded-panel border border-line bg-panel">
           <div className={`flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 ${simple ? 'hidden' : 'max-md:hidden'}`}>
             <div className="min-w-0 flex-1 basis-64">
@@ -1006,7 +1054,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </div>
         )}
 
-        {bookRead && !empty && !adding && !opened && <Action wide quiet={alerts.sheetOpen || logFor !== null || readOnly} onClick={() => setAdding(true)}>Add holding</Action>}
+        {bookRead && !empty && !adding && !opened && !mineWaits && <Action wide quiet={alerts.sheetOpen || logFor !== null || readOnly} onClick={() => setAdding(true)}>Add holding</Action>}
         <section id="add-holding" className={`scroll-mt-24 ${adding ? '' : 'hidden'}`}>
           <fieldset disabled={importSaving} className="min-w-0">
             <AddHoldingForm onAdded={closeAdd} quiet={importOpen} />
@@ -1068,7 +1116,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           {!opened && <Action quiet onClick={closePlan}>Done</Action>}
         </div>
       )}
-      {bookRead && holdings.length > 0 && !adding && !opened && (
+      {bookRead && holdings.length > 0 && !adding && !opened && !mineWaits && (
         <ul className="terminal-panel rounded-card px-4">
           {/* The whole-book view counts only priced holdings, so it waits for the prices too. The book's
               counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}

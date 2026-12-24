@@ -22,13 +22,28 @@ const MAX_QUOTES = 30;
 const TTL_MS = 60_000;
 const cache = new Map<string, { at: number; quote: Promise<Quote | null> }>();
 
+/** Names whose last lookup gave no answer: it failed or was told to wait. A name with no listing is not one. */
+const unread = new Set<string>();
+const READ_AGAIN_EVENT = 'lyra:prices-read-again';
+
+/** "Try again": every screen showing this device's own book reads its prices once more. */
+export function readPricesAgain() {
+  window.dispatchEvent(new Event(READ_AGAIN_EVENT));
+}
+
 async function requestQuote(symbol: string): Promise<Quote | null> {
   try {
     const response = await requestTickerLookup(symbol);
+    if (!response.ok) {
+      unread.add(symbol);
+      return null;
+    }
+    unread.delete(symbol);
     const body = (await response.json()) as { valid?: boolean; retired?: boolean; price?: number | null; currency?: string | null; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string };
     if (body.retired) return { currency: null, retired: true };
     return body.valid && typeof body.price === 'number' ? { price: body.price, currency: body.currency ?? null, changePercent: body.changePercent ?? null, asOf: body.asOf ?? null, ...(body.sessionDate ? { sessionDate: body.sessionDate, source: body.source } : {}) } : null;
   } catch {
+    unread.add(symbol);
     return null;
   }
 }
@@ -67,6 +82,8 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       const wanted = [...new Set(mine)].filter((symbol) => !scanned.has(symbol)).slice(0, MAX_QUOTES);
       const found = await Promise.all(wanted.map(async (symbol) => [symbol, await quoteFor(symbol)] as const));
       const next: LocalQuotes = Object.fromEntries(found.filter((entry): entry is readonly [string, Quote] => entry[1] !== null));
+      // No answer is kept apart from "no listing", so a screen can say the read failed and offer to try again.
+      for (const [symbol, quote] of found) if (quote === null && unread.has(symbol)) next[symbol] = { currency: null, unread: true };
       const held = loadLocalHoldings();
       const actions = held.length ? await requestHoldingActions(holdingsKey(held)) : null;
       // A split takes effect on its EXCHANGE's session day (New York, Sydney for .AX), never the reader's day.
@@ -85,8 +102,10 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
     void load();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, load);
     window.addEventListener(WATCHLIST_CHANGED_EVENT, load);
+    window.addEventListener(READ_AGAIN_EVENT, load);
     return () => {
       live = false;
+      window.removeEventListener(READ_AGAIN_EVENT, load);
       window.removeEventListener(PORTFOLIO_CHANGED_EVENT, load);
       window.removeEventListener(WATCHLIST_CHANGED_EVENT, load);
     };
