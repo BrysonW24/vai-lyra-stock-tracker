@@ -1,0 +1,7 @@
+{
+  "title": "Links to a holding keep its name out of the address",
+  "highlights": [
+    "Opening a holding to add its purchase date, or the trade check, no longer puts the share's name in the page address."
+  ],
+  "bump": "patch"
+}

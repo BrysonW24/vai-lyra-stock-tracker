@@ -1,5 +1,6 @@
 'use client';
 
+import { HandsOver } from '@/components/HandsOver';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { moveSide } from '@/lib/updates/flat-band';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -11,7 +12,7 @@ import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashb
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import Link from 'next/link';
-import { addPurchaseDateHref, bookOf, convert, currencyOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { ADD_PURCHASE_DATE_HREF, bookOf, convert, currencyOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
@@ -275,9 +276,11 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
           {unclear && <p>{unclear}.</p>}
           {splitUnclearFix(unresolved, holdings).lines.map((line) => <p key={line}>{line}</p>)}
           {splitUnclearFix(unresolved, holdings).needDate.map((symbol) => (
-            <Link key={symbol} href={addPurchaseDateHref(symbol)} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
-              Add purchase date for {symbol}
-            </Link>
+            <HandsOver key={symbol} to="purchase-date" symbol={symbol}>
+              <Link href={ADD_PURCHASE_DATE_HREF} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
+                Add purchase date for {symbol}
+              </Link>
+            </HandsOver>
           ))}
           <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
         </div>
@@ -332,9 +335,11 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
             <p>{unclearNote}.</p>
             {unclearFix.lines.map((line) => <p key={line}>{line}</p>)}
             {unclearFix.needDate.map((symbol) => (
-              <Link key={symbol} href={addPurchaseDateHref(symbol)} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
-                {unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'}
-              </Link>
+              <HandsOver key={symbol} to="purchase-date" symbol={symbol}>
+                <Link href={ADD_PURCHASE_DATE_HREF} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
+                  {unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'}
+                </Link>
+              </HandsOver>
             ))}
           </div>
         )}

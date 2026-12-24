@@ -8,6 +8,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { planSizeCheck, TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
+import { takeHandOver } from '@/lib/hand-over';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -96,7 +97,11 @@ describe('the check before a planned trade', () => {
     expect(screen.getByText('Held to your 10% limit')).toBeTruthy();
     // A sale of a held name is checked on Portfolio, where its own tax date is. It sits in More.
     const more = within(screen.getByRole('region', { name: 'Plan figures' }));
-    expect(more.getByRole('link', { name: /Selling instead\?/ }).getAttribute('href')).toBe('/portfolio#check-sell-KESTR');
+    const sell = more.getByRole('link', { name: /Selling instead\?/ });
+    expect(sell.getAttribute('href')).toBe('/portfolio#check-sell');
+    document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+    fireEvent.click(sell);
+    expect(takeHandOver('trade-check')).toBe('KESTR');
   });
 
   it('follows the limit the reader types', () => {
