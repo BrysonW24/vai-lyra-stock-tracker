@@ -58,7 +58,7 @@ describe('Stake Investment activity', () => {
   };
 
   it('says the cost is without brokerage where a sheet has lost its fees, and whether that is one sheet or all', async () => {
-    const lose = (rows: (string | number)[][]) => rows.map((row, i) => (i ? row : row.map((name) => (name === 'Fees' ? 'Unknown' : name))));
+    const lose = (rows: Parameters<typeof xlsxFile>[0][string]) => rows.map((row, i) => (i ? row : row.map((name) => (name === 'Fees' ? 'Unknown' : name))));
     const one = { ...workbook, 'Aus Equities': lose(workbook['Aus Equities']) };
     const both = { ...one, 'Wall St Equities': lose(workbook['Wall St Equities']) };
     const about = async (sheets: Parameters<typeof xlsxFile>[0]) =>
