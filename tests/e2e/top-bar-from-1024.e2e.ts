@@ -42,7 +42,10 @@ for (const width of [1024, 1180, 1279]) {
 
     // The way to Full leaves the bar, so the account menu carries it.
     await header.getByRole('button', { name: 'Account menu' }).click();
-    await expect(page.getByText('Full', { exact: true }).last()).toBeVisible();
+    // Its button, not the word: the first-visit note says "Full" too, and is hidden with the bar's own switch.
+    const full = page.getByRole('button', { name: 'Full', exact: true });
+    await expect(full).toHaveCount(1);
+    await expect(full).toBeVisible();
   });
 }
 
