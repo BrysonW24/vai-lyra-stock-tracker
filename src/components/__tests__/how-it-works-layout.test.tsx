@@ -174,6 +174,13 @@ describe("How Lyra works", () => {
     const text = shown(container.querySelector<HTMLDetailsElement>(`details:has(> #${HOW_IT_WORKS_ANCHOR.brokerImport})`)!);
     expect(text).toContain("On Portfolio, choose Add holding, then Import from a broker.");
     expect(text).toContain("CommSec, Stake and Interactive Brokers");
+    // CommSec first, in full: the same steps the import screen gives.
+    const steps = within(container).getByRole("list", { name: "Getting your file from CommSec" });
+    expect(within(steps).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Open Trade, Manage Orders, then Confirmations",
+      "Tick Buy and Sell, and set From to before your first trade",
+      "Press Search, then Download CSV",
+    ]);
     expect(text).toContain("Your file is read on this device and is never uploaded.");
     expect(text).toContain("Only the rows you tick are sent when you press Save in an account.");
   });

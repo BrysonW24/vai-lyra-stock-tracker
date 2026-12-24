@@ -8,6 +8,7 @@ import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-ban
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { MAX_PORTFOLIO_HEAT_PCT } from '@/lib/edge/trade-plan';
 import { ONE_NAME_PCT } from '@/lib/trade-check';
+import { BROKER_STEPS } from '@/components/portfolio/BrokerSteps';
 import { Action, ICON, IconTile, kitLabelClass, PlainRow, Tag } from '@/components/ScreenKit';
 import { GitHubMark } from '@/components/GitHubMark';
 import { HowFeedbackWorks } from '@/components/feedback/HowFeedbackWorks';
@@ -91,6 +92,9 @@ function Section({
     </details>
   );
 }
+
+/** The first broker on the import screen, and the one most readers here use: its steps are given in full. */
+const COMMSEC = BROKER_STEPS[0];
 
 export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitHub issue here, so the page says how that works, first. */ feedback?: boolean } = {}) {
   return (
@@ -369,7 +373,11 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>Lyra reads CommSec, Stake and Interactive Brokers files, and other files by their column names.</p>
           <p>A file can be CSV, Excel or PDF, and you can choose several at once.</p>
           <p>Choose every year you traded, so sales and earlier purchases are counted.</p>
-          <p>The screen lists the steps to download the file from each broker.</p>
+          <p>To get your file from {COMMSEC.broker}:</p>
+          <ol aria-label={`Getting your file from ${COMMSEC.broker}`} className="list-decimal space-y-1 pl-5">
+            {COMMSEC.steps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          <p>The import screen lists the same steps for Stake and Interactive Brokers.</p>
           <p>Your file is read on this device and is never uploaded.</p>
           <p>Its share codes are looked up for share splits, with no quantity, price or date.</p>
           <p>You see every holding the file makes before anything is saved, and you tick the ones to keep.</p>
