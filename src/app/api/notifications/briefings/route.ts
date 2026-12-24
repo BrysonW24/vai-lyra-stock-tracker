@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { dataCentreQuotes } from '@/lib/circle/full-read-data';
+import { asxFeedPair } from '@/lib/circle/full-read-data';
 import { livePulse } from '@/lib/circle/pulse-live';
 import { sendEdition } from '@/lib/circle/send-edition';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
@@ -32,7 +32,7 @@ function authorized(req: Request) {
 export async function POST(req: Request) {
   if (!authorized(req)) return reply('unauthorized', 401);
   try {
-    const quotes = await dataCentreQuotes(Date.now());
+    const quotes = await asxFeedPair(Date.now());
     return Response.json(
       { count: quotes.length, sessions: quotes.map((q) => q.sessionDate) },
       { status: quotes.length === 2 ? 200 : 503, headers: { 'Cache-Control': 'private, no-store' } },

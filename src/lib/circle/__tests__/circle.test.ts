@@ -91,14 +91,47 @@ const owner = (overrides: Partial<CircleMember> = {}) => member({ chatId: '9000'
 // --- commands ----------------------------------------------------------------------------------
 
 describe('circle commands', () => {
-  it('answers a discovery question with circle-specific help and the command list', async () => {
+  it('answers a discovery question with the short help, and keeps the full command list one tap under it', async () => {
     const h = harness({ appUrl: 'https://lyra.example/updates' });
     await h.store.saveMember(member());
     await handleCircleMessage(message('What can I do?'), h.io);
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]?.text).toContain('/topics');
+    expect(h.sent[0]?.text.split('\n')).toEqual([
+      '<b>Just ask, in your own words</b>',
+      '"Why is Korea down?"',
+      '',
+      '/read the latest read · /hold add a share',
+      '/pause stop the reads · STOP stop everything',
+      '<i>Research, not advice.</i>',
+    ]);
+    expect(h.sent[0]?.options).toEqual({ parseMode: 'HTML', replyMarkup: { inline_keyboard: [[{ text: 'All commands', callback_data: 'cl:hc' }]] } });
+
+    expect(await handleCircleTap({ id: 'cmds1', fromId: '1001', chatId: '1001', messageId: 9, data: 'cl:hc' }, h.io)).toBe(true);
+    expect(h.sent).toHaveLength(2);
+    // Every command the long help listed is still there.
+    for (const command of ['/world', '/read', '/me', '/topics', '/sizes', '/tickers', '/pause', '/resume', '/feedback', '/privacy', 'STOP']) expect(h.sent[1]?.text).toContain(command);
+    expect(h.sent[1]?.text).not.toContain('/announce');
+    expect(h.sent[1]?.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Browse commands', url: 'https://lyra.example/telegram#commands' }]] });
+  });
+
+  it("puts an owner's tools under the full list, and never in a member's", async () => {
+    const h = harness();
+    await h.store.saveMember(owner());
+    await handleCircleMessage(message('/help', '9000', 'Owner'), h.io);
     expect(h.sent[0]?.text).not.toContain('/announce');
-    expect(h.sent[0]?.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Browse commands', url: 'https://lyra.example/telegram#commands' }]] });
+    await handleCircleTap({ id: 'cmds2', fromId: '9000', chatId: '9000', messageId: 9, data: 'cl:hc' }, h.io);
+    expect(h.sent[1]?.text).toContain('/topics');
+    expect(h.sent[1]?.text).toContain('/announce');
+    expect(h.sent[1]?.text).toContain('/invite');
+    // No page to open without the app's address: the list still comes.
+    expect(h.sent[1]?.options?.replyMarkup).toBeUndefined();
+  });
+
+  it('names only commands the chat understands in the short help', () => {
+    expect(parseCircleMessage('/read').kind).toBe('read');
+    expect(parseCircleMessage('/hold NVDA').kind).toBe('hold');
+    expect(parseCircleMessage('/pause').kind).toBe('pause');
+    expect(parseCircleMessage('STOP').kind).toBe('stop');
   });
 
   it('reads tickers the way people type them, and sets aside what is not one', () => {
@@ -387,6 +420,63 @@ describe('circle on the webhook', () => {
     expect(await h.store.recentFeedback()).toEqual([]);
   });
 
+  it('sends the no-answer reply laid out, with Ask again under it only when the free AI was busy', async () => {
+    const busy = harness({ converseDeps: fakeDeps({ complete: async () => ({ ok: false, reason: 'timeout' }) }) });
+    await busy.store.saveMember(member());
+    await handleCircleMessage(message('how is korea?'), busy.io);
+    await busy.flush();
+    const reply = busy.sent.at(-1)!;
+    expect(reply.text.split('\n')[0]).toBe("<b>I can't write an answer just now</b>");
+    expect(reply.options?.parseMode).toBe('HTML');
+    expect(reply.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Ask again', callback_data: 'cl:aa' }]] });
+
+    const usedUp = harness({ converseDeps: fakeDeps({ chargeCaps: async () => ({ ok: false, reason: 'free_pool_exhausted', retryAfterSec: 30_000 }) }) });
+    await usedUp.store.saveMember(member());
+    await handleCircleMessage(message('how is korea?'), usedUp.io);
+    await usedUp.flush();
+    expect(usedUp.sent.at(-1)!.options?.parseMode).toBe('HTML');
+    expect(usedUp.sent.at(-1)!.options?.replyMarkup).toBeUndefined();
+  });
+
+  it('asks the same question again when Ask again is tapped, and takes the button away', async () => {
+    let free = false;
+    const asked: string[] = [];
+    const deps = fakeDeps({ complete: async (request) => (asked.push(request.prompt), free ? { ok: true, text: 'Korea fell with chips.', model: 'm' } : { ok: false, reason: 'timeout' }) });
+    const h = harness({ converseDeps: deps });
+    await h.store.saveMember(member());
+    await handleCircleMessage(message('how is korea?'), h.io);
+    await h.flush();
+    expect(h.sent.at(-1)!.options?.replyMarkup).toBeDefined();
+
+    free = true;
+    expect(await handleCircleTap({ id: 'again1', fromId: '1001', chatId: '1001', messageId: 44, data: 'cl:aa' }, h.io)).toBe(true);
+    await h.flush();
+    expect(h.edits).toEqual([['1001', 44, { inline_keyboard: [] }]]);
+    expect(h.sent.at(-1)!.text).toBe('Korea fell with chips.');
+    expect(asked.at(-1)).toContain('User: how is korea?');
+    // A tap Telegram delivers twice is acted on once.
+    const before = h.sent.length;
+    await handleCircleTap({ id: 'again1', fromId: '1001', chatId: '1001', messageId: 44, data: 'cl:aa' }, h.io);
+    await h.flush();
+    expect(h.sent).toHaveLength(before);
+  });
+
+  it('asks for the question again when none is kept, and never answers from an old copy in a group', async () => {
+    const h = harness({ converseDeps: fakeDeps() });
+    await h.store.saveMember(member());
+    await handleCircleTap({ id: 'again2', fromId: '1001', chatId: '1001', messageId: 45, data: 'cl:aa' }, h.io);
+    await h.flush();
+    expect(h.taps.at(-1)).toEqual(['again2', 'Send your question again.']);
+    expect(h.sent).toEqual([]);
+
+    await h.store.appendTurns('1001', [{ role: 'user', text: 'how is korea?', at: new Date(NOW_MS).toISOString() }]);
+    await handleCircleTap({ id: 'again3', fromId: '1001', chatId: '-500', messageId: 46, data: 'cl:aa' }, h.io);
+    await h.flush();
+    expect(h.taps.at(-1)).toEqual(['again3', 'Send your question again.']);
+    expect(h.sent).toEqual([]);
+    expect(h.edits).toEqual([]);
+  });
+
   it('does not put back a conversation wiped while an answer was being written', async () => {
     const h = harness({ converseDeps: fakeDeps({ complete: async () => ({ ok: true, text: 'Tech fell across Asia.', model: 'm' }) }) });
     await h.store.saveMember(member());
@@ -523,7 +613,40 @@ describe('circle conversation', () => {
     expect(everyone.text).toContain('used up for everyone');
     expect(everyone.text).toContain('KOSPI');
     const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'free_pool_exhausted' }) }));
-    expect(busy.text).toContain('busy right now');
+    expect(busy.text).toContain("I can't write an answer just now");
+    expect(busy.text).toContain('Ask again in a few minutes.');
+  });
+
+  it('never says to ask again in minutes when the day is used up or the free AI is off', async () => {
+    const usedUp = await converse(member(), 'how is korea', [], fakeDeps({ chargeCaps: async () => ({ ok: false, reason: 'free_pool_exhausted', retryAfterSec: 30_000 }) }));
+    expect(usedUp.text).toContain('They come back at 11am Sydney (10am in winter).');
+    expect(usedUp.text).not.toContain('few minutes');
+    expect(usedUp.askAgain).toBeUndefined();
+    const off = await converse(member(), 'how is korea', [], fakeDeps({ poolReady: () => false }));
+    expect(off.text).not.toContain('few minutes');
+    expect(off.askAgain).toBeUndefined();
+    const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'timeout' }) }));
+    expect(busy.askAgain).toBe(true);
+  });
+
+  it('answers with the figures for what was asked, and with their own names only when nothing was named', async () => {
+    const priced = (symbol: string, change1d: number) =>
+      ({ symbol, label: symbol, region: 'us', market: 'US', kind: 'stock', tech: false, smallCap: false, last: 10, session: '2026-11-17', trading: false, unit: 'percent', change1d, change5d: 1, change20d: null, fromHigh: null }) as InstrumentMove;
+    const deps = fakeDeps({ poolReady: () => false, holdings: async (symbols) => symbols.map((symbol) => priced(symbol, symbol === 'NVDA' ? 4.4 : -1.5)) });
+    const sam = member({ holdings: ['NVDA', 'ADBE'] });
+    const korea = await converse(sam, 'how is korea', [], deps);
+    expect(korea.html).toContain('<b>Korea (KOSPI) ');
+    expect(korea.html).not.toContain('Nvidia');
+    expect(korea.html).not.toContain('Adobe');
+    const one = await converse(sam, 'and $ADBE?', [], deps);
+    expect(one.html).toContain('<b>Adobe</b> (ADBE, design software) -1.5% on the day');
+    expect(one.html).not.toContain('Nvidia');
+    const mine = await converse(sam, 'how are mine going?', [], deps);
+    expect(mine.html).toContain('🔺 <b>Nvidia</b> (NVDA, AI chips) +4.4% on the day');
+    expect(mine.html).toContain('🔻 <b>Adobe</b> (ADBE, design software) -1.5% on the day');
+    // What is kept as the chat's turn has the words and no markup.
+    expect(mine.text).toContain('Nvidia (NVDA, AI chips) +4.4% on the day');
+    expect(mine.text).not.toContain('<b>');
   });
 
   it('removes a sentence with a figure the model was never given', async () => {
@@ -729,6 +852,30 @@ describe('circle broadcast', () => {
     expect(retry).toMatchObject({ status: 'sent', delivered: 1, failed: 0, skipped: 1 });
     expect(h.sent.map((entry) => entry.chatId)).toEqual(['1001', '1002', '1002']);
     expect((await sendCircleRead('morning', NOW_MS + 60 * 60_000, broadcastIo(h, { send }))).status).toBe('already_sent');
+  });
+
+  it('with delivery recovery on, never sends again a copy that timed out, and still retries one Telegram refused', async () => {
+    vi.stubEnv('DELIVERY_RECOVERY', 'on');
+    try {
+      const h = harness();
+      await h.store.saveMember(member());
+      await h.store.saveMember(member({ chatId: '1002', name: 'Alex' }));
+      await h.store.saveMember(member({ chatId: '1003', name: 'Sam' }));
+      let first = true;
+      const send: BroadcastIo['send'] = async (chatId, text, key, options) => {
+        h.sent.push({ chatId, text, key, options });
+        if (first && chatId === '1002') return { status: 'failed', failureKind: 'unknown', errorMessage: 'telegram sendMessage timed out after 20000ms' } as DeliveryRecord;
+        if (first && chatId === '1003') return { status: 'failed', failureKind: 'refused_retry', errorMessage: 'telegram sendMessage 429: Too Many Requests' } as DeliveryRecord;
+        return { status: 'sent' } as DeliveryRecord;
+      };
+      expect(await sendCircleRead('morning', NOW_MS, broadcastIo(h, { send }))).toMatchObject({ delivered: 1, failed: 2 });
+      first = false;
+      expect(await sendCircleRead('morning', NOW_MS + 30 * 60_000, broadcastIo(h, { send }))).toMatchObject({ delivered: 1, failed: 0, skipped: 2 });
+      // Alex's copy may have arrived, so Alex is not sent a second one. Sam's was refused, so Sam gets it.
+      expect(h.sent.map((entry) => entry.chatId)).toEqual(['1001', '1002', '1003', '1003']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('pauses a member who blocked the bot instead of failing them every day', async () => {

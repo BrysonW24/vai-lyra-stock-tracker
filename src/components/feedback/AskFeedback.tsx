@@ -5,8 +5,11 @@ import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { Action, GroupLabel, ICON, Notice, TextAction } from '@/components/ScreenKit';
 import { IssueCard, NextSteps } from '@/components/ScreenKitCards';
+import { TakenOutNotice } from '@/components/feedback/TakenOutNotice';
 import type { AskedFeedback } from '@/lib/feedback/asked';
-import { issueText, type FiledIssue } from '@/lib/feedback/issue';
+import { issueText, plainWords, type FiledIssue } from '@/lib/feedback/issue';
+import { useOwn } from '@/lib/feedback/own';
+import { withoutPersonal } from '@/lib/feedback/personal';
 import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
 import { panelClass } from '@/lib/ui';
 
@@ -31,12 +34,18 @@ export function OpenIssue({ issue }: { issue: FiledIssue }) {
 /**
  * Ask's feedback card (feedback.html, 8 and 8b): the exact post, that it is public, and one button that posts
  * it. Nothing goes to GitHub until "Post it" is pressed, and only these words, the kind and two labels go.
+ * A link, an email address, a money amount and a ticker the reader holds or watches are taken out first,
+ * each marked where it was, and the card says so.
  */
 export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }: { draft: FeedbackDraft; main: boolean; onChange: (next: FeedbackDraft) => void; onDismiss: () => void; onChangeWords: () => void }) {
   const { type, message, repo, status, trouble } = draft;
   // The button that was pressed has changed, so focus goes to what came of it. Not when Ask is opened again.
   const outcome = useRef<HTMLDivElement>(null);
   const before = useRef(status);
+  const { own, read: readOwn } = useOwn(status !== 'posted');
+  /** The button was pressed and its post has not been sent yet: a second press starts nothing. */
+  const pressed = useRef(false);
+  const cleaned = withoutPersonal(plainWords(message), own?.tickers ?? []);
   useEffect(() => {
     if (before.current === 'posting' && status !== 'posting') outcome.current?.focus();
     before.current = status;
@@ -53,9 +62,22 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
   const posting = status === 'posting';
   const unsure = trouble?.why === 'unsure';
   const post = async () => {
-    if (posting) return;
-    onChange({ ...draft, status: 'posting', trouble: undefined });
-    const answer = await postFeedback({ type, message, email: '', agreedPublic: true, from: 'ask' });
+    if (posting || pressed.current) return;
+    pressed.current = true;
+    try {
+      // The button says Posting at once, as it always has, so focus can follow what comes of the press.
+      onChange({ ...draft, status: 'posting', trouble: undefined });
+      // Pressed before the reader's own tickers were read: if they change the post, nothing is sent. The card
+      // goes back to how it was, now drawn with the marks, for the reader to read and press again.
+      const words = withoutPersonal(plainWords(message), (await readOwn()).tickers).words;
+      if (words !== cleaned.words) return onChange(draft);
+      await sendIt(words);
+    } finally {
+      pressed.current = false;
+    }
+  };
+  const sendIt = async (words: string) => {
+    const answer = await postFeedback({ type, message: words, email: '', agreedPublic: true, from: 'ask' });
     if (answer.issue) {
       afterPosting(answer);
       onChange({ ...draft, status: 'posted', trouble: undefined, issue: answer.issue });
@@ -66,7 +88,8 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
 
   return (
     <div className={`${panelClass} grid gap-[12px] p-[16px]`}>
-      <IssueCard {...issueText(type, message, 'ask')} />
+      <IssueCard {...issueText(type, cleaned.words, 'ask')} />
+      <TakenOutNotice takenOut={cleaned.takenOut} unchecked={own ? !own.read : false} />
       <p className="text-sub text-ink-2">
         {PUBLIC_LINES.map((line) => (
           <span key={line} className="block">
