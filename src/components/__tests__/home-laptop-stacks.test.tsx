@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { COMMAND_LAYOUT_KEY, homeStacks } from '@/lib/command-layout';
+import { COMMAND_LAYOUT_KEY, homeStacks, saveCommandLayout } from '@/lib/command-layout';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -99,5 +99,49 @@ describe('Home on a laptop', () => {
     await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(mine));
     expect(screen.getByText('setup row')).toBeTruthy();
     expect(document.querySelector('[data-home-widgets]')!.textContent).not.toContain('setup row');
+  });
+
+  describe('a saved order that is only Lyra\'s old default', () => {
+    const OLD_DEFAULT = ['markets-tape', 'book', 'needs-you', ...DEFAULT_ON.slice(3)];
+    const save = (order: string[], extra: object = {}) => window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order, hidden: [], seen: order, ...extra }));
+
+    it('is not a choice anyone made: Home gives the new order, and the two stacks on a laptop', async () => {
+      screenWidth(true);
+      save(OLD_DEFAULT);
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(document.querySelector('[data-home-wide]')).not.toBeNull());
+      expect(ids('[data-home-lead] > [data-widget]')).toEqual(['book', 'needs-you']);
+      expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+    });
+
+    it('gives the new order on a phone too', async () => {
+      screenWidth(false);
+      save(OLD_DEFAULT);
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('au-tape'));
+      expect(ids('[data-home-widgets] > [data-widget]')).toEqual(DEFAULT_ON);
+    });
+
+    it('keeps an order one swap away from it, untouched', async () => {
+      screenWidth(false);
+      const swapped = ['markets-tape', 'needs-you', 'book', ...DEFAULT_ON.slice(3)];
+      save(swapped);
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(swapped));
+    });
+
+    it('keeps it when one card was taken off Home', async () => {
+      screenWidth(false);
+      window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order: OLD_DEFAULT, hidden: ['movers'], seen: OLD_DEFAULT }));
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(OLD_DEFAULT.filter((id) => id !== 'movers')));
+    });
+
+    it('keeps the Markets tape first for a reader who puts it there from now on', async () => {
+      screenWidth(false);
+      saveCommandLayout({ order: OLD_DEFAULT, hidden: [] });
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(OLD_DEFAULT));
+    });
   });
 });

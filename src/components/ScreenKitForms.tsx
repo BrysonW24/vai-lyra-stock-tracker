@@ -986,7 +986,7 @@ export function TickRow({
         />
         <span
           aria-hidden
-          className={`mt-[2px] grid h-[24px] w-[24px] shrink-0 place-items-center rounded-[4px] border-2 text-panel peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-focus ${checked ? 'border-blue bg-blue' : 'border-line-strong'}`}
+          className={`mt-[2px] grid h-[24px] w-[24px] shrink-0 place-items-center rounded-[4px] border-2 text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-focus ${checked ? 'border-blue bg-blue' : 'border-line-strong'}`}
         >
           {checked ? <Check size={ICON.small} strokeWidth={3} /> : null}
         </span>
@@ -1006,6 +1006,8 @@ export function TickRow({
  * The whole box opens the file picker, and a file dropped on it is read the same way; while a file is held
  * over it the dashes turn blue. `onFiles` gets what was chosen, and the same file can be chosen twice in a
  * row. The box checks nothing itself: the caller says what was wrong with a file, in a `Notice` under it.
+ * `accept` only narrows what the picker offers. A dropped file is NOT held to it, so the caller must check the
+ * kind of every file it is handed before reading it. The hint is read aloud after the box's name.
  */
 export function FileDrop({
   title,
@@ -1023,6 +1025,7 @@ export function FileDrop({
   onFiles: (files: File[]) => void;
 }) {
   const [over, setOver] = useState(false);
+  const hintId = useId();
   const give = (list: FileList | null | undefined) => {
     const files = list ? Array.from(list) : [];
     if (files.length > 0 && !disabled) onFiles(multiple ? files : files.slice(0, 1));
@@ -1039,16 +1042,18 @@ export function FileDrop({
         setOver(false);
         give(event.dataTransfer?.files);
       }}
+      data-over={over ? 'true' : undefined}
       className={`relative flex min-h-[76px] items-center gap-[12px] rounded-card border border-dashed bg-panel px-[16px] py-[12px] ${FOCUS_ROW} ${over ? 'border-blue' : 'border-line-strong'} ${disabled ? 'opacity-60' : 'cursor-pointer'}`}
     >
       <IconTile icon={Upload} row />
       <span className="min-w-0 flex-1">
         <span className="block text-body font-semibold text-blue-info">{title}</span>
-        {hint ? <span className="block text-small text-ink-3">{hint}</span> : null}
+        {hint ? <span id={hintId} className="block text-small text-ink-3">{hint}</span> : null}
       </span>
       <input
         type="file"
         aria-label={title}
+        aria-describedby={hint ? hintId : undefined}
         accept={accept}
         multiple={multiple}
         disabled={disabled}
@@ -1070,7 +1075,7 @@ export function FileDrop({
  */
 export function DoneLine({ children, undo, quiet = false }: { children: ReactNode; undo?: { label?: string; ariaLabel?: string; onClick: () => void; disabled?: boolean }; quiet?: boolean }) {
   return (
-    <div role="status" className={`flex min-h-[52px] items-center gap-[8px] rounded-card px-[16px] ${quiet ? 'bg-well text-ink-3' : 'bg-positive-tint text-positive'}`}>
+    <div role="status" data-quiet={quiet ? 'true' : undefined} className={`flex min-h-[52px] items-center gap-[8px] rounded-card px-[16px] ${quiet ? 'bg-well text-ink-3' : 'bg-positive-tint text-positive'}`}>
       <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0" />
       <b className={`min-w-0 flex-1 py-[8px] font-semibold ${quiet ? 'text-ink-2' : 'text-ink'}`}>{children}</b>
       {undo ? <TextAction label={undo.label ?? 'Undo'} ariaLabel={undo.ariaLabel} onClick={undo.onClick} disabled={undo.disabled} /> : null}

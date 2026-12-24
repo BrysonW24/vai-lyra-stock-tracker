@@ -1,7 +1,0 @@
-{
-  "title": "Stored data says whether the US scan is complete",
-  "highlights": [
-    "Stored data now opens with one line on the latest US scan: current, delayed, stale, partial or failed, with how many scores were checked and when the price bar opened.",
-    "The scan check counts a scan as current only when every listed US name has a score for the same latest price bar."
-  ]
-}
