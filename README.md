@@ -326,17 +326,14 @@ BUILD    DATE        FEATURE THEME
 0.946.0  2026-12-25  A stock's page, in a clearer order
 0.945.0  2026-12-25  The Send feedback sheet reads from the left
 0.944.5  2026-12-25  The first half of trying an idea with pretend money
-0.944.4  2026-12-25  Lyra works out whether a pretend trade's idea paid
 0.944.3  2026-12-25  Your trading profile says when it couldn't read your practice account
 0.944.2  2026-12-25  A pretend sale needs a real price
 0.944.1  2026-12-25  New listings sort only by what Lyra holds
 0.944.0  2026-12-25  Each account keeps its own settings on a shared browser
-0.943.2  2026-12-25  Lyra's own notes on its AI match what it does
 0.943.1  2026-12-25  Your trading profile counts every trade in one currency
 0.943.0  2026-12-25  Track Record counts each stock once
 0.942.0  2026-12-25  Telegram says when a price is not a close yet
 0.941.0  2026-12-25  Moves read properly in the written market read
-0.940.0  2026-12-25  Getting ready to show how your pretend trades did
 0.939.2  2026-12-25  Pretend trades stay within your practice cash
 0.939.1  2026-12-25  Practice trading in your own currency
 0.939.0  2026-12-25  Reward to risk counts the cost to buy and sell
@@ -346,7 +343,7 @@ BUILD    DATE        FEATURE THEME
 0.935.0  2026-12-25  Feedback never waits for ever
 0.934.0  2026-12-25  Times read the same in Safari, and the looking-around note stays put
 0.933.1  2026-12-25  Charts draws six commodities
-0.933.0  2026-12-25  Sign out always clears this device
+0.933.0  2026-12-25  Sign out no longer waits for the sign-in service
 0.932.0  2026-12-25  Figures say where they come from
 0.931.0  2026-12-25  Track Record says less on its first screen
 0.930.0  2026-12-25  Why a stock is one to watch, on its own page
@@ -1649,7 +1646,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1326 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1323 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -39,15 +39,7 @@ The first half of trying an idea with pretend money.
 
 ### Changed
 
-- Lyra can now check and fill a pretend trade without asking an AI, and keep your reason, stop and target with it. No page offers this yet.
-
-## [0.944.4] - 2026-12-25
-
-Lyra works out whether a pretend trade's idea paid.
-
-### Changed
-
-- Each night Lyra fills in how a pretend buy moved after 5, 20 and 60 trading days, beside an index fund over the same days. The days are counted from the day the price is from. No page shows this yet.
+- Lyra can now check and fill a pretend trade without asking an AI, keep your reason, stop and target with it, and work out each night how it did beside an index fund. No page offers this yet.
 
 ## [0.944.3] - 2026-12-25
 
@@ -86,15 +78,6 @@ Each account keeps its own settings on a shared browser.
 - Signing out also stops alerts to this browser. Turn them on again when you are back.
 - Back after Sign out opens the welcome page.
 
-## [0.943.2] - 2026-12-25
-
-Lyra's own notes on its AI match what it does.
-
-### Changed
-
-- Nothing changes on any screen or in any message.
-- The notes on which models answer, how to switch each one off and how answers are tested now match how Lyra works today.
-
 ## [0.943.1] - 2026-12-25
 
 Your trading profile counts every trade in one currency.
@@ -132,14 +115,6 @@ Moves read properly in the written market read.
 
 - A sentence such as "led that group with up 6.6%" now reads "led that group, up 6.6%".
 - It works the same for a rise, a fall and a flat day, and the figure never changes.
-
-## [0.940.0] - 2026-12-25
-
-Getting ready to show how your pretend trades did.
-
-### Changed
-
-- Lyra can now read back each pretend trade you kept and set it against an index fund over the same days. No page shows it yet.
 
 ## [0.939.2] - 2026-12-25
 
@@ -232,7 +207,7 @@ Charts draws six commodities.
 
 ## [0.933.0] - 2026-12-25
 
-Sign out always clears this device.
+Sign out no longer waits for the sign-in service.
 
 ### Changed
 
