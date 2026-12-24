@@ -253,6 +253,16 @@ describe('CommSec files, from the file to the return', () => {
     expect(result.issues).toEqual([{ line: 3, symbol: 'CBA.AX', reason: 'A buy in it has a negative quantity. CBA.AX is left out so it is not half counted.' }]);
   });
 
+  it('a Confirmations file that has lost its brokerage column says the cost is without it', async () => {
+    const result = await readOk([csv('Confirmations.csv', [
+      'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Settlement Date,Confirmation Status',
+      '120000040,N150000040,03/02/2026,B,CBA,10,100.000,05/02/2026,Confirmed',
+    ])]);
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 0, purchaseDate: '2026-02-03' }]);
+    expect(result.notes).toContain('This file does not list brokerage, so it is not in the cost.');
+    expect((await readOk([CONFIRMED])).notes.join(' ')).not.toContain('does not list brokerage');
+  });
+
   it('shares from a dividend plan or a float are named as not counted', async () => {
     const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
       '04/04/2026,X1,IPO 100 ABC @ 1.00,100.00,,0.00',

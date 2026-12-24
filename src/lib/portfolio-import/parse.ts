@@ -771,6 +771,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   }
   if (listed.length) notes.push('If your broker put one number on two equal trades, add the second by hand.');
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
+  if (tables.some((table) => isTrades(table) && table.columns.fee === undefined)) notes.push(`${several ? 'One of these files' : 'This file'} does not list brokerage, so it is not in the cost.`);
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   if (skipped.size) {

@@ -23,6 +23,9 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage': {
     broker: 'commsec', verified: false, note: 'CommSec with Description and Net Amount dropped; no real export is this narrow',
   },
+  'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Settlement Date,Confirmation Status': {
+    broker: 'commsec', verified: false, note: 'the Confirmations file with its brokerage column taken out, to check that the review says so',
+  },
   'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status': {
     broker: 'commsec', verified: true, source: 'a CommSec Confirmations file pasted into a public import sheet (stockprofit.au/import/commsec), and screenshots of the page from 2021 and 2025',
   },
