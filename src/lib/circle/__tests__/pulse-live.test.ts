@@ -147,7 +147,8 @@ describe('the live figures behind the reads', () => {
     // The themes' averages are on the board already. What the live figures add is each theme's place a week ago.
     expect(without).toContain('Themes on the move\n');
     expect(without).not.toMatch(/Pennyworth|Government spending|Large caps|a week ago/);
-    const words = visibleText(read(MS, { ...rest, ...pulse })!.html);
+    // A reader with no holdings: with holdings, their own moves lead and take the room of a company section's second line.
+    const words = visibleText(read(MS, { ...rest, ...pulse, holdings: [] })!.html);
     expect(words).toContain('Pennyworth Labs +14.2% · In the news: Pennyworth Labs wins approval');
     expect(words).toContain('Large caps\n');
     expect(words).toContain('Orrin Devices +6.1%');

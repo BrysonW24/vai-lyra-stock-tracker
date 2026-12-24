@@ -162,7 +162,7 @@ describe('the friends read, switched on', () => {
     expect(said.split('\n')[0]).toBe('Lyra morning read · Tue, 22 Dec');
     expect(said).toContain('World pulse, Mon, 21 Dec');
     expect(said).toContain('New today\n• Chip equipment makers win relief from new export rules (Example Wire)');
-    expect(said).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
+    expect(said).toContain('Your holdings\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
     expect(said.length).toBeLessThanOrEqual(READ_CHARS.morning);
     // The buttons a read has always had, and the page behind it.
     expect(labels(read)).toEqual(['👍 Useful', 'Why?', 'Mute a name', 'Less like this', 'Full read']);
@@ -339,7 +339,7 @@ describe('the friends read, switched on', () => {
     expect(result).toMatchObject({ recipients: 2, delivered: 2, short: 2 });
     const group = h.sent.find((message) => message.chatId === '-500')!;
     expect(isShort(group)).toBe(true);
-    expect(words(group)).not.toMatch(/Your names|Kestrel/);
+    expect(words(group)).not.toMatch(/Your names|Your holdings|Kestrel/);
     expect(buttons(group)).toEqual([]);
   });
 
@@ -405,7 +405,7 @@ describe('the friends read, switched on', () => {
     // Without its date line and the one-time note: the message itself, with the member's own names.
     expect(again).toHaveLength(1);
     expect(h.sent[0]!.text.endsWith(again[0]!.text)).toBe(true);
-    expect(words(again[0]!)).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
+    expect(words(again[0]!)).toContain('Your holdings\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
     expect(labels(again[0]!)).toEqual(['👍 Useful', 'Why?', 'Mute a name', 'Less like this', 'Full read']);
     expect(buttons(again[0]!).at(-1)!.url).toBe(`${APP}/updates/read`);
     // "Why?" does not promise this member's markets first: the short read has one order for everyone.
@@ -424,7 +424,7 @@ describe('the friends read, switched on', () => {
     while (pending.length) await pending.shift()!();
     expect(again).toHaveLength(2);
     expect(isShort(again[1]!)).toBe(true);
-    expect(words(again[1]!)).not.toMatch(/Your names|Kestrel/);
+    expect(words(again[1]!)).not.toMatch(/Your names|Your holdings|Kestrel/);
     await sendCircleRead('evening', TUE_EVENING, h.io(TUE_EVENING, '2026-12-21', '2026-12-22'));
     expect(h.sent.at(-1)!.chatId).toBe('1005');
     expect(words(h.sent.at(-1)!)).not.toContain('New look');
@@ -483,7 +483,7 @@ describe('the read for connected accounts, switched on', () => {
     expect(read.chatId).toBe('101');
     expect(isShort(read)).toBe(true);
     expect(words(read).split('\n')[0]).toBe('Lyra morning read · Tue, 22 Dec');
-    expect(words(read)).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
+    expect(words(read)).toContain('Your holdings\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
     expect(visibleLength(read.text)).toBeLessThanOrEqual(READ_CHARS.morning);
     expect(labels(read)).toEqual(['Why?', 'Mute a name', 'Less like this', 'Full read', 'Stop these reads']);
     expect(h.data.notification_events).toMatchObject([{ user_id: '1', type: 'market_read', title: 'Morning read', url: `${APP}/updates/read` }]);

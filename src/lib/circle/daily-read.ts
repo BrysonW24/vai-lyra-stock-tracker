@@ -2,7 +2,9 @@
  * The three Sydney reads: morning (8:00), midday (12:00, Monday to Friday) and evening (18:00). One
  * short message each, composed by code from what Lyra stores. No model writes any of it.
  *
- * The world pulse is the health check and comes first; what is new comes next. New means it reached
+ * The world pulse is the health check and comes first. In the morning the reader's own holdings come
+ * straight under it, the first time a session's close is told: how many rose and fell, and the two that
+ * moved most. What is new comes next. New means it reached
  * Lyra after the read before and was not sent before, so a later read never repeats an earlier one, and
  * a section with nothing to say is left out. When room is short, every section's first line comes
  * before the folded list of the other exchanges, which the Full read page shows in full.
@@ -27,6 +29,12 @@ export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, 
 
 const TITLE: Record<Edition, string> = { morning: 'Lyra morning read', noon: 'Lyra midday', evening: 'Lyra evening read' };
 const OWN = 'Your names';
+/** What the reader's holdings did: the first section under the pulse. */
+const HELD = 'Your holdings';
+/** How many holdings the first section names: the ones that moved most. */
+const HELD_NAMES = 2;
+/** A holding leads from a 1% move: under that it did not move the reader's holdings much. */
+const HELD_FLOOR = 1;
 const FOOTER = '<i>Times in Sydney · Research, not advice</i>';
 /** Room for a headline that explains itself without taking over the message. */
 const HEADLINE_CHARS = 110;
@@ -266,27 +274,38 @@ function themeLines(c: Context): Line[] {
   ];
 }
 
-function yourLines(c: Context): Line[] {
+/**
+ * The reader's own names, in two parts. `held` is what their holdings did in the session: how many rose
+ * and fell, then the two that moved most, each with what is on file about it. It opens the read's
+ * sections. `rest` is everything else about their names (a report due, a level reached, another large
+ * move) and closes them. A company's move is in one part only, so nothing is said twice.
+ */
+function yourLines(c: Context): { held: Line[]; rest: Line[] } {
   const items: Array<{ rank: number; symbol: string; line: Line }> = [];
   const soon = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7)).map((e) => [e.symbol, e.date]));
   const mine = [...c.holdings, ...c.watched.map((w) => w.symbol).filter((s) => !c.holdings.includes(s))];
   const moved = c.holdings.flatMap((s) => c.days.get(s)?.change ?? []);
+  const moves: Array<{ size: number; line: Line }> = [];
   for (const symbol of mine) {
     const due = soon.get(symbol);
     if (due) items.push({ rank: 90, symbol, line: line(`• ${c.ticker(symbol)} reports ${due === c.date ? 'today' : `on ${esc(sessionLabel(due))}`}`) });
     const scanned = c.days.get(symbol)?.change ?? null;
     const listed = scanned === null ? c.world?.moves.find((m) => m.symbol === symbol) : undefined;
     const change = scanned ?? listed?.change1d ?? null;
-    if (change !== null && Math.abs(change) >= 3) {
-      // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
-      const on = scanned !== null ? c.session : (listed?.session ?? null);
-      // Whole or cut to its lead, the line says its own day. The section's first line gives a day too, but
-      // that line can be dropped for room while this one is kept, so nothing here leans on it.
-      const when = on === null ? '' : moveDay(on, c.ms, c.date, scanned === null && Boolean(listed?.trading), null);
-      const news = onFile(c, symbol);
-      const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
-      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
-    }
+    if (change === null) continue;
+    const held = c.holdings.includes(symbol);
+    // A holding can lead the read from a 1% move. Any other move of the reader's names is told from 3% up.
+    if (Math.abs(change) < (held ? HELD_FLOOR : 3)) continue;
+    // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
+    const on = scanned !== null ? c.session : (listed?.session ?? null);
+    // Whole or cut to its lead, the line says its own day. The section's first line gives a day too, but
+    // that line can be dropped for room while this one is kept, so nothing here leans on it.
+    const when = on === null ? '' : moveDay(on, c.ms, c.date, scanned === null && Boolean(listed?.trading), null);
+    const news = onFile(c, symbol);
+    const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
+    const told = { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead };
+    if (held) moves.push({ size: Math.abs(change), line: told });
+    if (Math.abs(change) >= 3) items.push({ rank: 60 + Math.abs(change), symbol, line: told });
   }
   for (const w of c.watched) {
     const close = c.days.get(w.symbol)?.close ?? null;
@@ -296,8 +315,16 @@ function yourLines(c: Context): Line[] {
   }
   const up = moved.filter((n) => n > 0).length;
   const down = moved.filter((n) => n < 0).length;
-  const summary = moved.length ? [line(`${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}`)] : [];
-  return [...summary, ...items.sort((a, b) => b.rank - a.rank).map((i) => i.line)];
+  const count = `${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}`;
+  const ranked = () => items.sort((a, b) => b.rank - a.rank).map((i) => i.line);
+  // The holdings lead once a session: the first read after it closes. On a weekend morning the same
+  // close is not news a second time, so the count goes back with the rest, where it was before.
+  // With no holding up or down there is nothing that moved, and nothing to lead with.
+  const key = c.session && up + down > 0 ? `held/${c.session}` : null;
+  if (!key || c.input.previous.has(key)) return { held: [], rest: [...(moved.length ? [line(count)] : []), ...ranked()] };
+  const most = moves.sort((a, b) => b.size - a.size).slice(0, HELD_NAMES).map((m) => m.line);
+  items.splice(0, items.length, ...items.filter((i) => !most.includes(i.line)));
+  return { held: [line(count, key), ...most], rest: ranked() };
 }
 
 /** The next 9:30am New York opening within 16 hours of `ms`, on Sydney's clock: "1:30am". Null when it is shut. */
@@ -358,7 +385,7 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
   const rounds = Math.max(0, ...lines.map((s) => s.lines.length));
   for (let round = 0; round < rounds + 1; round += 1) {
     lines.forEach((section, i) => {
-      const upTo = round + (i === 0 || section.head === OWN ? 2 : 1);
+      const upTo = round + (section.head.startsWith('New ') || section.head === HELD || section.head === OWN ? 2 : 1);
       while (taken[i]! < upTo && taken[i]! < section.lines.length) {
         const candidate = section.lines[taken[i]!]!;
         const told = lines.findIndex((s, at) => s.lines.slice(0, taken[at]).some((l) => l.keys.some((key) => candidate.keys.includes(key))));
@@ -445,16 +472,18 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const small = smallCapLines(c);
   const large = capLines(c, input.largeCaps);
   const yours = yourLines(c);
-  const fresh = newLines(c, slot === 'morning' ? [small, large, yours].flatMap((lines) => lines.slice(0, 3)) : []).slice(0, slot === 'morning' ? 4 : 3);
+  const fresh = newLines(c, slot === 'morning' ? [small, large, [...yours.held, ...yours.rest]].flatMap((lines) => lines.slice(0, 3)) : []).slice(0, slot === 'morning' ? 4 : 3);
   const sections: Section[] =
     slot === 'morning'
       ? [
+          // What the reader holds comes first under the pulse; the rest about their names closes the read.
+          { head: HELD, lines: yours.held },
           { head: 'New today', lines: fresh },
           { head: 'Small caps', lines: small },
           { head: 'Large caps', lines: large },
           { head: 'Government spending', lines: governmentLines(c), note: input.govContracts?.covers },
           { head: 'Themes on the move', lines: themeLines(c) },
-          { head: OWN, lines: yours },
+          { head: OWN, lines: yours.rest },
         ]
       : [
           { head: `New since ${after}`, lines: fresh },
