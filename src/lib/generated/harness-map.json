@@ -624,7 +624,9 @@
         "workers/crossover/",
         "supabase/migrations/101_crossover_signals.sql",
         "workers/insider_buys/",
-        "supabase/migrations/125_insider_buys.sql"
+        "supabase/migrations/125_insider_buys.sql",
+        "workers/company_measure/",
+        ".github/workflows/company-facts-measure.yml"
       ],
       "chains": [
         "data-integrity"
