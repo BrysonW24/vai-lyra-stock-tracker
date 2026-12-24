@@ -146,15 +146,16 @@ async function loadSeries(spec: EconomySourceSpec, options: EconomySnapshotOptio
   const restKey = `economy:au:unanswered:${CACHE_VERSION}:${source}`;
   const off = absSwitchedOff(now);
   const resting = spec.agency === 'ABS' && useCache && (off || options.kept) && (await cacheGet<boolean>(restKey)) === true;
+  let unanswered = false;
   const observations = resting ? []
-    : spec.agency === 'ABS' ? await fetchAbsSeries(spec, { ...fetchOpts, ...(off ? { maxAttempts: 1 } : {}) }) : await fetchRbaSeries(spec, fetchOpts);
+    : spec.agency === 'ABS' ? await fetchAbsSeries(spec, { ...fetchOpts, onNoAnswer: () => { unanswered = true; }, ...(off ? { maxAttempts: 1 } : {}) }) : await fetchRbaSeries(spec, fetchOpts);
   if (observations.length > 0) {
     if (useCache) await Promise.all([cacheSet(cacheKey, observations, ECONOMY_CACHE_TTL_SECONDS), keep(source, observations)]);
     return { observations };
   }
   const last = useCache && options.kept ? await loadKept(source) : null;
   // Outside that shutdown it rests only where there is something to show: a figure with nothing in its place is asked for again.
-  if (spec.agency === 'ABS' && useCache && !resting && (off || last || (options.kept && hasStandIn))) await cacheSet(restKey, true, restSeconds(now));
+  if (unanswered && useCache && (off || last || (options.kept && hasStandIn))) await cacheSet(restKey, true, restSeconds(now));
   return last ? { observations: last.observations, readAt: last.readAt } : { observations };
 }
 

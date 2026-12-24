@@ -172,6 +172,14 @@ describe('the ABS\'s own answer wins', () => {
     expect(down.asked.abs).toBe(2 * first);
   });
 
+  it('a read that asks nobody does not count as the ABS failing to answer', async () => {
+    // How a page that must not wait reads what is already stored: every address answers "no records".
+    const nobody: FetchImpl = async () => ({ ok: false, status: 404, json: async () => null, text: async () => '' });
+    await take(nobody);
+    const up = agencies({ abs: { [CPI_KEY]: [['2026-09', 4.3], ['2026-10', 4.9]] } });
+    expect(figure(await take(up.fetchImpl), 'cpi').provenance).toBe('live');
+  });
+
   it('after the shutdown, asks again at every visit for a figure with nothing in its place', async () => {
     at('2027-01-20T01:00:00Z');
     await take(agencies().fetchImpl);
