@@ -75,6 +75,32 @@ describe('the day on each Markets figure', () => {
   });
 });
 
+describe('a close and a price still trading', () => {
+  const days = { sp500: '2026-12-23', ndx: '2026-12-23', dow: '2026-12-23', axjo: '2026-12-24', gold: '2026-12-24' };
+  const live = { ...demoMarketContext, source: 'live' as const, capturedAt: READ, days };
+  const item = (container: HTMLElement, name: string) =>
+    [...container.querySelectorAll('.tape a')].map((node) => node.textContent ?? '').find((text) => text.includes(name));
+
+  it('calls a finished figure a close and gives a moving one its time', () => {
+    const { container } = render(<MarketContextStrip data={{ ...live, movingAt: { gold: '2026-12-24T09:55:00Z' } }} />);
+    expect(item(container, 'S&P 500')).toContain('Wed 23 Dec close');
+    expect(item(container, 'ASX 200')).toContain('Thu 24 Dec close');
+    expect(item(container, 'Gold')).toContain('at 8:55pm');
+    expect(item(container, 'Gold')).not.toContain('close');
+  });
+
+  it('gives the day too when a moving price was read on another day', () => {
+    const { container } = render(<MarketContextStrip data={{ ...live, movingAt: { gold: '2026-12-23T09:55:00Z' } }} />);
+    expect(item(container, 'Gold')).toContain('at 23 Dec, 8:55pm');
+  });
+
+  it('never calls a figure a close when the snapshot did not say', () => {
+    const { container } = render(<MarketContextStrip data={live} />);
+    expect(container.querySelector('.tape')?.textContent).toContain('Thu 24 Dec');
+    expect(container.querySelector('.tape')?.textContent).not.toContain('close');
+  });
+});
+
 describe('the Australia tape', () => {
   const cash = { label: 'Cash rate', value: '4.35%', source: 'RBA', sourceUrl: 'https://www.rba.gov.au/', period: 'Nov 2026' };
   const dollar = { label: 'AUD/USD', value: '0.6584', source: 'Yahoo Finance', sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/', readAt: READ };

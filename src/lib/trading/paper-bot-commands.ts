@@ -11,7 +11,8 @@
  * with the next command. A draft signed for someone else, changed, or older than 15 minutes is refused.
  */
 import { z } from 'zod';
-import { moneyNamed, signedMoneyNamed } from '@/lib/money-named';
+import { tradingCurrency } from '@/lib/fx';
+import { moneyNamed, signedMoneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { proposeBotRun, executeBotRun, runClose } from './paper-bot';
@@ -20,7 +21,7 @@ import { listFlags } from './notifications-store';
 import { activeChannels } from './notify-delivery';
 import { claimFor, signClaim, verifyClaim, type IntentStage } from './intent-signing';
 import { siteHasAccounts } from './site-accounts';
-import type { OrderIntent } from './types';
+import type { OrderIntent, PreTradeCheck } from './types';
 
 export interface CommandResult {
   ok: boolean;
@@ -88,12 +89,18 @@ const money = (n: number) => `$${n.toLocaleString()}`;
 const ownPrice = (n: number, currency: string | null | undefined) => (currency === undefined ? `${n}` : moneyNamed(n, currency));
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
 
+/** An account's own total, with its currency named. The session store does not name one. */
+const total = (n: number, currency: string | undefined) => (currency === undefined ? money(n) : moneyNamed(n, currency));
+const checkLines = (checks: PreTradeCheck[] = []) => checks.map((check) => `  - ${check.label}: ${check.detail}`);
+const NO_CURRENCY: CommandResult = { ok: false, kind: 'no_currency', lines: ["Your currency isn't set, so set it in Your money before you start."] };
+/** Money in two currencies with no rate between them has no total. */
+const noTotal = (left: string[]) => `No total right now: Lyra has no exchange rate for ${left.join(', ')}.`;
+
 const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now, so try again soon.'] };
 
 function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSummary>>>): string[] {
   return [
-    ...(s.notCounted ? [`not counted, no exchange rate: ${s.notCounted.join(', ')}`] : []),
-    `equity ${money(s.equity)}  ·  unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`,
+    s.notCounted ? noTotal(s.notCounted) : `equity ${total(s.equity, s.currency)}  ·  unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`,
     `${s.openPositions} open position${s.openPositions === 1 ? '' : 's'}  ·  ${s.fillCount} fill${s.fillCount === 1 ? '' : 's'}`,
   ];
 }
@@ -123,6 +130,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
     case 'status': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
+      if (s.needsCurrency) return NO_CURRENCY;
       const channels = activeChannels();
       return { ok: true, kind: 'status', lines: [...statusLines(s), `channels: ${channels.length ? channels.join(', ') : siteHasAccounts() ? 'in the app only' : 'in-app only (set TELEGRAM_* to enable Telegram)'}`] };
     }
@@ -131,14 +139,16 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
     case 'positions': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
+      if (s.needsCurrency) return NO_CURRENCY;
       if (!s.positions.length) return { ok: true, kind: 'positions', lines: ['No open paper positions. Try `propose NVDA 10`.'] };
-      return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? 'not counted' : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
+      return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? signedMoneyNamed(p.unrealisedPnl, p.currency) : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
     }
 
     case 'pnl': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
-      return { ok: true, kind: 'pnl', lines: [`unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%) across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${money(s.equity)}`] };
+      if (s.needsCurrency) return NO_CURRENCY;
+      return { ok: true, kind: 'pnl', lines: [s.notCounted ? noTotal(s.notCounted) : `unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%) across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${total(s.equity, s.currency)}`] };
     }
 
     case 'propose': {
@@ -149,7 +159,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (run.status === 'error') return { ok: false, kind: 'error', lines: [`Could not assess ${symbol}: ${proposeFailureWords(run.error, symbol)}`] };
       if (run.status !== 'proposed') {
         const v = run.verdict as { readiness?: string; reasons?: string[] } | undefined;
-        return { ok: true, kind: run.status, lines: [`${symbol}: ${run.status.replace(/_/g, ' ')}`, ...(v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`)] };
+        return { ok: true, kind: run.status, lines: [`${symbol}: ${run.status.replace(/_/g, ' ')}`, ...(run.report ? checkLines(run.report.blocking) : (v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`))] };
       }
       const v = run.verdict as { readiness?: string; confidence?: number; reasons?: string[] } | undefined;
       return {
@@ -158,7 +168,8 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
         lines: [
           `${symbol}: paper-eligible (confidence ${Math.round((v?.confidence ?? 0) * 100)}%)`,
           ...(v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`),
-          `intent: ${run.intent?.side.toUpperCase()} ${run.intent?.quantity} ${symbol} · ${money(run.intent?.notionalValue ?? 0)} · ${run.intent?.status}`,
+          `intent: ${run.intent?.side.toUpperCase()} ${run.intent?.quantity} ${symbol} · ${wholeMoneyNamed(run.intent?.notionalValue ?? 0, tradingCurrency(symbol))} · ${run.intent?.status}`,
+          ...checkLines(run.report?.warnings),
           'Type `approve` then `execute` to simulate the fill.',
         ],
         draft: run.intent ? sign(run.intent, identity, 'proposed') : null,
@@ -182,7 +193,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       const run = await executeBotRun(toFill.intent, flagOwner);
       if (run.saved) {
         // Only an order known to be unsaved is kept to try again. Any other could buy it twice.
-        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'], ...(run.saved === 'not_saved' ? {} : { draft: null }) };
+        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'], ...(run.saved === 'unsure' || run.saved === 'already_filled' ? { draft: null } : {}) };
       }
       if (run.status !== 'paper_executed' || !run.fill) {
         return { ok: false, kind: run.status, lines: [`Execution ${run.status.replace(/_/g, ' ')}${run.error ? `: ${run.error}` : ''}.`] };

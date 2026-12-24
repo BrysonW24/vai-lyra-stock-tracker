@@ -146,6 +146,12 @@ describe('Practice trading', () => {
     expect(container.textContent).not.toMatch(/\d open|\d closed/);
   });
 
+  it('says US$ for an account opened in US dollars, and A$ for one opened in Australian dollars', () => {
+    const shown = (currency: string) => render(<SimplePractice account={{ ...traded(), currency }} />).container.textContent ?? '';
+    expect(shown('USD')).toContain('US$101,240.00');
+    expect(shown('AUD')).toContain('A$101,240.00');
+  });
+
   it('names a loss with a minus and no invented figure for an empty account', () => {
     expect(practiceChange({ equity: 99_000, startingEquity: 100_000 })?.text).toBe('-US$1,000.00 (-1.0%) since you started');
     expect(practiceChange({ equity: 0, startingEquity: 0 })).toBeNull();
