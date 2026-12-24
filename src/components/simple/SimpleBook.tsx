@@ -320,7 +320,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
           sub={change || part ? undefined : 'Latest move not known'}
           lines={[
             // The figure leads; then how much of the book it covers and what was not read. A long list is counted, not named.
-            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no price move for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}${oneDay ? ` ${when}` : ''}` }] : []),
+            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no move read for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}${oneDay ? ` ${when}` : ''}` }] : []),
             ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []),
           ]}
           note={index ? undefined : 'S&P 500 move not known'}
