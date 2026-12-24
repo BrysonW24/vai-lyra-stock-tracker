@@ -1,8 +1,0 @@
-{
-  "title": "Compare names says which day a move is from, and the market story tells reading a date from the date itself",
-  "highlights": [
-    "Compare names headed every move \"Today\", even on a weekend. It now names the session, such as \"Move on Fri 18 Dec\", and says Today only while that session is open. When the names are from different days, each move carries its own.",
-    "In the market story, an event still to come showed its own future date as the time Lyra read it. It now shows when the date was read, or nothing when that was not stored.",
-    "A quoted headline now says when it was published, not that Lyra read it then. Where several sources agree, each shows its own read time."
-  ]
-}
