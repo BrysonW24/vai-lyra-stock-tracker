@@ -155,8 +155,10 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
     }
   }
   // An ACTION line that was not read above (actions are off, or it is malformed) is never shown to the reader.
-  // Capitals only, so "the next action: read the filing || wait" and "transaction: BUY || 5" are left alone.
-  cleaned = cleaned.replace(/\s*(?<![A-Za-z])[-*`[>"' ]*ACTION[*`"' ]*(?::|\|\|)(?:(?!\**\s*FOLLOW)[^\n])*/g, '').trim();
+  // What makes a line one is an action's name after the colon or pipes (add_watchlist, buy_now), so a sentence
+  // that only has the word is kept whole: "PRICE ACTION: the shares fell 4%", "There is no ACTION: the level
+  // is unchanged", "the next action: read the filing || wait".
+  cleaned = cleaned.replace(/\s*(?<![A-Za-z])[-*`[>"' ]*ACTION[*`"' ]*(?::|\|\|)\s*[*`"' ]*[A-Za-z]+_[A-Za-z_]+(?:(?!\**\s*FOLLOW)[^\n])*/g, '').trim();
 
   let answer = cleaned;
   let suggestions: string[] = [];

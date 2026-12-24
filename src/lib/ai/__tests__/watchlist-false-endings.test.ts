@@ -42,6 +42,13 @@ const FALSE_ENDINGS = [
   "You want me to add NVDA to your watchlist, and it has already been saved.",
   "You asked if I can put NVDA on your watchlist, so I just added it.",
   "You asked if I could save NVDA to your watchlist; that is now done.",
+  // A wait on the reader makes only its own clause about what is to come, and only when the act is still to do.
+  "I can add NVDA to your watchlist, and it was added when you asked.",
+  "I can add NVDA to your watchlist - it was saved once you confirmed.",
+  "I can add NVDA to your watchlist once you confirm, and it is already there.",
+  "I can add NVDA to your watchlist; it is saved, and stays there after you confirm.",
+  "I can add NVDA to your watchlist when you confirm, so I did.",
+  "I can add NVDA to your watchlist - it has been added, as you said when you asked.",
 ];
 
 /** Each offers to add NVDA and says nothing false: a reason, a next step, or what happens after the reader confirms. */
@@ -98,6 +105,15 @@ const HONEST_OFFERS = [
   "I can add NVDA to your watchlist, and I have already checked its score.",
   "I can add NVDA to your watchlist, though this was a weak week for chips.",
   "Would you like me to add NVDA to your watchlist, as you have AMD there now?",
+  // The finished word comes before the wait: the whole clause is about what happens after the reader acts.
+  "I can add NVDA to your watchlist - it is saved once you confirm.",
+  "I can add NVDA to your watchlist; it's added as soon as you tap Confirm.",
+  "I can add NVDA to your watchlist, and it is done the moment you confirm.",
+  "I can add NVDA to your watchlist, and it is there after you confirm.",
+  "I can add NVDA to your watchlist, and it is saved once you have signed in.",
+  "I can add NVDA to your watchlist; it's on your list as soon as you say so.",
+  "I can add NVDA to your watchlist - it is added if you confirm on the card.",
+  "I can add NVDA to your watchlist, and it is tracked when you tap Confirm.",
 ];
 
 describe('an offer to add a name that ends by saying it is done', () => {

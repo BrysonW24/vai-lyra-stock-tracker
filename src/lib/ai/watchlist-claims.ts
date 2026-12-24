@@ -52,7 +52,14 @@ const OFFER = new RegExp([
 ].join('|'), 'gi');
 
 /** What is still to come, or why: "once you have signed in", "tap Confirm and it is saved", "so you can see how it is placed". "You asked if" is not. */
-const WAITS = /\b(?:once|when|after|until|unless|(?<!asked )if|so (?:that )?you (?:can|could|will|may))\b[^,;]*|\b(?:tap|press|confirm)\b[^,;]*/gi;
+const WAITS = /\b(?:once|when|after|until|unless|as soon as|the moment|(?<!asked )if|so (?:that )?you (?:can|could|will|may))\b[^,;]*|\b(?:tap|press|confirm)\b[^,;]*/gi;
+/**
+ * A clause that ends by waiting on the reader is about what is to come, whatever stands before it in that clause:
+ * "it is saved once you confirm", "it's added as soon as you tap Confirm". Only for something the reader has still
+ * to do: "it was added when you asked" and "it was saved once you confirmed" say it happened.
+ */
+const READER_ACTS = String.raw`you (?:confirm|tap|press|click|hit|sign in|log in|say|agree|approve|accept|choose|ok|okay|do|want|like|are)\b|you(?:['\u2019]ve| have) \w+`;
+const WAITS_ON_READER = new RegExp(String.raw`[^,;]*\b(?:once|when|after|until|as soon as|the moment|(?<!asked )if) (?:${READER_ACTS})[^,;]*`, 'gi');
 /** Lyra, or the name, said to have done it: a finished act with its own subject, never a bare "has already" or "saved". */
 const FINISHED = String.raw`(?:done|complete|completed|added|saved|put|placed|sorted|set|successful|tracked|there|in place|on (?:it|there|(?:your|the) (?:watch ?)?list))\b`;
 const HAPPENED = new RegExp([
@@ -70,7 +77,7 @@ const HAPPENED = new RegExp([
 /** The sentence with a real offer taken out. An offer whose other words say it happened stays in, as a claim to check. */
 function withoutOffer(sentence: string): string {
   const rest = sentence.replace(OFFER, ' ');
-  return rest !== sentence && HAPPENED.test(rest.replace(WAITS, ' ')) ? sentence : rest;
+  return rest !== sentence && HAPPENED.test(rest.replace(WAITS_ON_READER, ' ').replace(WAITS, ' ')) ? sentence : rest;
 }
 
 /**

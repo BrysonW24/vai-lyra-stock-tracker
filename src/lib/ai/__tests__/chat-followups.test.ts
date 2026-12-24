@@ -42,11 +42,23 @@ describe('follow-ups in a chat answer', () => {
     expect(parseChatReply(prose, false).answer).toBe(prose);
   });
 
-  it.each(['Noted.\n- **ACTION** || add_watchlist || ADBE', 'Noted.\n> `ACTION`: add_watchlist', 'Noted. "ACTION": add_watchlist || ADBE'])('hides an action line dressed up as a list, a quote or code: %s', (text) => {
+  it.each(['Noted.\n- **ACTION** || add_watchlist || ADBE', 'Noted.\n> `ACTION`: add_watchlist', 'Noted. "ACTION": add_watchlist || ADBE', 'Noted.\nACTION: ADD_WATCHLIST || ADBE', 'Noted.\nACTION || log_trade || BUY || ADBE || 500'])('hides an action line dressed up as a list, a quote or code: %s', (text) => {
     expect(parseChatReply(text, false).answer).toBe('Noted.');
   });
   it.each(['The transaction: BUY || 5 shares was logged by you.', 'The next action: read the filing || wait for the close.', 'A REACTION: the shares fell 4%.'])('leaves a sentence that only has the word in it: %s', (text) => {
     expect(parseChatReply(text, false).answer).toBe(text);
+  });
+  // An action line names an action (add_watchlist, buy_now). The word in capitals with no such name is the answer's own.
+  it.each([
+    'PRICE ACTION: the shares fell 4% on Wednesday.',
+    '**PRICE ACTION:** the shares fell 4% on Wednesday. RSI is 46.7.',
+    'CORPORATE ACTION: a 10-for-1 split took effect on 10 June.',
+    'There is no ACTION: the level is unchanged.',
+    'RSI 46.7 | MACD 3.27 || ACTION || none',
+    'CLASS ACTION: a suit was filed on 3 June against the company.',
+  ])('keeps a sentence with the word in capitals and no action named: %s', (text) => {
+    expect(parseChatReply(text, false).answer).toBe(text);
+    expect(parseChatReply(text, true)).toEqual({ answer: text, suggestions: [], action: null });
   });
 
   it('drops chips that name a ticker a visitor with no book never mentioned', () => {
