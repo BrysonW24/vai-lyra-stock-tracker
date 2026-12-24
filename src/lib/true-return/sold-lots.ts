@@ -73,6 +73,18 @@ export function isSoldLot(lot: Partial<SoldLot> | null | undefined): lot is Sold
     && (lot.tradeNumber === null || isWord(lot.tradeNumber, 120)) && isWord(lot.fingerprint, 200) && Number.isInteger(lot.piece) && lot.piece! > 0;
 }
 
+/** How many places a figure is written to. */
+const places = (figure: string) => figure.split('.')[1]?.length ?? 0;
+/** One figure, written to fewer places in one file than in the other. A file is taken to write two places at least. */
+const roundsTo = (a: string, b: string) =>
+  a === b || Math.abs(Number(a) - Number(b)) <= 0.5 * 10 ** -Math.max(2, Math.min(places(a), places(b))) + 1e-9;
+/** The same day, share, count and price, give or take a file's rounding. Which of the equal ones it is does not matter. */
+function alike(one: string, other: string): boolean {
+  const [day, symbol, side, shares, price] = one.split('|');
+  const [otherDay, otherSymbol, otherSide, otherShares, otherPrice] = other.split('|');
+  return day === otherDay && symbol === otherSymbol && side === otherSide && roundsTo(shares, otherShares) && roundsTo(price, otherPrice);
+}
+
 const costed = (lot: SoldLot) => lot.boughtOn !== null && lot.cost !== null;
 
 /** The rows of each sale together. A broker's number says which sale it is; the fingerprint does where there is none. */
@@ -93,7 +105,8 @@ function saysMore(sent: SoldLot[], kept: SoldLot[]): boolean {
   const shares = (lots: SoldLot[]) => lots.filter(costed).reduce((sum, { quantity }) => sum + quantity, 0);
   const age = (lots: SoldLot[]) => lots.filter(costed).reduce((sum, { quantity, boughtOn }) => sum + quantity * (Date.parse(boughtOn!) / 86_400_000), 0) / shares(lots);
   const more = shares(sent) - shares(kept);
-  return Math.abs(more) > TINY ? more > 0 : shares(sent) > 0 && age(kept) - age(sent) > TINY;
+  // A file that writes fewer places counts a sale a little differently, and knows no more for it.
+  return Math.abs(more) > shares(kept) / 100 + TINY ? more > 0 : shares(sent) > 0 && age(kept) - age(sent) > TINY;
 }
 
 export interface SalesPlan {
@@ -112,10 +125,10 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
   const matches = new Map<SoldLot[], StoredLot[]>();
   /** The sale without which of the equal ones on that day it is, which depends on the files it was read with. */
   const facts = ([{ fingerprint }]: SoldLot[]) => fingerprint.slice(0, fingerprint.lastIndexOf('|'));
-  const match = (numbered: boolean, same: (sale: SoldLot, stored: SoldLot, factsAgree: boolean) => boolean) => {
+  const match = (numbered: boolean, same: (sale: SoldLot, stored: SoldLot, factsAgree: boolean, close: boolean) => boolean) => {
     for (const sale of incoming) {
       if (matches.has(sale) || (sale[0].tradeNumber !== null) !== numbered) continue;
-      const found = [...waiting].find((stored) => same(sale[0], stored[0], facts(sale) === facts(stored)));
+      const found = [...waiting].find((stored) => same(sale[0], stored[0], facts(sale) === facts(stored), alike(sale[0].fingerprint, stored[0].fingerprint)));
       if (!found) continue;
       waiting.delete(found);
       matches.set(sale, found);
@@ -126,6 +139,9 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
   match(false, (sale, stored) => stored.tradeNumber === null && sale.fingerprint === stored.fingerprint);
   match(true, (_sale, stored, factsAgree) => stored.tradeNumber === null && factsAgree);
   match(false, (_sale, _stored, factsAgree) => factsAgree);
+  // Last, a file that rounds its figures: the sale it rounds is never saved beside itself.
+  match(true, (_sale, stored, _factsAgree, close) => stored.tradeNumber === null && close);
+  match(false, (_sale, _stored, _factsAgree, close) => close);
 
   const plan: SalesPlan = { insert: [], undo: [], added: 0, already: 0 };
   for (const sale of incoming) {

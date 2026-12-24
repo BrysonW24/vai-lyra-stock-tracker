@@ -27,6 +27,13 @@ describe('the sales in a broker file', () => {
     expect(result.unkeptSales).toEqual([]);
   });
 
+  it('gives two sales of one day the same purchases whichever row comes first, and leaves the same shares', () => {
+    const one = asx('03/02/2025,N1,B,ZZA,10,100,10', '05/03/2025,N2,B,ZZA,10,120,12', '04/05/2026,N3,S,ZZA,-9,150,15', '04/05/2026,N4,S,ZZA,-4,151,15');
+    const other = asx('04/05/2026,N4,S,ZZA,-4,151,15', '04/05/2026,N3,S,ZZA,-9,150,15', '05/03/2025,N2,B,ZZA,10,120,12', '03/02/2025,N1,B,ZZA,10,100,10');
+    expect(other.sales).toEqual(one.sales);
+    expect(other.rows).toEqual(one.rows);
+  });
+
   it('gives the sales of a share sold out of, which has no row', () => {
     const result = asx('03/02/2025,N1,B,ZZA,10,100,10', '04/05/2026,N3,S,ZZA,-10,150,10', '04/05/2026,N4,B,ZZB,1,5,0');
     expect(result.rows.map(({ symbol }) => symbol)).toEqual(['ZZB.AX']);
@@ -79,7 +86,7 @@ describe('the sales in an Interactive Brokers statement', () => {
     trade('ZZA', '2025-02-03', 10, 100), trade('ZZA', '2025-05-05', -4, 150), trade('ZZC', '2025-02-03', 3, 20), trade('ZZC', '2025-05-05', -3, 30),
   ].join('\n')));
   const position = (code: string, quantity: number) => `Open Positions,Data,Summary,Stocks,AUD,${code},${quantity},1,100,0,0,0,0,`;
-  const kept = ({ sales, unkeptSales }: ReturnType<typeof statement>) => [sales.map(({ symbol }) => symbol), unkeptSales];
+  const kept = ({ sales, unkeptSales }: ReturnType<typeof statement>) => [sales.map(({ symbol }) => symbol).sort(), unkeptSales];
 
   it('gives them where the trades come to what is held, sold out of included', () => {
     expect(kept(statement(position('ZZA', 6)))).toEqual([['ZZA.AX', 'ZZC.AX'], []]);

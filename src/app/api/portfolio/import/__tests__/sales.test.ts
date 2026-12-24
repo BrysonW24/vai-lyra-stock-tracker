@@ -45,6 +45,7 @@ vi.mock('@/lib/supabase/server', () => {
   return { createSupabaseServerClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) }, from: (table: string) => (table === 'sold_lots' ? sold() : holdings) }) };
 });
 
+import { parseBrokerCsv } from '@/lib/portfolio-import/parse';
 import { soldLots, type FileSale } from '@/lib/true-return/sold-lots';
 import { POST } from '../route';
 
@@ -65,6 +66,24 @@ describe('POST /api/portfolio/import with sales', () => {
     expect(await send(soldLots([sale()]))).toMatchObject({ ok: true, added: 1, sales: { added: 1, already: 0, lost: [] } });
     expect(await send(soldLots([sale()]))).toMatchObject({ ok: true, held: ['ZZA.AX'], sales: { added: 0, already: 1, lost: [] } });
     expect(db.sold).toMatchObject([{ user_id: 'u1', symbol: 'ZZA.AX', currency: 'AUD', quantity: 10, bought_on: '2025-02-03', cost: 1010, sold_on: '2026-05-04', proceeds: 1490, source: 'import', trade_number: null, piece: 1 }]);
+  });
+
+  it.each([
+    ['its rows move', (rows: string[]) => [...rows].reverse()],
+    ['its prices are rounded', (rows: string[]) => rows.map((row) => row.replace(/\d+\.\d+$/, (price) => Number(price).toFixed(2)))],
+    ['both, and a new sale is added', (rows: string[]) => [...rows.map((row) => row.replace(/\d+\.\d+$/, (price) => Number(price).toFixed(2))).reverse(), 'ZZA.AX,2026-06-01,Sell,1,160']],
+  ])('saves no sale twice when the same file comes again and %s', async (what, change) => {
+    const rows = ['ZZA.AX,2025-02-03,Buy,10,100.1234', 'ZZA.AX,2025-03-05,Buy,20,120.5678', 'ZZA.AX,2026-05-04,Sell,9,150.1234', 'ZZA.AX,2026-05-04,Sell,4,151.4567', 'ZZA.AX,2026-05-04,Sell,4,151.4567'];
+    const sales = (lines: string[]) => {
+      const read = parseBrokerCsv(['Symbol,Trade Date,Side,Quantity,Price', ...lines].join('\n'));
+      if (!read.ok) throw new Error(read.error);
+      expect(read.sales.every(({ tradeNumber }) => tradeNumber === null)).toBe(true);
+      return soldLots(read.sales);
+    };
+    expect((await send(sales(rows))).sales).toMatchObject({ added: 3, already: 0, lost: [] });
+    const fresh = what.includes('new sale') ? 1 : 0;
+    for (const added of [fresh, 0]) expect((await send(sales(change(rows)))).sales).toMatchObject({ added, already: 3 + fresh - added, lost: [] });
+    expect(live().reduce((sum, row) => sum + Number(row.quantity), 0)).toBeCloseTo(17 + fresh, 6);
   });
 
   it('does not keep a sale with no purchase, whatever sends it', async () => {

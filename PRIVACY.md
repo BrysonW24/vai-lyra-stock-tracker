@@ -22,7 +22,7 @@ page at `/privacy`.
 - **Company sizes you tick at setup, and your ticks at the one-time check-in** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
 - **Data you enter:** your portfolio holdings and watchlist items, including the date you set a price level on one,
-  the sales in a broker file you import into an account,
+  the sales, in a broker file you import into an account, of the names you tick,
   and, if you write them, your plan
   for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
   in your account where that is switched on, and otherwise only on your device. Other users cannot read them.

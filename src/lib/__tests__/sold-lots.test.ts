@@ -64,6 +64,24 @@ describe('planSales', () => {
     expect(now.map(({ fingerprint }) => fingerprint.slice(-1)).sort()).toEqual(['1', '2']);
   });
 
+  it.each([
+    ['fewer places in the price', { price: 150.1234 }, { price: 150.12 }],
+    ['more places in the price', { price: 150.12 }, { price: 150.1234 }],
+    ['fewer places in the count', { shares: 10.12346, pieces: [{ shares: 10.12346, boughtOn: '2025-02-03', cost: 1010 }] }, { shares: 10.12, pieces: [{ shares: 10.12, boughtOn: '2025-02-03', cost: 1010 }] }],
+  ])('knows a sale with no number when the next file writes %s', (_what, first, next) => {
+    expect(plan([sale(next)], kept(sale(first)))).toEqual({ insert: [], undo: [], added: 0, already: 1 });
+    expect(plan([sale({ ...next, tradeNumber: 'commsec:123' })], kept(sale(first)))).toMatchObject({ insert: [], added: 0, already: 1 });
+  });
+
+  it.each([['price', { price: 150.13 }], ['share count', { shares: 10.5 }], ['day', { soldOn: '2026-05-05' }], ['share', { symbol: 'BHP.AX' }]])('still saves another sale whose %s is really different', (_what, other) => {
+    expect(plan([sale({ price: 150.12, ...other })], kept(sale({ price: 150.12 })))).toMatchObject({ added: 1, already: 0 });
+  });
+
+  it('takes the exact sale before one that only rounds to it', () => {
+    const two = [sale({ price: 0.05 }), sale({ price: 0.052 })];
+    expect(plan([...two].reverse(), kept(...two))).toEqual({ insert: [], undo: [], added: 0, already: 2 });
+  });
+
   it('replaces a sale with no purchase day once a file shows it, and not the other way', () => {
     const before = uncosted(sale());
     expect(plan([sale()], before)).toMatchObject({ undo: [before[0].id], added: 0, already: 1, insert: [{ cost: 1010 }] });

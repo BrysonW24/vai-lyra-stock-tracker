@@ -1,5 +1,5 @@
 /**
- * Keeps the sales of a broker file in the reader's own `sold_lots`. It never stops an import: anything that goes wrong
+ * Saves the sales of a broker file in the reader's own `sold_lots`. It never stops an import: anything that goes wrong
  * here, the table not being there yet included, comes back as null and the holdings stay as they were saved.
  * Reads and writes go through the RLS client. A row is only ever added or marked undone.
  */
@@ -63,7 +63,7 @@ async function markUndone(supabase: Client, userId: string, ids: string[], at: s
   return true;
 }
 
-/** Null when they could not be kept. */
+/** Null when they could not be saved. */
 export async function saveSales(supabase: Client, userId: string, lots: SoldLot[]): Promise<Pick<SalesPlan, 'added' | 'already'> | null> {
   try {
     const symbols = [...new Set(lots.map(({ symbol }) => symbol))];

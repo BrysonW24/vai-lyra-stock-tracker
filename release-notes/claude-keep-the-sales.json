@@ -1,6 +1,6 @@
 {
-  "title": "Broker import keeps what you have sold",
+  "title": "Broker import saves what you have sold",
   "highlights": [
-    "When you are signed in, importing a broker file now also keeps the sales in it, so your return can later count shares you no longer hold. Importing the same file twice counts each sale once, and the screen says plainly if any could not be kept."
+    "When you import a broker file into an account, Lyra now also saves the sales of the names you tick. Importing the file again counts each sale once, and the screen says plainly if any could not be saved."
   ]
 }

@@ -858,8 +858,10 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
     return true;
   });
 
-  // Sales come off the oldest buys; on one day the buy is counted first.
-  once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
+  // Sales come off the oldest buys; on one day the buy is counted first. The sales of one day go smallest first, not
+  // in the order of the rows, so each uses the same purchases however a file lists them. What is left is the same.
+  const inTurn = (a: Trade, b: Trade) => (a.sell && b.sell ? a.quantity - b.quantity || a.averageBuyPrice - b.averageBuyPrice : 0);
+  once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || inTurn(a, b) || a.line - b.line);
   const lots = new Map<string, ImportRow[]>();
   const soldNames = new Set<string>();
   const sales: FileSale[] = [];
