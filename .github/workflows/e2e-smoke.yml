@@ -52,3 +52,44 @@ jobs:
           path: import-shots
           if-no-files-found: ignore
           retention-days: 7
+
+  # NOT A GATE. Pictures of signed-in screens for a person to set beside the mockups; nobody merges on it.
+  # It builds the app against a stand-in for Supabase kept in tests/signed-in (made-up rows, no real account,
+  # no secret, no real database), opens each screen as a sample reader in two account states, and keeps the
+  # pictures. It asserts nothing about looks and is red only when a screen will not load.
+  pictures:
+    name: signed-in pictures (not a gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: sample-service-key
+      REQUEST_LOG: signed-in-pictures/requests.txt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install the browser (version pinned by @playwright/test)
+        run: npx playwright install --with-deps chromium
+      # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
+      - name: Start the stand-in for Supabase
+        run: |
+          node tests/signed-in/stand-in.mjs > stand-in.log 2>&1 &
+          for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
+          cat stand-in.log; exit 1
+      - name: Build (against the stand-in)
+        run: npm run build
+      - name: Take the pictures
+        run: npx playwright test -c playwright.signed-in.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signed-in-pictures
+          path: signed-in-pictures
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,67 @@
+{
+  "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Two readers: one with stock alerts on, one in Briefs only (user_alert_preferences.frequency = briefings_only).",
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-00000000a1e7",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "alerts-reader@example.test",
+      "email_confirmed_at": "2026-01-05T00:00:00Z",
+      "created_at": "2026-01-05T00:00:00Z",
+      "updated_at": "2026-01-05T00:00:00Z",
+      "app_metadata": { "provider": "email", "providers": ["email"] },
+      "user_metadata": { "onboarded": true },
+      "identities": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000b71ef",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "briefs-reader@example.test",
+      "email_confirmed_at": "2026-01-05T00:00:00Z",
+      "created_at": "2026-01-05T00:00:00Z",
+      "updated_at": "2026-01-05T00:00:00Z",
+      "app_metadata": { "provider": "email", "providers": ["email"] },
+      "user_metadata": { "onboarded": true },
+      "identities": []
+    }
+  ],
+  "rpc": {},
+  "tables": {
+    "profiles": [
+      { "id": "00000000-0000-4000-8000-00000000a1e7", "display_name": "Sample Reader", "created_at": "2026-01-05T00:00:00Z" },
+      { "id": "00000000-0000-4000-8000-0000000b71ef", "display_name": "Sample Reader", "created_at": "2026-01-05T00:00:00Z" }
+    ],
+    "user_alert_preferences": [
+      {
+        "id": "10000000-0000-4000-8000-00000000a1e7", "user_id": "00000000-0000-4000-8000-00000000a1e7",
+        "alert_mode": "balanced", "alerts_enabled": true, "frequency": "hourly", "timezone": "Australia/Sydney",
+        "quiet_hours_enabled": true, "quiet_start": "22:00:00", "quiet_end": "07:00:00", "allow_weekends": false,
+        "strong_setup_enabled": true, "watchlist_trigger_enabled": true, "portfolio_risk_enabled": true,
+        "invalidation_enabled": true, "score_jump_enabled": true, "digest_enabled": true, "mute_all": false,
+        "created_at": "2026-01-05T00:00:00Z", "updated_at": "2026-01-05T00:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-0000000b71ef", "user_id": "00000000-0000-4000-8000-0000000b71ef",
+        "alert_mode": "balanced", "alerts_enabled": true, "frequency": "briefings_only", "timezone": "Australia/Sydney",
+        "quiet_hours_enabled": true, "quiet_start": "22:00:00", "quiet_end": "07:00:00", "allow_weekends": false,
+        "strong_setup_enabled": true, "watchlist_trigger_enabled": true, "portfolio_risk_enabled": true,
+        "invalidation_enabled": true, "score_jump_enabled": true, "digest_enabled": true, "mute_all": false,
+        "created_at": "2026-01-05T00:00:00Z", "updated_at": "2026-01-05T00:00:00Z"
+      }
+    ],
+    "notification_channels": [
+      {
+        "id": "20000000-0000-4000-8000-00000000a1e7", "user_id": "00000000-0000-4000-8000-00000000a1e7",
+        "channel_type": "telegram", "destination": "100000001", "is_active": true, "is_verified": true,
+        "verified_at": "2026-01-06T00:00:00Z", "channel_label": "Telegram", "created_at": "2026-01-06T00:00:00Z"
+      },
+      {
+        "id": "20000000-0000-4000-8000-0000000b71ef", "user_id": "00000000-0000-4000-8000-0000000b71ef",
+        "channel_type": "telegram", "destination": "100000002", "is_active": true, "is_verified": true,
+        "verified_at": "2026-01-06T00:00:00Z", "channel_label": "Telegram", "created_at": "2026-01-06T00:00:00Z"
+      }
+    ],
+    "push_subscriptions": []
+  }
+}
