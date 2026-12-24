@@ -51,8 +51,9 @@ const ANSWER: Record<HealthResult, string> = { pass: 'yes', fail: 'no', unknown:
  * Why the health checks are missing, in the words the company page uses (`CompanyHealth`). Without this a read that was
  * late or failed looked to the model like a company with no accounts, and it said Lyra held none.
  */
-export const NO_ACCOUNTS: Record<'none' | 'pending' | 'failed', string> = {
+export const NO_ACCOUNTS: Record<'none' | 'pending' | 'failed' | 'unclear', string> = {
   none: 'SEC has no recent US-dollar annual accounts for this company, so its health is not checked.',
+  unclear: "The SEC's records do not point to one company for this ticker, so its health is not checked.",
   pending: 'Lyra was still reading them from SEC EDGAR when this was answered, so the health checks are missing, not empty.',
   failed: 'SEC EDGAR did not answer just now, so the health checks are missing, not empty.',
 };

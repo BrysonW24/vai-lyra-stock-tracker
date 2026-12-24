@@ -157,10 +157,12 @@ describe('Behind the read', () => {
   });
 
   it('says why a company\'s accounts are missing, and never as figures', () => {
-    const missing = (state: 'none' | 'pending' | 'failed') => companyLines('AMD', now, { accounts: { symbol: 'AMD', name: 'AMD', state }, insiders: { status: 'unavailable' } });
+    const missing = (state: 'none' | 'pending' | 'failed' | 'unclear') => companyLines('AMD', now, { accounts: { symbol: 'AMD', name: 'AMD', state }, insiders: { status: 'unavailable' } });
     expect(missing('failed')).toEqual([{ title: 'SEC annual accounts', detail: 'SEC EDGAR did not answer just now, so the health checks are missing, not empty.' }]);
     expect(missing('none')).toEqual([{ title: 'SEC annual accounts', detail: 'SEC has no recent US-dollar annual accounts for this company, so its health is not checked.' }]);
     expect(missing('pending')).toEqual([{ title: 'SEC annual accounts', detail: 'Lyra was still reading them from SEC EDGAR when this was answered, so the health checks are missing, not empty.' }]);
+    // A ticker the SEC lists for two companies: the same sentence the company page shows.
+    expect(missing('unclear')).toEqual([{ title: 'SEC annual accounts', detail: "The SEC's records do not point to one company for this ticker, so its health is not checked." }]);
     // Nothing here is a number an answer could repeat as a figure.
     for (const words of Object.values(NO_ACCOUNTS)) expect(words).not.toMatch(/\d/);
   });
