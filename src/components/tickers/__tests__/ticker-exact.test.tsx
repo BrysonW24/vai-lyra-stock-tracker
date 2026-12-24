@@ -63,7 +63,6 @@ const page = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof Tick
   renderToStaticMarkup(
     <TickerDetail signal={signal} intel={intel} now={NOW} book={<div data-testid="book-slot" />} {...extra} />,
   );
-const at = (html: string, needle: string) => html.indexOf(needle);
 const section = (html: string, testId: string) => html.match(new RegExp(`data-testid="${testId}"[^>]*>([\\s\\S]*?)</section>`))?.[1] ?? '';
 
 beforeEach(() => {
