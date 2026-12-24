@@ -1,0 +1,9 @@
+{
+  "title": "Chart groundwork: truer gaps and days",
+  "highlights": [
+    "A chart of you against the index no longer shades across a day it has no figure for.",
+    "A market tile can say which day its figure is from, since regions close on different days.",
+    "A holding bought part-way through a chart is drawn from the day it was bought.",
+    "No screen uses these charts yet, so nothing on your screens changes until Home and Portfolio are rebuilt."
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "title": "CMC Invest, Superhero, SelfWealth and Bell Direct files load right",
+  "highlights": [
+    "A CMC Invest or Superhero file now has its sales taken off what you bought, where a sale used to be counted as another holding.",
+    "The GST those two brokers list apart from the brokerage is now counted in the fee.",
+    "A Superhero file now keeps the day of each trade, and a Bell Direct workbook is read where it used to be refused.",
+    "A SelfWealth file is no longer called a CommSec file, and you are asked which market its codes are on.",
+    "Any file with a Buy and Sell column is read as trades, whatever that column is called."
+  ]
+}
