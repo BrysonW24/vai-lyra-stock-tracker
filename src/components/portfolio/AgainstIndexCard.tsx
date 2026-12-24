@@ -1,17 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { HeadlineFigure, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
-import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, type ChartKey } from '@/components/ScreenKitCharts';
 import { Segmented } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
-import type { ClosesRange } from '@/lib/market/daily-closes';
-import { canDrawYou, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
-import { namesBySize, rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
+import type { BookLines } from '@/components/portfolio/useBookLines';
+import { canDrawYou, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
+import type { LineSpan } from '@/lib/portfolio-lines';
 import { addPurchaseDateHref } from '@/lib/portfolio-totals';
-import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
-import { requestHoldingCloses } from '@/lib/request-holding-closes';
-import { requestPortfolioFrame, type FrameMarket } from '@/lib/request-portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const SPANS: Array<{ value: LineSpan; label: string }> = [
@@ -55,51 +52,19 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
  * A book with holdings outside US dollars has no "You" view: one figure against a US index needs each day's
  * exchange rate, which is not read yet. The card then shows a line for each holding and says nothing of the rest.
  */
-export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS }: {
+export function AgainstIndexCard({ holdings, lines, labels = YOUR_LABELS }: {
   holdings: PortfolioHolding[];
-  account?: boolean;
+  /** The page's period and the reads behind its charts (`useBookLines`), shared with the pictures under this one. */
+  lines: BookLines;
   /** What the card calls these holdings. Yours unless said otherwise, such as a sample's. */
   labels?: CardLabels;
 }) {
-  const held = holdingsKey(holdings);
   const you = canDrawYou(holdings);
   const [view, setView] = useState<CardView>(() => firstView(holdings));
-  const [span, setSpan] = useState<LineSpan>(() => firstSpan(holdings));
-  const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null } | null>(null);
-  const [closes, setCloses] = useState<Partial<Record<ClosesRange, { key: string; read: ClosesBySymbol | null }>>>({});
-  const range = rangeFor(span);
-
-  useEffect(() => {
-    let live = true;
-    // Both before anything is drawn, so the comparison never changes its basis while it is being read.
-    Promise.all([requestPortfolioFrame(), held ? requestHoldingActions(held, account) : null]).then(([market, actions]) => {
-      if (live) setBase({ market, actions });
-    });
-    return () => {
-      live = false;
-    };
-  }, [held, account]);
-
-  useEffect(() => {
-    if (!held) return undefined;
-    let live = true;
-    requestHoldingCloses(held, range).then((read) => {
-      if (live) setCloses((kept) => ({ ...kept, [range]: { key: held, read } }));
-    });
-    return () => {
-      live = false;
-    };
-  }, [held, range]);
-
-  const rate = base?.market?.audPerUsd ?? null;
-  // One colour a holding for the whole page, from every holding, so a picture that leaves one out keeps the rest.
-  const slots = useMemo(() => seriesSlots(namesBySize(holdings, rate)), [holdings, rate]);
+  const { span, setSpan, market, actions, closes, loading, slots } = lines;
 
   if (holdings.length === 0) return null;
   const shown: CardView = you ? view : 'holdings';
-  const read = closes[range]?.key === held ? closes[range]! : null;
-  const market = base?.market ?? null;
-  const loading = base === null || read === null;
 
   const switches = (
     <div className="mt-[12px] grid gap-[8px]">
@@ -131,8 +96,8 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
     );
   } else if (!loading && market) {
     // The whole book's figure, where there is one, leads both views: By holding changes the picture, not the figure.
-    const mine = you ? youCard(holdings, market, read!.read, base!.actions, span, labels) : null;
-    const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span) : null;
+    const mine = you ? youCard(holdings, market, closes, actions, span, labels) : null;
+    const each = shown === 'holdings' ? holdingsCard(holdings, market, closes, span) : null;
     const notes = each ? each.notes : mine!.head.notes;
     const figure = mine?.head;
     head = (

@@ -1,0 +1,11 @@
+{
+  "title": "Portfolio: a small chart for each holding",
+  "highlights": [
+    "Each holding on Portfolio now has a small chart in its own colour, with its return, its price and the day's move.",
+    "The period you pick on the first picture changes every chart on the page: a week, a month, a year or since you bought.",
+    "A share bought inside the period says from which day its figure counts.",
+    "A share held for only a few days says it is too short for a line, where a drawn line would look like a long run.",
+    "If one holding's daily prices cannot be read, the others keep their charts, and that one keeps its price.",
+    "The period you picked is kept when you open a holding and come back."
+  ]
+}

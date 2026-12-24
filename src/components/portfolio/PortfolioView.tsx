@@ -23,6 +23,8 @@ import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceSta
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
+import { HoldingTilesCard } from '@/components/portfolio/HoldingTilesCard';
+import { useBookLines } from '@/components/portfolio/useBookLines';
 import { dayFigure } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -115,6 +117,8 @@ const formatQuantity = formatShares;
  */
 /** How long a removal can be undone. */
 export const UNDO_MS = 8000;
+/** One empty list, the same on every draw, for the charts while there is nothing to draw. */
+const NO_HOLDINGS: PortfolioHolding[] = [];
 const keyOf = (holding: PortfolioHolding) => holding.id ?? holding.symbol;
 const priceStampOf = (holding: PortfolioHolding): PriceStamp =>
   ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal });
@@ -388,6 +392,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const reading = useSoloPricesReading();
   const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
   const pricesPending = holdings.some(waitingFor);
+  // The charts wait for the holdings and their prices. A sample book gets its own pictures later.
+  const pictured = bookRead && !sampleBook && !pricesPending;
+  const lines = useBookLines(pictured ? holdings : NO_HOLDINGS, data.mode === 'supabase');
   const pendingSymbols = new Set(holdings.filter(waitingFor).map((holding) => holding.symbol));
   const pendingCosts = savedHoldings.filter((holding) => pendingSymbols.has(holding.symbol));
   const notPriced = pricesPending ? null : unpricedNote(holdings.filter((holding) => !splitUnresolved(holding)));
@@ -640,10 +647,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           />
         </div>
       )}
-      {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book gets its own later. */}
-      {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && (
-        <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
-      )}
+      {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. */}
+      {pictured && !empty && !adding && !opened && <AgainstIndexCard holdings={holdings} lines={lines} />}
       {bookRead && !empty && !adding && !opened && (
       <div className="space-y-2">
         <section aria-label="Portfolio total">
@@ -685,6 +690,18 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         {notPriced && <p className="px-1 text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         {noCost && !pricesPending && <p className="px-1 text-xs text-accent">{noCost}</p>}
       </div>
+      )}
+
+      {pictured && !empty && !adding && !opened && (
+        <HoldingTilesCard
+          holdings={holdings}
+          lines={lines}
+          moveOf={sessionMove}
+          whenOf={(holding) => moveDayWords([moveSource(holding)])}
+          companyOf={(symbol) => companies.get(symbol)}
+          // On a phone a holding opens in place, from its row below: a tile cannot do that yet, so there it is a picture.
+          hrefOf={(holding) => (!phone && openState(holding) === 'scanned' ? `/tickers/${holding.symbol}` : undefined)}
+        />
       )}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
