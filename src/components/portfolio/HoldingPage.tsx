@@ -158,7 +158,8 @@ export function HoldingPage({
   noOpen?: string | null;
   onBack: () => void;
   onLog?: () => void;
-  onRemove: () => void;
+  /** Left out for a holding nobody can change: the sample on Look around. Then Edit and Remove are not drawn. */
+  onRemove?: () => void;
   removing: boolean;
 }) {
   const { symbol } = holding;
@@ -219,19 +220,23 @@ export function HoldingPage({
       {canOpen ? <Action wide quiet={quiet} href={`/tickers/${symbol}`}>Open {symbol}</Action>
         : noOpen ? <p className="text-sub text-ink-2">{noOpen}</p> : null}
       {/* Three across, as drawn. Under 360px "Log a trade" takes the width it needs. */}
-      <div className={`grid gap-[8px] ${onLog ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
+      <div className={`grid gap-[8px] empty:hidden ${onLog ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
         {onLog ? (
           <Action wide quiet className={button} onClick={onLog}>
             {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}
             <span>Log a trade <span className="sr-only">in {symbol}</span></span>
           </Action>
         ) : null}
-        <Action wide quiet className={button} href="/holdings">
-          <span>Edit <span className="sr-only">{symbol}</span></span>
-        </Action>
-        <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>
-          <span>Remove <span className="sr-only">{symbol}</span></span>
-        </Action>
+        {onRemove ? (
+          <>
+            <Action wide quiet className={button} href="/holdings">
+              <span>Edit <span className="sr-only">{symbol}</span></span>
+            </Action>
+            <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>
+              <span>Remove <span className="sr-only">{symbol}</span></span>
+            </Action>
+          </>
+        ) : null}
       </div>
     </div>
   );

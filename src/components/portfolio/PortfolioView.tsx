@@ -34,7 +34,8 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
-import { Action, EmptyState, HeadlineFigure, KeyValueLine, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
+import { Action, EmptyState, HeadlineFigure, KeyValueLine, ListCard, PlainRow, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
+import { TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { bookDayChange } from '@/components/simple/SimpleBook';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
@@ -125,7 +126,17 @@ const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id 
  * for the wide table once the box is wide enough. Both stay in the page, so nothing a reader can do
  * is lost: the table is one view switch away.
  */
-export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false }: { data: DashboardData; firstView?: boolean; showDividends?: boolean; simple?: boolean }) {
+/** What creating an account brings with it: the holdings kept on this device. */
+const comeAlong = (held: number) => (held === 1 ? 'Your holding comes along' : `Your ${held} holdings come along`);
+
+export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false, sample = null }: {
+  data: DashboardData;
+  firstView?: boolean;
+  showDividends?: boolean;
+  simple?: boolean;
+  /** The sample portfolio (getSampleBook): given for a visitor on Look around, and for nobody else. */
+  sample?: PortfolioHolding[] | null;
+}) {
   const router = useRouter();
   // Nobody's account: sample figures, or a visitor on Look around, whose market figures are real. What such a
   // reader holds is kept on this device.
@@ -135,16 +146,22 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // deploy) still consults isSupabaseConfigured(), preserving existing behavior for that case.
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
-  const [book, setHoldings] = useState<PortfolioHolding[]>(data.portfolio);
+  // look-around-v3.html: a visitor on Look around has the sample and one switch to their own holdings.
+  const onTour = data.lookAround === true && !soloMode && sample !== null;
+  const tourBook = useTourBook();
+  // The page the server sends is the sample, so the first paint is never an empty Mine.
+  const [book, setHoldings] = useState<PortfolioHolding[]>(onTour && sample ? sample : data.portfolio);
   // A tapped Remove hides the holding for UNDO_MS and only then deletes it (row 617): one tap cannot empty the book.
   const [pending, setPending] = useState<PortfolioHolding | null>(null);
   const pendingRef = useRef<{ holding: PortfolioHolding; timer: ReturnType<typeof setTimeout> } | null>(null);
   const holdings = useMemo(() => (pending ? book.filter((h) => !sameHolding(h, pending)) : book), [book, pending]);
   // Solo's book lives in this browser, and so does a visitor's on Look around: nothing to show until it has been read.
   const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
-  const [bookRead, setBookRead] = useState(!soloMode && !data.lookAround);
-  // On a tour with nothing kept on this device yet, the holdings drawn are the sample book, not the visitor's.
-  const [sampleBook, setSampleBook] = useState(false);
+  const [bookRead, setBookRead] = useState(!soloMode && (!data.lookAround || onTour));
+  // The sample is drawn, not the visitor's own: on Look around while its switch says Sample.
+  const [sampleBook, setSampleBook] = useState(onTour);
+  // Nobody holds the sample: a row of it opens to be read, with nothing to change, remove, plan or be alerted on.
+  const readOnly = onTour && sampleBook;
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   // A plan opens from its holding's row (or the table's plan cell), each time, for that holding only:
   // there is no separate plans section. Done closes it and hands the keyboard back to the row.
@@ -294,13 +311,18 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       // Solo's local book is authoritative even when it is empty. Falling back to the sample
       // portfolio after a user removes/undoes their final holding makes fictitious positions
       // reappear and then leak into the AI's answer.
+      // Look around shows what its switch says, an empty Mine included. Any other page that is nobody's account
+      // shows the holdings kept on this device once there are some.
+      const own = onTour ? tourBook === 'mine' : demo && local.length > 0;
       const activeHoldings = soloMode
         ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
-        : demo && local.length > 0
+        : own
           ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: true })
-          : data.portfolio;
+          : onTour && sample
+            ? sample
+            : data.portfolio;
       setHoldings(activeHoldings);
-      setSampleBook(!soloMode && demo && local.length === 0);
+      setSampleBook(!soloMode && demo && !own);
       const dates = activeHoldings.map((h) => h.purchaseDate).filter((d): d is string => Boolean(d)).sort();
       setLastTrade(dates.length ? formatShortDate(dates[dates.length - 1]) : '-');
       setBookRead(true);
@@ -308,13 +330,15 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     sync();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-  }, [demo, soloMode, ownPrices, data.portfolio, data.signals, quotes]);
+  }, [demo, soloMode, ownPrices, onTour, tourBook, sample, data.portfolio, data.signals, quotes]);
 
   // Per-row remove (audit V4 fix - the page used to have no remove/edit affordance, so a Supabase
   // user who fat-fingered a holding could not correct it here). A row with a DB id is an
   // account-backed holding -> DELETE /api/portfolio by id; otherwise it is a browser-local Solo/demo
   // row -> removeLocalHolding(symbol), which fires PORTFOLIO_CHANGED_EVENT and the sync effect re-reads.
   async function deleteHolding(holding: PortfolioHolding) {
+    // A sample row has no id, so removing it would remove the visitor's own holding of the same share.
+    if (readOnly) return;
     setRemoveError(null);
     setRemoving(holding.symbol);
     try {
@@ -533,7 +557,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const closeDay = pricesPending
     ? null
     : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map(priceStampOf));
-  const sourceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax` : 'Gain is before tax';
+  const priceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax` : 'Gain is before tax';
+  // A visitor's own holdings on Look around: where they are kept comes before where the prices came from.
+  const sourceWords = onTour && !sampleBook && !empty ? `Kept on this device, not in an account. ${priceWords}` : priceWords;
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -561,7 +587,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         holding={holding}
         company={companies.get(symbol)}
         group={groups[symbol]}
-        bell={alerts.bell(symbol)}
+        bell={readOnly ? undefined : alerts.bell(symbol)}
         worth={{
           value: splitUnresolved(holding) ? '-' : formatWholeCurrency(holding.marketValue, currencyOf(holding)),
           sub: holding.retired ? 'No longer covered, not priced' : splitUnresolved(holding) ? 'Share count unclear' : isPriced(holding) ? undefined : 'Not priced yet',
@@ -579,7 +605,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           label: saved ? 'Edit plan' : 'Add plan',
           second: saved ? planRowWords(saved, status) : planRead.state === 'ready' ? null : status.text,
           due: Boolean(saved) && status.due,
-          onOpen: planRead.state === 'ready' ? () => openPlan(symbol) : undefined,
+          onOpen: planRead.state === 'ready' && !readOnly ? () => openPlan(symbol) : undefined,
         }}
         trades={tradeRead}
         tradesNote={cgt ? cgtWords(cgt) : null}
@@ -589,7 +615,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         noOpen={noOpenWords(holding)}
         onBack={closeHolding}
         onLog={soloMode ? () => setLogFor(symbol) : undefined}
-        onRemove={() => {
+        onRemove={readOnly ? undefined : () => {
           closeHolding();
           handleRemove(holding);
         }}
@@ -629,9 +655,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
 
       {opened ? openedPage(opened) : (
         <div tabIndex={-1} data-portfolio-start>
-          <PageHeader title={adding ? 'Add holding' : 'Portfolio'} onBack={adding ? () => closeAdd() : undefined} />
+          <PageHeader title={adding ? 'Add holding' : 'Portfolio'} onBack={adding ? () => closeAdd() : undefined} sample={readOnly && !adding} />
         </div>
       )}
+      {/* look-around-v3.html: one switch under the title, the sample or your own. */}
+      {onTour && !adding && !opened && <TourBookSwitch book={tourBook} />}
       {added && <p role="status" className="text-sub text-positive">{added}</p>}
       {!adding && !bookRead && (
         <section className="terminal-panel rounded-cell p-3" aria-busy aria-label="Portfolio total">
@@ -640,7 +668,29 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           <span className="sr-only">Loading your holdings</span>
         </section>
       )}
-      {empty && !adding && (
+      {empty && !adding && onTour && (
+        <>
+          <div className="terminal-panel rounded-card">
+            <EmptyState
+              line="Nothing of yours here yet"
+              action={
+                <div className="grid w-full gap-2">
+                  <Action wide onClick={openImport}>Load your CommSec file</Action>
+                  <Action wide quiet onClick={() => setAdding(true)}>Add holding</Action>
+                  <p className="text-xs text-ink-3"><span>Kept on this device.</span> <span>No account needed.</span></p>
+                </div>
+              }
+            />
+          </div>
+          <ListCard label="How to load your file">
+            <PlainRow number={1} name="Export from CommSec" second="Trade, Manage Orders, Confirmations" />
+            <PlainRow number={2} name="Load the file here" second="Lyra reads it on this device" />
+            <PlainRow number={3} name="See your return" second="Against the index, dividends counted" />
+          </ListCard>
+          <p className="px-1 text-xs text-ink-3">Stake and Interactive Brokers files load too.</p>
+        </>
+      )}
+      {empty && !adding && !onTour && (
         <div className="terminal-panel rounded-card">
           <EmptyState
             line="No holdings yet."
@@ -687,6 +737,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           )}
           {!pricesPending && !gainLines.length && <p className="mt-0.5 text-sm text-ink-2">{noGainWords(holdings)}</p>}
         </section>
+        {/* On the sample the page's one main button loads your own file. On Mine, one quiet row keeps it in an account. */}
+        {readOnly && <Action wide onClick={openImport}>Load your CommSec file</Action>}
+        {onTour && !sampleBook && (
+          <ListCard label="Keep these holdings">
+            <PlainRow name="Create an account" second={comeAlong(savedHoldings.length)} href="/auth/signup" chevron />
+          </ListCard>
+        )}
         {alerts.line}
         {!pricesPending && unresolvedNames.length > 0 && (
           <div className="px-1 text-xs text-accent" data-testid="split-unclear">
@@ -771,12 +828,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             <TickerLogo symbol={holding.symbol} size={16} />
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
-                          {alerts.bell(holding.symbol)}
+                          {!readOnly && alerts.bell(holding.symbol)}
                           {holding.splitNote && <p className="mt-1 max-w-xs whitespace-normal font-sans text-xs font-normal leading-4 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                         </td>
                         <td className="px-3 py-2 text-ink-2">
                           {/* The plan cell opens the holding's plan: with no plans section, this is where a wide screen writes one. */}
-                          {planRead.state === 'loading' ? (
+                          {planRead.state === 'loading' || readOnly ? (
                             statusFor(holding).text
                           ) : (
                             <button
@@ -845,7 +902,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                         <td className={cell('risk')}>{holding.riskState.replaceAll('_', ' ')}</td>
                         <td className={`${cell('action')} text-accent`}>{holding.scanned === false ? '-' : holding.suggestedAction}</td>
                         <td className={`px-2 py-2 text-right ${FIXED_ACTION_CELL}`}>
-                          <button
+                          {!readOnly && <button
                             type="button"
                             onClick={() => handleRemove(holding)}
                             disabled={removing === holding.symbol}
@@ -854,7 +911,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             className="inline-grid h-11 w-11 place-items-center rounded-cell text-ink-dim transition hover:bg-negative/10 hover:text-negative disabled:opacity-40"
                           >
                             <Trash2 size={14} />
-                          </button>
+                          </button>}
                         </td>
                       </tr>
                     ))}
@@ -901,7 +958,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} ${moveDayWords([moveSource(holding)])}`}
                       subTone={dayMove === null ? undefined : mood(dayMove)}
                       // null, not left out: the row then keeps one layout with a bell and without.
-                      bell={alerts.bell(holding.symbol) ?? null}
+                      bell={readOnly ? null : alerts.bell(holding.symbol) ?? null}
                       facts={facts}
                       below={
                         <>
@@ -932,12 +989,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {openState(holding) === 'scanned'
                             ? <Action quiet wide className="md:max-w-[320px]" href={`/tickers/${holding.symbol}`}>Open {holding.symbol}</Action>
                             : noOpenWords(holding) && <p className="text-ink-3">{noOpenWords(holding)}</p>}
-                          <RowActions>
+                          {!readOnly && <RowActions>
                             <TextAction ariaLabel={`${planLabel} for ${holding.symbol}`} label={planLabel} onClick={() => openPlan(holding.symbol)} />
                             {soloMode && <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} />}
                             <TextAction href="/holdings" label="Edit" />
                             <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
-                          </RowActions>
+                          </RowActions>}
                         </>
                       )}
                     />
@@ -949,7 +1006,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </div>
         )}
 
-        {bookRead && !empty && !adding && !opened && <Action wide quiet={alerts.sheetOpen || logFor !== null} onClick={() => setAdding(true)}>Add holding</Action>}
+        {bookRead && !empty && !adding && !opened && <Action wide quiet={alerts.sheetOpen || logFor !== null || readOnly} onClick={() => setAdding(true)}>Add holding</Action>}
         <section id="add-holding" className={`scroll-mt-24 ${adding ? '' : 'hidden'}`}>
           <fieldset disabled={importSaving} className="min-w-0">
             <AddHoldingForm onAdded={closeAdd} quiet={importOpen} />
@@ -968,7 +1025,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               </button>
               <div id="portfolio-import" data-card="import" hidden={!importOpen} className="mt-[12px]">
                 {/* A file is checked against what the visitor holds: never against the sample book. */}
-                <ImportHoldings held={sampleBook ? [] : holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
+                <ImportHoldings held={sampleBook ? savedHoldings : holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
               </div>
             </>
           )}

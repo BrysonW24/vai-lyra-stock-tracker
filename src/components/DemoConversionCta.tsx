@@ -46,7 +46,8 @@ export function DemoConversionCta() {
     setShowSetup(!isSupabaseConfigured() && exploring && !done);
   }, [pathname]);
 
-  if (away || (!showDemo && !showSetup) || pathname === '/' || pathname.startsWith('/onboarding')) return null;
+  // Home carries the invitation in its own row. So does Portfolio on Look around, under a visitor's own holdings.
+  if (away || (!showDemo && !showSetup) || pathname === '/' || pathname.startsWith('/onboarding') || (showDemo && pathname === '/portfolio')) return null;
 
   const notNow = () => {
     try {
