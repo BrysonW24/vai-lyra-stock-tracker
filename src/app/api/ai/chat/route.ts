@@ -27,7 +27,7 @@ import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
-import { researchFor, researchText } from '@/lib/ai/company-research';
+import { namesNotLookedUp, notLookedUpLines, researchFor, researchText } from '@/lib/ai/company-research';
 import { addStoredResearch } from '@/lib/ai/company-research-live';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
@@ -375,11 +375,14 @@ export async function POST(request: NextRequest) {
         usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
       );
       const named = answerRows(text, data);
-      const research = researchFor(data, askedNames(data.signals, question, null)).filter((entry) => entry.lines.length);
+      const names = askedNames(data.signals, question, null);
+      const research = researchFor(data, names).filter((entry) => entry.lines.length);
+      const note = [...(named.note ?? []), ...notLookedUpLines(namesNotLookedUp(data, names))];
       const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
       return NextResponse.json({
         ok: true,
         ...named,
+        ...(note.length ? { note } : {}),
         ...(research.length ? { research } : {}),
         ...(await answerChart(named.rows?.[0])),
         ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false, answered: text })),
@@ -574,6 +577,8 @@ export async function POST(request: NextRequest) {
     // Prefer a typed name even when a different ticker is open. The previous question is useful for a follow-up.
     const current = askedNames(data.signals, questions.at(-1) ?? '', null);
     const entries = researchFor(data, current.length ? current : asked);
+    // A third company in the question keeps its score and gets no company records: said to the model and to the reader, never left unsaid.
+    const notLookedUp = namesNotLookedUp(data, current.length ? current : asked);
     const [ipoRead, calendarRead, economyRead, evidence] = await Promise.all([
       readIposForAi(), readCalendarForAi(), readEconomyForAi(screen),
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
@@ -588,7 +593,7 @@ export async function POST(request: NextRequest) {
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
         dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked }),
-        research: researchText(research),
+        research: researchText(research, notLookedUp),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -634,7 +639,8 @@ export async function POST(request: NextRequest) {
     // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
     const named = answerRows(removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text, data, closeSetups);
     // What the reader was told in full, whatever of it the rows and the note now carry.
-    const finalText = [named.said ?? named.text, ...(named.note ?? [])].join('\n\n');
+    const note = [...(named.note ?? []), ...notLookedUpLines(notLookedUp)];
+    const finalText = [named.said ?? named.text, ...note].join('\n\n');
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
     if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
@@ -656,7 +662,7 @@ export async function POST(request: NextRequest) {
       // Beside a confirm card the words stay whole: its name has no row to carry what a list said.
       text: action ? (named.said ?? named.text) : named.text,
       ...(rows?.length ? { rows } : {}),
-      ...(named.note ? { note: named.note } : {}),
+      ...(note.length ? { note } : {}),
       ...(named.said && !action ? { said: named.said } : {}),
       ...(action ? {} : await answerChart(rows?.[0])),
       ...(!action && research.length ? { research } : {}),

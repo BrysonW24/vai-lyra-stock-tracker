@@ -771,6 +771,60 @@ describe("POST /api/ai/chat and the reader's card", () => {
 });
 
 /**
+ * Ask reads company records for two names a question. A third kept its score and lost its records without a word:
+ * neither the model nor the reader was told, so an answer could pass over it as if nothing were held.
+ */
+describe('a company named past the two Ask looks up is said, never dropped', () => {
+  const company = (symbol: string, companyName: string) => ({ ...live, symbol, companyName, sample: false }) as SignalRow;
+  const scan = [company('HLDN', 'Halden Compute'), company('CNDL', 'Candela Grid'), company('ARMT', 'Armature Robotics'), company('HRWU', 'Harrow Uranium')];
+  const noted = async (question: string) => (await ask(question)) as Reply & { note?: string[] };
+  const FACT = 'ARMT was named too, and its company records were not looked up for this answer.';
+
+  beforeEach(() => {
+    mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: scan } as DashboardData;
+    mocks.closeSetups = null;
+    mocks.answerWith.mockReset();
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'They sit close together on the scan.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+  });
+
+  it('tells the model which company it holds no records for, and tells the reader beside the answer', async () => {
+    const reply = await noted('Compare HLDN, CNDL and ARMT for me.');
+    expect(shown()).toContain(FACT);
+    expect(reply.text).toBe('They sit close together on the scan.');
+    expect(reply.note).toEqual([FACT, 'Ask looks up two companies a question, so ask about ARMT on its own.']);
+  });
+
+  it('names every company left out when there are several', async () => {
+    const reply = await noted('How do HLDN, CNDL, ARMT and HRWU compare?');
+    const fact = 'ARMT and HRWU were named too, and their company records were not looked up for this answer.';
+    expect(shown()).toContain(fact);
+    expect(reply.note).toEqual([fact, 'Ask looks up two companies a question, so ask about each of them on its own.']);
+  });
+
+  it('says nothing when the question names one company or two', async () => {
+    for (const question of ['How is HLDN doing?', 'Compare HLDN and CNDL for me.']) {
+      const reply = await noted(question);
+      expect(reply.note).toBeUndefined();
+      expect(shown()).not.toContain('not looked up');
+    }
+  });
+
+  it('says it on an answer made from the figures alone, when no model could answer', async () => {
+    mocks.answerWith.mockResolvedValue(failed('free_pool_exhausted', 'free_pool'));
+    const reply = await noted('Compare HLDN, CNDL and ARMT for me.');
+    expect(reply).toMatchObject({ ok: true, figuresOnly: true });
+    expect(reply.note).toEqual(expect.arrayContaining([FACT, 'Ask looks up two companies a question, so ask about ARMT on its own.']));
+  });
+
+  it('does not count a sample row as a company left out', async () => {
+    mocks.data = { ...(mocks.data as DashboardData), signals: [...scan.slice(0, 2), { ...scan[2]!, sample: true }] };
+    const reply = await noted('Compare HLDN, CNDL and ARMT for me.');
+    expect(reply.note).toBeUndefined();
+    expect(shown()).not.toContain('not looked up');
+  });
+});
+
+/**
  * Solo has no database, and its company page still shows a company's health checks and insider trades: it reads SEC
  * itself. Ask on Solo told a reader it had neither, one tap from the page that showed both (seen live, 24 Dec 2026).
  */

@@ -102,10 +102,13 @@ function editorialLines(symbol: string): ResearchLine[] {
   return lines;
 }
 
+/** Company evidence is gathered for this many names a question: each one is several reads. */
+const NAMES_LOOKED_UP = 2;
+
 /** Explicit names take priority over an unrelated open page or a previous question. */
 export function researchFor(data: DashboardData, symbols: readonly string[]): CompanyResearch[] {
   if (data.unavailable || data.mode === 'demo') return [];
-  return [...new Set(symbols)].slice(0, 2).flatMap((symbol) => {
+  return [...new Set(symbols)].slice(0, NAMES_LOOKED_UP).flatMap((symbol) => {
     const signal = data.signals.find((s) => s.symbol === symbol && !s.sample);
     if (!signal) return [];
     const lines = [...peerLines(data, signal), ...editorialLines(symbol)];
@@ -113,7 +116,30 @@ export function researchFor(data: DashboardData, symbols: readonly string[]): Co
   });
 }
 
-export function researchText(research: CompanyResearch[]): string {
-  return research.filter((entry) => entry.lines.length).map(({ symbol, lines }) =>
-    [symbol, ...lines.map((line) => line.title + ': ' + [line.detail, ...(line.more ?? [])].join(' '))].join('\n')).join('\n\n');
+/** The scanned names a question gave beyond the ones `researchFor` gathers evidence for. None is dropped without a word. */
+export function namesNotLookedUp(data: DashboardData, symbols: readonly string[]): string[] {
+  if (data.unavailable || data.mode === 'demo') return [];
+  return [...new Set(symbols)].slice(NAMES_LOOKED_UP).filter((symbol) => data.signals.some((s) => s.symbol === symbol && !s.sample));
+}
+
+/**
+ * What is said of those names, to the model as evidence and to the reader beside the answer. Each still has its
+ * score: it is the company records (industry, accounts, news, contracts, insider filings) that were not read.
+ */
+export function notLookedUpLines(names: readonly string[]): string[] {
+  if (!names.length) return [];
+  const one = names.length === 1;
+  const list = one ? names[0]! : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+  return [
+    `${list} ${one ? 'was named too, and its' : 'were named too, and their'} company records were not looked up for this answer.`,
+    `Ask looks up two companies a question, so ask about ${one ? list : 'each of them'} on its own.`,
+  ];
+}
+
+/** The evidence as the model is sent it: each company's lines, then the fact of any name that was not looked up. */
+export function researchText(research: CompanyResearch[], notLookedUp: readonly string[] = []): string {
+  const companies = research.filter((entry) => entry.lines.length).map(({ symbol, lines }) =>
+    [symbol, ...lines.map((line) => line.title + ': ' + [line.detail, ...(line.more ?? [])].join(' '))].join('\n'));
+  // The reader's note also says what to do about it; the model is given the fact alone.
+  return [...companies, ...notLookedUpLines(notLookedUp).slice(0, 1)].join('\n\n');
 }

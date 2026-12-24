@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { addReply, addRequest } from '@/lib/ai/add-request';
 import { askedNames } from '@/lib/ai/asked-names';
 import { buildGrounding } from '@/lib/ai/chat-context';
-import { researchFor, researchText, type CompanyResearch } from '@/lib/ai/company-research';
+import { namesNotLookedUp, researchFor, researchText, type CompanyResearch } from '@/lib/ai/company-research';
 import { companyLines, storedLines, type CompanyFacts } from '@/lib/ai/company-research-live';
 import type { ChatInput } from '@/lib/ai/prompts/chat';
 import { toneFor } from '@/lib/ai/system-prompt';
@@ -258,7 +258,7 @@ export function askInput(c: AskCase): ChatInput {
     tone: toneFor({}),
     limits: '',
     dashboard: [dashboard, ...extra].join('\n'),
-    research: researchText(askEvidence(c, asked)),
+    research: researchText(askEvidence(c, asked), namesNotLookedUp(ASK_SCAN, asked)),
     card: '',
     deviceBook: '',
     history: '',
