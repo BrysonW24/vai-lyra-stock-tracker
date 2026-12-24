@@ -79,7 +79,7 @@ describe('Track record uplift', () => {
     const rose = screen.getByText('How often Strong setups rose').closest('details') as HTMLDetailsElement;
     expect(rose.open).toBe(false);
     expect(rose.contains(headline)).toBe(true);
-    expect(within(rose.querySelector('summary') as HTMLElement).getByText('60% rose above costs after 20 days')).toBeTruthy();
+    expect(within(rose.querySelector('summary') as HTMLElement).getByText('60% after 20 days')).toBeTruthy();
     const periods = rowsOf(byWaiting());
     expect(periods.map((li) => within(li).getByText(/^\d+ days?$/).textContent)).toEqual(['1 day', '5 days', '20 days', '60 days']);
     expect(periods[2].textContent).toContain('60%');
@@ -94,7 +94,7 @@ describe('Track record uplift', () => {
     expect(rowsOf(strongBand)[2].textContent).toContain('30 signals · average +1.0% · middle +3.0%');
     expect(within(bands).getByRole('list', { name: 'Watchlist setup by how long you wait' })).toBeTruthy();
     // One source line, linking to how a win is counted.
-    const source = screen.getByText(/Counted by code from closing prices\./);
+    const source = screen.getByText(/Past results do not predict the next one\./);
     expect(source.closest('p')?.querySelector('a')?.getAttribute('href')).toBe('/account/how-it-works#track-record');
     expect(document.body.textContent).not.toMatch(/How a result is counted|Based on|How Lyra measures results|Nothing here is financial advice|What this means/);
   });

@@ -93,10 +93,14 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
 function roseWords(month: HorizonStat | undefined): string {
   if (!month || month.n === 0) return 'Not measured yet';
   if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) return `${signals(month.n)}, too few to read yet`;
-  return `${month.winRatePct.toFixed(0)}% rose above costs after 20 days`;
+  return `${month.winRatePct.toFixed(0)}% after 20 days`;
 }
 
-/** One yardstick's row: the gap between setups and holding after costs, then both averages and what they rest on. */
+/**
+ * One yardstick's row: the gap between setups and holding after costs, and how many setups it rests on. What
+ * each side returned is one tap down (`bothSides`): it is the same Strong figure in both rows, so on the first
+ * view it was said twice.
+ */
 function YardstickRow({ name, result }: { name: string; result: YardstickComparison | null }) {
   if (!result) return <PlainRow name={name} second="Not measured yet" />;
   if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} second={`${withCommas(result.n)} setup${result.n === 1 ? '' : 's'}, too few to read yet`} />;
@@ -105,9 +109,15 @@ function YardstickRow({ name, result }: { name: string; result: YardstickCompari
     <PlainRow
       name={name}
       value={formatPct(result.differencePct)}
-      second={`${withCommas(result.n)} setups ${formatPct(result.setupPct)} less costs · holding ${formatPct(result.yardstickPct)}`}
+      second={`${withCommas(result.n)} setups`}
     />
   );
+}
+
+/** What each side of a gap returned, for "How the test works"; null where the row prints no gap. */
+function bothSides(name: string, result: YardstickComparison | null | undefined): string | null {
+  if (!result || result.n < MIN_SAMPLE_FOR_CONFIDENCE) return null;
+  return `${name}: ${withCommas(result.n)} setups ${formatPct(result.setupPct)} less costs, holding ${formatPct(result.yardstickPct)}.`;
 }
 
 /**
@@ -124,7 +134,8 @@ export interface StretchGap {
 const stretchesOf = (month: ScoreTestHorizon): StretchGap[] => (month as ScoreTestHorizon & { stretches?: StretchGap[] }).stretches ?? [];
 
 /** The most bars the picture draws: about a year of four-week stretches. */
-export const STRETCHES_SHOWN = 12;
+/** About half a year: six rows keep the picture and both yardstick rows on a phone's first view. */
+export const STRETCHES_SHOWN = 6;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** A gap in points to one place, signed, and never "-0.0". */
@@ -168,10 +179,10 @@ function StretchBars({ gaps }: { gaps: StretchGap[] }) {
   };
   return (
     <li className="border-b border-line pb-[12px] pt-[8px]">
-      <h3 className="text-body font-[650] text-ink">Strong setups against the average scanned stock</h3>
+      <h3 className="text-body font-[650] text-ink">Against the average scanned stock</h3>
       {/* One sentence: the bars are signed and coloured, so which side is ahead needs no words. */}
       <p className="mb-[8px] mt-[2px] text-xs text-ink-3">
-        Each bar is four weeks, in points after costs{all.length > shown.length ? `, the latest ${shown.length} of ${all.length}` : ''}.
+        {all.length > shown.length ? `Latest ${shown.length} of ${all.length} four-week bars, points after costs.` : 'Four weeks a bar, points after costs.'}
       </p>
       <MoveBars
         label="Strong setups against the average scanned stock, four weeks to a bar"
@@ -210,7 +221,10 @@ export function ScoreVerdictCard({ test }: { test: ScoreTest }) {
 export function HowTheTestWorks({ test, today = new Date().toISOString().slice(0, 10) }: { test: ScoreTest; today?: string }) {
   const verdict = scoreVerdict(test);
   const lines = [...verdict.detail, firstCountWords(test)].filter((line): line is string => line !== null);
+  const month = strongMonth(test);
   const facts = [
+    // What each row's gap is made of: the rows on the first view print the gap and the count only.
+    ...[bothSides('Average scanned stock', month?.scan), bothSides('Nasdaq-100 fund', month?.index)].filter((fact): fact is string => fact !== null),
     // Null or absent when the score has never changed since the test began: then nothing is said.
     ...(test.restartedOn ? [`The score changed on ${dayWords(test.restartedOn)}, so the test started again.`] : []),
     // A reply cached before the counting changed is still counted the first way.
@@ -319,7 +333,7 @@ export function TrackRecordView() {
         <>
           {data.window && daysSince(data.window.to) >= STALE_RECORD_DAYS && (
             // One sentence: the date carries its age ("31 Jul 2026, 129 days ago"), which says it is not current.
-            <Notice kind="caution" headline={`The newest signal in this record is from ${dateWithAge(data.window.to)}.`} />
+            <Notice kind="caution" headline={`The newest signal is from ${dateWithAge(data.window.to)}.`} />
           )}
 
           <div className={test ? 'grid gap-[12px] xl:grid-cols-[3fr_2fr] xl:items-start xl:gap-[16px]' : 'grid gap-[12px]'}>
@@ -401,7 +415,7 @@ export function TrackRecordView() {
                   </OpeningRow>
                 )}
                 {test ? (
-                  <OpeningRow name="How the test works" second="Counted once, after costs, against two yardsticks" icon={Ruler} chevron="right">
+                  <OpeningRow name="How the test works" icon={Ruler} chevron="right">
                     <HowTheTestWorks test={test} />
                   </OpeningRow>
                 ) : null}
@@ -415,7 +429,8 @@ export function TrackRecordView() {
                 text="How Lyra's signals have actually resolved - real labelled outcomes, not a backtest."
                 url="/track-record"
               />
-              <SourceLine words="Counted by code from closing prices. Past results do not predict the next one." href={howItWorks('trackRecord')} />
+              {/* One sentence: how it is counted is behind the link and in "How the test works". */}
+              <SourceLine words="Past results do not predict the next one." href={howItWorks('trackRecord')} />
             </div>
           </div>
         </>
