@@ -21,7 +21,8 @@ import { saveLocalWatchlist } from '@/lib/local-watchlist';
 
 const held = (symbol: string) => ({ symbol, quantity: 10, averageBuyPrice: 40, purchaseDate: '2026-11-03' });
 const FOUR = ['CBA.AX', 'WES.AX', 'TLS.AX', 'WDS.AX'].map(held);
-const notice = () => screen.queryByRole('status')?.textContent ?? null;
+/** The notice's words. The kit sets a headline and its lines apart with a space that is not always a plain one. */
+const notice = () => screen.queryByRole('status')?.textContent?.replace(/\s+/g, ' ') ?? null;
 
 beforeEach(() => installMemoryStorage());
 afterEach(() => cleanup());
