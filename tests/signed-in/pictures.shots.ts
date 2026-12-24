@@ -123,7 +123,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     name: 'track-record-pretend-trade-opened', path: '/track-record', user: reader('alerts-reader@example.test'), before: measuredRecord,
     open: async (page) => {
       await page.getByText('Your pretend trades', { exact: true }).click();
-      await trades(page).locator('summary').filter({ hasText: 'NVDA' }).click();
+      await trades(page).getByRole('button', { name: 'NVDA details' }).click();
       await expect(page.getByRole('list', { name: 'NVDA pretend trade' })).toBeVisible();
       await page.getByRole('list', { name: 'NVDA pretend trade' }).scrollIntoViewIfNeeded();
     },
@@ -184,7 +184,10 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
   await expectAScreen(page, 1_000);
 });
 
+/** The closed and open lists are already pictured on 34c5087cbd, so this run draws the opened stock alone. */
+const WANTED = /^track-record-pretend-trade-opened$/;
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
+  if (!WANTED.test(screen.name)) return;
   for (const width of WIDTHS) {
     for (const theme of themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
