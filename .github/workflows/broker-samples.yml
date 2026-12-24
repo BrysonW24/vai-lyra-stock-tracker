@@ -2,10 +2,11 @@ name: Broker samples
 
 # Loads the made-up broker files in tests/fixtures/broker-samples (CommSec, Stake, Interactive Brokers) the
 # way a reader's own file is loaded, and checks the holdings, the sold shares, the splits and the return
-# beside an index fund that come out (tests/broker-samples.test.ts). No secret, no database, no network
+# beside an index fund that come out (tests/broker-samples.test.ts). It also runs the import's own tests
+# (src/lib/portfolio-import), which hold every other broker layout Lyra reads. No secret, no database, no network
 # beyond the install: every file and every price is invented and sits in the repo.
 #
-# The same test runs with the unit tests on every pull request. This nightly run is the one that tells a
+# The same tests run with the unit tests on every pull request. This nightly run is the one that tells a
 # person: a layout that stops loading on main pages the operator the same night, whatever merged it.
 # It cannot notice a broker changing its own file, because the repo holds no real export.
 #
@@ -35,8 +36,8 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Load every sample file
-        run: TZ=UTC npx vitest run tests/broker-samples.test.ts
+      - name: Load every sample file and run the import's tests
+        run: TZ=UTC npx vitest run tests/broker-samples.test.ts src/lib/portfolio-import
 
   notify:
     needs: [load]
@@ -48,7 +49,7 @@ jobs:
       - uses: ./.github/actions/notify-failure
         with:
           title: Lyra broker samples FAILED
-          detail: A sample broker file no longer loads, or the holdings or return read from one changed. The failing test names the broker and the file.
+          detail: A broker file no longer loads, or the holdings or return read from one changed. The failing test names the broker and the file.
           telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
           telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
           slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
