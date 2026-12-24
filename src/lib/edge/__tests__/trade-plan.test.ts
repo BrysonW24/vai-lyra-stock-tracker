@@ -142,9 +142,10 @@ describe('buildTradePlan cost + expectancy', () => {
   });
 
   it('reports reward-to-risk and break-even win rate when a target is set', () => {
-    const p = buildTradePlan({ ...base, targetPrice: 13 }); // reward 3, risk 1 => 3R
-    expect(p.rMultipleToTarget).toBe(3);
-    expect(p.breakEvenWinRatePct).toBeCloseTo(25, 1);
+    const p = buildTradePlan({ ...base, targetPrice: 13 });
+    // 41 shares, $8.13 to buy and sell: $123 - $8.13 = $114.87 at the target, $41 + $8.13 = $49.13 at the stop.
+    expect(p.rMultipleToTarget).toBe(2.34);
+    expect(p.breakEvenWinRatePct).toBeCloseTo(29.96, 2);
   });
 
   it('provenance is none when no outcome is supplied', () => {

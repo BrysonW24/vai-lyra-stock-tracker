@@ -308,6 +308,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
   }, [analysis, stopPercent, targetPercent]);
   // Both are set, and the cost to buy and sell takes everything the target makes.
   const costsUseUpTarget = stopPercent > 0 && targetPercent > 0 && analysis.riskReward.rewardDollar <= 0;
+  const hasStop = stopPercent > 0;
+  const hasTarget = targetPercent > 0;
   // EV at the USER'S win-rate assumption (calculateWinRate's own EV is $0 by construction at breakeven).
   const assumptionEv = winRateAnalysis
     ? (winRateAnalysis.avgWinDollar * winRateAssumption) / 100 - winRateAnalysis.avgLossDollar * (1 - winRateAssumption / 100)
@@ -421,8 +423,13 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
               {/* The two results a reader looks for first, the largest figures on the page. */}
               <section aria-label="If the trade ends at its target or its stop" className="grid grid-cols-2 gap-2">
                 {[
-                  ['If it hits the target', signedWhole(analysis.riskReward.rewardDollar), toneClass(analysis.riskReward.rewardDollar), `${formatPercent((analysis.riskReward.rewardDollar / availableCash) * 100)} of cash`],
-                  ['If it hits the stop', signedWhole(-analysis.riskReward.riskDollar), toneClass(-1), `${formatPercent(analysis.riskReward.riskPercent)} of cash`],
+                  // With no target or no stop there is only the cost, which is not what hitting one would make or lose.
+                  hasTarget
+                    ? ['If it hits the target', signedWhole(analysis.riskReward.rewardDollar), toneClass(analysis.riskReward.rewardDollar), `${formatPercent((analysis.riskReward.rewardDollar / availableCash) * 100)} of cash`]
+                    : ['If it hits the target', 'n/a', 'text-ink-3', 'No target set'],
+                  hasStop
+                    ? ['If it hits the stop', signedWhole(-analysis.riskReward.riskDollar), toneClass(-1), `${formatPercent(analysis.riskReward.riskPercent)} of cash`]
+                    : ['If it hits the stop', 'n/a', 'text-ink-3', 'No stop set'],
                 ].map(([label, value, tone, share]) => (
                   <div className="terminal-panel min-w-0 rounded-panel p-3" key={label}>
                     <p className="text-small text-ink-3">{label}</p>
@@ -478,10 +485,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                   </div>
                   <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                     {[
-                      [`Risk ${unit}`, cur(analysis.riskReward.riskDollar), toneClass(-1)],
-                      [`Reward ${unit}`, cur(analysis.riskReward.rewardDollar), toneClass(analysis.riskReward.rewardDollar)],
+                      [`Risk ${unit}`, hasStop ? cur(analysis.riskReward.riskDollar) : 'n/a', hasStop ? toneClass(-1) : 'text-ink-3'],
+                      [`Reward ${unit}`, hasTarget ? cur(analysis.riskReward.rewardDollar) : 'n/a', hasTarget ? toneClass(analysis.riskReward.rewardDollar) : 'text-ink-3'],
                       ['R:R ratio', analysis.riskReward.riskRewardRatio === null ? 'n/a' : formatNumber(analysis.riskReward.riskRewardRatio, 2), 'text-ink-title'],
-                      ['Risk % capital', formatPercent(analysis.riskReward.riskPercent), toneClass(-1)],
+                      ['Risk % capital', hasStop ? formatPercent(analysis.riskReward.riskPercent) : 'n/a', hasStop ? toneClass(-1) : 'text-ink-3'],
                     ].map(([label, value, tone]) => (
                       <div key={label}>
                         <p className="text-xs font-medium text-ink-2">{label}</p>

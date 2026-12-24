@@ -127,13 +127,14 @@ const SUMS = 'Sums from your numbers, never a recommendation';
 const LIMIT_AT = 0.5;
 const ALL_NAMES_HREF = '/plan?names=all';
 
-/** Reward to risk, or the half it still needs. A target at or under the entry is no target for a buy. */
+/** Reward to risk after costs, or the half it still needs. A target at or under the entry is no target for a buy. */
 function rewardToRisk(plan: TradePlan): string {
   // One decimal, as drawn ("2.1 to 1"); a whole ratio stays whole ("2 to 1").
   if (plan.rMultipleToTarget !== null) return `${Number(plan.rMultipleToTarget.toFixed(1))} to 1`;
   const stop = plan.stopPrice !== null;
   const target = plan.targetPrice !== null && plan.targetPrice > plan.entryPrice;
   if (!stop && !target) return 'Add a stop and a target';
+  if (stop && target) return 'Costs use up the target';
   return stop ? 'Add a target' : 'Add a stop';
 }
 
