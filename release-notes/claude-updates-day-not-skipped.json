@@ -1,0 +1,9 @@
+{
+  "title": "Updates never calls two days' move one day's",
+  "highlights": [
+    "On Wed 23 Dec the Updates page showed another day's moves under Wednesday's name: COHR down 8.0% on a day it rose 5.3%, and a read that said the market slipped on a day it rose.",
+    "The price source had no bar for Tuesday when the figures were worked out, 37 minutes after the close, so every name's Wednesday move was measured from Monday's close.",
+    "A name whose prices are missing the session before now gets no figures. With no figures there is no read for that session yet, and the page keeps the last true one, dated, until the next run finds the day filled in.",
+    "Weekends and market holidays are not missing days: Monday is still read against Friday."
+  ]
+}

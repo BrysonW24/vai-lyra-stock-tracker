@@ -67,6 +67,36 @@ describe('/calendar', () => {
     const text = words(container);
     expect(text.indexOf('Tue 22 Dec')).toBeLessThan(text.indexOf('Event Risk Alert'));
   });
+
+  it('names each day above its card, not inside it', () => {
+    view();
+    const monday = screen.getByRole('region', { name: 'Mon 21 Dec' });
+    const label = screen.getByRole('heading', { name: 'Mon 21 Dec' });
+    expect(monday.contains(label)).toBe(false);
+    expect(label.compareDocumentPosition(monday) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lists the kinds in the Show sheet in the render\'s order, with Listings last', () => {
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getAllByRole('radio').map((choice) => words(choice.closest('label') ?? choice).trim())).toEqual(
+      ['All event types', 'Earnings', 'Economy', 'Conferences', 'Product launches', 'Investor days', 'Options expiry', 'Listings'],
+    );
+  });
+
+  it('says in the render\'s words when My names alone has nothing, and Show all events brings every date back', () => {
+    // Only another name's report is coming: a date with no ticker belongs to everyone and would stay listed.
+    view({ ownSymbols: ['MSFT'], watchSymbols: ['MSFT'], events: [events[0]!] });
+    fireEvent.click(screen.getByRole('button', { name: 'My names' }));
+    expect(screen.queryByRole('region', { name: 'Mon 21 Dec' })).toBeNull();
+    expect(screen.getByText('Nothing in the next 30 days')).toBeTruthy();
+    expect(screen.getByText('None of your names has a dated event.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show all names' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all events' }));
+    expect(screen.getByRole('button', { name: 'My names' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('region', { name: 'Mon 21 Dec' })).toBeTruthy();
+  });
 });
 
 describe('an event opened', () => {
@@ -88,10 +118,35 @@ describe('an event opened', () => {
     expect(text).not.toContain('Quarter');
     const gradients = dialog.querySelectorAll('[class*="lyra-brand-gradient"]');
     expect([...gradients].map((link) => link.textContent!.trim())).toEqual(['Open ADBE']);
+    // Open is words alone, as drawn, and goes to the name's page.
+    expect(gradients[0]!.querySelector('svg')).toBeNull();
+    expect(gradients[0]!.getAttribute('href')).toBe('/tickers/ADBE');
     const more = within(dialog).getByText('How much it matters').closest('details')!;
     expect(more.open).toBe(false);
     expect(words(more)).toContain('ImportanceHigh');
     expect(words(more)).toContain('Event riskElevated');
+  });
+
+  it('opens as its own view: Back in place of Close, and Back returns to the list', () => {
+    // Found by their labels: a role lookup trips jsdom on the open drawer's styles.
+    const dialog = opened(/^ADBE/);
+    expect(dialog.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(dialog.querySelector('h2')?.textContent).toBe('Adobe earnings');
+    fireEvent.click(dialog.querySelector('button[aria-label="Back"]')!);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Mon 21 Dec' })).toBeTruthy();
+  });
+
+  it('ends on one source line in the render\'s words, with the link to the source and its read time one tap deeper', () => {
+    const dialog = opened(/^ADBE/);
+    const line = within(dialog).getByText('How it works').closest('p')!;
+    expect(words(line)).toBe('Finnhub earnings calendar · How it works');
+    const where = within(dialog).getByText('Where this date is from').closest('details')!;
+    expect(where.open).toBe(false);
+    expect(where.querySelector('a[target="_blank"]')?.getAttribute('href')).toBe('https://finnhub.io/docs/api/earnings-calendar');
+    expect(words(where)).toContain('Source: Finnhub earnings and economic calendar');
+    // Nowhere else in the opened event: the stored source is linked once.
+    expect(dialog.querySelectorAll('a[target="_blank"]')).toHaveLength(1);
   });
 
   it('says an economy date once: no web address in its words, one source, and How it works', () => {

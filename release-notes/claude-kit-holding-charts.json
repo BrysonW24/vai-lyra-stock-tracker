@@ -1,0 +1,7 @@
+{
+  "title": "Groundwork for the new charts",
+  "highlights": [
+    "The pieces Portfolio and Home's new pictures are built from are in place: a chart of each holding against the index, its legend, up and down bars for what moved, and a bar split by holding.",
+    "Each holding gets its own colour and keeps it on every chart. Nothing on your screens changes yet."
+  ]
+}
