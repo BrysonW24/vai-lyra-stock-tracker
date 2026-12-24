@@ -54,12 +54,12 @@ Ask on Solo answers from a company's accounts and insider trades.
 
 ## [0.764.1] - 2026-12-24
 
-Lyra's second free model is now the one that got more answers right.
+Qwen now comes before GPT-OSS 120B where Lyra picks the order.
 
 ### Changed
 
-- When Lyra's first free model cannot answer, it now tries Qwen before GPT-OSS 120B. On the same 37 test questions Qwen got 30 right and GPT-OSS 120B got 27.
-- The first model, Gemma, is unchanged. The welcome page lists the models in the new order.
+- Where Lyra picks its own order of free models, Qwen now comes before GPT-OSS 120B.
+- On the same 37 test questions Qwen got 30 right and GPT-OSS 120B got 27.
 
 ## [0.764.0] - 2026-12-24
 

@@ -327,7 +327,7 @@ BUILD    DATE        FEATURE THEME
 0.765.1  2026-12-24  Your book shows its move even when you hold names outside the scan
 0.765.0  2026-12-24  Messages matches its drawing
 0.764.2  2026-12-24  Ask on Solo answers from a company's accounts and insider trades
-0.764.1  2026-12-24  Lyra's second free model is now the one that got more answers right
+0.764.1  2026-12-24  Qwen now comes before GPT-OSS 120B where Lyra picks the order
 0.764.0  2026-12-24  Small fixes to the file box and the tick row
 0.763.1  2026-12-24  Two of Ask Lyra's sources now say where they came from
 0.763.0  2026-12-24  Region markets data for Home
