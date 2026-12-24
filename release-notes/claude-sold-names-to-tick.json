@@ -2,6 +2,7 @@
   "title": "A shorter broker import that offers shares you have sold",
   "highlights": [
     "A share your broker file shows all sold now has its own row to tick, so its sales can be saved in your account. If it is still in your holdings, Lyra says so and leaves it as it is.",
-    "Once a file is read, you see the file, the rows and Save. The rest is one tap down, under How this works."
+    "Once a file is read, you see the file, the rows and Save. The rest is one tap down, under How this works.",
+    "After Save you see what was saved and one button to go and look at it. Import another file brings the file box and the guides back."
   ]
 }

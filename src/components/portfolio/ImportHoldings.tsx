@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { currencyLabel } from '@/lib/money-named';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, FileCheck2, Upload } from 'lucide-react';
@@ -132,6 +133,8 @@ export function ImportHoldings({ held, onView, onSaving }: {
   const readId = useRef(0);
   // The file box moves out of view once a file is read, so someone on a keyboard goes on from the file's name.
   const fileHead = useRef<HTMLHeadingElement>(null);
+  // "Import another file" gives way to the file box, so a keyboard goes on from there.
+  const fileBox = useRef<HTMLInputElement>(null);
   const hasRead = parsed !== null;
   useEffect(() => {
     if (hasRead && document.activeElement === document.body) fileHead.current?.focus({ preventScroll: true });
@@ -361,7 +364,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
             <span className="text-xs text-ink-3">CSV, Excel or PDF, one or several, up to 1 MB each</span>
           </span>
           <input
-            type="file" multiple disabled={saving}
+            ref={fileBox} type="file" multiple disabled={saving}
             accept={`.csv,text/csv,.xlsx,${XLSX},.pdf,application/pdf`}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             onChange={(event) => {
@@ -386,9 +389,9 @@ export function ImportHoldings({ held, onView, onSaving }: {
   return (
     <div className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
       {outcome && (
-        <div className="grid gap-3">
-          <div role="status" className="space-y-1 text-sub text-ink-2">
-            {outcome.holdings > 0 && <p className="text-body font-semibold text-ink">Saved {outcome.withSold ? `${outcome.saved} holding${outcome.saved === 1 ? '' : 's'}` : names(outcome.saved)}.</p>}
+        <div className="terminal-panel grid gap-3 rounded-panel p-4">
+          <div role="status" className="space-y-1 text-sub text-ink-2 [&>p:first-child]:text-body [&>p:first-child]:font-semibold [&>p:first-child]:text-ink">
+            {outcome.holdings > 0 && <p>Saved {outcome.withSold ? `${outcome.saved} holding${outcome.saved === 1 ? '' : 's'}` : names(outcome.saved)}.</p>}
             {outcome.skipped.length > 0 && <p>Left as they were, already held: {outcome.skipped.join(', ')}.</p>}
             {outcome.checkLevels.length > 0 && (
               <p>Your lots of {outcome.checkLevels.join(', ')} had different targets or stops, so set those again.</p>
@@ -418,11 +421,13 @@ export function ImportHoldings({ held, onView, onSaving }: {
               </p>
             ))}
           </div>
-          {/* No page shows saved sales yet, so after a file of sales alone there is nothing to view. */}
-          {onView && (outcome.holdings > 0 || outcome.stillHeld.length > 0) && <Action wide onClick={onView}>View holdings</Action>}
+          {outcome.holdings > 0 || outcome.stillHeld.length > 0
+            ? onView && <Action wide onClick={onView}>View holdings</Action>
+            : !!outcome.sales && outcome.sales.added + outcome.sales.already > 0 && <Action wide href="/portfolio/sold">View sales</Action>}
+          <Action quiet wide onClick={() => { flushSync(reset); fileBox.current?.focus(); }}>Import another file</Action>
         </div>
       )}
-      {!parsed && start}
+      {!parsed && !outcome && start}
       {reading && (
         <div className="flex items-center justify-between gap-2">
           <p role="status" className="text-sub text-ink-2">Reading {title(fileNames)}…</p>
@@ -486,10 +491,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
                   onClick={() => { setUnticked(ticked.length ? offered : []); setReplace([]); }}
                 />
               </div>
-              <ul className="divide-y divide-line">
+              {/* The buttons here name shares, so the usage counts leave them out. */}
+              <ul data-usage="off" className="divide-y divide-line">
                 {[...byName].map(([symbol, lots]) => (
                   <li key={symbol}>
-                    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
+                    <div className="flex items-start gap-3">
+                    <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 py-3">
                       <input
                         type="checkbox"
                         className={`${checkbox} mt-0.5`}
@@ -522,11 +529,11 @@ export function ImportHoldings({ held, onView, onSaving }: {
                         ))}
                       </span>
                     </label>
-                    {correcting === symbol ? (
-                      <CorrectLots symbol={symbol} lots={lots} onDone={(next) => correct(symbol, next)} onCancel={() => setCorrecting(null)} />
-                    ) : !correcting && !askMarket && (
+                    {!correcting && !askMarket && (
                       <TextAction label="Correct" ariaLabel={`Correct ${symbol}`} disabled={saving} onClick={() => setCorrecting(symbol)} />
                     )}
+                    </div>
+                    {correcting === symbol && <CorrectLots symbol={symbol} lots={lots} onDone={(next) => correct(symbol, next)} onCancel={() => setCorrecting(null)} />}
                     {heldNow.has(symbol) && !unticked.includes(symbol) && correcting !== symbol && (
                       <ReplaceChoice
                         symbol={symbol}
@@ -608,7 +615,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
             {smallPrint}
           </div>
         </details>
-      ) : smallPrint}
+      ) : !outcome && smallPrint}
     </div>
   );
 }

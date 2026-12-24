@@ -154,13 +154,35 @@ it('says when a share the file shows all sold is still held, before and after Sa
   expect(screen.getByRole('button', { name: 'View holdings' })).toBeTruthy();
 });
 
-it('takes the same code on another market for another share, and offers no button to a page without the sales', async () => {
+it('takes the same code on another market for another share, and goes to the sales when there is no holding to see', async () => {
   await open({ ...ok, sales: { added: 2, already: 0, lost: [] } }, ALL_SOLD, 'ZZC.AX', [own('ZZC')]);
   expect(screen.queryByText('Still in your holdings')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Save 1 name' }));
   await screen.findByText('Saved 2 sales from the file.');
   expect(screen.queryByText(/still in your holdings/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'View holdings' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'View sales' }).getAttribute('href')).toBe('/portfolio/sold');
+});
+
+it('offers no page to look at when nothing was saved', async () => {
+  await open({ ...ok, sales: { added: 0, already: 0, lost: ['ZZC.AX'] } }, ALL_SOLD, 'ZZC.AX');
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 name' }));
+  await screen.findByText('Your sales of ZZC.AX could not be saved.');
+  expect(screen.queryByRole('link', { name: 'View sales' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View holdings' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Import another file' })).toBeTruthy();
+});
+
+it('shows only what was saved after Save, and brings back the file box and the guides for another file', async () => {
+  await open({ ...ok, sales: { added: 3, already: 0, lost: [] } });
+  await save();
+  const start = ['Choose a file or drop it here', 'How to get your file', /^This is not tax advice/];
+  for (const words of start) expect(screen.queryByText(words)).toBeNull();
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['View holdings', 'Import another file']);
+  fireEvent.click(screen.getByRole('button', { name: 'Import another file' }));
+  for (const words of start) expect(screen.getByText(words)).toBeTruthy();
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByLabelText(/choose a file/i));
 });
 
 it('leaves the file, the rows and Save once a file is read, with the rest under How this works and nothing dropped', async () => {
