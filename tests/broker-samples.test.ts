@@ -43,11 +43,11 @@ interface Market {
 const SAMPLES = json<Record<string, Sample>>('samples.json');
 const MARKET = json<Market>('market.json');
 
-/** The sample as the file a reader would choose. A .pdf.txt is the lines of a PDF, and a .xlsx.json the sheets of a workbook. */
+/** The sample as the file a reader would choose. A .pdf.txt is the lines of a PDF (a tab is a gap on the page), and a .xlsx.json the sheets of a workbook. */
 function sample(path: string): File {
   expect(SAMPLES[path], `declare ${path} in tests/fixtures/broker-samples/samples.json`).toBeDefined();
   if (path.endsWith('.pdf.txt')) {
-    const pages = text(path).split('\f').map((page) => page.split('\n').filter(Boolean).map((line, i): Placed => [40, 560 - i * 14, line]));
+    const pages = text(path).split('\f').map((page) => page.split('\n').filter(Boolean).flatMap((line, i) => line.split('\t').map((piece, n): Placed => [40 + n * 330, 560 - i * 14, piece])));
     return new File([pdfFile(pages)], basename(path, '.txt'));
   }
   if (path.endsWith('.xlsx.json')) return new File([xlsxFile(json(path))], basename(path, '.json'));
@@ -139,10 +139,34 @@ describe('CommSec', () => {
     expect(returns.AUD.indexPct).toBeCloseTo(15.2, 6);
   });
 
-  it('the account transactions file is refused, with the file to use instead', async () => {
-    expect((await refused('commsec/transactions.csv')).error).toBe(
-      'This looks like the CommSec account transactions file, so use the CSV from Trade, Manage Orders, Confirmations instead.',
-    );
+  it('a sale contract note with the code set apart, chosen with the buy note: the sale comes off the buy', async () => {
+    const result = await load(['commsec/contract-note-buy.pdf.txt', 'commsec/contract-note-sell-code-apart.pdf.txt']);
+    // 1,000 bought, 400 sold: 600 stay with 600/1,000 of the $144 brokerage.
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 600, averageBuyPrice: 120, brokerageFee: 86.4, purchaseDate: '2025-04-14' }]);
+    expect(result.issues).toEqual([]);
+  });
+
+  it('the account Transactions file: the trades written in Details, with the brokerage that is inside each amount', async () => {
+    const result = await load(['commsec/transactions.csv']);
+    expect(result.broker).toBe('commsec');
+    // The buy took 120,144.00 for 1,000 at 120, so brokerage 144; 400 sold leaves 600 with 600/1,000 of it.
+    // The dividend and the transfer are other lines of the ledger, and are not trades.
+    // The ledger's own day is kept. This sample dates the buy at settlement, two days after the note above does.
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 600, averageBuyPrice: 120, brokerageFee: 86.4, purchaseDate: '2025-04-16' }]);
+    expect([...result.traded]).toEqual(['CBA.AX']);
+    expect(result.issues).toEqual([]);
+
+    const { returns } = followThrough(result.rows);
+    // 600 x 150 and 600 x 2.00 in dividends against 72,086.40 paid.
+    expect(returns.AUD).toMatchObject({ withDividends: true, dividends: 1200, since: '2025-04-16', counted: 1 });
+    expect(returns.AUD.yoursPct).toBeCloseTo(((90000 + 1200) / 72086.4 - 1) * 100, 6);
+  });
+
+  it('the Transactions file chosen with the buy note: the buy is in both and is counted once', async () => {
+    const result = await load(['commsec/contract-note-buy.pdf.txt', 'commsec/transactions.csv']);
+    // C91000001 in the ledger and 91000001 on the note are one trade, though the two date it two days apart.
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({ symbol: 'CBA.AX', quantity: 600, averageBuyPrice: 120, brokerageFee: 86.4 });
   });
 });
 
@@ -225,12 +249,13 @@ describe('Interactive Brokers', () => {
  * When the import learns one of these, move its sample up beside its broker with the figures it should give.
  */
 describe('not loaded yet', () => {
-  it('a CommSec sale contract note: its labels sit differently from a buy note, and it is refused whole', async () => {
+  it('a CommSec sale contract note whose security line is one run of text: no code can be told apart, and it is refused whole', async () => {
     expect(await refused('commsec/contract-note-sell.pdf.txt')).toMatchObject({
       error: 'Part of this contract note could not be read, so export CSV or Excel instead.',
       file: 'contract-note-sell.pdf',
     });
     // With the buy note beside it the sale is not dropped quietly, which would leave all 1,000 shares held.
+    // The same note with the code set apart loads: see the CommSec checks above.
     expect((await refused('commsec/contract-note-buy.pdf.txt', 'commsec/contract-note-sell.pdf.txt')).file).toBe('contract-note-sell.pdf');
   });
 

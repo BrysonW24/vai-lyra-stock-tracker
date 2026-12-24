@@ -25,14 +25,14 @@
   },
   "commsec/contract-note-sell.pdf.txt": {
     "broker": "commsec",
-    "kind": "one trade (contract note, PDF)",
+    "kind": "one trade (sale contract note, PDF, the security line as one run of text)",
     "source": "Line order and labels follow the sell contract note in Portfolio Performance's public test fixtures (text as a PDF reader gives it); every name, number and figure is invented. The test draws the lines into a real PDF, one under the next.",
     "verified": false
   },
   "commsec/transactions.csv": {
     "broker": "commsec",
     "kind": "cash ledger (Portfolio, Accounts, Transactions, CSV)",
-    "source": "Header and the wording of a buy, a sale and a credit as in three public parsers' samples. Lyra does not read this file: it names the Confirmations file to use instead.",
+    "source": "Header and the wording of a buy, a sale and a credit as in three public parsers' samples. The trades are dated two days after they traded, as one public note says a real ledger does; that is not confirmed.",
     "verified": false
   },
   "commsec/holdings.csv": {
@@ -57,6 +57,12 @@
     "broker": "stake",
     "kind": "trades (Investment activity workbook, columns ending (AUD))",
     "source": "The same public parser also accepts Avg. Price (AUD), Fees (AUD) and GST (AUD) on the Australian sheet. Whether Stake writes them is not confirmed.",
+    "verified": false
+  },
+  "commsec/contract-note-sell-code-apart.pdf.txt": {
+    "broker": "commsec",
+    "kind": "one trade (sale contract note, PDF, the code set apart)",
+    "source": "The sale note above with the share code printed out to the right of the security, which is where the import looks for it. A tab in the file is a gap on the page. Where a real note prints the code is not confirmed.",
     "verified": false
   }
 }
