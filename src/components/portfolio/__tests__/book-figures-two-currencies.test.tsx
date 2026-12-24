@@ -24,8 +24,8 @@ const held = (symbol: string, currency: string, marketValue: number) => ({
   suggestedAction: 'Hold', rsi: 50, macdState: 'flat', riskState: 'neutral', explanation: { action: 'hold', triggeredBecause: [], missingConfirmation: [], riskNotes: [] },
 }) as unknown as PortfolioHolding;
 const book = [held('CBA.AX', 'AUD', 505), held('NVDA', 'USD', 300)];
-// The stored scan row of NVDA has no day change: Production marks its placeholder nought as unread.
-const signals = [{ symbol: 'CBA.AX', priceChange1d: 1 }, { symbol: 'NVDA', priceChange1d: 0, dayChangeUnread: true }];
+// The stored scan row of NVDA has no day change: Production gives it as NaN, not known.
+const signals = [{ symbol: 'CBA.AX', priceChange1d: 1 }, { symbol: 'NVDA', priceChange1d: Number.NaN }];
 const data = { generatedFrom: 'supabase', mode: 'supabase', portfolio: book, signals, fx: null, latestRun: { timeframe: '1h' } } as unknown as DashboardData;
 const paid = (currency: string, amount: number) => ({ currency, splits: [], dividends: [{ exDate: new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10), amount }] });
 

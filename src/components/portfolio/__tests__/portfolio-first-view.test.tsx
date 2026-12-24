@@ -83,7 +83,7 @@ describe('the portfolio first view', () => {
   });
 
   it('counts a move the scan did not read from the quote that priced the holding, and never as a flat day', () => {
-    const unread = [{ symbol: 'NVDA', priceChange1d: 0, dayChangeUnread: true }] as unknown as DashboardData['signals'];
+    const unread = [{ symbol: 'NVDA', priceChange1d: Number.NaN }] as unknown as DashboardData['signals'];
     const { container, rerender } = render(<PortfolioView data={{ ...data, signals: unread }} firstView />);
     const total = screen.getByRole('region', { name: 'Portfolio total' });
     expect(total.textContent).toContain('Latest move not known.');
