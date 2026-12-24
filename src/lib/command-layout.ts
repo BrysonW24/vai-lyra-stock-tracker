@@ -275,7 +275,13 @@ export function loadCommandLayout(known: string[], australia = false): CommandLa
     if (!read) return base;
     const scored = mergeOldParts(mergeOldHoldings(read), OLD_SCORES_PARTS, SCORES_WIDGET);
     const saved = mergeOldParts(scored, OLD_GOVERNMENT_PARTS, GOVERNMENT_WIDGET);
-    if (isOldDefault(saved, known)) return base;
+    if (isOldDefault(saved, known)) {
+      // The Australia tape stays as it was saved: its switch may be the one choice the reader made.
+      const had = saved.seen ?? saved.order ?? [];
+      if (!known.includes('au-tape') || !had.includes('au-tape')) return base;
+      const off = (saved.hidden ?? []).includes('au-tape');
+      return { order: base.order, hidden: [...base.hidden.filter((id) => id !== 'au-tape'), ...(off ? ['au-tape'] : [])] };
+    }
     const seen = new Set(saved.seen ?? saved.order ?? []);
     const hidden = new Set((saved.hidden ?? []).filter((id) => known.includes(id)));
     // A widget added since the reader last saved takes its default state, on or off.

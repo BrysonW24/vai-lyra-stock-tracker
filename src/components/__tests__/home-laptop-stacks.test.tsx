@@ -164,5 +164,28 @@ describe('Home on a laptop', () => {
       await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('alerts'));
       expect(ids('[data-home-widgets] > [data-widget]').slice(0, 3)).toEqual(['book', 'needs-you', 'markets-tape']);
     });
+
+    it('keeps the Australia tape off for a reader in Australia who switched it off', async () => {
+      screenWidth(false);
+      save(OLD_DEFAULT, { hidden: ['au-tape'] });
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('alerts'));
+      expect(ids('[data-home-widgets] > [data-widget]').slice(0, 3)).toEqual(['book', 'needs-you', 'markets-tape']);
+      expect(ids('[data-home-widgets] > [data-widget]')).not.toContain('au-tape');
+    });
+
+    it('keeps the Australia tape on for a reader elsewhere who switched it on', async () => {
+      screenWidth(false);
+      const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Europe/London' } as Intl.ResolvedDateTimeFormatOptions);
+      try {
+        save(OLD_DEFAULT);
+        render(<CommandLayout sections={sections} />);
+        await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('alerts'));
+        expect(ids('[data-home-widgets] > [data-widget]').slice(0, 3)).toEqual(['book', 'needs-you', 'markets-tape']);
+        expect(ids('[data-home-widgets] > [data-widget]')).toContain('au-tape');
+      } finally {
+        zone.mockRestore();
+      }
+    });
   });
 });
