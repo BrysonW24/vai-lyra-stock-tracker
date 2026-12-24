@@ -128,11 +128,11 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
         <OpeningRow name="How this is counted">
           <div className="space-y-[8px]">
             {rate === null ? (
-              <p>Only {count} {plural} have a 20-day result so far.</p>
+              <p>Only {count} signal{counted.n === 1 ? ' like this has' : 's like this have'} a 20-day result so far.</p>
             ) : (
               <>
                 <p>
-                  {rate}% of {count} {plural} rose more than {WIN_THRESHOLD_PCT}% within 20 trading days.
+                  {rate}% of {count} signals like this rose more than {WIN_THRESHOLD_PCT}% within 20 trading days.
                 </p>
                 <p>One stock can signal more than once, so the count overlaps.</p>
               </>
