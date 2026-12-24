@@ -30,7 +30,7 @@ it('reports a missing price without a figure or period', () => {
 });
 
 it('names the priced company without a contradictory unsupported heading', () => {
-  render(<TickerNotScanned symbol="BHP.AX" scannedCount={9} examples={[]} priceRead={{
+  render(<TickerNotScanned symbol="BHP.AX" examples={[]} priceRead={{
     valid: true, name: 'BHP Group', price: 45.2, currency: 'AUD',
     sessionDate: '2026-12-10', source: 'Yahoo Finance',
   }} />);
@@ -38,5 +38,5 @@ it('names the priced company without a contradictory unsupported heading', () =>
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('BHP.AX');
   expect(screen.getByRole('heading', { level: 1 }).parentElement!.textContent).toBe('BHP.AXBHP Group');
   expect(screen.getByText(/Price only for BHP.AX/)).toBeTruthy();
-  expect(screen.queryByText(/We don't cover BHP.AX yet/)).toBeNull();
+  expect(screen.queryByText(/We don't cover BHP.AX yet|No market listing found/)).toBeNull();
 });

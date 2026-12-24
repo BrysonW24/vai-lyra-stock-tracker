@@ -82,3 +82,9 @@ export function knownScores<T extends { symbol: string; score: number | null }>(
   for (const row of rows) if (isKnown(row.score)) out[row.symbol] = row.score;
   return out;
 }
+
+/**
+ * Said wherever the score alone would otherwise read as a reason to act. True while the market test on Track Record
+ * has no verdict; whoever changes that verdict's words changes this with them.
+ */
+export const SCORE_UNTESTED = 'The score is not yet shown to beat the average scanned stock.';

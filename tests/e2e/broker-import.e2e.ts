@@ -14,6 +14,7 @@ const KEY = 'lyra.portfolio.holdings';
 const csv = (name: string, ...lines: string[]) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(lines.join('\n')) });
 
 const COMMSEC = 'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status';
+const LEDGER = 'Date,Reference,Details,Debit($),Credit($),Balance($)';
 const POSITIONS = 'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value,Unrealized P/L,Code';
 const TRADES = 'Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code';
 const STAKE = 'Trade Date,Settlement Date,Symbol,Name,Side,Trade Identifier,Units,Avg. Price,Value,Fees,GST,Total Value,Currency'.split(',');
@@ -124,9 +125,24 @@ test.describe('import from a broker', () => {
     expect(book.map(({ symbol, quantity }) => `${symbol} ${quantity}`).sort()).toEqual(['AAPL 10', 'CBA.AX 7']);
   });
 
-  test('says which file to use instead of the CommSec account ledger', async ({ page }) => {
+  test('reads the trades in a CommSec account Transactions file', async ({ page }) => {
     await openImport(page);
-    await choose(page, csv('Transactions.csv', ['Date', 'Reference', 'Details', 'Debit($)', 'Credit($)', 'Balance($)'].join(','), '03/02/2026,C1,B 100 BHP @ 45.00,4519.95,,100.00'));
+    await choose(page, csv('Transactions.csv', LEDGER,
+      '05/02/2026,R40000001,Direct Transfer,,4519.95,0.00',
+      '03/02/2026,C120000001,B 100 BHP @ 45.000000,4519.95,,-4519.95'));
+    await expect(card(page).getByText('Read as a CommSec file.')).toBeVisible();
+    await fits(page);
+    await shot(page, '13-commsec-transactions');
+    await card(page).getByRole('button', { name: 'Save 1 name' }).click();
+    await expect(card(page).getByText('Saved 1 name.')).toBeVisible();
+    expect(await readLocal<Holding[]>(page, KEY)).toEqual([
+      expect.objectContaining({ symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 45, brokerageFee: 19.95, purchaseDate: '2026-02-03' }),
+    ]);
+  });
+
+  test('says which file to use when a CommSec account Transactions file has no trade in it', async ({ page }) => {
+    await openImport(page);
+    await choose(page, csv('Transactions.csv', LEDGER, '05/02/2026,R40000001,Direct Transfer,,4519.95,0.00'));
     await expect(card(page).getByRole('alert')).toContainText('Confirmations');
     await fits(page);
     await shot(page, '07-wrong-file');

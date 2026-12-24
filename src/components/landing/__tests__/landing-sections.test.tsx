@@ -124,7 +124,7 @@ describe('Ask Lyra', () => {
   it('draws the free chain in order, the six checks and the three counts from the code', () => {
     render(ask());
     const chain = screen.getByRole('list', { name: 'The free models, in the order Lyra tries them' });
-    expect(Array.from(chain.children).map((item) => item.querySelector('b')?.textContent)).toEqual(['Gemma 4', 'GPT-OSS 120B', 'Qwen 3.8', 'GPT-OSS 20B']);
+    expect(Array.from(chain.children).map((item) => item.querySelector('b')?.textContent)).toEqual(['Gemma 4', 'Qwen 3.8', 'GPT-OSS 120B', 'GPT-OSS 20B']);
     for (const words of ['No invented numbers', 'No advice', 'No hidden instructions', 'No secrets', 'No personal data', 'Safe content']) expect(text()).toContain(words);
     const counts = Array.from(document.querySelectorAll('dl > div')).map((row) => row.textContent);
     expect(counts).toEqual([`${STOCK_OPS_GUARDS.length}checks on every answer`, `${GOLDEN_CASES.length}safety tests on every change`, `${candidateModelCount(MODEL_POOL.candidates)}open models on the candidate list`]);

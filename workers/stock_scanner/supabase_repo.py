@@ -8,6 +8,7 @@ from postgrest.types import ReturnMethod
 from supabase import Client, create_client
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.delivery_kind import recovery_on, tag_reason
 from workers.stock_scanner.provenance_columns import upsert_with_provenance
 from workers.stock_scanner.reader_day import remember_zone
 from workers.stock_scanner.models import (
@@ -560,6 +561,9 @@ class SupabaseRepository:
     ) -> None:
         if not self.client:
             return
+        if sent_status == "failed" and not error_message and recovery_on():
+            # A failure with no reason cannot be acted on. Unknown: it may have reached someone.
+            error_message = tag_reason("unknown", "no reason returned by the app")
 
         self.client.table("stock_alerts").insert(
             {

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 const calls: Array<[string, ...unknown[]]> = [];
 vi.mock('@/lib/env', () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' } }));
-vi.mock('@/lib/cache', () => ({ cacheBackendStatus: () => 'memory' }));
+// Nothing kept between calls: every call here reads.
+vi.mock('@/lib/cache', () => ({ cacheBackendStatus: () => 'memory', cacheGet: async () => null, cacheSet: async () => true }));
 vi.mock('@supabase/supabase-js', () => {
   const chain: Record<string, unknown> = {};
   for (const name of ['select', 'eq', 'neq', 'not', 'order', 'limit']) {

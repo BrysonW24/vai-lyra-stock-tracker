@@ -29,7 +29,13 @@ def _signal(action_state: str) -> SignalResult:
 
 @pytest.mark.parametrize(
     "state, measured",
-    [("do_not_add", "weakening"), ("hold", "no signal"), ("trim_review", "extended"), ("sell_review", "setup broken")],
+    [
+        ("buy_review", "setup open"),  # a strong setup is described, never called a reason to buy
+        ("do_not_add", "weakening"),
+        ("hold", "no signal"),
+        ("trim_review", "extended"),
+        ("sell_review", "setup broken"),
+    ],
 )
 def test_every_alert_body_says_what_was_measured(state: str, measured: str) -> None:
     signal = _signal(state)
@@ -41,3 +47,4 @@ def test_every_alert_body_says_what_was_measured(state: str, measured: str) -> N
     ):
         assert measured in body
         assert not re.search(rf"\b{state.replace('_', ' ')}\b", body.lower())
+        assert not re.search(r"\bbuy\b", body.lower())
