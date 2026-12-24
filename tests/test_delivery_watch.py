@@ -105,6 +105,12 @@ class FakeTable:
     def gte(self, column: str, value: str) -> "FakeTable":
         return FakeTable([r for r in self.rows if str(r.get(column)) >= value])
 
+    def eq(self, column: str, value: object) -> "FakeTable":
+        return FakeTable([r for r in self.rows if r.get(column) == value])
+
+    def limit(self, count: int) -> "FakeTable":
+        return FakeTable(self.rows[:count])
+
     def lt(self, column: str, value: str) -> "FakeTable":
         return FakeTable([r for r in self.rows if str(r.get(column)) < value])
 
@@ -174,6 +180,86 @@ def test_a_slot_that_was_claimed_and_has_no_try_at_all_is_paged_within_the_hour(
     )
     assert watch.run_hourly(client, NOW) == 1
     assert out.read_text() == "detail=not delivered: refused_retry=0 refused_final=0 unknown=1 slots=2026-12-24/noon\n"
+
+
+def _on(**overrides) -> dict:
+    base = {"frequency": "briefings_only", "timezone": "Australia/Sydney", "mute_all": False, "alert_mode": "normal", "telegram_enabled": True}
+    return {**base, "muted_until": None, "quiet_hours_enabled": False, "quiet_start": "22:00:00", "quiet_end": "07:00:00", **overrides}
+
+
+def test_a_read_slot_nobody_claimed_is_reported_within_the_hour_as_its_own_kind(tmp_path, monkeypatch) -> None:
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    after_noon = datetime(2026, 12, 24, 2, 7, tzinfo=timezone.utc)  # 1:07pm Sydney: checks noon to 1pm
+    client = FakeClient(user_alert_preferences=[_on()])
+    assert watch.run_hourly(client, after_noon) == 1
+    assert out.read_text() == "detail=not delivered: refused_retry=0 refused_final=0 unknown=0 no_claim=1 slots=2026-12-24/noon\n"
+    # With the slot claimed and delivered, the same hour is green.
+    made = datetime(2026, 12, 24, 1, 0, 5, tzinfo=timezone.utc).isoformat()
+    fine = FakeClient(
+        user_alert_preferences=[_on()],
+        notification_events=[{"id": "n", "user_id": "u1", "type": "market_read", "dedupe_key": "sydney-read/2026-12-24/noon", "created_at": made}],
+        notification_deliveries=[{"event_id": "n", "user_id": "u1", "channel": "telegram", "status": "sent", "error_message": None, "idempotency_key": "k", "created_at": made}],
+    )
+    assert watch.run_hourly(fine, after_noon) == 0
+
+
+@pytest.mark.parametrize(
+    "prefs",
+    [
+        [],
+        [_on(mute_all=True)],
+        [_on(mute_all=None)],
+        [_on(alert_mode="muted")],
+        [_on(telegram_enabled=False)],
+        [_on(telegram_enabled=None)],
+        [_on(muted_until="2026-12-25T00:00:00+00:00")],
+        [_on(muted_until="not a time")],
+        [_on(quiet_hours_enabled=True, quiet_start="11:00:00", quiet_end="13:00:00")],
+        [_on(quiet_hours_enabled=True, quiet_start="22:00:00", quiet_end="12:30:00")],  # over midnight
+        [_on(timezone="Europe/London")],
+        [_on(), _on()],  # the app refuses an ambiguous match and sends to nobody
+    ],
+)
+def test_no_claim_is_not_reported_when_nobody_is_owed_a_read(prefs, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+    assert watch.run_hourly(FakeClient(user_alert_preferences=prefs), datetime(2026, 12, 24, 2, 7, tzinfo=timezone.utc)) == 0
+
+
+def test_a_mute_that_has_ended_and_quiet_hours_that_miss_the_slot_do_not_excuse_a_missing_read() -> None:
+    noon = datetime(2026, 12, 24, 1, tzinfo=timezone.utc)
+    assert watch.reads_wanted([_on()], noon) is True
+    assert watch.reads_wanted([_on(muted_until="2026-12-23T00:00:00+00:00")], noon) is True
+    assert watch.reads_wanted([_on(muted_until="2026-12-24T01:00:00+00:00")], noon) is True, "a mute ending at the slot is over"
+    assert watch.reads_wanted([_on(quiet_hours_enabled=True)], noon) is True, "10pm to 7am does not cover noon"
+    assert watch.reads_wanted([_on(quiet_hours_enabled=True, quiet_start="12:00:00", quiet_end="12:00:00")], noon) is True
+    assert watch.reads_wanted([_on(quiet_hours_enabled=False, quiet_start="11:00:00", quiet_end="13:00:00")], noon) is True
+
+
+def test_each_slot_is_judged_at_its_own_time() -> None:
+    quiet = [_on(quiet_hours_enabled=True, quiet_start="22:00:00", quiet_end="09:00:00")]
+    slots = ["2026-12-24/morning", "2026-12-24/noon", "2026-12-24/evening"]
+    assert watch.owed(slots, quiet) == ["2026-12-24/noon", "2026-12-24/evening"], "8am is inside their quiet hours"
+    muted = [_on(muted_until="2026-12-24T02:00:00+00:00")]  # until 1pm Sydney
+    assert watch.owed(slots, muted) == ["2026-12-24/evening"]
+    assert watch.slot_time("2026-06-24/morning") == datetime(2026, 6, 23, 22, tzinfo=timezone.utc)
+
+
+def test_the_slots_follow_the_sydney_clock_and_the_midday_one_keeps_to_weekdays() -> None:
+    def hour(text: str) -> list[str]:
+        start = datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+        return watch.due_slots(start, start + timedelta(hours=1))
+
+    assert hour("2026-12-23T21:00") == ["2026-12-24/morning"]  # 8am, daylight time
+    assert hour("2026-12-24T01:00") == ["2026-12-24/noon"]
+    assert hour("2026-12-24T07:00") == ["2026-12-24/evening"]
+    assert hour("2026-12-24T02:00") == []
+    assert hour("2026-12-26T01:00") == []  # Saturday: no midday read
+    assert hour("2026-12-25T21:00") == ["2026-12-26/morning"]  # Saturday morning still goes
+    assert hour("2026-06-23T22:00") == ["2026-06-24/morning"]  # 8am, standard time
+    assert hour("2026-06-23T21:00") == []
+    day = datetime(2026, 12, 23, 13, tzinfo=timezone.utc)  # one whole Sydney Thursday
+    assert watch.due_slots(day, day + timedelta(hours=24)) == ["2026-12-24/morning", "2026-12-24/noon", "2026-12-24/evening"]
 
 
 BLOCKED = "[refused_final] telegram sendMessage 403: Forbidden: bot was blocked by the user"
@@ -254,6 +340,7 @@ def test_the_rehearsal_prints_counts_only_and_never_resends_an_unknown(capsys) -
     assert "never delivered=2 refused_retry=0 refused_final=0 unknown=2" in text
     assert "would read:held_may_have_arrived = 1" in text
     assert "reads claimed with no try recorded at all: 0" in text
+    assert "read slots with no claim at all (by today's settings): 0" in text
     assert "chats refusing for good at the end of the period: 0" in text
     assert "dates with a read never delivered: 2026-12-21" in text
     assert "morning" not in text
