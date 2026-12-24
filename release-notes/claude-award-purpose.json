@@ -1,8 +1,8 @@
 {
-  "title": "Government contracts say what was bought",
+  "title": "Government contracts keep more of the record",
   "highlights": [
-    "A stock's government contracts now carry the record's own words for what was bought, when it gives any.",
-    "Contracts for smaller companies keep their dollar figure, and a contract read twice is listed once."
+    "Lyra now keeps the dollar figure on government contracts for smaller companies, and counts a contract once when two records describe it.",
+    "It also keeps the record's own words for what was bought. The stock page will show them in a later update."
   ],
   "bump": "patch"
 }
