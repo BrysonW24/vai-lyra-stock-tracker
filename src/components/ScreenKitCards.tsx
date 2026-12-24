@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Action, ICON, IconTile, kitLabelClass, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
 export type Mover = {
@@ -608,6 +608,95 @@ export function NextStepRow({
         <TextAction label="Not now" ariaLabel={`Not now: ${fact}`} onClick={onNotNow} />
       </span>
     </li>
+  );
+}
+
+/**
+ * A card inside Ask that offers to do one thing, as ask-next-steps-v3.html draws "Set a price alert on NWR": the
+ * thing in a few words, one line saying what will happen, the main button, and "Not now" under it. Nothing is
+ * done until the main button is tapped, so its words say exactly what the tap does ("Set alert", not "OK").
+ *
+ * - `name` goes above the title: a `TickerRow` in its own `<ul>`, for a card about a name.
+ * - `children` goes between the words and the buttons: the figures a trade needs typed.
+ * - `foot` is the small line under the buttons ("You confirm. You can undo it.").
+ * - `ready={false}` keeps the main button dim until those figures are valid.
+ * - `running` while it saves: both buttons rest, neither holds the gradient, and the words stay as they were.
+ * - `quiet` where a later card in the chat holds the screen's one gradient.
+ */
+export function ActionCard({
+  title,
+  line,
+  action,
+  onNotNow,
+  name,
+  children,
+  foot,
+  ready = true,
+  running = false,
+  quiet = false,
+}: {
+  title: string;
+  /** One line: "Lyra tells you if it closes below US$78". */
+  line?: string;
+  action: { label: string; onClick: () => void };
+  onNotNow: () => void;
+  name?: ReactNode;
+  children?: ReactNode;
+  foot?: ReactNode;
+  ready?: boolean;
+  running?: boolean;
+  quiet?: boolean;
+}) {
+  return (
+    <section aria-label={title} aria-busy={running || undefined} className="grid gap-[12px] rounded-card border border-line-strong bg-panel p-[16px]">
+      {name}
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <p className="text-body font-semibold leading-[1.3] text-ink">{title}</p>
+        {line ? <p className="mt-[2px] text-small text-ink-3">{line}</p> : null}
+      </div>
+      {children}
+      <div className="grid gap-[8px]">
+        <Action wide quiet={quiet || running} onClick={action.onClick} disabled={running || !ready}>
+          {action.label}
+        </Action>
+        <Action wide quiet onClick={onNotNow} disabled={running}>
+          Not now
+        </Action>
+      </div>
+      {foot ? <div className="text-xs text-ink-3">{foot}</div> : null}
+    </section>
+  );
+}
+
+/** One source: what was read, and what it is with its date. `href` opens the source itself, in a new tab. */
+export type AnswerSource = { of: string; from: string; href?: string };
+
+/**
+ * What an answer in Ask was read from, as ask-next-steps-v3.html draws it: "Contract: an award record, 15 Dec ·
+ * Insider: a filing, 14 Oct · Price: Wed 23 Dec close". Each source stays in one piece, so a line breaks between
+ * two sources and never inside a date; only one longer than the line wraps within itself. With none it draws
+ * nothing. Every source carries its own date, in the words the answer uses.
+ */
+export function AnswerSources({ sources, label = 'Where this came from' }: { sources: AnswerSource[]; label?: string }) {
+  if (!sources.length) return null;
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-x-[4px] text-small leading-[1.5] text-ink-3">
+      {sources.map((source, index) => {
+        const words = `${source.of}: ${source.from}`;
+        return (
+          <li key={`${words}-${index}`} className="max-w-full [overflow-wrap:anywhere]">
+            {source.href ? (
+              <a href={source.href} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>
+                {words}
+              </a>
+            ) : (
+              words
+            )}
+            {index < sources.length - 1 ? <span aria-hidden> ·</span> : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
