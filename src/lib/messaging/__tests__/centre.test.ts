@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTIFICATION_TYPES } from '@/lib/notifications/types';
-import { SENT_BY, readSentMessages, toMessages, type MessageReader } from '../centre';
+import { SENT_BY, doubtLine, lastTelegramFailure, readSentMessages, toMessages, type MessageReader } from '../centre';
 
 const event = (id: string, extra: Partial<{ type: string; body: string; trigger_reason: string | null }> = {}) => ({
   id,
@@ -11,7 +11,7 @@ const event = (id: string, extra: Partial<{ type: string; body: string; trigger_
   created_at: '2026-12-07T09:00:00Z',
   ...extra,
 });
-const delivery = (event_id: string, channel: string, status: string) => ({ event_id, channel, status });
+const delivery = (event_id: string, channel: string, status: string, error_message: string | null = null) => ({ event_id, channel, status, error_message });
 
 describe('message centre', () => {
   it('has a line for every message type', () => {
@@ -25,7 +25,7 @@ describe('message centre', () => {
         delivery('sent', 'telegram', 'failed'),
         delivery('sent', 'telegram', 'sent'),
         delivery('held', 'held', 'held'),
-        delivery('failed', 'slack', 'failed'),
+        delivery('failed', 'slack', 'failed', 'slack webhook 404: no_service'),
         delivery('dropped', 'router', 'suppressed'),
       ],
       new Set(['sent']),
@@ -37,6 +37,34 @@ describe('message centre', () => {
     ]);
     expect(messages[0]).toMatchObject({ why: 'schedule - your daily summary', detail: 'closed below the level you set', opened: true });
     expect(messages[1].detail).toBeNull();
+  });
+
+  // The reasons as the senders store them (telegram.ts, slack.ts), with and without the recovery tag.
+  it.each([
+    ['telegram', 'telegram sendMessage timed out after 8000ms', 'unconfirmed', 'May not have arrived: Telegram did not answer in time'],
+    ['telegram', '[unknown] telegram sendMessage timed out after 20000ms', 'unconfirmed', 'May not have arrived: Telegram did not answer in time'],
+    ['telegram', 'telegram sendMessage 502: <html>Bad gateway</html>', 'unconfirmed', 'May not have arrived: Telegram gave no clear answer'],
+    ['telegram', 'telegram sendMessage failed: fetch failed', 'unconfirmed', 'May not have arrived: Telegram gave no clear answer'],
+    ['telegram', null, 'unconfirmed', 'No record that it arrived, and no reason was kept'],
+    ['telegram', 'telegram sendMessage 403: Forbidden: bot was blocked by the user', 'failed', null],
+    ['telegram', '[refused_retry] telegram sendMessage 429: Too Many Requests: retry after 30', 'failed', null],
+    ['telegram', 'telegram: not sent, 4696 characters is over the limit of 4096', 'failed', null],
+    ['slack', 'slack webhook timed out after 8000ms', 'unconfirmed', 'May not have arrived: Slack did not answer in time'],
+    ['slack', 'slack webhook 404: no_service', 'failed', null],
+  ])('%s with the reason "%s" is %s', (channel, reason, outcome, line) => {
+    const [message] = toMessages([event('a')], [delivery('a', channel, 'failed', reason)], new Set());
+    expect(message).toMatchObject({ outcome, channels: [channel] });
+    expect(message!.doubt ? doubtLine(message!.doubt, channel === 'slack' ? 'Slack' : 'Telegram') : null).toBe(line);
+    // The reason can hold a provider's own words: only the kind of doubt leaves the server.
+    if (reason) expect(JSON.stringify(message)).not.toContain(reason);
+    expect(lastTelegramFailure([message!])?.outcome).toBe(channel === 'telegram' ? outcome : undefined);
+  });
+
+  it('lets one doubt outweigh a refusal, and a delivery outweigh both', () => {
+    const refused = delivery('a', 'telegram', 'failed', '[refused_retry] telegram sendMessage 429: retry after 30');
+    const unfinished = delivery('a', 'telegram', 'retrying', '[unknown] second try started, outcome not recorded');
+    expect(toMessages([event('a')], [refused, unfinished], new Set())[0]).toMatchObject({ outcome: 'unconfirmed', doubt: 'unclear' });
+    expect(toMessages([event('a')], [refused, unfinished, delivery('a', 'slack', 'sent')], new Set())[0]).toMatchObject({ outcome: 'sent', channels: ['slack'] });
   });
 
   const reader = (tables: Record<string, { data?: unknown[]; error?: { code: string } }>): MessageReader => ({
