@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BookOpen, Flag, Gift, KeyRound, List, Lock, SlidersHorizontal, Target } from 'lucide-react';
-import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { BookOpen, Flag, Gift, List, Lock, SlidersHorizontal, Target } from 'lucide-react';
+import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { PageHeader, Sheet, fieldLabelClass, compactFieldClass } from '@/components/ScreenKitForms';
 import { ActRow } from '@/components/account/ActRow';
 import { TOUR_REPLAY_KEY } from '@/components/ProductTour';
@@ -28,8 +28,10 @@ function Lines({ lines }: { lines: string[] }) {
 
 /**
  * Account > Advanced as account-advanced.html draws it: the rarely used things, each one row. Device
- * lock opens a sheet with the same PIN fields, checks and words it had as a panel; the other rows go
- * where the panel's links went, plus the tour and the release notes from the account menu.
+ * lock opens a sheet with the same PIN fields and checks it had as a panel; the other rows go where
+ * the panel's links went, plus the tour and the release notes from the account menu. The sheet is the
+ * drawing's too: the two boxes, "Turn on lock", then one line and More. What the panel said about
+ * sign-in and the stored hash is behind More; what a reset clears stays in sight above the button.
  */
 export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
   const soloMode = !isSupabaseConfigured();
@@ -104,7 +106,6 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
           group="learn"
           name="Device lock"
           value={lock.enabled ? 'On' : 'Off'}
-          second="A light lock for this browser only."
           expanded={open}
           chevron
           onClick={() => setOpen(true)}
@@ -117,10 +118,11 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
         <PlainRow name="How Lyra works" href="/account/how-it-works" icon={BookOpen} group="learn" chevron />
         <ActRow icon={Flag} group="learn" name="Take the tour" href="/" onClick={markTour} chevron />
         <PlainRow name="Change my setup" href={CHANGE_SETUP_HREF} icon={SlidersHorizontal} group="learn" chevron />
-        <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Gift} group="learn" chevron />
+        <PlainRow name="What is new" value={APP_VERSION} href="/whats-new" icon={Gift} group="learn" chevron />
       </ListCard>
 
-      <SourceLine words="Research only, not financial advice." linkLabel="How Lyra works" />
+      {/* The drawing's foot line carries no link: How Lyra works is the first Help row, just above. */}
+      <p className="text-xs leading-relaxed text-ink-3">Research only, not financial advice.</p>
 
       {lockNote && (
         <p role="status" className="terminal-panel rounded-panel border-positive/40 px-4 py-2 text-xs text-positive">
@@ -130,13 +132,9 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
 
       <Sheet open={open} title="Device lock" onClose={close}>
         <div className="space-y-3">
-          <div className="text-sub text-ink-2">
-            <p>A light lock for this browser only.</p>
-            {soloMode ? <p>Not account-level security.</p> : <p>It is not how you sign in, and it is not account-level security.</p>}
-          </div>
           {lock.enabled ? (
             <Action quiet wide onClick={disablePin}>
-              Turn off PIN lock
+              Turn off lock
             </Action>
           ) : (
             <>
@@ -169,18 +167,19 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
                     maxLength={6}
                     className={inputClass}
                     value={pinConfirm}
-                    placeholder="Repeat"
+                    placeholder="4-6 digits"
                     onChange={(event) => setPinConfirm(event.target.value.replace(/\D/g, ''))}
                   />
                 </div>
               </div>
-              {/* On Solo a reset wipes the only copy of the book, so this stays in sight, never behind More. */}
+              {/* A reset wipes what this device keeps, on Solo the only copy of the book, so this stays
+                  in sight, never behind More. The drawing's own line under the button says the rest. */}
               <div id="pin-forget-warning" className="text-sub text-ink-2">
                 <p>If you forget it, you can reset from the lock screen.</p>
-                <p>That clears local data, it does not recover the PIN.</p>
+                <p>That clears what this device keeps.</p>
               </div>
               <Action block onClick={() => void enablePin()}>
-                <KeyRound aria-hidden size={18} /> Enable PIN lock
+                Turn on lock
               </Action>
             </>
           )}
@@ -189,11 +188,13 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
               <Lines lines={pinError} />
             </p>
           )}
+          <p className="text-xs leading-relaxed text-ink-3">Locks this browser only. Forgotten PINs cannot be recovered.</p>
           <details>
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">
               More
             </summary>
             <div className="pb-1 text-xs leading-relaxed text-ink-2">
+              {soloMode ? <p>Not account-level security.</p> : <p>It is not how you sign in, and it is not account-level security.</p>}
               <p>The PIN is stored as a one-way hash in this browser only.</p>
             </div>
           </details>

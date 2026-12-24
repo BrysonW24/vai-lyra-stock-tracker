@@ -28,16 +28,17 @@ describe('Advanced layout', () => {
     await page();
     const lock = screen.getByRole('button', { name: 'Device lock' });
     const described = (lock.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
-    expect(described).toEqual(['Off', 'A light lock for this browser only.']);
+    // The row is its name and its state, as drawn: what the lock is sits in the sheet.
+    expect(described).toEqual(['Off']);
     expect(screen.getByRole('link', { name: /^Scan list/ }).getAttribute('href')).toBe('/settings');
     expect(screen.getByRole('link', { name: /^Scan list/ }).textContent).toContain('62 names');
-    expect(screen.getByText('Research only, not financial advice.')).toBeTruthy();
-    // The Help row and the foot link both go there.
-    expect(screen.getAllByRole('link', { name: 'How Lyra works' }).map((link) => link.getAttribute('href'))).toEqual(['/account/how-it-works', '/account/how-it-works']);
+    // The foot line is words only, as drawn: How Lyra works is offered once, by its Help row.
+    expect(screen.getByText('Research only, not financial advice.').querySelector('a')).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'How Lyra works' }).map((link) => link.getAttribute('href'))).toEqual(['/account/how-it-works']);
     expect(screen.getByRole('link', { name: 'Strategy rules' }).getAttribute('href')).toBe('/settings/rules');
     const help = screen.getByRole('region', { name: 'Help' });
     expect(within(help).getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
-    expect(within(help).getByRole('link', { name: new RegExp(`^What's new\\s*${APP_VERSION.replace(/\./g, '\\.')}$`) }).getAttribute('href')).toBe('/whats-new');
+    expect(within(help).getByRole('link', { name: new RegExp(`^What is new\\s*${APP_VERSION.replace(/\./g, '\\.')}$`) }).getAttribute('href')).toBe('/whats-new');
     expect(within(help).getByRole('link', { name: 'Take the tour' }).getAttribute('href')).toBe('/');
   });
 
@@ -45,22 +46,32 @@ describe('Advanced layout', () => {
     await page();
     fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
     const sheet = screen.getByRole('dialog', { name: 'Device lock' });
-    expect(sheet.textContent).toContain('Not account-level security.');
-    // The forgotten-PIN warning is in sight above Enable with nothing opened, never behind More.
+    // The drawing's one line, in sight under the button; what the panel said about sign-in is behind More.
+    expect(within(sheet).getByText('Locks this browser only. Forgotten PINs cannot be recovered.').closest('details')).toBeNull();
+    expect(within(sheet).getByText('Not account-level security.').closest('details')).not.toBeNull();
+    expect(within(sheet).getByText('The PIN is stored as a one-way hash in this browser only.').closest('details')).not.toBeNull();
+    // What a reset clears is in sight above the button with nothing opened, never behind More.
     const warning = within(sheet).getByText('If you forget it, you can reset from the lock screen.');
     expect(warning.closest('details')).toBeNull();
-    expect(within(sheet).getByText('That clears local data, it does not recover the PIN.').closest('details')).toBeNull();
-    expect(warning.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Enable PIN lock' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(sheet).getByText('That clears what this device keeps.').closest('details')).toBeNull();
+    expect(warning.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Turn on lock' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(within(sheet).getByLabelText('Set PIN'), { target: { value: '1234' } });
     fireEvent.change(within(sheet).getByLabelText('Confirm PIN'), { target: { value: '1235' } });
-    await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Enable PIN lock' })));
+    await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Turn on lock' })));
     expect(within(sheet).getByRole('alert').textContent).toBe('PINs do not match.');
     fireEvent.change(within(sheet).getByLabelText('Confirm PIN'), { target: { value: '1234' } });
-    await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Enable PIN lock' })));
+    await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Turn on lock' })));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('status').textContent).toContain('Local lock enabled.');
     const lock = screen.getByRole('button', { name: 'Device lock' });
     expect(document.getElementById((lock.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe('On');
+    // Open again: the sheet now offers the one way back, and no PIN boxes.
+    fireEvent.click(lock);
+    const again = screen.getByRole('dialog', { name: 'Device lock' });
+    expect(within(again).queryByLabelText('Set PIN')).toBeNull();
+    await act(async () => fireEvent.click(within(again).getByRole('button', { name: 'Turn off lock' })));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.getElementById((lock.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe('Off');
   });
 
   it('takes the tour the way the account menu does', async () => {
