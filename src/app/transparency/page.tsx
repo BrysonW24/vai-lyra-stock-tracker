@@ -3,6 +3,7 @@ import { ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { CardPage, CardSource, LinkRow, MeasureRow, RuleRow } from '@/components/transparency/CardRows';
 import { checkedAt, failingHeadline, mayLines, measuresOf, neverLines } from '@/components/transparency/cardWords';
+import { WIRED_AI_AGENT_NAMES } from '@/lib/ai/policy';
 import { buildAiSystemCard, renderSystemCardMarkdown } from '@/lib/ai/system-card';
 
 export const metadata: Metadata = {
@@ -58,7 +59,7 @@ export default function TransparencyPage() {
       </ListCard>
 
       <ListCard label="More about the card">
-        <LinkRow name="What each helper can use" second={`${card.agents.length} helpers, each with a short list`} href="/transparency/helpers" />
+        <LinkRow name="What each helper can use" second={`${WIRED_AI_AGENT_NAMES.length} helpers, each with a short list`} href="/transparency/helpers" />
         <OpeningRow name="Guardrails" second={`${card.guardrails.guards.length} rules`} chevron="right">
           <p className="text-xs text-ink-3">Guard set v{card.guardrails.version}</p>
           <p className="font-mono text-xs leading-relaxed">{card.guardrails.guards.join(', ')}</p>

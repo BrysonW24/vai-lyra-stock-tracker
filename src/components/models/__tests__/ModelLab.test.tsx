@@ -14,6 +14,8 @@ import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
  * five rows that each open a sheet (learn-model-lab.html).
  */
 
+// The lab's own Back is a button that asks the router to step back.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>

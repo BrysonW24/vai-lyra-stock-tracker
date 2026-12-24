@@ -322,18 +322,22 @@ const pathOf = (points: Array<number | null>, x: (position: number) => number, y
  * the same span. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
  * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing. With `slot` the
  * line takes that holding's own colour instead of green or red, for a picture where colour is the name.
+ * `card` is the larger line beside a headline figure, as ticker-v3.html draws one by the price: 96 by 48,
+ * and 72 wide under 360px, where it stays (the row's small one is dropped there). `start` is the level the
+ * dashed line sits at when that is not the first figure: nought for a line of gain since bought, so the
+ * line is green above the price paid and red below it. The picture always holds that level.
  */
-export function Spark({ values, wide = false, slot }: { values: Array<number | null>; wide?: boolean; slot?: SeriesSlot }) {
+export function Spark({ values, wide = false, card = false, slot, start: from }: { values: Array<number | null>; wide?: boolean; card?: boolean; slot?: SeriesSlot; start?: number }) {
   const points = values.filter(finite);
   if (points.length < 2) return null;
-  const low = Math.min(...points);
-  const high = Math.max(...points);
-  const start = points[0]!;
+  const start = from !== undefined && Number.isFinite(from) ? from : points[0]!;
+  const low = Math.min(start, ...points);
+  const high = Math.max(start, ...points);
   const x = (position: number) => (position / (values.length - 1)) * 100;
   const y = (value: number) => (high === low ? 50 : 4 + ((high - value) / (high - low)) * 92);
   const rose = points[points.length - 1]! >= start;
   return (
-    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'block h-[36px] w-full' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
+    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'block h-[36px] w-full' : card ? 'h-[48px] w-[96px] shrink-0 max-[359px]:w-[72px]' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
       <line data-start x1="0" x2="100" y1={y(start).toFixed(1)} y2={y(start).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <path data-line={slot === undefined ? (rose ? 'up' : 'down') : 'named'} d={pathOf(values, x, y)} fill="none" className={slot === undefined ? (rose ? 'stroke-positive' : 'stroke-negative') : look(slot).stroke} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>

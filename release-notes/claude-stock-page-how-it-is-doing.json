@@ -1,8 +1,0 @@
-{
-  "title": "How a stock is doing, against its index",
-  "highlights": [
-    "A stock's page now draws how it has done over the past year beside the S&P 500, or the ASX 200 for an Australian stock, and says how many points ahead or behind it is.",
-    "Switch between one month, three months and a year. Both lines are finished daily closes ending on the same day.",
-    "If the prices cannot be read the card says so, and a stock listed too recently for a span does not offer it."
-  ]
-}
