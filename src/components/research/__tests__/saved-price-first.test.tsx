@@ -80,11 +80,29 @@ describe('a Saved row leads with the price and the move', () => {
     expect(closedWords('KESTR')).not.toContain(MOVE_NOT_READ);
   });
 
-  it('gives a dash for a price that is not usable, and still no score', () => {
+  // A stored scan row can carry a close of 0, or none that reads as a number. The figure is left out.
+  it.each([
+    ['zero', 0],
+    ['not a number', Number.NaN],
+    ['below zero', -3],
+  ])('leaves the price out when it is %s: no lone dash, no "$0.00", and still no score', (_case, close) => {
     keep('KESTR');
-    show({ KESTR: { ...kestrel, close: Number.NaN } });
+    show({ KESTR: { ...kestrel, close } });
+    // What the row leads with is its move alone, in the place the price and the move share.
+    const figure = screen.getByText('+1.8% on Friday').parentElement as HTMLElement;
+    expect(figure.textContent).toBe('+1.8% on Friday');
+    expect(closedWords('KESTR')).toContain('Kestrel Tools');
     expect(closedWords('KESTR')).not.toContain('$');
     expect(closedWords('KESTR')).not.toMatch(/Score 72/);
+  });
+
+  it('says the move was not read beside no price at all, when neither is usable', () => {
+    keep('KESTR');
+    show({ KESTR: { ...kestrel, close: 0, dayChangePct: null } });
+    const figure = screen.getByText(MOVE_NOT_READ).parentElement as HTMLElement;
+    expect(figure.textContent).toBe(MOVE_NOT_READ);
+    expect(closedWords('KESTR')).toContain('Kestrel Tools');
+    expect(closedWords('KESTR')).not.toContain('$');
   });
 
   it('shows no price and no move for a saved name that is not in the scan', () => {

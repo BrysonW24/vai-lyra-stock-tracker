@@ -158,7 +158,7 @@ describe('the Trade log, as drawn', () => {
     render(<TradeLogView />);
     await logBuy('1');
     await screen.findByText(/Logged: bought 1 NVDA/);
-    expect(screen.getByText('A$231.60 of your cash, at 1.544 AUD per USD, Fri 17 Jul')).toBeTruthy();
+    expect(screen.getByText('A$231.60 of your cash, at 1.544 AUD per USD (Yahoo Finance, Fri 17 Jul)')).toBeTruthy();
   });
 
   it('says on the form and on the row when there is no rate, and leaves the cash alone', async () => {
