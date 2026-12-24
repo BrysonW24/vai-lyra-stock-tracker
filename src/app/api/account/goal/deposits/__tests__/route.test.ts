@@ -66,7 +66,7 @@ describe('the monthly amount', () => {
   it('asks once, keeps the answer and shows it in the history', async () => {
     expect(await (await get()).json()).toEqual({
       ok: true,
-      ask: { month: '2027-01-01', dueOn: '2027-01-01', amount: 500, currency: 'AUD', doubled: false, question: 'The 1st has passed. Did you add it?' },
+      ask: { month: '2027-01-01', dueOn: '2027-01-01', amount: 500, currency: 'AUD', doubled: false, question: ['The 1st has passed.', 'Did you add it?'] },
       next: { month: '2027-02-01', dueOn: '2027-02-01', amount: 500, currency: 'AUD', doubled: false },
       history: [],
     });
