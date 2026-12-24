@@ -331,12 +331,12 @@ describe('a practice order', () => {
         '<b>A practice order is waiting for you</b>',
         '<b>Adobe</b> (ADBE) · design software',
         '',
-        'Buy 5 shares, practice money only.',
+        'A buy order for 5 shares, practice money only.',
         'Nothing happens until you approve it.',
         '<i>Practice account · Research, not advice.</i>',
       ].join('\n'),
     );
-    expect(practice('paper_approval_required', { intent: { ...intent, side: 'sell', quantity: 1 } })).toContain('Sell 1 share, practice money only.');
+    expect(practice('paper_approval_required', { intent: { ...intent, side: 'sell', quantity: 1 } })).toContain('A sell order for 1 share, practice money only.');
   });
 
   it('filled: says the price with its currency, to the cent', () => {
