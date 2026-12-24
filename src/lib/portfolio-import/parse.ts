@@ -110,6 +110,8 @@ interface Table {
   gstApart?: true;
   /** The file names its codes as ASX codes. */
   asx?: true;
+  /** The file does not list brokerage. */
+  noFee?: true;
   columns: Partial<Record<Column, number>>;
   /** `why` is what is wrong with a row that names a share and cannot be counted. */
   rows: { line: number; cells: string[]; why?: string }[];
@@ -361,6 +363,49 @@ function dealColumn(rows: Table['rows'], columns: Table['columns'], names: strin
     .sort((one, other) => deals(other) - deals(one))[0];
 }
 
+/** The day an order filled, written so that it reads one way. Webull's US files put the month first, and say so by their zone. */
+function filledDay(raw: string): string {
+  const named = /^([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})/.exec(raw);
+  if (named) return `${named[2]} ${named[1]} ${named[3]}`;
+  const slashed = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\b(.*)$/.exec(raw);
+  if (!slashed) return raw;
+  const [, a, b, year, rest] = slashed;
+  if (/\bE[SD]?T\b/.test(rest) || Number(b) > 12) return `${b}/${a}/${year}`;
+  // Either way round is a real day, and nothing says which. It is reported as unreadable, not guessed.
+  return Number(a) > 12 ? raw : '';
+}
+
+/**
+ * moomoo and Webull list every order, the cancelled ones too, so the shares are what was filled and never what was
+ * asked for. moomoo writes that as "183@2.36454" on the order's first line. The lines under it with no side are the
+ * parts it filled in, already inside that figure.
+ */
+function orderTrades({ name, pdf, lines }: Source): Table | null {
+  const has = (cells: string[], ...wanted: string[]) => wanted.every((column) => cells.map(key).includes(column));
+  const at = lines.slice(0, 30).findIndex((cells) => has(cells, 'symbol', 'side', 'filledavgprice') || has(cells, 'symbol', 'side', 'filled', 'totalqty', 'avgprice'));
+  if (at < 0) return null;
+  const names = lines[at].map(key);
+  const moomoo = names.includes('filledavgprice');
+  const rows = lines.slice(at + 1).flatMap((cells, i) => {
+    const cell = (column: string) => (cells[names.indexOf(column)] ?? '').trim();
+    if (!cell('side')) return [];
+    const [quantity, price] = moomoo ? cell('filledavgprice').split('@') : [cell('filled'), cell('avgprice').replace(/^@/, '')];
+    // An order that filled nothing is not a trade. One marked Filled that gives no quantity is kept, to be reported.
+    if (!(amount(quantity) > 0) && !/^filled$/i.test(cell('status'))) return [];
+    // moomoo's last Total is the fees on the order, not what it came to.
+    const fee = moomoo ? (cells[names.lastIndexOf('total')] ?? '') : '';
+    return [{ line: at + i + 2, cells: [filledDay(cell('filltime') || cell('filledtime') || cell('ordertime')), cell('side'), cell('symbol'), quantity, price ?? '', fee, cell('currency'), cell('markets')] }];
+  });
+  return {
+    broker: 'unknown',
+    sheet: name,
+    pdf,
+    ...(names.includes('total') ? {} : { noFee: true as const }),
+    columns: { date: 0, side: 1, symbol: 2, quantity: 3, price: 4, fee: 5, currency: 6, market: 7 },
+    rows,
+  };
+}
+
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
 function tableIn({ name, pdf, lines }: Source): Table | null {
   if (lines.some((cells) => cells[1] === 'Header')) {
@@ -371,6 +416,8 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
   }
   const ledger = ledgerTrades(lines);
   if (ledger) return { ...ledger, sheet: name };
+  const orders = orderTrades({ name, pdf, lines });
+  if (orders) return orders;
   const at = lines.slice(0, 30).findIndex((cells) => usable(columnsOf(cells)));
   if (at < 0) return null;
   const names = lines[at].map(key);
@@ -771,7 +818,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   }
   if (listed.length) notes.push('If your broker put one number on two equal trades, add the second by hand.');
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
-  if (tables.some((table) => isTrades(table) && table.columns.fee === undefined)) notes.push(`${several ? 'One of these files' : 'This file'} does not list brokerage, so it is not in the cost.`);
+  if (tables.some((table) => isTrades(table) && (table.noFee || table.columns.fee === undefined))) notes.push(`${several ? 'One of these files' : 'This file'} does not list brokerage, so it is not in the cost.`);
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   if (skipped.size) {
