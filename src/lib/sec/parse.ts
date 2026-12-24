@@ -99,11 +99,26 @@ function freshest(facts: CompanyFacts, concepts: string[]): Point[] {
   return best;
 }
 
-/** The sales tag that reaches the newest year, and of those that do, the one with the largest figure for it. */
+/** True when one annual report about a year near `end` gives `other` more than `own` for the same year: `own` is a part of it. */
+function isPart(facts: CompanyFacts, own: string, other: string, end: string): boolean {
+  const near = (concept: string) =>
+    (facts.facts?.['us-gaap']?.[concept]?.units?.USD ?? []).filter((row) => row.start && row.end && ANNUAL_FORMS.has(row.form ?? '') && days(row.start, row.end) >= 330 && Math.abs(days(row.end, end)) <= 400);
+  const id = (row: FactRow) => `${row.filed}|${row.form}|${row.start}|${row.end}`;
+  const mine = new Map(near(own).map((row) => [id(row), row.val]));
+  return near(other).some((row) => typeof row.val === 'number' && row.val > (mine.get(id(row)) ?? Infinity));
+}
+
+/**
+ * The sales tag that reaches the newest year, and of those that do, the one with the largest figure for it. None when
+ * that tag is only a part of another, which stopped a year sooner: the total for the newest year is not known.
+ */
 function totalSales(facts: CompanyFacts): Point[] {
-  const all = REVENUE.map((concept) => annual(facts, concept)).filter((series) => series.length > 0);
-  const newest = all.map((series) => series.at(-1)!.end).sort().at(-1);
-  return all.filter((series) => series.at(-1)!.end === newest).reduce<Point[]>((best, series) => (!best.length || series.at(-1)!.val > best.at(-1)!.val ? series : best), []);
+  const all = REVENUE.map((concept) => ({ concept, series: annual(facts, concept) })).filter(({ series }) => series.length > 0);
+  const newest = all.map(({ series }) => series.at(-1)!.end).sort().at(-1);
+  if (!newest) return [];
+  const current = all.filter(({ series }) => series.at(-1)!.end === newest);
+  const best = current.reduce((a, b) => (b.series.at(-1)!.val > a.series.at(-1)!.val ? b : a));
+  return all.some((entry) => !current.includes(entry) && isPart(facts, best.concept, entry.concept, newest)) ? [] : best.series;
 }
 
 /** The value for the fiscal year ending `end` (a few days' slack for 52/53-week calendars), or null. */

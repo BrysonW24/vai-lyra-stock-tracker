@@ -102,6 +102,17 @@ describe('parseCompanyFacts', () => {
     expect(parseCompanyFacts(facts({ SalesRevenueNet: [year('2023-12-31', 5000, '2024-02-01')], Revenues: total, ...profit }), NOW)).toMatchObject(right);
   });
 
+  it('says sales are not known when the total stopped a year before the part, never the part', () => {
+    const contract = 'RevenueFromContractWithCustomerExcludingAssessedTax';
+    const part = [year('2024-12-31', 300, '2025-02-01'), year('2024-12-31', 300, '2026-02-03'), year('2025-12-31', 330, '2026-02-03')];
+    const total = [year('2023-12-31', 700, '2025-02-01'), year('2024-12-31', 800, '2025-02-01')];
+    const income = { NetIncomeLoss: [year('2025-12-31', 200, '2026-02-03')], OperatingIncomeLoss: [year('2025-12-31', 250, '2026-02-03')] };
+    expect(parseCompanyFacts(facts({ [contract]: part, Revenues: total, ...income }), NOW)).toMatchObject({ periodEnd: '2025-12-31', revenue: null, revenueGrowth: null, operatingMargin: null, netIncome: 200 });
+    // The same total moved to the other tag: no part, so it reads.
+    const moved = part.map((row) => ({ ...row, val: row.end === '2025-12-31' ? 1000 : 800 }));
+    expect(parseCompanyFacts(facts({ [contract]: moved, Revenues: total, ...income }), NOW)).toMatchObject({ revenue: 1000, revenueGrowth: 25 });
+  });
+
   it('takes the amended filing of a year', () => {
     const parsed = parseCompanyFacts(facts({ Revenues: [year('2025-12-31', 1000, '2026-02-03'), year('2025-12-31', 990, '2026-05-01', { form: '10-K/A' })] }), NOW)!;
     expect(parsed).toMatchObject({ revenue: 990, filed: '2026-05-01', form: '10-K/A' });

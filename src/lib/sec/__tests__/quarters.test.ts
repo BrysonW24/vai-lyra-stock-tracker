@@ -8,7 +8,7 @@ vi.mock('@/lib/cache', () => ({
 
 import { SCANNED_NAMES } from '../names';
 import type { CompanyFacts } from '../parse';
-import { againstYearEarlier, quarterlyFigures } from '../quarters';
+import { againstYearEarlier, newestPeriodEnd, quarterlyFigures } from '../quarters';
 import { keptQuarters, readSecCompany, readSecFundamentals } from '../read';
 
 /**
@@ -94,6 +94,10 @@ describe('quarterly figures', () => {
     // Only one part restated so far: restated, and to what is not known.
     expect(fourth(months).revisions).toEqual([{ value: null, accession: 'A-26-3', filed: '2026-11-01', form: '10-Q' }]);
     expect(fourth(year).revisions).toEqual([{ value: null, accession: 'A-27-0', filed: '2027-02-10', form: '10-K' }]);
+    // The year restated a second time, after the nine months: two footings again, until the nine months are given once more.
+    const again = fact('2025-01-01', '2025-12-31', 415, '2027-03-15', 'A-27-1', 'FY', '10-K/A');
+    expect(fourth(months, year, again).revisions).toEqual([{ value: null, accession: 'A-27-1', filed: '2027-03-15', form: '10-K/A' }]);
+    expect(fourth(months, year, again, { ...months, filed: '2027-11-01', accn: 'A-27-3' }).revisions).toMatchObject([{ value: 115, derivedFrom: { yearAccession: 'A-27-1', nineMonthsAccession: 'A-27-3' } }]);
     // Both parts given again, unchanged: nothing was restated.
     expect(fourth({ ...months, val: 330 }, { ...year, val: 470 })).not.toHaveProperty('revisions');
   });
@@ -191,17 +195,29 @@ describe('quarterly figures', () => {
 });
 
 describe('the last quarter against a year earlier', () => {
+  const pairOf = (facts: CompanyFacts) => againstYearEarlier(quarterlyFigures(facts), newestPeriodEnd(facts));
+
   it('pairs the newest quarter with the same quarter a year before', () => {
-    const pair = againstYearEarlier(quarterlyFigures(company({ Revenues: SALES })))!;
+    const pair = pairOf(company({ Revenues: SALES }))!;
     expect([pair.latest.periodEnd, pair.yearEarlier.periodEnd]).toEqual(['2026-06-30', '2025-06-30']);
     // The year-earlier figure is the one first reported, with its restatement beside it.
     expect(pair.yearEarlier.sales).toMatchObject({ value: 110, revisions: [{ value: 104 }] });
   });
 
   it('pairs nothing when the year-earlier quarter is missing', () => {
-    const quarters = quarterlyFigures(company({ Revenues: SALES.filter((row) => row.end !== '2025-06-30') }));
-    expect(againstYearEarlier(quarters)).toBeNull();
-    expect(againstYearEarlier([])).toBeNull();
+    expect(pairOf(company({ Revenues: SALES.filter((row) => row.end !== '2025-06-30') }))).toBeNull();
+    expect(pairOf({})).toBeNull();
+  });
+
+  it('pairs nothing when the newest quarter is not known, rather than the one before it', () => {
+    // One filing gives the second quarter of 2026 two figures.
+    const twice = company({ Revenues: [...SALES, fact('2026-04-01', '2026-06-30', 161, '2026-08-01', 'A-26-2', 'Q2')] });
+    expect(quarterlyFigures(twice).at(-1)!.periodEnd).toBe('2026-03-31');
+    expect(pairOf(twice)).toBeNull();
+    // The year is filed and its fourth quarter cannot be worked out: the third quarter is not the newest.
+    const noFourth = company({ Revenues: [...SALES.filter((row) => row.filed < '2026-03-01' && !(row.start === '2025-01-01' && row.end === '2025-09-30')), fact('2024-07-01', '2024-09-30', 90, '2025-11-01', 'A-25-3', 'Q3')] });
+    expect(quarterlyFigures(noFourth).at(-1)!.periodEnd).toBe('2025-09-30');
+    expect(pairOf(noFourth)).toBeNull();
   });
 });
 
@@ -223,7 +239,8 @@ describe('keeping the quarters', () => {
     const kept = await keptQuarters(FIRST.toLowerCase());
     expect(kept).toMatchObject({ cik: 11, readAt: new Date(NOW).toISOString() });
     expect(kept!.quarters).toHaveLength(6);
-    expect(await keptQuarters(SECOND)).toMatchObject({ cik: 22, quarters: [] });
+    expect(kept!.newestEnd).toBe('2026-06-30');
+    expect(await keptQuarters(SECOND)).toMatchObject({ cik: 22, quarters: [], newestEnd: null });
     expect(await keptQuarters('NOT-SCANNED')).toBeNull();
     expect(fetchImpl.mock.calls).toHaveLength(asked);
   });
