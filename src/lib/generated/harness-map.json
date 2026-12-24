@@ -746,6 +746,7 @@
         "src/lib/next-rows.ts",
         "src/lib/goal.ts",
         "src/lib/goal-input.ts",
+        "src/lib/goal-deposits.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
         "src/app/findings/",
