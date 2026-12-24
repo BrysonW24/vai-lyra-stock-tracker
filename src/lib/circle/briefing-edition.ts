@@ -128,6 +128,8 @@ const themes = [
   { id: 'robotics', terms: /\b(robot\w*|automation|humanoids?|autonomous)\b/i },
   { id: 'quantum', terms: /\b(quantum|qubits?|IonQ|Rigetti)\b/i },
   { id: 'ai', terms: /\b(AI|artificial intelligence|data cent(?:er|re)s?|OpenAI|Anthropic|GPU\w*)\b/i },
+  // The founder, 24 Dec 2026: "I also want Cyber added to themes". The world board already carries the theme (sixteen names).
+  { id: 'cybersecurity', terms: /\b(cyber\w*|ransomware|malware|data breach(?:es)?|hack(?:ed|ers?|ing)|zero[- ]day|CrowdStrike|Palo Alto Networks|Fortinet|Zscaler)\b/i },
 ];
 const deal =
   /\b(invest(?:s|ment|ing)?|funding|stake|backs|acqui\w+|merg\w+|partner\w*|contracts?|collaborat\w+|supply|deals?|orders?|ventures?|joint venture|signs|awards?|teams up|supplier\w*)\b/i;
