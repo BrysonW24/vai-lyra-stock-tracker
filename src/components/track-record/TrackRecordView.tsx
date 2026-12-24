@@ -298,7 +298,8 @@ export function TrackRecordView() {
 
       {state === 'error' && (
         <>
-          <Notice kind="trouble" headline="Could not load the track record." lines={['Wait a moment and try again.']} />
+          {/* One sentence: the button under it says what to do. */}
+          <Notice kind="trouble" headline="Could not load the track record." />
           <Action quiet wide onClick={() => { setState('loading'); setAttempt((value) => value + 1); }}>Try again</Action>
         </>
       )}
@@ -306,7 +307,7 @@ export function TrackRecordView() {
       {state === 'ready' && data && !measured && (
         <>
           <section aria-label="Not measured yet" className="terminal-panel rounded-panel">
-            <EmptyState icon={Clock} line="Not measured yet." second="Lyra shows a verdict once enough signals have run their course." />
+            <EmptyState icon={Clock} line="Not measured yet." />
           </section>
           <SourceLine words={data.demo ? 'Solo has no outcome history connected.' : 'Lyra never shows a rate it has not measured.'} href={howItWorks('trackRecord')} />
         </>
@@ -315,7 +316,8 @@ export function TrackRecordView() {
       {measured && (
         <>
           {data.window && daysSince(data.window.to) >= STALE_RECORD_DAYS && (
-            <Notice kind="caution" headline={`The newest signal in this record is from ${dateWithAge(data.window.to)}.`} lines={['It is not current.']} />
+            // One sentence: the date carries its age ("31 Jul 2026, 129 days ago"), which says it is not current.
+            <Notice kind="caution" headline={`The newest signal in this record is from ${dateWithAge(data.window.to)}.`} />
           )}
 
           <div className={test ? 'grid gap-[12px] xl:grid-cols-[3fr_2fr] xl:items-start xl:gap-[16px]' : 'grid gap-[12px]'}>
