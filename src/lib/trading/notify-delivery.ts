@@ -2,6 +2,8 @@
  * Channel delivery for paper-bot flags. The same flag the user sees in-app can be pushed to a chat
  * channel so the bot is reachable where they already are. Delivery is CONFIG-GATED: with no channel
  * env set (the sim/demo default) every adapter is a no-op, so nothing leaks and nothing breaks.
+ * A channel here is one chat for the whole site, so it is only for a site with no accounts. Where people
+ * sign in, their own channels are used (dispatchNotificationEvent).
  *
  *   Telegram  - implemented (Bot API sendMessage). Set TELEGRAM_BOT_TOKEN + TELEGRAM_PAPER_CHAT_ID.
  *   WhatsApp  - interface defined; provider (Meta Cloud API / Twilio) wiring is the next slice.
@@ -10,6 +12,7 @@
  * imported by server code (it is, via notifications-store -> API routes).
  */
 import type { Flag } from './notifications-store';
+import { siteHasAccounts } from './site-accounts';
 
 interface DeliveryChannel {
   name: string;
@@ -50,14 +53,15 @@ const whatsapp: DeliveryChannel = {
 };
 
 const CHANNELS: DeliveryChannel[] = [telegram, whatsapp];
+const liveChannels = () => (siteHasAccounts() ? [] : CHANNELS.filter((c) => c.enabled()));
 
 /** Fan a flag out to every enabled channel. Best-effort; failures are swallowed by the caller. */
 export async function deliverFlag(flag: Flag): Promise<void> {
   const text = formatFlag(flag);
-  await Promise.all(CHANNELS.filter((c) => c.enabled()).map((c) => c.send(text, flag).catch(() => {})));
+  await Promise.all(liveChannels().map((c) => c.send(text, flag).catch(() => {})));
 }
 
 /** Which channels are live right now - surfaced in the UI so the user knows where flags go. */
 export function activeChannels(): string[] {
-  return CHANNELS.filter((c) => c.enabled()).map((c) => c.name);
+  return liveChannels().map((c) => c.name);
 }

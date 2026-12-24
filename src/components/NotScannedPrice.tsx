@@ -78,10 +78,11 @@ export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { 
             {quote?.sessionDate
               ? `Exchange close, ${dayInWords(quote.sessionDate)}`
               : quote?.asOf
-                ? <>Market price read, quote timestamp <LocalTime iso={quote.asOf} /></>
+                ? <>Market price at <LocalTime iso={quote.asOf} /></>
                 : 'Price date unavailable'}
           </p>
           <SourceLink
+            className="mt-[8px]"
             name={quote?.source ?? 'Yahoo Finance'}
             href={quote?.source === 'EODHD' ? null : `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`}
           />
