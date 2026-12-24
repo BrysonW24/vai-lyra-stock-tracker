@@ -2,7 +2,8 @@
 
 Reads, for each scanned name: the submissions list (industry code, head-office city, which forms it
 files), up to 40 insider filings (Forms 3 and 4) from the last two years for whoever is titled chief
-executive, and the company-facts file (annual and quarterly sales, profit and earnings per share).
+executive, and the company-facts file (annual and quarterly sales, profit and earnings per share, how many
+recent quarters each has, and how many industry codes hold three or more companies with a usable record).
 One request to Wikidata then says how often its chief executive agrees with the filing's.
 
 Nothing is stored and no table is touched. The run summary carries counts, plus a fixed ten-name
@@ -42,6 +43,10 @@ SPACING_SECONDS = 0.15  # SEC allows ten requests a second
 INSIDER_FORMS = ("3", "4", "3/A", "4/A")
 INSIDER_WINDOW_DAYS = 730
 MAX_INSIDER_FILINGS = 40
+QUARTER_WINDOW_DAYS = 800
+MIN_QUARTERS = 5
+FULL_QUARTERS = 8
+MIN_PEERS = 3
 SAMPLE_SIZE = 10
 SAMPLE_SEED = 24122026
 
@@ -155,6 +160,18 @@ def _rows(facts: dict[str, Any], concepts: tuple[str, ...], unit: str) -> list[l
     return [rows for concept in concepts if (rows := ((node.get(concept) or {}).get("units") or {}).get(unit))]
 
 
+def recent_quarters(series: list[tuple[str, str, float]], today: date) -> int:
+    """Quarters ending in the last two and a bit years: a company with a full record has eight or nine.
+    Each point is already one value a quarter (the parser keeps one per period end)."""
+    since = (today - timedelta(days=QUARTER_WINDOW_DAYS)).isoformat()
+    return sum(1 for end, _filed, _value in series if end >= since)
+
+
+def usable_reading(figures: dict[str, Any] | None) -> bool:
+    """Enough for a peer comparison: at least five recent quarters of sales and of profit."""
+    return bool(figures) and figures["quarters_sales"] >= MIN_QUARTERS and figures["quarters_profit"] >= MIN_QUARTERS
+
+
 def figure_facts(facts: dict[str, Any], today: date) -> dict[str, Any]:
     """How many fiscal years of sales exist, and whether the newest quarter has a year-earlier pair."""
     as_of = today.isoformat()
@@ -174,6 +191,7 @@ def figure_facts(facts: dict[str, Any], today: date) -> dict[str, Any]:
         "annual_sales_years": len(annual_sales),
         "annual_profit_years": len(best(PROFIT_CONCEPTS, "USD", annual_points_from_rows)),
         **{f"quarter_{name}_pair": latest_quarterly_yoy_pair(series) is not None for name, series in quarters.items()},
+        **{f"quarters_{name}": recent_quarters(series, today) for name, series in quarters.items()},
         "newest_quarter_filed_days": (today - date.fromisoformat(newest[1])).days if newest else None,
     }
 
@@ -253,6 +271,7 @@ def measure_company(
 def summarise(rows: list[dict[str, Any]], wikidata: dict[str, list[dict[str, Any]]] | None, today: date) -> tuple[dict[str, Any], list[str]]:
     count: Counter[str] = Counter()
     codes: Counter[str] = Counter()
+    industries: Counter[str] = Counter()
     sample_pool = []
     for row in rows:
         count["names"] += 1
@@ -272,6 +291,12 @@ def summarise(rows: list[dict[str, Any]], wikidata: dict[str, list[dict[str, Any
             count["3 or more fiscal years of profit"] += figures["annual_profit_years"] >= 3
             for name in ("sales", "profit", "eps"):
                 count[f"newest quarter and the year-earlier quarter: {name}"] += figures[f"quarter_{name}_pair"]
+            for name in ("sales", "profit", "eps"):
+                count[f"{MIN_QUARTERS} or more recent quarters: {name}"] += figures[f"quarters_{name}"] >= MIN_QUARTERS
+                count[f"{FULL_QUARTERS} or more recent quarters: {name}"] += figures[f"quarters_{name}"] >= FULL_QUARTERS
+            if usable_reading(figures):
+                count["usable reading (5 or more recent quarters of sales and profit)"] += 1
+                industries[row["sic"] or "no industry code"] += 1
             age = figures["newest_quarter_filed_days"]
             count["newest quarter filed within 120 days"] += age is not None and age <= 120
         count["has insider filings in two years"] += row["insider_filings"] > 0
@@ -294,6 +319,10 @@ def summarise(rows: list[dict[str, Any]], wikidata: dict[str, list[dict[str, Any
             count["    same person, with a linkedin id"] += agrees and person["linkedin"]
         sample_pool.append(f"{row['symbol']}: {chiefs[0]['name']} | {chiefs[0]['title']} | filed {chiefs[0]['filed']} | wikidata: {person['name'] if person else 'none'} | {'agree' if agrees else 'differ'}")
     random.Random(SAMPLE_SEED).shuffle(sample_pool)
+    groups = [size for code, size in industries.items() if code != "no industry code" and size >= MIN_PEERS]
+    count["industry codes on the list with a usable reading"] = len(industries)
+    count[f"industry codes with {MIN_PEERS} or more usable readings"] = len(groups)
+    count[f"names inside an industry code with {MIN_PEERS} or more usable readings"] = sum(groups)
     summary = {"counts": dict(count), "names with each 8-K item in the last year": dict(sorted(codes.items())), "wikidata answered": wikidata is not None}
     return summary, sorted(sample_pool[:SAMPLE_SIZE])
 

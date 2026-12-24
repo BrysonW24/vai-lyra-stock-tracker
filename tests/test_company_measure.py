@@ -7,10 +7,12 @@ from workers.company_measure.main import (
     insider_index,
     is_chief_executive,
     measure_company,
+    recent_quarters,
     names_agree,
     officers,
     submission_facts,
     summarise,
+    usable_reading,
     wikidata_person,
 )
 
@@ -136,3 +138,39 @@ def test_when_wikidata_does_not_answer_the_sec_counts_still_report():
     assert summary["wikidata answered"] is False
     assert "  wikidata names the same person" not in summary["counts"]
     assert summary["counts"]["chief executive named in insider filings"] == 1
+
+
+def quarters(count: int) -> list[tuple[str, str, float]]:
+    ends = ["2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31", "2025-09-30", "2025-06-30", "2025-03-31", "2024-12-31", "2023-12-31"]
+    return [(end, end, 1.0) for end in sorted(ends[:count])]
+
+
+def test_only_quarters_from_about_the_last_two_years_count_as_recent():
+    assert recent_quarters(quarters(9), TODAY) == 8
+    assert recent_quarters([], TODAY) == 0
+
+
+def company(symbol: str, sic: str | None, sales: int, profit: int) -> dict:
+    figures = {
+        "annual_sales_years": 3, "annual_profit_years": 3, "newest_quarter_filed_days": 50,
+        "quarter_sales_pair": True, "quarter_profit_pair": True, "quarter_eps_pair": False,
+        "quarters_sales": sales, "quarters_profit": profit, "quarters_eps": 0,
+    }
+    return {"symbol": symbol, "read": True, "sic": sic, "city": "X", "state_or_country": "CA", "annual_form": "10-K",
+            "item_codes": {}, "raising_forms": 0, "insider_filings": 0, "insider_filings_read": 0, "chiefs": [], "figures": figures}
+
+
+def test_a_reading_is_usable_with_five_recent_quarters_of_both_sales_and_profit():
+    assert usable_reading(company("A", "1", 5, 5)["figures"])
+    assert not usable_reading(company("A", "1", 5, 4)["figures"])
+    assert not usable_reading(None)
+
+
+def test_an_industry_counts_as_a_peer_group_only_with_three_usable_companies():
+    rows = [company("A", "3674", 8, 8), company("B", "3674", 6, 5), company("C", "3674", 5, 5),
+            company("D", "7372", 8, 8), company("E", "7372", 8, 8), company("F", "7372", 8, 2), company("G", None, 8, 8)]
+    counts = summarise(rows, None, TODAY)[0]["counts"]
+    assert counts["usable reading (5 or more recent quarters of sales and profit)"] == 6
+    assert counts["8 or more recent quarters: sales"] == 5 and counts["5 or more recent quarters: profit"] == 6
+    assert counts["industry codes with 3 or more usable readings"] == 1
+    assert counts["names inside an industry code with 3 or more usable readings"] == 3
