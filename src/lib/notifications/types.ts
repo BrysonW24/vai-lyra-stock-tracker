@@ -231,6 +231,8 @@ export interface DeliveryRecord {
   status: DeliveryStatus;
   providerMessageId?: string;
   errorMessage?: string;
+  /** Set on a failed chat send: whether one more try is safe (delivery-kind.ts). */
+  failureKind?: 'refused_retry' | 'refused_final' | 'unknown';
   attempt: number;
   createdAt: string;
 }

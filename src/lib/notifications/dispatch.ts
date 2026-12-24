@@ -7,6 +7,7 @@ import { countSend, typeForNotification } from '@/lib/messaging/ledger';
 import { logSend } from '@/lib/messaging/log';
 import { sendWebPush, type StoredPushSubscription } from '@/lib/push/server';
 import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
+import { ALERT_RETRY_WINDOW_MS, recoveryOn, taggedKind, tagReason, type FailureKind } from './delivery-kind';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
 import { buildTelegramTextForEvent } from './telegram-templates';
 import { actionKeyboard } from './telegram-actions';
@@ -209,8 +210,12 @@ async function insertDelivery(
     providerMessageId?: string;
     errorMessage?: string;
     idempotencyKey?: string;
+    failureKind?: FailureKind;
   },
 ): Promise<void> {
+  // With recovery on, a failed chat send stores what kind of failure it was. A sender that does not
+  // say (Slack, WhatsApp) is unknown: it cannot be proven never to have left.
+  const reason = recoveryOn() && params.status === 'failed' ? tagReason(params.failureKind ?? 'unknown', params.errorMessage) : (params.errorMessage ?? null);
   await supabase.from('notification_deliveries').insert({
     event_id: params.eventId,
     user_id: params.userId,
@@ -218,7 +223,7 @@ async function insertDelivery(
     destination: params.destination ?? null,
     status: params.status,
     provider_message_id: params.providerMessageId ?? null,
-    error_message: params.errorMessage ?? null,
+    error_message: reason,
     idempotency_key: params.idempotencyKey ?? null,
     delivered_at: params.status === 'sent' ? new Date().toISOString() : null,
   });
@@ -410,6 +415,7 @@ async function deliverChat(
       providerMessageId: result.providerMessageId,
       errorMessage: result.errorMessage,
       idempotencyKey,
+      failureKind: result.failureKind,
     });
 
     // demo_logged = nothing actually sent; do not report it as delivered (false green / bad audit).
@@ -630,7 +636,14 @@ async function readAllRows<T>(build: () => any): Promise<T[]> {
  * 2. Retry recently failed chat deliveries exactly once. A 'failed' row used to be
  *    terminal; one bounded retry recovers transient provider errors without ever looping.
  */
-export async function sweepNotifications(supabase: SupabaseLike, now: Date = new Date()): Promise<SweepResult> {
+/** A late alert says when it is from, in Sydney time, so an old level never reads as a new one. */
+function withDelayNote(event: NotificationEvent): NotificationEvent {
+  const parts = new Intl.DateTimeFormat('en-AU', { timeZone: DEFAULT_TIMEZONE, hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(event.createdAt));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return { ...event, body: `${event.body}\n\nDelayed: this alert is from ${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()} Sydney time.` };
+}
+
+export async function sweepNotifications(supabase: SupabaseLike, now: Date = new Date(), options: { retriesOnly?: boolean } = {}): Promise<SweepResult> {
   const errors: string[] = [];
 
   // 0. Crash recovery: a runner that died between claiming a held row ('releasing', stamped via
@@ -650,9 +663,10 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
 
   // 1. Held-event release across all users.
   // Read in full BEFORE releasing anything: releasing changes the set being paged.
-  const heldRows = await readAllRows<{ user_id: string }>(() =>
-    supabase.from('notification_deliveries').select('user_id').eq('channel', 'held').eq('status', 'held'),
-  );
+  // The hourly recovery pass asks for retries only: when a held message is released stays as it was.
+  const heldRows = options.retriesOnly
+    ? []
+    : await readAllRows<{ user_id: string }>(() => supabase.from('notification_deliveries').select('user_id').eq('channel', 'held').eq('status', 'held'));
   const heldUsers = Array.from(new Set(heldRows.map((row) => row.user_id))).filter(Boolean);
   let released = 0;
   for (const userId of heldUsers) {
@@ -665,11 +679,12 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
 
   // 2. Retry-once for failed chat deliveries inside the retry window.
   const since = new Date(now.getTime() - RETRY_WINDOW_MS).toISOString();
-  type FailedRow = { event_id: string; user_id: string; channel: string; idempotency_key: string | null };
+  type FailedRow = { event_id: string; user_id: string; channel: string; idempotency_key: string | null; error_message?: string | null; created_at?: string | null };
+  const recovery = recoveryOn();
   const failedRows = await readAllRows<FailedRow>(() =>
     supabase
       .from('notification_deliveries')
-      .select('event_id, user_id, channel, idempotency_key')
+      .select(recovery ? 'event_id, user_id, channel, idempotency_key, error_message, created_at' : 'event_id, user_id, channel, idempotency_key')
       .eq('status', 'failed')
       .in('channel', [...RETRYABLE_CHAT_CHANNELS])
       .gte('created_at', since),
@@ -704,6 +719,9 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
       const alreadyDelivered = attempts.some((row) => row.status === 'sent');
       const alreadyRetried = attempts.some((row) => (row.idempotency_key || '').endsWith(RETRY_SUFFIX));
       if (alreadyDelivered || alreadyRetried) continue;
+      // With recovery on only a refusal written as safe to retry is sent again. A timeout, a 5xx or a
+      // row from before the switch may have arrived, and a second copy is worse than a late one.
+      if (recovery && taggedKind(candidate.error_message) !== 'refused_retry') continue;
 
       try {
         const { data: eventRow } = await supabase
@@ -712,7 +730,12 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
           .eq('id', candidate.event_id)
           .maybeSingle();
         if (!eventRow) continue;
-        const event = eventFromRow(eventRow as StoredEventRow);
+        const stored = eventFromRow(eventRow as StoredEventRow);
+        // An alert is news for an hour. After that it stays "not delivered" and shows on Messages;
+        // a digest keeps the day. The clock starts when the alert was made, not when it failed.
+        const alert = !SCHEDULED_TYPES.includes(stored.type);
+        if (recovery && alert && now.getTime() - Date.parse(stored.createdAt) > ALERT_RETRY_WINDOW_MS) continue;
+        const event = recovery && alert ? withDelayNote(stored) : stored;
         const { prefs, channels, displayName } = await loadPreferences(supabase, candidate.user_id, now);
         const decision = routeNotification(event, prefs, { now });
         // Prefs may have changed since the failure; a retry must still obey the router.
