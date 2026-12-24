@@ -751,6 +751,7 @@ describe('the cash in a practice account', () => {
   it('asks no model when the account cannot be read, has no currency, or has no rate', async () => {
     db.fail['paper_accounts.select'] = { code: '57014' };
     expect(JSON.stringify((await propose(1)).verdict)).toContain('could not read your practice account');
+    db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available: 10_000 }];
     db.tables.profiles = [{ id: 'reader-a', base_currency: null }];
     expect(JSON.stringify((await propose(1)).verdict)).toContain("Your currency isn't set");
     account(5000, 'AUD');
