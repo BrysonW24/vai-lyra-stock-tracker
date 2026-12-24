@@ -10,6 +10,10 @@ describe('completed-run scan coverage', () => {
     expect(scanCoverageText(coverage)).toBe('Scored on the last completed scan: 2 of 5 listed names. Prices only: 1.');
   });
 
+  it('leaves out a count of none', () => {
+    expect(scanCoverageText({ listed: 100, scored: 100, priceOnly: 0 })).toBe('Scored on the last completed scan: 100 of 100 listed names.');
+  });
+
   it.each(['failed', 'skipped', 'running'] as const)('does not claim counts from a %s run', (status) => {
     expect(readScanCoverage(status, payload)).toBeNull();
   });

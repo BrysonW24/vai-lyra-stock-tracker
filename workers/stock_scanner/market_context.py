@@ -73,11 +73,16 @@ class MarketSnapshot:
     # which the regime reads. Defaulted so a snapshot built without it is still whole.
     ndx_price: Optional[float] = None
     ndx_change_pct: Optional[float] = None
+    # The exchange's own trading day of each Yahoo figure, by the name its price is stored under. The
+    # ASX, the US indices and gold futures are often on different days, so one day cannot stand for all.
+    # A figure whose day was not read is left out.
+    session_dates: Optional[dict[str, str]] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "captured_at": self.captured_at.isoformat(),
             "us_session_date": self.us_session_date,
+            "session_dates": self.session_dates or {},
             "sp500_price": self.sp500_price,
             "sp500_change_pct": self.sp500_change_pct,
             "nasdaq_price": self.nasdaq_price,
@@ -310,6 +315,11 @@ def build_market_context() -> MarketSnapshot:
         fear_greed,
     )
 
+    read = {
+        "sp500": sp500, "nasdaq": nasdaq, "ndx": ndx, "dow": dow, "vix": vix, "yield_10y": yield_10y,
+        "gold": gold, "oil": oil, "audusd": audusd, "axjo": axjo,
+    }
+
     return MarketSnapshot(
         captured_at=captured_at,
         sp500_price=sp500.get("price"),
@@ -338,4 +348,5 @@ def build_market_context() -> MarketSnapshot:
         us_session_date=sp500.get("session_date"),
         ndx_price=ndx.get("price"),
         ndx_change_pct=ndx.get("change_pct"),
+        session_dates={name: str(figure["session_date"]) for name, figure in read.items() if figure.get("session_date")},
     )
