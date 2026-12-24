@@ -468,6 +468,7 @@ export default function OnboardingPage() {
           fresh.watchlist = localWatch.map((item) => ({
             symbol: item.symbol,
             targetBuyPrice: item.targetBuyPrice,
+            targetSignalScore: item.targetSignalScore,
             notes: item.notes,
           }));
         }
@@ -977,13 +978,17 @@ export default function OnboardingPage() {
       // this, /api/watchlist answered {demo:true} and DROPPED every item while the banner
       // showed "Watchlist done". Live mode ignores it: the DB rows above are the truth.
       // Added to the saved list in the same way, for the same reason.
+      // Setup never asks for a score trigger, so one already set on this device for the same name is kept:
+      // the row written here replaces the device's row.
+      const scoreOnDevice = new Map(loadLocalWatchlist().map((item) => [item.symbol.toUpperCase().trim(), item.targetSignalScore]));
       const typedWatchlist = [
         ...state.watchlist.map((item) => ({
           symbol: item.symbol,
           targetBuyPrice: item.targetBuyPrice,
+          targetSignalScore: item.targetSignalScore ?? scoreOnDevice.get(item.symbol.toUpperCase().trim()),
           notes: item.notes,
         })),
-        ...dedupedCustomTickers.map((symbol) => ({ symbol })),
+        ...dedupedCustomTickers.map((symbol) => ({ symbol, targetSignalScore: scoreOnDevice.get(symbol.toUpperCase().trim()) })),
       ];
       if (localMode && typedWatchlist.length > 0 && !saveLocalWatchlist(merged(loadLocalWatchlist(), typedWatchlist))) {
         realFailures.push('your watchlist on this device');

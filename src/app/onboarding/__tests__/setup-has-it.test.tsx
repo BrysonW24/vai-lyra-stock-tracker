@@ -6,7 +6,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
-import { saveLocalWatchlist } from '@/lib/local-watchlist';
+import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
+import { createInitialOnboardingState } from '@/lib/onboarding';
+import { loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -45,6 +47,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   document.cookie = 'lyra_onboarded=; path=/; max-age=0';
+  document.cookie = 'lyra_demo=; path=/; max-age=0';
 });
 
 // Made-up companies, on the ASX by their codes.
@@ -118,5 +121,35 @@ describe('a new account that brought less, or nothing', () => {
     expect(await screen.findByRole('heading', { name: /How experienced are you\?/ })).toBeTruthy();
     expect(screen.queryByText('From your look around')).toBeNull();
     expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('1 of 9');
+  });
+});
+
+// Lyra-check-a's read of #1693: finishing setup on Look around dropped a score trigger already set on a watched name.
+describe('setup on Look around, with a score trigger already set on a watched name', () => {
+  beforeEach(() => {
+    // What Production gives a visitor: the database is configured, and the tour's cookie is set.
+    document.cookie = 'lyra_demo=1; path=/';
+    saveLocalWatchlist([{ symbol: 'EEE', targetBuyPrice: 90, targetSignalScore: 70, notes: 'after results' }]);
+  });
+
+  it('a new setup starts from the device row, score trigger included', async () => {
+    render(<OnboardingPage />);
+    await waitFor(() => expect(loadOnboardingProgress()?.state.watchlist).toEqual([
+      expect.objectContaining({ symbol: 'EEE', targetBuyPrice: 90, targetSignalScore: 70, notes: 'after results' }),
+    ]));
+  });
+
+  it('finishing keeps the score trigger, the price level and the note on this device', async () => {
+    // A setup left on its last screen, whose own row for the name never knew the score.
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6, 7, 8], watchlist: [{ symbol: 'EEE', targetBuyPrice: 95, notes: 'after results' }] },
+      currentStep: 9, phase: 'questionnaire', savedAt: '2026-12-24T00:00:00Z',
+    });
+    render(<OnboardingPage />);
+    fireEvent.click(await screen.findByText('Open command centre'));
+    await waitFor(() => expect(loadOnboardingSummary()?.onboarded).toBe(true));
+    expect(loadLocalWatchlist()).toEqual([expect.objectContaining({ symbol: 'EEE', targetBuyPrice: 95, targetSignalScore: 70, notes: 'after results' })]);
+    // A visitor has no account: nothing was sent to one.
+    expect(names).toEqual([]);
   });
 });
