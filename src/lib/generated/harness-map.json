@@ -535,7 +535,8 @@
         "src/lib/request-holding-closes.ts",
         "src/lib/request-portfolio-frame.ts",
         "src/lib/portfolio-first-card.ts",
-        "src/lib/portfolio-figures.ts"
+        "src/lib/portfolio-figures.ts",
+        "src/lib/fair-value/"
       ],
       "chains": [
         "data-integrity"
