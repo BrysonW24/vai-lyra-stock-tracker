@@ -36,7 +36,7 @@ const draw = async (page: ReactNode | Promise<ReactNode>) => render(<>{await set
 
 beforeEach(() => {
   vi.stubEnv('GROQ_API_KEY', 'test');
-  vi.stubEnv('CLOUDFLARE_API_TOKEN', 'test');
+  vi.stubEnv('CLOUDFLARE_AI_TOKEN', 'test');
   vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'test');
   vi.stubEnv('LYRA_FREE_POOL', '');
   for (const name of ['ACCOUNT_READS_ENABLED', 'CUES_ENABLED', 'NOTICED_INTERESTS_ENABLED']) vi.stubEnv(name, '');
@@ -102,8 +102,13 @@ describe('a switch', () => {
   });
 
   it('shows a free model with no key as off, never as working', async () => {
-    vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
+    const withKeys = (await import('@/lib/ai/system-map/now')).modelItems();
+    expect(withKeys.map((item) => item.state)).toEqual(['working', 'working', 'working', 'working']);
+    expect(withKeys[0]!.today).toContain('Asked first in the app.');
+    vi.stubEnv('CLOUDFLARE_AI_TOKEN', '');
     const { modelItems } = await import('@/lib/ai/system-map/now');
+    expect(modelItems()[0]!.today.join(' ')).not.toContain('Asked');
+    expect(modelItems()[1]!.today).toContain('Asked first in the app.');
     expect(modelItems().map((item) => [item.name, item.state])).toEqual([['Gemma 4', 'off'], ['Qwen 3.8', 'working'], ['gpt-oss 120B', 'working'], ['gpt-oss 20B', 'working']]);
   });
 });

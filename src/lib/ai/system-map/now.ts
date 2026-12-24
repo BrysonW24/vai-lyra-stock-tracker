@@ -28,16 +28,18 @@ const PLACE = ['Asked first in the app.', 'Asked second.', 'Asked third.', 'Aske
 
 /** The free models in the order the app asks them; one it holds no key for is off. */
 export function modelItems(): Item[] {
-  const inUse = new Set(poolTargets().map((target) => `${target.provider}:${target.model}`));
-  return parsePool(process.env.LYRA_FREE_POOL?.trim() || DEFAULT_POOL).map((target, at) => {
+  const inUse = poolTargets().map((target) => `${target.provider}:${target.model}`);
+  return parsePool(process.env.LYRA_FREE_POOL?.trim() || DEFAULT_POOL).map((target) => {
     const known = MODEL_NAMES[target.model];
     const short = target.model.split('/').at(-1) ?? target.model;
-    const place = PLACE[at] ?? 'Asked after the others.';
+    const at = inUse.indexOf(`${target.provider}:${target.model}`);
+    const today = [known?.line ?? 'A free and open model.'];
+    if (at >= 0) today.push(PLACE[at] ?? 'Asked after the others.');
     return {
       id: known?.id ?? short.replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
       name: known?.name ?? short,
-      state: inUse.has(`${target.provider}:${target.model}`) ? ('working' as const) : ('off' as const),
-      today: [known?.line ?? 'A free and open model.', place],
+      state: at >= 0 ? ('working' as const) : ('off' as const),
+      today,
     };
   });
 }
