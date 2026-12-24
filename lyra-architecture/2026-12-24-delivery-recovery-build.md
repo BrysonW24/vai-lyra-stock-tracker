@@ -67,6 +67,15 @@ The 8am read of 21 Dec should show as `would read:held_may_have_arrived = 1` wit
 
 Nobody sets `DELIVERY_RECOVERY`, in the app or as a repository variable. The founder's yes turns it on, after the rehearsal passes.
 
+## Four requirements before the switch (Lyra-data's notes, built in the follow-up)
+
+| Requirement | How it is met |
+|---|---|
+| A slot claimed with no try recorded at all is told within the hour | The hourly watch reads the reads claimed in the hour and reports any with no delivery row as unknown: the firing stopped between the claim and the record, so the message may have gone |
+| A chat that refuses for good does not page every hour | It is paged on its first refusal of a Sydney day and not again that day. Nothing disconnects the friend's Telegram: that is their setting and the founder's call. The rehearsal prints how many chats ended the period in that state |
+| Public logs carry counts and kinds only | The hourly retry step and the nightly sweep print through `scripts/sweep-counts.py`: how many were released, retried and failed, by kind. Never the app's answer, a message id or a provider's words. The nightly sweep's old print of the whole answer, live until now, is gone |
+| One rule for every Python sender | `DELIVERY_RECOVERY` is passed to `daily-read.yml`, `ai-briefing.yml`, `morning-guide.yml`, `hourly-stock-scanner.yml` and the whole worker job of `nightly-maintenance.yml`, as well as `delivery-watch.yml` |
+
 ## Not in this build
 
 - A failed scheduled read from a Python worker is still not written to `message_log`. That is the next pull request: without it the Messages screen cannot show such a failure.
