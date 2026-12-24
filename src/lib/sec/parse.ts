@@ -18,6 +18,8 @@ export interface FactRow {
   filed?: string;
   form?: string;
   fp?: string;
+  /** The filing's own number at SEC. */
+  accn?: string;
 }
 
 export interface CompanyFacts {
@@ -69,6 +71,8 @@ export interface Point {
   filed: string;
   form: string;
   val: number;
+  /** The filing's own number at SEC, where the file gives one. */
+  accn?: string;
 }
 
 export const days = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
@@ -77,14 +81,14 @@ export const days = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`)
 export function annual(facts: CompanyFacts, concept: string, unit = 'USD'): Point[] {
   const byEnd = new Map<string, Point>();
   for (const row of facts.facts?.['us-gaap']?.[concept]?.units?.[unit] ?? []) {
-    const { start, end, val, filed = '', form = '' } = row;
+    const { start, end, val, filed = '', form = '', accn } = row;
     if (!ANNUAL_FORMS.has(form) || row.fp !== 'FY' || !end || typeof val !== 'number' || !Number.isFinite(val)) continue;
     if (start) {
       const length = days(start, end);
       if (!(length >= 330 && length <= 400)) continue;
     }
     const kept = byEnd.get(end);
-    if (!kept || filed >= kept.filed) byEnd.set(end, { end, filed, form, val });
+    if (!kept || filed >= kept.filed) byEnd.set(end, { end, filed, form, val, ...(accn ? { accn } : {}) });
   }
   return [...byEnd.values()].sort((a, b) => a.end.localeCompare(b.end));
 }
