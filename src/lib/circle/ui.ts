@@ -8,6 +8,7 @@ import { CHECK_IN_ITEMS, checkInOn } from '@/lib/preferences/check-in';
 import { cuesOn } from './cues';
 import { noticingOn } from './learning';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
+import { RESEARCH_SUFFIX } from '@/lib/notifications/templates';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { SIZE_TICKS, type CapTier } from '@/lib/preferences/profile';
 import type { Tally } from '@/lib/preferences/requests';
@@ -36,18 +37,27 @@ export function ownersLabel(ownerNames: readonly string[]): string {
 /** The line a STOP adds to the route's reply: the circle's own part of stopping. */
 export const CIRCLE_STOPPED = 'Your circle reads are paused - send /resume to start them again.';
 
-export function welcomeText(member: CircleMember, ownerNames: readonly string[]): string {
-  const hello = member.name ? `Welcome to Lyra, ${member.name}.` : 'Welcome to Lyra.';
+/**
+ * The first message of sign-up, in the approved short shape: you are in, when the reads come and how
+ * to stop them, that questions are welcome, and the first question (what to follow), answered on the
+ * buttons under it.
+ * The pilot line stays above that question, where a choice is made. Who sees feedback and where the
+ * privacy note is stay word for word as the close, the last words before the research line. `short` is
+ * whether the short read is switched on, so the read is called short only when it is. Sent as HTML:
+ * every name is escaped.
+ */
+export function welcomeText(member: CircleMember, ownerNames: readonly string[], short = false): string {
+  const name = member.name.trim();
   return [
-    `👋 ${hello}`,
-    'Ask a market question here or choose when to receive your reads.',
+    `<b>You're in${name ? `, ${escapeHtml(name)}` : ''} 👋</b>`,
     '',
-    'Morning · 8:45 am Sydney',
-    'Evening · 7:15 pm Sydney',
-    '',
-    `${PILOT_OPENING} Type /pause to pause reads.`,
-    `Feedback goes to ${ownersLabel(ownerNames)}, with your first name. /privacy explains what we keep.`,
-    NOT_ADVICE,
+    `${short ? 'A short market read' : 'A market read'} at 8:45am and 7:15pm, Sydney time. /pause stops them.`,
+    'Ask me anything, in your own words.',
+    PILOT_OPENING,
+    '<b>First: what do you follow?</b>',
+    // Word for word as it has always been said: a privacy sentence is never cut to fit a drawing.
+    `Feedback goes to ${escapeHtml(ownersLabel(ownerNames))}, with your first name. /privacy explains what we keep.`,
+    `<i>${RESEARCH_SUFFIX}</i>`,
   ].join('\n');
 }
 
@@ -167,7 +177,7 @@ export const READS_KEYBOARD = {
     [{ text: 'Both', callback_data: 'cl:sr:b' }],
     [{ text: 'Morning only', callback_data: 'cl:sr:m' }],
     [{ text: 'Evening only', callback_data: 'cl:sr:e' }],
-    [{ text: 'Choose topics first', callback_data: 'cl:ch' }],
+    [{ text: 'Change topics', callback_data: 'cl:ch' }],
   ],
 };
 
