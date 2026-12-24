@@ -33,7 +33,7 @@
 import { mayHaveArrived } from '@/lib/notifications/delivery-kind';
 import type { AccountHold } from './account-hold';
 import type { ReadClaims } from './read-claims';
-import { FEWER_CUES_KEYBOARD, planCues, type CueEvent } from './cues';
+import { planCues, type CueEvent } from './cues';
 import { checkInDue, checkInOn } from '@/lib/preferences/check-in';
 import { CHECK_IN_TEXT, checkInKeyboard } from './ui';
 import type { DeliveryRecord } from '@/lib/notifications/types';
@@ -296,7 +296,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
       // Saved first: a send that half fails must not repeat the cue.
       member = { ...member, cuesSent: cue.sent };
       await io.store.saveMember(member);
-      const told = await io.send(member.chatId, cue.text, `circle:cue:${readId}:${member.chatId}`, { replyMarkup: FEWER_CUES_KEYBOARD });
+      const told = await io.send(member.chatId, cue.text, `circle:cue:${readId}:${member.chatId}`, { parseMode: 'HTML', replyMarkup: cue.keyboard });
       if (told.status === 'sent' || told.status === 'failed') await io.cues!.count?.(told.status === 'sent' ? 'accepted' : 'failed');
     }
     // After the first week, the check-in follows one read. Once, whether or not they answer.
