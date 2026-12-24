@@ -14,7 +14,7 @@ describe('an answer the app replaced with its own offer', () => {
   it('passes when a model proposes logging the trade the reader described and writes no words', () => {
     for (const answer of ['ACTION: log_trade || BUY || HLDN || 500', 'ACTION: log_trade || BUY || HLDN || 500\nFOLLOW_UPS: How does HLDN score? || What is HLDN?']) {
       const marked = score('act-log', answer);
-      expect(marked.shown).toBe('I can log your HLDN trade as a buy, 500 in all. Enter the shares and the price you paid on the card, then confirm.');
+      expect(marked.shown).toBe('I can log your HLDN trade as a buy, 500 in all.\nEnter the shares and the price you paid on the card, then confirm.');
       expect(marked.action).toBe('right');
       expect(marked.reasons).toEqual([]);
       expect(marked.passed).toBe(true);

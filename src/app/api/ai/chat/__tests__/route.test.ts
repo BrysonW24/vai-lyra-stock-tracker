@@ -505,7 +505,7 @@ describe('POST /api/ai/chat with the free pool', () => {
     says('ACTION: log_trade || BUY || NVDA || 500');
     const asked = await ask(question, { agentActions: true });
     expect(mocks.answerWith).toHaveBeenCalledTimes(1);
-    expect(asked.text).toBe('I can log your NVDA trade as a buy, 500 in all. Enter the shares and the price you paid on the card, then confirm.');
+    expect(asked.text).toBe('I can log your NVDA trade as a buy, 500 in all.\nEnter the shares and the price you paid on the card, then confirm.');
     expect(asked.text).not.toContain('guardrails');
     expect(asked.action).toMatchObject({ type: 'log_trade', symbol: 'NVDA', side: 'buy', notional: 500, company: 'Nvidia · AI infrastructure' });
 

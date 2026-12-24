@@ -97,7 +97,7 @@ describe('tradeOfferText: a buy the model proposed logging, with no words of its
     'Jot down that I purchased HLDN for 500',
     'Track my HLDN fill, 500 total',
   ])('is offered when the reader asked for it with this amount: %s', (question) => {
-    expect(tradeOfferText(question, BUY, NO_WORDS)).toBe('I can log your HLDN trade as a buy, 500 in all. Enter the shares and the price you paid on the card, then confirm.');
+    expect(tradeOfferText(question, BUY, NO_WORDS)).toBe('I can log your HLDN trade as a buy, 500 in all.\nEnter the shares and the price you paid on the card, then confirm.');
   });
 
   it('reads an amount written with a comma or as thousands', () => {

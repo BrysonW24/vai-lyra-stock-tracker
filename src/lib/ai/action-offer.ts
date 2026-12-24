@@ -102,5 +102,5 @@ export function tradeOfferText(question: string, action: { type: string; symbol:
   if (NOT_A_REQUEST.test(asked) || A_SALE.test(asked) || !WRITE_IT_DOWN.test(asked) || !A_TRADE.test(asked)) return null;
   const named = new RegExp(`(?<![A-Z0-9.])${literal(action.symbol)}(?![A-Z0-9])`).test(asked);
   if (!named || !amountsIn(asked).includes(amount)) return null;
-  return `I can log your ${action.symbol.toUpperCase()} trade as a buy, ${amount.toLocaleString('en-US')} in all. Enter the shares and the price you paid on the card, then confirm.`;
+  return `I can log your ${action.symbol.toUpperCase()} trade as a buy, ${amount.toLocaleString('en-US')} in all.\nEnter the shares and the price you paid on the card, then confirm.`;
 }
