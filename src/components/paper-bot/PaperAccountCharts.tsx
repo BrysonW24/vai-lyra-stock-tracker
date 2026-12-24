@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PieChart, BarChart2, TrendingUp, Globe } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
+import { moneyNamed } from '@/lib/money-named';
 
 const SECTOR_MAP: Record<string, string> = {
   AAPL:'Tech',MSFT:'Tech',NVDA:'Tech',AMD:'Tech',GOOGL:'Tech',GOOG:'Tech',
@@ -55,7 +56,11 @@ interface Position {
   symbol: string; quantity: number; avgEntryPrice: number;
   currentPrice: number; marketValue: number;
   unrealisedPnl: number; unrealisedPnlPct: number;
+  currency?: 'USD' | 'AUD' | null;
 }
+
+/** A share's price in the currency it trades in; plain dollars when the account does not name one. */
+const priceOf = (p: Position, price: number) => (p.currency === undefined ? `$${price.toFixed(2)}` : moneyNamed(price, p.currency));
 
 interface Benchmark { label: string; symbol: string; points: number[]; }
 
@@ -186,8 +191,8 @@ function PnlBars({ positions, colors }: { positions: Position[]; colors: string[
                 style={{ width: `${Math.max(4, barPct)}%` }} />
             </div>
             <div className="flex justify-between mt-0.5 tabular-nums">
-              <span className="text-xs text-ink-dim/80">entry ${p.avgEntryPrice.toFixed(2)}</span>
-              <span className="text-xs text-ink-dim/80">now ${p.currentPrice.toFixed(2)} · {p.quantity} shares</span>
+              <span className="text-xs text-ink-dim/80">entry {priceOf(p, p.avgEntryPrice)}</span>
+              <span className="text-xs text-ink-dim/80">now {priceOf(p, p.currentPrice)} · {p.quantity} shares</span>
             </div>
           </li>
         );

@@ -92,7 +92,7 @@ describe('what a signed-in reader opens on', () => {
     // Their own price, and it works out in their currency.
     fireEvent.change(screen.getByLabelText('Entry price'), { target: { value: '780' } });
     expect(screen.queryByText(/is priced in/)).toBeNull();
-    expect(screen.getByText('If it hits the target').parentElement?.textContent).toContain(`+${sign}280`);
+    expect(screen.getByText('If it hits the target').parentElement?.textContent).toContain(`+${sign}244`); // $280 less $16.40 to buy and sell and $20 of currency cost
   });
 
   it('USD: AMD at its close, as before', () => {

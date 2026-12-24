@@ -1,9 +1,13 @@
 /** One name's move for one day: a figure with where its day comes from, or not known. Not known is never 0.00%. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dayMove } from '@/lib/day-move';
 import { moveDayWords } from '@/lib/home-words';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { SignalRow } from '@/types/scanner';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-25T02:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 const scanned = (more: Partial<SignalRow>): SignalRow => ({ ...demoDashboardData.signals[0]!, symbol: 'NVDA', sample: false, priceDay: '2026-12-23', priceFinal: true, ...more });
 

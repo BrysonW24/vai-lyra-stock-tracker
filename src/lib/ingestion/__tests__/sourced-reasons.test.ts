@@ -68,6 +68,15 @@ describe('sourced reasons for a list of names', () => {
     expect(Object.keys(reason).sort()).toEqual(['date', 'dateIs', 'kind', 'readAt', 'role', 'shares', 'sourceUrl', 'symbol', 'valueUsd']);
   });
 
+  it('keeps an older contract beside a run of newer purchases when each kind is counted apart', async () => {
+    const buys = Array.from({ length: 8 }, (_, i) => buy({ accession: `0000000000-26-00001${i}`, owner_cik: 100 + i, source_url: `${filing}?${i}` }));
+    const { db } = fakeDb({ insider_buys: buys, gov_awards: [won()] });
+    const kinds = async (eachKind?: boolean) => (await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5, eachKind })).NVDA.map((r) => r.kind);
+    expect(await kinds(true)).toEqual([...Array<string>(5).fill('insider_buy'), 'gov_award']);
+    // Without it, five in all, as every other caller has it.
+    expect(await kinds()).toEqual(Array<string>(5).fill('insider_buy'));
+  });
+
   it('leaves a figure out when it is not known, and never writes a zero', async () => {
     const { db } = fakeDb({
       insider_buys: [buy({ value_usd: 0, shares: null, traded_on: null })],

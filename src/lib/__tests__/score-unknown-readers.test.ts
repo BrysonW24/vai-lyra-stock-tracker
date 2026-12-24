@@ -59,6 +59,14 @@ describe('the paper bot', () => {
     expect(JSON.stringify(run.verdict)).toContain('CCC has no score yet');
   });
 
+  it('blocks a share it cannot count in US dollars, without asking the model', async () => {
+    withSignals([row('ABBN.SW', 70, 1)]);
+    const run = await proposeBotRun({ symbol: 'ABBN.SW', quantity: 1, creds: {} as never, owner: 'local' });
+    expect(run.status).toBe('blocked_missing_evidence');
+    expect(run.intent).toBeUndefined();
+    expect(runTradeReadiness).not.toHaveBeenCalled();
+  });
+
   it('gives the readiness prompt the change in words: a first scan is "first scan", not a null', async () => {
     withSignals([row('BBB', 60, null)]);
     vi.mocked(runTradeReadiness).mockResolvedValue({ ok: true, result: { readiness: 'research_only', reasons: [] }, evidenceIds: [] } as never);

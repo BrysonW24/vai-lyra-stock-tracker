@@ -277,6 +277,17 @@ jobs:
             exit 1
           fi
 
+      # Last, so nothing a reader waits for waits on it. Its reads are about 100 of SEC's company files, one a second at
+      # most, and it stops itself at seven and a half minutes; the step's own limit is for a hang. It says what
+      # happened in a plain line and never turns this run red: the last good figures stay, under their own dates.
+      - name: Company values (SEC company facts -> company_values)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+        run: python -m workers.company_value.main || echo "::warning::SEC company values did not finish. The last good figures are kept."
+
       # Best-effort must not mean invisible. Every step above has run by now (including the digest),
       # so failing here loses nothing - it just makes a failed worker impossible to miss, and lets
       # the notify job below actually fire. Before this, a worker could fail nightly

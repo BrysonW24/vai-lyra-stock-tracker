@@ -25,9 +25,10 @@ export function SimplePractice({ account }: { account: PaperAccountSummary | nul
   if (!hasTraded) {
     return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="No paper trades yet" href="/paper-bot?tour=true" linkLabel="Start your first paper trade" />;
   }
-  const change = practiceChange(account);
+  // With a share left out, the figure is not the whole account and a gain or loss on it would be wrong.
+  const change = account.notCounted ? null : practiceChange(account);
   return (
-    <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Pretend money" href="/paper-bot" linkLabel="Open practice trading">
+    <SimpleSection title="Practice trading" icon={Bot} group="practice" sub={account.notCounted ? `Pretend money, ${account.notCounted.join(', ')} not counted` : 'Pretend money'} href="/paper-bot" linkLabel="Open practice trading">
       <div className="pb-2">
         <HeadlineFigure value={moneyNamed(account.equity, 'USD')} change={change?.text} tone={change?.tone} />
       </div>

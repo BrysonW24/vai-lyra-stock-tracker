@@ -108,13 +108,13 @@ describe('What moves the score', () => {
     expect(scoreRead({ ...nvda, macdState: state })).toEqual(['Beaten down and starting to turn.', 'It sits 6% above its 60-day low.']);
   });
 
-  it('sits after your book and before the source line, with the read inside the score card', () => {
+  it('opens inside the score row with the read, before your book (ticker-v3.html frame 2)', () => {
     const html = page(nvda);
     const at = (needle: string) => html.indexOf(needle);
     expect(at('data-testid="ticker-score-read"')).toBeGreaterThan(at('data-testid="ticker-score"'));
-    expect(at('data-testid="ticker-score-read"')).toBeLessThan(at('book-slot'));
-    expect(at('book-slot')).toBeLessThan(at('What moves the score'));
-    expect(at('What moves the score')).toBeLessThan(at('data-testid="ticker-source"'));
+    expect(at('data-testid="ticker-score-read"')).toBeLessThan(at('What moves the score'));
+    expect(at('What moves the score')).toBeLessThan(at('book-slot'));
+    expect(at('book-slot')).toBeLessThan(at('data-testid="ticker-source"'));
     expect(html).toContain('It sits 6% above its 60-day low.');
   });
 

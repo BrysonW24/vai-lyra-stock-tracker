@@ -47,8 +47,8 @@ export type FindingType =
 
 export type Confidence = 'high' | 'medium' | 'low';
 
-/** Freshness of an evidence item relative to its event - drives the "is this still true?" read. */
-export type Freshness = 'fresh' | 'recent' | 'stale' | 'delayed';
+/** How old an evidence item is, worked out from its own time (./freshness) - drives the "is this still true?" read. */
+export type Freshness = 'fresh' | 'recent' | 'stale' | 'delayed' | 'date not known';
 
 export type EvidenceSourceType =
   | 'government_contract'
@@ -112,6 +112,7 @@ export interface EvidenceItem {
   /** Human source name, e.g. "USAspending / SAM.gov" or "Lyra scanner". */
   sourceName: string;
   sourceUrl?: string;
+  /** YYYY-MM-DD; empty when no usable time was stored. */
   eventDate: string;
   freshness: Freshness;
   confidence: Confidence;

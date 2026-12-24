@@ -74,6 +74,7 @@ class PortfolioPerformance:
     movers: tuple[tuple[str, float], ...]  # (symbol, pct) sorted best -> worst
     positions_without_cost: int = 0
     positions_split_unclear: int = 0  # the record does not say which side of a share split it is on
+    positions_splits_unread: int = 0  # the split history could not be read this time
 
 
 def _next_weekday(day: date) -> date:
@@ -250,15 +251,18 @@ def portfolio_performance_for_user(
     for symbol in {position.symbol for position in positions}:
         start_closes[symbol] = repo.first_close_at_or_after(symbol, settings.default_timeframe, window_start)
         latest_closes[symbol] = repo.latest_close(symbol, settings.default_timeframe)
-    unclear = 0
+    unclear = unread = 0
     if history:
         counted = adjust_positions_for_splits(positions, latest_closes, history)
         unclear = len({position.symbol for position in positions} - {position.symbol for position in counted})
-        positions = counted
+        unread = len({position.symbol for position in counted if position.splits_unread})
+        positions = [position for position in counted if not position.splits_unread]
     performance = compute_portfolio_performance(positions, start_closes, latest_closes, window_start.date())
-    if not unclear:
+    if not unclear and not unread:
         return performance
-    return replace(performance or PortfolioPerformance(None, 0, 0, 0, ()), positions_split_unclear=unclear)
+    return replace(
+        performance or PortfolioPerformance(None, 0, 0, 0, ()), positions_split_unclear=unclear, positions_splits_unread=unread
+    )
 
 
 def without_cost_words(count: int) -> str:
@@ -268,11 +272,13 @@ def without_cost_words(count: int) -> str:
 def left_out_words(performance: PortfolioPerformance) -> str:
     """What the return does not cover, as one clause for each reason."""
     unclear = performance.positions_split_unclear
+    unread = performance.positions_splits_unread
     return ", ".join(
         words
         for words in (
             without_cost_words(performance.positions_without_cost) if performance.positions_without_cost else "",
             f"{unclear} position{'s' if unclear != 1 else ''} left out - share count unclear after a split" if unclear else "",
+            f"{unread} position{'s' if unread != 1 else ''} left out - share split history could not be read" if unread else "",
         )
         if words
     )
