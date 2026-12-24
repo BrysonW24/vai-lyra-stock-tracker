@@ -65,6 +65,18 @@ describe('the month beside the list at laptop width', () => {
     expect(weeks()[0].slice(3, 6)).toEqual(['', '1', '2']);
   });
 
+  it('names each day of the week on the column itself, with no hidden words inside the month', () => {
+    // Hidden words inside a table that can scroll sideways are still laid out at their full width: a hidden
+    // "Monday" in each column made the page 549px wide on a 375px phone. The name is on the column instead.
+    view();
+    const month = screen.getByRole('table');
+    expect(month.querySelectorAll('.sr-only').length).toBe(0);
+    for (const column of columns()) {
+      expect(column.getAttribute('abbr')).toBe(column.getAttribute('aria-label'));
+      expect(column.textContent).toBe(column.getAttribute('aria-label')?.[0]);
+    }
+  });
+
   it('marks today, and only today, and not in a month today is not in', () => {
     view();
     const today = within(screen.getByRole('table')).getAllByRole('cell').filter((cell) => cell.getAttribute('aria-current') === 'date');
