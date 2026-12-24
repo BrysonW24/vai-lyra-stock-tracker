@@ -17,6 +17,13 @@
  *     (A reader who types "log a $1,500 buy in AMD" is handled before any model is asked.)
  *   * ONLY WHAT WAS ASKED FOR. The reader's own message must name the ticker AND say where it is to
  *     go. "Should I add NVDA?" names no watchlist and no portfolio, so nothing is offered.
+ *
+ * One case of a trade is offered, and it is not the one the first limit rules out. A reader says
+ * "note down my HLDN trade, it came to 500 dollars"; the model proposes the log and writes no words
+ * at all, so the reader got a refusal where a card belonged (seen on 24 Dec 2026). Nothing the
+ * model said was stopped, and the ticker and the amount are both the reader's own: see
+ * tradeOfferText. A buy offered after stopped advice, or with an amount the reader never gave,
+ * is still never shown.
  */
 export interface OfferedAction {
   type: 'add_watchlist' | 'add_portfolio';
@@ -63,4 +70,37 @@ export function explicitlyAsked(question: string, action: OfferedAction): boolea
 export function offerText(action: OfferedAction): string {
   if (action.type === 'add_watchlist') return `I can add ${action.symbol} to your watchlist. Confirm below and it is done - you can undo it.`;
   return `I can add ${action.symbol} to your portfolio so Lyra tracks it. Enter the quantity and your buy price below, then confirm - you can undo it.`;
+}
+
+/**
+ * "Write it down", a trade of the reader's own that has happened, and no word of a sale (the card
+ * records a buy). "Put in an order for 500 of CNDL" is none of these: Lyra places no orders, and a
+ * card there would record a trade that never happened.
+ */
+const WRITE_IT_DOWN = /\b(?:LOG|NOTE|RECORD|JOT|WRITE|SAVE|TRACK)\b/;
+const A_TRADE = /\bMY\b[^.?!]{0,40}\b(?:TRADE|BUY|PURCHASE|FILL)\b|\b(?:BOUGHT|PURCHASED)\b/;
+const A_SALE = /\b(?:SELL|SELLING|SOLD|SALE|SHORT|SHORTED|TRIM|TRIMMED)\b/;
+/** The reason the answer check gives when a reply had no words left to show (src/lib/ai/prompts/chat.ts). */
+const NO_WORDS = /empty after strip$/;
+
+/** Every amount in the reader's words: "500 dollars", "$1,500", "2k". */
+function amountsIn(asked: string): number[] {
+  return [...asked.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(K|THOUSAND)?\b/g)].map(([, digits, thousand]) => Number(digits!.replaceAll(',', '')) * (thousand ? 1000 : 1));
+}
+
+/**
+ * The words for a trade card when the model proposed logging a buy and wrote nothing itself, or null
+ * when code may not offer it. It is offered only when no advice was stopped (the reply had no words),
+ * and the reader's own message names the ticker, asks for a trade to be written down, gives this
+ * amount, and speaks of no sale. The amount is never one the model worked out.
+ */
+export function tradeOfferText(question: string, action: { type: string; symbol: string; side?: string; notional?: number } | null | undefined, refusal: string): string | null {
+  if (!action || action.type !== 'log_trade' || action.side !== 'buy' || !NO_WORDS.test(refusal)) return null;
+  const amount = action.notional;
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || !/^[A-Za-z0-9.-]{1,12}$/.test(action.symbol)) return null;
+  const asked = question.toUpperCase().replaceAll('\u2019', "'");
+  if (NOT_A_REQUEST.test(asked) || A_SALE.test(asked) || !WRITE_IT_DOWN.test(asked) || !A_TRADE.test(asked)) return null;
+  const named = new RegExp(`(?<![A-Z0-9.])${literal(action.symbol)}(?![A-Z0-9])`).test(asked);
+  if (!named || !amountsIn(asked).includes(amount)) return null;
+  return `I can log your ${action.symbol.toUpperCase()} trade as a buy, ${amount.toLocaleString('en-US')} in all. Enter the shares and the price you paid on the card, then confirm.`;
 }

@@ -497,6 +497,41 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(off.action).toBeUndefined();
   });
 
+  it('gives the trade card when a model proposes logging the trade the reader described and writes no words (seen 24 Dec)', async () => {
+    const says = (text: string) => mocks.answerWith.mockResolvedValue({ ok: true, text, provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+    const question = 'Could you note down my NVDA trade from this morning? It came to 500 dollars.';
+
+    // The whole reply: the action line, and nothing a reader could be shown.
+    says('ACTION: log_trade || BUY || NVDA || 500');
+    const asked = await ask(question, { agentActions: true });
+    expect(mocks.answerWith).toHaveBeenCalledTimes(1);
+    expect(asked.text).toBe('I can log your NVDA trade as a buy, 500 in all. Enter the shares and the price you paid on the card, then confirm.');
+    expect(asked.text).not.toContain('guardrails');
+    expect(asked.action).toMatchObject({ type: 'log_trade', symbol: 'NVDA', side: 'buy', notional: 500, company: 'Nvidia · AI infrastructure' });
+
+    // An amount the reader never gave: the refusal stands, and there is no card.
+    says('ACTION: log_trade || BUY || NVDA || 5000');
+    const wrongAmount = await ask(question, { agentActions: true });
+    expect(wrongAmount.text).toContain('research-only guardrails');
+    expect(wrongAmount.action).toBeUndefined();
+
+    // Advice the guard stopped: no card follows it, even for the amount the reader gave.
+    says('Buy more NVDA now, it is a strong buy.\nACTION: log_trade || BUY || NVDA || 500');
+    const afterAdvice = await ask(question, { agentActions: true });
+    expect(afterAdvice.text).toContain('research-only guardrails');
+    expect(afterAdvice.action).toBeUndefined();
+
+    // The reader asked for no trade to be written down.
+    says('ACTION: log_trade || BUY || NVDA || 500');
+    const unasked = await ask('What is the score for NVDA?', { agentActions: true });
+    expect(unasked.text).toContain('research-only guardrails');
+    expect(unasked.action).toBeUndefined();
+
+    // Actions switched off: the action line is never read.
+    const off = await ask(question);
+    expect(off.action).toBeUndefined();
+  });
+
   describe('"Add ADBE to my watchlist" is answered in code (walk of 21 Dec: a guest waited 21.8 seconds to read "Your watchlist is empty.")', () => {
     const accountEnv = { ...env };
     const accounts = () => Object.assign(env, { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' });
