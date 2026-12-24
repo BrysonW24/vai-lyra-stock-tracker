@@ -17,6 +17,8 @@ const db = vi.hoisted(() => ({
   /** Failures by "table.action", used once each. `lost`: the write lands and only its answer is lost. `after`: how many go through first. */
   fail: {} as Record<string, { code?: string; lost?: boolean; after?: number }>,
   nextId: 1,
+  /** How the one-step save answers. By default it is not there, as before migration 134. */
+  saveStep: null as null | ((args: Record<string, unknown>) => { data: unknown; error: { code?: string } | null }),
 }));
 
 function table(name: string) {
@@ -85,6 +87,7 @@ vi.mock('@/lib/supabase/server', () => ({
       },
     },
     from: table,
+    rpc: async (_name: string, args: Record<string, unknown>) => db.saveStep?.(args) ?? { data: null, error: { code: 'PGRST202' } },
   }),
 }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
@@ -587,6 +590,36 @@ describe('typed commands', () => {
     await executeBotRun(order(3), null);
     expect(await type('flags')).toMatchObject({ ok: false, lines: ['Sign in to see your alerts.'] });
     expect(listFlags('demo').some((flag) => flag.message.includes(`BUY 3 ${NAME}`))).toBe(false);
+  });
+});
+
+describe('the one-step save (migration 134)', () => {
+  afterEach(() => void (db.saveStep = null));
+  const answers = (data: unknown, code?: string) => (db.saveStep = vi.fn(() => ({ data, error: code === undefined ? null : { code } })));
+
+  it('sends the order id, so the database can tell a repeat', async () => {
+    const step = answers([{ saved_trade_id: 't1', already_saved: false }]);
+    const approved = order(2);
+    expect((await executeBotRun(approved, owner)).status).toBe('paper_executed');
+    expect(step).toHaveBeenCalledWith(expect.objectContaining({ p_order_id: approved.id, p_symbol: NAME, p_quantity: 2 }));
+    expect(trades()).toHaveLength(0);
+  });
+
+  it('counts a repeat as saved', async () => {
+    answers([{ saved_trade_id: 't1', already_saved: true }]);
+    expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
+  });
+
+  it('says a refused save was not kept, and does not try the older steps', async () => {
+    answers(null, '23514');
+    expect(await executeBotRun(order(), owner)).toMatchObject({ status: 'error', saved: 'not_saved' });
+    expect(trades()).toHaveLength(0);
+  });
+
+  it('says it cannot tell when the answer was lost', async () => {
+    answers(null, '');
+    expect(await executeBotRun(order(), owner)).toMatchObject({ status: 'error', saved: 'unsure' });
+    expect(trades()).toHaveLength(0);
   });
 });
 

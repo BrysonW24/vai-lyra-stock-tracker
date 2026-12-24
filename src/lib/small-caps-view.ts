@@ -4,6 +4,7 @@ import { fundStatusWords, quarterEnded, type FundFilingsStatus, type StoredFundM
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
 import { crowdingWord, getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
+import { dayLabel } from '@/lib/local-day';
 import type { SignalRow } from '@/types/scanner';
 import { knownScores } from '@/lib/score-words';
 
@@ -154,12 +155,17 @@ function stepWords(company: ScoredCompany): string {
  */
 const part = (name: string, score: number, words?: string): SmallCapPart => ({ name, reading: words ?? crowdingWord(score), share: score / 100 });
 
+/** Price momentum is the scan's, not the June research's, so it gives the scan's own day where the row carries one. */
+const momentumWords = (score: number, day: string | null | undefined): string =>
+  day ? `${crowdingWord(score)}, scan of ${dayLabel(day)}` : crowdingWord(score);
+
 /**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
  * so, rather than "Not measured", which is for a name the scan does not cover.
  */
 export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): SmallCapDetail | null {
   const momentum = marketMomentum(signals);
+  const scanned = signals.find((signal) => !signal.sample && signal.symbol === symbol.toUpperCase())?.scoredDay;
   const company = smallCompanies(momentum).find((candidate) => candidate.symbol === symbol.toUpperCase());
   if (!company) return null;
 
@@ -213,7 +219,7 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
       part('Fits the theme', score.themeFit, themeName),
       part('Sits at a bottleneck', score.bottleneck, pinch?.name),
       part('Evidence', score.evidence),
-      score.momentumMeasured ? part('Price momentum', score.momentum) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : 'Not measured', share: null },
+      score.momentumMeasured ? part('Price momentum', score.momentum, momentumWords(score.momentum, scanned)) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : 'Not measured', share: null },
       part('Quality', score.financialQuality),
       part('Easy to trade', score.liquidity),
     ],

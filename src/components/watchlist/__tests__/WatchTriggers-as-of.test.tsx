@@ -29,3 +29,29 @@ describe('WatchTriggers as-of mark', () => {
     expect(screen.queryAllByTestId('as-of-mark')).toEqual([]);
   });
 });
+
+describe("where an opened row's readings come from", () => {
+  const scan = (extra: Partial<SignalRow> = {}) => [{ symbol: 'MSFT', scoredDay: '2026-12-11', ...extra }] as unknown as SignalRow[];
+  const lines = (container: HTMLElement) => [...container.querySelectorAll('[data-readings-from]')].map((line) => line.textContent);
+  const open = (signals: SignalRow[], extra: Partial<WatchlistRow> = {}) => render(<WatchTriggers rows={[row(extra)]} signals={signals} soloMode={false} />).container;
+
+  it('names Yahoo Finance and the last day counted, on the phone row and in the table', () => {
+    const words = 'Worked out by Lyra from Yahoo Finance prices to Fri 11 Dec';
+    expect(lines(open(scan()))).toEqual([words, words]);
+  });
+
+  it('gives the source alone when the scan row has no day, never a guessed one', () => {
+    expect(new Set(lines(open(scan({ scoredDay: null }))))).toEqual(new Set(['Worked out by Lyra from Yahoo Finance prices']));
+  });
+
+  it('says nothing for an example row, a name with no scan row, or one not scanned', () => {
+    expect(lines(open(scan({ sample: true })))).toEqual([]);
+    cleanup();
+    expect(lines(open([]))).toEqual([]);
+    cleanup();
+    expect(lines(open(scan(), { scanned: false }))).toEqual([]);
+    cleanup();
+    // Scanned, but no reading came back: three dashes were not worked out from anything.
+    expect(lines(open(scan(), { rsi: Number.NaN, macdHistogram: Number.NaN, volumeRatio: Number.NaN }))).toEqual([]);
+  });
+});

@@ -53,7 +53,7 @@ function Bar({ label, value, max, pct }: { label: string; value: number | null; 
 interface FreshSignal {
   asOf: string;
   signal: Partial<SignalRow>;
-  outcome: { summary: string; sampleSize: number; source: 'live' | 'sample' } | null;
+  outcome: { summary: string; sampleSize: number | null; state: 'counted' | 'none' | 'unread' | 'not_kept'; source: 'live' } | null;
 }
 
 /**
@@ -329,14 +329,12 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
         </p>
       </div>
 
-      {/* How similar setups resolved - live rows are engine-measured, sample rows are illustrative; the badge says which. */}
+      {/* How similar setups resolved, from real results only. With none, or a read that failed, the sentence says so and there is no badge. */}
       {fresh?.outcome && (
         <div className="rounded-cell border border-line-strong bg-panel p-2.5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">How setups like this resolved</p>
-            <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">
-              {fresh.outcome.source === 'live' ? 'measured history' : 'sample data'}
-            </span>
+            {fresh.outcome.state === 'counted' && <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">measured history</span>}
           </div>
           <p className="mt-1 text-xs leading-snug text-ink-title">{fresh.outcome.summary}</p>
           <p className="mt-1 text-xs leading-snug text-ink-dim">Past resolution is not a prediction. Research, not advice.</p>

@@ -36,6 +36,8 @@ describe('the How it is doing card', () => {
     const card = screen.getByRole('region', { name: 'How it is doing' });
     expect(within(card).getByText('Past year')).toBeTruthy();
     expect(within(card).getByText('+38%')).toBeTruthy();
+    // Whose closes, and the last day of them in full, so an old read cannot pass for a new one.
+    expect(within(card).getByText('Yahoo Finance daily closes, to 23 Dec 2026')).toBeTruthy();
     expect(within(card).getByText('S&P 500 +11%, so 27 points ahead')).toBeTruthy();
     expect(within(card).getByRole('img', { name: 'NWR +38% over the past year, S&P 500 +11%.' })).toBeTruthy();
     const names = within(within(card).getByRole('list', { name: 'Lines in the chart' })).getAllByRole('listitem').map((item) => item.textContent);
