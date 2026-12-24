@@ -52,7 +52,7 @@ describe('any ticker can be planned (V4-039)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ valid: false, price: null, notFound: true })));
     card();
     chooseAmd();
-    fireEvent.change(screen.getByLabelText(/^Stop/), { target: { value: '150' } });
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '150' } });
     expect(screen.getByRole('button', { name: 'Try it with pretend money' })).toBeTruthy();
     expect(screen.queryByText(words)).toBeNull();
     cleanup();
@@ -61,7 +61,7 @@ describe('any ticker can be planned (V4-039)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Plan it' }));
     await screen.findByText('Lyra has no price for this name.');
     fireEvent.change(entryBox(), { target: { value: '40' } });
-    fireEvent.change(screen.getByLabelText(/^Stop/), { target: { value: '36' } });
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '36' } });
     expect(screen.getByText(words)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try it with pretend money' })).toBeNull();
   });

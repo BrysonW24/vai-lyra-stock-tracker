@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 /** Room left between a box and the pinned part. */
 const GAP = 8;
@@ -56,8 +56,8 @@ export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foo
 
   return (
     <div
-      className="space-y-3 [--sheet-pad:max(1rem,env(safe-area-inset-bottom))]"
-      style={{ paddingBottom: covered }}
+      className="space-y-3 pb-[var(--covered)] [--sheet-pad:max(1rem,env(safe-area-inset-bottom))]"
+      style={{ '--covered': `${covered}px` } as CSSProperties}
       onFocus={(event) => {
         if (!(event.target instanceof HTMLInputElement) || event.target.type === 'radio') return;
         // The whole field, so its label above and what is wrong with it below are in view too.
@@ -71,8 +71,7 @@ export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foo
       <div
         ref={pinned}
         data-pinned
-        className="sticky z-10 -mx-4 -mb-[var(--sheet-pad)] space-y-2 border-t border-line bg-panel px-4 pb-[var(--sheet-pad)] pt-3"
-        style={{ bottom: `calc(${covered}px - var(--sheet-pad))` }}
+        className="sticky bottom-[calc(var(--covered)-var(--sheet-pad))] z-10 -mx-4 -mb-[var(--sheet-pad)] space-y-2 border-t border-line bg-panel px-4 pb-[var(--sheet-pad)] pt-3"
       >
         {foot}
       </div>
