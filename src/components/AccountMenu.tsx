@@ -13,6 +13,7 @@ import { loadProfile } from '@/lib/account';
 import { readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { ALERTS_CHOICES, alertsChoice, alertsChoicePatch } from '@/lib/alerts-control';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
+import { forgetCardChats } from '@/components/chat/card-answers';
 import { OPEN_TOUR_EVENT, TOUR_REPLAY_KEY } from '@/components/ProductTour';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -101,6 +102,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
       await supabase.auth.signOut();
+      forgetCardChats();
       router.push('/welcome');
       router.refresh();
     }

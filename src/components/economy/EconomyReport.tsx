@@ -10,7 +10,7 @@ import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { economySeriesById } from '@/lib/economy/series';
 import { CHART_PACK_EDITION, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map';
-import { openLauncher } from '@/lib/launcher-events';
+import { openLauncher, type CardAsk } from '@/lib/launcher-events';
 import { GROUPS, IndicatorChart, externalClass, packPlace } from './IndicatorCharts';
 import {
   RBA_AIM, available, changeLine, companionMissing, companionOf, companionWords, drawnAmount, drawnObservation, labelOf, observation, secondLine,
@@ -355,8 +355,8 @@ const nextName = (i: EconomyIndicator) => (i.id === 'cashRate' ? 'Next cash rate
 const TAKES_THE: ReadonlySet<string> = new Set(['cashRate', 'cpiTrimmed', 'participation', 'bondYield10', 'homeLoanRate', 'termsOfTrade', 'currentAccount']);
 const asked = (i: EconomyIndicator) => `${TAKES_THE.has(i.id) ? 'the ' : ''}${inSentence(labelOf(i))}`;
 
-/** The question Ask starts from, which the reader sends or changes. It asks for the figure only: Lyra holds nothing on why one moved. */
-const askAbout = (i: EconomyIndicator) => `What is the latest on ${asked(i)} in Australia?`;
+/** What the row asks, once, when it is tapped. It asks for the figure only: Lyra holds nothing on why one moved. */
+const askAbout = (i: EconomyIndicator): CardAsk => ({ question: `What is the latest on ${asked(i)} in Australia?`, card: 'Economy', about: asked(i) });
 
 /**
  * An opened figure, as explore-economy.html frame 3 draws it: its label and period, the figure with its change
@@ -371,7 +371,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
   /** Absent for a context tile: it feeds no verdict, so there is no answer or related list to show. */
   question?: EconomyQuestion;
   /** Opens Ask with a question to start from. */
-  ask: (question: string) => void;
+  ask: (ask: CardAsk) => void;
   today?: string;
   /** On its own page the label names the figure ("Inflation · year to Oct 2026"); the panel's title already does. */
   named?: boolean;
