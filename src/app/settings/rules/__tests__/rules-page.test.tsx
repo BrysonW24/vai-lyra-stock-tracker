@@ -30,6 +30,16 @@ describe('/settings/rules', () => {
     expect(screen.getByRole('link', { name: 'How the score works' }).getAttribute('href')).toContain('/account/how-it-works#');
   });
 
+  it('keeps the two cards in one centred column on a laptop, as the page it opens from', async () => {
+    const page = await import('@/app/settings/rules/page');
+    const { container } = render(<>{await page.default()}</>);
+    const column = container.querySelector('[data-page-column]') as HTMLElement;
+    expect(column.className).toContain('mx-auto');
+    expect(column.className).toContain('max-w-xl');
+    expect(column.contains(screen.getByRole('region', { name: 'Score levels' }))).toBe(true);
+    expect(column.contains(screen.getByRole('region', { name: 'What the score reads' }))).toBe(true);
+  });
+
   // Ruling, 21 Dec: the row names the bars of the score shown, not of the hourly scan behind the alerts.
   it.each([
     ['every score was worked out on daily bars', ['daily', 'daily', 'daily'], 'TimeframeDaily'],
