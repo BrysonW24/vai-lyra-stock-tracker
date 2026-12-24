@@ -1,0 +1,9 @@
+{
+  "title": "Pretend trades stay within your practice cash",
+  "highlights": [
+    "A pretend buy that costs more than your practice cash, fee included, is refused, and Lyra shows both amounts.",
+    "The size check on a pretend trade now uses your practice account. Before, it used your real holdings.",
+    "A large pretend position is a warning now. It no longer stops the trade."
+  ],
+  "bump": "patch"
+}
