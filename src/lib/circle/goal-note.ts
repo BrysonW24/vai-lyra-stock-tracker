@@ -24,7 +24,7 @@ import { sessionLabel } from '@/lib/world/text';
 
 /** An idea is not shown again for four weeks. */
 export const REPEAT_DAYS = 28;
-/** Prices and totals older than this are not today's, the same limit as the goal line in the weekly report. */
+/** Prices, totals and the market test's result older than this are not today's, the same limit as the goal line in the weekly report. */
 const PRICE_DAYS = 5;
 /** Evidence older than a quarter is not a reason to look today. */
 const FACT_DAYS = 100;
@@ -73,7 +73,7 @@ export type SetupRecord = Dated & {
 
 /** One reason to look. `key` is the filing or story it came from, as the other reads record what they showed. */
 export type Reason = Dated & { key?: string } & (
-    | { kind: 'insiders'; people: number; usd: number; since: string }
+    | { kind: 'insiders'; people: number; usd: number; /** The day the first of the filings was made. */ since: string }
     | { kind: 'revenue'; pct: number }
     | { kind: 'setup'; score: number; word: 'strong setup' | 'watch setup'; record?: SetupRecord }
   );
@@ -212,7 +212,7 @@ const revenue = (n: number) => `12-month revenue ${n > 0 ? 'up' : 'down'} ${pct(
 function reasonText(r: Reason, date: string): string | null {
   if (r.kind === 'insiders') {
     if (!count(r.people) || !(finite(r.usd) && r.usd > 0) || !isDay(r.since) || age(r.since, date) < 0 || age(r.since, date) > FACT_DAYS) return null;
-    return `${r.people} ${r.people === 1 ? 'insider' : 'insiders'} bought ${millions(r.usd)} of shares since ${short(r.since)}`;
+    return `${r.people} ${r.people === 1 ? 'insider' : 'insiders'} bought ${millions(r.usd)} of shares, filed since ${short(r.since)}`;
   }
   if (r.kind === 'revenue') return finite(r.pct) && r.pct > 0 ? revenue(r.pct) : null;
   return finite(r.score) && r.score >= 0 && r.score <= 100 ? `Lyra score ${Math.round(r.score)} of 100, a ${r.word}` : null;
@@ -226,7 +226,7 @@ function riskText(r: Risk, date: string): string | null {
 }
 
 const goodRecord = (r: SetupRecord | undefined, date: string): r is SetupRecord =>
-  Boolean(r) && dated(r!, date, FACT_DAYS) && count(r!.of) && Number.isInteger(r!.rose) && r!.rose >= 0 && r!.rose <= r!.of && count(r!.days);
+  Boolean(r) && dated(r!, date, PRICE_DAYS) && count(r!.of) && Number.isInteger(r!.rose) && r!.rose >= 0 && r!.rose <= r!.of && count(r!.days);
 
 const LIMIT: Record<PassMark, string> = {
   passed: 'and past results do not predict the next one',
@@ -236,7 +236,7 @@ const LIMIT: Record<PassMark, string> = {
 
 /** The test in one line. It carries its own limit, whichever way the test has gone. */
 function recordText({ rose, of, days, mark }: SetupRecord, word: string): string {
-  const were = `${rose.toLocaleString('en-AU')} of ${of.toLocaleString('en-AU')} ${word}${of === 1 ? '' : 's'} like this ${of === 1 ? 'was' : 'were'} up after ${days} trading days`;
+  const were = `${rose.toLocaleString('en-AU')} of ${of.toLocaleString('en-AU')} ${word}${of === 1 ? '' : 's'} like this ${of === 1 ? 'was' : 'were'} up after costs ${days} trading days later`;
   return `${were}, ${LIMIT[mark]}`;
 }
 
@@ -288,15 +288,20 @@ function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: Pr
     if (!link || !idea.company.trim() || symbols.has(stem(symbol)) || companies.has(companyKey(idea.company)) || told.has(ideaKey(idea.company))) return [];
     const why: Array<Line & { rank: number }> = [];
     const wrong: Array<Line & { rank: number }> = [];
-    let test: (Line & { mark: PassMark }) | null = null;
+    let test: Line | null = null;
+    // What is new about it: its insiders bought, or a setup whose market test has not failed. Growing revenue only
+    // adds to one of those, since it is true of most companies on any day.
+    let fresh = false;
     for (const r of idea.reasons) {
       const text = dated(r, date, FACT_DAYS) && !(r.key && told.has(r.key)) ? reasonText(r, date) : null;
-      if (!text) continue;
+      // A test that cannot be told may have failed, so its setup is not told either.
+      if (!text || (r.kind === 'setup' && r.record && !goodRecord(r.record, date))) continue;
+      if (r.kind === 'insiders' || (r.kind === 'setup' && r.record?.mark !== 'not_passed')) fresh = true;
       // With the test beside it, the line that calls it a strong setup is said twice, so the test's is kept.
       if (r.kind !== 'setup' || !goodRecord(r.record, date)) why.push({ text, from: r, key: r.key, rank: REASON_RANK[r.kind] });
       else {
         const { of, worst } = r.record;
-        test = { text: recordText(r.record, r.word), from: r.record, key: r.key, mark: r.record.mark };
+        test = { text: recordText(r.record, r.word), from: r.record, key: r.key };
         if (finite(worst) && worst < 0) wrong.push({ text: `The worst of ${of === 1 ? 'that test' : `those ${of.toLocaleString('en-AU')}`} fell ${pct(worst)}`, from: r.record, rank: RISK_RANK.worst });
       }
     }
@@ -304,8 +309,7 @@ function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: Pr
       const text = dated(r, date, FACT_DAYS) ? riskText(r, date) : null;
       if (text) wrong.push({ text, from: r, close: r.kind === 'run', rank: RISK_RANK[r.kind] });
     }
-    // A score that has not passed its market test is no reason to look on its own.
-    if (!(why.length || (test && test.mark !== 'not_passed')) || !wrong.length) return [];
+    if (!fresh || !wrong.length) return [];
     const peer = own.find((n) => plain(n.industry) && plain(n.industry) === plain(idea.industry));
     return [{ symbol, practice: link, idea, peer, why: [...strongest(why, test ? REASONS - 1 : REASONS), ...(test ? [test] : [])], wrong: strongest(wrong, RISKS) }];
   });
