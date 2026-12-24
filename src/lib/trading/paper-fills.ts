@@ -20,7 +20,7 @@ import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
 import { recordFlag } from './notifications-store';
 import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, type FillRefused, type SaveOutcome } from './paper-account-repo';
-import { costIn, isOverCash, practiceRoom, type PracticeRoom } from './paper-money';
+import { costIn, currencyCostOn, isOverCash, practiceRoom, type BeforeCurrencyCost, type PracticeRoom } from './paper-money';
 import { siteHasAccounts } from './site-accounts';
 
 export type BotRunStatus =
@@ -37,7 +37,10 @@ export interface PaperFill {
   quantity: number;
   fillPrice: number;
   notional: number;
+  /** Brokerage only. */
   simulatedFee: number;
+  /** What changing money costs on this side. 0: the share is in the account's currency. Null: Lyra can't tell, so none is charged. */
+  currencyCost: number | null;
   simulatedSlippage: number;
   fillTimestamp: string;
   sourceOrderIntentId: string;
@@ -51,6 +54,8 @@ export interface BotRun {
   intent?: OrderIntent;
   report?: PreTradeReport;
   fill?: PaperFill;
+  /** What a proposed order would cost on top of the shares, in the share's own currency. Shown before it is approved. */
+  costs?: Pick<PaperFill, 'simulatedFee' | 'currencyCost' | 'currency'>;
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
@@ -115,7 +120,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
 const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'> | 'already_filled' | FillRefused, string> = {
   no_currency: "Nothing was bought because your currency isn't set, so set it in Your money first.",
-  over_cash: 'Nothing was bought because it costs more than your practice cash, fee included.',
+  over_cash: 'Nothing was bought because it costs more than your practice cash, with the fee and any currency cost.',
   no_rate: 'Nothing was bought because Lyra has no exchange rate for it right now, so try again.',
   already_filled: 'This order was filled before, so nothing more was bought.',
   not_saved: 'Nothing was bought because Lyra could not save it, so try again.',
@@ -130,9 +135,10 @@ const CLOSE_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
  * Pure deterministic paper fill: market fill at reference + slippage, plus commission. No broker.
  * Commission uses the realistic fixed-floor model (a $3 per-side floor), not a flat percentage, so
  * a small-account fill reflects the friction that actually dominates it - a $500 fill pays the floor,
- * not a trivial 0.05%. Slippage stays at the reference per-fill rate.
+ * not a trivial 0.05%. Slippage stays at the reference per-fill rate. `accountCurrency` is the currency the
+ * practice account is kept in, or null when it names none.
  */
-export function simulatePaperFill(intent: OrderIntent, referencePrice: number): PaperFill {
+export function simulatePaperFill(intent: OrderIntent, referencePrice: number, accountCurrency: string | null): PaperFill {
   const dir = intent.side === 'buy' ? 1 : -1;
   const fillPrice = round2(referencePrice * (1 + dir * PAPER_SLIPPAGE_RATE));
   const notional = round2(fillPrice * intent.quantity);
@@ -143,6 +149,7 @@ export function simulatePaperFill(intent: OrderIntent, referencePrice: number): 
     fillPrice,
     notional,
     simulatedFee: commissionFor(notional),
+    currencyCost: currencyCostOn(notional, intent.symbol, accountCurrency),
     simulatedSlippage: round2(referencePrice * intent.quantity * PAPER_SLIPPAGE_RATE),
     fillTimestamp: new Date().toISOString(),
     sourceOrderIntentId: intent.id,
@@ -186,7 +193,7 @@ export function checkPracticeBuy(intent: OrderIntent, fill: PaperFill, room: Pra
     label: over ? 'More than your practice cash' : 'Within your practice cash',
     passed: !over,
     severity: 'blocking',
-    detail: `It costs ${moneyNamed(costIn(room, fill), room.currency)} with the fee, and you have ${moneyNamed(room.cash, room.currency)}.`,
+    detail: `It costs ${moneyNamed(costIn(room, fill), room.currency)} with ${fill.currencyCost ? 'the fee and currency cost' : 'the fee'}, and you have ${moneyNamed(room.cash, room.currency)}.`,
   });
   return recount(report, checks);
 }
@@ -218,14 +225,16 @@ export async function executeBotRun(intent: OrderIntent, owner: string | null, i
   const report = checkAtFill(intent);
   if (!report.passed) return { status: 'blocked_by_risk', intent: { ...intent, status: 'blocked' }, report };
 
-  const fill = simulatePaperFill(intent, referencePrice);
+  // The account's currency is read where the trade is saved, so the cost is added there and comes back with it.
+  const simulatedBuy = simulatePaperFill(intent, referencePrice, null);
   // Saved first: a signed-in reader is told it filled only when their account kept it. With no account
   // to save to (false) it is kept for the session, and the page says so before the tap.
-  const kept = await persistFillIfAuthed(fill, intent, idea);
-  if (kept && kept !== 'saved') return { status: 'error', error: FILL_NOT_KEPT[kept], saved: kept };
+  const kept = await persistFillIfAuthed(simulatedBuy, intent, idea);
+  if (typeof kept === 'string') return { status: 'error', error: FILL_NOT_KEPT[kept], saved: kept };
   // Signed in when the request began, and not when it came to save: nothing was kept, so it is not filled.
   // An idea only ever comes from someone signed in, whose alerts are off, so there `owner` is null.
   if (!kept && siteHasAccounts() && (owner !== null || idea)) return { status: 'error', error: FILL_NOT_KEPT.not_saved, saved: 'not_saved' };
+  const fill = kept ? kept.fill : simulatedBuy;
   // The session store is shared by everyone on this server, so it is only for a site with no accounts.
   if (!kept && !siteHasAccounts()) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
   recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ ${moneyNamed(fill.fillPrice, fill.currency)} (notional ${moneyNamed(fill.notional, fill.currency)})` });
@@ -237,6 +246,8 @@ export interface CloseRun {
   symbol?: string;
   fill?: PaperFill;
   realisedPnl?: number;
+  /** Set when shares in this sale were bought before practice trades paid the currency cost: they add none. */
+  beforeCurrencyCost?: BeforeCurrencyCost;
   report?: PreTradeReport;
   /** Each sentence is on its own line. */
   error?: string;
@@ -275,12 +286,12 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const report = checkSale(intent, portfolioValue);
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
-  const simulated = simulatePaperFill(intent, referencePrice);
+  const simulated = simulatePaperFill(intent, referencePrice, summary.currency ?? null);
   const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee, priceDayOf(signal)); // durable if authed
   if (typeof kept === 'string') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
   if (!kept && siteHasAccounts()) return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT.not_saved };
   // The price the account kept, which is an earlier one when this finished an earlier close.
-  const fill = kept ? { ...simulated, fillPrice: kept.exitPrice, notional: round2(kept.exitPrice * simulated.quantity) } : simulated;
+  const fill = kept ? { ...simulated, fillPrice: kept.exitPrice, notional: round2(kept.exitPrice * simulated.quantity), currencyCost: kept.currencyCost } : simulated;
   // The figure comes from the reader's own saved trades; the session store only on a site with no accounts.
   const realisedPnl = kept ? kept.realisedPnl : closePaperPosition(sym, fill.fillPrice, fill.simulatedFee)?.realisedPnl;
   recordFlag(owner, {
@@ -288,5 +299,5 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
     symbol: sym,
     message: `Paper closed ${pos.quantity} ${sym} @ ${moneyNamed(fill.fillPrice, fill.currency)} · realised ${realisedPnl !== undefined ? signedMoneyNamed(realisedPnl, fill.currency) : 'n/a'}`,
   });
-  return { status: 'closed', symbol: sym, fill, realisedPnl, report };
+  return { status: 'closed', symbol: sym, fill, realisedPnl, report, ...(kept && kept.beforeCurrencyCost ? { beforeCurrencyCost: kept.beforeCurrencyCost } : {}) };
 }

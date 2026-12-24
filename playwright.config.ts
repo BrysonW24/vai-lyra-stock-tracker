@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -5,9 +6,11 @@ import { defineConfig, devices } from '@playwright/test';
  * same build Solo ships. CI builds first; see .github/workflows/e2e-smoke.yml.
  *
  * Lyra is used mostly on phones, so every spec runs at phone size. The page sweep also runs on desktop,
- * and one short file runs in Safari's engine.
+ * and two short files run in Safari's engine.
  */
 const PORT = 3043;
+/** A second copy of the same build whose outside sources never answer (tests/e2e/slow-sources.e2e.ts). */
+export const SILENT_PORT = 3045;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -32,13 +35,22 @@ export default defineConfig({
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
-    // Safari's engine, for the few checks where it differs from Chrome's.
-    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: '**/safari.e2e.ts' },
+    // Safari's engine, for the few checks where it differs from Chrome's: its own file, and how it keeps history.
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/pretend-trade.e2e.ts'] },
   ],
-  webServer: {
-    command: `npx next start -p ${PORT}`,
-    url: `http://localhost:${PORT}/api/health`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `npx next start -p ${PORT}`,
+      url: `http://localhost:${PORT}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      command: `npx next start -p ${SILENT_PORT}`,
+      url: `http://localhost:${SILENT_PORT}/api/health`,
+      env: { NODE_OPTIONS: `--require "${path.resolve('tests/e2e/silent-sources.cjs')}"` },
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

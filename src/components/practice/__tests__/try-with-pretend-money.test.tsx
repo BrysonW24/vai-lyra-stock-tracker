@@ -6,12 +6,12 @@ import { TryWithPretendMoney, type PlanToTry } from '@/components/practice/TryWi
 import type { PaperTryOffer, PaperTrySize } from '@/lib/trading/paper-try';
 
 const size = (amount: number | null, shares: number, cost: number, over: Partial<PaperTrySize> = {}): PaperTrySize => ({
-  amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, cashLeft: 10_000 - cost, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
+  amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, currencyCost: 0, cashLeft: 10_000 - cost, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
 });
 const OFFER: PaperTryOffer = {
   ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, currency: 'USD',
   move: { text: '+1.8% today', tone: 'up' }, reasons: [{ short: 'Volume 2.1x usual', long: 'Volume 2.1x usual on Wed 23 Dec' }],
-  risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
+  risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
   account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 134.13, smallest: 500,
   sizes: [size(500, 3, 393.2), size(1000, 7, 911.19, { costOwn: 592.26, cashLeft: 9088.81 }), size(2000, 15, 1947.3)],
 };
@@ -26,7 +26,7 @@ beforeEach(() => {
     sent.push({ address, body: JSON.parse(init.body) });
     const next = await answers.shift();
     if (!next || next === 'lost') throw new TypeError('Failed to fetch');
-    return { status: next.status ?? 200, json: async () => next.body };
+    return { status: next.status ?? 200, json: async () => { if (next.body === undefined) throw new SyntaxError('Unexpected end of JSON input'); return next.body; } };
   }));
 });
 afterEach(() => {
@@ -56,10 +56,31 @@ describe('the first tap', () => {
 
   it('shows the price, the risk, what A$1,000 buys with its costs and rate, and that it is pretend', async () => {
     const sheet = await open();
-    for (const text of ['US$84.10', '+1.8% today', 'Volume 2.1x usual', 'Its biggest fall in the past year was 23%.', 'Buys 7 shares', 'A$911', 'US$592.26 with costs, at 1.5385 on 23 Dec', 'A$9,089', 'Kept as a note: nothing is sold and no alert is sent.', 'No real money and no real order.']) {
+    for (const text of ['US$84.10', '+1.8% today', 'Volume 2.1x usual', 'Its biggest fall in the past year was 23%, July to October.', 'Buys 7 shares', 'A$911', 'US$592.26', 'With costs, at 1.5385 on 23 Dec', 'A$9,089', 'Kept as a note: nothing is sold and no alert is sent.', 'No real money and no real order.']) {
       expect(sheet.getByText(text)).toBeTruthy();
     }
     expect(buyButton(sheet)?.textContent).toBe('Buy 7 with pretend money');
+  });
+
+  it('gives the cost of changing money its own line, and none when no money is changed', async () => {
+    const sheet = await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { currencyCost: 1.82 })] });
+    expect(sheet.getByText('Currency cost').closest('li, div')!.parentElement!.textContent).toContain('A$1.82');
+    cleanup();
+    expect((await open()).queryByText('Currency cost')).toBeNull();
+    cleanup();
+    expect((await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { currencyCost: null })] })).getByText('Not counted')).toBeTruthy();
+  });
+
+  it('keeps the total beside Buy, once, and says why when there is none yet', async () => {
+    const sheet = await open();
+    const pinned = buyButton(sheet)!.closest('[data-pinned]')!;
+    expect(pinned.querySelector('[data-total]')!.textContent).toBe('Buys 7 sharesA$911');
+    expect(sheet.getAllByText('A$911')).toHaveLength(1);
+    cleanup();
+    const planned = await open({ ...OFFER, sizes: [size(null, 2, 263.64)] }, { shares: 2 });
+    fireEvent.change(planned.getByRole('textbox', { name: 'Shares, from your plan' }), { target: { value: '' } });
+    expect(planned.getByText('Type how many shares to see the cost.').closest('[data-pinned]')).toBeTruthy();
+    expect(planned.getByRole('button', { name: 'Buy with pretend money' })).toHaveProperty('disabled', true);
   });
 
   it('changes with the amount', async () => {
@@ -133,13 +154,20 @@ describe('the second tap', () => {
     ['the answer never came', 'lost' as const, 'Lyra did not get an answer.'],
     ['Lyra cannot tell if it was saved', { body: { ok: false, saved: 'unsure', reason: 'Check your practice account.' } }, 'Check your practice account.'],
     ['the server failed part way', { status: 500, body: { ok: false, reason: 'Check your practice account.' } }, 'Check your practice account.'],
+    ['a 502 is not in Lyra\'s words', { status: 502, body: undefined }, 'Lyra did not get an answer.'],
+    ['it timed out, which can come after the save', { status: 504, body: undefined }, 'Lyra did not get an answer.'],
+    ['the answer was cut off part way', { status: 200, body: undefined }, 'Lyra did not get an answer.'],
   ])('sends a person to their practice account, and not to buy again, when %s', async (_what, answer, words) => {
     const sheet = await open();
     answers.push(answer);
     fireEvent.click(buyButton(sheet)!);
     expect(await sheet.findByText(words)).toBeTruthy();
     expect(buyButton(sheet)).toBeNull();
-    expect(sheet.getByRole('link', { name: 'Practice account' }).getAttribute('href')).toBe('/paper-bot');
+    expect(sheet.getByRole('link', { name: 'Open your practice account' }).getAttribute('href')).toBe('/paper-bot');
+    // Another amount is a new check, and a new check would offer to buy again.
+    fireEvent.click(sheet.getByRole('radio', { name: 'A$500' }));
+    expect(buyButton(sheet)).toBeNull();
+    expect(sheet.getByText(words)).toBeTruthy();
   });
 
   it('shows the new cost, and buys nothing, when the price has gone up', async () => {
@@ -182,7 +210,7 @@ describe('from a plan', () => {
     expect(sheet.queryByText('How much pretend money')).toBeNull();
     expect(sheet.getByRole('textbox', { name: 'Shares, from your plan' })).toHaveProperty('value', '2');
     expect(sheet.getByRole('textbox', { name: 'Stop (US$)' })).toHaveProperty('value', '77.40');
-    expect(sheet.getByText('You pay')).toBeTruthy();
+    expect(sheet.getByText('Buys 2 shares')).toBeTruthy();
     answers.push({ body: { ...BOUGHT, order: { symbol: 'NWR', quantity: 2 } } });
     fireEvent.click(buyButton(sheet)!);
     await sheet.findByText('2 NWR bought with pretend money');
@@ -197,6 +225,20 @@ describe('from a plan', () => {
     expect(await sheet.findByText('A$522')).toBeTruthy();
     expect(buyButton(sheet)).toHaveProperty('disabled', false);
     expect(sent[1].body).toEqual({ action: 'offer', symbol: 'NWR', shares: 4 });
+  });
+
+  it('stays on what was bought when the number is typed over while it is buying', async () => {
+    const sheet = await open(planned(2, 263.64), PLAN);
+    let answer: (value: { body: unknown }) => void = () => {};
+    answers.push(new Promise((done) => { answer = done; }), { body: planned(4, 522.3) });
+    fireEvent.click(buyButton(sheet)!);
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Shares, from your plan' }), { target: { value: '4' } });
+    await act(async () => { await new Promise((rest) => setTimeout(rest, 600)); });
+    await act(async () => answer({ body: { ...BOUGHT, order: { symbol: 'NWR', quantity: 2 } } }));
+    await act(async () => { await new Promise((rest) => setTimeout(rest, 600)); });
+    expect(sheet.getByText('2 NWR bought with pretend money')).toBeTruthy();
+    expect(buyButton(sheet)).toBeNull();
+    expect(sent.map(({ body }) => body.action)).toEqual(['offer', 'buy']);
   });
 
   it('says when it costs more than the practice cash', async () => {

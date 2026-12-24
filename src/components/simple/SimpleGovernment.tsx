@@ -8,7 +8,7 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { readLine, useReaderZone } from '@/components/useReadClock';
 
 /** How many awards the feed holds and when it was read, or how the read stands. */
-type AwardRead = { count: number; readAt: string | null } | 'reading' | 'failed';
+type AwardRead = { count: number; readAt: string | null; part: boolean } | 'reading' | 'failed';
 
 /** Don't hold Home behind the multi-batch USAspending read. Only an enabled card asks for it. */
 function useAwardCount(): AwardRead {
@@ -27,7 +27,7 @@ function useAwardCount(): AwardRead {
         if (!result.ok || !Array.isArray(result.awards) || !['live', 'none'].includes(result.source)) {
           throw new Error('Invalid awards response');
         }
-        if (!controller.signal.aborted) setRead({ count: result.awards.length, readAt: typeof result.fetchedAt === 'string' ? result.fetchedAt : null });
+        if (!controller.signal.aborted) setRead({ count: result.awards.length, readAt: typeof result.fetchedAt === 'string' ? result.fetchedAt : null, part: result.readStatus === 'partial' });
       } catch {
         if (!controller.signal.aborted) setRead('failed');
       } finally {
@@ -50,6 +50,8 @@ function useAwardCount(): AwardRead {
 function awardWords(read: AwardRead, zone: string): string {
   if (read === 'reading') return 'Checking USAspending';
   if (read === 'failed') return 'Awards did not load';
+  // Some companies have no answer yet, so this is neither the count nor a "none".
+  if (read.part) return read.count === 0 ? 'Not every company read yet' : `At least ${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`;
   if (read.count === 0) return 'No award records available';
   return [`${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`, readLine('USAspending', read.readAt, zone) ?? 'USAspending'].join(' · ');
 }
@@ -79,7 +81,7 @@ export function SimpleGovernment({
   const awards = useAwardCount();
   const zone = useReaderZone();
   const header = { title: 'Government money and themes', icon: Layers, group: 'discover', href: '/awards', linkLabel: 'All awards' } as const;
-  if (typeof awards === 'object' && awards.count === 0 && backed === 0 && leaders.length === 0) return <SimpleSection {...header} sub="Nothing new this week" />;
+  if (typeof awards === 'object' && !awards.part && awards.count === 0 && backed === 0 && leaders.length === 0) return <SimpleSection {...header} sub="Nothing new this week" />;
   return (
     <SimpleSection {...header} rows>
       <ul>

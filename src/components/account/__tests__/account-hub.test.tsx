@@ -6,6 +6,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountHub } from '@/components/account/AccountHub';
+import { forgetOwner } from '@/lib/device-owner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 let pathname = '/account';
@@ -28,6 +29,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  // Each test is a page newly opened, also after one that signed out.
+  forgetOwner();
   vi.clearAllMocks();
   // Here, not in a test: a failed assertion must not leave a stub behind for the next one.
   vi.unstubAllGlobals();

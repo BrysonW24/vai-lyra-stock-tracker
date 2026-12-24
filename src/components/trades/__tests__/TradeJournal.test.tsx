@@ -41,6 +41,17 @@ describe('the journal on a device', () => {
     fireEvent.change(await screen.findByLabelText('Your reason for the NVDA trade'), { target: { value: 'Pullback to my level' } });
     fireEvent.click(screen.getByText('Save'));
     expect(await screen.findByText(/^30 days on: .*90 days on: not there yet\.$/)).toBeTruthy();
+    // No day was given, so the count is from when it was logged, and it says that.
+    expect(screen.getByText(/Days are counted from when you logged it\./)).toBeTruthy();
+  });
+
+  it('counts from the day the reader gave, with nothing said about logging', async () => {
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    render(<TradeJournal trades={[{ id: 'local-old', symbol: 'NVDA', created_at: ago(1), traded_on: ago(40).slice(0, 10) }]} />);
+    fireEvent.change(await screen.findByLabelText('Your reason for the NVDA trade'), { target: { value: 'Pullback to my level' } });
+    fireEvent.click(screen.getByText('Save'));
+    expect(await screen.findByText(/^30 days on: .*90 days on: not there yet\.$/)).toBeTruthy();
+    expect(screen.queryByText(/logged it/)).toBeNull();
   });
 
   it('says whose closes the result is from once there is one, and not when no price was read', async () => {

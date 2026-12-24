@@ -72,6 +72,18 @@ describe('POST /api/portfolio/import', () => {
     expect(active().map((r) => [r.symbol, r.average_buy_price])).toEqual([['BHP.AX', 110], ['CBA.AX', 120]]);
   });
 
+  it('changes the lot still held, not a removed one with the same day and price, whichever is read first', async () => {
+    const same = { average_buy_price: 120, purchase_date: '2026-03-05' };
+    const held = stored({ ...same, id: 'held', quantity: 3 });
+    const removed = stored({ ...same, id: 'removed', quantity: 50, is_active: false });
+    for (const rows of [[held, removed], [removed, held]]) {
+      db.rows = rows.map((row) => ({ ...row }));
+      expect((await send({ holdings: [lot], ifHeld: 'replace' })).body).toMatchObject({ ok: true, added: 1 });
+      expect(active().map((r) => [r.id, r.quantity])).toEqual([['held', 5]]);
+      expect(db.rows.find((r) => r.id === 'removed')).toMatchObject({ quantity: 50, is_active: false });
+    }
+  });
+
   it('carries the levels and notes of a replaced name over to its new lots', async () => {
     db.rows = [stored({ target_allocation_pct: 10, stop_loss_price: 90, take_profit_price: null, notes: 'Core' })];
     const second = { ...lot, averageBuyPrice: 125, purchaseDate: '2026-04-05' };

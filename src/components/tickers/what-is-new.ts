@@ -4,9 +4,10 @@ import type { SourcedReason } from '@/lib/ingestion/sourced-reasons';
 import type { WatchReason } from '@/lib/watch-reasons';
 
 /**
- * "What is new" on the stock page (mockups/ticker-v3.html, frame 1f), for the two kinds main reads by name
- * today: an insider's open-market purchase (SEC Form 4) and a US government contract award (USAspending).
- * Both come from one read, `readSourcedReasons`; this turns what it returns into the drawn rows and into
+ * "What is new" on the stock page (mockups/ticker-v3.html, frame 1f), for the kinds main reads by name
+ * today: an insider's open-market purchase (SEC Form 4), a US government contract award (USAspending) and the
+ * company's latest results (SEC company facts, ./results-item.ts). The first two come from one read,
+ * `readSourcedReasons`; this turns what it returns into the drawn rows and into
  * the two reasons the "Why it is one to watch" card adds.
  *
  * Rules the drawing sets, kept here:
@@ -20,23 +21,18 @@ import type { WatchReason } from '@/lib/watch-reasons';
 
 type InsiderBuy = Extract<SourcedReason, { kind: 'insider_buy' }>;
 
-/**
- * An award as the read returns it, with the two fields Lyra-open-workers adds on claude/award-purpose, both
- * optional: `purpose`, the record's own words for what was bought, and `dateIs: 'started'` where the source
- * gave the day the work starts in place of the day the contract was signed (the small names' awards).
- */
-export type AwardReason = Extract<SourcedReason, { kind: 'gov_award' }> & { purpose?: string; dateIs?: 'started' };
+export type AwardReason = Extract<SourcedReason, { kind: 'gov_award' }>;
 export type NewReason = InsiderBuy | AwardReason;
 
 /** One row under "What is new", newest first. */
 export interface NewItem {
   /** Steady across reads, so a list keeps its rows: the kind, the day and the source link. */
   id: string;
-  kind: 'insider' | 'contract';
+  kind: 'insider' | 'contract' | 'results';
   title: string;
   /** A contract's own words for what was bought, as its record wrote them. Absent when it says nothing. */
   purpose?: string;
-  /** "Insider · 10 Dec", "Contract · 11 Sep", "Contract · work from 11 Sep". */
+  /** "Insider · 10 Dec", "Contract · 11 Sep", "Contract · work from 11 Sep", "Results · filed 12 Nov". */
   meta: string;
   /** "US$1.0m". Absent when the source gave no amount. */
   value?: string;
@@ -74,7 +70,7 @@ export function usdShort(amount: number | null | undefined): string | null {
 }
 
 /** "10 Dec": a calendar day as its source wrote it, with no zone change. Empty when it is not a day. */
-const dayWords = (day: string) => formatSessionDay(day).replace(/^\S+ /, '');
+export const dayWords = (day: string) => formatSessionDay(day).replace(/^\S+ /, '');
 
 function insiderRow(reason: InsiderBuy): NewItem {
   const value = usdShort(reason.valueUsd);
@@ -93,6 +89,16 @@ function insiderRow(reason: InsiderBuy): NewItem {
   };
 }
 
+/**
+ * "US Army, warehouse robots": who bought, then what, in the record's own words. The words start small after the
+ * comma, as drawn, unless they start with a code ("MH-60T parts") or with two capitals, which reads as a name.
+ */
+function contractTitle(agency: string, purpose: string | undefined): string {
+  if (!purpose) return agency;
+  const plainStart = /^[A-Z][a-z]+(?![\w-])(?! [A-Z])/.test(purpose);
+  return `${agency}, ${plainStart ? purpose.charAt(0).toLowerCase() + purpose.slice(1) : purpose}`;
+}
+
 function contractRow(reason: AwardReason): NewItem {
   const value = usdShort(reason.amountUsd);
   const purpose = reason.purpose?.trim();
@@ -100,7 +106,7 @@ function contractRow(reason: AwardReason): NewItem {
   return {
     id: `contract:${reason.date}:${reason.sourceUrl}`,
     kind: 'contract',
-    title: reason.agency,
+    title: contractTitle(reason.agency, purpose),
     ...(purpose ? { purpose } : {}),
     meta: `Contract · ${started ? 'work from ' : ''}${dayWords(reason.date)}`,
     ...(value ? { value, valueNote: 'so far' } : {}),
@@ -110,13 +116,20 @@ function contractRow(reason: AwardReason): NewItem {
   };
 }
 
-/** The rows for one name, newest first. Two items of one day keep the order the read gave them. */
-export function whatIsNew(reasons: readonly NewReason[] | null | undefined): NewItem[] {
-  return (reasons ?? [])
-    .map((reason) => (reason.kind === 'insider_buy' ? insiderRow(reason) : contractRow(reason)))
+/** The rows for one name, newest first, its latest results among them. Two items of one day keep the order the reads gave them. */
+export function whatIsNew(reasons: readonly NewReason[] | null | undefined, results: NewItem | null = null): NewItem[] {
+  return [...(reasons ?? []).map((reason) => (reason.kind === 'insider_buy' ? insiderRow(reason) : contractRow(reason))), ...(results ? [results] : [])]
     .map((row, index) => ({ row, index }))
     .sort((a, b) => b.row.day.localeCompare(a.row.day) || a.index - b.index)
     .map(({ row }) => row);
+}
+
+/** Who the rows came from, for the page's source line: each source that has a row, and no other. */
+export function sourcesOf(items: readonly NewItem[]): string[] {
+  return [
+    ...(items.some((item) => item.kind !== 'contract') ? ['Filings: SEC'] : []),
+    ...(items.some((item) => item.kind === 'contract') ? ['Contracts: USAspending'] : []),
+  ];
 }
 
 /**

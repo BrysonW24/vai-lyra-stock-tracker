@@ -163,10 +163,15 @@ describe('the ticker page, as its render draws it', () => {
     expect(page(read)).not.toContain('role="alert"');
   });
 
-  it('on an account whose live read failed, says so above the price with the last scan', () => {
-    const html = page({ ...read, scoredOn: undefined, lastUpdated: new Date(Date.now() - 2 * 3_600_000).toISOString() });
-    expect(html).toMatch(/role="alert"[^>]*>[\s\S]*Prices did not load just\snow\.[\s\S]*Last scan 2 hours ago/);
-    expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('ticker-price'));
+  // ticker-v3.html, frame 6 (approved 24 Dec 2026): the last price stays with its day, and its old move goes.
+  it('on an account whose live read failed, keeps the last price with its day and shows no move', () => {
+    // 1:30am on 12 Dec in Sydney is still Friday 11 Dec in New York, where NVDA trades.
+    const card = section(page({ ...read, scoredOn: undefined, lastUpdated: '2026-12-11T14:30:00Z' }), 'ticker-price');
+    expect(card).toContain('$182.40');
+    expect(card).toContain('At the last price Lyra read, Fri 11 Dec');
+    expect(card.replace(/\u00a0/g, ' ')).toMatch(/role="status"[^>]*>[\s\S]*The price could not be read just now/);
+    expect(card.replace(/\u00a0/g, ' ')).toContain('today&#x27;s move is not shown');
+    expect(card).not.toMatch(/\([+-]\d/);
   });
 
   it('in Solo, a failed read shows no example figure', () => {
@@ -237,7 +242,7 @@ describe('trying it with pretend money', () => {
   });
 
   it('says a buy came from the stock page', async () => {
-    const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, cashLeft: 9150, mostShares: false, token: 't' };
+    const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, currencyCost: 5.52, cashLeft: 9150, mostShares: false, token: 't' };
     const offer: PaperTryOffer = {
       ok: true, id: 'i', symbol: 'NVDA', company: 'NVIDIA Corporation', price: 182.4, currency: 'USD', move: { text: '+1.2% today', tone: 'up' }, reasons: [],
       risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$212.40 on 14 July to US$163.50 on 9 Oct (Yahoo).' },

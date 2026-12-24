@@ -1,22 +1,42 @@
+import type { Locator } from '@playwright/test';
 import { asReturningVisitor, expect, test } from './support';
 
 /**
  * The two taps in a real browser, on their page in the visual library. This build has no accounts, so the answers are
  * the ones the server gives someone signed in (its own tests hold it to them), for a made-up company with long figures.
  * The loop through the real server, to the trade on Track Record, is tests/signed-in/pretend-trade.shots.ts.
+ * It runs in Safari's engine too, since the pinned part of the sheet is where the two differ.
  */
 const size = (amount: number | null, shares: number) => ({
-  amount, shares, cost: shares * 131, costOwn: shares * 85.15, cashLeft: 10_000 - shares * 131, mostShares: false, token: shares ? `sample-${shares}` : null,
+  amount, shares, cost: shares * 193, costOwn: shares * 85.15, currencyCost: shares * 0.26, cashLeft: 10_000 - shares * 193, mostShares: false, token: shares ? `sample-${shares}` : null,
 });
 const offer = {
   ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics International Holdings', price: 84.1, currency: 'USD', move: { text: '+1.8% today', tone: 'up' },
   reasons: [{ short: 'Volume 2.1x usual', long: 'Volume 2.1x usual on Wed 23 Dec' }],
-  risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
-  account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 131, smallest: 500,
+  risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
+  account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 193, smallest: 500,
 };
+/** The total and Buy, whole and on the screen, with nothing over them, and every figure on one line. */
+const inReach = (sheet: Locator) => sheet.evaluate((panel) => {
+  const seen = (part: Element | null) => {
+    if (!part) return false;
+    const box = part.getBoundingClientRect();
+    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight && Boolean(top && (part.contains(top) || top.contains(part)));
+  };
+  const buy = [...panel.querySelectorAll('button')].find((button) => /^Buy /.test(button.textContent ?? '')) ?? null;
+  const split = [...panel.querySelectorAll('b')].filter((figure) => /\d/.test(figure.textContent ?? '')).filter((figure) => {
+    const words = document.createRange();
+    words.selectNodeContents(figure);
+    return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size > 1;
+  });
+  return { total: seen(panel.querySelector('[data-total]')), buy: seen(buy), split: split.map((figure) => figure.textContent), scrolled: panel.scrollTop };
+});
+/** How far a part of the sheet reaches behind the pinned one. 0 when it is clear of it. */
+const hidden = (part: Locator) => part.evaluate((box) => Math.max(0, box.getBoundingClientRect().bottom - box.closest('[role="dialog"]')!.querySelector('[data-pinned]')!.getBoundingClientRect().top));
 const checks = { index: 'QQQ', days: [{ days: 5, on: '2027-01-04' }, { days: 20, on: '2027-01-26' }, { days: 60, on: '2027-03-24' }] };
 
-for (const [width, height, theme] of [[320, 568, 'light'], [375, 740, 'dark'], [1280, 800, 'light'], [1280, 800, 'dark']] as const) {
+for (const [width, height, theme] of [[320, 568, 'light'], [375, 740, 'dark'], [430, 932, 'light'], [1280, 800, 'light'], [1280, 800, 'dark']] as const) {
   for (const from of ['a stock', 'a plan']) {
     test(`two taps from ${from} at ${width} in ${theme}`, async ({ page, problems }) => {
       await page.setViewportSize({ width, height });
@@ -36,6 +56,7 @@ for (const [width, height, theme] of [[320, 568, 'light'], [375, 740, 'dark'], [
       const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
       const buy = sheet.getByRole('button', { name: 'Buy 7 with pretend money' });
       await expect(buy).toBeEnabled();
+      expect(await inReach(sheet)).toEqual({ total: true, buy: true, split: [], scrolled: 0 });
       await expect(sheet.getByText('What could go wrong')).toBeVisible();
       await expect(sheet.getByText('No real money and no real order.')).toBeAttached();
 
@@ -74,6 +95,43 @@ test('a save that failed is seen on a short phone, and says nothing was bought',
   await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
   const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
   await sheet.getByRole('button', { name: 'Buy 7 with pretend money' }).click();
-  await expect(sheet.getByText('Nothing was bought because Lyra could not save it, so try again.')).toBeInViewport();
+  const said = sheet.getByText('Nothing was bought because Lyra could not save it, so try again.');
+  await expect(said).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => hidden(said)).toBe(0);
   await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeEnabled();
+});
+
+test('a box being typed in, and what is wrong with it, are never behind Buy on a short phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await asReturningVisitor(page);
+  await page.route('**/api/trading/paper-try', (route) => route.fulfill({ json: { ...offer, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }));
+  await page.goto('/visual-library/pretend-trade');
+  await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+  const target = sheet.getByRole('textbox', { name: 'Target (US$)' });
+  await target.focus();
+  await target.fill('1');
+  const wrong = sheet.getByText('Needs to be above the price.');
+  for (const part of [target, wrong]) {
+    await expect.poll(() => hidden(part)).toBe(0);
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
+  expect(await inReach(sheet)).toMatchObject({ total: true, buy: true });
+  await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeDisabled();
+});
+
+test('a buy with no clear answer leads to the practice account, and never to a second buy', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await asReturningVisitor(page);
+  await page.route('**/api/trading/paper-try', (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    return body.action === 'offer' ? route.fulfill({ json: { ...offer, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }) : route.fulfill({ status: 504, contentType: 'text/html', body: '<h1>Timed out</h1>' });
+  });
+  await page.goto('/visual-library/pretend-trade');
+  await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+  await sheet.getByRole('button', { name: 'Buy 7 with pretend money' }).click();
+  await expect(sheet.getByRole('link', { name: 'Open your practice account' })).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByText('Lyra did not get an answer.')).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole('button', { name: /^Buy/ })).toHaveCount(0);
 });

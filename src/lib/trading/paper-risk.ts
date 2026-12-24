@@ -3,8 +3,9 @@
  * that is true is the one shown: results due before Lyra's first check, a loss last year, a sale by an insider,
  * and otherwise the biggest fall in the past year, whatever its size. No cutoff of Lyra's own decides it.
  *
- * Every share has had a biggest fall, so nobody is ever told a share has no risk. When its prices could not be
- * read either, the line says Lyra could not check, which is a different thing.
+ * A share whose prices were read and never closed lower, such as a new listing, has "No risk found in what Lyra
+ * reads", said with how far back that goes. When the prices could not be read, the line says Lyra could not check,
+ * which is a different thing.
  */
 import { usdShort } from '@/components/tickers/what-is-new';
 import { getInsiderFilings } from '@/lib/emerging-winner/insider-filings';
@@ -22,6 +23,8 @@ export interface PaperRisk {
 export interface RiskFacts {
   /** The next results on or before `checkDay`, and who gave the date. */
   results: { day: string; source: string | null } | null;
+  /** Today at the share's own exchange, not the day of its latest price: results from between the two are out. */
+  today: string;
   /** The day of Lyra's first check. */
   checkDay: string | null;
   /** The latest annual accounts, in US dollars. */
@@ -59,22 +62,33 @@ export function biggestFall(points: DailyPriceSeries['points']): { pct: number; 
 /** "2025" for a year to 31 December, else "the year to 30 June 2025". */
 const yearWords = (end: string) => (end.endsWith('-12-31') ? end.slice(0, 4) : `the year to ${dayAndMonth(end)} ${end.slice(0, 4)}`);
 
+const MONTH = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'UTC' });
+/** "July to October", or "in July" when it began and ended in the same month. */
+function monthsBetween(from: string, to: string): string {
+  const [start, end] = [from, to].map((day) => MONTH.format(new Date(`${day}T00:00:00Z`)));
+  if (from.slice(0, 7) === to.slice(0, 7)) return `in ${start}`;
+  return start === end ? `${start} ${from.slice(0, 4)} to ${end} ${to.slice(0, 4)}` : `${start} to ${end}`;
+}
+
 function fallRisk(prices: DailyPriceSeries | null): PaperRisk | null {
   const points = prices?.points ?? [];
-  const fall = biggestFall(points);
-  if (!prices || !fall) return null;
+  if (!prices || points.length < 2) return null;
   const last = points[points.length - 1].date;
+  const fall = biggestFall(points);
+  if (!fall) return { fact: 'No risk found in what Lyra reads.', from: `It has not closed lower since ${dayAndMonth(points[0].date, last)}, but other risks can exist.` };
   const held = (Date.parse(last) - Date.parse(points[0].date)) / 86_400_000;
   const span = held < YEAR_DAYS - LATE_START_DAYS ? `since ${dayAndMonth(points[0].date, last)}` : 'in the past year';
   const pct = fall.pct < 9.95 ? fall.pct.toFixed(1) : String(Math.round(fall.pct));
   return {
-    fact: `Its biggest fall ${span} was ${pct}%.`,
+    fact: `Its biggest fall ${span} was ${pct}%, ${monthsBetween(fall.top.date, fall.bottom.date)}.`,
     from: `${moneyNamed(fall.top.value, prices.currency)} on ${dayAndMonth(fall.top.date, last)} to ${moneyNamed(fall.bottom.value, prices.currency)} on ${dayAndMonth(fall.bottom.date, last)} (Yahoo).`,
   };
 }
 
 /** The one line, from what was read. Pure. */
-export function riskLine({ results, checkDay, year, sale, prices }: RiskFacts): PaperRisk {
+export function riskLine({ results, today, checkDay, year, sale, prices }: RiskFacts): PaperRisk {
+  // Only the day is known, not the hour, so on the day itself they may be out.
+  if (results && results.day === today) return { fact: 'It reports results today.', from: `They may already be out${results.source ? ` (${results.source})` : ''}.` };
   if (results && checkDay && results.day <= checkDay) {
     return {
       fact: `Its next results are due ${dayInWords(results.day)}.`,
@@ -140,5 +154,5 @@ export async function readPaperRisk(input: { symbol: string; today: string; chec
     inTime(lastYear(symbol)),
     inTime(newestSale(symbol)),
   ]);
-  return riskLine({ results, checkDay, year, sale, prices });
+  return riskLine({ results, today, checkDay, year, sale, prices });
 }
