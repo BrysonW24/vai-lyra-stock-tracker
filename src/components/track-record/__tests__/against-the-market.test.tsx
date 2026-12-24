@@ -28,7 +28,7 @@ describe('AgainstTheMarket', () => {
     expect(within(list).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/40 setups -\d\.\d% less costs · holding \+1\.0%/);
     // Sentences keeps the last two words of a line together with a no-break space.
     const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
-    expect(words).toContain('The score has not passed its test.');
+    expect(words).toContain('The score does not pass its market test yet.');
     expect(words).toContain('So far Strong setups have done worse than a Nasdaq-100 fund.');
     expect(words).toContain('0.3% comes off for trading costs.');
   });
@@ -38,8 +38,55 @@ describe('AgainstTheMarket', () => {
     render(<AgainstTheMarket test={testScore(rows)} />);
     // Sentences keeps the last two words of a line together with a no-break space.
     const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
-    expect(words).toContain('It is too early to say whether the score works.');
+    expect(words).toContain('There is not enough history yet to say whether the score passes.');
     expect(words).toMatch(/A gap of 1 point would show from about \d+ \w{3} \d{4}\./);
+  });
+
+  // The live record on 24 Dec 2026: level with the scanned list, well ahead of the fund.
+  const levelWithList = [1.2, -0.8, 1.0, -0.6, 0.9, -0.5].flatMap((gap, spell) =>
+    Array.from({ length: 20 }, (_, i): ScoreTestRow => ({
+      symbol: `L${spell}N${i}`,
+      signal_status: 'strong_setup',
+      signal_candle_time: new Date(START + (spell * 28 + i) * 86_400_000).toISOString(),
+      return_1d: null, return_5d: null, return_20d: 5, return_60d: null,
+      scan_return_20d: 4.7 - gap, index_return_20d: 4.7 - [6, 2, 7, 1, 6, 2][spell],
+    })),
+  );
+  const said = () => screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ') ?? '';
+
+  it('gives the date from the comparison still undecided, and says the lead over the fund is the list\'s', () => {
+    render(<AgainstTheMarket test={testScore(levelWithList)} today="2026-12-24" />);
+    const words = said();
+    expect(words).toContain('There is not enough history yet to say whether the score passes.');
+    expect(words).toContain('So far there is no clear difference between Strong setups and the average stock Lyra scans.');
+    expect(words).toContain('The average scanned stock beat the fund too, so that lead comes from the list, not the score.');
+    expect(words).toMatch(/Against the average scanned stock, the history so far could only show a gap of about 1\.\d points\./);
+    // 15 Jun 2026 plus eleven four-week stretches. The fund's own date is decades on and is not shown.
+    expect(words).toContain('A gap of 1 point would show from about 19 Apr 2027.');
+    expect(words).toContain('If no clear gap shows by then, the score does not pass.');
+    expect(words.match(/would show from/g)).toHaveLength(1);
+  });
+
+  it('promises no date that has already gone', () => {
+    render(<AgainstTheMarket test={testScore(levelWithList)} today="2027-06-01" />);
+    expect(said()).not.toContain('would show from');
+    expect(said()).toContain('could only show a gap of about');
+  });
+
+  it('says it passes, with no date and no caveat about the list, when it does', () => {
+    const rows = Array.from({ length: 160 }, (_, i): ScoreTestRow => {
+      const spell = i % 8;
+      const market = spell % 2 ? 2 : -2;
+      return {
+        symbol: `P${i}`, signal_status: 'strong_setup',
+        signal_candle_time: new Date(START + (spell * 28 + (i % 20)) * 86_400_000).toISOString(),
+        return_1d: null, return_5d: null, return_20d: market + 3 + spell * 0.05, return_60d: null,
+        scan_return_20d: market, index_return_20d: market,
+      };
+    });
+    render(<AgainstTheMarket test={testScore(rows)} today="2026-12-24" />);
+    expect(said()).toContain('The score passes its market test.');
+    expect(said()).not.toMatch(/would show from|comes from the list/);
   });
 
   it('gives no figure on a handful of setups', () => {

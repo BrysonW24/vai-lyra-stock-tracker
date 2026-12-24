@@ -15,6 +15,7 @@ import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import type { DashboardData } from '@/types/scanner';
 
 const solo = { mode: 'solo', generatedFrom: 'demo', portfolio: [] } as unknown as DashboardData;
+const tour = { mode: 'demo', generatedFrom: 'demo', portfolio: [] } as unknown as DashboardData;
 const account = (portfolio: unknown[]) => ({ mode: 'supabase', generatedFrom: 'supabase', portfolio }) as unknown as DashboardData;
 
 let calls: { url: string; method: string; body: Record<string, unknown> }[];
@@ -46,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  document.cookie = 'lyra_demo=; max-age=0';
 });
 
 describe('HoldingsEditor', () => {
@@ -59,6 +61,20 @@ describe('HoldingsEditor', () => {
     press('Add holding');
     await waitFor(() => expect(loadLocalHoldings()).toHaveLength(1));
     expect(calls).toEqual([]);
+  });
+
+  it('adds a holding on Look around without a request, where the account could only say sign in', async () => {
+    document.cookie = 'lyra_demo=1';
+    reply({ ok: false, error: 'Sign in to save your portfolio.' });
+    render(<HoldingsEditor data={tour} />);
+    press('Add holding');
+    type(/ticker/i, 'zzz');
+    type(/quantity/i, '2');
+    type(/average buy price/i, '3');
+    press('Add holding');
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([expect.objectContaining({ symbol: 'ZZZ', quantity: 2, averageBuyPrice: 3 })]));
+    expect(calls).toEqual([]);
+    expect(screen.queryByText(/sign in to save/i)).toBeNull();
   });
 
   it('accepts grouped quantities on the compact add screen', async () => {

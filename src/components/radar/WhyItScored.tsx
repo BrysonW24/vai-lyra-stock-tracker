@@ -98,7 +98,8 @@ export function partsAddUp(signal: SignalRow): boolean {
 function ScoreBefore({ signal, solo }: { signal: SignalRow; solo: boolean }) {
   const basis = readBasis(signal, solo);
   if (basis === 'sample' || !isKnown(signal.score) || !isKnown(signal.scoreDelta)) return null;
-  return <PlainRow tall name={basis === 'daily' ? 'The trading day before' : 'The scan before'} value={String(Math.round(signal.score) - Math.round(signal.scoreDelta))} />;
+  // The render's "Last scan" where the score before was a scan's; a daily score is measured against a close, and says so.
+  return <PlainRow tall name={basis === 'daily' ? 'The trading day before' : 'Last scan'} value={String(Math.round(signal.score) - Math.round(signal.scoreDelta))} />;
 }
 
 /** What names with this status went on to do over 20 trading days, from the labelled outcomes, and what that counts on a tap. */
@@ -116,7 +117,8 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
     if (!record || record.kind === 'loading') return { second: 'Reading the track record.' };
     if (record.kind === 'error') return { second: 'Lyra could not read the track record.', value: 'Data unavailable' };
     if (!counted) return { second: `No ${plural} have a 20-day result yet.` };
-    return { second: `Over 20 days · ${count} in Track Record`, value: rate === null ? 'Too few to judge' : `${rate} of 100 rose` };
+    // The render's own words. How many results stand behind the rate is one tap deeper, under How this is counted.
+    return { second: 'Over 20 days · Track Record', value: rate === null ? 'Too few to judge' : `${rate} of 100 rose` };
   };
   return (
     <ListCard title={isSetup ? 'How this setup has done' : 'How names like this have done'}>

@@ -49,7 +49,7 @@ describe('/calendar', () => {
     reads.data.mockResolvedValue(dashboard('supabase'));
     reads.calendar.mockResolvedValue({ events: [], source: 'live', updatedAt: null, unavailable: true });
     render(await CalendarPage());
-    expect(screen.getByText('Lyra could not load the calendar just now.')).toBeTruthy();
+    expect(screen.getByText('Lyra could not read the calendar.')).toBeTruthy();
     expect(screen.queryByText(SOLO)).toBeNull();
   });
 });
@@ -100,7 +100,7 @@ describe("Solo with main's calendar (founder, 18 Dec: \"Yes, show it\")", () => 
     reads.data.mockResolvedValue(dashboard('solo'));
     reads.calendar.mockResolvedValue({ events: [], source: 'live', updatedAt: null, unavailable: true, lastReadAt: null });
     render(await CalendarPage());
-    expect(screen.getByText('Lyra could not load the calendar just now.')).toBeTruthy();
+    expect(screen.getByText('Lyra could not read the calendar.')).toBeTruthy();
     expect(screen.queryByText('NVDA Earnings')).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { SourceLine } from '@/components/ScreenKit';
 import type { CommandSectionNode } from '@/components/CommandLayout';
 import type { DashboardData } from '@/types/scanner';
 import type { SetupStatus } from '@/lib/setup-status';
+import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SimpleGovernment } from '@/components/simple/SimpleGovernment';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { SimpleBook } from '@/components/simple/SimpleBook';
@@ -69,6 +70,8 @@ export interface SimpleHomeProps {
    */
   economySlot?: ReactNode;
   comingUpSlot?: ReactNode;
+  /** The page's market read: Your book sets the S&P 500's move beside its own. */
+  market?: MarketContextSnapshot;
 }
 
 /**
@@ -82,6 +85,7 @@ export function homeWidgets({
   setupStatus,
   economySlot,
   comingUpSlot,
+  market,
 }: SimpleHomeProps): CommandSectionNode[] {
   const movers = topMovers(data);
   const session = latestSession(data);
@@ -95,7 +99,7 @@ export function homeWidgets({
   });
 
   return [
-    { id: 'book', node: <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary> },
+    { id: 'book', node: <CardErrorBoundary><SimpleBook data={data} market={market} /></CardErrorBoundary> },
     { id: 'watching', node: <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary> },
     { id: 'setups', node: <CardErrorBoundary><SimpleSetups data={data} /></CardErrorBoundary> },
     {

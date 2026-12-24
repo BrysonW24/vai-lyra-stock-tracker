@@ -8,6 +8,7 @@ import { currentEdition, type Inputs, type Scan } from '../briefing-edition';
 import { READ_CHARS } from '../daily-read';
 import { sendEdition } from '../send-edition';
 import { loadAccountReaders } from '../account-reads';
+import owed from '../../../../tests/fixtures/scheduled_read_owed.json';
 
 // Absolute instants only. Wed 16 Dec 2026 in Sydney: 8:00, 12:00 and 18:00 (AEDT, UTC+11).
 const morning = Date.parse('2026-12-15T21:00:00Z');
@@ -298,6 +299,101 @@ describe('private delivery', () => {
     expect(io.send).toHaveBeenCalledOnce();
   });
 
+  describe('with delivery recovery on', () => {
+    const refused = { status: 'failed', failureKind: 'refused_retry', errorMessage: 'telegram sendMessage 429: Too Many Requests' };
+    const timedOut = { status: 'failed', failureKind: 'unknown', errorMessage: 'telegram sendMessage timed out after 20000ms' };
+    const tenPast = morning + 10 * 60_000;
+    const start = () => {
+      vi.stubEnv('DELIVERY_RECOVERY', 'on');
+      const rig = setup();
+      rig.io.now = () => morning;
+      return rig;
+    };
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('sends a refused read once more at ten past, and never a third time', async () => {
+      const { tables, io } = start();
+      io.send.mockResolvedValueOnce(refused).mockResolvedValueOnce({ status: 'sent', providerMessageId: '88' });
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      io.now = () => tenPast;
+      expect(await sendEdition(io)).toBe('sent');
+      expect(tables.notification_events).toHaveLength(1);
+      expect(tables.notification_deliveries).toMatchObject([
+        { status: 'failed', error_message: '[refused_retry] telegram sendMessage 429: Too Many Requests', attempt: 1 },
+        { status: 'sent', error_message: null, provider_message_id: '88', attempt: 2 },
+      ]);
+      expect(await sendEdition(io)).toBe('already_claimed');
+      expect(io.send).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives up after the second refusal', async () => {
+      const { tables, io } = start();
+      io.send.mockResolvedValue(refused);
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      io.now = () => tenPast;
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      expect(await sendEdition(io)).toBe('already_claimed');
+      expect(io.send).toHaveBeenCalledTimes(2);
+      expect(tables.notification_deliveries.map((row) => row.status)).toEqual(['failed', 'failed']);
+    });
+
+    it('never sends again a read that timed out, because it may have arrived', async () => {
+      const { tables, io } = start();
+      io.send.mockResolvedValueOnce(timedOut);
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      io.now = () => tenPast;
+      expect(await sendEdition(io)).toBe('already_claimed');
+      expect(io.send).toHaveBeenCalledOnce();
+      expect(tables.notification_deliveries).toMatchObject([{ status: 'failed', error_message: '[unknown] telegram sendMessage timed out after 20000ms' }]);
+    });
+
+    it('treats a failure that does not say its kind as unknown', async () => {
+      const { io } = start();
+      io.send.mockResolvedValueOnce({ status: 'failed', errorMessage: 'telegram sendMessage 429: Too Many Requests' });
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      io.now = () => tenPast;
+      expect(await sendEdition(io)).toBe('already_claimed');
+    });
+
+    it('lets one of two firings at ten past send the second try', async () => {
+      const { io } = start();
+      io.send.mockResolvedValueOnce(refused).mockResolvedValue({ status: 'sent', providerMessageId: '90' });
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      io.now = () => tenPast;
+      expect((await Promise.all([sendEdition(io), sendEdition(io)])).sort()).toEqual(['already_claimed', 'sent']);
+      expect(io.send).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not send a third time when the second try was started and never finished', async () => {
+      const { tables, io } = start();
+      io.send.mockResolvedValueOnce(refused).mockRejectedValueOnce(new Error('the function was stopped'));
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      io.now = () => tenPast;
+      await expect(sendEdition(io)).rejects.toThrow();
+      expect(tables.notification_deliveries[1]).toMatchObject({ status: 'retrying', error_message: '[unknown] second try started, outcome not recorded' });
+      expect(await sendEdition(io)).toBe('already_claimed');
+      expect(io.send).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the proof of delivery', async () => {
+      const { tables, io } = start();
+      io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' });
+      expect(await sendEdition(io)).toBe('sent');
+      expect(tables.notification_deliveries).toMatchObject([{ status: 'sent', provider_message_id: '77', attempt: 1 }]);
+    });
+  });
+
+  it('with recovery off, a refused read is not tried again and its row is as before', async () => {
+    const { tables, io } = setup();
+    io.now = () => morning;
+    io.send.mockResolvedValueOnce({ status: 'failed', failureKind: 'refused_retry', errorMessage: 'telegram sendMessage 429: Too Many Requests' });
+    await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+    io.now = () => morning + 10 * 60_000;
+    expect(await sendEdition(io)).toBe('already_claimed');
+    expect(Object.keys(tables.notification_deliveries[0]!)).not.toContain('provider_message_id');
+    expect(tables.notification_deliveries[0]).toMatchObject({ error_message: 'telegram sendMessage 429: Too Many Requests' });
+  });
+
   it('shows again what a read that failed to send held, and never what a delivered one held', async () => {
     const { tables, io } = setup();
     tables.ipos = [{ symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-15', exchange: 'NYSE', status: 'priced', offer_price: '18' }];
@@ -364,5 +460,20 @@ describe('private delivery', () => {
     await expect(sendEdition(io)).rejects.toThrow();
     expect(await sendEdition(io)).toBe('already_claimed');
     expect(io.send).toHaveBeenCalledOnce();
+  });
+});
+
+// The hourly watch pages when a read slot has no claim, but only where a read was owed. Its test for
+// "owed" (reads_wanted in workers/stock_scanner/delivery_watch.py) must be this file's sender's own.
+// The same made-up readers go through both: here, and in tests/test_delivery_watch.py.
+describe('a read is owed: one rule for the app and for the watch', () => {
+  it.each(owed.cases)('$name', async (shared) => {
+    const { tables, io } = setup();
+    tables.user_alert_preferences = shared.readers.map((patch, i) => ({ ...owed.base, ...patch, user_id: i === 0 ? 'only' : 'ordinary' }));
+    io.now = () => Date.parse(owed.slots[shared.slot as keyof typeof owed.slots]);
+    // The app refuses two readers by throwing: nobody is sent a read, which is "not owed" to the watch.
+    const outcome = await sendEdition(io).catch(() => 'refused');
+    expect(outcome).toBe(shared.owed ? 'sent' : shared.readers.length > 1 ? 'refused' : 'paused');
+    expect(io.send).toHaveBeenCalledTimes(shared.owed ? 1 : 0);
   });
 });

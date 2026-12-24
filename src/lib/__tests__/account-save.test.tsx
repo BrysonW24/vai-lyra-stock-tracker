@@ -21,7 +21,9 @@ import { NextBestActions } from '@/components/NextBestActions';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { CheckInCard } from '@/components/preferences/CheckInCard';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
+import { accountSave } from '@/lib/account-save';
 import { saveAlertPrefs } from '@/lib/alert-prefs';
+import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import type { OnboardingState } from '@/lib/onboarding';
 import { saveOnboardingBeat } from '@/lib/onboarding-beat';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -115,5 +117,39 @@ describe.each(saves)('%s', (_name, route, save) => {
     hoisted.account = true;
     await save();
     await waitFor(() => expect(writes).toContain(route));
+  });
+});
+
+/**
+ * Look around has no session, so the account could only answer "Sign in to save your portfolio" once a
+ * holding was typed. It is kept on this device instead, where setup keeps a tour's answers.
+ */
+describe('a holding added on a tour', () => {
+  const addHolding = saves[0][2];
+  beforeEach(() => {
+    hoisted.account = true;
+    document.cookie = 'lyra_demo=1';
+  });
+  afterEach(() => {
+    document.cookie = 'lyra_demo=; max-age=0';
+  });
+
+  it('is kept on this device, and the account is asked nothing', async () => {
+    await addHolding();
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([expect.objectContaining({ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 })]));
+    expect(writes).not.toContain('/api/portfolio');
+  });
+
+  it('asks before a second buy takes the place of the first', async () => {
+    saveLocalHoldings([{ symbol: 'NVDA', quantity: 3, averageBuyPrice: 90 }]);
+    await addHolding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 2 more' }));
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([expect.objectContaining({ symbol: 'NVDA', quantity: 5, averageBuyPrice: 94 })]));
+    expect(writes).not.toContain('/api/portfolio');
+  });
+
+  it('still sends the account a save that this device cannot keep', async () => {
+    await accountSave('/api/watchlist', { method: 'POST', body: '{}' });
+    expect(writes).toContain('/api/watchlist');
   });
 });
