@@ -4,6 +4,8 @@
  * here is scoped to the paired user id.
  */
 import type { SupabaseLike } from '@/lib/subscribe-store';
+import { LEVEL_HELD, levelHold, type LevelHold } from '@/lib/alert-status';
+import { BRIEFINGS_ONLY } from './briefing-mode';
 import { RESEARCH_SUFFIX } from './templates';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from './types';
 
@@ -23,9 +25,18 @@ const number = (value: unknown): number | null => {
 };
 
 /** Null when the read failed, so settings that could not be seen are never described as not set. */
-async function preferences(ctx: AccountContext): Promise<Record<string, unknown> | null> {
+async function preferences(ctx: Pick<AccountContext, 'client' | 'userId'>): Promise<Record<string, unknown> | null> {
   const { data, error } = await ctx.client.from('user_alert_preferences').select('*').eq('user_id', ctx.userId).maybeSingle();
   return error ? null : ((data as Record<string, unknown> | null) ?? {});
+}
+
+/** Why a level this account sets sends no alert, or null when one is sent. */
+const held = (prefs: Record<string, unknown>, now: Date): LevelHold | null => levelHold(prefs, DEFAULT_NOTIFICATION_PREFERENCES, now.getTime());
+
+/** For a chat that has just connected. A read that failed is null: the usual message, as before. */
+export async function levelHeldFor(ctx: Pick<AccountContext, 'client' | 'userId' | 'now'>): Promise<LevelHold | null> {
+  const prefs = await preferences(ctx).catch(() => null);
+  return prefs && held(prefs, ctx.now);
 }
 
 /** Kept word for word: it protects someone who was sent a real connect link and tapped it. */
@@ -41,13 +52,14 @@ export interface ConnectedReply {
  * What a chat is told the moment it is connected to an account, in the approved short shape: what will
  * arrive, that the account can download and delete what is held, and the safety line as the last words
  * before the research line. `reads` is whether morning and evening reads are switched on for accounts.
+ * `hold` is why this account is sent no alert at a level, so the message never promises one.
  */
-export function connectedReply(base: string, reads: boolean): ConnectedReply {
+export function connectedReply(base: string, reads: boolean, hold: LevelHold | null = null): ConnectedReply {
   const button = base.startsWith('https://');
   const text = [
     '<b>Telegram is connected ✅</b>',
     '',
-    reads ? 'A morning and an evening read arrive at your message times, with alerts on your names.' : 'You get a message when a price crosses a level you set.',
+    hold ? LEVEL_HELD[hold] : reads ? 'A morning and an evening read arrive at your message times, with alerts on your names.' : 'You get a message when a price crosses a level you set.',
     'Summaries follow your settings.',
     // With no button to carry it, the way to the settings is said in words.
     ...(button ? [] : ['Choose your alerts under Account > Notifications.']),
@@ -62,17 +74,20 @@ const UNREAD_SETTINGS = 'Your settings could not be read - try again in a minute
 /** For a typed command: a read that failed is never "not connected" or "nothing there". */
 export const UNREAD_ACCOUNT = 'Your account could not be read right now - try again in a minute.';
 
+/** What the reader chose about single stocks, or why none are sent. */
+function pingsLine(mode: string, hold: LevelHold | null, briefs: boolean): string {
+  if (mode === 'muted') return 'Your alerts are muted.';
+  if (hold === 'paused') return LEVEL_HELD[hold];
+  if (briefs) return hold ? LEVEL_HELD[hold] : 'You get the daily reads, and single stocks reach you only when they cross a level you set.';
+  if (mode === 'live' || mode === 'custom') return 'You chose alerts about single stocks as they happen.';
+  if (mode === 'quiet') return `You chose quiet alerts: portfolio risk${hold ? ' and strong setups' : ', strong setups and your own levels'}.`;
+  return hold ? LEVEL_HELD[hold] : 'You have not chosen an alert mode, so single stocks reach you only when they cross a level you set.';
+}
+
 async function why(ctx: AccountContext): Promise<string> {
   const prefs = await preferences(ctx);
   if (!prefs) return UNREAD_SETTINGS;
-  const mode = String(prefs.alert_mode ?? '');
-  const pings = ['live', 'custom'].includes(mode)
-    ? 'You chose alerts about single stocks as they happen.'
-    : mode === 'quiet'
-      ? 'You chose quiet alerts: portfolio risk, strong setups and your own levels.'
-      : mode === 'muted'
-        ? 'Your alerts are muted.'
-        : 'You have not chosen an alert mode, so single stocks reach you only when they cross a level you set.';
+  const pings = pingsLine(String(prefs.alert_mode ?? ''), held(prefs, ctx.now), prefs.frequency === BRIEFINGS_ONLY);
   return `This chat is connected to your Lyra account. ${pings} Scheduled summaries follow your message times: ${ctx.base}/account/schedule`;
 }
 
@@ -99,7 +114,9 @@ async function level(ctx: AccountContext, args: string): Promise<string> {
     if (!set.length) return 'You have no levels set. Set one on a watched name with /level NVDA 120.';
     const checked = await scanned(ctx, set.map((row) => row.symbol));
     const lines = set.map((row) => `${row.symbol} ${money(number(row.target_price)!)}${checked && !checked.has(row.symbol) ? ' - saved, not yet checked' : ''}`);
-    return ['Your levels:', ...lines, ONLY_SCANNED, 'Change one with /level NVDA 120, or remove it with /level NVDA off.'].join('\n');
+    const prefs = await preferences(ctx);
+    const hold = prefs && held(prefs, ctx.now);
+    return ['Your levels:', ...lines, ...(hold ? [LEVEL_HELD[hold]] : []), ONLY_SCANNED, 'Change one with /level NVDA 120, or remove it with /level NVDA off.'].join('\n');
   }
   const off = rawPrice.toLowerCase() === 'off';
   const price = number(rawPrice.replace(/^\$/, '').replace(/,/g, ''));
@@ -124,9 +141,13 @@ async function level(ctx: AccountContext, args: string): Promise<string> {
   const saved = `Saved: your ${symbol} level is ${money(price!)}.`;
   const checked = await scanned(ctx, [symbol]);
   if (checked?.has(symbol)) {
-    // Muted alerts send nothing when the level is crossed, so the promise is not made to an account that muted them.
+    // The promise is made only to an account that would be sent the alert, so never when its settings could not be read.
     const prefs = await preferences(ctx);
-    if (prefs && (prefs.alert_mode === 'muted' || prefs.mute_all === true)) return `${saved} Lyra scans ${symbol}, but your alerts are muted, so it will not message you when an hourly close crosses it.`;
+    if (!prefs) return `${saved} Lyra scans ${symbol}, but your alert settings could not be read just now, so it cannot say if an alert will be sent.`;
+    if (prefs.alert_mode === 'muted' || prefs.mute_all === true) return `${saved} Lyra scans ${symbol}, but your alerts are muted, so it will not message you when an hourly close crosses it.`;
+    const hold = held(prefs, ctx.now);
+    if (hold) return `${saved} ${LEVEL_HELD[hold]}`;
+    if ((prefs.muted_symbols as string[] | null | undefined)?.includes(symbol)) return `${saved} Alerts about ${symbol} are muted, so no alert will be sent. /unmute ${symbol} turns them on.`;
     return `${saved} Lyra scans ${symbol}, and tells you when an hourly close crosses it.`;
   }
   return checked ? `${saved} It is not checked yet: Lyra does not scan ${symbol}. ${ONLY_SCANNED}` : `${saved} ${ONLY_SCANNED}`;
@@ -152,7 +173,8 @@ async function when(ctx: AccountContext): Promise<string> {
   const prefs = await preferences(ctx);
   const { quietStart, quietEnd } = DEFAULT_NOTIFICATION_PREFERENCES;
   const quiet = !prefs ? 'Your quiet hours could not be read just now.' : prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_start ?? quietStart).slice(0, 5)} to ${String(prefs.quiet_end ?? quietEnd).slice(0, 5)}.`;
-  return `A level you set is checked hourly while the US market is scanned, and only on names Lyra scans. Scheduled summaries follow the US close, at most two in a day. ${quiet}`;
+  const hold = prefs && held(prefs, ctx.now);
+  return `A level you set is checked hourly while the US market is scanned, and only on names Lyra scans. ${hold ? `${LEVEL_HELD[hold]} ` : ''}Scheduled summaries follow the US close, at most two in a day. ${quiet}`;
 }
 
 /** The names this account muted. Null when the read failed, so an unknown list is never shown as empty. */

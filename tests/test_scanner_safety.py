@@ -384,3 +384,53 @@ def test_a_setup_alert_carries_its_days_move_and_whether_the_day_had_closed(monk
     assert {key: decision.payload[key] for key in figures} == figures
     assert decision.payload["close"] == signal.raw_payload["close"]
     assert not figures.keys() & signal.raw_payload.keys()
+
+
+# --------------------------------------------------------------------------------------------
+# Briefings only: the scheduled reads, and one alert about a stock, a level the reader set.
+
+
+def _level(user_id: str) -> AlertDecision:
+    return AlertDecision(True, "AAA", "reader_level_below", "multi_channel", "AAA closed the hour at US$99.00, below the US$100.00 level you set.", 12,
+                         {"target_price": 100.0, "current_price": 99.0, "dedupe_key": "reader_level:AAA:below:100.00:2026-12-22"}, user_id=user_id)
+
+
+def _briefings_scan(monkeypatch, prefs, settings=None, ok=True):
+    """One whole scan where a holding is in trouble and a level is crossed: what the router was given, and the direct sends."""
+    repo = _repo(user_ids=[OPERATOR], positions=[_losing_position(OPERATOR)])
+    repo.load_user_alert_preferences.return_value = prefs
+    repo.load_notification_channel.return_value = {"destination": "own-chat"}
+    monkeypatch.setattr(scanner, "reader_level_decisions", lambda *_a: [_level(OPERATOR)])
+    routed: list[tuple] = []
+
+    def dispatch(_settings, **event):
+        routed.append((event["alert_type"], event["payload"].get("dedupe_key")))
+        return DispatchResult(attempted=True, ok=ok, error_message=None if ok else "dispatch timed out")
+
+    sends: list = []
+    try:
+        _run(monkeypatch, repo, settings=settings or _dispatching_settings(), dispatch=dispatch, sends=sends)
+    except SystemExit:
+        assert not ok
+    return routed, sends
+
+
+def test_on_briefings_only_the_scan_sends_a_crossed_level_and_nothing_else(monkeypatch) -> None:
+    everyone, _ = _briefings_scan(monkeypatch, {})
+    assert {kind for kind, _ in everyone} > {"reader_level_below"}  # the same scan has other alerts to give
+
+    routed, sends = _briefings_scan(monkeypatch, {"frequency": "briefings_only"})
+    assert routed == [("reader_level_below", "reader_level:AAA:below:100.00:2026-12-22")]
+    assert sends == []
+
+
+@pytest.mark.parametrize("router", [True, False], ids=["the dispatch failed", "there is no router"])
+def test_on_briefings_only_a_level_never_goes_round_the_router(monkeypatch, router) -> None:
+    # A direct send knows no mute and no "told once" key, and a dispatch that timed out may have arrived.
+    settings = _dispatching_settings() if router else replace(base_settings(), default_user_id=OPERATOR, telegram_chat_id="operator-chat")
+    assert _briefings_scan(monkeypatch, {}, settings, ok=False)[1]  # the fallback is there for an account on alerts
+    assert _briefings_scan(monkeypatch, {"frequency": "briefings_only"}, settings, ok=False)[1] == []
+
+
+def test_on_briefings_only_the_accounts_own_alerts_switch_still_stops_a_level(monkeypatch) -> None:
+    assert _briefings_scan(monkeypatch, {"frequency": "briefings_only", "alerts_enabled": False}) == ([], [])

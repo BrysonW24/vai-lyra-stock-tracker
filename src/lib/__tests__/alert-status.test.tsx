@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { render, waitFor } from '@testing-library/react';
-import { alertFactsFromRow, alertStatus, type AlertStatusFacts } from '@/lib/alert-status';
+import { alertFactsFromRow, alertStatus, levelHold, type AlertStatusFacts } from '@/lib/alert-status';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
+import { alertsNow } from '@/lib/home-account';
+import { alertsLine } from '@/components/simple/SimpleAlerts';
 import { AlertModeChoice } from '@/components/notifications/AlertModeChoice';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
 
@@ -16,6 +18,32 @@ const on: AlertStatusFacts = {
   quietStart: '23:00',
   quietEnd: '06:00',
 };
+
+describe('a price level the reader set', () => {
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  it.each([
+    [{ frequency: 'briefings_only', alert_mode: 'live' }, null],
+    [{ frequency: 'briefings_only', level_alerts: false }, 'off'],
+    [{ frequency: 'briefings_only', alerts_enabled: false }, 'paused'],
+    [{ frequency: 'briefings_only', mute_all: true }, 'paused'],
+    [{ frequency: 'hourly', muted_until: later }, 'paused'],
+    [{ frequency: 'hourly', alerts_enabled: false }, 'paused'],
+    [{ frequency: 'hourly', alert_mode: 'live', level_alerts: false }, 'off'],
+    [{ frequency: 'hourly', alert_mode: 'balanced' }, null],
+    [null, null],
+  ] as const)('%j holds it: %s', (row, hold) => {
+    expect(levelHold(row, DEFAULT_NOTIFICATION_PREFERENCES)).toBe(hold);
+  });
+
+  it('is all Home counts for an account on briefs only', () => {
+    const rows = [{ symbol: 'NVDA', target_price: 150 }];
+    expect(alertsLine(alertsNow(rows, { frequency: 'briefings_only', alert_mode: 'live' }, []))).toBe('Briefs, and price levels on 1 name');
+    for (const row of [{ level_alerts: false }, { muted_symbols: ['NVDA'] }]) expect(alertsLine(alertsNow(rows, { frequency: 'briefings_only', alert_mode: 'live', ...row }, []))).toBe('Briefs only, no stock alerts');
+    // A move is not a level, even while the scanner sends moves.
+    expect(alertsNow([{ symbol: 'NVDA', target_price: null }], { frequency: 'briefings_only', alert_mode: 'live' }, [], new Date(), true)).toEqual({ state: 'briefs', names: 0 });
+    expect(alertsLine(alertsNow(rows, { frequency: 'hourly', alert_mode: 'live' }, []))).toBe('Price levels on 1 name');
+  });
+});
 
 describe('one word for alerts', () => {
   it('follows the senders: a lasting mute, then briefings only, then the switch, then no mode chosen', () => {

@@ -185,6 +185,8 @@ export interface NotificationPreferences {
   macroAlerts: boolean;
   /** False for a reader who never chose an alert mode: no per-stock pings, only levels they set. */
   perStockPings?: boolean;
+  /** The account gets the scheduled reads, and no alert but a level the reader set (user_alert_preferences.frequency). */
+  briefingsOnly?: boolean;
   themeAlerts: boolean;
 }
 

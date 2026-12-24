@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useBookAlerts, useBookBell, WatchlistAlerts } from '@/components/watchlist/BookAlerts';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
@@ -166,6 +166,39 @@ describe('alerts for a book', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
+  it.each([
+    ['is on briefs only, whatever mode was chosen before', { briefingsOnly: true }, {}, 'Briefs only', 'You get briefs, and only a price level you set sends an alert.'],
+    ['is on briefs only with no mode chosen', { briefingsOnly: true }, { perStockPings: false }, 'Briefs only', 'You get briefs, and only a price level you set sends an alert.'],
+    ['is on briefs only with level alerts off', { briefingsOnly: true }, { levelAlerts: false }, 'Briefs only', 'You get briefs only, so no alert about a stock is sent.'],
+    ['has paused alerts', {}, { muteAll: true }, 'Alerts paused', 'Alerts are paused, so none are sent.'],
+    ['has paused alerts, briefs too', { briefingsOnly: true }, { muteAll: true }, 'Alerts paused', 'Alerts are paused, so none are sent.'],
+    ['has nowhere to send them', {}, { pushEnabled: false }, 'Connect alerts', 'No place is connected, so none are sent.'],
+    ['has levels off and no mode chosen', {}, { perStockPings: false, levelAlerts: false }, 'Choose your alerts', 'You have not chosen your alerts, so none are sent.'],
+  ])('never says alerts are on for a reader who %s', async (_who, account, saved, word, sentence) => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, ...account, preferences: { ...preferences, mutedSymbols: [], ...saved } }));
+    watch();
+    fireEvent.click(await screen.findByRole('button', { name: word }));
+    const list = screen.getByRole('dialog', { name: 'Alerts' });
+    expect(list.textContent).toContain(sentence);
+    expect(document.body.textContent).not.toMatch(/Alerts on for/);
+    expect(within(list).queryByRole('button', { name: 'Alert me on all' })).toBeNull();
+    // Each name keeps its saved switch, so a choice can still be made before alerts are back.
+    expect(within(list).getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+    fireEvent.click(within(list).getByRole('button', { name: /NVIDIA/ }));
+    expect(screen.getByRole('dialog', { name: 'Alert me about NVIDIA' }).textContent).toContain(sentence);
+  });
+
+  it('lists only the level a reader set when no mode is chosen, which is all that is sent', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: { ...preferences, mutedSymbols: [], strongSetupAlerts: true, perStockPings: false } }));
+    watch();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose your alerts' }));
+    const list = screen.getByRole('dialog', { name: 'Alerts' });
+    expect(list.textContent).toContain('For now, only a price level you set sends an alert.');
+    const row = (name: string) => screen.getByRole('switch', { name }).closest('li')!.textContent;
+    expect(row('NVDA')).toBe('NVIDIA$140 level');
+    expect(row('AMD')).toBe('Advanced Micro DevicesNo level set');
+  });
+
   it('says a name is off in its own sheet, and turns only that name back on', async () => {
     const writes: unknown[] = [];
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
@@ -257,5 +290,30 @@ describe('alerts for a book', () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
     expect(writes).toEqual([{ preferences: { strongSetupAlerts: false } }]);
+  });
+
+  // A saved level that sends nothing looks the same as one that does, so the form says which it is.
+  it.each([
+    ['briefs only, when a level sends', { briefingsOnly: true }, {}, null, false],
+    ['briefs only with level alerts off', { briefingsOnly: true }, { levelAlerts: false }, 'Lyra saves this price, but your price level alerts are off, so no alert will be sent.', false],
+    ['briefs only with the account\'s alerts off', { briefingsOnly: true }, { instantAlerts: false }, 'Lyra saves this price, but your alerts are paused, so no alert will be sent.', false],
+    ['briefs only and muted, which that page can undo', { briefingsOnly: true }, { muteAll: true }, 'Lyra saves this price, but your alerts are paused, so no alert will be sent.', true],
+    ['paused', {}, { muteAll: true }, 'Lyra saves this price, but your alerts are paused, so no alert will be sent.', true],
+    ['level alerts off', {}, { levelAlerts: false }, 'Lyra saves this price, but your price level alerts are off, so no alert will be sent.', true],
+    ['alerts that do come', {}, {}, null, false],
+    ['no mode chosen, when a level still sends', {}, { perStockPings: false }, null, false],
+  ])('says it where a level is typed, even for the first name: %s', async (_name, account, prefs, words, link) => {
+    const push = { activeSubscriptions: 1, vapidPublicKey: '', configured: false };
+    const fetch = vi.fn(async () => Response.json({ ok: true, push, channels: [{ channelType: 'telegram', destination: '1', isVerified: true, isActive: true }], ...account, preferences: { ...preferences, ...prefs } }));
+    vi.stubGlobal('fetch', fetch);
+    const { container } = render(<WatchlistAlerts names={[]}><AddWatchRuleForm /></WatchlistAlerts>);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await act(async () => {});
+    const note = () => container.querySelector('[data-level-held]');
+    expect(note()).toBeNull();
+    fireEvent.change(container.querySelector('input[name="targetPrice"]')!, { target: { value: '150' } });
+    if (words === null) return expect(note()).toBeNull();
+    expect(note()?.textContent).toContain(words);
+    expect(Boolean(note()?.querySelector('a[href="/account/notifications"]'))).toBe(link);
   });
 });

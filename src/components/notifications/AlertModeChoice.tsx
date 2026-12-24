@@ -14,15 +14,18 @@ export function AlertModeChoice({
   busy,
   onChoose,
   status,
+  levels = true,
 }: {
   choice: AlertsChoice | null;
   /**
    * The shared word (src/lib/alert-status.ts). An account whose alerts switch is off sends no stock
    * alert whatever the choice, so no choice shows as pressed and the line names the switch that does.
    * Under briefs only the choice still applies to the briefs (send-edition reads the mute and quiet
-   * hours), so it stays pressed and the line says it never starts stock alerts.
+   * hours), so it stays pressed and the line says it starts no other stock alert.
    */
   status?: AlertStatus;
+  /** False when a level the reader set sends no alert: that switch, or the account's alerts, is off. */
+  levels?: boolean;
   /** When a running snooze ends. A choice leaves it running. */
   snoozedUntil?: string | null;
   busy: boolean;
@@ -39,7 +42,9 @@ export function AlertModeChoice({
     : briefsOnly && snoozeEnds
       ? [`Snoozed until ${snoozeEnds}.`, 'Your scheduled briefs are not sent until then.', 'Your choice here keeps the snooze.']
       : briefsOnly
-        ? ['Briefs only.', 'Your scheduled briefs arrive, with no alerts about a single stock.', 'On and Quiet hours apply to your briefs, and neither starts stock alerts.']
+        ? levels
+          ? ['Briefs only.', 'Your scheduled briefs arrive, and an alert when a price crosses a level you set.', 'On and Quiet hours apply to both, and neither starts any other stock alert.']
+          : ['Briefs only.', 'Your scheduled briefs arrive, with no alerts about a single stock.', 'On and Quiet hours apply to your briefs, and neither starts stock alerts.']
         : held
           ? ['Alerts off.', 'Alerts about a single stock are switched off for your account.', 'Turn on Instant alerts in How alerts work, under More alerts, to get them again.']
           : snoozeEnds

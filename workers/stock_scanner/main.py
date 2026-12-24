@@ -565,10 +565,12 @@ def main() -> None:
                 # skip: the router holds and releases, and a direct send from here goes silently.
                 chat_id = None
                 silent = False
+                briefings_only = False
                 if decision.user_id:
                     user_prefs = repository.load_user_alert_preferences(decision.user_id)
                     ticker_prefs = repository.load_ticker_alert_preferences(decision.user_id, decision.symbol)
                     silent = in_quiet_hours(user_prefs)
+                    briefings_only = user_prefs.get("frequency") == "briefings_only"
                     can_send, gate_reason = should_send_alert_to_user(user_prefs, ticker_prefs, decision.alert_type)
                     if not can_send:
                         LOGGER.info("User alert gated: %s", decision.alert_type)
@@ -630,6 +632,12 @@ def main() -> None:
                         # hours). The failure is on the alert log, and a failed row starts no cooldown,
                         # so the next scan tries again.
                         continue
+
+                if briefings_only:
+                    # A direct send knows no mute, no level switch and no "told once" key, and a dispatch that
+                    # failed may still have arrived. For this reader a missed level is better than a wrong one.
+                    LOGGER.info("User alert left to the router: %s", decision.alert_type)
+                    continue
 
                 alerts_sent += _send_and_log_alert(
                     repository,

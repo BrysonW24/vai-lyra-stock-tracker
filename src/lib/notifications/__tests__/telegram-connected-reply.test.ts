@@ -35,6 +35,14 @@ describe('the chat-connected message', () => {
     expect(text).not.toContain('crosses a level');
   });
 
+  it('promises no alert to an account that is sent none, with reads on or off', () => {
+    for (const reads of [true, false]) {
+      const text = connectedReply('https://lyra.example', reads, 'off').text;
+      expect(text).toContain('\n\nYour price level alerts are off, so no alert will be sent.\nSummaries follow your settings.\n');
+      expect(text).not.toMatch(/crosses a level|alerts on your names/);
+    }
+  });
+
   it('carries one button to the alert settings', () => {
     expect(connectedReply('https://lyra.example', false).keyboard).toEqual({
       inline_keyboard: [[{ text: 'Choose your alerts', url: 'https://lyra.example/account/notifications' }]],

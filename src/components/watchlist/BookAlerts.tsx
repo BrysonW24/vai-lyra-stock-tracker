@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
+import { LEVEL_HELD } from '@/lib/alert-status';
 import { formatCurrency } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
@@ -48,9 +49,16 @@ async function readAlerts(signal?: AbortSignal) {
 
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
 const SheetOpenContext = createContext(false);
+type LevelHeld = { line: string; settings: boolean } | null;
+const LevelHeldContext = createContext<LevelHeld>(null);
 
 export function useBookBell() {
   return useContext(BellContext);
+}
+
+/** Why a level set on this page sends no alert, or null when it does. */
+export function useLevelHeld(): LevelHeld {
+  return useContext(LevelHeldContext);
 }
 
 /** True while the alert sheet is over the page, so the page's own gradient button can go quiet behind it. */
@@ -69,7 +77,8 @@ export function SoloAlertsLine() {
 /** Share one account read between the headline, the bells and the sheet. Solo keeps its names on device. */
 export function useBookAlerts({ kind, names, solo }: Book) {
   const unique = [...new Map(names.map((name) => [name.symbol, name])).values()];
-  const account = !solo && unique.length > 0;
+  // An empty Watchlist reads the account too: the first level is typed there, and the form says when no alert follows.
+  const account = !solo && (unique.length > 0 || (kind === 'watchlist' && isSupabaseConfigured()));
   const [delivery, setDelivery] = useState<NotificationApiState | null>();
   const prefs = delivery?.preferences;
   const [readFailed, setReadFailed] = useState(false);
@@ -142,11 +151,25 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   }
   const muted = new Set(prefs.mutedSymbols.map((symbol) => symbol.toUpperCase()));
   const count = unique.filter(({ symbol }) => !muted.has(symbol)).length;
-  const paused = prefs.muteAll || prefs.alertMode === 'muted' || !prefs.instantAlerts;
+  const muteOn = prefs.muteAll || prefs.alertMode === 'muted';
+  // Briefs only stops every alert about a stock but a level the reader set, whatever mode was chosen before it (should_send_alert_to_user).
+  const briefsOnly = !muteOn && delivery.briefingsOnly === true;
+  const paused = muteOn || !prefs.instantAlerts;
   const telegram = !!verifiedDestination(delivery, 'telegram');
   const connected = phone.accountEnabled || telegram ||
     !!verifiedDestination(delivery, 'whatsapp') || !!verifiedDestination(delivery, 'slack');
-  const setup = paused ? 'Alerts paused' : !connected ? 'Connect alerts' : prefs.perStockPings === false ? 'Choose your alerts' : null;
+  const setup = briefsOnly ? 'Briefs only' : paused ? 'Alerts paused' : !connected ? 'Connect alerts' : prefs.perStockPings === false ? 'Choose your alerts' : null;
+  // On briefs only, and with no mode chosen, a level the reader set still sends its alert (router.ts isReaderLevel).
+  const levelsOnly = !paused && connected && (briefsOnly || prefs.perStockPings === false) && prefs.levelAlerts !== false;
+  /** What is true of every name in the sheet when `setup` holds alerts back. */
+  const held = briefsOnly ? levelsOnly ? 'You get briefs, and only a price level you set sends an alert.' : 'You get briefs only, so no alert about a stock is sent.'
+    : setup === 'Alerts paused' ? 'Alerts are paused, so none are sent.'
+    : setup === 'Connect alerts' ? 'No place is connected, so none are sent.'
+    : levelsOnly ? 'For now, only a price level you set sends an alert.'
+    : 'You have not chosen your alerts, so none are sent.';
+  const why = paused ? LEVEL_HELD.paused : !connected ? 'No place is connected, so no alert will be sent.' : prefs.levelAlerts === false ? LEVEL_HELD.off : null;
+  // On briefs only, Notifications shows neither the level switch nor the account's alerts switch, so no link goes there for them.
+  const levelHeld: LevelHeld = why === null ? null : { line: why, settings: !briefsOnly || (prefs.instantAlerts && !connected) };
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
   const movement = portfolio ? 'portfolioMovementAlerts' : 'watchlistMovementAlerts';
@@ -158,14 +181,16 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
     ? formatCurrency(level, tradeCurrency(selected!.symbol)) : 'No level set';
   const hasLevel = !!level && Number.isFinite(level) && !selected?.levelUnchecked;
+  const levelOf = (name: Name) => !!name.targetBuyZone && Number.isFinite(name.targetBuyZone) && !name.levelUnchecked;
   function description(name: Name) {
     if (muted.has(name.symbol)) return 'Off';
+    if (levelsOnly && !levelOf(name)) return 'No level set';
     const parts: string[] = [];
-    const sizes = moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
+    const sizes = levelsOnly ? [] : moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
     if ((portfolio || WATCHLIST_ALERTS_SENT) && prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
     // A whole-dollar level reads "$430 level", as the list is drawn; cents stay when the level has them.
     if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol)).replace(/\.00$/, '')} level`);
-    if (prefs?.strongSetupAlerts) parts.push('strong setup');
+    if (prefs?.strongSetupAlerts && !levelsOnly) parts.push('strong setup');
     return parts.join(' · ') || name.symbol;
   }
   // The names that are off come last, as the list is drawn; each group keeps the book's own order. The order is
@@ -199,7 +224,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const sheet = (
     <Sheet open={!!open} title={selected ? `Alert me about ${selected.companyName || selected.symbol}` : 'Alerts'} onClose={close}>
       <div className="space-y-3">
-        {setup && <p className="text-sm text-ink-2">{setup}. <TextAction label="Settings" href={settings} /></p>}
+        {setup && <p className="text-sm text-ink-2">{held} <TextAction label="Settings" href={settings} /></p>}
         {selected ? (
           <>
             {/* A name is turned off in the list, one tap back. A name that is off says so here, with the way back on. */}
@@ -219,19 +244,20 @@ export function useBookAlerts({ kind, names, solo }: Book) {
                   the switch is the account's level alerts, said as "all names"; it is off and still while this name
                   has no level. The level itself is changed from the link under it. */}
               <SwitchRow name="Crosses my price level" second={hasLevel ? `${levelText} \u00b7 all names` : levelText}
-                checked={hasLevel && prefs.levelAlerts !== false} disabled={busy || !hasLevel}
+                checked={hasLevel && prefs.levelAlerts !== false} disabled={busy || !hasLevel} quiet={!!setup && !levelsOnly}
                 onChange={(levelAlerts) => void save(() => ({ levelAlerts }))} />
               <li className="flex justify-end border-b border-line"><TextAction {...levelAction} /></li>
               {typeof prefs.strongSetupAlerts === 'boolean' ? (
                 <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE} · all names`}
-                  checked={prefs.strongSetupAlerts} disabled={busy} onChange={(strongSetupAlerts) => void save(() => ({ strongSetupAlerts }))} />
+                  checked={prefs.strongSetupAlerts} disabled={busy} quiet={!!setup} onChange={(strongSetupAlerts) => void save(() => ({ strongSetupAlerts }))} />
               ) : <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE}`} action={{ label: 'Settings', href: settings }} />}
             </ul>
           </>
         ) : (
           <>
-            <AlertsLine line={`Alerts on for ${count} of ${unique.length}`}
-              action={!setup && count < unique.length ? { label: 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined} />
+            {/* Never a count of names that are on while `setup` says why none of them is sent. */}
+            {!setup && <AlertsLine line={`Alerts on for ${count} of ${unique.length}`}
+              action={count < unique.length ? { label: 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined} />}
             <ul>
               {listed.map((name) => (
                 <li key={name.symbol} className="flex items-center gap-3 border-b border-line py-1.5 last:border-0">
@@ -244,7 +270,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
                     </span>
                   </button>
                   <Toggle label={name.symbol} largeTarget checked={!muted.has(name.symbol)}
-                    onClassName="bg-blue" offClassName="bg-line-strong"
+                    onClassName={!setup || (levelsOnly && levelOf(name)) ? 'bg-blue' : 'bg-ink-3'} offClassName="bg-line-strong"
                     disabled={busy} onChange={(on) => setEnabled([name.symbol], on)} />
                 </li>
               ))}
@@ -278,16 +304,18 @@ export function useBookAlerts({ kind, names, solo }: Book) {
       </div>
     </Sheet>
   );
-  return { bell, line, sheet, sheetOpen: !!open, closeSheet: close };
+  return { bell, line, sheet, levelHeld, sheetOpen: !!open, closeSheet: close };
 }
 
 /** Watchlist's count and list are siblings in the server-rendered page. */
 export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
-  const { bell, line, sheet, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
+  const { bell, line, sheet, levelHeld, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
   return (
     <BellContext.Provider value={bell}>
       {names.length > 0 && line}
-      <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
+      <LevelHeldContext.Provider value={levelHeld ?? null}>
+        <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
+      </LevelHeldContext.Provider>
       {sheet}
     </BellContext.Provider>
   );

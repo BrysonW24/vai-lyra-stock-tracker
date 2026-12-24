@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { countSend, typeForNotification } from '@/lib/messaging/ledger';
 import { logSend } from '@/lib/messaging/log';
 import { sendWebPush, type StoredPushSubscription } from '@/lib/push/server';
-import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
+import { buildIdempotencyKey, isReaderLevel, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
 import { ALERT_RETRY_WINDOW_MS, recoveryOn, taggedKind, tagReason, type FailureKind } from './delivery-kind';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
 import { buildTelegramTextForEvent } from './telegram-templates';
@@ -162,7 +162,8 @@ async function loadPreferences(
     prefs: {
       ...DEFAULT_NOTIFICATION_PREFERENCES,
       // alert_mode 'muted' folds into muteAll - one enforcement point for both mute surfaces.
-      muteAll: prefsRow.frequency === BRIEFINGS_ONLY || Boolean(prefsRow.mute_all) || snoozed || prefsRow.alert_mode === 'muted',
+      briefingsOnly: prefsRow.frequency === BRIEFINGS_ONLY,
+      muteAll: Boolean(prefsRow.mute_all) || snoozed || prefsRow.alert_mode === 'muted',
       // 'balanced' is the column's own default, so only these three mean the reader chose.
       perStockPings: ['live', 'quiet', 'custom'].includes(prefsRow.alert_mode ?? ''),
       alertMode:
@@ -779,6 +780,9 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
         // Prefs may have changed since the failure; a retry must still obey the router.
         // Deferred means inside quiet hours right now - leave it for a later sweep.
         if (!decision.deliver || decision.deferredToDigest) continue;
+        // On briefs only a level is one message, so a send that may have arrived is not sent again,
+        // with recovery off too. An error with no kind on it is one of those.
+        if (prefs.briefingsOnly && isReaderLevel(event) && taggedKind(candidate.error_message) !== 'refused_retry') continue;
         const channelType = candidate.channel as Extract<ChannelType, 'telegram' | 'whatsapp' | 'slack'>;
         if (!decision.channels.includes(channelType)) continue;
         // CLAIM before sending. Two overlapping sweeps both pass the alreadyRetried check above
