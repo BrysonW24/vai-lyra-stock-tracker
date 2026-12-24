@@ -1,7 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
 
 /**
@@ -15,9 +15,6 @@ import { smallTargets } from './tap-sizes';
  *                                                                          measured as a touch phone at 375
  * The tap-size list is a report for a person to read. It fails nothing.
  */
-type SampleUser = { id: string; email: string };
-const ROWS = JSON.parse(readFileSync(join(__dirname, 'rows.json'), 'utf8')) as { users: SampleUser[] };
-const reader = (email: string) => ROWS.users.find((user) => user.email === email)!;
 
 /** The two account states every screen is pictured in. */
 const STATES = [
@@ -89,22 +86,6 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];
-
-/**
- * The made-up session, in the shape the stand-in reads it back (tests/signed-in/stand-in.mjs, tokenFor and
- * sessionFor): a token of three parts that nothing can verify, naming the sample reader.
- */
-function sessionFor(user: SampleUser) {
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const access_token = `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: user.id, role: 'authenticated', aud: 'authenticated', exp: 4102444800 })}.sample`;
-  return { access_token, token_type: 'bearer', expires_in: 31536000, expires_at: 4102444800, refresh_token: `refresh-${user.id}`, user };
-}
-
-/** The cookie the app reads its session from. Its name comes from the stand-in's address (127.0.0.1). */
-async function signIn(page: Page, user: SampleUser) {
-  const value = `base64-${Buffer.from(JSON.stringify(sessionFor(user))).toString('base64url')}`;
-  await page.context().addCookies([{ name: 'sb-127-auth-token', value, domain: 'localhost', path: '/' }]);
-}
 
 /**
  * The tap-size list for one screen (see tap-sizes.ts). At phone width it is measured as a touch phone: the app

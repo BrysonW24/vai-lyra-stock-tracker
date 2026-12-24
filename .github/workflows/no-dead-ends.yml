@@ -1,0 +1,94 @@
+name: No Dead Ends
+
+# Every night: follows every link and presses every button in the app, as a visitor in Look around and as a
+# signed-in reader, at phone and laptop widths. It fails on a page that errors or is not found, a button that
+# does nothing, a link whose value the page it opens ignores, and a page or sheet with no way back.
+#
+# It is the browser suite's walk (tests/walk), on the same build as the signed-in pictures in e2e-smoke.yml: the
+# app with a made-up database (tests/signed-in/stand-in.mjs). No real account, no secret, nothing to send with and
+# no paid AI. What it will not press is one list, tests/walk/rules.ts, and the report prints every match.
+#
+# It gates nothing: no pull request waits for it. A pull request that edits the walk runs it, as its own proof.
+on:
+  schedule:
+    - cron: '50 17 * * *'   # 4:50am Sydney (3:50am in winter), after the tests with the clock moved ahead
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/no-dead-ends.yml'
+      - 'playwright.walk.config.ts'
+      - 'tests/walk/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-dead-ends-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    name: ${{ matrix.reader }}, ${{ matrix.width }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        reader: [look around, signed in]
+        width: [phone, laptop]
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: sample-service-key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install the browser (version pinned by @playwright/test)
+        run: npx playwright install --with-deps chromium
+      # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
+      - name: Start the stand-in for Supabase
+        run: |
+          node tests/signed-in/stand-in.mjs > stand-in.log 2>&1 &
+          for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
+          cat stand-in.log; exit 1
+      - name: Build (against the stand-in)
+        run: npm run build
+      # The made-up page with one fault of each kind goes with every part, so each run proves it can still see them.
+      - name: Follow every link and press every button
+        env:
+          READER: ${{ matrix.reader }}
+          WIDTH: ${{ matrix.width }}
+        run: npx playwright test -c playwright.walk.config.ts --project "$WIDTH" --grep "^(.* )?(made-up|$READER:) "
+      - name: Report
+        if: always()
+        run: node tests/walk/report.mjs >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: no-dead-ends-${{ strategy.job-index }}
+          path: |
+            walk-report/REPORT.md
+            walk-report/pages
+          if-no-files-found: warn
+          retention-days: 14
+
+  notify:
+    needs: [walk]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: "Lyra has a dead end: a link or button does not work"
+          detail: "Open the run. Each part's report names the fault and the path that leads to it."
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
