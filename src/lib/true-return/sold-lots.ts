@@ -98,7 +98,7 @@ function bySale<T extends SoldLot>(lots: T[]): T[][] {
 }
 
 /**
- * Whether a file knows more about a sale than the rows kept: it costs more of the shares, or it finds earlier
+ * Whether a file knows more about these sales than the rows kept: it costs more of the shares, or it finds earlier
  * purchases for them, as sales come off the oldest first and only a longer history has older ones.
  */
 function saysMore(sent: SoldLot[], kept: SoldLot[]): boolean {
@@ -107,6 +107,36 @@ function saysMore(sent: SoldLot[], kept: SoldLot[]): boolean {
   const more = shares(sent) - shares(kept);
   // A file that writes fewer places counts a sale a little differently, and knows no more for it.
   return Math.abs(more) > shares(kept) / 100 + TINY ? more > 0 : shares(sent) > 0 && age(kept) - age(sent) > TINY;
+}
+
+/** The same purchases, give or take a file's rounding. */
+const samePurchases = (sent: SoldLot[], kept: SoldLot[]) =>
+  sent.length === kept.length && sent.every((lot, i) => {
+    const other = kept[i];
+    if (lot.boughtOn !== other.boughtOn || Math.abs(lot.quantity - other.quantity) > 0.006) return false;
+    if (lot.cost === null || other.cost === null) return lot.cost === other.cost;
+    const each = other.cost / other.quantity;
+    return Math.abs(lot.cost / lot.quantity - each) <= each / 200;
+  });
+
+/** Whether new sales use a day's purchases of which the kept rows count more than the file does for the same sales. */
+function usesTheSame(added: SoldLot[], sent: SoldLot[], kept: SoldLot[]): boolean {
+  const on = (lots: SoldLot[], day: string | null) => lots.filter(({ boughtOn }) => boughtOn === day).reduce((sum, { quantity }) => sum + quantity, 0);
+  return added.filter(costed).some(({ boughtOn }) => on(kept, boughtOn) - on(sent, boughtOn) > on(sent, boughtOn) / 100 + TINY);
+}
+
+/**
+ * Whether the file's rows take the place of the kept ones, for every sale of one share at once. Which purchase a sale
+ * used depends on the sales before it, so correcting some and not others would count one purchase twice.
+ */
+function takesOver(sales: SoldLot[][], matches: Map<SoldLot[], StoredLot[]>): boolean {
+  const known = sales.filter((sale) => matches.has(sale));
+  const sent = known.flat();
+  const kept = known.flatMap((sale) => matches.get(sale)!);
+  if (saysMore(sent, kept)) return true;
+  const added = sales.filter((sale) => !matches.has(sale)).flat();
+  if (!added.length || known.every((sale) => samePurchases(sale, matches.get(sale)!))) return false;
+  return !saysMore(kept, sent) || usesTheSame(added, sent, kept);
 }
 
 export interface SalesPlan {
@@ -144,11 +174,15 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
   match(false, (_sale, _stored, _factsAgree, close) => close);
 
   const plan: SalesPlan = { insert: [], undo: [], added: 0, already: 0 };
-  for (const sale of incoming) {
-    const stored = matches.get(sale);
-    if (stored) plan.already += 1;
-    else plan.added += 1;
-    if (!stored || saysMore(sale, stored)) {
+  const shares = new Map<string, SoldLot[][]>();
+  for (const sale of incoming) shares.set(sale[0].symbol, [...(shares.get(sale[0].symbol) ?? []), sale]);
+  for (const sales of shares.values()) {
+    const replace = takesOver(sales, matches);
+    for (const sale of sales) {
+      const stored = matches.get(sale);
+      if (stored) plan.already += 1;
+      else plan.added += 1;
+      if (stored && (!replace || samePurchases(sale, stored))) continue;
       plan.insert.push(...sale.map((lot) => ({ ...lot, tradeNumber: lot.tradeNumber ?? stored?.[0].tradeNumber ?? null })));
       plan.undo.push(...(stored ?? []).map(({ id }) => id));
     }
