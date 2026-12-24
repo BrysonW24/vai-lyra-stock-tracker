@@ -714,7 +714,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     .filter((c) => c.questions.length > 0);
 
   // One gradient control at a time: the newest open confirm card's Confirm, otherwise Send.
-  const openCard = messages.reduce((at, m, i) => ((m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running' || (m.action.type === 'set_level' && m.actionStatus === 'failed'))) || (m.feedback && m.feedback.status !== 'posted') ? i : at), -1);
+  const openCard = messages.reduce((at, m, i) => ((m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running')) || (m.feedback && m.feedback.status !== 'posted') ? i : at), -1);
 
   /**
    * A Do step is the reader's own sentence ("Add NVDA to my watchlist"): tapping it says it, and the
@@ -739,6 +739,9 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
   const doStep = codeNext.doStep && openCard < 0 && !(soloMode && loadLocalWatchlist().some((item) => item.symbol === codeNext.doStep?.symbol))
     ? codeNext.doStep
     : undefined;
+  // A price alert card is drawn with nothing between it and the box: its one link, Open alert settings, sits
+  // under the green line once the alert is set.
+  const levelCardLast = messages[messages.length - 1]?.action?.type === 'set_level';
   // A page the reply points to wins: it is the one step that helps (Set your currency on a declined trade).
   const goStep = nextLink ?? codeNext.goStep;
   const asks: NextStep[] = suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }));
@@ -874,29 +877,12 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     const { symbol, type } = action;
     // The price alert card as ai-price-alert-card.html draws it. The other cards keep their own shape.
     const level = type === 'set_level';
-    const failedLevel = level && m.actionStatus === 'failed';
-    if (level && (m.actionStatus === 'done' || m.actionStatus === 'undone')) {
-      const currency = tradeCurrency(symbol);
-      const notes = [m.actionNote, m.undoNote].filter((line): line is string => Boolean(line));
-      return (
-        <div>
-          {m.actionStatus === 'done' ? (
-            <Notice headline={`Price alert set on ${symbol} at ${levelIn(action.level ?? 0, currency)}.`} lines={notes} />
-          ) : (
-            <Notice
-              headline="Undone."
-              lines={[!action.watch ? `${symbol} is off your watchlist.` : action.watch.level ? `Your ${symbol} level is ${levelIn(action.watch.level, currency)} again.` : `The ${symbol} price alert is off.`, ...notes]}
-            />
-          )}
-          {m.actionStatus === 'done' && m.undoId && <TextAction label="Undo" onClick={() => undoAction(i)} />}
-        </div>
-      );
-    }
-    if (m.actionStatus === 'failed' && !level) {
+    if (m.actionStatus === 'failed') {
       return (
         <div className="space-y-3">
           <Notice
-            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : `Could not add ${symbol}.`}
+            kind={level ? 'trouble' : undefined}
+            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : level ? `Could not set the ${symbol} alert.` : `Could not add ${symbol}.`}
             lines={['Nothing changed.', m.actionError ?? 'Try again.']}
           />
           {m.actionLink ? (
@@ -910,9 +896,11 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       );
     }
     if (m.actionStatus === 'done' || m.actionStatus === 'undone') {
-      return (
-        <div className="flex flex-wrap items-center gap-x-2.5 rounded-panel bg-positive-tint px-3.5 py-0.5 text-ink">
-          <Check aria-hidden size={ICON.body} className="shrink-0 text-positive" />
+      // A price alert that was undone is drawn as the same line in grey: nothing is set any more.
+      const off = level && m.actionStatus === 'undone';
+      const line = (
+        <div className={`flex flex-wrap items-center gap-x-2.5 rounded-panel px-3.5 py-0.5 text-ink ${off ? 'bg-well' : 'bg-positive-tint'}`}>
+          <Check aria-hidden size={ICON.body} className={`shrink-0 ${off ? 'text-ink-3' : 'text-positive'}`} />
           {m.actionStatus === 'done' ? (
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
               {type === 'log_trade'
@@ -921,7 +909,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                     `${symbol} trade logged on this device. Holdings updated.`
                   : `${symbol} trade logged. Cash and holdings updated.`
                 : type === 'set_level'
-                  ? `Price alert set on ${symbol} at ${priceIn(action.level ?? 0, tradeCurrency(symbol))}.`
+                  ? `Price alert set on ${symbol} at ${levelIn(action.level ?? 0, tradeCurrency(symbol))}.`
                   : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
               {m.actionNote ? ` ${m.actionNote}` : ''}
@@ -929,7 +917,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             </p>
           ) : (
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
-              Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : type === 'set_level' && action.watch ? (action.watch.level ? `Your ${symbol} level is ${priceIn(action.watch.level, tradeCurrency(symbol))} again.` : `The ${symbol} price alert is off.`) : `${symbol} is off your ${type === 'add_portfolio' ? 'portfolio' : 'watchlist'}.`}
+              Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : type === 'set_level' && action.watch ? (action.watch.level ? `Your ${symbol} level is ${levelIn(action.watch.level, tradeCurrency(symbol))} again.` : `The ${symbol} price alert is off.`) : `${symbol} is off your ${type === 'add_portfolio' ? 'portfolio' : 'watchlist'}.`}
               {m.undoNote ? ` ${m.undoNote}` : ''}
             </p>
           )}
@@ -943,6 +931,21 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
               <Undo2 size={ICON.small} /> Undo
             </button>
           )}
+        </div>
+      );
+      if (!level || m.actionStatus !== 'done') return line;
+      return (
+        <div>
+          {line}
+          <TextAction href="/account/notifications" label="Open alert settings" />
+        </div>
+      );
+    }
+    if (m.actionStatus === 'demo' && level) {
+      return (
+        <div>
+          <Notice kind="caution" headline={`You're in demo mode - sign in to save ${symbol} to your real watchlist.`} />
+          <TextAction href="/auth/login" label="Sign in" />
         </div>
       );
     }
@@ -1016,9 +1019,9 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             Not now
           </Action>
           {level ? (
-            // While it saves, no button holds the gradient, and the button says so in a word.
+            // While it saves, no button holds the gradient: both are dimmed and the words stay as they were.
             <Action quiet={i !== openCard || running} onClick={() => runAction(i)} disabled={running || !ready}>
-              {running ? 'Saving' : failedLevel ? 'Try again' : 'Confirm'}
+              Confirm
             </Action>
           ) : (
             <Action quiet={i !== openCard} onClick={() => runAction(i)} disabled={running || !ready}>
@@ -1031,14 +1034,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         </p>
       </div>
     );
-    if (!failedLevel) return card;
-    // It could not be set: the card stays, so the reader can try again or leave it.
-    return (
-      <div className="space-y-3">
-        <Notice kind="trouble" headline={`Could not set the ${symbol} alert.`} lines={['Nothing was saved.', ...(m.actionError ? [m.actionError] : [])]} />
-        {card}
-      </div>
-    );
+    return card;
   };
 
   return (
@@ -1242,7 +1238,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                   </div>
                 ))}
 
-              {status === 'idle' && messages.length > 0 && nextSteps.length > 0 && (
+              {status === 'idle' && messages.length > 0 && nextSteps.length > 0 && !levelCardLast && (
                 <div className="space-y-2">
                   <GroupLabel>Next</GroupLabel>
                   <NextSteps steps={nextSteps} />
