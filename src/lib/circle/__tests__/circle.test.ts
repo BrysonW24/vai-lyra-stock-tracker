@@ -387,6 +387,63 @@ describe('circle on the webhook', () => {
     expect(await h.store.recentFeedback()).toEqual([]);
   });
 
+  it('sends the no-answer reply laid out, with Ask again under it only when the free AI was busy', async () => {
+    const busy = harness({ converseDeps: fakeDeps({ complete: async () => ({ ok: false, reason: 'timeout' }) }) });
+    await busy.store.saveMember(member());
+    await handleCircleMessage(message('how is korea?'), busy.io);
+    await busy.flush();
+    const reply = busy.sent.at(-1)!;
+    expect(reply.text.split('\n')[0]).toBe("<b>I can't write an answer just now</b>");
+    expect(reply.options?.parseMode).toBe('HTML');
+    expect(reply.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Ask again', callback_data: 'cl:aa' }]] });
+
+    const usedUp = harness({ converseDeps: fakeDeps({ chargeCaps: async () => ({ ok: false, reason: 'free_pool_exhausted', retryAfterSec: 30_000 }) }) });
+    await usedUp.store.saveMember(member());
+    await handleCircleMessage(message('how is korea?'), usedUp.io);
+    await usedUp.flush();
+    expect(usedUp.sent.at(-1)!.options?.parseMode).toBe('HTML');
+    expect(usedUp.sent.at(-1)!.options?.replyMarkup).toBeUndefined();
+  });
+
+  it('asks the same question again when Ask again is tapped, and takes the button away', async () => {
+    let free = false;
+    const asked: string[] = [];
+    const deps = fakeDeps({ complete: async (request) => (asked.push(request.prompt), free ? { ok: true, text: 'Korea fell with chips.', model: 'm' } : { ok: false, reason: 'timeout' }) });
+    const h = harness({ converseDeps: deps });
+    await h.store.saveMember(member());
+    await handleCircleMessage(message('how is korea?'), h.io);
+    await h.flush();
+    expect(h.sent.at(-1)!.options?.replyMarkup).toBeDefined();
+
+    free = true;
+    expect(await handleCircleTap({ id: 'again1', fromId: '1001', chatId: '1001', messageId: 44, data: 'cl:aa' }, h.io)).toBe(true);
+    await h.flush();
+    expect(h.edits).toEqual([['1001', 44, { inline_keyboard: [] }]]);
+    expect(h.sent.at(-1)!.text).toBe('Korea fell with chips.');
+    expect(asked.at(-1)).toContain('User: how is korea?');
+    // A tap Telegram delivers twice is acted on once.
+    const before = h.sent.length;
+    await handleCircleTap({ id: 'again1', fromId: '1001', chatId: '1001', messageId: 44, data: 'cl:aa' }, h.io);
+    await h.flush();
+    expect(h.sent).toHaveLength(before);
+  });
+
+  it('asks for the question again when none is kept, and never answers from an old copy in a group', async () => {
+    const h = harness({ converseDeps: fakeDeps() });
+    await h.store.saveMember(member());
+    await handleCircleTap({ id: 'again2', fromId: '1001', chatId: '1001', messageId: 45, data: 'cl:aa' }, h.io);
+    await h.flush();
+    expect(h.taps.at(-1)).toEqual(['again2', 'Send your question again.']);
+    expect(h.sent).toEqual([]);
+
+    await h.store.appendTurns('1001', [{ role: 'user', text: 'how is korea?', at: new Date(NOW_MS).toISOString() }]);
+    await handleCircleTap({ id: 'again3', fromId: '1001', chatId: '-500', messageId: 46, data: 'cl:aa' }, h.io);
+    await h.flush();
+    expect(h.taps.at(-1)).toEqual(['again3', 'Send your question again.']);
+    expect(h.sent).toEqual([]);
+    expect(h.edits).toEqual([]);
+  });
+
   it('does not put back a conversation wiped while an answer was being written', async () => {
     const h = harness({ converseDeps: fakeDeps({ complete: async () => ({ ok: true, text: 'Tech fell across Asia.', model: 'm' }) }) });
     await h.store.saveMember(member());
@@ -523,7 +580,40 @@ describe('circle conversation', () => {
     expect(everyone.text).toContain('used up for everyone');
     expect(everyone.text).toContain('KOSPI');
     const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'free_pool_exhausted' }) }));
-    expect(busy.text).toContain('busy right now');
+    expect(busy.text).toContain("I can't write an answer just now");
+    expect(busy.text).toContain('Ask again in a few minutes.');
+  });
+
+  it('never says to ask again in minutes when the day is used up or the free AI is off', async () => {
+    const usedUp = await converse(member(), 'how is korea', [], fakeDeps({ chargeCaps: async () => ({ ok: false, reason: 'free_pool_exhausted', retryAfterSec: 30_000 }) }));
+    expect(usedUp.text).toContain('They come back at 11am Sydney (10am in winter).');
+    expect(usedUp.text).not.toContain('few minutes');
+    expect(usedUp.askAgain).toBeUndefined();
+    const off = await converse(member(), 'how is korea', [], fakeDeps({ poolReady: () => false }));
+    expect(off.text).not.toContain('few minutes');
+    expect(off.askAgain).toBeUndefined();
+    const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'timeout' }) }));
+    expect(busy.askAgain).toBe(true);
+  });
+
+  it('answers with the figures for what was asked, and with their own names only when nothing was named', async () => {
+    const priced = (symbol: string, change1d: number) =>
+      ({ symbol, label: symbol, region: 'us', market: 'US', kind: 'stock', tech: false, smallCap: false, last: 10, session: '2026-11-17', trading: false, unit: 'percent', change1d, change5d: 1, change20d: null, fromHigh: null }) as InstrumentMove;
+    const deps = fakeDeps({ poolReady: () => false, holdings: async (symbols) => symbols.map((symbol) => priced(symbol, symbol === 'NVDA' ? 4.4 : -1.5)) });
+    const sam = member({ holdings: ['NVDA', 'ADBE'] });
+    const korea = await converse(sam, 'how is korea', [], deps);
+    expect(korea.html).toContain('<b>Korea (KOSPI) ');
+    expect(korea.html).not.toContain('Nvidia');
+    expect(korea.html).not.toContain('Adobe');
+    const one = await converse(sam, 'and $ADBE?', [], deps);
+    expect(one.html).toContain('<b>Adobe</b> (ADBE, design software) -1.5% on the day');
+    expect(one.html).not.toContain('Nvidia');
+    const mine = await converse(sam, 'how are mine going?', [], deps);
+    expect(mine.html).toContain('🔺 <b>Nvidia</b> (NVDA, AI chips) +4.4% on the day');
+    expect(mine.html).toContain('🔻 <b>Adobe</b> (ADBE, design software) -1.5% on the day');
+    // What is kept as the chat's turn has the words and no markup.
+    expect(mine.text).toContain('Nvidia (NVDA, AI chips) +4.4% on the day');
+    expect(mine.text).not.toContain('<b>');
   });
 
   it('removes a sentence with a figure the model was never given', async () => {
