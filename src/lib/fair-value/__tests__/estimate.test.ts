@@ -140,6 +140,11 @@ describe('similar companies', () => {
     expect(fairValue(company({ symbol: 'RMD.AX' }), three, TODAY).peers).toMatchObject({ own: null, named: [], found: 0 });
   });
 
+  it.each(['BF.B', 'BF-B'])('reads %s, a US share class, as a US stock and as a similar company', (symbol) => {
+    expect(shown(fairValue(company({ symbol }), three, TODAY)).peers.found).toBe(3);
+    expect(fairValue(company(), [...three, peer(4, 50, { symbol })], TODAY).peers.found).toBe(4);
+  });
+
   it('ignores other industries, and has no peers without a recorded one', () => {
     expect(fairValue(company(), three.map((other) => ({ ...other, industry: '3674' })), TODAY).peers.found).toBe(0);
     const got = shown(fairValue(company({ industry: null }), three.map((other) => ({ ...other, industry: null })), TODAY));
@@ -216,6 +221,8 @@ describe('when there is no estimate', () => {
     ['no_free_cash', { accounts: accounts({}, () => ({ freeCash: -10 })) }],
     ['financial', { industry: '6021' }],
     ['financial', { industry: '6798' }],
+    ['financial', { symbol: 'BRK.B', industry: '6331' }],
+    ['financial', { symbol: 'BRK-B', industry: '6331' }],
     ['foreign_report', { accounts: accounts({ form: '20-F' }) }],
     ['australian', { symbol: 'BHP.AX', cik: null, industry: null, accounts: null }],
     // ResMed is on the ASX and files US accounts: its price is in Australian dollars and its accounts are not.
