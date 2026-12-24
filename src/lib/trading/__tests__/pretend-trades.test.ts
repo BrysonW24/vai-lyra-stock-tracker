@@ -112,6 +112,21 @@ describe('one pretend trade', () => {
     expect(trade().stop).toBeNull();
   });
 
+  it('says neither price was reached before the sale only when every day up to it was read', () => {
+    const soldAt = (exit_time: string | null, over: Partial<IdeaRow>) =>
+      trade({ stop_price: 168, target_price: 196, paper_trades: { entry_price: 182, exit_time, exit_price: 185 }, ...over }).atSale;
+    // Friday 11 December, 1pm in New York.
+    const friday = '2026-12-11T18:00:00Z';
+    expect(soldAt(friday, { levels_checked_to: '2026-12-11' })).toBe('neither_reached');
+    expect(soldAt(friday, { levels_checked_to: '2026-12-10' })).toBe('not_known');
+    expect(soldAt(friday, { levels_checked_to: null })).toBe('not_known');
+    // Sunday, and Monday before the open: Friday is the last day there was.
+    for (const later of ['2026-12-13T18:00:00Z', '2026-12-14T14:00:00Z']) expect(soldAt(later, { levels_checked_to: '2026-12-11' })).toBe('neither_reached');
+    expect(soldAt(friday, { levels_checked_to: '2026-12-11', stop_reached_on: '2026-12-09' })).toBeNull();
+    expect(soldAt(friday, { stop_price: null, target_price: null })).toBeNull();
+    expect(soldAt(null, { levels_checked_to: '2026-12-11' })).toBeNull();
+  });
+
   it('gives the move to the sale, against the index to the same day', () => {
     const { sold } = trade({ index_exit_price: 609, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: 185.64 } });
     expect(sold?.on).toBe('2026-12-11');
