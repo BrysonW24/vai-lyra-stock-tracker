@@ -11,7 +11,7 @@ import { Segmented, Sheet, TextArea, TextField } from '@/components/ScreenKitFor
 import { readChannel, type Channel } from '@/lib/feedback/channel';
 import { forgetDraft, keepDraft, readDraft } from '@/lib/feedback/draft';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
-import { readOwn, type Own } from '@/lib/feedback/own';
+import { useOwn } from '@/lib/feedback/own';
 import { withoutPersonal } from '@/lib/feedback/personal';
 import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
 
@@ -50,9 +50,6 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   /** The words changed since the trouble, so what would be posted is shown again. */
   const [changed, setChanged] = useState(false);
   const asked = useRef<Promise<Channel> | null>(null);
-  /** The reader's own tickers, read once this copy is known to post in public. Null until then. */
-  const [own, setOwn] = useState<Own | null>(null);
-  const ownAsked = useRef<Promise<Own> | null>(null);
   const answerRef = useRef<HTMLDivElement>(null);
   const why = useId();
 
@@ -63,16 +60,9 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
     return answer;
   };
 
-  const askOwn = () => {
-    const answer = readOwn();
-    ownAsked.current = answer;
-    void answer.then(setOwn);
-    return answer;
-  };
   const publicHere = Boolean(channel?.publicRepo);
-  useEffect(() => {
-    if (open && publicHere) void askOwn();
-  }, [open, publicHere]);
+  /** The reader's own tickers, read each time the sheet opens on a copy that posts in public. Null until then. */
+  const { own, read: readOwn } = useOwn(open && publicHere);
 
   /** A post is on its way or may have gone up, so this box keeps its own words. */
   const holdsWords = useRef(false);
@@ -136,7 +126,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       const publicly = Boolean(shown);
       // The reader's own tickers come out before the post is shown. If they were still being read when the
       // button was pressed and they change the post, the reader has not seen it yet: show it and stop.
-      const posting = publicly ? withoutPersonal(words, (own ?? (await (ownAsked.current ?? askOwn()))).tickers).words : message;
+      const posting = publicly ? withoutPersonal(words, (await readOwn()).tickers).words : message;
       if (publicly && (posting !== cleaned.words || posting.length > MOST_CHARACTERS)) return;
       setTrouble(null);
       // Until the answer is in, no other page's sheet offers the same words again.

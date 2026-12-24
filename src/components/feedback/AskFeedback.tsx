@@ -8,7 +8,7 @@ import { IssueCard, NextSteps } from '@/components/ScreenKitCards';
 import { TakenOutNotice } from '@/components/feedback/TakenOutNotice';
 import type { AskedFeedback } from '@/lib/feedback/asked';
 import { issueText, plainWords, type FiledIssue } from '@/lib/feedback/issue';
-import { readOwn, useOwn } from '@/lib/feedback/own';
+import { useOwn } from '@/lib/feedback/own';
 import { withoutPersonal } from '@/lib/feedback/personal';
 import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
 import { panelClass } from '@/lib/ui';
@@ -42,7 +42,7 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
   // The button that was pressed has changed, so focus goes to what came of it. Not when Ask is opened again.
   const outcome = useRef<HTMLDivElement>(null);
   const before = useRef(status);
-  const own = useOwn(status !== 'posted');
+  const { own, read: readOwn } = useOwn(status !== 'posted');
   /** The button was pressed and its post has not been sent yet: a second press starts nothing. */
   const pressed = useRef(false);
   const cleaned = withoutPersonal(plainWords(message), own?.tickers ?? []);
@@ -65,10 +65,12 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
     if (posting || pressed.current) return;
     pressed.current = true;
     try {
-      // Pressed before the reader's own tickers were read: if they change the post, it is shown first.
-      const words = own ? cleaned.words : withoutPersonal(plainWords(message), (await readOwn()).tickers).words;
-      if (words !== cleaned.words) return;
+      // The button says Posting at once, as it always has, so focus can follow what comes of the press.
       onChange({ ...draft, status: 'posting', trouble: undefined });
+      // Pressed before the reader's own tickers were read: if they change the post, nothing is sent. The card
+      // goes back to how it was, now drawn with the marks, for the reader to read and press again.
+      const words = withoutPersonal(plainWords(message), (await readOwn()).tickers).words;
+      if (words !== cleaned.words) return onChange(draft);
       await sendIt(words);
     } finally {
       pressed.current = false;

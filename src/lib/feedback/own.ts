@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist } from '@/lib/local-watchlist';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -14,9 +14,11 @@ function onDevice(): string[] {
   return [...loadLocalHoldings(), ...loadLocalWatchlist()].map((row) => row.symbol);
 }
 
+/** Never throws: a button waits on this, so a failure is an answer that says the lists were not read. */
 export async function readOwn(): Promise<Own> {
-  const local = onDevice();
+  let local: string[] = [];
   try {
+    local = onDevice();
     // Signed in only: Solo and a guest have no account lists, so the device's are all there is and nothing is asked.
     const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
     const session = client ? (await client.auth.getSession()).data.session : null;
@@ -32,18 +34,28 @@ export async function readOwn(): Promise<Own> {
   return { tickers: local, read: false };
 }
 
-/** The reader's own tickers while `when` holds. Null until they are read. */
-export function useOwn(when: boolean): Own | null {
+/**
+ * The reader's own tickers, read each time `when` turns true (the sheet opens, the card is drawn). `own` is
+ * null until the first read lands. `read` is that same read, for a button to wait on: one request, however
+ * many ask.
+ */
+export function useOwn(when: boolean): { own: Own | null; read: () => Promise<Own> } {
   const [own, setOwn] = useState<Own | null>(null);
+  const asked = useRef<Promise<Own> | null>(null);
+  const read = useCallback(() => {
+    if (asked.current) return asked.current;
+    // An older read that lands after the sheet was opened again is not drawn over the newer one.
+    const mine: Promise<Own> = readOwn().then((answer) => {
+      if (asked.current === mine) setOwn(answer);
+      return answer;
+    });
+    asked.current = mine;
+    return mine;
+  }, []);
   useEffect(() => {
     if (!when) return;
-    let live = true;
-    void readOwn().then((answer) => {
-      if (live) setOwn(answer);
-    });
-    return () => {
-      live = false;
-    };
-  }, [when]);
-  return own;
+    asked.current = null;
+    void read();
+  }, [when, read]);
+  return { own, read };
 }
