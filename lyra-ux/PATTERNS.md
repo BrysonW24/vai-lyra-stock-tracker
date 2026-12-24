@@ -318,11 +318,14 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);
   `PinKeys` under the chart names the shapes it shows. With `onPin` a mark is a 44px button named
   by its words and the open one shows them above it; the caller keeps which is open and thins marks
-  that would sit closer than 44px. `HoldingTiles`: a small chart a holding, two across, its line in
-  the colour that holding keeps everywhere (`Spark slot`), with its return, price and today's move.
-  `DatesLine`: dates along one line, a dot each in its holding's colour, months under it; it shows
-  WHEN only, so `ChartKeys` under it says which, what day and how much. `CheckDots`: a dot a check,
-  filled for a pass and hollow for one that did not, never red. The money map is `ThemeMap` with a
+  that would sit closer than 44px. The open words are held to the room the plot has on that side,
+  so a long line wraps inside the card at 320 wide. `HoldingTiles`: a small chart a holding, two
+  across, its line in the colour that holding keeps everywhere (`Spark slot`), with its return,
+  price and today's move; a symbol given twice gets two tiles. `DatesLine`: dates along one line, a
+  dot each in its holding's colour, months under it; it shows WHEN only, so `ChartKeys` under it
+  says which, what day and how much; two dates on one spot stack, the later one a dot up.
+  `CheckDots`: a dot a check, filled for a pass and hollow for one that did not, never red, and
+  nothing at all for a count that is not a number. The money map is `ThemeMap` with a
   block a holding and `weight` the money held. A mark can carry a `number` in place of a kind
   (ticker-v3.html, What is new): a numbered ink dot on the line, and `NumberDot` puts the same dot
   at the start of its row so a reader can match the two.
