@@ -13,6 +13,7 @@ import { Action, HeadlineFigure, IconTile, Notice, TextAction, type FigureLine }
 import { BackRow } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { TradeLogRead } from '@/components/trades/useTradeLogs';
+import { editHoldingHref } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const PHONE = '(max-width: 639px)';
@@ -226,7 +227,7 @@ export function HoldingPage({
             <span>Log a trade <span className="sr-only">in {symbol}</span></span>
           </Action>
         ) : null}
-        <Action wide quiet className={button} href="/holdings">
+        <Action wide quiet className={button} href={editHoldingHref(symbol)}>
           <span>Edit <span className="sr-only">{symbol}</span></span>
         </Action>
         <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>

@@ -132,6 +132,9 @@ export function splitUnclearFix(holdings: PortfolioHolding[], book: PortfolioHol
 /** Where a holding's purchase date is added: its own form, opened on that box. */
 export const addPurchaseDateHref = (symbol: string): string => `/holdings?date=${encodeURIComponent(symbol)}`;
 
+/** Where one holding is changed: its own form, opened with what is saved. */
+export const editHoldingHref = (symbol: string): string => `/holdings?edit=${encodeURIComponent(symbol)}`;
+
 /** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
 export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
   const names = uniqueNames(holdings.filter((holding) => holding.splitUnclear));
