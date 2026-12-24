@@ -1,0 +1,148 @@
+{
+  "Summary": [
+    [
+      "Report Type: Investment Activity"
+    ],
+    [
+      "Name: Sample Reader"
+    ],
+    [
+      "Statement Date: 2023-07-01 - 2024-06-30"
+    ]
+  ],
+  "Disclaimers": [
+    [
+      "This sample is made up. It is not a statement from Stake."
+    ]
+  ],
+  "Aus Equities": [
+    [
+      "Trade Date",
+      "Settlement Date",
+      "Symbol",
+      "Name",
+      "Side",
+      "Trade Identifier",
+      "Units",
+      "Avg. Price",
+      "Value",
+      "Fees",
+      "GST",
+      "Total Value",
+      "Currency"
+    ],
+    [
+      "2024-02-05",
+      "2024-02-07",
+      "VAS",
+      "Vanguard Australian Shares Index ETF",
+      "Buy",
+      "70000001",
+      37,
+      100.39,
+      3714.43,
+      2.73,
+      0.27,
+      3717.43,
+      "AUD"
+    ]
+  ],
+  "Wall St Equities": [
+    [
+      "Trade Date",
+      "Settlement Date",
+      "Symbol",
+      "Name",
+      "Side",
+      "Trade Identifier",
+      "Units",
+      "Avg. Price",
+      "Value",
+      "Fees",
+      "GST",
+      "Total Value",
+      "Currency",
+      "AUD/USD rate"
+    ],
+    [
+      "2024-01-10",
+      "2024-01-12",
+      "NVDA",
+      "NVIDIA Corporation",
+      "Buy",
+      "70000002",
+      10,
+      540,
+      5400,
+      3,
+      0,
+      5403,
+      "USD",
+      0.66
+    ],
+    [
+      "2024-03-01",
+      "2024-03-05",
+      "AAPL",
+      "Apple Inc.",
+      "Buy",
+      "70000003",
+      5,
+      180,
+      900,
+      3,
+      0,
+      903,
+      "USD",
+      0.66
+    ],
+    [
+      "2024-05-06",
+      "2024-05-08",
+      "MSFT",
+      "Microsoft Corporation",
+      "Buy",
+      "70000004",
+      4,
+      400,
+      1600,
+      3,
+      0,
+      1603,
+      "USD",
+      0.66
+    ],
+    [
+      "2024-08-01",
+      "2024-08-02",
+      "NVDA",
+      "NVIDIA Corporation",
+      "Sell",
+      "70000005",
+      20,
+      120,
+      -2400,
+      3,
+      0,
+      2397,
+      "USD",
+      0.66
+    ],
+    [
+      "2024-09-02",
+      "2024-09-03",
+      "AAPL",
+      "Apple Inc.",
+      "Sell",
+      "70000006",
+      5,
+      200,
+      -1000,
+      3,
+      0,
+      997,
+      "USD",
+      0.66
+    ]
+  ]
+}

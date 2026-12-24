@@ -16,7 +16,7 @@ import {
   RBA_AIM, available, changeLine, companionMissing, companionOf, companionWords, drawnAmount, drawnObservation, labelOf, observation, secondLine,
   shortPeriod, shownValue, when, type SecondLine,
 } from './figure-words';
-import { periodLabel } from '@/lib/economy/period';
+import { gapPeriod, periodLabel } from '@/lib/economy/period';
 import { dateWords, nextFigures } from '@/lib/economy/release-dates';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead, EconomyVerdict } from '@/lib/economy/types';
 import { VerdictChip } from '@/components/economy/VerdictChip';
@@ -290,22 +290,27 @@ export function digestWords(i: EconomyIndicator): string | null {
   const latest = plain(observation(i, i.value));
   const held = prior === latest;
   const up = i.value > i.previous;
+  // "The last figures" may be older than the period just before: across a left-out period each line names it.
+  const gap = gapPeriod(i);
+  const then = gap ? ` in ${periodLabel(gap)}` : '';
+  const asThen = gap ? `, as in ${periodLabel(gap)}` : '';
   switch (i.id) {
     case 'gdp':
       // The year's growth has no earlier year's figure beside it here, so the digest compares the quarters.
-      return held ? `Growth held at ${latest} in the quarter.` : `Growth ${up ? 'picked up' : 'slowed'} to ${latest} in the quarter, from ${prior}.`;
+      return held ? `Growth held at ${latest} in the quarter${asThen}.` : `Growth ${up ? 'picked up' : 'slowed'} to ${latest} in the quarter, from ${prior}${then}.`;
     case 'unemployment': {
-      if (held) return `Unemployment held at ${latest}.`;
+      if (held) return `Unemployment held at ${latest}${asThen}.`;
       // A move of one tenth of a point is the render's "edged".
       const tenth = Math.abs(Number(i.value.toFixed(1)) - Number(i.previous.toFixed(1))).toFixed(1) === '0.1';
-      return tenth ? `Unemployment edged ${up ? 'up' : 'down'} to ${latest}.` : `Unemployment ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}.`;
+      // "Edged" names no earlier figure, so across a gap the line gives the figure and its period.
+      return tenth && !gap ? `Unemployment edged ${up ? 'up' : 'down'} to ${latest}.` : `Unemployment ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}${then}.`;
     }
     case 'savingRatio':
-      return held ? `Household saving held at ${latest} of income.` : `Households saved ${up ? 'more' : 'less'}: ${latest} of income, from ${prior}.`;
+      return held ? `Household saving held at ${latest} of income${asThen}.` : `Households saved ${up ? 'more' : 'less'}: ${latest} of income, from ${prior}${then}.`;
     default: {
       // It is the month's average, which can sit off the RBA's target, so it is not given the bare name.
       const label = i.id === 'cashRate' ? 'Average cash rate' : labelOf(i);
-      return held ? `${label} held at ${latest}.` : `${label} ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}.`;
+      return held ? `${label} held at ${latest}${asThen}.` : `${label} ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}${then}.`;
     }
   }
 }
