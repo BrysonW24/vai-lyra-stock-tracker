@@ -31,7 +31,7 @@ afterEach(cleanup);
 
 const FIGURE = /\$\s?\d|[+-]\d+(\.\d+)?%/;
 /** What Production hands a visitor: mode supabase, an empty portfolio, stored scan rows that are not the sample. */
-const stored = (symbol: string, over: Partial<SignalRow>): SignalRow => ({ ...demoDashboardData.signals[0]!, sample: undefined, dayChangeUnread: undefined, symbol, companyName: `${symbol} Corp`, ...over });
+const stored = (symbol: string, over: Partial<SignalRow>): SignalRow => ({ ...demoDashboardData.signals[0]!, sample: undefined, symbol, companyName: `${symbol} Corp`, ...over });
 const visitor = (signals: SignalRow[], over: Partial<DashboardData> = {}): DashboardData => ({ ...demoDashboardData, mode: 'supabase', portfolio: [], signals, ...over });
 const serve = (data: DashboardData, prices: CommodityPrices) => {
   vi.mocked(getDashboardData).mockResolvedValue(data);
@@ -70,7 +70,7 @@ describe('/commodities/[slug]', () => {
   const [first, second] = companiesExposedTo('Copper');
 
   it('opens copper with no price card, and lists the scanned companies on a link that uses it', async () => {
-    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2 }), stored(second!.symbol, { close: 50, priceChange1d: 0, dayChangeUnread: true }), stored('NOTEXPOSED', { close: 9 })]), {
+    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2 }), stored(second!.symbol, { close: 50, priceChange1d: Number.NaN }), stored('NOTEXPOSED', { close: 9 })]), {
       status: 'ok',
       prices: { Gold: GOLD },
     });

@@ -125,7 +125,7 @@ describe('companiesExposedTo', () => {
 
 describe('scannedCompaniesExposedTo', () => {
   // A stored scan row as Production returns it: not the sample, with the day's change read.
-  const stored = (symbol: string, over: Partial<SignalRow>): SignalRow => ({ ...demoDashboardData.signals[0]!, sample: undefined, dayChangeUnread: undefined, symbol, ...over });
+  const stored = (symbol: string, over: Partial<SignalRow>): SignalRow => ({ ...demoDashboardData.signals[0]!, sample: undefined, symbol, ...over });
   const [first, second, third] = companiesExposedTo('Copper');
 
   it('keeps only the companies in the scan, with the close and the day move', () => {
@@ -135,7 +135,7 @@ describe('scannedCompaniesExposedTo', () => {
   });
 
   it('leaves the move not known for a stored row with no day change, never 0', () => {
-    const rows = scannedCompaniesExposedTo('Copper', [stored(first!.symbol, { close: 120, priceChange1d: 0, dayChangeUnread: true })]);
+    const rows = scannedCompaniesExposedTo('Copper', [stored(first!.symbol, { close: 120, priceChange1d: Number.NaN })]);
     expect(rows).toEqual([{ ...first, close: 120, movePct: null }]);
   });
 
