@@ -1,42 +1,83 @@
 import type { SignalRow } from '@/types/scanner';
 import { isStoredRead } from '@/lib/bar-basis';
 import { NEAR_LOW_PCT } from '@/lib/reading-words';
+import { byScoreDesc, isKnown } from '@/lib/score-words';
+import { isStrongSetup } from '@/lib/strong-setups';
 
 /**
- * Why a name is one to watch, in the words home-v3.html draws under a row. The founder, 24 Dec 2026: "I
- * really want to see the list of stocks that are ones to watch, then have the reasons why".
+ * Which names are ones to watch, and why, in the words home-v3.html draws under a row. The founder, 24 Dec
+ * 2026: "I really want to see the list of stocks that are ones to watch, then have the reasons why".
  *
- * Each reason is a fact the scan row already holds, put into words. Nothing is scored or decided here:
- * the engine's status still says which names are ones to watch. A reason whose fact is not true, or was
- * not read, is left out, so a row can have none. One place, so Home and the stock page say the same words.
+ * Each reason is a fact the scan row already holds, put into words. Nothing is scored or decided here: the
+ * engine's status still says which names are strong setups, and its score still orders them. One place, so
+ * Home and the stock page say the same words.
  *
  * From Lyra's own prices only. The drawing also has a government contract and an insider purchase with
  * their amounts; those need a read by name that Home does not make yet, so they are not drawn.
  */
 
-/** Volume this many times its usual (the 20-bar average) or more is worth saying. Under it, it is a normal day. */
+/**
+ * One reason, said twice. `short` is the chip. `long` names the span and the number the chip leaves out, for a
+ * reason written out as a line and for a screen reader. A chip never says more than its long form can back: a
+ * reason whose span cannot be named is not given (Lyra-comms, 24 Dec 2026).
+ */
+export type WatchReason = { short: string; long: string };
+
+/** Volume this many times its usual (the 20-day average) or more is worth saying. Under it, it is a normal day. */
 export const VOLUME_REASON_FROM = 1.5;
 
 type Facts = Pick<SignalRow, 'volumeRatio' | 'distanceFromLow' | 'priceChange1d' | 'priceVsSma50' | 'scoredOn' | 'sample'>;
 
 const known = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
 
-/** "2x", "2.4x": one decimal, and no ".0". */
-const times = (ratio: number) => `${String(Math.round(ratio * 10) / 10).replace(/\.0$/, '')}x`;
+/** "2", "2.4": one decimal, and no ".0". */
+const oneDecimal = (value: number) => String(Math.round(value * 10) / 10);
 
 /**
- * The reasons for one name, strongest signal of attention first: its volume against usual, a rise off its
- * low, then where it sits against its 50-day average. `solo` is the no-account screen, whose rows are read
- * on daily bars.
+ * The reasons for one name, strongest call on attention first: its volume against usual, a rise off its low,
+ * then where it sits against its 50-day average. A fact that is not true, or was not read, gives none.
+ *
+ * Only for a row read on daily bars. A row kept from the hourly scan counts hours: its volume is one hour
+ * against the last 20 hours and its 50 is 50 hours, so none of these words would be true of it (bar-basis.ts).
+ * `solo` is the no-account screen, whose rows are always read on daily bars.
+ *
+ * While a session is open the engine reads the last finished day (live-signals.ts), so the volume, the distance
+ * from the low and the 50-day gap are that day's; only the day's move is live. No long form says "now".
  */
-export function watchReasons(signal: Facts, solo = false): string[] {
-  const reasons: string[] = [];
-  if (known(signal.volumeRatio) && signal.volumeRatio >= VOLUME_REASON_FROM) reasons.push(`Volume ${times(signal.volumeRatio)} usual`);
+export function watchReasons(signal: Facts, solo = false): WatchReason[] {
+  if (isStoredRead(signal, solo)) return [];
+  const reasons: WatchReason[] = [];
+  if (known(signal.volumeRatio) && signal.volumeRatio >= VOLUME_REASON_FROM) {
+    const times = oneDecimal(signal.volumeRatio);
+    reasons.push({ short: `Volume ${times}x usual`, long: `Volume ${times} times its 20-day average` });
+  }
   // Within the engine's own "near its low" band (reading-words.ts), and up on the day: it has come off it.
   if (known(signal.distanceFromLow) && signal.distanceFromLow >= 0 && signal.distanceFromLow <= NEAR_LOW_PCT && known(signal.priceChange1d) && signal.priceChange1d > 0) {
-    reasons.push('Bounced off its low');
+    const above = Math.round(signal.distanceFromLow);
+    reasons.push({ short: 'Bounced off its low', long: `Turning up from its 60-day low, ${above === 0 ? 'less than 1' : above}% above it` });
   }
-  // A row kept from the hourly scan counts 50 hourly bars, not 50 days (bar-basis.ts), so it cannot say this.
-  if (!isStoredRead(signal, solo) && known(signal.priceVsSma50) && signal.priceVsSma50 > 0) reasons.push('Above its 50-day line');
+  if (known(signal.priceVsSma50) && signal.priceVsSma50 > 0) {
+    const above = Math.round(signal.priceVsSma50);
+    reasons.push({ short: 'Above its 50-day line', long: `${above === 0 ? 'Less than 1' : above}% above its 50-day average` });
+  }
   return reasons;
+}
+
+export type OneToWatch = { signal: SignalRow; reasons: WatchReason[] };
+
+/**
+ * The ones to watch: a name the engine's own status calls a strong setup, that is not an example, that the
+ * reader does not already watch, and that has at least one reason to show. A name with none is not listed.
+ * Highest score first, the engine's own order; the score orders the list and is never shown with it.
+ *
+ * `unread` counts the names left out only because their row is the hourly scan's, so no reason could be read
+ * for them. With no names and some unread, "nothing to watch" would not be true, and the card must not say it.
+ */
+export function onesToWatch(signals: readonly SignalRow[], watched: readonly string[], solo = false): { ones: OneToWatch[]; unread: number } {
+  const have = new Set(watched);
+  const strong = signals.filter((signal) => !signal.sample && isStrongSetup(signal.status) && isKnown(signal.score) && !have.has(signal.symbol)).sort(byScoreDesc);
+  return {
+    ones: strong.map((signal) => ({ signal, reasons: watchReasons(signal, solo) })).filter((one) => one.reasons.length > 0),
+    unread: strong.filter((signal) => isStoredRead(signal, solo)).length,
+  };
 }

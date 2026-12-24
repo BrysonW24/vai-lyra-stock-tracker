@@ -16,10 +16,10 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
 
 const base = demoDashboardData.signals[0]!;
-/** A strong setup on an ordinary day: no fact that would be a reason. */
+/** A strong setup with one reason: its volume is twice its usual. */
 const strong = (symbol: string, extra: Partial<SignalRow> = {}): SignalRow => ({
   ...base, symbol, companyName: `${symbol} Inc`, score: 91, status: 'strong_setup', sample: false, close: 182.4, priceChange1d: 1.2,
-  priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 1, distanceFromLow: 30, priceVsSma50: -4, ...extra,
+  priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const account = (signals: SignalRow[]): DashboardData => ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: [] }) as DashboardData;
 /** The rows that are names, without the card's last row, which opens the radar. */
@@ -46,14 +46,21 @@ it('says the move was not read, rather than a nought', () => {
 
 it('shows the reasons why under the name, each a fact the row holds', () => {
   render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 2, distanceFromLow: 4.2, priceVsSma50: 1.5 })])} />);
-  const reasons = [...(names()[0]?.querySelectorAll('[data-reasons] > span') ?? [])].map((tag) => tag.textContent);
+  const reasons = [...(names()[0]?.querySelectorAll('[data-reasons] [aria-hidden]') ?? [])].map((tag) => tag.textContent);
   expect(reasons).toEqual(['Volume 2x usual', 'Bounced off its low', 'Above its 50-day line']);
 });
 
-it('draws no reason it has no fact for, and the row is still there', () => {
-  render(<SimpleSetups data={account([strong('AAA')])} />);
-  expect(names()).toHaveLength(1);
-  expect(names()[0]?.querySelector('[data-reasons]')).toBeNull();
+it('gives a screen reader the longer words in place of the chip: the span and the number', () => {
+  render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 2, distanceFromLow: 4.2 })])} />);
+  const link = within(names()[0]!).getByRole('link', { name: /Volume 2 times its 20-day average/ });
+  expect(within(link).getByText('Turning up from its 60-day low, 4% above it')).toBeTruthy();
+  // Heard once: the short words are drawn, not read out.
+  expect(screen.queryByRole('link', { name: /Volume 2x usual/ })).toBeNull();
+});
+
+it('does not list a name it has no reason for, however high it scores', () => {
+  render(<SimpleSetups data={account([strong('WHY'), strong('NONE', { score: 99, volumeRatio: 1 })])} />);
+  expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/WHY']);
 });
 
 it('opens the stock from anywhere on the row, the reasons included, without loading it ahead', () => {

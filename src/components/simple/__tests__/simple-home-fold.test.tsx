@@ -28,7 +28,8 @@ afterEach(() => {
 });
 
 const props: SimpleHomeProps = {
-  data: { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] },
+  // Volume at twice its usual on every row: Ones to watch lists a name only when it has a reason to show.
+  data: { ...demoDashboardData, signals: demoDashboardData.signals.map((signal) => ({ ...signal, volumeRatio: 2 })), mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] },
   governmentBacked: 0,
   leadingThemes: [],
   setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },

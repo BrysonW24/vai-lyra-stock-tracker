@@ -30,7 +30,9 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
 
 const status = { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false };
-const solo: DashboardData = { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] };
+/** Volume at twice its usual on every row: Ones to watch lists a name only when it has a reason to show. */
+const signals = demoDashboardData.signals.map((signal) => ({ ...signal, volumeRatio: 2 }));
+const solo: DashboardData = { ...demoDashboardData, signals, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] };
 
 const props: SimpleHomeProps = {
   data: solo,

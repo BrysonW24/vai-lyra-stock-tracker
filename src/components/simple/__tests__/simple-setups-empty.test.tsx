@@ -16,8 +16,9 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
 
 const base = demoDashboardData.signals[0]!;
+/** A row read on daily bars with one reason to watch it: its volume is twice its usual. */
 const sig = (symbol: string, score: number, status: SignalStatus, extra: Partial<SignalRow> = {}): SignalRow => ({
-  ...base, symbol, companyName: `${symbol} Inc`, score, status, sample: false, priceFinal: true, priceDay: '2026-12-11', ...extra,
+  ...base, symbol, companyName: `${symbol} Inc`, score, status, sample: false, priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const watched = (symbol: string): WatchlistRow => ({ ...demoDashboardData.watchlist[0]!, symbol, companyName: symbol });
 const account = (signals: SignalRow[], watch: string[] = []): DashboardData =>
@@ -38,6 +39,28 @@ it('says the same when every one is already on the watchlist: none of them is ne
   render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 40, 'no_signal')], ['AAA'])} />);
   expect(screen.getByText('Nothing new to watch today')).toBeTruthy();
   expect(screen.queryByText('AAA')).toBeNull();
+});
+
+it('says the same when no strong setup has a reason to show', () => {
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { volumeRatio: 1 })])} />);
+  expect(screen.getByText('Nothing new to watch today')).toBeTruthy();
+  expect(screen.queryByText('AAA')).toBeNull();
+});
+
+it('says the prices did not load, never that the day is quiet, when only the hourly scan is there to read', () => {
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { scoredOn: undefined }), sig('BBB', 40, 'no_signal')])} />);
+  expect(screen.getByRole('heading', { name: 'Ones to watch' })).toBeTruthy();
+  const said = screen.getByRole('alert').textContent?.replace(/\u00a0/g, ' ') ?? '';
+  expect(said).toContain("The day's prices did not load just now.");
+  expect(screen.queryByText('Nothing new to watch today')).toBeNull();
+  expect(screen.queryByText('AAA')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Open radar' }).getAttribute('href')).toBe('/radar');
+});
+
+it('lists the names it has reasons for when only some rows are the hourly scan', () => {
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { scoredOn: undefined }), sig('BBB', 82, 'strong_setup')])} />);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/BBB']);
 });
 
 it('says the list could not be read, and that nothing has changed, when scores are unavailable', () => {
@@ -68,13 +91,14 @@ it('says "today" in the count while the session is still open', () => {
   expect(screen.getByText('1 today')).toBeTruthy();
 });
 
-it('counts every one to watch, as the Daily brief counts strong setups, while it lists three', () => {
+it('counts every one it has a reason for, while it lists three', () => {
   const strong = Array.from({ length: 17 }, (_, index) => sig(`S${index}`, 100 - index, 'strong_setup'));
-  const data = account([...strong, sig('WAT', 60, 'watchlist_setup')]);
+  // The Daily brief counts strong setups. This card counts the ones with a reason to show, so it can be fewer.
+  const data = account([...strong, sig('PLAIN', 79, 'strong_setup', { volumeRatio: 1 }), sig('WAT', 60, 'watchlist_setup')]);
   render(<SimpleSetups data={data} />);
   expect(screen.getByText('17 on Friday')).toBeTruthy();
   expect(names()).toHaveLength(3);
-  expect(buildDailyBrief(data, demoMarketContext).headline).toContain('17 strong setups');
+  expect(buildDailyBrief(data, demoMarketContext).headline).toContain('18 strong setups');
 });
 
 it('leaves the names the reader already watches out of the count, so it matches the list', () => {

@@ -472,8 +472,32 @@ export function Tag({ children, kind = 'info' }: { children: string; kind?: keyo
 /** The most reasons a row or a card shows, as home-v3.html and ticker-v3.html draw them. */
 export const REASONS_SHOWN = 3;
 
+/** A reason as its chip, or as its chip with the longer words a screen reader is given in its place. */
+export type Reason = string | { short: string; long: string };
+
 /** The reasons a piece draws: no empty one, none twice, three at most, in the caller's order. */
-const shownReasons = (reasons: string[] | undefined) => [...new Set((reasons ?? []).map((reason) => reason.trim()).filter(Boolean))].slice(0, REASONS_SHOWN);
+function shownReasons(reasons: Reason[] | undefined): { short: string; long: string }[] {
+  const seen = new Map<string, { short: string; long: string }>();
+  for (const reason of reasons ?? []) {
+    const short = (typeof reason === 'string' ? reason : reason.short).trim();
+    const long = typeof reason === 'string' ? short : reason.long.trim() || short;
+    if (short && !seen.has(short)) seen.set(short, { short, long });
+  }
+  return [...seen.values()].slice(0, REASONS_SHOWN);
+}
+
+/** One reason's chip. Where it has a longer form, a screen reader is given that and not the short words too. */
+function ReasonTag({ short, long }: { short: string; long: string }) {
+  if (short === long) return <Tag kind="plain">{short}</Tag>;
+  return (
+    <span className="relative inline-flex">
+      <span aria-hidden className="inline-flex">
+        <Tag kind="plain">{short}</Tag>
+      </span>
+      <span className="sr-only">{long}</span>
+    </span>
+  );
+}
 
 const REASONS = 'flex flex-wrap gap-[6px]';
 
@@ -482,17 +506,18 @@ const REASONS = 'flex flex-wrap gap-[6px]';
  * 6px apart. A reason is read and never tapped, so it is grey; blue stays for what can be tapped. Each
  * is a fact the caller holds, with its number where there is one ("Volume 2x usual"); a reason with no
  * true fact is left out by the caller, never filled. Three at most, in the caller's order; none draws
- * nothing. `label` names the list for a screen reader. Under a row, use `TickerRow reasons` instead,
+ * nothing. A reason given as `{ short, long }` shows the short words and is heard as the long ones ("Volume
+ * 3x usual", "Volume 3 times its 20-day average"). `label` names the list for a screen reader. Under a row, use `TickerRow reasons` instead,
  * so the whole row stays one tap.
  */
-export function ReasonTags({ reasons, label = 'Reasons' }: { reasons: string[]; label?: string }) {
+export function ReasonTags({ reasons, label = 'Reasons' }: { reasons: Reason[]; label?: string }) {
   const shown = shownReasons(reasons);
   if (!shown.length) return null;
   return (
     <ul aria-label={label} className={REASONS}>
       {shown.map((reason) => (
-        <li key={reason} className="flex">
-          <Tag kind="plain">{reason}</Tag>
+        <li key={reason.short} className="flex">
+          <ReasonTag {...reason} />
         </li>
       ))}
     </ul>
@@ -685,7 +710,7 @@ type TickerRowBase = {
    * tags under the logo and name, across the full width. They sit inside the row's link or button, so
    * the whole row is one tap and a screen reader hears them with the name. See `ReasonTags`.
    */
-  reasons?: string[];
+  reasons?: Reason[];
 };
 
 type TickerRowProps = TickerRowBase &
@@ -811,7 +836,7 @@ export function TickerRow({
             {/* Under the row's own button, so a tap on a reason opens the row as a tap on its name does. */}
             {why.length ? (
               <span data-reasons className={`mt-[6px] ${REASONS}`}>
-                {why.map((reason) => <Tag key={reason} kind="plain">{reason}</Tag>)}
+                {why.map((reason) => <ReasonTag key={reason.short} {...reason} />)}
               </span>
             ) : null}
             {below}
@@ -857,7 +882,7 @@ export function TickerRow({
     <>
       <span className={look}>{inside}</span>
       <span data-reasons className={`-mt-[2px] ${REASONS}`}>
-        {why.map((reason) => <Tag key={reason} kind="plain">{reason}</Tag>)}
+        {why.map((reason) => <ReasonTag key={reason.short} {...reason} />)}
       </span>
     </>
   ) : (

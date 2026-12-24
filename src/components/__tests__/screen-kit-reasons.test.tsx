@@ -36,6 +36,22 @@ describe('ReasonTags', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('shows the short words and is heard as the long ones, once', () => {
+    render(<ReasonTags reasons={[{ short: 'Volume 3x usual', long: 'Volume 3 times its 20-day average' }, 'Bounced off its low']} />);
+    const [first, second] = screen.getAllByRole('listitem');
+    // The chip is drawn and hidden from a screen reader, which is given the longer words in its place.
+    expect(within(first).getByText('Volume 3x usual').closest('[aria-hidden]')).toBeTruthy();
+    expect(within(first).getByText('Volume 3 times its 20-day average').closest('[aria-hidden]')).toBeNull();
+    // A reason with one form is drawn and heard as it is.
+    expect(within(second).getByText('Bounced off its low').closest('[aria-hidden]')).toBeNull();
+    expect(second.textContent).toBe('Bounced off its low');
+  });
+
+  it('counts a reason by its short words, so one said twice is drawn once', () => {
+    render(<ReasonTags reasons={[{ short: 'One', long: 'One in full' }, { short: 'One', long: 'One, another way' }, { short: ' ', long: 'No chip' }]} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
   it('draws nothing when there is no reason, so a card never shows an empty line', () => {
     const { container } = render(<ReasonTags reasons={['', '   ']} />);
     expect(container.innerHTML).toBe('');
