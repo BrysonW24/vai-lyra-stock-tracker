@@ -949,7 +949,8 @@
         "src/lib/group-names.ts",
         "src/lib/how-it-works-links.ts",
         "src/lib/ticker-screen.ts",
-        "src/lib/ticker-more.ts"
+        "src/lib/ticker-more.ts",
+        "src/lib/ones-to-watch-example.ts"
       ],
       "chains": [
         "ux-surface"
