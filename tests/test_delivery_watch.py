@@ -183,7 +183,8 @@ def test_a_slot_that_was_claimed_and_has_no_try_at_all_is_paged_within_the_hour(
 
 
 def _on(**overrides) -> dict:
-    return {"frequency": "briefings_only", "mute_all": False, "telegram_enabled": True, "muted_until": None, **overrides}
+    base = {"frequency": "briefings_only", "timezone": "Australia/Sydney", "mute_all": False, "alert_mode": "normal", "telegram_enabled": True}
+    return {**base, "muted_until": None, "quiet_hours_enabled": False, "quiet_start": "22:00:00", "quiet_end": "07:00:00", **overrides}
 
 
 def test_a_read_slot_nobody_claimed_is_reported_within_the_hour_as_its_own_kind(tmp_path, monkeypatch) -> None:
@@ -205,17 +206,43 @@ def test_a_read_slot_nobody_claimed_is_reported_within_the_hour_as_its_own_kind(
 
 @pytest.mark.parametrize(
     "prefs",
-    [[], [_on(mute_all=True)], [_on(telegram_enabled=False)], [_on(muted_until="2026-12-25T00:00:00+00:00")]],
+    [
+        [],
+        [_on(mute_all=True)],
+        [_on(mute_all=None)],
+        [_on(alert_mode="muted")],
+        [_on(telegram_enabled=False)],
+        [_on(telegram_enabled=None)],
+        [_on(muted_until="2026-12-25T00:00:00+00:00")],
+        [_on(muted_until="not a time")],
+        [_on(quiet_hours_enabled=True, quiet_start="11:00:00", quiet_end="13:00:00")],
+        [_on(quiet_hours_enabled=True, quiet_start="22:00:00", quiet_end="12:30:00")],  # over midnight
+        [_on(timezone="Europe/London")],
+        [_on(), _on()],  # the app refuses an ambiguous match and sends to nobody
+    ],
 )
 def test_no_claim_is_not_reported_when_nobody_is_owed_a_read(prefs, tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
     assert watch.run_hourly(FakeClient(user_alert_preferences=prefs), datetime(2026, 12, 24, 2, 7, tzinfo=timezone.utc)) == 0
 
 
-def test_a_mute_that_has_ended_no_longer_excuses_a_missing_read() -> None:
-    at = datetime(2026, 12, 24, 1, tzinfo=timezone.utc)
-    assert watch.reads_wanted([_on(muted_until="2026-12-23T00:00:00+00:00")], at) is True
-    assert watch.reads_wanted([_on(mute_all=True), _on()], at) is True
+def test_a_mute_that_has_ended_and_quiet_hours_that_miss_the_slot_do_not_excuse_a_missing_read() -> None:
+    noon = datetime(2026, 12, 24, 1, tzinfo=timezone.utc)
+    assert watch.reads_wanted([_on()], noon) is True
+    assert watch.reads_wanted([_on(muted_until="2026-12-23T00:00:00+00:00")], noon) is True
+    assert watch.reads_wanted([_on(muted_until="2026-12-24T01:00:00+00:00")], noon) is True, "a mute ending at the slot is over"
+    assert watch.reads_wanted([_on(quiet_hours_enabled=True)], noon) is True, "10pm to 7am does not cover noon"
+    assert watch.reads_wanted([_on(quiet_hours_enabled=True, quiet_start="12:00:00", quiet_end="12:00:00")], noon) is True
+    assert watch.reads_wanted([_on(quiet_hours_enabled=False, quiet_start="11:00:00", quiet_end="13:00:00")], noon) is True
+
+
+def test_each_slot_is_judged_at_its_own_time() -> None:
+    quiet = [_on(quiet_hours_enabled=True, quiet_start="22:00:00", quiet_end="09:00:00")]
+    slots = ["2026-12-24/morning", "2026-12-24/noon", "2026-12-24/evening"]
+    assert watch.owed(slots, quiet) == ["2026-12-24/noon", "2026-12-24/evening"], "8am is inside their quiet hours"
+    muted = [_on(muted_until="2026-12-24T02:00:00+00:00")]  # until 1pm Sydney
+    assert watch.owed(slots, muted) == ["2026-12-24/evening"]
+    assert watch.slot_time("2026-06-24/morning") == datetime(2026, 6, 23, 22, tzinfo=timezone.utc)
 
 
 def test_the_slots_follow_the_sydney_clock_and_the_midday_one_keeps_to_weekdays() -> None:

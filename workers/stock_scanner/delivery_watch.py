@@ -23,7 +23,8 @@ name, an account id or a chat id.
       disconnects anyone: that is their setting.
       A read slot that fell in the hour and has no claim at all is reported as `no_claim`: the firing
       never happened, stopped before it claimed the slot, or could not put a read together. It is not
-      reported when nobody is on scheduled reads or the reader has muted them: that silence is theirs.
+      reported when the app itself would have sent nothing at that slot's time (nobody on scheduled
+      reads, a mute, Telegram off, the reader's quiet hours): that silence is theirs.
 
   python -m workers.stock_scanner.delivery_watch --rehearsal --days 14
       Replays that many days through the recovery rule and prints what it would have done. Sends
@@ -198,14 +199,54 @@ def unclaimed(due: Iterable[str], events: Iterable[dict[str, Any]]) -> list[str]
     return [slot for slot in due if slot not in claimed]
 
 
+def slot_time(slot: str) -> datetime:
+    """The instant of a slot such as `2026-12-24/noon`, on the Sydney clock."""
+    day, name = slot.split("/", 1)
+    hour = next(h for h, n in READ_SLOTS if n == name)
+    return datetime.combine(datetime.fromisoformat(day).date(), datetime.min.time(), SYDNEY).replace(hour=hour)
+
+
+def _minutes(text: Any) -> int | None:
+    parts = str(text or "")[:5].split(":")
+    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+        return None
+    hours, minutes = int(parts[0]), int(parts[1])
+    return hours * 60 + minutes if hours < 24 and minutes < 60 else None
+
+
+def _quiet(pref: dict[str, Any], at: datetime) -> bool:
+    """isWithinQuietHours in src/lib/notifications/router.ts, on the Sydney clock."""
+    start, end = _minutes(pref.get("quiet_start")), _minutes(pref.get("quiet_end"))
+    if not pref.get("quiet_hours_enabled") or start is None or end is None or start == end:
+        return False
+    local = at.astimezone(SYDNEY)
+    now = local.hour * 60 + local.minute
+    return start <= now < end if start < end else now >= start or now < end
+
+
 def reads_wanted(prefs: Iterable[dict[str, Any]], at: datetime) -> bool:
-    """Whether a scheduled read was owed at `at`: someone is on scheduled reads with Telegram on and has
-    not muted everything. A reader's own mute is not a failure to report."""
-    for pref in prefs:
-        muted_until = _parse(pref.get("muted_until"))
-        if pref.get("mute_all") is False and pref.get("telegram_enabled") is not False and not (muted_until and muted_until > at):
-            return True
-    return False
+    """Whether the app would have sent a scheduled read at `at`. The same tests as `optedIn` in
+    src/lib/circle/send-edition.ts, so a read the app rightly skipped is never reported: exactly one
+    reader on scheduled reads, nothing muted, Telegram on, any timed mute over, and outside their quiet
+    hours. `prefs` are already the Sydney readers on scheduled reads."""
+    found = list(prefs)
+    if len(found) != 1:
+        return False
+    pref = found[0]
+    muted_until = pref.get("muted_until")
+    still_muted = bool(muted_until) and not ((parsed := _parse(muted_until)) and parsed <= at)
+    return (
+        pref.get("mute_all") is False
+        and pref.get("alert_mode") != "muted"
+        and pref.get("telegram_enabled") is True
+        and not still_muted
+        and not _quiet(pref, at)
+    )
+
+
+def owed(slots: Iterable[str], prefs: list[dict[str, Any]]) -> list[str]:
+    """The slots a read was owed for, each judged at its own time."""
+    return [slot for slot in slots if reads_wanted(prefs, slot_time(slot))]
 
 
 def summary(items: list[Undelivered], slots: list[str], no_claim: int = 0) -> str:
@@ -266,7 +307,8 @@ def _tries_for(client: Any, ids: list[str]) -> list[dict[str, Any]]:
 
 
 def _prefs(client: Any) -> list[dict[str, Any]]:
-    return client.table("user_alert_preferences").select("mute_all,telegram_enabled,muted_until").eq("frequency", "briefings_only").limit(5).execute().data or []
+    columns = "mute_all,alert_mode,telegram_enabled,muted_until,quiet_hours_enabled,quiet_start,quiet_end"
+    return client.table("user_alert_preferences").select(columns).eq("frequency", "briefings_only").eq("timezone", "Australia/Sydney").limit(2).execute().data or []
 
 
 def _bucket(event: dict[str, Any] | None) -> str:
@@ -286,7 +328,7 @@ def run_hourly(client: Any, now: datetime) -> int:
     failed = [item for item in undelivered(rows) if start <= item.first_failed < end]
     items = worth_a_page(failed, rows, start) + untried
     due = due_slots(start, end)
-    missing = unclaimed(due, claimed) if due and reads_wanted(_prefs(client), start) else []
+    missing = owed(unclaimed(due, claimed), _prefs(client)) if due else []
     if not items and not missing:
         LOGGER.info("delivery watch: nothing new to report for the hour (%d repeat refusals from a blocked chat)", len(failed))
         return 0
@@ -335,10 +377,9 @@ def run_rehearsal(client: Any, now: datetime, days: int) -> int:
     # The dates only: which of a day's reads it was stays out of a public log.
     print(f"rehearsal: dates with a read never delivered: {','.join(sorted({slot.split('/', 1)[0] for slot in slots})) or 'none'}")
     print(f"rehearsal: reads claimed with no try recorded at all: {len(untried)}")
-    # Judged by today's settings: whether a read was owed on a past day is not on the record.
-    owed = reads_wanted(_prefs(client), now)
+    # Judged by today's settings, each slot at its own time: what the settings were then is not on the record.
     # The hour still running is left out, as the hourly check leaves it.
-    no_claim = unclaimed(due_slots(since, hour_window(now)[1]), claimed) if owed else []
+    no_claim = owed(unclaimed(due_slots(since, hour_window(now)[1]), claimed), _prefs(client))
     print(f"rehearsal: read slots with no claim at all (by today's settings): {len(no_claim)}")
     print(f"rehearsal: chats refusing for good at the end of the period: {refusing_chats(chat)}")
     # One page an hour at most, and a chat refusing for good is paged on its first refusal of a Sydney day only.
