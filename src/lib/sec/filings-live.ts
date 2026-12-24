@@ -11,6 +11,7 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { SCANNED_NAMES } from './names';
 import { archiveUrl, secCikMap, secGetter, SecRefused, submissionsUrl, SPACING_MS, type Submissions } from './client';
+import { companyNumber, sameCompany } from './identity';
 
 const CACHE_KEY = 'sec:filings:v1';
 const FRESH_MS = 12 * 3_600_000;
@@ -60,11 +61,15 @@ export interface LiveFiling {
 
 interface CompanyFilings {
   readAt: string;
+  /** SEC's records do not point to one company for the ticker, so no filings are listed. */
+  unclear?: true;
   filings: Omit<LiveFiling, 'name'>[];
 }
 
 export interface LiveFilingsBoard {
   rows: LiveFiling[];
+  /** Tickers SEC's records do not tie to one company: nothing is listed for them. Left out when there are none. */
+  unclear?: string[];
   /** Every filing found in the window, before the list is cut to the newest few. Older boards lack it. */
   total?: number;
   /** Companies whose index has been read. */
@@ -140,15 +145,22 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
       const worker = async () => {
         while (next < due.length && !refused && !budget.aborted) {
           const symbol = due[next++]!;
-          const cik = ciks![symbol.replace('.', '-')];
+          const ticker = symbol.replace('.', '-');
+          const company = companyNumber(ciks!, ticker);
           const readAt = new Date(nowMs).toISOString();
-          if (!cik) {
-            kept[symbol] = { readAt, filings: [] };
+          if (company.state !== 'one') {
+            kept[symbol] = { readAt, filings: [], ...(company.state === 'two' ? { unclear: true as const } : {}) };
             continue;
           }
+          const { cik } = company;
           try {
             const res = await get(submissionsUrl(cik));
-            if (res.ok) kept[symbol] = { readAt, filings: recentFilings(symbol, cik, (await res.json()) as Submissions, nowMs, readAt) };
+            if (res.ok) {
+              const submissions = (await res.json()) as Submissions;
+              // An index for another company, or one that does not list this ticker, lists nothing here. It is kept as
+              // unclear, so SEC is asked again at the next due read, not on every view.
+              kept[symbol] = sameCompany(submissions, cik, ticker) ? { readAt, filings: recentFilings(symbol, cik, submissions, nowMs, readAt) } : { readAt, filings: [], unclear: true };
+            }
           } catch (error) {
             if (error instanceof SecRefused) refused = true;
           }
@@ -178,5 +190,6 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
   const rows = all.slice(0, MAX_ROWS);
   // ISO times sort as they read, so the first is the oldest.
   const [readAt] = SCANNED_NAMES.flatMap(([symbol]) => (kept[symbol] ? [kept[symbol].readAt] : [])).sort();
-  return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0, readAt };
+  const unclear = SCANNED_NAMES.flatMap(([symbol]) => (kept[symbol]?.unclear ? [symbol] : []));
+  return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0, readAt, ...(unclear.length ? { unclear } : {}) };
 }
