@@ -4,12 +4,14 @@
  * bookTotals and the scan, thresholds from thresholdsForRisk. It reports and never says what to do.
  */
 import type { CalendarEvent } from '@/lib/calendar';
+import { dayMove } from '@/lib/day-move';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
 import { oneNameLimit } from '@/lib/size-limit';
 import { bookTotals, isPriced, onePerName, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
+import { sessionDay } from '@/lib/saved-price-since';
 import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
@@ -91,15 +93,15 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const bySymbol = new Map(input.signals.map((s) => [s.symbol, s]));
   const moves = holdings.flatMap((h) => {
     const signal = bySymbol.get(h.symbol);
-    // A sample row's move is not this reader's day, outside the demo tour.
-    if (signal && (input.mode === 'demo' || !signal.sample) && current(signal.lastUpdated, input.now) && Number.isFinite(signal.priceChange1d)) {
-      return [{ symbol: h.symbol, pct: signal.priceChange1d }];
-    }
     const quote = input.mode === 'solo' ? input.quotes?.[h.symbol] : undefined;
-    if (h.scanned === false && current(quote?.asOf, input.now) && Number.isFinite(quote?.changePercent)) {
-      return [{ symbol: h.symbol, pct: quote!.changePercent as number }];
-    }
-    return [];
+    const move = dayMove(h.symbol, {
+      // A sample row's move is not this reader's day, outside the demo tour.
+      signal: signal && current(signal.lastUpdated, input.now) ? (input.mode === 'demo' ? { ...signal, sample: false } : signal) : null,
+      quote: current(quote?.asOf, input.now) ? quote : null,
+      holding: current(h.priceAsOf, input.now) ? h : null,
+    });
+    // A name with no move is left out, never ranked at zero.
+    return move ? [{ symbol: h.symbol, pct: move.pct }] : [];
   });
   const largest = [...moves].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
   const up = moves.filter((m) => m.pct > 0).length;
@@ -164,32 +166,58 @@ export interface ReachedItem {
   text: string;
 }
 
-/** Levels and limits that have been reached, one per name. */
-export function reachedItems(input: TodayInput): ReachedItem[] {
+/** The same fact with its figures, for a screen that writes its own row (lib/next-rows). */
+export interface ReachedFact extends ReachedItem {
+  kind: 'level' | 'broken' | 'loss' | 'risk' | 'size';
+  /** Where it stands: the price, the change against cost in percent, or the share of the holdings in percent. */
+  value: number;
+  /** The line it reached: the saved level, the loss line or the size limit. Null for the two that have no line. */
+  line: number | null;
+  /** The day of the price it was read from (YYYY-MM-DD). Null when no dated price is behind it. */
+  day: string | null;
+}
+
+/** The day a row's price is from, as the exchange's own session where that is known. */
+export const priceDay = (row: { symbol: string; priceBarDay?: string | null; priceSessionDate?: string; priceAsOf?: string | null }): string | null =>
+  row.priceBarDay ?? row.priceSessionDate ?? sessionDay(row.priceAsOf, row.symbol);
+
+/** Every level and limit that has been reached. A name can be here more than once, the first being the one to say. */
+export function everyReached(input: TodayInput): ReachedFact[] {
   const t = thresholdsForRisk(input.riskComfort, input.maxPositionPct);
   const levels = input.watchlist
     .filter((w) => !w.levelUnchecked && w.targetBuyZone != null && current(w.priceAsOf, input.now) && Number.isFinite(w.currentPrice) && w.currentPrice <= w.targetBuyZone)
-    .map((w) => {
+    .map((w): ReachedFact => {
       const cur = tradeCurrency(w.symbol);
-      return { symbol: w.symbol, text: `${w.symbol} is ${formatCurrency(w.currentPrice, cur)}, at or below the ${formatCurrency(w.targetBuyZone as number, cur)} level you set.` };
+      const level = w.targetBuyZone as number;
+      return { symbol: w.symbol, kind: 'level', value: w.currentPrice, line: level, day: priceDay(w), text: `${w.symbol} is ${formatCurrency(w.currentPrice, cur)}, at or below the ${formatCurrency(level, cur)} level you set.` };
     });
   // A size limit compares each holding with the whole book, so it is only stated once every holding's
   // share count and price have settled: one still being checked or left out for a split moves them all.
   const bookSettled = input.holdings.every(figuresSettled);
-  const holdings = onePerName(input.holdings).flatMap((h): ReachedItem[] => {
-    if (h.riskState === 'invalidated') return [{ symbol: h.symbol, text: `${h.symbol}: the setup Lyra scored has broken.` }];
+  const holdings = onePerName(input.holdings).flatMap((h): ReachedFact[] => {
+    const base = { symbol: h.symbol, day: priceDay(h) };
+    const facts: ReachedFact[] = [];
+    if (h.riskState === 'invalidated') facts.push({ ...base, kind: 'broken', value: Number.NaN, line: null, text: `${h.symbol}: the setup Lyra scored has broken.` });
     if (figuresSettled(h) && h.unrealisedPnlPercent <= t.cutLossPct) {
-      return [{ symbol: h.symbol, text: `${h.symbol} is ${formatSignedPercent(h.unrealisedPnlPercent)} against cost, past the ${t.cutLossPct}% loss line.` }];
+      facts.push({ ...base, kind: 'loss', value: h.unrealisedPnlPercent, line: t.cutLossPct, text: `${h.symbol} is ${formatSignedPercent(h.unrealisedPnlPercent)} against cost, past the ${t.cutLossPct}% loss line.` });
     }
     // The same risk read the block underneath shows, so the two never disagree.
-    if (h.riskState === 'elevated_risk') return [{ symbol: h.symbol, text: `${h.symbol}: Lyra reads rising risk.` }];
+    if (h.riskState === 'elevated_risk') facts.push({ ...base, kind: 'risk', value: Number.NaN, line: null, text: `${h.symbol}: Lyra reads rising risk.` });
     if (bookSettled && h.portfolioWeight > t.maxPositionPct) {
       const whose = oneNameLimit(input.maxPositionPct).own ? 'your' : 'the default';
-      return [{ symbol: h.symbol, text: `${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.` }];
+      facts.push({ ...base, kind: 'size', value: h.portfolioWeight, line: t.maxPositionPct, text: `${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.` });
     }
-    return [];
+    return facts;
   });
   return [...levels, ...holdings];
+}
+
+/** Levels and limits that have been reached: each level, then the first fact for each holding. */
+export function reachedItems(input: TodayInput): ReachedItem[] {
+  const said = new Set<string>();
+  return everyReached(input)
+    .filter((fact) => fact.kind === 'level' || (!said.has(fact.symbol) && said.add(fact.symbol)))
+    .map(({ symbol, text }) => ({ symbol, text }));
 }
 
 /** Levels and limits that have been reached. */
