@@ -72,6 +72,12 @@ describe('the trade check on Portfolio', () => {
     for (const { symbol } of book) addLocalHolding({ symbol, quantity: 10, averageBuyPrice: 100 });
     expect(await checked({ mode: 'solo', generatedFrom: 'demo', portfolio: [] })).toContain('over the 10% you chose');
   });
+
+  it('uses the setup answer on this device for a visitor on Look around, as Production serves them', async () => {
+    answered(10);
+    for (const { symbol } of book) addLocalHolding({ symbol, quantity: 10, averageBuyPrice: 100 });
+    expect(await checked({ lookAround: true, portfolio: [] })).toContain('over the 10% you chose');
+  });
 });
 
 describe('Needs you on Home', () => {

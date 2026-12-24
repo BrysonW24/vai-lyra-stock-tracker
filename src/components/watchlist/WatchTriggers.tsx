@@ -14,7 +14,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { useRouter } from 'next/navigation';
 import { LevelBar } from '@/components/visual/SharedVisuals';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, toneClass } from '@/lib/format';
-import { dayChangeOf, NO_DAY_CHANGE } from '@/lib/day-change';
+import { dayMove, NO_DAY_CHANGE } from '@/lib/day-move';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, removeLocalWatchItem, WATCHLIST_CHANGED_EVENT, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { tradeCurrency } from '@/lib/symbols';
@@ -76,7 +76,7 @@ function watchOnlyRow(item: LocalWatchItem, signal: SignalRow | undefined, quote
     category: 'Local watchlist',
     targetBuyZone: null,
     currentPrice: scanned ? signal.close : (quote?.price ?? Number.NaN),
-    dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quote?.changePercent),
+    dayChangePct: dayMove(item.symbol, scanned ? { signal } : { quote })?.pct ?? null,
     distanceToTarget: Number.NaN,
     // Unscored stays unscored: a 0 here drew "0" and "flat" for a name the engine never scored.
     signalScore: signal?.score ?? null,

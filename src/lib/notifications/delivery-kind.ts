@@ -19,8 +19,8 @@ export function recoveryOn(): boolean {
   return process.env.DELIVERY_RECOVERY?.trim().toLowerCase() === 'on';
 }
 
-/** How long Telegram gets to answer. A slow yes or no is worth more than a fast unknown. */
-export const RECOVERY_SEND_TIMEOUT_MS = 20_000;
+/** How long Telegram gets to answer, unless the caller has the time to wait longer (send-edition.ts). */
+export const SEND_TIMEOUT_MS = 8_000;
 
 /** A sweep retry of an alert is news for this long; after it the alert stays "not delivered". */
 export const ALERT_RETRY_WINDOW_MS = 60 * 60 * 1000;

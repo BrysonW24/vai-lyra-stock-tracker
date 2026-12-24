@@ -1,6 +1,7 @@
 'use client';
 
 import { moveDayWords } from '@/lib/home-words';
+import { dayMove } from '@/lib/day-move';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { PieChart } from 'lucide-react';
@@ -229,16 +230,16 @@ export function SimpleHoldings({
       <ul>
         {shown.map((holding) => {
           const signal = signalBySymbol.get(holding.symbol);
-          const move = signal?.priceChange1d;
-          const moved = typeof move === 'number' && Number.isFinite(move);
+          // On the sample book the sample's own move is shown, under the card's sample mark.
+          const move = dayMove(holding.symbol, { signal: signal && sample ? { ...signal, sample: false } : signal, holding });
           return (
             <TickerRow
               key={holding.symbol}
               symbol={holding.symbol}
               company={signal?.companyName || undefined}
               value={rowWeightText(holding)}
-              sub={moved ? `${formatSignedPercent(move)} ${moveDayWords(signal ? [signal] : [])}` : 'Move not read'}
-              subTone={moved ? (move > 0 ? 'up' : move < 0 ? 'down' : 'flat') : 'flat'}
+              sub={move ? `${formatSignedPercent(move.pct)} ${moveDayWords([move.day])}` : 'Move not read'}
+              subTone={move && move.pct > 0 ? 'up' : move && move.pct < 0 ? 'down' : 'flat'}
               href={`/tickers/${holding.symbol}`}
               prefetch={false}
               openLabel={`${holding.symbol} details`}
