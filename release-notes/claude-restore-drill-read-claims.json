@@ -1,0 +1,7 @@
+{
+  "title": "The backup drill covers every table again",
+  "highlights": [
+    "The practice run that proves a copy of Lyra's data can be brought back whole stopped at the newest table. It now runs to the end. Nothing in the app changes."
+  ],
+  "bump": "patch"
+}
