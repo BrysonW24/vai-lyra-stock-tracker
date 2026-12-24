@@ -8,6 +8,10 @@ import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
+import { anniversaryOf } from '@/lib/cgt';
+import { localDayIso } from '@/lib/local-day';
+import { dayWords } from '@/lib/track-record';
+import { tradeCheckHref } from '@/lib/trade-check';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -78,10 +82,18 @@ interface Props {
   heldValue?: number;
   /** Holdings Lyra could not value in the account's currency (account mode). With any, none is counted. */
   unvaluedHoldings?: number;
+  /** What is held of each name, in the account's currency (account mode), from a book valued in full. Solo reads its own. */
+  heldByName?: Readonly<Record<string, number>>;
+  /** The names the reader holds (account mode; Solo reads its own): a sale of one is checked on Portfolio. */
+  heldNames?: readonly string[];
   /** "Other names Lyra scans", opened one tap deeper from the start as its own list. */
   allNames?: boolean;
+  /** The reader's money, limits and holdings are kept on this device: Solo, and a visitor on Look around. */
   soloMode?: boolean;
 }
+
+/** The engine's flags, and the one the check before the trade adds: this name over the limit once what is held counts. */
+type PlanWarning = TradePlanFlag | 'held-over-limit';
 
 // Priority is visual only. The engine still owns the flags, cost and sizing.
 const WARNINGS: Record<TradePlanFlag, string> = {
@@ -101,6 +113,8 @@ const WARNINGS: Record<TradePlanFlag, string> = {
   'over-concentration': 'Held to your limit for one name',
   'cash-limited': 'Held to your cash',
 };
+/** Most serious first. With what is already held, a name over the limit outranks a plan that was only held to it. */
+const WARNING_ORDER: PlanWarning[] = (Object.keys(WARNINGS) as TradePlanFlag[]).flatMap((flag): PlanWarning[] => (flag === 'over-concentration' ? ['held-over-limit', flag] : [flag]));
 const NO_NAMES: readonly string[] = [];
 /** The source line where no price is shown: the start, and a ticker Lyra has no price for. */
 const SUMS = 'Sums from your numbers, never a recommendation';
@@ -124,14 +138,37 @@ function planNumber(value: number | string): number {
 /** A price the form fills in itself: to cents, or four places under a dollar. Never a float's tail. */
 const asMoney = (price: number) => Math.round(price * (price >= 1 ? 100 : 10_000)) / (price >= 1 ? 100 : 10_000);
 
+export interface PlanSizeCheck {
+  /** This name's share of the account now, and once the planned shares are bought. */
+  beforePct: number;
+  afterPct: number;
+  /** Over the reader's most in one name, counting what they already hold. */
+  over: boolean;
+}
+
+/**
+ * The size half of the check before a trade. The plan's own limit holds this purchase to a share of the
+ * account; this counts the shares of the same name already held as well. Null when what is held, or the
+ * account, is not known: then no share is shown rather than one that leaves holdings out.
+ */
+export function planSizeCheck({ positionValue, heldOfName, account, limitPct }: { positionValue: number; heldOfName: number | undefined; account: number; limitPct: number }): PlanSizeCheck | null {
+  if (heldOfName === undefined || !Number.isFinite(heldOfName) || heldOfName < 0) return null;
+  if (!Number.isFinite(account) || !(account > 0) || !Number.isFinite(positionValue) || !(positionValue > 0)) return null;
+  const beforePct = (heldOfName / account) * 100;
+  const afterPct = ((heldOfName + positionValue) / account) * 100;
+  // To a tenth, as it is shown: 10.04% is not called over a 10% limit beside a figure that reads 10.0%.
+  return { beforePct, afterPct, over: Math.round(afterPct * 10) > Math.round(limitPct * 10) };
+}
+
 /**
  * What the reader holds on this device, in the account's currency: the scan's close, else the saved
  * buy price, at the dated rate for the other currency. Undefined when one holding cannot be valued in
  * it: then none is counted rather than part of the book.
  */
-function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number } {
+function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
   let sum = 0;
   let unvalued = 0;
+  const byName = new Map<string, number>();
   for (const holding of holdings) {
     const value = holding.quantity * (closeOf(holding.symbol) || holding.averageBuyPrice);
     const from = tradeCurrency(holding.symbol);
@@ -145,13 +182,17 @@ function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (s
             ? value / audPerUsd
             : null;
     if (inCurrency === null) unvalued += 1;
-    else sum += inCurrency;
+    else {
+      sum += inCurrency;
+      const name = holding.symbol.toUpperCase();
+      byName.set(name, (byName.get(name) ?? 0) + inCurrency);
+    }
   }
   // One holding that cannot be valued leaves the book's worth unknown: then none is counted, not part of it.
-  return { value: unvalued > 0 ? undefined : Math.round(sum * 100) / 100, unvalued };
+  return { value: unvalued > 0 ? undefined : Math.round(sum * 100) / 100, unvalued, byName };
 }
 
-export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, cashWithoutCurrency = false, heldValue, unvaluedHoldings = 0, allNames = false, soloMode = false, mine = NO_NAMES }: Props) {
+export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, cashWithoutCurrency = false, heldValue, unvaluedHoldings = 0, heldByName, heldNames = NO_NAMES, allNames = false, soloMode = false, mine = NO_NAMES }: Props) {
   const sorted = useMemo(() => [...symbols].sort((a, b) => a.symbol.localeCompare(b.symbol)), [symbols]);
   // The reader's own names lead the list. Solo keeps them in this browser, so they are read after mount.
   const [ownNames, setOwnNames] = useState<readonly string[]>(mine);
@@ -192,6 +233,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const [wholeShares, setWholeShares] = useState(true);
   const [crossCurrency, setCrossCurrency] = useState(crossCurrencyDefault);
   const [copied, setCopied] = useState(false);
+  // The reader's day, read after the page loads: the server's clock can be on the day before or after.
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => setToday(localDayIso(new Date())), []);
   const [savedCurrency, setSavedCurrency] = useState(baseCurrency);
   // Solo: the cash saved in this browser (only once its currency is saved too) and the holdings kept here.
   const [soloCash, setSoloCash] = useState<number | null>(null);
@@ -432,11 +476,20 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const priceTime = ctx ? sourceTimeWords(stamp) : null;
   const source = ctx ? `Prices: Yahoo Finance${priceTime ? `, ${priceTime}` : ''}` : SUMS;
   const rateTime = audRate ? sourceTimeWords({ symbol: 'AUDUSD=X', priceDay: audRate.session, priceFinal: true }) : null;
-  const flags = (Object.keys(WARNINGS) as TradePlanFlag[]).filter((flag) => plan.flags.includes(flag));
+  // The check before the trade. Size: this name in the account, counting what is already held of it. With the
+  // example amount no holding is counted, as everywhere on this page; with a book that cannot be valued in
+  // full, it is not known.
+  const nameKey = symbol.toUpperCase();
+  const heldOfName = !capitalOnFile ? 0 : held === undefined ? undefined : soloMode ? (soloBook?.byName.get(nameKey) ?? 0) : (heldByName?.[nameKey] ?? 0);
+  const sizeCheck = planSizeCheck({ positionValue: plan.positionValue, heldOfName, account: planNumber(accountSize), limitPct: oneNameLimit(planNumber(maxPositionPct)).pct });
+  const holdsName = (soloMode ? localHeld.map((holding) => holding.symbol) : heldNames).some((name) => name.toUpperCase() === nameKey);
+  const flags = WARNING_ORDER.filter((flag) => (flag === 'held-over-limit' ? sizeCheck?.over === true : plan.flags.includes(flag)));
   const [first, ...rest] = flags;
-  const warning = (flag: TradePlanFlag) => flag === 'over-concentration'
+  const warning = (flag: PlanWarning) => flag === 'over-concentration'
     ? `Held to your ${maxPositionPct}% limit`
-    : WARNINGS[flag];
+    : flag === 'held-over-limit'
+      ? `With what you hold, over your ${maxPositionPct}% limit`
+      : WARNINGS[flag];
   const limitsInvalid = Boolean(problems.account || problems.riskPct || problems.maxPositionPct);
   const fits = planReady && plan.shares > 0;
   const shareCount = `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'}`;
@@ -575,6 +628,25 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                     </div>
                   </OpeningRow>
                 )}
+              </ListCard>
+              {/* Goal F7: the check before any planned trade. Its cost, its size and the tax date, from this plan's own sums. */}
+              <ListCard title="Check this trade first" titleLook="label" foot={['Shares held over 12 months can get the capital gains tax discount.']}>
+                <li className="border-b border-line last:border-b-0">
+                  <Row label="Rise needed to cover costs" value={`${plan.cost.breakEvenMovePct}%`} />
+                </li>
+                <li className="border-b border-line last:border-b-0">
+                  <Row
+                    label={`${symbol} in ${exampleInUse ? 'the example' : 'your'} account`}
+                    value={!sizeCheck ? 'Not known' : sizeCheck.beforePct > 0 ? `${sizeCheck.beforePct.toFixed(1)}% to ${sizeCheck.afterPct.toFixed(1)}%` : `${sizeCheck.afterPct.toFixed(1)}%`}
+                    sub={!sizeCheck ? 'A holding could not be valued' : `Your limit ${maxPositionPct}%`}
+                  />
+                </li>
+                {today && (
+                  <li className="border-b border-line last:border-b-0">
+                    <Row label="Held 12 months after" value={dayWords(anniversaryOf(today))} sub="if bought today" />
+                  </li>
+                )}
+                {holdsName && <PlainRow name="Selling instead?" second={`Check a sale of ${symbol} on Portfolio`} href={tradeCheckHref(symbol, 'sell')} chevron />}
               </ListCard>
             </>
           )}
