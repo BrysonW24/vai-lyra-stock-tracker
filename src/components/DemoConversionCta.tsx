@@ -1,10 +1,11 @@
 'use client';
 
 import { Sentences } from '@/components/Sentences';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
+import { LOOKING_AROUND_AWAY, lookingAround, type LookingAround } from '@/lib/looking-around';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 /** True while a signed-out visitor is on the demo tour of a deployment that has accounts. */
@@ -20,42 +21,35 @@ export function useDemoTour(): boolean {
   return show;
 }
 
-/** Put away for this browser session with Not now. Home's setup row still carries the same invitation. */
-const PUT_AWAY = 'lyra.looking-around.put-away';
-
-function putAway(): boolean {
-  try {
-    return window.sessionStorage.getItem(PUT_AWAY) === '1';
-  } catch {
-    return false;
-  }
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
-/** Home carries the same invitation in its single setup row. Solo has no account door. */
-export function DemoConversionCta() {
-  const showDemo = useDemoTour();
-  const [showSetup, setShowSetup] = useState(false);
-  const [away, setAway] = useState(false);
-  const pathname = usePathname();
+function inThisBrowser(): LookingAround {
+  return lookingAround((name) => new RegExp(`(?:^|;\\s*)${name}=([^;]*)`).exec(document.cookie)?.[1], !isSupabaseConfigured());
+}
 
-  useEffect(() => setAway(putAway()), [pathname]);
+/** Put away until the browser is closed. Home's setup row still carries the same invitation. */
+function notNow() {
+  document.cookie = `${LOOKING_AROUND_AWAY}=1; path=/; samesite=lax`;
+  listeners.forEach((listener) => listener());
+}
 
-  useEffect(() => {
-    const exploring = /(?:^|;\s*)lyra_explore=1(?:;|$)/.test(document.cookie);
-    const done = /(?:^|;\s*)lyra_onboarded=1(?:;|$)/.test(document.cookie);
-    setShowSetup(!isSupabaseConfigured() && exploring && !done);
-  }, [pathname]);
-
-  if (away || (!showDemo && !showSetup) || pathname === '/' || pathname.startsWith('/onboarding')) return null;
-
-  const notNow = () => {
-    try {
-      window.sessionStorage.setItem(PUT_AWAY, '1');
-    } catch {
-      /* private mode: it still goes for this page */
-    }
-    setAway(true);
-  };
+/**
+ * Home carries the same invitation in its single setup row. Solo has no account door.
+ *
+ * `start` is the server's answer (lib/looking-around-server). It used to be worked out only after the page
+ * was drawn, so the note arrived late and pushed every page down (Safari pass, 25 Dec). Now it is in the
+ * first HTML for a visitor, and nothing is held for anyone else. After that the browser's own cookies
+ * decide, so a page fetched before Not now was tapped does not bring the note back.
+ */
+export function DemoConversionCta({ start = null }: { start?: LookingAround }) {
+  const show = useSyncExternalStore(subscribe, inThisBrowser, () => start);
+  const pathname = usePathname() ?? '';
+  if (!show || pathname === '/' || pathname.startsWith('/onboarding')) return null;
+  const showDemo = show === 'demo';
 
   return (
     // At 375 the walk (17 Dec) found two text buttons squeezed the words into four lines, about 100px. On a
@@ -72,7 +66,7 @@ export function DemoConversionCta() {
         className="min-h-[44px] shrink-0 max-sm:min-h-11">
         {showDemo ? 'Create account' : 'Set up'}
       </Action>
-      {/* One tap puts it away for the session; Home's setup row still offers Set up. */}
+      {/* One tap puts it away until the browser is closed; Home's setup row still offers Set up. */}
       <button type="button" onClick={notNow} aria-label="Not now" title="Not now"
         className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-3 hover:bg-well hover:text-ink">
         <X aria-hidden size={18} strokeWidth={1.75} />
