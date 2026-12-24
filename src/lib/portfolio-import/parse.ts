@@ -111,6 +111,8 @@ interface Table {
   gstApart?: true;
   /** The file names its codes as ASX codes. */
   asx?: true;
+  /** Other sheets with rows in them, in a workbook where a person named the columns of this one. */
+  others?: string[];
   /** The file does not list brokerage. */
   noFee?: true;
   columns: Partial<Record<Column, number>>;
@@ -392,6 +394,17 @@ function dealColumn(rows: Table['rows'], columns: Table['columns'], names: strin
     .sort((one, other) => deals(other) - deals(one))[0];
 }
 
+/** Stake's Australian sheet. Its prices are Australian dollars, so a column that ends in (AUD) says nothing new. */
+const isAustralianSheet = (name?: string) => /^aus equities$/i.test((name ?? '').trim());
+
+/** A sheet with column names and at least one row under them. */
+const hasRows = ({ lines }: Source) => lines.filter((cells) => cells.filter(Boolean).length >= 3).length > 1;
+
+/** A sheet of Stake trades, by its name or its own column, so that losing any one column does not hide it. */
+const listsStakeTrades = (source: Source) =>
+  hasRows(source) && (/^(aus|wall st) equities$/i.test((source.name ?? '').trim())
+    || source.lines.slice(0, 30).some((cells) => cells.map(key).includes('tradeidentifier')));
+
 /** The day an order filled, written so that it reads one way. Webull's US files put the month first, and say so by their zone. */
 function filledDay(raw: string): string {
   const named = /^([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})/.exec(raw);
@@ -436,7 +449,9 @@ function orderTrades({ name, pdf, lines }: Source): Table | null {
 }
 
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
-function tableIn({ name, pdf, lines }: Source): Table | null {
+function tableIn({ name, pdf, lines: written }: Source): Table | null {
+  const australian = isAustralianSheet(name);
+  const lines = australian ? written.map((cells, i) => (i < 30 ? cells.map((cell) => cell.replace(/\s*\(AUD\)$/i, '')) : cells)) : written;
   if (lines.some((cells) => cells[1] === 'Header')) {
     const held = ibkrSection(lines, 'Open Positions', 'Summary');
     const trades = ibkrSection(lines, 'Trades', 'Order');
@@ -472,7 +487,7 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
     sheet: name,
     pdf,
     ...(gstApart ? { gstApart: true as const } : {}),
-    ...(names[columns.symbol!] === 'asxcode' ? { asx: true as const } : {}),
+    ...(names[columns.symbol!] === 'asxcode' || (australian && columns.currency === undefined) ? { asx: true as const } : {}),
     columns,
     rows,
   });
@@ -524,7 +539,8 @@ function matched(sources: Source[], { sheet, line, named, picks }: Match): Table
     const deal = dealColumn(rows, columns, named ? lines[line].map(key) : []);
     if (deal !== undefined) columns.side = deal;
   }
-  return { broker: 'unknown', sheet: name, pdf, columns, rows };
+  const others = sources.flatMap((source, i) => (i !== sheet && source.name && hasRows(source) ? [source.name] : []));
+  return { broker: 'unknown', sheet: name, pdf, others, columns, rows };
 }
 
 /** The share tables in one file, or why it has none. */
@@ -539,6 +555,12 @@ function tablesOf(sources: Source[], match?: Match): Table[] | string {
   }
   if (!found.length && sources.some(({ name }) => /dividend/i.test(name ?? ''))) {
     return 'This looks like an income report, so choose the Investment activity report instead.';
+  }
+  // One sheet of trades read and another not would be half a history. Naming columns is for one sheet, so two unread
+  // ones are refused as well.
+  const unread = sources.filter((source) => source.name && tableIn(source) === null && listsStakeTrades(source)).map(({ name }) => name);
+  if (unread.length > (found.length ? 0 : 1)) {
+    return `Lyra cannot read the ${unread.join(' or ')} sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.`;
   }
   if (!found.length) return NO_ROWS;
   // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
@@ -835,6 +857,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
   if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
+  for (const { sheet, others } of tables) if (others?.length) notes.push(`Only the ${sheet} sheet is read, and not ${others.join(' or ')}.`);
   // A share left out for another reason is not said to be counted.
   const listed = [...listedAgain.values()].filter(({ trade }) => !broken.has(trade.symbol));
   for (const { trade, times } of listed.slice(0, MAX_LISTED_AGAIN_SHOWN)) {

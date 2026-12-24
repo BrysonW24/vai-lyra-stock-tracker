@@ -92,6 +92,42 @@ describe('Stake Investment activity', () => {
     expect(neither).toEqual({ ok: false, error: 'This file has the right columns but no trades in it.' });
   });
 
+  it('reads Australian columns that end in (AUD), beside a US sheet and with no Currency column', async () => {
+    const sheet = [
+      header(['Trade Date,Symbol,Side,Trade Identifier,Units,Avg. Price (AUD),Fees (AUD),GST (AUD)']),
+      ['2026-02-03', 'VAS', 'Buy', '11', 37, 100.39, 2.73, 0.27],
+    ];
+    const result = read(parseBrokerWorkbook(await readWorkbook(xlsxFile({ ...workbook, 'Aus Equities': sheet }))));
+    expect(result.rows.map(({ symbol, quantity, brokerageFee }) => [symbol, quantity, brokerageFee])).toEqual([['VAS.AX', 37, 3], ['AAPL', 6, 1.98]]);
+    expect(result.unplaced ?? []).toEqual([]);
+  });
+
+  const renamed = (rows: unknown[][], from: string, to: string) => [rows[0].map((name) => (name === from ? to : name)), ...rows.slice(1)] as typeof workbook['Aus Equities'];
+
+  it.each(['Avg. Price', 'Units', 'Symbol', 'Trade Identifier and Symbol'])('loads nothing when one sheet of trades has lost its %s column, and names the sheet', async (lost) => {
+    const aus = lost.split(' and ').reduce((rows, name, i) => renamed(rows, name, `Unknown ${i}`), workbook['Aus Equities']);
+    const result = parseBrokerWorkbook(await readWorkbook(xlsxFile({ ...workbook, 'Aus Equities': aus })));
+    expect(result.ok ? '' : result.error).toBe('Lyra cannot read the Aus Equities sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.');
+  });
+
+  it('does not ask for the columns of one sheet when neither sheet of trades can be read', async () => {
+    const result = parseBrokerWorkbook(await readWorkbook(xlsxFile({
+      ...workbook,
+      'Aus Equities': renamed(workbook['Aus Equities'], 'Avg. Price', 'Unknown'),
+      'Wall St Equities': renamed(workbook['Wall St Equities'], 'Avg. Price', 'Unknown'),
+    })));
+    expect(result).toEqual({ ok: false, file: 'activity.xlsx', error: 'Lyra cannot read the Aus Equities or Wall St Equities sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.' });
+  });
+
+  it('names the sheets left unread when a person names the columns of one', async () => {
+    const rows = (code: string) => [['Opened', 'Company', 'Held', 'Paid'], ['2026-02-03', code, 10, 100]];
+    const sources = await readWorkbook(xlsxFile({ Mine: rows('CBA'), 'My partner': rows('BHP'), Notes: [['Nothing here']] }));
+    const match = { file: 'activity.xlsx', sheet: 0, line: 0, named: true, picks: { date: 0, symbol: 1, quantity: 2, price: 3 } };
+    const result = read(parseBrokerFiles([{ name: 'activity.xlsx', sources }], { market: 'ASX', matches: [match] }));
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['CBA.AX']);
+    expect(result.notes).toContain('Only the Mine sheet is read, and not My partner.');
+  });
+
   it('counts trades alone when a sheet of what is held sits beside them', async () => {
     const held = [['Symbol', 'Units', 'Price', 'Currency'], ['VAS', 37, 101, 'AUD']];
     const result = read(parseBrokerWorkbook(await readWorkbook(xlsxFile({ Holdings: held, 'Aus Equities': workbook['Aus Equities'] }))));
