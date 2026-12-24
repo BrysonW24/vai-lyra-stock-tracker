@@ -53,6 +53,11 @@ describe('accountsHistory', () => {
     expect(got.years.map((year) => year.sales)).toEqual([null, 300 * M]);
   });
 
+  it('gives no total when the newest report drops the total and keeps only a part of it', () => {
+    const got = accountsHistory(facts({ Revenues: [flow(2024, 300 * M)], [CONTRACTS]: [flow(2024, 100 * M), flow(2024, 100 * M, '2026-02-10'), flow(2025, 110 * M)] }))!;
+    expect(got.years.map((year) => year.sales)).toEqual([null, null]);
+  });
+
   it('uses the restated year, not the larger total from before a division was sold', () => {
     const got = accountsHistory(facts({ Revenues: [flow(2023, 508 * M)], [CONTRACTS]: [flow(2023, 461 * M, '2025-02-10'), flow(2024, 612 * M), flow(2025, 705 * M)] }))!;
     expect(got.years.map((year) => year.sales)).toEqual([461 * M, 612 * M, 705 * M]);

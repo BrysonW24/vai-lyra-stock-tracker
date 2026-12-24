@@ -5,7 +5,7 @@
  * the same rules: US dollars under US accounting rules, periods keyed by their last day, the latest filing of a period
  * wins, and a figure the filings do not carry is null, never zero and never carried over from another year.
  */
-import { CAPEX, CASH, COST, NET_INCOME, OPERATING_CASH, REVENUE, SHARES, annual, days, type CompanyFacts, type Point } from './parse';
+import { CAPEX, CASH, COST, NET_INCOME, OPERATING_CASH, REVENUE, SHARES, annual, days, isPart, type CompanyFacts, type Point } from './parse';
 
 export interface YearFigures {
   /** The fiscal year's last day, YYYY-MM-DD. */
@@ -56,23 +56,28 @@ const pointAt = (series: Point[][], end: string): Point | undefined => {
 /**
  * Total sales for each year-end, from the latest report that gives the year. A company can file a part of its sales under
  * one tag and the total under another, and which is which differs, so the largest figure in that report is the total. When
- * the report gives a year only under a tag that is a part in another year, the year's total is not known. Tags are never
- * compared across reports: a company that sold a division restates its older years, and the old total is larger.
+ * the report gives a year only under a tag that is a part in another year, or was a part in an older report, the year's
+ * total is not known. Tags are never compared across reports: a company that sold a division restates its older years, and
+ * the old total is larger.
  */
-function salesByYear(series: Point[][], ends: string[]): Array<number | null> {
+function salesByYear(facts: CompanyFacts, ends: string[]): Array<number | null> {
+  const series = REVENUE.map((concept) => annual(facts, concept));
   const byTag = ends.map((end) => {
     const points = series.map((tag) => tag.find((entry) => near(entry.end, end)));
     const latest = points.reduce((filed, point) => (point && point.filed > filed ? point.filed : filed), '');
     return points.map((point) => (point && point.filed === latest ? point.val : null));
   });
   const largest = (values: Array<number | null>) => values.reduce<number | null>((most, value) => (value === null ? most : most === null ? value : Math.max(most, value)), null);
-  return byTag.map((own) => {
+  return byTag.map((own, year) => {
+    const total = largest(own);
+    const chosen = own.indexOf(total);
+    if (total === null || own.some((value, tag) => value === null && isPart(facts, REVENUE[chosen]!, REVENUE[tag]!, ends[year]!))) return null;
     const onlyPart = byTag.some((other) => {
       const same = largest(other.map((value, tag) => (own[tag] === null ? null : value)));
       const all = largest(other);
       return same !== null && all !== null && all > same * SAME;
     });
-    return onlyPart ? null : largest(own);
+    return onlyPart ? null : total;
   });
 }
 
@@ -99,7 +104,7 @@ export function accountsHistory(facts: CompanyFacts, maxYears = HISTORY_YEARS): 
   const spending = read(CAPEX);
   const stockPay = read(STOCK_PAY);
   const shares = read(SHARES, 'shares');
-  const totals = salesByYear(sales, ends);
+  const totals = salesByYear(facts, ends);
   const years = ends.map((periodEnd, i): YearFigures => {
     const valueOf = (series: Point[][]) => pointAt(series, periodEnd)?.val ?? null;
     const total = totals[i]!;
