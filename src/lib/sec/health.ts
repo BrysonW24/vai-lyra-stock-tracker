@@ -4,8 +4,8 @@
  *
  * What the evidence says: higher-quality companies did better in the US and 24 other countries (Asness,
  * Frazzini and Pedersen, "Quality minus Junk", by a fund manager that sells such funds). These five are Lyra's
- * own plain version, not that study's measure, and have not been tested on the names Lyra scans. So they are
- * shown beside the score and never change it. A figure the filing does not carry is "not in the filing",
+ * own plain version, not that study's measure. They were tested once on the names Lyra scans (24 Dec 2026, see
+ * HEALTH_TESTED) and showed no clear lift. So they are shown beside the score and never change it. A figure the filing does not carry is "not in the filing",
  * never a pass and never a fail.
  */
 import type { AnnualFigures } from './parse';
@@ -26,6 +26,13 @@ export interface CompanyHealth {
   /** Checks the filing had the figures for. */
   known: number;
 }
+
+/**
+ * What the one test found, and no more. Each Strong setup from 15 Jun to 22 Dec 2026 was counted once, with the checks
+ * read from the annual report filed by that day; setups that passed more checks were compared with the rest inside
+ * each four-week stretch, over 20 days. Re-measure before changing a word of it.
+ */
+export const HEALTH_TESTED = 'Tested once, in December 2026, on 566 Strong setups over six four-week stretches: passing more checks showed no clear lift.';
 
 /** Years of this year's free cash, on top of the cash held, a company may need to clear its long-term debt. */
 export const DEBT_YEARS = 4;

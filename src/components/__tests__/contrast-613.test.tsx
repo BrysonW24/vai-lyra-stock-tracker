@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
  * Row 613 (walk V9-011): the "accelerating" pill on /themes and a theme's own page read 4.4 to 1 in
- * light. Its green was plain positive on a 10% positive tint, which a grey well under it pulls to
- * 4.26. The literal green now takes the light positive mix (75% toward ink) the other status words
- * use. Every maturity pill is checked on the surfaces it can sit on, in both themes, with the colours
- * worked out from the classes the rendered pill carries and the two stylesheets.
+ * light. The pill is gone (24 Dec 2026): explore-themes.html writes the stage into the line under a
+ * theme's name ("Scaling · 14 companies"), in the kit's ink, with no fill of its own. The fact row 613
+ * protects stays: a theme's stage reads at 4.5 to 1 or better on every surface its line can sit on, in
+ * both themes. The colour is worked out from the class the rendered line carries and the token sheet.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { demoDashboardData } from '@/lib/demo-data';
-import { MATURITY_TONE, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import { getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 import { knownScores } from '@/lib/score-words';
 
@@ -41,7 +41,6 @@ type Rgb = number[];
 
 const src = path.resolve(__dirname, '../..');
 const tokensCss = readFileSync(path.join(src, 'styles/lyra-tokens.css'), 'utf8');
-const globalsCss = readFileSync(path.join(src, 'app/globals.css'), 'utf8');
 const lightAt = tokensCss.indexOf(":root[data-theme='light'] {");
 const tokenBlock: Record<Theme, string> = { dark: tokensCss.slice(0, lightAt), light: tokensCss.slice(lightAt) };
 const token = (name: string, theme: Theme): Rgb => {
@@ -49,7 +48,6 @@ const token = (name: string, theme: Theme): Rgb => {
   if (!found) throw new Error(`no ${theme} token for ${name}`);
   return found.slice(1).map(Number);
 };
-const mix = (top: Rgb, under: Rgb, alpha: number): Rgb => top.map((v, i) => v * alpha + under[i] * (1 - alpha));
 const luminance = (rgb: Rgb) => {
   const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -59,81 +57,39 @@ const contrast = (a: Rgb, b: Rgb) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-/** What the light theme sets for each class globals.css names; a later declaration wins. */
-const lightRules = new Map<string, Record<string, string>>();
-for (const [, selectors, body] of globalsCss.matchAll(/((?::root\[data-theme='light'\] \.[^\s,{]+,?\s*)+)\{([^}]*)\}/g)) {
-  for (const selector of selectors.split(',')) {
-    const name = selector.trim().split(' .')[1]?.replace(/\\/g, '');
-    if (!name) continue;
-    const rule = lightRules.get(name) ?? {};
-    for (const [, prop, value] of body.matchAll(/([a-z-]+):\s*([^;]+);/g)) rule[prop] = value.trim();
-    lightRules.set(name, rule);
-  }
+/** The ink a line of words is drawn in, read from the class the rendered line carries. */
+function inkOf(el: Element): string {
+  const cls = (el.getAttribute('class') ?? '').split(/\s+/).find((c) => /^text-ink(-[a-z0-9]+)?$/.test(c));
+  if (!cls) throw new Error(`no ink class on "${el.textContent}"`);
+  return cls.slice('text-'.length);
 }
 
-const paintOfValue = (value: string, theme: Theme): { rgb: Rgb; alpha: number } => {
-  const mixed = value.match(/^color-mix\(in srgb, rgb\(var\(--lyra-([a-z0-9-]+)-rgb\)\) (\d+)%, rgb\(var\(--lyra-([a-z0-9-]+)-rgb\)\)\)$/);
-  if (mixed) return { rgb: mix(token(mixed[1], theme), token(mixed[3], theme), Number(mixed[2]) / 100), alpha: 1 };
-  const plain = value.match(/^rgb\(var\(--lyra-([a-z0-9-]+)-rgb\) \/ ([\d.]+)\)$/);
-  if (plain) return { rgb: token(plain[1], theme), alpha: Number(plain[2]) };
-  throw new Error(`cannot read the colour "${value}"`);
-};
-const paintOfClass = (cls: string, kind: 'text' | 'bg', theme: Theme) => {
-  const themed = theme === 'light' ? lightRules.get(cls)?.[kind === 'text' ? 'color' : 'background-color'] : undefined;
-  if (themed) return paintOfValue(themed, theme);
-  const literal = cls.match(/^(?:text|bg)-\[#([0-9a-f]{6})\]$/i);
-  if (!literal) throw new Error(`no colour for ${cls}`);
-  return { rgb: [0, 2, 4].map((i) => parseInt(literal[1].slice(i, i + 2), 16)), alpha: 1 };
-};
-
-/** The lowest ratio of a pill's words on its own fill, over each surface it can sit on. */
-function worstRatio(el: Element, theme: Theme): number {
-  const classes = (el.getAttribute('class') ?? '').split(/\s+/);
-  const text = paintOfClass(classes.find((c) => /^text-\[#/.test(c))!, 'text', theme);
-  const fill = paintOfClass(classes.find((c) => /^bg-\[#/.test(c))!, 'bg', theme);
-  return Math.min(
-    ...['panel', 'panel-deep', 'well'].map((surface) => {
-      const painted = mix(fill.rgb, token(surface, theme), fill.alpha);
-      return contrast(mix(text.rgb, painted, text.alpha), painted);
-    }),
-  );
-}
+/** The lowest ratio of a line's ink over each surface it can sit on. */
+const worstRatio = (el: Element, surfaces: string[], theme: Theme) =>
+  Math.min(...surfaces.map((surface) => contrast(token(inkOf(el), theme), token(surface, theme))));
 
 const momentum = knownScores(demoDashboardData.signals);
-const TONES = Object.entries(MATURITY_TONE);
+/** A stage line: the stage word, then the count of companies. */
+const STAGE_LINE = /^(Early|Scaling|Mature|Bubble risk|Cooling) · \d+ compan(y|ies)$/;
 
-/** The maturity pills a render shows, each with the maturity its colours belong to. */
-function pills(root: Element) {
-  return [...root.querySelectorAll('span')].flatMap((el) => {
-    const cls = el.getAttribute('class') ?? '';
-    const tone = TONES.find(([, value]) => value.split(' ').every((c) => cls.split(/\s+/).includes(c)));
-    return tone ? [{ el, maturity: tone[0] }] : [];
-  });
-}
-
-function radar() {
-  const view = render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
-  fireEvent.click(view.getByRole('button', { name: `Show all ${getThemes().length}` }));
-  return view;
-}
-
-describe('theme maturity pills read at 4.5 to 1 or better (row 613)', () => {
-  it.each<Theme>(['dark', 'light'])('on /themes in %s', (theme) => {
-    const { container } = radar();
-    const found = pills(container);
-    expect(found.some((p) => p.maturity === 'accelerating')).toBe(true);
-    for (const { el, maturity } of found) expect(worstRatio(el, theme), `${maturity} in ${theme}`).toBeGreaterThanOrEqual(4.5);
+describe('a theme\'s stage reads at 4.5 to 1 or better (row 613)', () => {
+  it.each<Theme>(['dark', 'light'])('on /themes in %s: under each theme\'s name, on the card and on the row a pointer is over', (theme) => {
+    const view = render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
+    fireEvent.click(view.getByRole('button', { name: `Show all ${getThemes().length}` }));
+    const lines = view.getAllByText(STAGE_LINE);
+    expect(lines).toHaveLength(getThemes().length);
+    for (const line of lines) expect(worstRatio(line, ['panel', 'well'], theme), `${line.textContent} in ${theme}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each<Theme>(['dark', 'light'])('on /themes/agi-infrastructure in %s', (theme) => {
+  it.each<Theme>(['dark', 'light'])('on /themes/agi-infrastructure in %s: under the page\'s title', (theme) => {
     const slug = 'agi-infrastructure';
     const t = getThemes().find((x) => x.slug === slug)!;
     const companies = scoreThemeCompanies(slug, momentum);
-    const { container } = render(
+    const view = render(
       <ThemeDossier theme={t} nodes={getNodesForTheme(slug)} companies={companies} events={getCapitalEvents(slug)} investors={getInvestorsForTheme(slug)} />,
     );
-    const found = pills(container).filter((p) => p.maturity === 'accelerating');
-    expect(found.length).toBeGreaterThan(0);
-    for (const { el } of found) expect(worstRatio(el, theme)).toBeGreaterThanOrEqual(4.5);
+    const line = view.getByText(STAGE_LINE);
+    // The head sits on the page itself, or on the top bar's tone where the page scrolls under it.
+    expect(worstRatio(line, ['ground', 'chrome'], theme)).toBeGreaterThanOrEqual(4.5);
   });
 });

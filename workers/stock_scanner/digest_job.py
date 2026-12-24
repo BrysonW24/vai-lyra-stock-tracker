@@ -21,7 +21,7 @@ from workers.stock_scanner.candle_persistence import exchange_zone
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.config import Settings, load_settings
-from workers.stock_scanner.day_move import day_move
+from workers.stock_scanner.day_move import day_move, read_to_the_close
 from workers.stock_scanner.event_radar import send_event_notices
 from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
@@ -70,10 +70,12 @@ def digest_title(strong_count: int, watch_count: int, window_label: str) -> str:
     return f"No active setups {window_label}"
 
 
-def session_date(signals: list[dict[str, Any]]) -> str | None:
-    """The exchange day a digest is about, as an ISO date: the day most of its names last closed on,
-    each read on its own exchange (a US close is the day before in Sydney). None with nothing to go by."""
+def session_read(signals: list[dict[str, Any]]) -> tuple[str | None, bool]:
+    """The exchange day a digest is about, as an ISO date, and whether it was read to its close. The day is
+    the one most of its names were last read on, each on its own exchange (a US close is the day before in
+    Sydney); it closed when most of those names have the session's last bar. (None, False) with nothing to go by."""
     days: Counter[Any] = Counter()
+    closed: Counter[Any] = Counter()
     for row in signals:
         try:
             stamp = datetime.fromisoformat(str(row.get("candle_time")).replace("Z", "+00:00"))
@@ -81,11 +83,15 @@ def session_date(signals: list[dict[str, Any]]) -> str | None:
             continue
         if stamp.tzinfo is None:
             stamp = stamp.replace(tzinfo=timezone.utc)
-        days[stamp.astimezone(exchange_zone(str(row.get("symbol") or ""))).date()] += 1
+        zone = exchange_zone(str(row.get("symbol") or ""))
+        day = stamp.astimezone(zone).date()
+        days[day] += 1
+        closed[day] += read_to_the_close(stamp, zone)
     if not days:
-        return None
+        return None, False
     most = max(days.values())
-    return max(day for day, count in days.items() if count == most).isoformat()
+    day = max(day for day, count in days.items() if count == most)
+    return day.isoformat(), closed[day] * 2 > days[day]
 
 
 def strongest(latest_signals: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -116,11 +122,15 @@ def compose_digest(
     alerts: list[dict[str, Any]],
     window_label: str,
     moves: dict[str, tuple[float, Any]] | None = None,
+    whole_window: bool = False,
 ) -> tuple[str, str, dict[str, Any]]:
     """Pure composer: (title, body, payload) from engine-persisted rows.
 
     latest_signals: one most-recent signal row per symbol (symbol, signal_status,
     signal_score, signal_score_delta). alerts: stock_alerts rows in the window.
+    `whole_window` counts a name at the best it read at any time in the window (the weekly report):
+    strong on Tuesday and quiet by Friday is one of the week's strong setups. Without it a name counts
+    as it stands now. The names listed are always the ones that are setups now.
     """
     setups = [
         row
@@ -131,8 +141,9 @@ def compose_digest(
     top = setups[:TOP_SETUPS_IN_DIGEST]
 
     sent_alerts = [a for a in alerts if str(a.get("sent_status")) == "sent"]
-    strong_count = sum(1 for row in setups if str(row.get("signal_status")) == "strong_setup")
-    watch_count = len(setups) - strong_count
+    counted = [set((row.get("statuses") if whole_window else None) or [row.get("signal_status")]) for row in latest_signals]
+    strong_count = sum(1 for statuses in counted if "strong_setup" in statuses)
+    watch_count = sum(1 for statuses in counted if "watchlist_setup" in statuses and "strong_setup" not in statuses)
 
     lines: list[str] = []
     lines.append(
@@ -153,12 +164,14 @@ def compose_digest(
     lines.append("Research, not advice.")
 
     title = digest_title(strong_count, watch_count, window_label)
+    day, day_closed = session_read(latest_signals)
     payload = {
         "symbols_scored": len(latest_signals),
         "strong_setups": strong_count,
         "watchlist_setups": watch_count,
         "alerts_sent": len(sent_alerts),
-        "session_date": session_date(latest_signals),
+        "session_date": day,
+        "session_closed": day_closed,
         "top_setups": [
             {"symbol": row.get("symbol"), "signal_score": row.get("signal_score")} for row in top
         ],
@@ -336,7 +349,8 @@ def send_digests(
 
         for notification_type, window_label, signals, since in jobs:
             alerts = repo.load_alerts_since(since, user_id=user_id)
-            title, body, payload = compose_digest(signals, alerts, window_label, daily_moves if notification_type == "daily_digest" else None)
+            weekly_report = notification_type == "weekly_report"
+            title, body, payload = compose_digest(signals, alerts, window_label, None if weekly_report else daily_moves, whole_window=weekly_report)
             if notification_type == "daily_digest":
                 # The instant, read per name on its exchange session; `today` is the reader's date, for display.
                 items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, now)

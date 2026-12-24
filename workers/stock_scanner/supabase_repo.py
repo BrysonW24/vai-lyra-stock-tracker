@@ -8,6 +8,7 @@ from postgrest.types import ReturnMethod
 from supabase import Client, create_client
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.delivery_kind import recovery_on, tag_reason
 from workers.stock_scanner.provenance_columns import upsert_with_provenance
 from workers.stock_scanner.reader_day import remember_zone
 from workers.stock_scanner.models import (
@@ -560,6 +561,9 @@ class SupabaseRepository:
     ) -> None:
         if not self.client:
             return
+        if sent_status == "failed" and not error_message and recovery_on():
+            # A failure with no reason cannot be acted on. Unknown: it may have reached someone.
+            error_message = tag_reason("unknown", "no reason returned by the app")
 
         self.client.table("stock_alerts").insert(
             {
@@ -978,7 +982,8 @@ class SupabaseRepository:
         return [dict(row) for row in (result.data or [])]
 
     def load_latest_signals_snapshot(self, timeframe: str, since: datetime) -> list[dict[str, Any]]:
-        """Most recent signal row per symbol within the window (client-side dedupe)."""
+        """Most recent signal row per symbol within the window (client-side dedupe). `statuses` is every status
+        the symbol had at any reading in the window, so a week can be told from its last hour."""
         if not self.client:
             return []
         rows = _every_row(
@@ -993,5 +998,8 @@ class SupabaseRepository:
         for row in rows:
             symbol = str(row["symbol"])
             if symbol not in latest_by_symbol:
-                latest_by_symbol[symbol] = dict(row)
+                latest_by_symbol[symbol] = {**row, "statuses": []}
+            seen = latest_by_symbol[symbol]["statuses"]
+            if row["signal_status"] not in seen:
+                seen.append(row["signal_status"])
         return list(latest_by_symbol.values())

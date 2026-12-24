@@ -8,6 +8,7 @@ export interface EducationModule {
   plain: string;
   definition: string;
   whyItMatters: string;
+  limitations?: string;
   howConsoleUsesIt: string;
   liveExampleHint?: string;
 }
@@ -171,88 +172,84 @@ export const EDUCATION_MODULES: EducationModule[] = [
 
   // Fundamental Metrics
   {
+    id: 'gross-margin',
+    title: 'Gross margin',
+    category: 'Fundamental',
+    plain: 'The share of sales left after the direct cost of making what the company sells.',
+    definition: 'Gross profit divided by sales, shown as a percentage.',
+    whyItMatters: 'It helps show whether sales cover direct production or delivery costs.',
+    limitations: 'It excludes other running costs, interest and tax. Compare the same business and reporting periods before reading a change as improvement.',
+    howConsoleUsesIt: 'Company figures can show gross margin when a dated source has the required values.',
+  },
+  {
+    id: 'eps-growth',
+    title: 'Earnings per share growth',
+    category: 'Fundamental',
+    plain: 'How profit attributable to each share changed from the comparable earlier period.',
+    definition: 'The percentage change in earnings per share from the same reporting period a year earlier.',
+    whyItMatters: 'It shows whether reported profit for each share rose or fell.',
+    limitations: 'Buybacks, share issuance and one-off items can move this figure without the underlying business improving. A loss or zero base can make a percentage unhelpful.',
+    howConsoleUsesIt: 'Company figures can show earnings growth when comparable dated per-share results exist.',
+  },
+  {
     id: 'revenue-growth',
     title: 'Revenue Growth',
     category: 'Fundamental',
     plain: 'How much more the company sold this year than last year.',
-    definition:
-      'Year-over-year percentage increase in total sales. High revenue growth (>20% YoY) suggests the company is expanding market share or entering new markets. Declining or flat revenue suggests competitive pressure or market saturation.',
-    whyItMatters:
-      'Revenue growth is the foundation of business value. A company with strong, consistent revenue growth typically attracts institutional capital and supports higher valuations.',
-    howConsoleUsesIt:
-      'Revenue growth appears in ticker detail fundamentals. Used to filter universe by business quality. Stocks with strong growth momentum often have stronger technical momentum as institutions rotate in.',
-    liveExampleHint:
-      'Check fundamentals on a strong_setup ticker to see whether revenue growth aligns with the technical signal.',
+    definition: 'The percentage change in sales from the same reporting period a year earlier.',
+    whyItMatters: 'It shows whether customers are paying the company more or less over time.',
+    limitations: 'Sales can grow while costs grow faster. Check the period, currency and profit too; one period does not establish a trend.',
+    howConsoleUsesIt: 'Company figures can show sales growth when a dated source has both periods. The score reads only price and does not use it.',
   },
   {
     id: 'ebitda',
     title: 'EBITDA (Earnings Before Interest, Tax, Depreciation, Amortisation)',
     category: 'Fundamental',
     plain: 'Profit from daily operations, before interest, tax and some accounting costs.',
-    definition:
-      'EBITDA measures operating profitability before financing and accounting adjustments. A healthy EBITDA margin (>25% for SaaS, >10% for hardware) indicates a business can generate cash from operations.',
-    whyItMatters:
-      'EBITDA reveals whether a company is actually profitable operationally, separate from capital structure. High EBITDA signals financial health; low or negative EBITDA warns of cash burn.',
-    howConsoleUsesIt:
-      'EBITDA appears in ticker fundamentals. Companies with strong EBITDA and positive momentum often see sustained institutional buying.',
-    liveExampleHint:
-      'Compare EBITDA margin of a strong_setup tech stock to the sector average to see whether the company is operationally outperforming.',
+    definition: 'Earnings before interest, tax, depreciation and amortisation: one way to compare operating results before those costs.',
+    whyItMatters: 'It helps compare operations across companies with different financing and accounting costs.',
+    limitations: 'EBITDA is not cash flow or final profit. It excludes real costs and needs a comparable period and business.',
+    howConsoleUsesIt: 'Company figures can show EBITDA when a dated source reports it. The score reads only price and does not use it.',
   },
   {
     id: 'ev-ebitda',
     title: 'EV/EBITDA Multiple',
     category: 'Fundamental',
     plain: "The whole business's price compared with its yearly operating profit.",
-    definition:
-      'Enterprise Value divided by EBITDA-the "valuation multiple" showing how many years of EBITDA the market will pay. Lower multiples (8-12x for stable tech) suggest undervaluation; higher multiples (>20x) suggest growth premium pricing.',
-    whyItMatters:
-      'EV/EBITDA separates cheap stocks from undervalued ones. A low multiple combined with strong growth momentum often marks a dislocation-a buying opportunity.',
-    howConsoleUsesIt:
-      'Displayed in fundamentals. Very low multiples (<8x) on strong growth often trigger strong_setup signals; high multiples (>30x) on slowing growth warn of valuation risk.',
-    liveExampleHint:
-      'Find a strong_setup ticker with growth >25% and EV/EBITDA <15x-this is classic undervalued setup.',
+    definition: 'The value of the whole business (its shares plus its debt, less its cash) divided by its EBITDA.',
+    whyItMatters: 'It gives a comparison point for what the market pays for an operating result.',
+    limitations: 'A low multiple alone does not mean good value. Debt, one-off earnings, losses and differences between businesses can distort it.',
+    howConsoleUsesIt: 'Company figures can show this multiple when a dated source has the required values. The score reads only price and does not use it.',
   },
   {
     id: 'price-to-sales',
     title: 'Price-to-Sales Ratio (P/S)',
     category: 'Fundamental',
     plain: "The share price compared with the company's yearly sales per share.",
-    definition:
-      'Stock price divided by annual revenue per share. P/S is useful for unprofitable companies (where P/E fails). A low P/S (<2x for SaaS, <0.5x for mature) suggests relative undervaluation.',
-    whyItMatters:
-      'P/S is harder to manipulate than earnings-based metrics. It reveals whether the market has priced in future profitability or punished the stock unfairly.',
-    howConsoleUsesIt:
-      'Displayed in fundamentals. Used to filter universe by relative valuation. Combined with growth, it identifies undervalued growth stocks.',
-    liveExampleHint:
-      'On a strong_setup ticker, compare P/S to peers to see whether the stock is trading at a discount despite strong momentum.',
+    definition: 'Share price divided by yearly sales per share.',
+    whyItMatters: 'It lets readers compare market price with sales even when a company reports a loss.',
+    limitations: 'Sales are not profit. Compare similar businesses and periods; a low ratio alone says nothing about costs or value.',
+    howConsoleUsesIt: 'Company figures can show this ratio when a dated source has the required values. The score reads only price and does not use it.',
   },
   {
     id: 'earnings-per-share',
     title: 'P/E Ratio (Price-to-Earnings)',
     category: 'Fundamental',
     plain: 'How many dollars you pay for each dollar of yearly profit.',
-    definition:
-      'Stock price divided by annual earnings per share. A lower P/E (8-15x for value, 20-40x for growth) can indicate undervaluation; very high P/E (>50x) assumes significant future growth.',
-    whyItMatters:
-      'P/E is the most common valuation metric. It quickly reveals whether investors expect high growth (high P/E) or have limited expectations (low P/E).',
-    howConsoleUsesIt:
-      'Displayed in fundamentals. Very low P/E combined with momentum recovery signals can mark deep value setups; moderate P/E with growth aligns with momentum setups.',
-    liveExampleHint:
-      "Compare a strong_setup ticker's P/E to its sector average; deviation suggests either opportunity or risk.",
+    definition: 'Share price divided by yearly profit per share.',
+    whyItMatters: 'It shows how the share price compares with the reported earnings attributable to each share.',
+    limitations: 'A low P/E does not prove a bargain. One-off earnings, losses and different accounting periods can make comparisons misleading.',
+    howConsoleUsesIt: 'Company figures can show the P/E when a dated source has the required values. The score reads only price and does not use it.',
   },
   {
     id: 'free-cash-flow',
     title: 'Free Cash Flow (FCF)',
     category: 'Fundamental',
     plain: 'Cash left over after running the business and buying equipment.',
-    definition:
-      'Operating cash flow minus capital expenditure-the cash a company generates and can deploy (dividends, buybacks, debt reduction, R&D). Positive, growing FCF is the ultimate sign of business health.',
-    whyItMatters:
-      'Cash flow is reality; earnings can be accounting fiction. A company with strong FCF growth will eventually see stock appreciation; weak FCF warns of trouble ahead.',
-    howConsoleUsesIt:
-      'Free cash flow trends appear in fundamentals. Strong FCF growth on momentum signals increases conviction; negative FCF warns to be cautious despite technical setup.',
-    liveExampleHint:
-      'Check a strong_setup ticker-if it has strong FCF growth, the signal is more trustworthy than if FCF is negative or declining.',
+    definition: 'Cash from operations after spending on equipment and other long-lived assets.',
+    whyItMatters: 'It shows how much cash remains after those necessary investments.',
+    limitations: 'It can swing when spending is uneven. One period does not establish a trend or predict the share price.',
+    howConsoleUsesIt: 'Company figures can show free cash flow when a dated source reports it. The score reads only price and does not use it.',
   },
   {
     id: 'market-cap',

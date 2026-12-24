@@ -2,7 +2,8 @@ import { AppShell } from '@/components/AppShell';
 import { Notice } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { CalendarView } from '@/components/calendar/CalendarView';
-import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
+import { CalendarNotRead } from '@/components/calendar/CalendarNotRead';
+import { NothingSyncedYet } from '@/components/DataUnavailable';
 import { CALENDAR_NOT_READ, calendarLastReadLine, SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE, marketDays } from '@/lib/calendar';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
@@ -23,15 +24,15 @@ export default async function CalendarPage() {
   return (
     <AppShell data={data}>
       <div className="grid min-w-0 grid-cols-1 gap-[12px] pb-28 xl:pb-6">
-        <PageHeader title="Calendar" sub="What is coming, by date" />
+        <PageHeader title="Calendar" sub="What is coming, by date" backHref="/" />
         {calendar.unavailable && calendarLastReadLine(calendar.lastReadAt, now, zone) ? (
           // Solo could not load main's calendar: said as a failed read, with when it last loaded. No dates stand in.
           <section aria-label="Calendar" className="mx-auto w-full max-w-xl" data-calendar-unread>
             <Notice kind="trouble" headline={CALENDAR_NOT_READ} lines={[calendarLastReadLine(calendar.lastReadAt, now, zone)!]} />
           </section>
         ) : calendar.unavailable ? (
-          // The shared stand-in carries its own full-width Try again, so the page adds none.
-          <DataUnavailable what="the calendar" />
+          // The render's own failed read, with its full-width Try again.
+          <CalendarNotRead />
         ) : calendar.source === 'sample' && data.mode === 'solo' ? (
           // Solo cannot read the calendar at all: not "nothing synced", not a failed read. The sample set is the demo tour's only.
           <section aria-label="Calendar" className="mx-auto w-full max-w-xl" data-solo-calendar>

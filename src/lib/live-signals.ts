@@ -25,6 +25,7 @@ import { isRetired } from '@/lib/retired-symbols';
 import { macdStateOf, plainReadOf, trendStateOf } from '@/lib/engine-read';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { PRICE_HISTORY_DAYS } from '@/lib/price-range';
+import { exchangeOf, tradingDaysSkipped } from '@/lib/market-calendar';
 
 // One source for the two lines: the wording on every screen is built from the same constants (board row 516, C5).
 const ALERT_THRESHOLD = STRONG_SCORE;
@@ -500,6 +501,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
     // formatters; the supabase merge restores the DB's real hourly value (2026-08-14).
     priceChange1h: Number.NaN,
     priceChange1d: prevClose ? ((close[last] - prevClose) / prevClose) * 100 : 0,
+    ...(prevClose ? {} : { dayChangeUnread: true as const }),
     rsi: snap.rsi14,
     previousRsi: rsi[i - 1],
     rsiDelta: snap.rsiD1,
@@ -613,6 +615,21 @@ export function sessionDayOf(ohlcv: Pick<Ohlcv, 'time' | 'zone'>, index: number)
   return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(stamp * 1000));
 }
 
+/**
+ * Whether the exchange held a session between these two bars that the series has no bar for. A day's move is one
+ * bar against the bar before it, so with a session missing between them it is two days' move under one day's name.
+ * The figures pinned 37 minutes after the close of Wed 23 Dec 2026 had Monday's bar straight before Wednesday's
+ * for all 62 names: COHR read -8.0% for a day it rose 5.3%, and the read written from them stayed on the Updates
+ * page for half a day. Most likely the source's usual blank close on a finished day's bar (settledClose) was
+ * still there for Tuesday a day later, and a row with no close is dropped. Not proven: the answer was not kept.
+ */
+export function sessionSkipped(ohlcv: Pick<Ohlcv, 'time' | 'zone'>, symbol: string, earlier: number, later: number): boolean {
+  const from = sessionDayOf(ohlcv, earlier);
+  const to = sessionDayOf(ohlcv, later);
+  if (!from || !to) return false;
+  return (tradingDaysSkipped(from, to, exchangeOf(symbol)) ?? 0) > 0;
+}
+
 const NEW_YORK_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 /** The New York calendar day (YYYY-MM-DD) an instant falls on - the day a US session belongs to. */
@@ -624,7 +641,8 @@ export function newYorkDay(epochSeconds: number): string {
  * One name's last COMPLETED session and the one before it, scored by the same engine and from the
  * same price history as the screen (buildLiveSignal) - so what an update says about a session can
  * never disagree with what the app shows for it. Null when prices are unavailable, the history is
- * too short to score, or Yahoo sent no timestamps to date the bars with.
+ * too short to score, Yahoo sent no timestamps to date the bars with, or the series has no bar for the
+ * session before this one (sessionSkipped).
  */
 export async function buildLiveSession(symbol: string, nowMs: number = Date.now()): Promise<LiveSession | null> {
   const ohlcv = await fetchOhlcv(symbol, { askAgain: true });
@@ -635,6 +653,8 @@ export async function buildLiveSession(symbol: string, nowMs: number = Date.now(
 
   const k = lastBarIsFinal(ohlcv, nowMs) ? close.length - 1 : close.length - 2;
   if (k < 4 || !Number.isFinite(time[k]) || !Number.isFinite(time[k - 1])) return null;
+  // The session's move is its bar against the one before: no figures when that is not the session before.
+  if (sessionSkipped(ohlcv, symbol, k - 1, k)) return null;
 
   // The score at a bar needs the bar before it (the volume term); its status needs the score
   // before that (weakening / invalidated are relative). Same construction as buildLiveSignal.
@@ -728,6 +748,9 @@ export async function applyLiveSignals(
         ? {
             ...signal,
             ...computed,
+            // The scanner stores no day change, so every stored row comes marked as unread. These prices are what
+            // read it, so their own answer stands: the row's mark must not outlive the figure that replaced it.
+            dayChangeUnread: computed.dayChangeUnread,
             priceChange1h:
               base === 'db' && Number.isFinite(signal.priceChange1h)
                 ? signal.priceChange1h

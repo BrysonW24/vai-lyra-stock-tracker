@@ -92,6 +92,8 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
                     # Kept as figures of their own, so the short message is drawn from them and not from the sentence.
                     "target_price_set_at": overlay.explanation.get("target_price_set_at"),
                     "level_note": str(overlay.explanation.get("level_note", "")).strip(),
+                    # The hour read. A message held overnight says this day, not the day it arrives.
+                    "candle_time": overlay.candle_time.isoformat(),
                     "dedupe_key": f"reader_level:{overlay.symbol}:{side}:{level:.2f}:{overlay.candle_time:%Y-%m-%d}",
                 },
                 user_id=overlay.user_id,
@@ -153,6 +155,7 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
                         "threshold_pct": threshold,
                         "current_move_pct": move,
                         "current_price": overlay.current_price,
+                        "candle_time": overlay.candle_time.isoformat(),
                         "uncosted_lots": uncosted,
                         "dedupe_key": f"portfolio_price_move:{overlay.symbol}:{direction}:{abs(threshold)}",
                     },
@@ -199,6 +202,7 @@ def watchlist_alert_decisions(overlays: list[WatchlistOverlay], settings: Settin
                         "threshold_pct": threshold,
                         "current_move_pct": move_pct,
                         "current_price": current_price,
+                        "candle_time": overlay.candle_time.isoformat(),
                         "dedupe_key": f"watchlist_price_move:{overlay.symbol}:{direction}:{abs(threshold)}",
                     },
                     user_id=overlay.user_id,
@@ -239,6 +243,39 @@ def crossed_thresholds_from_current(current_pct: float | None, thresholds: Any =
         for threshold in normalise_thresholds(thresholds)
         if (threshold > 0 and current_pct >= threshold) or (threshold < 0 and current_pct <= threshold)
     ]
+
+
+_MOVE_STEP = re.compile(r"^(portfolio|watchlist)_price_move_(up|down)_(\d+)$")
+
+
+def one_alert_per_reading(decisions: list[AlertDecision]) -> list[AlertDecision]:
+    """One reading sends one alert. A move that passes several steps between two scans (a gap from 3%
+    down to 10.4% down passes both -5 and -10) keeps only the deepest of them. Every other decision is
+    kept as it is, in the order it came."""
+    deepest: dict[tuple, tuple[int, AlertDecision]] = {}
+    for decision in decisions:
+        step = _MOVE_STEP.match(decision.alert_type)
+        if not step:
+            continue
+        key = (decision.user_id, decision.symbol, step[1], step[2])
+        if key not in deepest or int(step[3]) > deepest[key][0]:
+            deepest[key] = (int(step[3]), decision)
+    kept = {id(decision) for _, decision in deepest.values()}
+    return [decision for decision in decisions if id(decision) in kept or not _MOVE_STEP.match(decision.alert_type)]
+
+
+def covering_alert_types(decision: AlertDecision) -> list[str]:
+    """The alerts that have already told a reader of this move: its own step and every deeper one the
+    same way. A name told it is 10% down is not then told it is 5% down when it comes part of the way
+    back. Any other kind of alert is covered only by itself."""
+    step = _MOVE_STEP.match(decision.alert_type)
+    if not step:
+        return [decision.alert_type]
+    family, direction, size = step[1], step[2], int(step[3])
+    sign = 1 if direction == "up" else -1
+    steps = normalise_thresholds(decision.payload.get("movement_alert_pcts") if family == "watchlist" else None)
+    deeper = sorted({size} | {abs(value) for value in steps if value * sign >= size})
+    return [f"{family}_price_move_{direction}_{value}" for value in deeper]
 
 
 # DEFAULT_NOTIFICATION_PREFERENCES in src/lib/notifications/types.ts, in minutes since midnight.
