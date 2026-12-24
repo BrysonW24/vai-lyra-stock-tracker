@@ -154,6 +154,10 @@ describe('quarterly figures', () => {
       const settled = fact('2024-04-01', '2024-06-30', 100, '2024-08-20', 'A-24-9', 'Q2', '10-Q/A');
       part.push(settled);
       expect(last([...total, settled])).toMatchObject({ value: 120 });
+      // One odd figure after that is again only one: the two from before it no longer count.
+      const odd = fact('2024-01-01', '2024-06-30', 200, '2024-08-25', 'A-24-10', 'Q2', '10-Q/A');
+      part.push(odd);
+      expect(last([...total, settled, { ...odd, val: 600 }])).toMatchObject({ value: 120 });
     });
 
     it('still reads a company that moved its total from one tag to another', () => {
