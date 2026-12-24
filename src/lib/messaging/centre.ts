@@ -79,7 +79,16 @@ export interface DeliveryRow {
   channel: string;
   status: string;
   error_message?: string | null;
+  idempotency_key?: string | null;
 }
+
+/**
+ * The alert sweep's claim on its one second try (dispatch.ts). It stays `retrying` for good, and the try
+ * writes a row of its own, so once that row is there the claim says nothing more.
+ */
+const settledClaim = (row: DeliveryRow, rows: DeliveryRow[]): boolean =>
+  Boolean(row.idempotency_key?.endsWith(':claim:retry1')) &&
+  rows.some((other) => other !== row && other.channel === row.channel && Boolean(other.idempotency_key?.endsWith(':retry1')));
 
 /** What a send that was not accepted leaves open, or null when the channel plainly refused it. */
 function doubtOf(row: DeliveryRow): Doubt | null {
@@ -113,7 +122,7 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
     const failed = channelsWith('failed');
     // A second try that never finished is still marked `retrying`. One doubt outweighs any refusal.
     const doubts = rows
-      .filter((r) => REAL(r.channel) && (r.status === 'failed' || r.status === 'retrying'))
+      .filter((r) => REAL(r.channel) && (r.status === 'failed' || (r.status === 'retrying' && !settledClaim(r, rows))))
       .flatMap((r) => { const doubt = doubtOf(r); return doubt ? [{ channel: r.channel, doubt }] : []; });
     const doubt = DOUBTS.find((kind) => doubts.some((d) => d.doubt === kind));
     const inDoubt = [...new Set(doubts.filter((d) => d.doubt === doubt).map((d) => d.channel))];
@@ -178,7 +187,7 @@ export async function readSentMessages(client: MessageReader, userId: string): P
 
   const ids = rows.map((row) => row.id);
   const [deliveries, opens] = (await Promise.all([
-    client.from('notification_deliveries').select('event_id, channel, status, error_message').eq('user_id', userId).in('event_id', ids),
+    client.from('notification_deliveries').select('event_id, channel, status, error_message, idempotency_key').eq('user_id', userId).in('event_id', ids),
     client.from('notification_engagements').select('event_id').eq('user_id', userId).in('event_id', ids),
   ])) as [Result<DeliveryRow>, Result<{ event_id: string }>];
   if (deliveries.error) return { status: 'unavailable' };
