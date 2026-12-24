@@ -72,6 +72,18 @@ describe('golden days', () => {
     expect(story.beats[0].facts.map((f) => f.kind)).toEqual(['index_move', 'regime', 'cross_asset']);
   });
 
+  it('a name whose move is not known is never the biggest move, never 0.0%, and is said to be not read', () => {
+    const story = composeStory(base({ signals: [sig('NVDA', Number.NaN), sig('AMD', -6.4)], held: ['NVDA', 'AMD'] }));
+    const moved = story.beats.flatMap((beat) => beat.facts).filter((fact) => fact.kind === 'name_move');
+    expect(moved.map((fact) => fact.symbols)).toEqual([['AMD']]);
+    const text = renderStoryText(story);
+    expect(text).toContain("NVDA (held): score 62 (+3), watchlist setup, day's move not read.");
+    expect(text).not.toMatch(/NVDA[^.]*0\.0%|NaN/);
+    // With no move known for any name there is no biggest move to tell.
+    const none = composeStory(base({ signals: [sig('NVDA', Number.NaN)] }));
+    expect(none.beats.flatMap((beat) => beat.facts).some((fact) => fact.kind === 'name_move')).toBe(false);
+  });
+
   it('a held name that moves with no headline says there is no clear reason, and invents none', () => {
     const story = composeStory(base({ signals: [sig('NVDA', -6.4)], headlines: [headline('Local bakery wins award')] }));
     expect(story.beats[0].facts.some((f) => f.kind === 'name_move' && f.text.startsWith('NVDA -6.4% on the day'))).toBe(true);
