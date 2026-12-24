@@ -17,6 +17,7 @@ import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { moveDayWords } from '@/lib/home-words';
+import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 
@@ -53,34 +54,24 @@ function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
   );
 }
 
+/** Each holding's move for its latest session, by the one rule (lib/day-move): a figure with its day, or null for not known. */
+function movesOf(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): (DayMove | null)[] {
+  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
+  return holdings.map((holding) => dayMove(holding.symbol, { signal: signals.get(holding.symbol), quote: quotes[holding.symbol], holding }));
+}
+
 /** Each holding as it stood before its latest session's move, or null where no move was read for it. */
 function beforeMove(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): (PortfolioHolding | null)[] {
-  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
-  return holdings.map((holding) => {
-    const signal = signals.get(holding.symbol);
-    // A stored signal with no day change holds a placeholder 0: that is not known, never a flat day.
-    const scanned = signal?.dayChangeUnread ? undefined : signal?.priceChange1d;
-    // The scan's own change first, then this device's quote (Solo), then the change the server's quote carried.
-    const move = scanned !== undefined && Number.isFinite(scanned) ? scanned : (quotes[holding.symbol]?.changePercent ?? holding.dayChangePct);
-    return typeof move === 'number' && Number.isFinite(move) && move > -100
-      ? { ...holding, marketValue: holding.marketValue / (1 + move / 100) }
-      : null;
-  });
+  const moves = movesOf(data, holdings, quotes);
+  return holdings.map((holding, index) => (moves[index] ? { ...holding, marketValue: holding.marketValue / (1 + moves[index]!.pct / 100) } : null));
 }
 
 /**
- * Where each read move is dated: the scan's own session for a scanned name, else the session or time of the quote
- * the move came from. An ASX name, or a US name over a holiday, can be on another day than the rest of the book.
+ * Where each read move is dated. An ASX name, or a US name over a holiday, can be on another day than the rest
+ * of the book, so the line names one day only when these agree.
  */
-export function bookMoveSources(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes) {
-  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
-  const before = beforeMove(data, holdings, quotes);
-  return holdings.filter((_, index) => before[index] !== null).map((holding) => {
-    const signal = signals.get(holding.symbol);
-    if (signal && !signal.dayChangeUnread && Number.isFinite(signal.priceChange1d)) return signal;
-    const quote = quotes[holding.symbol];
-    return { symbol: holding.symbol, sessionDate: quote?.sessionDate ?? holding.priceSessionDate, asOf: quote?.asOf ?? holding.priceAsOf };
-  });
+export function bookMoveSources(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): MoveDay[] {
+  return movesOf(data, holdings, quotes).flatMap((move) => (move ? [move.day] : []));
 }
 
 /**
