@@ -46,6 +46,10 @@ def test_every_company_gets_its_theme_from_the_name_a_headline_uses(company):
         ("Transformer shortage delays utility projects", "power-grid"),
         ("Fortra revokes all Cobalt Strike license keys after cyberattack", "cybersecurity"),
         ("Data center eyed at old Navy site", "defence-drones"),
+        ("RTX wins Patriot order", "defence-drones"),
+        ("RTX shares rise 5% on missile demand", "defence-drones"),
+        ("RTX 3% higher after Patriot order", "defence-drones"),
+        ("RTX 2026 outlook raised", "defence-drones"),
     ],
 )
 def test_the_words_a_headline_really_uses(headline, theme):
@@ -63,6 +67,11 @@ def test_the_words_a_headline_really_uses(headline, theme):
         "House Intel Chair Crawford speaks",
         "Lunar New Year travel boosts airline bookings",
         "Rolls-Royce opens satellite office in Derby",
+        "NVIDIA RTX Spark Compact Desktops Out Now",
+        "Perplexity Portable Computer Is Now Available on Windows, Powered by NVIDIA RTX",
+        "RTX 5090 prices climb",
+        "Norris to start from the back of the grid",
+        "COBALT STRIKE KEYS REVOKED",
         "Powell says rates may stay where they are",
         "Mercury and Planet Fitness open in Voyager Mall",
         "Iridium price hits a record",

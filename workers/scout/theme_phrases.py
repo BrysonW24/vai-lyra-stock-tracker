@@ -129,9 +129,13 @@ WHOLE_NAME_ONLY = frozenset({
 HEADLINE_NAMES = {"EOSE": "Eos Energy", "IREN": "Iren", "MYRG": "MYR Group", "TMC": "The Metals Company"}
 
 # Phrases that hold a theme's word and mean something else. Taken out of the text before anything is looked for, by the
-# same rule for capitals: "Old Navy" is the shop, "old Navy site" is not.
+# same rule for capitals: "Old Navy" is the shop, "old Navy site" is not. "#" stands for a model number,
+# four figures ending in 0: "RTX 5090", never "RTX 3% higher" or "RTX 2026 outlook".
 ORDINARY_PHRASES = (
-    "Old Navy", "Navy Federal", "Salvation Army", "Army of", "Cobalt Strike", "cobalt blue", "Microsoft Foundry",
+    "Old Navy", "Navy Federal", "Salvation Army", "Army of", "Cobalt Strike", "COBALT STRIKE", "cobalt blue", "Microsoft Foundry",
     "Azure AI Foundry", "Palantir Foundry", "Threat Intel", "House Intel", "Senate Intel", "Intel Committee",
     "Lunar New Year", "satellite office", "satellite campus", "submarine cable", "off the grid", "Clean Energy Fuels",
+    "back of the grid", "front of the grid",  # motor racing
+    "NVIDIA RTX", "Nvidia RTX", "GeForce RTX", "RTX Spark", "RTX PRO", "RTX AI", "RTX GPU", "RTX PC",  # graphics cards
+    "RTX #",
 )

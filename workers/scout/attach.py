@@ -78,8 +78,8 @@ def build_index() -> dict[str, frozenset[str]]:
 
 @lru_cache(maxsize=None)
 def _pattern(term: str) -> re.Pattern[str]:
-    """A whole-word match. A term with a capital is matched as written; any other in any case, one or many."""
-    body = r"[\s-]+".join(re.escape(word) for word in re.split(r"[\s-]+", term))
+    """A whole-word match. A term with a capital is matched as written; any other in any case, one or many. "#" is a four-figure model number ending in 0."""
+    body = r"[\s-]+".join(r"\d{3}0" if word == "#" else re.escape(word) for word in re.split(r"[\s-]+", term))
     if term != term.lower():
         return re.compile(rf"(?<![\w-]){body}(?!\w)")
     plural = f"{body[:-1]}(?:y|ies)" if body.endswith("y") else f"{body}s?"
