@@ -169,6 +169,9 @@ export function sourceTimeWords(price: PriceStamp, now: Date = new Date()): stri
   return `${read.stale ? day : day.split(' ')[0]} close`;
 }
 
+/** The hour a session shuts on the exchange's own clock: 4pm, or 1pm on a New York half day. */
+const shutHour = (day: string, exchange: 'US' | 'ASX') => (exchange === 'US' && US_MARKET_HALF_DAYS.has(day) ? 13 : 16);
+
 const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 /** `day` if the listing's exchange traded on it, else the last day before it that it did. US and ASX listings only. */
@@ -185,13 +188,13 @@ export function priceDayOf(row: { symbol: string; priceDay?: string | null; last
 }
 
 /**
- * The last session that has finished on the listing's exchange, by its own calendar and a 4pm close, half days
- * included. A price from before this day is an old one. US and ASX listings only.
+ * The last session that has finished on the listing's exchange, by its own calendar and the closing hour `quoteWhen`
+ * uses. A price from before this day is an old one. US and ASX listings only.
  */
 export function lastFinishedSession(symbol: string, now: Date): string {
   const zone = zoneOf(symbol);
   const today = dayIn(now, zone);
-  const closed = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(now)) >= 16;
+  const closed = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(now)) >= shutHour(today, exchangeOf(symbol));
   return tradingDayAtOrBefore(closed ? today : dayBefore(today), symbol);
 }
 
@@ -203,9 +206,6 @@ export type QuoteWhen = { live: true } | { live: false; at: string };
 
 /** A price this fresh, from a session still open, is the price "now". Yahoo's own delay is under this. */
 const NOW_WINDOW_MS = 30 * 60_000;
-
-/** The hour a session shuts on the exchange's own clock: 4pm, or 1pm on a New York half day. */
-const shutHour = (day: string, exchange: 'US' | 'ASX') => (exchange === 'US' && US_MARKET_HALF_DAYS.has(day) ? 13 : 16);
 
 /**
  * Whether a looked-up price may be called the price "now", and when it is from if not. "Now" needs a
