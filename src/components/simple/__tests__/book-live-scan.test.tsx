@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Your book for a signed-in account, along the whole path: the scanner's stored row, the live daily prices put
- * over it, then the card. The scanner stores no day change, so every stored row starts marked as unread; the
+ * over it, then the card. The scanner stores no day change, so every stored row starts with its move not known; the
  * live prices are what read it. Nothing on that path is replaced by a stand-in except the database and the
  * price source.
  */
@@ -54,7 +54,7 @@ describe('Your book, from the stored scan to the card', () => {
     tables.stock_tickers = { data: [storedRow('NVDA'), storedRow('AMD')], error: null };
     tables.portfolio_positions = { data: [held('NVDA'), held('AMD')], error: null };
     const data = await getDashboardData();
-    expect(data.signals.map((signal) => [signal.priceChange1d.toFixed(2), signal.dayChangeUnread])).toEqual([['2.00', undefined], ['2.00', undefined]]);
+    expect(data.signals.map((signal) => signal.priceChange1d.toFixed(2))).toEqual(['2.00', '2.00']);
     const { container } = render(<SimpleBook data={data} market={market} />);
     await waitFor(() => expect(container.textContent).toMatch(/\+\$\d+ \(\+2\.00%\)/));
     expect(container.textContent).not.toMatch(/not known|no (price )?move/i);

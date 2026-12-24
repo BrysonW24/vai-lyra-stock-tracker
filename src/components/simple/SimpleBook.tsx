@@ -11,7 +11,7 @@ import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashb
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import Link from 'next/link';
-import { addPurchaseDateHref, bookOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { addPurchaseDateHref, bookOf, convert, currencyOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
@@ -106,10 +106,16 @@ export function bookPartMove(
   const names = uniqueNames(holdings);
   const known = holdings.filter((holding) => !unread.includes(holding.symbol));
   if (unread.length === 0 || known.length === 0) return null;
-  const scope = { ...data, baseCurrency: currency };
-  const now = bookOf(scope, known).value;
-  const then = bookOf(scope, before.filter((holding): holding is PortfolioHolding => holding !== null && !unread.includes(holding.symbol))).value;
-  return Number.isFinite(now) && then > 0 ? { money: now - then, read: names.length - unread.length, of: names.length, unread } : null;
+  // Each name's own money, then into the total's currency. Never a book of the read part alone: with no holding in the
+  // total's currency, that book counts in another one, and US$10 would print as A$10. As in the total, nothing is
+  // converted for a reader who saved no currency, and a name that cannot be converted is not in it.
+  const rates = data.baseCurrency == null ? null : (data.fx ?? null);
+  const moved = holdings.flatMap((holding, index) => {
+    const then = unread.includes(holding.symbol) ? null : before[index];
+    const money = then ? convert(holding.marketValue - then.marketValue, currencyOf(holding), currency, rates) : null;
+    return money !== null && Number.isFinite(money) ? [money] : [];
+  });
+  return moved.length > 0 ? { money: moved.reduce((sum, money) => sum + money, 0), read: names.length - unread.length, of: names.length, unread } : null;
 }
 
 /**
