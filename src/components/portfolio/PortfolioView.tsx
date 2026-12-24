@@ -562,7 +562,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         // What a split did to the figures comes before the scan's state, which the list still tags.
         notice={
           holding.splitNote ? { headline: holding.splitUnclear ? 'Share count unclear' : 'Split after you bought', lines: [holding.splitNote], split: true }
-            : ended ? { headline: ended.short, lines: [ended.sentence, holdingAdvice(ended)], source: ended.source }
+            : ended ? { headline: ended.short, lines: [ended.sentence, ...holdingAdvice(ended)], source: ended.source }
             : isFlagged(holding) ? { headline: RISK_READ[holding.riskState], lines: note ? [note] : [] }
             : null
         }

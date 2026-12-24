@@ -29,8 +29,9 @@ export function endedListing(symbol: string): EndedListing | null {
 }
 
 /** What to do about a saved holding of it. Lyra never swaps the shares or moves the holding itself. */
-export function holdingAdvice(listing: EndedListing): string {
-  return listing.now
-    ? `Your holding is kept as you saved it. To see its price here, add it as ${listing.now} and remove ${listing.symbol}.`
-    : "Your holding is kept as you saved it. Your broker's records show what you received for it.";
+export function holdingAdvice(listing: EndedListing): string[] {
+  return [
+    'Your holding is kept as you saved it.',
+    listing.now ? `To see its price here, add it as ${listing.now} and remove ${listing.symbol}.` : "Your broker's records show what you received for it.",
+  ];
 }

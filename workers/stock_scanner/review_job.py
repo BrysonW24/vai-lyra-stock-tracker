@@ -262,7 +262,7 @@ def portfolio_performance_for_user(
     # A name that ended is measured to its last real price before that day, and says so. It never takes a later
     # price (the letters may be another security's) or a split read under them.
     stopped: list[PortfolioPosition] = []
-    ended: list[str] = []
+    last_days: dict[str, str] = {}  # the last real day of each ended name that has something to measure
     for symbol in sorted({position.symbol for position in positions}):
         ended_day = ended_on(symbol)
         if ended_day is None:
@@ -270,15 +270,12 @@ def portfolio_performance_for_user(
         end = datetime(ended_day.year, ended_day.month, ended_day.day, tzinfo=timezone.utc)
         last = repo.last_close_between(symbol, settings.default_timeframe, window_start, end) if end > window_start else None
         lots = [p for p in positions if p.symbol == symbol and not (p.purchase_date and p.purchase_date[:10] >= ended_day.isoformat())]
-        why = ended_words(symbol)
-        why = why[0].lower() + why[1:]
         if last and lots:
             start_closes[symbol] = repo.first_close_at_or_after(symbol, settings.default_timeframe, window_start)
             latest_closes[symbol] = last[1]
             stopped += lots
-            ended.append(f"{symbol} counted to {last[0].day} {last[0]:%b %Y} - {why}")
-        else:
-            ended.append(f"{symbol} left out - {why}")
+            last_days[symbol] = f"{last[0].day} {last[0]:%b %Y}"
+    ended_symbols = sorted({position.symbol for position in positions if ended_on(position.symbol)})
     positions = [position for position in positions if ended_on(position.symbol) is None]
     for symbol in {position.symbol for position in positions}:
         start_closes[symbol] = repo.first_close_at_or_after(symbol, settings.default_timeframe, window_start)
@@ -290,6 +287,18 @@ def portfolio_performance_for_user(
         unread = len({position.symbol for position in counted if position.splits_unread})
         positions = [position for position in counted if not position.splits_unread]
     performance = compute_portfolio_performance([*positions, *stopped], start_closes, latest_closes, window_start.date())
+    # Said only once the sum is done: a lot with no buy day or no cost is left out there, and must not read as counted.
+    measured = {symbol for symbol, _ in performance.movers} if performance else set()
+    ended: list[str] = []
+    for symbol in ended_symbols:
+        why = ended_words(symbol)
+        why = why[0].lower() + why[1:]
+        if symbol in measured:
+            ended.append(f"{symbol} counted to {last_days[symbol]} - {why}")
+        elif performance and symbol in last_days:
+            ended.append(f"{symbol}: {why}")  # why it was left out is already said above
+        else:
+            ended.append(f"{symbol} left out - {why}")
     if not unclear and not unread and not ended:
         return performance
     return replace(

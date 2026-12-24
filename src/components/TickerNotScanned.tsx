@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { TickerLogo } from '@/components/TickerLogo';
 import { LocalTime } from '@/components/LocalTime';
+import { Sentences } from '@/components/Sentences';
 import { SourceLink } from '@/components/SourceLink';
 import { HeadlineFigure, ICON, ListCard, PlainRow, SourceLine, kitLabelClass } from '@/components/ScreenKit';
 import { endedListing } from '@/lib/ended-listings';
@@ -103,10 +104,11 @@ export function TickerNotScanned({
           ) : (
             <p className={`${heading ? 'mt-1' : 'mt-[12px]'} text-sub leading-relaxed text-ink-2`}>
               {ended ? (
-                <>
-                  {ended.sentence}{ended.note ? ` ${ended.note}` : ''} No price, score or history is shown for {clean}. A
-                  holding or watch you have under it is kept.
-                </>
+                <Sentences
+                  plain
+                  headline={ended.sentence}
+                  lines={[ended.note, `No price, score or history is shown for ${clean}.`, 'A holding or watch you have under it is kept.']}
+                />
               ) : retired ? (
                 <>
                   The company this symbol stood for is no longer tracked under it, so no price, score or
@@ -120,9 +122,9 @@ export function TickerNotScanned({
             </p>
           )}
           {ended?.now ? (
-            <Link href={`/tickers/${ended.now}`} prefetch={false} className="mt-[4px] inline-flex min-h-11 items-center text-sub font-semibold text-blue-info">
-              Open {ended.now}
-            </Link>
+            <ul className="mt-[4px]">
+              <PlainRow tall chevron name={`Open ${ended.now}`} href={`/tickers/${ended.now}`} />
+            </ul>
           ) : null}
           {ended ? <SourceLink name={ended.source.name} href={ended.source.url} className="-ml-2 flex" /> : null}
         </section>

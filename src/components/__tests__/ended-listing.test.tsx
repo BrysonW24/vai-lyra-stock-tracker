@@ -21,13 +21,13 @@ describe('a name whose ticker ended', () => {
   it('opens the new ticker when the shares only changed letters', () => {
     render(<TickerNotScanned symbol="PSTG" retired examples={[]} />);
     expect(screen.getByRole('link', { name: 'Open P' }).getAttribute('href')).toBe('/tickers/P');
-    expect(holdingAdvice(endedListing('PSTG')!)).toContain('add it as P and remove PSTG');
+    expect(holdingAdvice(endedListing('PSTG')!)).toContain('To see its price here, add it as P and remove PSTG.');
   });
 
   it('offers no new ticker for a company that was bought', () => {
     render(<TickerNotScanned symbol="QRVO" retired examples={[]} />);
     expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();
-    expect(holdingAdvice(endedListing('QRVO')!)).toContain("Your broker's records");
+    expect(holdingAdvice(endedListing('QRVO')!)).toContain("Your broker's records show what you received for it.");
   });
 
   it('claims nothing about a name it has not checked, or one still covered', () => {

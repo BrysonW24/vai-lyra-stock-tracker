@@ -142,7 +142,7 @@ class ReviewRepo:
     }
 
     def __init__(self, *lots):
-        self.lots = [PortfolioPosition(id=str(i), symbol=symbol, quantity=1, average_buy_price=40, purchase_date=bought) for i, (symbol, bought) in enumerate(lots)]
+        self.lots = [PortfolioPosition(id=str(i), symbol=symbol, **{"quantity": 1, "average_buy_price": 40, "purchase_date": bought, **(more[0] if more else {})}) for i, (symbol, bought, *more) in enumerate(lots)]
 
     def load_portfolio_positions(self, _user):
         return self.lots
@@ -193,6 +193,28 @@ def test_a_review_with_no_real_price_for_an_ended_name_leaves_it_out_and_says_wh
     assert performance.performance_pct is None
     assert "OLDH left out - bought by Kestrel Launch, 5 Oct 2026" in body
     assert "Add your holdings" not in body
+
+
+@pytest.mark.parametrize(
+    ("bought", "saved", "reason"),
+    [
+        (None, {"created_at": "2026-03-01T00:00:00+00:00"}, "1 position left out - no buy day saved"),
+        ("2026-03-01", {"average_buy_price": None}, "1 position left out - no cost saved"),
+    ],
+)
+@pytest.mark.parametrize("others", [(("KSTL", "2025-05-01"),), ()])
+def test_a_review_never_says_counted_for_an_ended_name_it_left_out(ended, bought, saved, reason, others):
+    performance, (_, body, _payload) = review(datetime(2026, 1, 1, tzinfo=timezone.utc), *others, ("OLDH", bought, saved))
+    # The return is the other holding's alone, or there is none.
+    assert performance.performance_pct == (pytest.approx(10.0) if others else None)
+    assert "counted to" not in body
+    assert f"{reason}, OLDH: bought by Kestrel Launch, 5 Oct 2026" in body
+
+
+def test_a_review_that_can_measure_nothing_still_says_the_ended_name_was_left_out(ended):
+    performance, (_, body, _payload) = review(datetime(2026, 1, 1, tzinfo=timezone.utc), ("OLDH", "2025-05-01", {"quantity": 0}))
+    assert performance.performance_pct is None
+    assert "OLDH left out - bought by Kestrel Launch, 5 Oct 2026" in body and "counted to" not in body
 
 
 def test_a_price_that_comes_back_under_another_companys_name_is_not_shown(harness, monkeypatch):  # noqa: F811
