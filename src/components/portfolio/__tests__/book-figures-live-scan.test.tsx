@@ -20,7 +20,13 @@ function query(table: string) {
 }
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u1' } }, error: null }) }, from: query }) }));
-vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({}), readActions: async () => ({ splits: [] }) }));
+/** The history of splits and dividends, as read for a share that had none. Null is a history that could not be read. */
+const history = { answers: true };
+const none = () => (history.answers ? { currency: 'USD', dividends: [], splits: [], readAt: '2026-12-24T00:00:00Z', closes: {} } : null);
+vi.mock('@/lib/market/corporate-actions', () => ({
+  readHoldingActions: async (symbols: string[]) => Object.fromEntries(symbols.map((symbol) => [symbol, none()])),
+  readActions: async () => none(),
+}));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => ({ valid: false, price: null, currency: null }) }));
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => undefined }));
 
@@ -43,6 +49,7 @@ const held = (symbol: string) => ({ id: symbol, symbol, quantity: 10, average_bu
 
 beforeEach(() => {
   installMemoryStorage();
+  history.answers = true;
   for (const key of Object.keys(tables)) delete tables[key];
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -59,6 +66,17 @@ describe('Portfolio’s figures, from the stored scan to the tiles', () => {
     await waitFor(() => expect(total.textContent).toContain('+2.0%'));
     expect(total.textContent).toContain('Worth now');
     expect(total.textContent).not.toMatch(/not known|leaves out|of 2 holdings/i);
+  });
+
+  it('gives no move for shares whose splits could not be read: the count behind the money is in doubt', async () => {
+    priceSource(true);
+    history.answers = false;
+    tables.stock_tickers = { data: [storedRow('AVGO')], error: null };
+    tables.portfolio_positions = { data: [held('AVGO')], error: null };
+    render(<PortfolioView data={await getDashboardData()} firstView />);
+    const total = await screen.findByRole('region', { name: 'Portfolio total' });
+    await waitFor(() => expect(total.textContent).toContain('Latest move not known.'));
+    expect(total.textContent).not.toMatch(/2\.0%/);
   });
 
   it('says the move is not known, never a flat day, when the live prices did not answer', async () => {
