@@ -114,7 +114,7 @@ describe('Track record uplift', () => {
     reply({ demo: true, provenance: 'empty', totalOutcomes: 0, signalTypes: [], groups: [], window: null });
     render(<TrackRecordView />);
     expect(await screen.findByText('Not measured yet.')).toBeTruthy();
-    expect(screen.getByText('Lyra shows a figure once enough signals have run their course.')).toBeTruthy();
+    expect(screen.getByText('Lyra shows a verdict once enough signals have run their course.')).toBeTruthy();
     expect(screen.getByText(/Solo has no outcome history connected\./)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\d+%|Running in demo mode/);
   });

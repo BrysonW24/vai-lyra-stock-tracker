@@ -277,7 +277,7 @@ export function TrackRecordView() {
       {state === 'ready' && data && !measured && (
         <>
           <section aria-label="Not measured yet" className="terminal-panel rounded-panel">
-            <EmptyState icon={Clock} line="Not measured yet." second="Lyra shows a figure once enough signals have run their course." />
+            <EmptyState icon={Clock} line="Not measured yet." second="Lyra shows a verdict once enough signals have run their course." />
           </section>
           <SourceLine words={data.demo ? 'Solo has no outcome history connected.' : 'Lyra never shows a rate it has not measured.'} href={howItWorks('trackRecord')} />
         </>
