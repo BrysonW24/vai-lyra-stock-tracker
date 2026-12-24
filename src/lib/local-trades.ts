@@ -51,10 +51,12 @@ export interface LocalTradeLog {
   holding_before?: LocalHolding | null;
   holding_after?: LocalHolding | null;
   /**
-   * Set when the holding was saved before a share split and this sale was made after it: how many of today's
+   * Set when the holding was saved before a share split and this trade was made after it: how many of today's
    * shares each saved share was counted as. holding_before is as it was saved, holding_after in today's shares.
    */
   split_factor?: number;
+  /** Set when a split came between the purchase and this trade: the day whose shares holding_after is counted in. */
+  counted_on?: string;
 }
 
 import { holdingSplit, inNewShares, knownSplits, splitDays, type HoldingSplit, type SplitActions } from '@/lib/holding-splits';
@@ -167,6 +169,7 @@ function holdingAfterTrade(log: LocalTradeLog, saved: LocalHolding | undefined):
       : boughtOn && !(q0 > 0)
         ? { purchaseDate: boughtOn }
         : {}),
+    ...(log.counted_on ? { countedOn: log.counted_on } : existing?.countedOn ? { countedOn: existing.countedOn } : {}),
   };
 }
 
@@ -413,17 +416,18 @@ export async function addLocalTradeLog(input: {
   const side = input.side === 'sell' ? 'sell' : 'buy';
   const tradedOn = typed && input.tradedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.tradedOn) ? input.tradedOn : undefined;
   // A sale cannot be bigger than the position: the store refuses it, not only a form in front of it.
-  const splits = side === 'sell' && snapshotHolding(symbol) ? await readSplits(symbol) : null;
-  const soldBefore = splits && tradedOn && typed ? holdingSplit({ purchaseDate: tradedOn, averagePrice: typed.price }, splits, deviceToday()) : null;
+  const splits = snapshotHolding(symbol) ? await readSplits(symbol) : null;
+  const tradedBefore = splits && tradedOn && typed ? holdingSplit({ purchaseDate: tradedOn, averagePrice: typed.price }, splits, deviceToday()) : null;
   /**
-   * How the holding is counted for this sale. One saved before a split is in the shares of that day, and a sale made
-   * since is in today's. A sale with no day is taken as today's, unless its price is nearer the one from before the split.
+   * How the holding is counted for this trade. One saved before a split is in the shares of that day, and a trade made
+   * since is in today's. A trade with no day is taken as today's, unless its price is nearer the one from before the split.
    */
-  const countOf = (held: LocalHolding | null, quote?: number): { split: HoldingSplit | null; factor?: number } => {
-    const split = splits && held ? holdingSplit({ purchaseDate: held.purchaseDate, averagePrice: held.averageBuyPrice }, splits, deviceToday()) : null;
-    if (split?.state !== 'before') return { split };
+  const countOf = (held: LocalHolding | null, quote?: number): { split: HoldingSplit | null; factor?: number; countedOn?: string } => {
+    const split = splits && held ? holdingSplit({ purchaseDate: held.purchaseDate, averagePrice: held.averageBuyPrice, countedOn: held.countedOn }, splits, deviceToday()) : null;
+    if (!split || split.state === 'unknown') return { split };
     const oldPrice = !tradedOn && typed && quote ? Math.abs(Math.log(typed.price / quote)) > Math.abs(Math.log(split.factor)) / 2 : false;
-    return oldPrice || (soldBefore && soldBefore.state !== 'after') ? { split } : { split, factor: split.factor };
+    if (oldPrice || (tradedBefore && tradedBefore.state !== 'after')) return { split };
+    return { split, countedOn: deviceToday(), ...(split.state === 'before' ? { factor: split.factor } : {}) };
   };
   const refuseSale = (quantity: number, held: LocalHolding | null, { split, factor }: ReturnType<typeof countOf>): boolean => {
     if (side !== 'sell') return false;
@@ -481,9 +485,9 @@ export async function addLocalTradeLog(input: {
     return null;
   }
   // Another trade may have moved the holding while the price and the rate were read, so the count and the check are
-  // made again on the holding this sale comes off. Nothing is waited for from here to the save.
+  // made again on the holding this trade changes. Nothing is waited for from here to the save.
   const before = snapshotHolding(symbol);
-  const { split, factor } = countOf(before, price);
+  const { split, factor, countedOn } = countOf(before, price);
   if (refuseSale(quantity, before, { split, factor })) return null;
   const now = new Date().toISOString();
   const log: LocalTradeLog = {
@@ -504,6 +508,7 @@ export async function addLocalTradeLog(input: {
     ...(fee ? { fee } : {}),
     ...(tradedOn ? { traded_on: tradedOn } : {}),
     ...(factor ? { split_factor: factor } : {}),
+    ...(countedOn ? { counted_on: countedOn } : {}),
   };
   // The copies undo checks against: the holding as found, and as this trade leaves it.
   log.holding_before = before;
