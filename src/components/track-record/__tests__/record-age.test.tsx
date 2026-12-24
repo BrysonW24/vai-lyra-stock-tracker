@@ -44,4 +44,12 @@ describe('how old the record is', () => {
     expect(await screen.findByText('Newest signal here: 4 Dec 2026, 3 days ago.')).toBeTruthy();
     expect(screen.queryByText(/The newest signal is from/)).toBeNull();
   });
+
+  it('says the day the figures were measured, since the page is given the last good answer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-07T01:00:00Z') });
+    const record = aggregateTrackRecord([row('strong_setup', '2026-12-04T19:00:00Z')]);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, ...record, window: { from: '2026-12-04', to: '2026-12-04' }, measuredAt: '2026-12-05T12:00:00.000Z' }))));
+    render(<TrackRecordView />);
+    expect(await screen.findByText('1 signals recorded, 4 Dec 2026 to 4 Dec 2026. Measured 5 Dec 2026.')).toBeTruthy();
+  });
 });

@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { COMMAND_LAYOUT_KEY, OLD_DEFAULT_ORDER, homeStacks, saveCommandLayout } from '@/lib/command-layout';
+import { COMMAND_LAYOUT_KEY, OLD_DEFAULT_ORDER, homeStacks, saveCommandLayout, stacksThenRest } from '@/lib/command-layout';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -52,6 +52,64 @@ describe('Home on a laptop', () => {
       right: ['market-story'],
       bottom: ['daily-brief', 'unknown-board'],
     });
+  });
+
+  describe('after a change in Customise', () => {
+    const KNOWN = [...DEFAULT_ON, 'world', 'evening-briefing', 'scores'];
+    const after = (shown: string[]) => stacksThenRest(shown, KNOWN);
+    const lyras = homeStacks(DEFAULT_ON);
+
+    it('keeps the two stacks when a card is added, with the added ones after them in the order they were added', () => {
+      expect(after([...DEFAULT_ON, 'evening-briefing'])).toEqual({ stacks: lyras, rest: ['evening-briefing'] });
+      expect(after([...DEFAULT_ON, 'scores', 'evening-briefing', 'world'])).toEqual({ stacks: lyras, rest: ['scores', 'evening-briefing', 'world'] });
+    });
+
+    it('keeps the two stacks when a card is taken off, and when it is put back, which adds it at the end', () => {
+      const without = DEFAULT_ON.filter((id) => id !== 'movers');
+      expect(after(without)).toEqual({ stacks: { ...lyras, right: ['watching', 'telegram'] }, rest: [] });
+      expect(after([...without, 'movers'])).toEqual({ stacks: { ...lyras, right: ['watching', 'telegram'] }, rest: ['movers'] });
+    });
+
+    it("draws the reader's own order when the Markets tape is off, so the book is never in a stack beside a far shorter one", () => {
+      expect(after(DEFAULT_ON.filter((id) => id !== 'markets-tape'))).toBeNull();
+    });
+
+    it("draws the reader's own order from the first card they moved", () => {
+      expect(after(['movers', ...DEFAULT_ON.filter((id) => id !== 'movers')])).toBeNull();
+      const tapeUp = ['book', 'needs-you', 'markets-tape', 'watching', 'telegram', 'setups', 'news-tape', 'movers', 'coming-up', 'alerts', 'au-tape'];
+      expect(after(tapeUp)).toEqual({ stacks: { ...lyras, left: ['setups'], right: ['watching', 'telegram'], bottom: ['news-tape'] }, rest: ['movers', 'coming-up', 'alerts', 'au-tape'] });
+    });
+
+    it('places every card once, and never leaves a stack with nothing in it, for every set of cards', () => {
+      const added = [[], ['evening-briefing'], ['scores', 'world']];
+      let checked = 0;
+      for (let set = 0; set < 2 ** DEFAULT_ON.length; set++) {
+        for (const extra of added) {
+          const shown = [...DEFAULT_ON.filter((_, at) => set & (1 << at)), ...extra];
+          const wide = after(shown);
+          checked += 1;
+          if (!wide) continue; // The reader's own order: the rows wrap, and a card alone in one takes it.
+          const { lead, top, left, right, bottom } = wide.stacks;
+          expect([...lead, ...top, ...left, ...right, ...bottom, ...wide.rest].sort(), shown.join()).toEqual([...shown].sort());
+          expect(Math.min(left.length, right.length), shown.join()).toBeGreaterThan(0);
+        }
+      }
+      expect(checked).toBe(3 * 2 ** DEFAULT_ON.length);
+    });
+
+    it('has no stacks when one of them would hold nothing, or when Home is empty', () => {
+      expect(after(['book', 'markets-tape', 'watching', 'movers'])).toBeNull();
+      expect(after([])).toBeNull();
+    });
+  });
+
+  it('draws a card added in Customise after the stacks, on a laptop', async () => {
+    screenWidth(true);
+    saveCommandLayout({ order: [...DEFAULT_ON, 'evening-briefing'], hidden: [] });
+    render(<CommandLayout sections={[...sections, { id: 'evening-briefing', node: <p>widget evening-briefing</p> }]} />);
+    await waitFor(() => expect(ids('[data-home-widgets] [data-widget]')).toContain('evening-briefing'));
+    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+    expect(ids('[data-home-wide] > [data-widget]')).toEqual(['markets-tape', 'news-tape', 'au-tape', 'evening-briefing']);
   });
 
   it('draws the two stacks from 1100px', async () => {

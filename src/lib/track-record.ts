@@ -13,6 +13,8 @@
  * a research-only product. Manufactured confidence is the harm; measured honesty is the fix.
  */
 
+import { formatPercent, formatSignedPercent, roundsToNothing } from '@/lib/format';
+
 /** One labelled outcome row as stored in signal_outcomes (only the fields we aggregate). */
 export interface OutcomeRow {
   signal_type: string;
@@ -192,9 +194,8 @@ export function aggregateTrackRecord(rows: OutcomeRow[]): TrackRecord {
   return { provenance: 'measured', totalOutcomes: rows.length, signalTypes, groups };
 }
 
-/** Round a measured percent for display without ever changing which side of zero it sits. */
+/** A measured percent, signed, through the shared formatter. One that rounds to nothing is "0.0%", on neither side. */
 export function formatPct(value: number | null, digits = 1): string {
   if (value === null) return 'n/a';
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(digits)}%`;
+  return roundsToNothing(value, digits) ? formatPercent(0, digits) : formatSignedPercent(value, digits);
 }

@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 45,
+    "sections": 46,
     "chains": 16,
     "gates": 12,
     "layers": 5
@@ -621,12 +621,14 @@
       ]
     },
     {
-      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed)",
+      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule, plus how the charts connect and what tended to follow; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed)",
       "paths": [
         "workers/indicators/",
         "lyra-harness/indicators.json",
         ".github/workflows/indicators.yml",
         "supabase/migrations/120_indicator_layer.sql",
+        "lyra-harness/connections.json",
+        "supabase/migrations/141_indicator_connections.sql",
         "src/lib/world-today",
         "src/components/world-today",
         "src/app/world"
@@ -679,6 +681,18 @@
         "src/lib/sec/filing-summaries.ts",
         "src/lib/sec/filing-accession.ts",
         "src/app/filings/[accession]/"
+      ],
+      "chains": [
+        "ai-quality",
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Company facts (what a company does, who runs it, where it sits, its insiders' year; for the stock page)",
+      "paths": [
+        "workers/company_facts/",
+        ".github/workflows/company-facts.yml",
+        "supabase/migrations/129_company_facts.sql"
       ],
       "chains": [
         "ai-quality",
