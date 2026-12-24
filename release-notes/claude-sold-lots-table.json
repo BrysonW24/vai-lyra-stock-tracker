@@ -1,0 +1,7 @@
+{
+  "title": "Portfolio: a place to keep what you have sold",
+  "highlights": [
+    "Groundwork for counting sold shares in your return when you are signed in: a private record of each sale, removed with your account. Nothing is saved in it yet and no screen shows it."
+  ],
+  "bump": "patch"
+}

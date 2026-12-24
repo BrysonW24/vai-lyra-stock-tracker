@@ -4,69 +4,69 @@
     "emoji": "🥇",
     "from": "China · Australia · Russia",
     "ai": false,
-    "note": "Classic haven; bid when real yields fall or risk spikes."
+    "note": "Investors buy it when they are worried."
   },
   {
     "name": "Silver",
     "emoji": "🥈",
     "from": "Mexico · China · Peru",
     "ai": true,
-    "note": "Haven plus heavy solar and electronics demand - rides the buildout."
+    "note": "Used in solar panels and electronics."
   },
   {
     "name": "Copper",
     "emoji": "🔌",
     "from": "Chile · Peru · DR Congo",
     "ai": true,
-    "note": "\"Dr. Copper\" - grids and data centres make it the core AI metal."
+    "note": "Grids and data centres run on it."
   },
   {
     "name": "Lithium",
     "emoji": "🔋",
     "from": "Australia · Chile · China",
     "ai": true,
-    "note": "Battery cornerstone; price cyclical on EV and grid-storage demand."
+    "note": "The metal in most batteries."
   },
   {
     "name": "Crude oil",
     "emoji": "🛢️",
     "from": "USA · Saudi Arabia · Russia",
     "ai": false,
-    "note": "Global growth and OPEC+ supply discipline set the tone."
+    "note": "Its price follows world growth and supply cuts."
   },
   {
     "name": "Natural gas",
     "emoji": "🔥",
     "from": "USA · Russia · Iran",
     "ai": true,
-    "note": "Bridge fuel increasingly powering data-centre electricity demand."
+    "note": "Burned to make electricity, more of it for data centres."
   },
   {
     "name": "Uranium",
     "emoji": "☢️",
     "from": "Kazakhstan · Canada · Namibia",
     "ai": true,
-    "note": "Nuclear restart for clean baseload to feed AI compute."
+    "note": "The fuel for nuclear power."
   },
   {
     "name": "Nickel",
     "emoji": "⚙️",
     "from": "Indonesia · Philippines · Russia",
     "ai": true,
-    "note": "High-density battery cathodes; Indonesia dominates new supply."
+    "note": "Used in batteries. Most new supply is Indonesian."
   },
   {
     "name": "Rare earths",
     "emoji": "🧲",
     "from": "China · USA · Myanmar",
     "ai": true,
-    "note": "Magnets for motors and robotics; China controls processing."
+    "note": "Used in magnets for motors. China does most of the processing."
   },
   {
     "name": "Platinum",
     "emoji": "⚪",
     "from": "South Africa · Russia",
     "ai": false,
-    "note": "Autocatalysts and hydrogen; concentrated supply means volatility."
+    "note": "Used in car exhausts and hydrogen equipment."
   }
 ]

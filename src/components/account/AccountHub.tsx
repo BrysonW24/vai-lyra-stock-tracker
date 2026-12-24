@@ -11,6 +11,7 @@ import { loadAi, loadProfile } from '@/lib/account';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { Schedule } from '@/lib/preferences/schedule';
 import { getStoredTheme } from '@/lib/theme';
+import { forgetAccount } from '@/lib/feedback/own';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
@@ -112,6 +113,7 @@ export function AccountHub({ yourFeedback = false }: { /** Feedback becomes a Gi
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
     await supabase.auth.signOut();
+    forgetAccount();
     router.push('/welcome');
     router.refresh();
   }

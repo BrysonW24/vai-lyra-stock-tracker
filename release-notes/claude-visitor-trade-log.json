@@ -1,7 +1,0 @@
-{
-  "title": "Looking around no longer says your trade log could not be read",
-  "highlights": [
-    "A visitor with no account who opened one of their own holdings was told Lyra could not read their trade log. It now shows the trades logged on that device, or says none are logged."
-  ],
-  "bump": "patch"
-}

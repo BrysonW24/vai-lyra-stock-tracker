@@ -12,6 +12,8 @@ import { Chips } from '@/components/ScreenKitForms';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import type { EconomyIndicator } from '@/lib/economy/types';
 import { EconomyCharts, hasEconomyCharts } from '@/components/charts/EconomyCharts';
+import { StoredCharts } from '@/components/charts/StoredCharts';
+import type { ChartedRead } from '@/lib/world/charted';
 import { formatSignedPercent, statusLabel, toneClass } from '@/lib/format';
 import { dayInWords } from '@/lib/local-day';
 
@@ -138,11 +140,37 @@ function NoCharts({ tab, source = 'Nothing is drawn here until it is real data' 
 }
 
 /**
+ * The Markets and Commodities tabs outside the demo tour: the closes Lyra has recorded, drawn. A read that
+ * failed says so and shows nothing; with nothing recorded (Solo has no record) the tab says what is not drawn.
+ * `after` sits under the charts, above the source line.
+ */
+function StoredTab({ tab, stored, more, after, source }: { tab: 'Markets' | 'Commodities'; stored?: ChartedRead; more: string; after?: ReactNode; source?: string }) {
+  if (stored?.status === 'failed') {
+    return (
+      <>
+        <Notice kind="trouble" headline="These charts did not load." lines={['Nothing is shown rather than something out of date.']} />
+        <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+        {after}
+        <SourceLine words={source ?? "Closes come from Lyra's own record of each session"} />
+      </>
+    );
+  }
+  const series = stored?.status === 'ok' ? stored.series.filter((one) => one.tab === tab) : [];
+  if (series.length > 0) return <StoredCharts series={series} more={more} after={after} />;
+  return (
+    <>
+      {after}
+      <NoCharts tab={tab} source={source} />
+    </>
+  );
+}
+
+/**
  * Charts tabs - an RBA/FRED-style chart pack. Portfolio (your book, passed in from the
  * server) plus macro tabs: Economy (growth/inflation/labour), Markets (curves, credit,
  * volatility, indices, policy rates), and Commodities. Mobile-first: swipe the tab row.
  */
-export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', defaultTab = 'Portfolio', economy }: { portfolio: ReactNode; signals?: SignalRow[]; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab; economy?: EconomyIndicator[] }) {
+export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', defaultTab = 'Portfolio', economy, stored }: { portfolio: ReactNode; signals?: SignalRow[]; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab; economy?: EconomyIndicator[]; stored?: ChartedRead }) {
   const [tab, setTab] = useState<Tab>(defaultTab);
   const [chosenTab, setChosenTab] = useState(false);
   // Solo's device book arrives after the first render. Follow its real empty/full
@@ -157,7 +185,8 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
 
   return (
     <div className="space-y-[12px]">
-      <Chips label="Charts" value={tab} onChange={(t) => { setChosenTab(true); setTab(t); }}
+      {/* explore-charts.html: the four tabs on one row that scrolls sideways, never two lines. */}
+      <Chips oneRow label="Charts" value={tab} onChange={(t) => { setChosenTab(true); setTab(t); }}
         options={TABS.map((t) => ({ value: t, label: TAB_LABEL[t] }))} />
 
       {tab === 'Portfolio' && portfolio}
@@ -176,10 +205,13 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
       )}
 
       {tab === 'Markets' && !showSampleBoards && (
-        <>
-          {scanned.length > 0 && <ScanBreakdown scanned={scanned} />}
-          <NoCharts tab="Markets" source={scanned.length > 0 ? "Setups: Lyra's own scan" : undefined} />
-        </>
+        <StoredTab
+          tab="Markets"
+          stored={stored}
+          more="More market charts"
+          after={scanned.length > 0 ? <ScanBreakdown scanned={scanned} /> : undefined}
+          source={scanned.length > 0 ? "Setups: Lyra's own scan" : undefined}
+        />
       )}
       {tab === 'Markets' && showSampleBoards && (
         <section className="terminal-panel space-y-3 rounded-panel p-3">
@@ -224,7 +256,7 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
         </section>
       )}
 
-      {tab === 'Commodities' && !showSampleBoards && <NoCharts tab="Commodities" />}
+      {tab === 'Commodities' && !showSampleBoards && <StoredTab tab="Commodities" stored={stored} more="More commodity charts" />}
       {tab === 'Commodities' && showSampleBoards && (
         <section className="terminal-panel space-y-2 rounded-panel p-3">
           <Heading>Energy, metals & materials</Heading>

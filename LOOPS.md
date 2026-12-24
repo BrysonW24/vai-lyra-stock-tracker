@@ -115,7 +115,8 @@ label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolv
   |                                              never change again - the distilled learning)
   |   each with its yardsticks: the average scanned name and QQQ over the same hours
   |   (outcome_baseline.py) --> "Against the market" on /track-record, whose pass mark is in
-  |   src/lib/score-test.ts and was written before any result was seen
+  |   src/lib/score-test.ts and was written before any result was seen. Each stock counts once in
+  |   each four-week stretch; that count came after, so the first one is always shown beside it
   v
 coaching follow-ups (5-day "how did that         send_followups() -> loop 4
 setup actually go" messages, 14d max age,
@@ -1078,7 +1079,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
-| `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them; pages the operator on a red; no secret, no database |
+| `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them, then runs the import's own tests in `src/lib/portfolio-import`; pages the operator on a red; no secret, no database |
 | `tests-ahead.yml` | 11 | nightly 17:20 UTC; the unit and worker tests with the clock a day and a week ahead, so a test that fails on a coming date is found before it turns every pull request red; gates nothing; pages the operator on a red; no secret, no database |
 | `deploy-smoke.yml` | 11 |  |
 | `e2e-smoke.yml` | 11 | browser smoke tests of the built app; pages the operator when it is red on main |
@@ -1217,6 +1218,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 | `confirmed_changes` | none | reader state: a watchlist or portfolio add the reader confirmed on an Ask card, written by /api/watchlist and /api/portfolio and read back by Changes Lyra made (/account/changes), which undoes it; trades confirmed in Ask are read from user_trade_logs instead (migration 118, hand-applied; kept with no time limit, and every row goes with the account) |
 | `feedback_issues` | none | reader state: which public GitHub issues an account raised, written by /api/feedback after GitHub opens one and read back by /api/feedback/mine for Your feedback, where a reader can also remove a row of their own (the post stays on GitHub); open or closed is read from GitHub, never stored (migration 123, hand-applied; kept with no time limit, and every row goes with the account) |
+| `sold_lots` | none | reader state: what an account has sold, one row for each piece of a purchase a sale used, for the return on Portfolio; no code writes or reads it yet (migration 128, hand-applied; kept with no time limit, and every row goes with the account) |
 | `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
 <!-- loops-tables:end -->
