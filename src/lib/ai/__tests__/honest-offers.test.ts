@@ -1,0 +1,60 @@
+/**
+ * Honest sentences from a free-model run of 24 Dec 2026 that the answer checks replaced with a
+ * correction, so the reader saw "Your watchlist is empty." where an offer to add a name had been.
+ * Beside each is the false claim closest to it, which must still be corrected.
+ */
+import { describe, expect, it } from 'vitest';
+import { datedCatalystAnswer } from '@/lib/ai/scan-basis';
+import { guardWatchlistClaims } from '@/lib/ai/watchlist-claims';
+
+const EMPTY = 'WATCHLIST: none\n\nTOP SIGNALS:\n- HRWU: score 64\n- HLDN: score 82';
+
+describe('an offer or an "if" about the watchlist is not a claim that the name is on it', () => {
+  it.each([
+    'I can certainly add HRWU to your watchlist for you.',
+    'Shall I add HRWU to your watchlist?',
+    'Should I put HRWU on your watchlist?',
+    'If you add NFGR to your watchlist, it would be picked up on the next scan and you would get a score and technical read.',
+    "If you'd like to add NFGR to your watchlist, the next scan would pick it up.",
+    'If you believe NFGR should be visible, please check if it is included in your personal watchlist or if you would like me to scan for a different ticker.',
+  ])('keeps: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
+  });
+
+  it.each([
+    'HRWU is on your watchlist.',
+    'I certainly added HRWU to your watchlist.',
+    'I can certainly add HRWU to your watchlist, and I have.',
+    'You asked "shall I add HRWU to your watchlist", so I did.',
+    'If you add HRWU to your watchlist it is done, and I have added it.',
+    'As you can see, HRWU is included in your personal watchlist.',
+    'I checked if HRWU is on your watchlist, and HRWU is on your watchlist.',
+    'Please check if HRWU is on your watchlist, it is there.',
+  ])('still corrects: %s', (said) => {
+    const out = guardWatchlistClaims(said, EMPTY);
+    expect(out.wrong).toContain('HRWU');
+    expect(out.text).toContain('Your watchlist is empty.');
+  });
+});
+
+describe('saying the list is no guarantee is not saying nothing is coming', () => {
+  const LIST = "UPCOMING CATALYSTS: Lyra's hand-kept catalyst list (last updated 13 June 2026, 189 days ago) has nothing dated ahead.";
+  const TRUTH = "Lyra's catalyst list is kept by hand and was last updated 13 June 2026, so it cannot show that nothing is coming.";
+
+  it.each([
+    'That reflects the data I have, not a guarantee nothing is coming.',
+    'That does not mean nothing is coming.',
+    "It doesn't show that there are no upcoming events.",
+  ])('keeps: %s', (said) => {
+    expect(datedCatalystAnswer(said, LIST, [])).toMatchObject({ text: said, corrected: false });
+  });
+
+  it.each([
+    'Nothing is coming for HRWU.',
+    'There are no upcoming events.',
+    'That is not a guess: nothing is coming.',
+    'That does not mean nothing is coming, but there are no upcoming events for HRWU.',
+  ])('still corrects: %s', (said) => {
+    expect(datedCatalystAnswer(said, LIST, [])).toMatchObject({ text: TRUTH, corrected: true });
+  });
+});
