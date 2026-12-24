@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { getUsage, clearUsage } from '@/lib/usage-store';
 import { summarizeUsage, type UsageSummary } from '@/lib/usage';
 import { Action, EmptyState, HeadlineFigure, ListCard, PlainRow, SourceLine, TextAction } from '@/components/ScreenKit';
@@ -77,7 +77,7 @@ export function UsageDashboard() {
       <div className="mx-auto max-w-xl space-y-[12px]">
         {header}
         <section aria-label="No activity yet" className="terminal-panel rounded-panel">
-          <EmptyState icon={Sparkles} line="No activity yet" action={<Action href="/">Go to Home</Action>} />
+          <EmptyState icon={Clock} line="No activity yet" action={<Action href="/">Go to Home</Action>} />
         </section>
         {source}
       </div>
@@ -97,7 +97,8 @@ export function UsageDashboard() {
           {index === 0 ? ` visit${s.visits === 1 ? '' : 's'}` : ''}
         </span>
       </span>
-      <span aria-hidden className="mt-[6px] block h-[6px] overflow-hidden rounded-full bg-line">
+      {/* The drawn meter: 8px tall on the well, 6px under the name. */}
+      <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
         <span className="block h-full rounded-full bg-blue-info" style={{ width: `${top > 0 ? Math.max(3, Math.round((s.visits / top) * 100)) : 0}%` }} />
       </span>
     </>
@@ -131,9 +132,9 @@ export function UsageDashboard() {
           {shown.map((s, index) => (
             <li key={s.surface} className="border-b border-line last:border-b-0">
               {NO_PAGE.has(s.surface) ? (
-                <div className="block min-h-11 py-[10px]">{pageRow(s, index)}</div>
+                <div className="block min-h-[52px] py-[8px]">{pageRow(s, index)}</div>
               ) : (
-                <Link href={SECTION_HOME[s.surface] ?? s.surface} className="block min-h-11 py-[10px] transition hover:bg-panel">
+                <Link href={SECTION_HOME[s.surface] ?? s.surface} className="block min-h-[52px] py-[8px] transition hover:bg-panel">
                   {pageRow(s, index)}
                 </Link>
               )}
@@ -141,7 +142,7 @@ export function UsageDashboard() {
           ))}
         </ul>
         {summary.surfaces.length > FIRST ? (
-          <div className="border-t border-line">
+          <div>
             <TextAction label={all ? 'Show fewer' : `See all ${summary.surfaces.length}`} onClick={() => setAll((open) => !open)} />
           </div>
         ) : null}

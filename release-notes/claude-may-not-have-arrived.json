@@ -1,0 +1,8 @@
+{
+  "title": "Lyra no longer says a message was not delivered when it does not know.",
+  "highlights": [
+    "When Telegram does not answer in time, Messages and the Telegram page now say the message may not have arrived. Before, they said it was not delivered.",
+    "A message Telegram refused still says so.",
+    "An older message with no reason on record says that, and nothing more."
+  ]
+}

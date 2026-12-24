@@ -180,3 +180,11 @@ def test_a_table_that_has_changed_shape_stops_the_run_before_any_price_is_asked_
     monkeypatch.setattr(rehearsal, "create_provider", lambda name: pytest.fail("asked for prices"))
     with pytest.raises(SystemExit, match="its shape has changed"):
         rehearsal.main()
+
+
+def test_a_name_is_judged_by_the_time_given_not_by_the_day_the_test_runs():
+    then = datetime(2020, 6, 10, 12, 0, tzinfo=timezone.utc)
+    for now, scored in ((then, True), (then + timedelta(days=30), False)):
+        yahoo = FakeYahoo({"GOOD": bars("GOOD", 400, then - timedelta(hours=2))})
+        rows, _ = rehearse([ticker("GOOD")], yahoo, load_settings(), now=now)
+        assert ("score" in rows[0]) is scored

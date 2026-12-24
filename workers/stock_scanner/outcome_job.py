@@ -27,6 +27,7 @@ from workers.stock_scanner.market_data import MarketDataProvider, create_provide
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.outcome_baseline import INDEX_SYMBOL, CloseSeries, Yardsticks, is_us_name
 from workers.stock_scanner.outcome_engine import (
+    WIN_THRESHOLD_PCT,
     OutcomeDistribution,
     OutcomeResult,
     aggregate_outcomes,
@@ -234,6 +235,17 @@ def build_followup_body(
     return " ".join(parts) + "\nResearch, not advice."
 
 
+def cohort_figures(distribution: OutcomeDistribution | None) -> dict[str, Any]:
+    """How similar setups went, as figures for the short message. Empty under five of them, as the sentence is."""
+    if not distribution or distribution.sample_size < 5:
+        return {}
+    return {
+        "cohort_sample_size": distribution.sample_size,
+        "cohort_win_rate": distribution.return_5d_win_rate,
+        "cohort_win_threshold_pct": WIN_THRESHOLD_PCT,
+    }
+
+
 def send_followups(
     repo: SupabaseRepository,
     settings: Settings,
@@ -278,6 +290,7 @@ def send_followups(
                 "return_5d": outcome.return_5d,
                 "max_upside_pct": outcome.max_upside_pct,
                 "max_drawdown_pct": outcome.max_drawdown_pct,
+                **cohort_figures(distribution),
                 "dedupe_key": f"signal_followup:{outcome.symbol}:{signal_time_iso}",
             },
             relevance_score=float(outcome.signal_score),
