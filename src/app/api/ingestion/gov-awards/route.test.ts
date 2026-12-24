@@ -29,10 +29,19 @@ it('answers with what is held, then stores what was read after the reply', async
   mocks.read.mockResolvedValue(answer({ readStatus: 'partial', recipientsSucceeded: 4, source: 'live', lastReadAt: '2026-12-24T07:00:08Z', rest: Promise.resolve(rest) }));
   const response = await GET();
   const body = await response.json();
-  expect(body).toMatchObject({ ok: true, source: 'live' });
+  expect(body).toMatchObject({ ok: true, source: 'live', readStatus: 'partial' });
+  // Nobody may be handed this part after the rest has been read.
+  expect(response.headers.get('cache-control')).toBe('no-store');
   expect(body.rest).toBeUndefined();
   expect(mocks.store).toHaveBeenCalledTimes(1);
   await Promise.all(mocks.later.map((work) => work()));
   expect(mocks.store).toHaveBeenCalledTimes(2);
   expect(mocks.store.mock.calls[1]![1]).toBe(rest.awards);
+});
+
+it('lets a whole answer be held, and answers inside the eight seconds Home gives it', async () => {
+  mocks.read.mockResolvedValue(answer({ readStatus: 'complete', recipientsSucceeded: 30 }));
+  const response = await GET();
+  expect(response.headers.get('cache-control')).toContain('s-maxage=1800');
+  expect(mocks.read.mock.calls.at(-1)![0].waitMs).toBeLessThan(8_000);
 });

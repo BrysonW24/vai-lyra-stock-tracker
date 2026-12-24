@@ -30,6 +30,7 @@ export async function GovAwardsRead({ title, data }: { title: string; data: Awai
       recipientsSucceeded={awards.recipientsSucceeded}
       recipientsQueried={awards.recipientsQueried}
       sourceSilent={awards.sourceSilent}
+      stillReading={Boolean(rest)}
     />
   );
 }

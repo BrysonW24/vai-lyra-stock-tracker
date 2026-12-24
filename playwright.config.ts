@@ -10,7 +10,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PORT = 3043;
 /** A second copy of the same build whose outside sources never answer (tests/e2e/slow-sources.e2e.ts). */
-export const SILENT_PORT = 3044;
+export const SILENT_PORT = 3045;
 
 export default defineConfig({
   testDir: './tests/e2e',

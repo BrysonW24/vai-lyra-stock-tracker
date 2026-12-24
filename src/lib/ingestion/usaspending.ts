@@ -263,7 +263,7 @@ const FRESH_MS = 6 * 60 * 60 * 1000;
 const KEEP_SECONDS = 30 * 24 * 60 * 60;
 /** One pass over the companies that are due. It outlives the page, inside the route's 60 seconds. */
 const PASS_MS = 40_000;
-/** One search. The source has taken 13 seconds to answer a good one. */
+/** One company's turn, its retries included, so four that never answer cannot use up a pass. A good answer has taken 13 seconds. */
 const SEARCH_MS = 20_000;
 /** How long a reader with nothing kept waits for the first answers. */
 const WAIT_MS = 8_000;
@@ -273,6 +273,8 @@ const CONCURRENCY = 4;
 
 const KEPT_KEY = 'ingestion:gov-awards:companies:v1';
 const SILENT_KEY = 'ingestion:gov-awards:silent:v1';
+/** When each company last failed to answer, so it waits behind the ones that have not had a turn since. */
+const FAILED_KEY = 'ingestion:gov-awards:failed:v1';
 
 /** One company's last good answer. An empty list is an answer too: nothing matched. */
 interface CompanyAwards {
@@ -280,6 +282,19 @@ interface CompanyAwards {
   awards: GovAward[];
 }
 type Kept = Record<string, CompanyAwards>;
+
+/** What is kept, without any company whose own answer is past its time: saving one renews the entry for all of them. */
+async function loadKept(): Promise<Kept> {
+  const kept = (await cacheGet<Kept>(KEPT_KEY)) ?? {};
+  return Object.fromEntries(Object.entries(kept).filter(([, company]) => Date.now() - Date.parse(company.readAt) < KEEP_SECONDS * 1000));
+}
+
+/** Longest without a turn first, whatever came of it: a pass can end before the list does, and the next goes on from there. */
+async function inTurn(due: WatchlistRecipient[], kept: Kept): Promise<WatchlistRecipient[]> {
+  const failed = (await cacheGet<Record<string, string>>(FAILED_KEY)) ?? {};
+  const last = ({ symbol }: WatchlistRecipient) => [kept[symbol]?.readAt ?? '', failed[symbol] ?? ''].sort()[1]!;
+  return [...due].sort((a, b) => last(a).localeCompare(last(b)));
+}
 
 interface Pass {
   kept: Kept;
@@ -296,23 +311,27 @@ export function resetGovAwardsForTests(): void {
 
 function startPass(kept: Kept, due: WatchlistRecipient[], options: FetchAwardsOptions): Pass {
   const until = Date.now() + PASS_MS;
-  const queue = [...due];
+  const failed: Record<string, string> = {};
   let answered = 0;
-  const worker = async () => {
+  const worker = async (queue: WatchlistRecipient[]) => {
     for (let entry = queue.shift(); entry && Date.now() < until; entry = queue.shift()) {
-      const read = await readAwardsForRecipient(entry, { timeoutMs: SEARCH_MS, ...options, until });
-      if (!read.succeeded) continue;
+      const read = await readAwardsForRecipient(entry, { timeoutMs: SEARCH_MS, ...options, until: Math.min(until, Date.now() + SEARCH_MS) });
+      if (!read.succeeded) {
+        failed[entry.symbol] = new Date().toISOString();
+        continue;
+      }
       answered += 1;
       kept[entry.symbol] = { readAt: new Date().toISOString(), awards: read.awards };
     }
   };
-  const finished = Promise.all(Array.from({ length: CONCURRENCY }, worker)).then(async () => {
+  const finished = inTurn(due, kept).then((queue) => Promise.all(Array.from({ length: CONCURRENCY }, () => worker(queue)))).then(async () => {
+    if (Object.keys(failed).length > 0) await cacheSet(FAILED_KEY, { ...(await cacheGet<Record<string, string>>(FAILED_KEY)), ...failed }, KEEP_SECONDS);
     if (answered === 0) {
       await cacheSet(SILENT_KEY, true, SILENT_SECONDS);
       return;
     }
     // Another server may have saved its own answers meanwhile: the newer one of each company stays.
-    const latest = (await cacheGet<Kept>(KEPT_KEY)) ?? {};
+    const latest = await loadKept();
     for (const [symbol, entry] of Object.entries(latest)) {
       if (!kept[symbol] || entry.readAt > kept[symbol].readAt) kept[symbol] = entry;
     }
@@ -399,13 +418,16 @@ export async function resolveGovAwards(options: FetchAwardsOptions & { waitMs?: 
   if (!useCache) return shape(await fetchLiveGovAwardsUncached(fetchOptions));
 
   const watchlist = usaspendingWatchlist();
-  const kept = running?.kept ?? (await cacheGet<Kept>(KEPT_KEY)) ?? {};
+  const kept = running?.kept ?? (await loadKept());
   const due = watchlist.filter(({ symbol }) => !kept[symbol] || Date.now() - Date.parse(kept[symbol].readAt) >= FRESH_MS);
   if (due.length === 0) return fromKept(watchlist, kept);
 
   const holding = watchlist.some(({ symbol }) => kept[symbol]);
   // With nothing kept there is nothing else to show, so Try again always asks.
-  if (holding && !running && (await cacheGet<boolean>(SILENT_KEY))) return { ...fromKept(watchlist, kept), sourceSilent: true };
+  // One that never answers beside others read today is a part answer, not a silent source.
+  if (holding && !running && (await cacheGet<boolean>(SILENT_KEY))) {
+    return { ...fromKept(watchlist, kept), ...(due.some(({ symbol }) => kept[symbol]) ? { sourceSilent: true } : {}) };
+  }
 
   if (!running) {
     const started = startPass(kept, due, fetchOptions);

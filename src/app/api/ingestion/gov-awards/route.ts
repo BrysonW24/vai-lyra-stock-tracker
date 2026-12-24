@@ -50,6 +50,9 @@ async function keepNewContracts(): Promise<void> {
   await cacheSet(NEW_KEY, true, KEPT_SECONDS);
 }
 
+/** Home gives this route eight seconds, so with nothing held it answers inside them. */
+const ROUTE_WAIT_MS = 6_000;
+
 /** Store what was read, each award with its source link and its own read time (migration 095). */
 async function keep(read: ResolvedGovAwards): Promise<number> {
   if (!read.lastReadAt || read.lastReadAt === lastKeptFetchAt) return 0;
@@ -58,7 +61,7 @@ async function keep(read: ResolvedGovAwards): Promise<number> {
 }
 
 export async function GET() {
-  const resolved = await resolveGovAwards();
+  const resolved = await resolveGovAwards({ waitMs: ROUTE_WAIT_MS });
   const stored = await keep(resolved);
   const { rest } = resolved;
   if (rest) after(async () => void (await keep(await rest)));
@@ -69,6 +72,8 @@ export async function GET() {
     {
       ok: !failed,
       source: resolved.source,
+      /** 'partial': some companies have no answer yet, so the awards here are not all of them. */
+      readStatus: resolved.readStatus,
       fetchedAt: resolved.fetchedAt,
       counts: {
         total: resolved.awards.length,
@@ -79,7 +84,7 @@ export async function GET() {
       },
       awards: resolved.awards,
     },
-    // A part answer is held for a minute only, so the rest shows as soon as it is read.
-    { headers: { 'cache-control': failed ? 'no-store' : `public, max-age=0, s-maxage=${resolved.readStatus === 'complete' ? 1800 : 60}, stale-while-revalidate=21600` } },
+    // Only a whole answer may be held for the next reader: a part would be handed on after the rest was read.
+    { headers: { 'cache-control': resolved.readStatus === 'complete' ? 'public, max-age=0, s-maxage=1800, stale-while-revalidate=21600' : 'no-store' } },
   );
 }

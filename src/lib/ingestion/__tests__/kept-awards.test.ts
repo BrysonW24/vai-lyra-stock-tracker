@@ -120,4 +120,69 @@ describe('contracts from a slow source', () => {
     expect(b.recipientsQueried).toBe(all.length);
     expect(ask.mock.calls.length).toBe(all.length);
   });
+
+  it('gives every company its turn, however many never answer', async () => {
+    // The first eight on the list never answer. The rest take ten seconds each.
+    const stuck = new Set(all.slice(0, 8).map((entry) => entry.recipient));
+    const asked: string[] = [];
+    const some: FetchImpl = (url, init) => {
+      asked.push(nameIn(init));
+      return stuck.has(nameIn(init)) ? silent(url, init) : slow(10_000)(url, init);
+    };
+    const first = await waited(some);
+    await vi.advanceTimersByTimeAsync(40_000);
+    await first.result.rest;
+    expect(new Set(asked)).toEqual(stuck);
+    for (let pass = 0; pass < 3; pass += 1) {
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      const { result } = await waited(some);
+      await vi.advanceTimersByTimeAsync(40_000);
+      await result.rest;
+    }
+    expect((await waited(some)).result.recipientsSucceeded).toBe(all.length - stuck.size);
+    await vi.advanceTimersByTimeAsync(40_000);
+  });
+
+  it('goes on the next day from where the last pass stopped', async () => {
+    const asked: string[] = [];
+    const ten: FetchImpl = (url, init) => { asked.push(nameIn(init)); return slow(10_000)(url, init); };
+    const pass = async () => {
+      asked.length = 0;
+      const { result } = await waited(ten);
+      await vi.advanceTimersByTimeAsync(45_000);
+      await result.rest;
+      return [...asked];
+    };
+    const today = await pass();
+    expect(today.length).toBeLessThan(all.length);
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    const tomorrow = await pass();
+    expect(tomorrow.slice(0, all.length - today.length).some((name) => today.includes(name))).toBe(false);
+  });
+
+  it('drops one company’s answer when it is itself over 30 days old, though the others were saved since', async () => {
+    await waited(answers());
+    const lost = all[0]!;
+    const oneDown: FetchImpl = async (url, init) => (nameIn(init) === lost.recipient ? { ok: false, status: 400, json: async () => ({}) } : answers()(url, init));
+    for (const days of [20, 11]) {
+      await vi.advanceTimersByTimeAsync(days * 24 * HOUR);
+      const { result } = await waited(oneDown);
+      await result.rest;
+    }
+    const { result } = await waited(oneDown);
+    expect(result.awards.some((award) => award.tickers[0] === lost.symbol)).toBe(false);
+    expect(result).toMatchObject({ readStatus: 'partial', recipientsSucceeded: all.length - 1 });
+  });
+
+  it('one company that never answers is a part answer, not a silent source', async () => {
+    const lost = all[0]!;
+    const oneDown: FetchImpl = async (url, init) => (nameIn(init) === lost.recipient ? { ok: false, status: 400, json: async () => ({}) } : answers()(url, init));
+    await waited(oneDown);
+    const again = await waited(oneDown);
+    await again.result.rest;
+    const { result } = await waited(oneDown);
+    expect(result.rest).toBeUndefined();
+    expect(result.readStatus).toBe('partial');
+    expect(result.sourceSilent).toBeUndefined();
+  });
 });

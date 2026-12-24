@@ -117,7 +117,7 @@ function awardIn(state: unknown): string | null {
 const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
 
 export function GovAwardsView({
-  title = 'Government contracts', awards, companies = {}, industries = {}, themes = {}, fetchedAt = '', readStatus, recipientsSucceeded = 0, recipientsQueried = 0, sourceSilent = false,
+  title = 'Government contracts', awards, companies = {}, industries = {}, themes = {}, fetchedAt = '', readStatus, recipientsSucceeded = 0, recipientsQueried = 0, sourceSilent = false, stillReading = false,
 }: {
   /** The name the menu opens the page by. The view draws the header, since an opened award takes its place. */
   title?: string;
@@ -134,6 +134,8 @@ export function GovAwardsView({
   recipientsQueried?: number;
   /** USAspending did not answer the last try, so these are the last good answers. */
   sourceSilent?: boolean;
+  /** Companies are still being read behind this page. */
+  stillReading?: boolean;
 }) {
   const [order, setOrder] = useState<'largest' | 'newest'>('largest');
   const [filter, setFilter] = useState('');
@@ -178,6 +180,8 @@ export function GovAwardsView({
   };
   const live = readStatus === 'failed' ? [] : (awards ?? []).filter(isLiveAward);
   const coverage = `${recipientsSucceeded} of ${recipientsQueried} company searches succeeded`;
+  const part = readStatus === 'partial';
+  const soFar = `${recipientsSucceeded} of ${recipientsQueried} companies read so far`;
   if (readStatus === 'failed') {
     // explore-awards.html "Could not load": one red notice, Try again, and nothing stale.
     return (
@@ -193,11 +197,14 @@ export function GovAwardsView({
   }
   if (!live.length) {
     const outcome = readStatus === 'complete' ? ['The search finished and nothing matched.']
-      : readStatus === 'partial' ? [`${coverage}, with no matches in those results.`, 'Some searches failed.'] : ['No award records are available.'];
+      : !part ? ['No award records are available.']
+      : stillReading ? [`${soFar}.`, 'None of those has a matching award.'] : [`${coverage}, with no matches in those results.`, 'The rest did not answer.'];
+    // A part of the answer never says there are none.
+    const headline = !part ? 'No live awards yet' : stillReading ? 'Still reading USAspending' : 'Not every company could be read';
     return (
       <div data-testid="awards-empty" className="grid gap-[12px]">
         <PageHeader title={title} sub={AWARDS_SUB} backHref="/" />
-        <Notice headline="No live awards yet" lines={outcome} />
+        <Notice headline={headline} lines={outcome} />
         <p className="text-sub text-ink-2">US contracts come from USAspending.gov.<br />AusTender and GrantConnect are not connected yet.</p>
         {fetchedAt && <p className="text-xs text-ink-3">{readStatus === 'complete' ? 'Last checked' : 'Last attempted'} <LocalTime iso={fetchedAt} /></p>}
         {readStatus !== 'complete' && <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>}
@@ -230,7 +237,7 @@ export function GovAwardsView({
           These awards were read <LocalTime iso={fetchedAt} />.
         </p>
       )}
-      {readStatus === 'partial' && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{coverage}, so some awards may be missing.</p>}
+      {part && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{stillReading ? `${soFar}, so more awards may follow.` : `${coverage}, so some awards may be missing.`}</p>}
       <div className="no-scrollbar flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
         <Chips<'largest' | 'newest'> label="Order awards" options={[{ value: 'largest', label: 'Largest' }, { value: 'newest', label: 'Newest' }]}
           value={order} onChange={(next) => { setOrder(next); setAll(false); }} />

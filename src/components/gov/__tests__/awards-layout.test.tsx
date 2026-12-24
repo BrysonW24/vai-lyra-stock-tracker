@@ -188,4 +188,12 @@ describe('a source that does not answer', () => {
     expect(screen.getByRole('alert').textContent!.replace(/\s+/g, ' ')).toContain('USAspending did not answer.');
     expect(screen.queryByText('No live awards yet')).toBeNull();
   });
+
+  it.each([[true, 'Still reading USAspending', '4 of 30 companies read so far.'], [false, 'Not every company could be read', 'The rest did not answer.']])('a part with no matches never says there are none (still reading: %s)', (stillReading, headline, line) => {
+    render(<GovAwardsView readStatus="partial" recipientsSucceeded={4} recipientsQueried={30} stillReading={stillReading} />);
+    expect(screen.getByText(headline)).toBeTruthy();
+    expect(document.body.textContent).toContain(line);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('No live awards yet')).toBeNull();
+  });
 });
