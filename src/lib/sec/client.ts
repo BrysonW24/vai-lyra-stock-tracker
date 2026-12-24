@@ -77,6 +77,9 @@ export interface Submissions {
     recent?: {
       accessionNumber?: string[];
       filingDate?: string[];
+      /** The last day of the period a report covers; empty for a filing with none. */
+      reportDate?: string[];
+      acceptanceDateTime?: string[];
       form?: string[];
       primaryDocument?: string[];
       items?: string[];
