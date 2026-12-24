@@ -159,7 +159,7 @@ export function computeNextBestActions(
   }
 
   // 5. Setup gaps - empty watchlist / portfolio (mostly new users).
-  if ((profile.watchlistCount ?? watchlist.length) === 0) {
+  if (!profile.watchlistCount && watchlist.length === 0) {
     const top = signals.flatMap((s) => (isKnown(s.score) ? [{ ...s, score: s.score }] : [])).sort((a, b) => b.score - a.score)[0];
     actions.push({
       id: 'gap-watchlist',
@@ -172,7 +172,7 @@ export function computeNextBestActions(
       cta: top ? { label: `Add ${top.symbol}`, addWatchlist: true } : { label: 'Watchlist', href: '/watchlist' },
     });
   }
-  if ((profile.portfolioCount ?? portfolio.length) === 0) {
+  if (!profile.portfolioCount && portfolio.length === 0) {
     actions.push({
       id: 'gap-portfolio',
       kind: 'add_portfolio',
