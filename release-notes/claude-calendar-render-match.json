@@ -1,9 +1,0 @@
-{
-  "title": "The calendar and an opened event match their render",
-  "highlights": [
-    "An event on the calendar now opens as its own view with Back, a plain Open button and one source line. The link to the source and when it was read is one tap deeper, under Where this date is from.",
-    "Each day's name sits above its card, the Show sheet lists Listings last, and the page has a Back arrow.",
-    "My names with nothing coming says \"Nothing in the next 30 days. None of your names has a dated event.\" with Show all events.",
-    "A calendar that could not be read says so in two short lines, with Try again."
-  ]
-}
