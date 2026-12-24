@@ -116,7 +116,7 @@ export function PortfolioFrame({ holdings, account = false }: { holdings: Portfo
                 `The same money in the ${row.index} on the same dates: ${formatPercent(row.indexPct)} (Yahoo Finance, as at ${row.indexDate}).`,
                 row.withDividends ? `Yours includes ${formatCurrency(row.dividends, row.currency)} of dividends since ${dayWords(row.since)}.` : null,
               ]}
-              facts={[leftOutWords(row.leftOut, row.seriesFrom)]}
+              facts={[leftOutWords(row.leftOut, row.seriesFrom, row.withDividends)]}
             />
           </p>
         </div>

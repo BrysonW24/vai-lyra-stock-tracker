@@ -103,6 +103,14 @@ export async function completeTelegramPairing(
     console.warn(JSON.stringify({ at: 'telegram.pairing', event: 'proof_not_saved', code: reason }));
     return { outcome: reason === 'PGRST205' || reason === '42P01' ? 'unavailable' : 'error' };
   }
+  // The switch next, and checked: an account that said STOP has it off, and with it still off the chat
+  // would be told it is connected while nothing is ever sent to it. Saved before the channel, so a
+  // failure here leaves no channel that looks connected, and the same link works when tapped again.
+  const { error: off } = await client.from('user_alert_preferences').upsert({ user_id: row.user_id, telegram_enabled: true, updated_at: stamp }, { onConflict: 'user_id' });
+  if (off) {
+    console.warn(JSON.stringify({ at: 'telegram.pairing', event: 'switch_not_saved', code: (off as { code?: string }).code ?? 'error' }));
+    return { outcome: 'error' };
+  }
   // One active Telegram channel per account: whatever was saved by hand before is retired.
   await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('user_id', row.user_id).eq('channel_type', 'telegram').neq('destination', chatId);
   const { error } = await client.from('notification_channels').upsert(
@@ -119,7 +127,6 @@ export async function completeTelegramPairing(
     { onConflict: 'user_id,channel_type,destination' },
   );
   if (error) return { outcome: 'error' };
-  await client.from('user_alert_preferences').upsert({ user_id: row.user_id, telegram_enabled: true, updated_at: stamp }, { onConflict: 'user_id' });
   await client.from('channel_pairing_codes').update({ used_at: stamp }).eq('id', row.id);
   return { outcome: 'paired', userId: row.user_id };
 }

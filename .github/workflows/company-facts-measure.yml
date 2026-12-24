@@ -1,0 +1,32 @@
+name: Company Facts Measure
+
+# Hand-started only. Reads SEC's free feeds for each scanned US company and prints counts: who the
+# insider filings title chief executive (and how often Wikidata agrees), industry code, head-office
+# city, years of sales and profit, and whether the newest quarter has a year-earlier pair. It stores
+# nothing and touches no table; the counts decide what the ticker page's company card is built from.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: company-facts-measure
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Measure (counts only, nothing stored)
+        run: python -m workers.company_measure.main
