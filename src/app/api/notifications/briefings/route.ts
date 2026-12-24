@@ -2,10 +2,11 @@ import { timingSafeEqual } from 'node:crypto';
 import { asxFeedPair } from '@/lib/circle/full-read-data';
 import { livePulse } from '@/lib/circle/pulse-live';
 import { sendEdition } from '@/lib/circle/send-edition';
+import { getEconomySnapshot } from '@/lib/economy/snapshot';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { readSecFilings } from '@/lib/sec/filings-live';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
-import { getWorldSnapshot } from '@/lib/world/fetch';
+import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
 import { marketHeadlines } from '@/lib/world/news';
 
 export const runtime = 'nodejs';
@@ -56,6 +57,9 @@ export async function GET(req: Request) {
       filings: async (ms) => (await readSecFilings({ nowMs: ms, budgetMs: 12_000 })).rows,
       // The companies that moved most, the week's largest contracts and the themes' places. Each drops out alone.
       pulse: livePulse(client),
+      // The morning read prices each of the reader's names, and gives the latest Australian figures.
+      prices: (symbols) => describeHoldings(symbols),
+      economy: async () => (await getEconomySnapshot()).indicators,
       app: 'https://lyra.vivacityai.com.au',
     });
     return reply(result, result === 'unavailable' ? 503 : 200);
