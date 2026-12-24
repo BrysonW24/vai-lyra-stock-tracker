@@ -9,6 +9,10 @@ export const HOW_IT_WORKS_ANCHOR = {
   trackRecord: 'track-record',
   score: 'score',
   watchlistPortfolio: 'watchlist-portfolio',
+  /** Bringing holdings in from a broker's file. */
+  brokerImport: 'broker-import',
+  /** The check before a trade, on Portfolio. */
+  tradeCheck: 'trade-check',
   plan: 'plan',
   sent: 'what-gets-sent',
   insiders: 'insider-trades',

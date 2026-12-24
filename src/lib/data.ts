@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
 import { cached } from '@/lib/cache';
@@ -270,6 +271,8 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       // Unmeasured stays NaN (renders '-'); a 0 here read as a flat hour that was never measured.
       priceChange1h: nullableNumberFromPayload(record.raw_payload, 'price_change_1h') ?? Number.NaN,
       priceChange1d: numberFromPayload(record.raw_payload, 'price_change_1d'),
+      // The 0 above stands in for a missing figure on other screens; the book's move must tell the two apart.
+      ...(nullableNumberFromPayload(record.raw_payload, 'price_change_1d') === null ? { dayChangeUnread: true as const } : {}),
       rsi: numberFromPayload(record.raw_payload, 'rsi_14'),
       previousRsi: numberFromPayload(record.raw_payload, 'previous_rsi_14'),
       rsiDelta: numberFromPayload(record.raw_payload, 'rsi_delta'),
@@ -502,6 +505,9 @@ function mapPortfolio(
         priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
         ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
+        // The quote that priced an unscanned name also carries its day's change. Without it here the book's move on
+        // Home was blank for any account holding a name outside the scan list (24 Dec).
+        ...(!signal ? { dayChangePct: dayChangeOf(false, null, quote?.changePercent) } : {}),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
@@ -791,6 +797,16 @@ export function soloShellRow(symbol: string, companyName: string): SignalRow {
   };
 }
 
+/** A visitor on Look around: the tour's cookie and no session. A caller outside a request is not a visitor. */
+async function isLookingAround(userId: string | null): Promise<boolean> {
+  if (userId) return false;
+  try {
+    return (await cookies()).get('lyra_demo')?.value === '1';
+  } catch {
+    return false;
+  }
+}
+
 async function loadDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
@@ -935,6 +951,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
+      ...((await isLookingAround(userId)) ? { lookAround: true as const } : {}),
       fx,
       baseCurrency: constraints ? (constraints.baseCurrency ?? null) : undefined,
       cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,

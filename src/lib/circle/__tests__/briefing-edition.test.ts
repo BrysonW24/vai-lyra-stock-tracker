@@ -8,6 +8,7 @@ import { currentEdition, type Inputs, type Scan } from '../briefing-edition';
 import { READ_CHARS } from '../daily-read';
 import { sendEdition } from '../send-edition';
 import { loadAccountReaders } from '../account-reads';
+import owed from '../../../../tests/fixtures/scheduled_read_owed.json';
 
 // Absolute instants only. Wed 16 Dec 2026 in Sydney: 8:00, 12:00 and 18:00 (AEDT, UTC+11).
 const morning = Date.parse('2026-12-15T21:00:00Z');
@@ -459,5 +460,20 @@ describe('private delivery', () => {
     await expect(sendEdition(io)).rejects.toThrow();
     expect(await sendEdition(io)).toBe('already_claimed');
     expect(io.send).toHaveBeenCalledOnce();
+  });
+});
+
+// The hourly watch pages when a read slot has no claim, but only where a read was owed. Its test for
+// "owed" (reads_wanted in workers/stock_scanner/delivery_watch.py) must be this file's sender's own.
+// The same made-up readers go through both: here, and in tests/test_delivery_watch.py.
+describe('a read is owed: one rule for the app and for the watch', () => {
+  it.each(owed.cases)('$name', async (shared) => {
+    const { tables, io } = setup();
+    tables.user_alert_preferences = shared.readers.map((patch, i) => ({ ...owed.base, ...patch, user_id: i === 0 ? 'only' : 'ordinary' }));
+    io.now = () => Date.parse(owed.slots[shared.slot as keyof typeof owed.slots]);
+    // The app refuses two readers by throwing: nobody is sent a read, which is "not owed" to the watch.
+    const outcome = await sendEdition(io).catch(() => 'refused');
+    expect(outcome).toBe(shared.owed ? 'sent' : shared.readers.length > 1 ? 'refused' : 'paused');
+    expect(io.send).toHaveBeenCalledTimes(shared.owed ? 1 : 0);
   });
 });

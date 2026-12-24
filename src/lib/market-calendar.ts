@@ -74,3 +74,15 @@ export function tradingDaysBetween(from: string, to: string, exchange: Exchange)
   }
   return count;
 }
+
+const CALENDAR_END: Record<Exchange, string> = { US: US_MARKET_CALENDAR_END, ASX: ASX_MARKET_CALENDAR_END };
+
+/**
+ * Sessions the exchange held strictly between two days (YYYY-MM-DD): days it traded that are neither of them.
+ * Friday to Monday is 0, and so is the day before a holiday to the day after it. Null when `to` is past the
+ * list's end, where a holiday cannot be told from a day it traded.
+ */
+export function tradingDaysSkipped(from: string, to: string, exchange: Exchange): number | null {
+  if (to > CALENDAR_END[exchange]) return null;
+  return Math.max(0, tradingDaysBetween(from, to, exchange) - (isTradingDayOn(to, exchange) ? 1 : 0));
+}

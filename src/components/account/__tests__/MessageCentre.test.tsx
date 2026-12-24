@@ -23,7 +23,10 @@ describe('the message centre', () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages: [message] })));
     render(<MessageCentre />);
     expect(await screen.findByText('Why: schedule - your daily summary.')).toBeTruthy();
-    expect(screen.getByText('Sent by Telegram')).toBeTruthy();
+    // The row says the time and the channel, as drawn; how it went sits in the opened row.
+    const row = screen.getByText('Daily summary').closest('summary') as HTMLElement;
+    expect(row.querySelector('time')?.parentElement?.textContent).toMatch(/^\d{1,2}:\d{2}\s?[ap]m, Telegram$/i);
+    expect(screen.getByText('Sent by Telegram.')).toBeTruthy();
   });
 
   it('says data unavailable on a failed read, not that there are no messages', async () => {
@@ -39,5 +42,25 @@ describe('the message centre', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     render(<MessageCentre />);
     expect(await screen.findByText('No messages yet')).toBeTruthy();
+    expect(screen.queryByText(/Sign in/)).toBeNull();
+  });
+
+  it('says held or not delivered on the row, and how it went in full once opened', async () => {
+    accounts();
+    const base = { body: 'b', why: 'rule - a theme alert', detail: null, opened: false, at: '2026-12-07T09:00:00Z' };
+    const messages = [
+      { ...base, id: 'w', title: 'Held one', outcome: 'waiting', channels: [] },
+      { ...base, id: 'f', title: 'Failed one', outcome: 'failed', channels: ['telegram'] },
+      { ...base, id: 'o', title: 'Opened one', outcome: 'sent', channels: ['telegram', 'slack'], opened: true },
+    ];
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages })));
+    render(<MessageCentre />);
+    const line = (title: string) => screen.getByText(title).closest('summary')?.querySelector('time')?.parentElement?.textContent ?? '';
+    await screen.findByText('Held one');
+    expect(line('Held one')).toMatch(/m, held$/);
+    expect(line('Failed one')).toMatch(/m \u00b7 Could not be delivered by Telegram$/);
+    expect(line('Opened one')).toMatch(/m, Telegram, Slack$/);
+    expect(screen.getByText('Not sent yet - waiting for quiet hours or your hourly limit.')).toBeTruthy();
+    expect(screen.getByText('Sent by Telegram, Slack - opened.')).toBeTruthy();
   });
 });
