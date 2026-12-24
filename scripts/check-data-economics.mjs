@@ -61,6 +61,9 @@ const MONITORED = [
   // Per-person message log (migrations 081 + 082, applied by hand): a few rows per account per day.
   { table: 'message_log', ageColumn: 'sent_at', horizonDays: 365, budgetMb: 20, prunedBy: 'none', awaitingApply: true, feeds: 'message centre, once it switches over' },
   { table: 'message_events', ageColumn: 'at', horizonDays: 365, budgetMb: 20, prunedBy: 'none', awaitingApply: true, feeds: 'message centre, once it switches over' },
+  // One ~120-byte row per copy of a scheduled read (migration 127, applied by hand): friends and accounts x 2 reads a day.
+  // The next firing of the same slot is its only reader, so a row is spent after a day; nothing prunes it yet.
+  { table: 'read_claims', ageColumn: 'claimed_at', horizonDays: 3, budgetMb: 5, prunedBy: 'none', awaitingApply: true, feeds: 'the next firing of the same read slot, so no copy is sent twice' },
   // Market moves worth a look, a few hundred rows a year. Migration 080 is applied by hand.
   // Nightly dividend history (migration 094, applied by hand): a few rows per name per year.
   { table: 'dividends', ageColumn: 'ex_date', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'dividend dates and amounts, each with its source and time read' },

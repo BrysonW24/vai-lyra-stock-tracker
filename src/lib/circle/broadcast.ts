@@ -22,12 +22,16 @@
  * above stays as it is. A member whose short read cannot be made gets the older read. The chat that
  * already has today's Sydney read for the slot is left out, so nobody gets a morning twice.
  *
+ * The claim on each copy is also a database row when `io.claims` is handed in (read-claims.ts), so a
+ * cache that loses its claim keys between two firings cannot send a second copy.
+ *
  * A linked account's stop (account-hold.ts): when `io.held` is handed in, a chat whose linked account
  * stopped, or is in its quiet hours, gets no copy. It is asked before the copy is claimed and again
  * right before the send, since writing a copy takes seconds. A forced re-send and a rehearsal ask too.
  */
 import { mayHaveArrived } from '@/lib/notifications/delivery-kind';
 import type { AccountHold } from './account-hold';
+import type { ReadClaims } from './read-claims';
 import { FEWER_CUES_KEYBOARD, planCues, type CueEvent } from './cues';
 import { checkInDue, checkInOn } from '@/lib/preferences/check-in';
 import { CHECK_IN_TEXT, checkInKeyboard } from './ui';
@@ -68,6 +72,8 @@ export interface BroadcastIo {
   count?: (kind: ReadKind, metric: 'accepted' | 'failed' | 'switched_off') => Promise<unknown>;
   /** The short reads, when they are switched on. Absent = today's read for everyone. */
   short?: ShortReadsIo;
+  /** Where each copy's claim is kept. Absent = the cache alone (`store`). See read-claims.ts. */
+  claims?: ReadClaims;
   /** Whether the account linked to a chat holds the read back right now. Absent = no accounts to ask. */
   held?: (chatId: string, nowMs: number) => Promise<AccountHold | null>;
 }
@@ -177,6 +183,8 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   let skipped = 0;
   let ownNotes = 0;
   let held = 0;
+  // Each copy's claim: the cache alone, or the cache and a database row when the route hands one in.
+  const claims: ReadClaims = io.claims ?? io.store;
   // A copy held back for quiet hours, or because the account could not be read, is tried by the next firing.
   let tryLater = false;
   const holdFor = async (chatId: string): Promise<AccountHold | null> => {
@@ -188,18 +196,18 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   // Claim one copy right before sending it; give the claim back if the send failed. A send that
   // answers null was held back at the last moment: nothing went, so a scheduled claim is given back.
   const sendOnce = async (claim: string, send: () => Promise<DeliveryRecord | null>): Promise<DeliveryRecord | null> => {
-    if (scheduled && !(await io.store.claimOnce(claim, ONCE_TTL))) {
+    if (scheduled && !(await claims.claimOnce(claim, ONCE_TTL))) {
       skipped += 1;
       return null;
     }
     const result = await send();
     if (!result) {
-      if (scheduled) await io.store.releaseOnce(claim);
+      if (scheduled) await claims.releaseOnce(claim);
       return null;
     }
     // A forced re-send still marks the copy as delivered for the firings after it. A rehearsal never
     // touches the real claims, so a rehearsal with force ticked cannot make the owners miss the read.
-    if (force && !rehearsal) await io.store.holdOnce(claim, ONCE_TTL);
+    if (force && !rehearsal) await claims.holdOnce(claim, ONCE_TTL);
     if (!rehearsal && (result.status === 'sent' || result.status === 'failed')) await io.count?.(kind, result.status === 'sent' ? 'accepted' : 'failed');
     if (!rehearsal && refused(result)) await io.count?.(kind, 'switched_off');
     if (delivered(result)) sent += 1;
@@ -207,7 +215,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
     else {
       failed += 1;
       // A copy that may have arrived keeps its claim: the next firing must not send it again.
-      if (!rehearsal && !mayHaveArrived(result)) await io.store.releaseOnce(claim);
+      if (!rehearsal && !mayHaveArrived(result)) await claims.releaseOnce(claim);
     }
     return result;
   };

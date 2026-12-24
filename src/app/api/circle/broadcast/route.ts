@@ -4,6 +4,7 @@ import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
 import { sendAccountReads } from '@/lib/circle/account-reads';
 import { accountHold } from '@/lib/circle/account-hold';
+import { durableReadClaims } from '@/lib/circle/read-claims';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { shortReadsIo } from '@/lib/circle/short-reads';
 import { getDashboardData } from '@/lib/data';
@@ -86,11 +87,13 @@ export async function POST(request: NextRequest) {
     if (body.audience === 'accounts') {
       const client = createSupabaseServiceClient();
       if (!client) return refuse('not_configured', 503);
+      const accountStore = new CircleStore();
       const sent = await sendAccountReads(
         Date.now(),
         {
           client,
-          store: new CircleStore(),
+          store: accountStore,
+          claims: durableReadClaims(accountStore, client),
           send: sendTelegramMessage,
           count: (metric) => record({ type: 'market_read', channel: 'telegram', metric }),
           snapshot: () => getWorldSnapshot(),
@@ -109,11 +112,13 @@ export async function POST(request: NextRequest) {
     }
     // With no database there are no accounts, so nothing to ask.
     const accounts = createSupabaseServiceClient();
+    const friendsStore = new CircleStore();
     const result = await sendCircleRead(
       body.kind,
       Date.now(),
       {
-        store: new CircleStore(),
+        store: friendsStore,
+        claims: durableReadClaims(friendsStore, accounts),
         send: sendTelegramMessage,
         count: (read, metric) => record({ type: `circle_${read}`, channel: 'telegram', metric }),
         snapshot: () => getWorldSnapshot(),
