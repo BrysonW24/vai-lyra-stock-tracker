@@ -14,7 +14,7 @@
  * Portfolio's pictures (portfolio-v3.html) close the file: marks on your line with the label a touch opens,
  * a tile a holding, dates along a line, and a dot a check.
  */
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -410,9 +410,12 @@ export function TilesOutline({ count = 4, lines = true }: { count?: number; line
  * `pins` are marks on your line, each on the day it happened (portfolio-v3.html: a buy, a sale, a dividend,
  * results day, insider buying). The kind is told by shape, never by colour, and `PinKeys` under the chart
  * names the shapes. With `onPin` each mark is a button 44px across, named by its words; the caller keeps
- * which one is open (`openPin`, its place in the list) and the open one shows its words above it. Without
- * `onPin` the marks are silent shapes, so `label` must say them. Marks closer together than 44px would sit
- * on each other, so the caller thins them first. A pin on a day with no figure is left out.
+ * which one is open (`openPin`, its place in the list) and the open one shows its words beside it: over
+ * the mark in the lower half of the plot, under it in the top half, never wider than the plot, wrapping
+ * where they must. Keep a mark's words short (a title and one line): three lines on a mark at mid height
+ * reach past the plot. Without `onPin` the marks are silent shapes, so `label` must say them. Marks
+ * closer together than 44px would sit on each other, so the caller thins them first. A pin on a day with
+ * no figure is left out.
  */
 export function AgainstIndexChart({
   own,
@@ -500,28 +503,37 @@ export function AgainstIndexChart({
           const down = y(value);
           const open = openPin === place;
           const words = pin.detail ? `${pin.title}, ${pin.detail}` : pin.title;
-          // The label opens over the mark, or under it when the mark is near the top of the plot, so it never
-          // covers what sits above the chart. Near a side it leans inward, starting 12px before the mark.
-          const lean = left < 25 ? 'left-[10px]' : left > 75 ? 'right-[10px]' : 'left-1/2 -translate-x-1/2';
-          const side = down < 35 ? 'top-full mt-[-8px]' : 'bottom-full mb-[-8px]';
+          // The words open on the side of the mark with more room: under it in the top half of the plot, over
+          // it in the lower half. They sit in a row across the plot, beside the mark and not inside it: the
+          // room either side of them is shared in the mark's own proportion, so they stay over the mark, never
+          // leave the plot, and a long line wraps at the plot's width (Lyra-marketing, 24 Dec 2026: at 320
+          // they ran off the card).
+          const under = down < 50;
+          const upDown = under ? { top: `calc(${down.toFixed(1)}% + 14px)` } : { bottom: `calc(${(100 - down).toFixed(1)}% + 14px)` };
           const target = 'grid h-[44px] w-[44px] place-items-center';
           const shape = pin.number !== undefined ? <NumberDot number={pin.number} /> : pin.kind ? <PinShape kind={pin.kind} /> : null;
           return (
-            <span key={`${pin.kind ?? pin.number}-${pin.at}-${place}`} data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
-              {onPin ? (
-                <button type="button" aria-label={pin.number !== undefined ? `${pin.number}. ${words}` : words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
-                  {shape}
-                </button>
-              ) : (
-                <span className={target}>{shape}</span>
-              )}
+            <Fragment key={`${pin.kind ?? pin.number}-${pin.at}-${place}`}>
+              <span data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
+                {onPin ? (
+                  <button type="button" aria-label={pin.number !== undefined ? `${pin.number}. ${words}` : words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
+                    {shape}
+                  </button>
+                ) : (
+                  <span className={target}>{shape}</span>
+                )}
+              </span>
               {open ? (
-                <span aria-hidden data-pin-label={down < 35 ? 'under' : 'over'} className={`absolute whitespace-nowrap rounded-control bg-ink px-[8px] py-[4px] text-small text-panel ${side} ${lean}`}>
-                  <b className="block font-semibold">{pin.title}</b>
-                  {pin.detail ? <span className="block">{pin.detail}</span> : null}
+                <span aria-hidden data-pin-label={under ? 'under' : 'over'} className="pointer-events-none absolute inset-x-0 z-20 flex" style={upDown}>
+                  <span data-pin-room="before" className="basis-0" style={{ flexGrow: left }} />
+                  <span className="max-w-full flex-none rounded-control bg-ink px-[8px] py-[4px] text-small text-panel [overflow-wrap:anywhere]">
+                    <b className="block font-semibold">{pin.title}</b>
+                    {pin.detail ? <span className="block">{pin.detail}</span> : null}
+                  </span>
+                  <span data-pin-room="after" className="basis-0" style={{ flexGrow: 100 - left }} />
                 </span>
               ) : null}
-            </span>
+            </Fragment>
           );
         })}
       </div>
@@ -693,14 +705,15 @@ export type HoldingTile = {
  * A small chart for each holding, two across, as portfolio-v3.html draws them: the logo, the symbol with its
  * return over the span beside it, the holding's line in its own colour with a dashed start, then the price
  * and today's move. The card's second line says the span once ("lines show 1 month"). A tile with `href`
- * opens that holding. `label` names the list ("Your holdings").
+ * opens that holding. `label` names the list ("Your holdings"). A symbol given twice (held in two accounts)
+ * gets two tiles.
  */
 export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: string }) {
   if (tiles.length === 0) return null;
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href }) => {
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href }, place) => {
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
@@ -718,7 +731,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
           </>
         );
         return (
-          <li key={symbol} className="flex min-w-0">
+          <li key={`${symbol}-${place}`} className="flex min-w-0">
             {href ? (
               <Link href={href} prefetch={false} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
@@ -733,6 +746,11 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
   );
 }
 
+/** Dates closer along the line than this share of it would overlap as dots, so the later one steps up. */
+const DATE_DOT_APART = 0.04;
+/** How far a stepped-up date sits above the one under it, in px: most of a dot, so the two read as a pair. */
+const DATE_DOT_STEP = 10;
+
 /** One date on a `DatesLine`: `at` is how far along the line it falls, 0 at the start to 1 at the end. */
 export type DateDot = { name: string; at: number; slot: SeriesSlot };
 
@@ -741,17 +759,34 @@ export type DateDot = { name: string; at: number; slot: SeriesSlot };
  * holding's colour, on its true place between the two ends, with the months named under the line. It is a
  * picture of WHEN only: put `ChartKeys` under it to say which holding, what day and how much. `ticks` are
  * the words under the line and where they sit (0 to 1). `label` is what a screen reader hears, in the
- * caller's words ("Three dividends from January to April: ..."). A dot outside 0 to 1 is left out.
+ * caller's words ("Three dividends from January to April: ..."). A dot outside 0 to 1 is left out. Two
+ * dates on one spot do not hide each other: the later one sits one dot up, so both can be counted.
  */
 export function DatesLine({ dots, ticks, label }: { dots: DateDot[]; ticks: Array<{ text: string; at: number }>; label: string }) {
   const inside = (at: number) => Number.isFinite(at) && at >= 0 && at <= 1;
   const shown = dots.filter((dot) => inside(dot.at));
   if (shown.length === 0) return null;
+  // Two dates on one day, or days apart by less than a dot, would sit on one spot and read as one. Each
+  // takes the lowest level no nearby earlier date holds: the first on the line, the next one dot up.
+  const levels: number[] = [];
+  shown.forEach((dot, place) => {
+    const taken = new Set(shown.slice(0, place).flatMap((before, earlier) => (Math.abs(before.at - dot.at) < DATE_DOT_APART ? [levels[earlier]!] : [])));
+    let level = 0;
+    while (taken.has(level)) level += 1;
+    levels.push(level);
+  });
+  const top = Math.max(...levels);
   return (
-    <div role="img" aria-label={label} className="px-[8px] pb-[28px] pt-[12px]">
+    <div role="img" aria-label={label} className="px-[8px] pb-[28px]" style={{ paddingTop: 12 + top * DATE_DOT_STEP }}>
       <div className="relative h-[2px] bg-line-strong">
         {shown.map((dot, place) => (
-          <span key={`${dot.name}-${place}`} data-date-dot={dot.name} className={`absolute top-1/2 h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel ${look(dot.slot).bg}`} style={{ left: `${(dot.at * 100).toFixed(1)}%` }} />
+          <span
+            key={`${dot.name}-${place}`}
+            data-date-dot={dot.name}
+            data-level={levels[place]}
+            className={`absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel ${look(dot.slot).bg}`}
+            style={{ left: `${(dot.at * 100).toFixed(1)}%`, top: `calc(50% - ${levels[place]! * DATE_DOT_STEP}px)` }}
+          />
         ))}
         {ticks.filter((tick) => inside(tick.at)).map((tick, place) => {
           const lean = tick.at === 0 ? '' : tick.at === 1 ? '-translate-x-full' : '-translate-x-1/2';
@@ -770,9 +805,12 @@ export function DatesLine({ dots, ticks, label }: { dots: DateDot[]; ticks: Arra
  * A dot a check, as portfolio-v3.html draws a holding's health: filled for a check that passed and hollow
  * for one that did not. A check that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
  * It says the count aloud ("5 of 6 checks pass") unless the row's own words already do, when the caller
- * passes `quiet`. Which check it was is one tap down, not here. Nothing draws with no checks.
+ * passes `quiet`. Which check it was is one tap down, not here. Nothing draws with no checks, or with a
+ * count that is not a number.
  */
 export function CheckDots({ passed, total, quiet = false }: { passed: number; total: number; quiet?: boolean }) {
+  // A count that was not read is not nought: it draws nothing, and never says "NaN of NaN checks pass".
+  if (!Number.isFinite(passed) || !Number.isFinite(total)) return null;
   const all = Math.max(0, Math.floor(total));
   const good = Math.max(0, Math.min(all, Math.floor(passed)));
   if (all === 0) return null;
