@@ -39,6 +39,11 @@ describe('figuresOnlyAnswer', () => {
     ]);
   });
 
+  it("says a day's move was not read, never +0.0%", () => {
+    const unread = { ...DATA, signals: DATA.signals.map((signal) => (signal.symbol === 'NVDA' ? { ...signal, priceChange1d: Number.NaN } : signal)) };
+    expect(figuresOnlyAnswer('How is NVDA looking?', unread, BRIEF)).toContain("- NVDA: score 82 (+6), strong setup, day's move not read, RSI 41, volume 1.34x");
+  });
+
   it('says why there is no written answer: used up is not the same as unavailable', () => {
     expect(figuresOnlyAnswer('NVDA?', DATA, BRIEF, [], 'used_up').split('\n')[0]).toContain('used up');
     const unavailable = figuresOnlyAnswer('NVDA?', DATA, BRIEF, [], 'unavailable').split('\n')[0];

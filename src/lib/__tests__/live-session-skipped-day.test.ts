@@ -5,7 +5,8 @@
  * These read the figures a name gets, and the figures a whole session gets, from what the price source sent.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveSession, newYorkDay } from '@/lib/live-signals';
+import { applyLiveSignals, buildLiveSession, newYorkDay } from '@/lib/live-signals';
+import { demoDashboardData } from '@/lib/demo-data';
 import { isTradingDayOn, tradingDaysSkipped } from '@/lib/market-calendar';
 import { computeSessionFacts } from '@/lib/updates/facts';
 
@@ -108,6 +109,37 @@ describe("a name's session, when the source has no bar for the day before", () =
     sourceSends(chart('2026-12-23', { leftOut: ['2026-12-09'] }));
     const live = await buildLiveSession('COHR', WEDNESDAY_EVENING);
     expect(dayOf(live!.prior.time)).toBe('2026-12-22');
+  });
+});
+
+describe("the move every screen shows for a name", () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const row = async (at: string, payload: unknown) => {
+    vi.useFakeTimers({ now: Date.parse(at), toFake: ['Date'] });
+    sourceSends(payload);
+    return (await applyLiveSignals([{ ...demoDashboardData.signals[0]!, symbol: 'COHR' }], 'db'))[0]!;
+  };
+
+  it('is measured from the session before', async () => {
+    const live = await row('2026-12-23T21:37:00Z', chart('2026-12-23'));
+    expect(live.priceDay).toBe('2026-12-23');
+    expect(Number.isFinite(live.priceChange1d)).toBe(true);
+  });
+
+  it.each([
+    ['blank', { blank: ['2026-12-22'] }],
+    ['left out', { leftOut: ['2026-12-22'] }],
+  ])("is not known while the day before is %s, never two days' move or 0", async (_, holes) => {
+    const live = await row('2026-12-23T21:37:00Z', chart('2026-12-23', holes));
+    expect(live.priceDay).toBe('2026-12-23');
+    expect(live.priceChange1d).toBeNaN();
+    // Only the move is withheld: the price is that day's own.
+    expect(live.close).toBeGreaterThan(0);
+  });
+
+  it('is known the day after a market holiday', async () => {
+    const live = await row('2026-11-27T21:37:00Z', chart('2026-11-27'));
+    expect(Number.isFinite(live.priceChange1d)).toBe(true);
   });
 });
 

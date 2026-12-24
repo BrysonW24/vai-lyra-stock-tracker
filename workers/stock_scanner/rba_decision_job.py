@@ -293,6 +293,9 @@ def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool, Optiona
                 "kind": "rba_decision",
                 "action": decision.action if decision else None,
                 "rate_pct": decision.rate_pct if decision else None,
+                # The dollar just before the announcement and now, so the short message can say the move.
+                "aud_before": audusd[0] if audusd else None,
+                "aud_after": audusd[1] if audusd else None,
                 "dedupe_key": f"macro_event:rba_decision:{user_id}:{today_iso}",
             },
             relevance_score=100,

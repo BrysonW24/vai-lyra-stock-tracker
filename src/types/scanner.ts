@@ -56,12 +56,8 @@ export interface SignalRow {
   scoreBreakdown: ScoreBreakdown;
   close: number;
   priceChange1h: number;
+  /** The latest session's move in percent, against the session before it. NaN when that is not known, never 0. */
   priceChange1d: number;
-  /**
-   * Set when the stored signal carried no day change, so `priceChange1d` is a placeholder 0 and not a flat day.
-   * Read by the book's move, where not known must never count as zero.
-   */
-  dayChangeUnread?: true;
   rsi: number;
   previousRsi: number;
   rsiDelta: number;

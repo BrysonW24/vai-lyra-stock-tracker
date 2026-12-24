@@ -127,10 +127,10 @@ describe('the index figure', () => {
       expect(container.textContent).not.toContain('AAA');
     });
 
-    // A stored signal with no day change holds a placeholder 0. For the book that is not known, never a flat day.
+    // A scanned name whose move was not read has no figure. For the book that is not known, never a flat day.
     it('does not count a scanned holding whose signal carried no day change as a flat day', async () => {
       const signal = (symbol: string, over: object) => ({ ...demoDashboardData.signals[0], symbol, sample: false, ...over });
-      const book = { ...account([holding('VOO', 5100), holding('IVV', 4900)]), signals: [signal('VOO', { priceChange1d: 2 }), signal('IVV', { priceChange1d: 0, dayChangeUnread: true })] } as DashboardData;
+      const book = { ...account([holding('VOO', 5100), holding('IVV', 4900)]), signals: [signal('VOO', { priceChange1d: 2 }), signal('IVV', { priceChange1d: Number.NaN })] } as DashboardData;
       const { container } = render(<SimpleBook data={book} market={live} />);
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toContain('+$100');
