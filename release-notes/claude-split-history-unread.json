@@ -1,8 +1,0 @@
-{
-  "title": "A share split history that can't be read is no longer taken as no splits",
-  "highlights": [
-    "When Yahoo sends no history back, Lyra leaves your price levels unchecked for that run and says so. Before, it could treat the share as one that had never split.",
-    "A holding whose share splits can't be read is left out of your gain, your weekly and monthly return and your goal total until they can be, and the reports say so. Before, a share that had split could show as a large fall and send an alert."
-  ],
-  "bump": "patch"
-}

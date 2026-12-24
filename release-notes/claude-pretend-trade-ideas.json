@@ -1,8 +1,0 @@
-{
-  "title": "A pretend trade is saved once, and in one go",
-  "highlights": [
-    "Tapping twice, or a dropped connection, can no longer count one pretend trade twice.",
-    "Groundwork for later: Lyra can keep why you made a pretend trade and whether it paid. No screen shows it yet."
-  ],
-  "bump": "patch"
-}
