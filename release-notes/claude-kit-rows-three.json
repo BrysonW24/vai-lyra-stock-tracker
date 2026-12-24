@@ -1,0 +1,8 @@
+{
+  "title": "More kit pieces: a settings row, buttons inside a card, a larger small chart",
+  "highlights": [
+    "A card can list settings as a label and its value, and can hold its own buttons under its rows.",
+    "The small chart has a larger size for beside a headline figure, and its dashed line can sit at a level of its own, such as the price paid.",
+    "A row that opens keeps a long value inside the card when it also shows a score."
+  ]
+}

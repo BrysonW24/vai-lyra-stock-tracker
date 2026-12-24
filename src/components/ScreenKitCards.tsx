@@ -560,7 +560,7 @@ export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; 
   );
 }
 
-const NEXT_STEP_DOT = { setup: 'bg-blue', look: 'bg-accent', failed: 'bg-negative' } as const;
+const NEXT_STEP_DOT = { setup: 'bg-blue', look: 'bg-accent', failed: 'bg-negative', down: 'bg-negative' } as const;
 
 /**
  * One row of "Next for you", as ask-next-steps-v3.html draws it: a dot, one line of fact, one small line with
@@ -569,9 +569,14 @@ const NEXT_STEP_DOT = { setup: 'bg-blue', look: 'bg-accent', failed: 'bg-negativ
  * ("Open the trade check"). Not `NextSteps`, which is the row of chips under an answer in Ask.
  *
  * `kind` colours the dot and nothing else: `setup` (blue) to finish setting up, `look` (amber) for a fact about
- * a name, `failed` (red) for something that did not work. The words must say it too. Words wrap and are never
- * cut, and at 320 "Not now" drops under a long button. Goes in a `<ul>`, at most three rows, and the card's one
- * gradient, if it has one, is somewhere else. After "Not now" the caller takes the row away and moves focus.
+ * a name, `failed` (red) for something that did not work, `down` (red) for a holding that fell. The words must
+ * say it too. Words wrap and are never cut, and at 320 "Not now" drops under a long button. Goes in a `<ul>`, at
+ * most three rows, and the card's one gradient, if it has one, is somewhere else. After "Not now" the caller
+ * takes the row away and moves focus.
+ *
+ * Without `onNotNow` it is the row portfolio-v3.html draws in "Needs a look": the facts stay until they stop
+ * being true, so there is nothing to put away, and the one quiet button sits at the right of the words. Where
+ * the two do not fit side by side (a long button, or 320 wide) the button drops under the words, at the right.
  */
 export function NextStepRow({
   kind = 'look',
@@ -586,25 +591,44 @@ export function NextStepRow({
   /** The date or the detail under it: "Results on Wed 30 Dec · on your watchlist". */
   second: string;
   action: { label: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
-  onNotNow: () => void;
+  /** Left out, the row has no "Not now" and its button sits at the right of the words. */
+  onNotNow?: () => void;
 }) {
+  const dot = <span aria-hidden data-step-dot={kind} className={`h-[10px] w-[10px] self-center rounded-full ${NEXT_STEP_DOT[kind]}`} />;
+  const words = (
+    <span className="min-w-0 [overflow-wrap:anywhere]">
+      <b className="block text-body font-semibold leading-[1.3] text-ink">{fact}</b>
+      <span className="mt-[2px] block text-small text-ink-3">{second}</span>
+    </span>
+  );
+  const button =
+    action.href !== undefined ? (
+      <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
+        {action.label}
+      </Action>
+    ) : (
+      <Action quiet onClick={action.onClick} className="max-w-full">
+        {action.label}
+      </Action>
+    );
+  if (!onNotNow) {
+    return (
+      <li data-step-button="beside" className="flex flex-wrap items-center justify-end gap-x-[12px] gap-y-[8px] border-b border-line py-[12px] last:border-b-0">
+        {/* The words keep 11rem before the button drops under them, so neither is squeezed. */}
+        <span className="grid min-w-[min(100%,11rem)] flex-1 grid-cols-[10px_minmax(0,1fr)] gap-x-[12px]">
+          {dot}
+          {words}
+        </span>
+        {button}
+      </li>
+    );
+  }
   return (
     <li className="grid grid-cols-[10px_minmax(0,1fr)] gap-x-[12px] border-b border-line py-[12px] last:border-b-0">
-      <span aria-hidden data-step-dot={kind} className={`h-[10px] w-[10px] self-center rounded-full ${NEXT_STEP_DOT[kind]}`} />
-      <span className="min-w-0 [overflow-wrap:anywhere]">
-        <b className="block text-body font-semibold leading-[1.3] text-ink">{fact}</b>
-        <span className="mt-[2px] block text-small text-ink-3">{second}</span>
-      </span>
+      {dot}
+      {words}
       <span className="col-start-2 mt-[8px] flex min-w-0 flex-wrap items-center gap-x-[12px] gap-y-[4px]">
-        {action.href !== undefined ? (
-          <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
-            {action.label}
-          </Action>
-        ) : (
-          <Action quiet onClick={action.onClick} className="max-w-full">
-            {action.label}
-          </Action>
-        )}
+        {button}
         {/* Three rows would have three "Not now" buttons: each says aloud which one it puts away. */}
         <TextAction label="Not now" ariaLabel={`Not now: ${fact}`} onClick={onNotNow} />
       </span>
