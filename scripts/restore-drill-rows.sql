@@ -44,6 +44,8 @@ insert into made_up values
   ('market_events', 'strength', '1'),
   ('news_tag_snapshot', 'singleton', 'true'),
   ('news_tag_snapshot', 'articles', $v$'[{"title": "made up é"}]'$v$),
+  ('paper_trade_ideas', 'symbol', $v$'TST{i}'$v$),
+  ('paper_trade_ideas', 'currency', $v$'USD'$v$),
   ('person_facts', 'expires_at', $v$now() + interval '{i} day'$v$),
   ('sold_lots', 'symbol', $v$'TST{i}'$v$),
   ('sold_lots', 'currency', $v$'AUD'$v$),

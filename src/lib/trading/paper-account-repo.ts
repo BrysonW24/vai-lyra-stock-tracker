@@ -19,6 +19,8 @@ import { markPrice } from '@/lib/mark-price';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
+import { tradingCurrency } from '@/lib/fx';
+import { paperRates, ratesFrom, type PaperRates } from './paper-money';
 import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, type PaperAccountSummary } from './paper-account-store';
 import type { OrderIntent } from './types';
 import type { PaperFill } from './paper-bot';
@@ -101,7 +103,11 @@ export function closedRoundTrips(rows: Array<{ symbol: string; exit_time: string
   return [...trips.values()].map(round2);
 }
 
-/** Roll persisted rows up into the shared PaperAccountSummary shape (pure). */
+/**
+ * Roll persisted rows up into the shared PaperAccountSummary shape (pure). Prices stay in each share's
+ * own currency; values and profits are US dollars at the rates given. A share with no rate is listed and
+ * kept out of every total.
+ */
 export function rollupPersisted(input: {
   positions: DbPosition[];
   feesBySymbol: Record<string, number>;
@@ -109,8 +115,14 @@ export function rollupPersisted(input: {
   startingCash: number;
   equityCurve: number[];
   fillCount: number;
+  /** One figure per closed trade, already in US dollars. */
   closedRealisedPnls?: number[];
+  rates?: PaperRates;
+  /** Shares already sold that no rate could be found for. */
+  closedNotCounted?: string[];
 }): PaperAccountSummary {
+  const rates = input.rates ?? ratesFrom(null);
+  const notCounted = new Set(input.closedNotCounted ?? []);
   let totalInvested = 0;
   let marketValue = 0;
   let totalPnl = 0;
@@ -118,13 +130,17 @@ export function rollupPersisted(input: {
     .filter((p) => p.quantity > 0)
     .map((p) => {
       const currentPrice = input.priceOf(p.symbol) || p.average_price;
-      const cost = p.average_price * p.quantity;
-      const mv = currentPrice * p.quantity;
+      const rate = rates.perUnit(p.symbol);
+      const cost = p.average_price * p.quantity * (rate ?? 1);
+      const mv = currentPrice * p.quantity * (rate ?? 1);
       const fees = input.feesBySymbol[p.symbol] ?? 0;
-      totalInvested += cost;
-      marketValue += mv;
-      const unrealisedPnl = round2(mv - cost - fees);
-      totalPnl += unrealisedPnl;
+      const unrealisedPnl = round2(mv - cost - fees * (rate ?? 1));
+      if (rate === null) notCounted.add(p.symbol);
+      else {
+        totalInvested += cost;
+        marketValue += mv;
+        totalPnl += unrealisedPnl;
+      }
       return {
         symbol: p.symbol,
         quantity: p.quantity,
@@ -137,6 +153,8 @@ export function rollupPersisted(input: {
         unrealisedPnlPct: cost > 0 ? round2((unrealisedPnl / cost) * 100) : 0,
         // No scan price: the mark is the entry price, so the P/L is fees only and not a measurement.
         ...(input.priceOf(p.symbol) ? {} : { priceMissing: true }),
+        currency: tradingCurrency(p.symbol),
+        ...(rate === null ? { notCounted: true } : {}),
       };
     });
   const unrealisedPnl = round2(totalPnl);
@@ -160,6 +178,8 @@ export function rollupPersisted(input: {
     avgLoss: analytics.avgLoss,
     expectancy: analytics.expectancy,
     dataSource: 'persisted',
+    ...(rates.aud ? { audRate: { rate: rates.aud.rate, session: rates.aud.session } } : {}),
+    ...(notCounted.size ? { notCounted: [...notCounted].sort() } : {}),
   };
 }
 
@@ -274,7 +294,8 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
 async function snapshotEquity(supabase: ServerClient, userId: string, account: { id: string; starting_cash: number }): Promise<void> {
   try {
     const summary = await readPersistedSummary(supabase, userId, account);
-    if (!summary) return;
+    // A total with a share left out of it is not a point on the account's line.
+    if (!summary || summary.notCounted) return;
     await supabase.from('paper_equity_snapshots').insert([
       { user_id: userId, paper_account_id: account.id, equity: summary.equity, unrealised_pnl: summary.unrealisedPnl },
     ]);
@@ -310,6 +331,33 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
   try {
     const account = await getOrCreateAccount(supabase, userId);
     if (!account) return 'not_saved';
+
+    // A buy is saved in one step: all of it or none, and the same order never twice (migration 134).
+    if (fill.side === 'buy') {
+      started = true;
+      const { data, error } = await supabase.rpc('save_paper_fill', {
+        p_account_id: account.id,
+        p_order_id: intent.id,
+        p_symbol: fill.symbol,
+        p_quantity: fill.quantity,
+        p_fill_price: fill.fillPrice,
+        p_fee: fill.simulatedFee,
+        p_slippage: fill.simulatedSlippage,
+        p_reason_code: intent.reasonCode,
+        p_signal: intent.signalSnapshot ?? null,
+        p_risk: intent.riskSnapshot ?? null,
+        p_thesis: intent.aiExplanation ? { ai_explanation: intent.aiExplanation } : null,
+      });
+      if (!error) {
+        const kept = (data as Array<{ already_saved: boolean }> | null)?.[0];
+        if (!kept) return 'unsure';
+        if (!kept.already_saved) await snapshotEquity(supabase, userId, account);
+        return 'saved';
+      }
+      // Until 134 is applied the function is not there, nothing was written, and the steps below save it.
+      if (error.code !== 'PGRST202' && error.code !== '42883') return afterError(error);
+      started = false;
+    }
 
     // Read before anything is written. An unread position is not an empty one: averaging a buy into
     // nothing would replace the shares already held.
@@ -510,6 +558,13 @@ export async function readPersistedSummary(
     if (!t.exit_time) feesBySymbol[t.symbol] = round2((feesBySymbol[t.symbol] ?? 0) + (t.fees ?? 0));
   }
 
+  const rates = await paperRates([...((posRows ?? []) as DbPosition[]), ...tradeRows].map((row) => row.symbol));
+  const closed = tradeRows.filter((t) => t.exit_time);
+  const inUsDollars = closed.flatMap((t) => {
+    const rate = rates.perUnit(t.symbol);
+    return rate === null ? [] : [{ ...t, realised_pnl: Number(t.realised_pnl ?? 0) * rate }];
+  });
+
   return rollupPersisted({
     positions: ((posRows ?? []) as DbPosition[]).map((p) => ({ symbol: p.symbol, quantity: Number(p.quantity), average_price: Number(p.average_price) })),
     feesBySymbol,
@@ -517,7 +572,9 @@ export async function readPersistedSummary(
     startingCash: Number(account.starting_cash) || DEFAULT_PAPER_STARTING_CASH,
     equityCurve: ((snapRows ?? []) as Array<{ equity: number }>).map((s) => Number(s.equity)),
     fillCount: tradeRows.length,
-    closedRealisedPnls: closedRoundTrips(tradeRows),
+    closedRealisedPnls: closedRoundTrips(inUsDollars),
+    closedNotCounted: closed.filter((t) => rates.perUnit(t.symbol) === null).map((t) => t.symbol),
+    rates,
   });
 }
 

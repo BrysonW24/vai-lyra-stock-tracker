@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Terminal } from 'lucide-react';
 import { Action, ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
-import { PaperAccountPanel, cashText, hasPaperTrades } from './PaperAccountPanel';
+import { moneyNamed } from '@/lib/money-named';
+import { PaperAccountPanel, cashText, hasPaperTrades, sharePrice } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
 import { PaperTickerInput } from './PaperTickerInput';
 import { Insight } from '@/components/Insight';
@@ -249,6 +250,9 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const unsaved = !tour && (guest || account?.signedOut === true);
   const estimate = liveQuote?.price && quantity ? liveQuote.price * quantity : null;
   const free = account ? account.equity - account.marketValue : null;
+  // The account is in US dollars, so an order in another currency is not set against its cash.
+  const inUsDollars = !liveQuote?.currency || liveQuote.currency === 'USD';
+  const quoted = (amount: number) => (inUsDollars ? cashText(amount) : moneyNamed(amount, liveQuote?.currency));
   const filled = run?.status === 'paper_executed' && !!run.fill;
   const error = run && (!run.ok || run.status === 'error');
   const verdict = run?.verdict;
@@ -267,7 +271,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
         {!tour && liveQuote && <p className="text-sub text-ink-2">{liveQuote.symbol} · {liveQuote.name} · {liveQuote.currency} {liveQuote.price ?? 'Price unavailable'}
           {liveQuote.changePercent != null && ` (${liveQuote.changePercent.toFixed(2)}%)`}
           {liveQuote.price != null && ` ${quoteWhenWords(quoteWhen({ symbol: liveQuote.symbol, asOf: liveQuote.asOf, sessionDate: liveQuote.sessionDate }))}`}</p>}
-        {!tour && estimate !== null && <p className="text-sub">About {cashText(estimate)}. {free !== null && (!liveQuote?.currency || liveQuote.currency === 'USD') &&
+        {!tour && estimate !== null && <p className="text-sub">About {quoted(estimate)}. {free !== null && inUsDollars &&
           (estimate > free ? 'More than your cash.' : `Cash after: ${cashText(free - estimate)} before fees.`)}</p>}
         <Action block disabled={!!busy || !quantity || !symbol.trim()} onClick={propose}>{busy ? 'Checking…' : 'Review paper trade'}</Action>
       </section>}
@@ -275,15 +279,15 @@ export function PaperBotView({ isTour, guest = false, start }: {
         {error && <Notice kind="trouble" headline="Could not run." lines={[runErrorText(run.reason)]} />}
         {filled && run?.fill && <section className="terminal-panel space-y-1 rounded-panel p-4">
           <h2 className="text-title font-bold">{tour ? 'Example fill' : 'Paper filled'}</h2>
-          <p>{run.fill.side} {run.fill.quantity} {run.fill.symbol} at ${run.fill.fillPrice}</p>
-          <p className="text-sub text-ink-3">Fee ${run.fill.simulatedFee} · Slippage ${run.fill.simulatedSlippage}</p>
+          <p>{run.fill.side} {run.fill.quantity} {run.fill.symbol} at {sharePrice(run.fill.fillPrice, run.fill.currency)}</p>
+          <p className="text-sub text-ink-3">Fee {sharePrice(run.fill.simulatedFee, run.fill.currency)} · Slippage {sharePrice(run.fill.simulatedSlippage, run.fill.currency)}</p>
           {tour && <p>This fill is only a walkthrough. Your paper account has not changed.</p>}
           {unsaved && <p>This fill was not saved, and the practice account has not changed.</p>}
         </section>}
         {run && !error && !filled && <>
           <section className="terminal-panel rounded-panel p-4">
             <strong>{intent?.symbol ?? symbol} · {intent?.quantity ?? quantity} shares</strong>
-            {intent && <p className="text-sub text-ink-2">About {cashText(intent.notionalValue)}. {free !== null && !tour && (intent.notionalValue > free ? 'More than your cash.' : `Cash after: ${cashText(free-intent.notionalValue)} before fees.`)}</p>}
+            {intent && <p className="text-sub text-ink-2">About {quoted(intent.notionalValue)}. {free !== null && !tour && inUsDollars && (intent.notionalValue > free ? 'More than your cash.' : `Cash after: ${cashText(free-intent.notionalValue)} before fees.`)}</p>}
           </section>
           <ListCard label="Paper trade checks">
             <OpeningRow name="1 · Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>

@@ -17,6 +17,8 @@ const db = vi.hoisted(() => ({
   /** Failures by "table.action", used once each. `lost`: the write lands and only its answer is lost. `after`: how many go through first. */
   fail: {} as Record<string, { code?: string; lost?: boolean; after?: number }>,
   nextId: 1,
+  /** How the one-step save answers. By default it is not there, as before migration 134. */
+  saveStep: null as null | ((args: Record<string, unknown>) => { data: unknown; error: { code?: string } | null }),
 }));
 
 function table(name: string) {
@@ -85,9 +87,16 @@ vi.mock('@/lib/supabase/server', () => ({
       },
     },
     from: table,
+    rpc: async (_name: string, args: Record<string, unknown>) => db.saveStep?.(args) ?? { data: null, error: { code: 'PGRST202' } },
   }),
 }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
+const fx = vi.hoisted(() => ({ rate: null as null | { rate: number; from: string; to: string; session: string } }));
+vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async () => fx.rate }));
+vi.mock('@/lib/cache', async (original) => ({
+  ...(await original<typeof import('@/lib/cache')>()),
+  cached: async (_key: string, _ttl: number, read: () => Promise<unknown>) => read(),
+}));
 
 import { NextRequest } from 'next/server';
 import { GET as readAccount } from '@/app/api/trading/paper-account/route';
@@ -548,5 +557,74 @@ describe('typed commands', () => {
     await executeBotRun(order(3), null);
     expect(await type('flags')).toMatchObject({ ok: false, lines: ['Sign in to see your alerts.'] });
     expect(listFlags('demo').some((flag) => flag.message.includes(`BUY 3 ${NAME}`))).toBe(false);
+  });
+});
+
+describe('the one-step save (migration 134)', () => {
+  afterEach(() => void (db.saveStep = null));
+  const answers = (data: unknown, code?: string) => (db.saveStep = vi.fn(() => ({ data, error: code === undefined ? null : { code } })));
+
+  it('sends the order id, so the database can tell a repeat', async () => {
+    const step = answers([{ saved_trade_id: 't1', already_saved: false }]);
+    const approved = order(2);
+    expect((await executeBotRun(approved, owner)).status).toBe('paper_executed');
+    expect(step).toHaveBeenCalledWith(expect.objectContaining({ p_order_id: approved.id, p_symbol: NAME, p_quantity: 2 }));
+    expect(trades()).toHaveLength(0);
+  });
+
+  it('counts a repeat as saved', async () => {
+    answers([{ saved_trade_id: 't1', already_saved: true }]);
+    expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
+  });
+
+  it('says a refused save was not kept, and does not try the older steps', async () => {
+    answers(null, '23514');
+    expect(await executeBotRun(order(), owner)).toMatchObject({ status: 'error', saved: 'not_saved' });
+    expect(trades()).toHaveLength(0);
+  });
+
+  it('says it cannot tell when the answer was lost', async () => {
+    answers(null, '');
+    expect(await executeBotRun(order(), owner)).toMatchObject({ status: 'error', saved: 'unsure' });
+    expect(trades()).toHaveLength(0);
+  });
+});
+
+describe('a saved account that also holds an Australian share', () => {
+  /** Ten shares at A$40, and A$100 made on ten sold before. */
+  const seed = () => {
+    db.tables = {
+      paper_accounts: [{ id: 'acct', user_id: 'reader-a', name: 'Lyra Paper', starting_cash: 5000 }],
+      paper_positions: [{ id: 'p', paper_account_id: 'acct', user_id: 'reader-a', symbol: 'ZZT.AX', quantity: 10, average_price: 40 }],
+      paper_trades: [
+        { id: 't1', paper_account_id: 'acct', user_id: 'reader-a', symbol: 'ZZT.AX', entry_price: 40, quantity: 10, fees: 0, exit_time: null },
+        { id: 't2', paper_account_id: 'acct', user_id: 'reader-a', symbol: 'ZZT.AX', entry_price: 30, quantity: 10, fees: 0, exit_time: '2026-12-20T01:00:00Z', realised_pnl: 100 },
+      ],
+    };
+  };
+  afterEach(() => void (fx.rate = null));
+
+  it('adds both up in US dollars and leaves the stored rows alone', async () => {
+    seed();
+    const stored = structuredClone(db.tables);
+    fx.rate = { rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' };
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ totalInvested: 260, realisedPnl: 65, equity: 5065, audRate: { session: '2026-12-24' } });
+    expect(db.tables).toMatchObject(stored);
+  });
+
+  it('puts no point on the account line while a share cannot be counted, and one when it can', async () => {
+    seed();
+    expect((await executeBotRun(order(1), owner)).status).toBe('paper_executed');
+    expect(db.tables.paper_equity_snapshots ?? []).toEqual([]);
+    fx.rate = { rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' };
+    await executeBotRun(order(1), owner);
+    expect(db.tables.paper_equity_snapshots).toHaveLength(1);
+  });
+
+  it('can still be sold when no rate can be read, with the result in its own currency', async () => {
+    seed();
+    const closed = await runClose('ZZT.AX', owner);
+    expect(closed).toMatchObject({ status: 'closed', fill: { currency: 'AUD' } });
+    expect(flags()[0].message).toContain('A$');
   });
 });
