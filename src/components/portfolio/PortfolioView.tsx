@@ -124,13 +124,14 @@ const priceStampOf = (holding: PortfolioHolding): PriceStamp =>
   ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal });
 const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
 
+/** What creating an account brings with it: the holdings kept on this device. */
+const comeAlong = (held: number) => (held === 1 ? 'Your holding comes along' : `Your ${held} holdings come along`);
+
 /**
  * `simple` (Simple view) keeps the one list at every width, the way Watchlist does; Full view swaps it
  * for the wide table once the box is wide enough. Both stay in the page, so nothing a reader can do
  * is lost: the table is one view switch away.
  */
-/** What creating an account brings with it: the holdings kept on this device. */
-const comeAlong = (held: number) => (held === 1 ? 'Your holding comes along' : `Your ${held} holdings come along`);
 
 export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false, sample = null }: {
   data: DashboardData;
@@ -157,7 +158,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // A tapped Remove hides the holding for UNDO_MS and only then deletes it (row 617): one tap cannot empty the book.
   const [pending, setPending] = useState<PortfolioHolding | null>(null);
   const pendingRef = useRef<{ holding: PortfolioHolding; timer: ReturnType<typeof setTimeout> } | null>(null);
-  const holdings = useMemo(() => (pending ? book.filter((h) => !sameHolding(h, pending)) : book), [book, pending]);
   // Solo's book lives in this browser, and so does a visitor's on Look around: nothing to show until it has been read.
   const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
   const [bookRead, setBookRead] = useState(!soloMode && (!data.lookAround || onTour));
@@ -165,6 +165,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const [sampleBook, setSampleBook] = useState(onTour);
   // Nobody holds the sample: a row of it opens to be read, with nothing to change, remove, plan or be alerted on.
   const readOnly = onTour && sampleBook;
+  // A removal still waiting hides its own row. It never hides a sample row of the same share: sameHolding
+  // falls back to the ticker, and the sample is nobody's to remove.
+  const holdings = useMemo(() => (pending && !readOnly ? book.filter((h) => !sameHolding(h, pending)) : book), [book, pending, readOnly]);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   // A plan opens from its holding's row (or the table's plan cell), each time, for that holding only:
   // there is no separate plans section. Done closes it and hands the keyboard back to the row.
@@ -341,8 +344,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // account-backed holding -> DELETE /api/portfolio by id; otherwise it is a browser-local Solo/demo
   // row -> removeLocalHolding(symbol), which fires PORTFOLIO_CHANGED_EVENT and the sync effect re-reads.
   async function deleteHolding(holding: PortfolioHolding) {
-    // A sample row has no id, so removing it would remove the visitor's own holding of the same share.
-    if (readOnly) return;
     setRemoveError(null);
     setRemoving(holding.symbol);
     try {
@@ -366,7 +367,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           return;
         }
         // The change event triggers sync(); reflect it immediately too so the row disappears at once.
-        setHoldings((prev) => prev.filter((h) => h.symbol !== holding.symbol));
+        // Not while the sample is drawn: a removal started on Mine may end here, and the sample keeps its row.
+        if (!readOnly) setHoldings((prev) => prev.filter((h) => h.symbol !== holding.symbol));
       }
     } catch (err) {
       setRemoveError(err instanceof Error ? err.message : `Could not remove ${holding.symbol}.`);
@@ -385,6 +387,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   }
 
   function handleRemove(holding: PortfolioHolding) {
+    // A sample row has no id, so removing it would remove the visitor's own holding of the same share. The
+    // guard is here, where the tap happens: a removal already started on Mine still finishes after a switch.
+    if (readOnly) return;
     const earlier = pendingRef.current;
     if (earlier) {
       clearTimeout(earlier.timer);
@@ -548,10 +553,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     ? null
     : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map(priceStampOf));
   const priceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax` : 'Gain is before tax';
-  // A visitor's own holdings on Look around: where they are kept comes before where the prices came from.
   // Mine on Look around says where the holdings are kept, on a line of its own above the source line.
   const keptHere = onTour && !sampleBook && !empty;
-  const sourceWords = priceWords;
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -1087,7 +1090,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       <div className="px-1" data-portfolio-source>
         {keptHere && !adding && !opened && <p className="text-xs leading-relaxed text-ink-3">Kept on this device, not in an account.</p>}
-        <SourceLine words={adding ? 'Fees, date and a note are behind More.' : opened ? openedSource(opened) : `${sourceWords}.`} href={howItWorks('watchlistPortfolio')} />
+        <SourceLine words={adding ? 'Fees, date and a note are behind More.' : opened ? openedSource(opened) : `${priceWords}.`} href={howItWorks('watchlistPortfolio')} />
       </div>
       {alerts.sheet}
     </div>
