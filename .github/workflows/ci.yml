@@ -124,39 +124,6 @@ jobs:
       - name: Static routes stayed static (public pages are served from the edge, not a function)
         run: npm run check:static-routes
 
-  # TEMPORARY, removed before this is READY: one runner, a tenth of the unit suite, each setting in turn.
-  measure:
-    if: github.head_ref == 'claude/ci-queue-faster'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          cache: 'npm'
-      - run: npm ci
-      - name: Each setting in turn
-        shell: bash
-        run: |
-          export TZ=UTC NO_COLOR=1
-          git show origin/main:vitest.config.ts > vitest.before.config.ts 2>/dev/null || sed '/optimizer/d' vitest.config.ts > vitest.before.config.ts
-          F=$(git ls-files | grep -E '\.test\.(ts|tsx|mjs)$' | awk 'NR%10==0')
-          echo "files $(echo "$F" | wc -l), with a page $(echo "$F" | xargs grep -lE '@vitest-environment jsdom' | wc -l)"
-          one() { echo "=== $1"; shift; "$@" $F 2>&1 | grep -E '^ *(Test Files|Tests|Duration)| FAIL ' || true; }
-          one 'warm up' npx vitest run -c vitest.before.config.ts
-          echo '=== loading time by library, seconds, before'
-          npx vitest run -c vitest.before.config.ts --experimental.importDurations.print --experimental.importDurations.limit=100000 $F > /tmp/before.txt 2>&1 || true
-          node scripts/ci-measure.mjs /tmp/before.txt
-          one 'before' npx vitest run -c vitest.before.config.ts
-          one 'icons and dates in one file each' npx vitest run
-          one 'icons and dates, 4 workers' npx vitest run --maxWorkers=4
-          one 'before, again' npx vitest run -c vitest.before.config.ts
-          one 'icons and dates, again' npx vitest run
-          echo '=== loading time by library, seconds, after'
-          npx vitest run --experimental.importDurations.print --experimental.importDurations.limit=100000 $F > /tmp/after.txt 2>&1 || true
-          node scripts/ci-measure.mjs /tmp/after.txt
-
   worker:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
