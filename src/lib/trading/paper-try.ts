@@ -80,7 +80,7 @@ export async function checkPaperTry(input: { symbol: string; quantity: number; c
   const { intent, currency } = built;
   const room = await readRoom(intent.symbol);
   if (typeof room === 'string') return { ok: false, reason: room };
-  const fill = simulatePaperFill(intent, built.price);
+  const fill = simulatePaperFill(intent, built.price, room.accountCurrency);
   const report = checkPracticeBuy(intent, fill, room);
   if (!report.passed) return { ok: false, reason: 'This order did not pass the checks.', blocking: report.blocking };
   const order: PaperTryOrder = { id: intent.id, symbol: intent.symbol, quantity: intent.quantity, price: fill.fillPrice, total: fill.notional, fee: fill.simulatedFee, currency };

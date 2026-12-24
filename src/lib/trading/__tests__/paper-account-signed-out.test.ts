@@ -20,7 +20,7 @@ import type { PaperFill } from '../paper-bot';
 
 const intent = buildPaperOrderIntent({ userId: 'local', symbol: 'NVDA', side: 'buy', quantity: 10, referencePrice: 100, signalSnapshot: {}, evidenceRefs: [] });
 const fill: PaperFill = {
-  symbol: 'NVDA', side: 'buy', quantity: 10, fillPrice: 100, notional: 1000, simulatedFee: 1, simulatedSlippage: 0,
+  symbol: 'NVDA', side: 'buy', quantity: 10, fillPrice: 100, notional: 1000, simulatedFee: 1, currencyCost: null, simulatedSlippage: 0,
   fillTimestamp: '2026-12-21T04:00:00Z', sourceOrderIntentId: intent.id,
 };
 
