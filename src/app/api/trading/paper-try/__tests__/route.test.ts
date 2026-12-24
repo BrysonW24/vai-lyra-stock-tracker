@@ -74,7 +74,8 @@ let visit = 0;
 const ask = async (body: unknown) => {
   const request = new NextRequest('http://localhost/api/trading/paper-try', { method: 'POST', body: JSON.stringify(body), headers: { 'x-forwarded-for': `203.0.113.${visit}` } });
   const response = await POST(request);
-  return { status: response.status, ...((await response.json()) as Record<string, unknown>) } as Record<string, unknown> & { ok: boolean; order: { id: string; symbol: string; quantity: number; price: number }; token: string };
+  const answer = (await response.json()) as Record<string, unknown> & { ok: boolean; order: { id: string; symbol: string; quantity: number; price: number }; token: string };
+  return { ...answer, status: response.status };
 };
 const check = (over: object = {}) => ask({ action: 'check', symbol: NAME, quantity: 2, ...over });
 const idea = { cameFrom: 'stock_page', reason: ' Sales are growing ' };
