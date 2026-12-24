@@ -68,7 +68,7 @@ describe('the read behind the card', () => {
   it('asks once for this one name and draws what comes back', async () => {
     mocks.read.mockResolvedValue({ NWR: [BUY, AWARD] });
     render(await WhatIsNew({ symbol: 'NWR' }));
-    expect(mocks.read).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['NWR'], { perName: 5 });
+    expect(mocks.read).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['NWR'], { perName: 5, eachKind: true });
     expect(within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem')).toHaveLength(2);
   });
 
@@ -80,6 +80,6 @@ describe('the read behind the card', () => {
     mocks.client.mockRejectedValue(new Error('no database'));
     mocks.read.mockResolvedValue({});
     expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
-    expect(mocks.read).toHaveBeenLastCalledWith(null, ['NWR'], { perName: 5 });
+    expect(mocks.read).toHaveBeenLastCalledWith(null, ['NWR'], { perName: 5, eachKind: true });
   });
 });

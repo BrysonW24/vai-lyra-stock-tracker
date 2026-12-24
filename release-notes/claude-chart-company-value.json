@@ -1,0 +1,5 @@
+{
+  "title": "Getting ready to show what each company is worth",
+  "highlights": ["After each US trading day, Lyra will now work out what a share costs for each $1 of a company's yearly profit, and what the whole company is worth, from its own official reports. When the reports do not agree, it says so and gives no figure. Nothing on your screens changes yet."],
+  "bump": "patch"
+}

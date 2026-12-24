@@ -145,7 +145,8 @@
         "src/lib/request-signal.ts",
         "src/lib/calls/",
         "src/lib/company-size.ts",
-        "src/lib/use-company-tiers.ts"
+        "src/lib/use-company-tiers.ts",
+        "src/lib/measured-win-rate.ts"
       ],
       "chains": [
         "signal-quality"
@@ -645,6 +646,8 @@
         "supabase/migrations/101_crossover_signals.sql",
         "workers/insider_buys/",
         "supabase/migrations/125_insider_buys.sql",
+        "workers/company_value/",
+        "supabase/migrations/135_company_values.sql",
         "workers/company_measure/",
         ".github/workflows/company-facts-measure.yml"
       ],
@@ -756,7 +759,8 @@
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
         "src/app/findings/",
-        "src/app/api/findings/"
+        "src/app/api/findings/",
+        "src/lib/goal-range.ts"
       ],
       "chains": [
         "logs-to-genui"

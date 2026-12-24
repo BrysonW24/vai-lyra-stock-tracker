@@ -40,3 +40,15 @@ it('names the priced company without a contradictory unsupported heading', () =>
   expect(screen.getByText(/Price only for BHP.AX/)).toBeTruthy();
   expect(screen.queryByText(/We don't cover BHP.AX yet|No market listing found/)).toBeNull();
 });
+
+it('says when an undated quote is from in plain words, on both price cards', () => {
+  const quote = { valid: true, name: 'BHP Group', price: 45.2, currency: 'AUD', asOf: '2026-12-24T03:10:00Z', source: 'Yahoo Finance' };
+  const card = render(<NotScannedPrice symbol="BHP.AX" initial={quote} />).container.textContent ?? '';
+  cleanup();
+  render(<TickerNotScanned symbol="BHP.AX" examples={[]} priceRead={quote} />);
+  const page = screen.getByTestId('ticker-price').textContent ?? '';
+  for (const text of [card, page]) {
+    expect(text).toMatch(/Market price at 24 Dec/);
+    expect(text).not.toMatch(/timestamp/i);
+  }
+});
