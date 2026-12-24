@@ -275,8 +275,10 @@ function oneLevel(table: Table): Table {
  * interest and dividends are other lines, and are not trades.
  */
 const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
-/** Loose on purpose: a line that starts as a trade and cannot be read is named and its share left out, never passed over. */
-/** B 10 CBA @ 100. The words Buy, Bought, Sell and Sold are read the same way. */
+/**
+ * B 10 CBA @ 100, or the same with Buy, Bought, Sell or Sold. Loose on purpose: a line that starts as a trade and
+ * cannot be read is named and its share left out, never passed over.
+ */
 const LEDGER_TRADE = /^(B|S|BUY|BOUGHT|SELL|SOLD)\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
 const LEDGER_TRANSFER = /transfer|tsfer/i;
 /** Shares at a price on any other line: a reversal, a dividend plan, a float, or the code before the shares. */
