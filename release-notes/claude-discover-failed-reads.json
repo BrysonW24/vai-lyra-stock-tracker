@@ -1,9 +1,0 @@
-{
-  "title": "Five Discover pages say plainly when their data cannot be read",
-  "highlights": [
-    "New listings, Smart Money and Rising names now say what could not be read in one line, such as: Lyra could not read the IPO calendar. Nothing is shown in its place.",
-    "Each has Try again under that line, and nothing is drawn in place of the missing data. An opened Rising name says the same.",
-    "News that matters and AI Briefing end their did-not-load page on one plain line and a link to How it works, under Try again."
-  ],
-  "bump": "patch"
-}
