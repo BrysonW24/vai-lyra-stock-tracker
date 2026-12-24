@@ -390,6 +390,7 @@
         "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
         "src/lib/demo-carryover.ts",
+        "src/lib/come-along.ts",
         "src/lib/activation/"
       ],
       "chains": [
