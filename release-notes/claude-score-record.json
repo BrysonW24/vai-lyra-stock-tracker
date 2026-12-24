@@ -1,0 +1,8 @@
+{
+  "title": "The score's past calls can no longer be changed quietly",
+  "highlights": [
+    "Each night Lyra now records a fingerprint of the setups the score called ten days earlier and what it scored them, and checks the last 125 recorded days, so a recorded call that is changed or added to later is caught.",
+    "The ten days are there because a recent score can still honestly change while prices settle. A change made within those ten days is not caught."
+  ],
+  "bump": "patch"
+}
