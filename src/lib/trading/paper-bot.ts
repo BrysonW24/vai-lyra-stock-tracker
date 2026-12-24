@@ -56,7 +56,7 @@ export interface BotRun {
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
-  saved?: Exclude<SaveOutcome, 'saved'> | 'already_filled';
+  saved?: Exclude<SaveOutcome, 'saved'> | 'already_filled' | 'no_currency';
 }
 
 /**
@@ -115,7 +115,8 @@ function buildPaperContext(settings: TradingSettings, portfolioValue: number): P
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
-const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'> | 'already_filled', string> = {
+const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'> | 'already_filled' | 'no_currency', string> = {
+  no_currency: "Nothing was bought because your currency isn't set, so set it in Your money first.",
   already_filled: 'This order was filled before, so nothing more was bought.',
   not_saved: 'Nothing was bought because Lyra could not save it, so try again.',
   unsure: 'Check your practice account before you try again, because Lyra cannot tell if this trade was saved.',
@@ -171,11 +172,11 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
       verdict: { readiness: 'blocked_missing_evidence', reasons: [`${signal.symbol} has no score yet, so there is nothing to judge readiness on.`], citations: [] },
     };
   }
-  // The account is kept in US dollars. A share Lyra cannot turn into them could not be counted in it.
+  // A share in a currency Lyra cannot name could never be counted in the account.
   if (tradingCurrency(signal.symbol) === null) {
     return {
       status: 'blocked_missing_evidence',
-      verdict: { readiness: 'blocked_missing_evidence', reasons: [`${signal.symbol} trades in a currency Lyra can't turn into US dollars yet, so it can't go in the practice account.`], citations: [] },
+      verdict: { readiness: 'blocked_missing_evidence', reasons: [`${signal.symbol} trades in a currency Lyra can't name yet, so it can't go in the practice account.`], citations: [] },
     };
   }
   const referencePrice = signal.close;

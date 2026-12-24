@@ -1,6 +1,6 @@
 /**
  * A practice account holding Australian and American shares: each price stays in its own currency, and
- * the account's own figures are US dollars at a dated rate.
+ * the account's own figures are in its own currency at a dated rate.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +30,8 @@ const roll = (symbols: string[], over: Partial<Parameters<typeof rollupPersisted
     startingCash: 5000,
     equityCurve: [],
     fillCount: symbols.length,
-    rates: ratesFrom(RATE),
+    currency: 'USD',
+    rates: ratesFrom([RATE], 'USD'),
     ...over,
   });
 
@@ -45,16 +46,23 @@ describe('a practice account in two currencies', () => {
     expect(account.totalInvested).toBe(1260);
     expect(account.marketValue).toBe(1486);
     expect(account.equity).toBe(5224.7);
-    expect(account.audRate).toEqual({ rate: 0.65, session: '2026-12-24' });
+    expect(account.rates).toEqual([RATE]);
     expect(account.notCounted).toBeUndefined();
   });
 
+  it('adds an American share up in Australian dollars for an account kept in them', () => {
+    const account = roll(['BHP.AX', 'NVDA'], { currency: 'AUD', rates: ratesFrom([{ rate: 1.5, from: 'USD', to: 'AUD', session: '2026-12-24' }], 'AUD') });
+    // BHP: A$440 now, A$400 paid, A$2 in fees. NVDA: US$1,200 now, US$1,000 paid.
+    expect(account).toMatchObject({ currency: 'AUD', marketValue: 2240, totalInvested: 1900, equity: 5338 });
+    expect(account.positions.find((p) => p.symbol === 'NVDA')).toMatchObject({ currentPrice: 120, currency: 'USD', marketValue: 1800 });
+  });
+
   it('gives the same percentage in either currency', () => {
-    expect(roll(['BHP.AX']).positions[0].unrealisedPnlPct).toBe(roll(['BHP.AX'], { rates: { perUnit: () => 1 } }).positions[0].unrealisedPnlPct);
+    expect(roll(['BHP.AX']).positions[0].unrealisedPnlPct).toBe(roll(['BHP.AX'], { rates: { perUnit: () => 1, used: [] } }).positions[0].unrealisedPnlPct);
   });
 
   it('lists a share it has no rate for, and keeps it out of every total', () => {
-    const account = roll(['BHP.AX', 'NVDA'], { rates: ratesFrom(null) });
+    const account = roll(['BHP.AX', 'NVDA'], { rates: ratesFrom([], 'USD') });
     expect(account.positions.map((p) => p.symbol).sort()).toEqual(['BHP.AX', 'NVDA']);
     expect(account).toMatchObject({ notCounted: ['BHP.AX'], openPositions: 2, marketValue: 1200, totalInvested: 1000, equity: 5200 });
   });
@@ -71,23 +79,29 @@ describe('a practice account in two currencies', () => {
 });
 
 describe('the rate', () => {
+  it('is not looked up for an Australian account of Australian shares', async () => {
+    const rates = await paperRates(['BHP.AX'], 'AUD');
+    expect(fx.asked).toBe(0);
+    expect(rates.perUnit('BHP.AX')).toBe(1);
+  });
+
   it('is not looked up for an account of American shares', async () => {
-    const rates = await paperRates(['NVDA', 'AAPL']);
+    const rates = await paperRates(['NVDA', 'AAPL'], 'USD');
     expect(fx.asked).toBe(0);
     expect(rates.perUnit('NVDA')).toBe(1);
   });
 
   it('is none, never one for one, when it cannot be read', async () => {
-    const rates = await paperRates(['BHP.AX']);
+    const rates = await paperRates(['BHP.AX'], 'USD');
     expect(fx.asked).toBe(1);
     expect(rates.perUnit('BHP.AX')).toBeNull();
-    expect(rates.aud).toBeUndefined();
+    expect(rates.used).toEqual([]);
   });
 
   it('is used with its day when it can', async () => {
     fx.rate = RATE;
-    const rates = await paperRates(['NVDA', 'BHP.AX']);
+    const rates = await paperRates(['NVDA', 'BHP.AX'], 'USD');
     expect(rates.perUnit('BHP.AX')).toBe(0.65);
-    expect(rates.aud?.session).toBe('2026-12-24');
+    expect(rates.used).toEqual([RATE]);
   });
 });

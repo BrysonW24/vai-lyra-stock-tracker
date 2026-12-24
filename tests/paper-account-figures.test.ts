@@ -12,6 +12,7 @@ describe('paper account figures', () => {
       startingCash: 5000,
       equityCurve: [],
       fillCount: 1,
+      currency: 'USD',
     });
     // unrealised (120-100)*10 - 1 = 199; equity 5,000 + 199 = 5,199; market value 1,200
     expect(s.equity).toBe(5199);
@@ -28,6 +29,7 @@ describe('paper account figures', () => {
       startingCash: 5000,
       equityCurve: [],
       fillCount: 1,
+      currency: 'USD',
     });
     expect(s.positions[0].priceMissing).toBe(true);
     const priced = rollupPersisted({
@@ -37,6 +39,7 @@ describe('paper account figures', () => {
       startingCash: 5000,
       equityCurve: [],
       fillCount: 1,
+      currency: 'USD',
     });
     expect(priced.positions[0].priceMissing).toBeUndefined();
   });
