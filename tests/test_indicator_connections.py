@@ -164,6 +164,21 @@ def test_closes_are_matched_by_when_they_happened():
     assert linked(late, a, at["FX01"], at["EQ01"])["views"]["day"]["verdict"] == "linked"
 
 
+def test_the_real_list_reads_on_the_real_markets_and_an_unlisted_one_stops_only_a_chart_in_use():
+    registry = load_registry()
+    connections = c.load_connections(registry)
+    charts = {chart["id"]: chart for chart in registry["charts"]}
+    unlisted = [cid for cid, chart in charts.items() if chart.get("exchange") and chart["exchange"] not in CONTRACT["markets"]]
+    assert unlisted and not set(unlisted) & set(c.used(connections))  # Oslo and others are charts, and in no link or route
+    assert all(-24 < c.clock(charts[cid], CONTRACT) <= 24 for cid in c.used(connections))
+    nothing_read = c.compile_connections(connections, registry, {}, CONTRACT, "2026-12-24")
+    assert len(nothing_read) == 49
+    moved = copy.deepcopy(registry)
+    next(chart for chart in moved["charts"] if chart["id"] == "EQ02")["exchange"] = "ZZ"
+    with pytest.raises(c.ConnectionsError, match=r"EQ02 \(.*Nasdaq.*\) trades on ZZ, which the market contract does not list"):
+        c.compile_connections(connections, moved, {}, CONTRACT, "2026-12-24")
+
+
 def test_a_week_with_a_holiday_matches_the_nearest_session_and_never_an_old_one():
     a = [("2026-12-21", 1.0), ("2026-12-22", 2.0), ("2026-12-24", 3.0)]
     b = [("2026-12-18", 7.0), ("2026-12-21", 8.0), ("2026-12-24", 9.0)]
