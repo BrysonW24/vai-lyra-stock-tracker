@@ -51,6 +51,7 @@ describe('the message centre', () => {
     const messages = [
       { ...base, id: 'w', title: 'Held one', outcome: 'waiting', channels: [] },
       { ...base, id: 'f', title: 'Failed one', outcome: 'failed', channels: ['telegram'] },
+      { ...base, id: 'u', title: 'Unsure one', outcome: 'unconfirmed', doubt: 'no_answer', channels: ['telegram'] },
       { ...base, id: 'o', title: 'Opened one', outcome: 'sent', channels: ['telegram', 'slack'], opened: true },
     ];
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages })));
@@ -59,6 +60,7 @@ describe('the message centre', () => {
     await screen.findByText('Held one');
     expect(line('Held one')).toMatch(/m, held$/);
     expect(line('Failed one')).toMatch(/m \u00b7 Could not be delivered by Telegram$/);
+    expect(line('Unsure one')).toMatch(/m \u00b7 May not have arrived: Telegram did not answer in time$/);
     expect(line('Opened one')).toMatch(/m, Telegram, Slack$/);
     expect(screen.getByText('Not sent yet - waiting for quiet hours or your hourly limit.')).toBeTruthy();
     expect(screen.getByText('Sent by Telegram, Slack - opened.')).toBeTruthy();

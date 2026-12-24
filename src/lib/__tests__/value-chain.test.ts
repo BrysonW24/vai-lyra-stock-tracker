@@ -3,9 +3,13 @@ import {
   traceThemeChain,
   companyChainPosition,
   rawMaterialExposure,
+  companiesExposedTo,
+  scannedCompaniesExposedTo,
   resolveRawMaterial,
 } from '@/lib/value-chain';
-import { getThemes, getSmallCapCompanies, getNodesForTheme } from '@/lib/world-radar';
+import { getThemes, getSmallCapCompanies, getNodesForTheme, getNode, getThemeCompanies } from '@/lib/world-radar';
+import { demoDashboardData } from '@/lib/demo-data';
+import type { SignalRow } from '@/types/scanner';
 import { chainOf } from '@/components/supply-chain/chain';
 
 describe('resolveRawMaterial', () => {
@@ -97,5 +101,45 @@ describe('rawMaterialExposure', () => {
     for (const node of copper.nodes) {
       expect(node.node.commodities).toContain('Copper');
     }
+  });
+});
+
+describe('companiesExposedTo', () => {
+  it('lists each company once, with a link of its own that uses the material', () => {
+    const companies = companiesExposedTo('Copper');
+    expect(companies.length).toBeGreaterThan(0);
+    expect(new Set(companies.map((company) => company.symbol)).size).toBe(companies.length);
+    const research = new Map(getThemeCompanies().map((company) => [company.symbol, company]));
+    for (const company of companies) {
+      const links = research.get(company.symbol)!.nodes.map((id) => getNode(id)!);
+      const named = links.find((link) => link.name === company.link);
+      expect(named?.commodities).toContain('Copper');
+    }
+  });
+
+  it('is empty for a material no link uses, whatever the case of a name that is used', () => {
+    expect(companiesExposedTo('Unobtainium')).toEqual([]);
+    expect(companiesExposedTo('copper')).toEqual(companiesExposedTo('Copper'));
+  });
+});
+
+describe('scannedCompaniesExposedTo', () => {
+  // A stored scan row as Production returns it: not the sample, with the day's change read.
+  const stored = (symbol: string, over: Partial<SignalRow>): SignalRow => ({ ...demoDashboardData.signals[0]!, sample: undefined, symbol, ...over });
+  const [first, second, third] = companiesExposedTo('Copper');
+
+  it('keeps only the companies in the scan, with the close and the day move', () => {
+    const rows = scannedCompaniesExposedTo('Copper', [stored(second!.symbol, { close: 50, priceChange1d: -1.5 }), stored('NOTEXPOSED', { close: 9 })]);
+    expect(rows).toEqual([{ ...second, close: 50, movePct: -1.5 }]);
+    expect(first && third).toBeTruthy();
+  });
+
+  it('leaves the move not known for a stored row with no day change, never 0', () => {
+    const rows = scannedCompaniesExposedTo('Copper', [stored(first!.symbol, { close: 120, priceChange1d: Number.NaN })]);
+    expect(rows).toEqual([{ ...first, close: 120, movePct: null }]);
+  });
+
+  it('is empty with an empty scan', () => {
+    expect(scannedCompaniesExposedTo('Copper', [])).toEqual([]);
   });
 });
