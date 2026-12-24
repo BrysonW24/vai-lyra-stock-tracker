@@ -86,6 +86,19 @@ jobs:
         run: npm run build
       - name: Take the pictures
         run: npx playwright test -c playwright.signed-in.config.ts
+      # One line a person can compare run to run: how many pictures, and how many tappable things are under 44px.
+      - name: Say what was made
+        if: always()
+        run: |
+          mkdir -p signed-in-pictures/tap-sizes
+          pictures=$(find signed-in-pictures -name '*.png' | wc -l | tr -d ' ')
+          small=$(cat signed-in-pictures/tap-sizes/*.txt 2>/dev/null | grep -c ' x ' || true)
+          {
+            echo "Signed-in pictures: ${pictures} pictures made; ${small} tappable things under 44px across the screens (a report, in tap-sizes, not a failure)."
+            echo "Differs from live, no bot in the picture build: on the telegram pictures, step 2 of the guide reads 'Telegram setup is temporarily unavailable'."
+            echo "Made-up accounts and rows only. Prices on Home and Portfolio are whatever the price source answered during the run."
+          } | tee signed-in-pictures/READ-ME.txt >> "$GITHUB_STEP_SUMMARY"
+          cat signed-in-pictures/READ-ME.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
