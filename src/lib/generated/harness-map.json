@@ -132,6 +132,7 @@
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
         "src/lib/score-test.ts",
+        "src/lib/score-verdict.ts",
         "src/lib/signal-events.ts",
         "src/lib/signal-intelligence.ts",
         "src/lib/simulation.ts",
