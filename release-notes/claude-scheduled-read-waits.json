@@ -1,0 +1,7 @@
+{
+  "title": "The three daily reads wait longer for Telegram to answer.",
+  "highlights": [
+    "Lyra now gives Telegram up to 20 seconds to confirm a daily read, not 8. A slow answer is then recorded as sent or refused, and fewer reads are left in doubt.",
+    "Alerts and the friends reads are unchanged."
+  ]
+}
