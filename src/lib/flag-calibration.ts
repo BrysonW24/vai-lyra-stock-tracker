@@ -64,8 +64,8 @@ export interface FlagBand extends BandCount {
 
 /**
  * - `stronger_paid_more`: every band paid more often than the one below it.
- * - `no_help`: it did not.
- * - `cannot_tell`: fewer than two bands are measured, or too few flags to call it either way.
+ * - `no_help`: it did not, among the bands with enough flags to say.
+ * - `cannot_tell`: too few flags to call it either way. A band with a handful never decides it alone.
  */
 export type BandOrder = 'stronger_paid_more' | 'no_help' | 'cannot_tell';
 
@@ -81,7 +81,10 @@ export interface FlagCalibration {
   /** Flags that were not yet strong; null when there are none. */
   forming: FlagBand | null;
   order: BandOrder;
-  /** Stronger flags paid more often AND the top band is clearly better than the average name. Until then: "not proven yet". */
+  /**
+   * Stronger flags paid more often, no band is a handful, AND the top band is clearly better than the average name
+   * on enough flags from enough separate stretches. Until then: "not proven yet". It does not test the gap between bands.
+   */
   proven: boolean;
 }
 
@@ -124,12 +127,16 @@ function countOf(flags: FlagRow[], now: Date): BandCount {
   };
 }
 
-function orderOf(strong: BandCount, bands: FlagBand[]): BandOrder {
+/** Whether each band paid more often than the next one down. Cross-multiplied, so equal shares are equal and not a rounding apart. */
+const rises = (highestFirst: BandCount[]) =>
+  highestFirst.every((band, i) => i === 0 || highestFirst[i - 1]!.paid * band.measured > band.paid * highestFirst[i - 1]!.measured);
+
+function orderOf(strong: BandCount, bands: BandCount[]): BandOrder {
   const measured = bands.filter((band) => band.measured > 0);
-  if (measured.length < 2) return 'cannot_tell';
-  // Highest first. Cross-multiplied, so equal shares are equal and not a rounding apart.
-  if (measured.every((band, i) => i === 0 || measured[i - 1]!.paid * band.measured > band.paid * measured[i - 1]!.measured)) return 'stronger_paid_more';
-  return strong.few ? 'cannot_tell' : 'no_help';
+  if (strong.few || measured.length < 2) return 'cannot_tell';
+  if (rises(measured)) return 'stronger_paid_more';
+  // One flag in a small band can break the order, so only bands with enough flags can say a higher score did not help.
+  return rises(measured.filter((band) => !band.few)) ? 'cannot_tell' : 'no_help';
 }
 
 /** Null when no flag has been raised since the score last changed. */
@@ -152,7 +159,7 @@ export function flagCalibration(rows: readonly FlagRow[], now: Date = new Date()
   const strong = countOf(strongFlags, now);
   const order = orderOf(strong, bands);
   const topAt = bands.findIndex((band) => band.measured > 0);
-  const top = bands[topAt];
+  const topAgainst = bands[topAt]?.againstAverage ?? null;
   const topStretches = new Set((held[topAt]?.[1] ?? []).filter((row) => isNumber(row.scan_return_20d)).map((row) => Math.floor((timeOf(row) - start) / (STRETCH_DAYS * DAY_MS)))).size;
   const days = flags.map((row) => row.signal_candle_time!.slice(0, 10)).sort();
   return {
@@ -163,7 +170,13 @@ export function flagCalibration(rows: readonly FlagRow[], now: Date = new Date()
     bands,
     forming: formingFlags.length ? { label: FORMING_LABEL, ...countOf(formingFlags, now) } : null,
     order,
-    proven: order === 'stronger_paid_more' && !top!.few && topStretches >= MIN_SPELLS && (top!.againstAverage?.likely.from ?? 0) > EVEN,
+    proven:
+      order === 'stronger_paid_more' &&
+      bands.every((band) => band.measured === 0 || !band.few) &&
+      topStretches >= MIN_SPELLS &&
+      topAgainst !== null &&
+      topAgainst.measured >= MIN_SAMPLE_FOR_CONFIDENCE &&
+      topAgainst.likely.from > EVEN,
   };
 }
 
@@ -186,5 +199,6 @@ export function beatWords({ againstAverage }: Pick<BandCount, 'againstAverage'>)
 export function orderWords({ order, proven }: Pick<FlagCalibration, 'order' | 'proven'>): string {
   if (order === 'no_help') return 'A higher score did not help.';
   if (order === 'cannot_tell') return 'Too few flags to say whether a higher score helps.';
-  return proven ? 'Stronger flags paid more often.' : 'Stronger flags paid more often, not proven yet.';
+  // Says what was tested: the strongest band against the average name, not one band against another.
+  return proven ? 'Stronger flags paid more often, and the strongest beat the average name.' : 'Stronger flags paid more often, not proven yet.';
 }

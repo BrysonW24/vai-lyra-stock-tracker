@@ -126,11 +126,39 @@ describe('what the bands say together', () => {
   it('does not call it either way from a few flags, or from one band', () => {
     expect(said([...some(87, 0, 1), ...some(77, 1, 2)])).toBe('Too few flags to say whether a higher score helps.');
     expect(said(some(77, 30, 60))).toBe('Too few flags to say whether a higher score helps.');
+    // In order, but three flags in all.
+    expect(said([...some(82, 1, 1), ...some(77, 1, 2)])).toBe('Too few flags to say whether a higher score helps.');
+  });
+
+  // The next three are lyra-reader-1's cases on #1847, 24 Dec 2026.
+  it('does not let one flag in a small band turn the answer round', () => {
+    const lower = [...some(87, 26, 38), ...some(82, 40, 68), ...some(77, 48, 88)];
+    expect(said(lower)).toBe('Stronger flags paid more often, not proven yet.');
+    expect(said([...lower, ...some(92, 0, 1)])).toBe('Too few flags to say whether a higher score helps.');
+    // The order fails among the bands that have enough flags, whatever the small one did.
+    expect(said([...some(92, 1, 1), ...some(87, 19, 38), ...some(82, 40, 68)])).toBe('A higher score did not help.');
+  });
+
+  it('is not proven when too few of the top band carry the average name', () => {
+    const base = some(77, 20, 60, 6);
+    const compared = (count: number) => [...some(92, 40, 40, 6).map((row, i) => (i < count ? row : { ...row, scan_return_20d: null })), ...base];
+    expect(read(compared(6)).bands[0]!.againstAverage).toMatchObject({ measured: 6, beat: 6 });
+    expect(read(compared(6)).proven).toBe(false);
+    expect(read(compared(19)).proven).toBe(false);
+    expect(read(compared(20)).proven).toBe(true);
+  });
+
+  it('is not proven against a lower band that holds a handful', () => {
+    expect(read([...some(92, 34, 40, 6), ...some(77, 0, 1)])).toMatchObject({ order: 'stronger_paid_more', proven: false });
+    expect(read([...some(92, 34, 40, 6), ...some(77, 9, 19, 6)]).proven).toBe(false);
+    expect(read([...some(92, 34, 40, 6), ...some(77, 9, 20, 6)]).proven).toBe(true);
+    // A lower band still waiting for its 20 days is not a handful of results.
+    expect(read([...some(92, 34, 40, 6), ...some(82, 20, 40, 6), flag(77, null, { day: 350 })]).proven).toBe(true);
   });
 
   it('says proven only when the top band is clear of even against the average name, over six stretches', () => {
     const base = some(77, 20, 60, 6);
-    expect(said([...some(92, 34, 40, 6), ...base])).toBe('Stronger flags paid more often.');
+    expect(said([...some(92, 34, 40, 6), ...base])).toBe('Stronger flags paid more often, and the strongest beat the average name.');
     // The same count from five stretches: flags of the same weeks move together.
     expect(said([...some(92, 34, 40, 5), ...base])).toBe('Stronger flags paid more often, not proven yet.');
     // 24 of 40: the range still reaches even.
