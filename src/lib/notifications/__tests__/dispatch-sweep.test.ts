@@ -162,4 +162,71 @@ describe('the day budget of scheduled messages', () => {
     expect(result.retried).toBe(1100);
     expect(result.released).toBe(1);
   });
+
+  describe('with delivery recovery on', () => {
+    const NOW = new Date('2026-12-24T03:00:00Z');
+    const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const failed = (id: string, reason: string | null, made = 20, overrides = {}) => {
+      const tables = baseTables();
+      tables.notification_events.push(eventRow(id, { created_at: minutesAgo(made), ...overrides }));
+      tables.notification_deliveries.push({ event_id: id, user_id: 'u1', channel: 'slack', status: 'failed', error_message: reason, idempotency_key: `${id}:slack:ch-1`, created_at: minutesAgo(made) });
+      return tables;
+    };
+    const sentText = () => vi.mocked(fetch).mock.calls.map((call) => String((call[1] as RequestInit).body));
+    beforeEach(() => vi.stubEnv('DELIVERY_RECOVERY', 'on'));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('retries a refusal once, and says when the alert is from', async () => {
+      const tables = failed('evt-r1', '[refused_retry] slack 429');
+      expect((await sweepNotifications(fakeSupabase(tables), NOW)).retried).toBe(1);
+      // 20 minutes before 2:00pm Sydney.
+      expect(sentText().join(' ')).toContain('Delayed: this alert is from 1:40pm Sydney time.');
+      expect((await sweepNotifications(fakeSupabase(tables), NOW)).retried).toBe(0);
+    });
+
+    it.each([
+      ['an outcome that is unknown', '[unknown] slack timed out'],
+      ['a refusal that is final', '[refused_final] slack 404'],
+      ['a row from before the switch', 'slack 429'],
+      ['a failure with no reason', null],
+    ])('never sends again after %s', async (_, reason) => {
+      const tables = failed('evt-r2', reason);
+      expect((await sweepNotifications(fakeSupabase(tables), NOW)).retried).toBe(0);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(tables.notification_deliveries).toHaveLength(1);
+    });
+
+    it('lets an alert go after an hour, and keeps a digest for the day', async () => {
+      const alert = failed('evt-r3', '[refused_retry] slack 429', 61);
+      expect((await sweepNotifications(fakeSupabase(alert), NOW)).retried).toBe(0);
+      const digest = failed('evt-r4', '[refused_retry] slack 429', 300, { type: 'daily_digest' });
+      expect((await sweepNotifications(fakeSupabase(digest), NOW)).retried).toBe(1);
+      expect(sentText().join(' ')).not.toContain('Delayed');
+    });
+
+    it('stores the kind of a failed send, and unknown when the sender does not say', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('server error', { status: 500 })));
+      const tables = failed('evt-r5', '[refused_retry] slack 429');
+      await sweepNotifications(fakeSupabase(tables), NOW);
+      const retry = tables.notification_deliveries.find((row) => row.status === 'failed' && String(row.idempotency_key).endsWith(':retry1'));
+      expect(String(retry?.error_message)).toMatch(/^\[unknown\] /);
+    });
+
+    it('releases nothing when asked for retries only', async () => {
+      const tables = failed('evt-r6', '[refused_retry] slack 429');
+      tables.notification_events.push(eventRow('evt-held-9'));
+      tables.notification_deliveries.push({ event_id: 'evt-held-9', user_id: 'u1', channel: 'held', status: 'held', idempotency_key: 'evt-held-9:held', created_at: minutesAgo(5) });
+      const result = await sweepNotifications(fakeSupabase(tables), NOW, { retriesOnly: true });
+      expect(result).toMatchObject({ released: 0, retried: 1 });
+      expect(tables.notification_deliveries.find((row) => row.channel === 'held')?.status).toBe('held');
+    });
+  });
+
+  it('with recovery off, retries a failure whatever its reason, as before', async () => {
+    const tables = baseTables();
+    tables.notification_events.push(eventRow('evt-old-1'));
+    tables.notification_deliveries.push({ event_id: 'evt-old-1', user_id: 'u1', channel: 'slack', status: 'failed', error_message: 'slack timed out', idempotency_key: 'evt-old-1:slack:ch-1', created_at: new Date().toISOString() });
+    expect((await sweepNotifications(fakeSupabase(tables), new Date())).retried).toBe(1);
+    expect(String(vi.mocked(fetch).mock.calls[0]![1]!.body)).not.toContain('Delayed');
+  });
 });

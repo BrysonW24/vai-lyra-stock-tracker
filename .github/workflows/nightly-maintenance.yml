@@ -209,6 +209,8 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           ENABLE_MORNING_GUIDE: ${{ vars.ENABLE_MORNING_GUIDE || 'true' }}
+          # Off unless the founder sets it: with it on a briefing slot must be delivered, not just recorded.
+          DELIVERY_RECOVERY: ${{ vars.DELIVERY_RECOVERY || 'off' }}
         run: python -m workers.stock_scanner.schedule_watch || echo "schedule_watch" >> "$RUNNER_TEMP/worker-failures"
 
       # Retention, after tonight's outcomes are measured and the digest has read its week. OFF unless
