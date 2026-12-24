@@ -1,0 +1,10 @@
+{
+  "title": "Lyra now keeps each company's last eight quarters",
+  "highlights": [
+    "Behind the scenes, Lyra now keeps each company's last eight quarters of sales and profit from its SEC filings, each tied to the filing it first appeared in.",
+    "When a company later restates a quarter, the first figure stays and the restated one is kept beside it.",
+    "Where a company files part of its sales separately from the total, as Affirm does, Lyra now reads the total, for yearly figures too. A quarter whose total is not known is left blank.",
+    "Nothing on screen changes yet for the companies Lyra scans. This is groundwork for the new stock page."
+  ],
+  "bump": "patch"
+}

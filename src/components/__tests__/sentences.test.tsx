@@ -3,7 +3,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Sentences, SentencesText } from '@/components/Sentences';
-import { keepLastWords, splitSentences } from '@/lib/sentences';
+import { splitSentences } from '@/lib/sentences';
 import { joins } from '../../../scripts/check-sentence-lines.mjs';
 
 afterEach(cleanup);
@@ -28,9 +28,12 @@ describe('Sentences', () => {
     expect(lines(container)).toEqual(['Vivacity.ai costs $5.50, e.g. Nvidia alerts.', 'Cancel any time.']);
   });
 
-  it('keeps the last two words together on a line of four words or more', () => {
-    expect(keepLastWords('This is not an empty book.')).toBe('This is not an empty book.');
-    expect(keepLastWords('Try again now')).toBe('Try again now');
+  it('leaves the words as plain text and asks the browser to keep the last line from being one word', () => {
+    const { container } = render(<Sentences headline="This is not an empty book." />);
+    const line = container.querySelector('span.block');
+    expect(line?.textContent).toBe('This is not an empty book.');
+    expect(line?.childElementCount).toBe(0);
+    expect(line?.classList.contains('text-pretty')).toBe(true);
   });
 
   it('breaks where the source scan counts a join', () => {

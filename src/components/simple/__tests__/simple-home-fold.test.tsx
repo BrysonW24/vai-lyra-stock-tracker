@@ -28,7 +28,8 @@ afterEach(() => {
 });
 
 const props: SimpleHomeProps = {
-  data: { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] },
+  // Volume at twice its usual on every row: Ones to watch lists a name only when it has a reason to show.
+  data: { ...demoDashboardData, signals: demoDashboardData.signals.map((signal) => ({ ...signal, volumeRatio: 2 })), mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] },
   governmentBacked: 0,
   leadingThemes: [],
   setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },
@@ -85,10 +86,17 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
 
   it('draws the reader\u2019s names, the setups and coming up on arrival', () => {
     const { container } = view();
-    for (const text of ['Names you watch', 'Your book', 'Setups turning up', 'Coming up']) {
+    for (const text of ['Names you watch', 'Your book', 'Ones to watch', 'Coming up']) {
       expect(within(container).getByText(text)).toBeTruthy();
     }
     expect(container.textContent).not.toContain('What moved');
+  });
+
+  it('calls Ones to watch by the same name in Customise as on its card', () => {
+    view();
+    fireEvent.click(screen.getByRole('button', { name: /Customise/ }));
+    expect(customiseSheet().textContent).toContain('Ones to watch');
+    expect(customiseSheet().textContent).not.toContain('Setups turning up');
   });
 
   it('shows no What moved box when there is no real move to show', () => {
