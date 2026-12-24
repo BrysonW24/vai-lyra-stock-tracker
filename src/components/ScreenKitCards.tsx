@@ -6,7 +6,8 @@ import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
-import { TickerLogo } from '@/components/TickerLogo';
+import { loadsAhead } from '@/components/kitLink';
+import { LogoTile } from '@/components/LogoTile';
 import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
@@ -38,7 +39,7 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
           const inside = (
             <>
               <span className="flex min-w-0 items-center gap-2">
-                <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} drawn />
+                <LogoTile symbol={mover.symbol} name={mover.company} size="tile" />
                 <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{mover.symbol}</span>
                 {/* 14px, not the render's 16: at 375px wide, 16 cuts four-letter symbols beside "+12.3%"; 14 cuts only the widest five-letter ones. */}
                 <span className={`shrink-0 font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
@@ -358,7 +359,7 @@ export function StatusCard({
           {link && linkRow ? (
             <li className="border-t border-line first:border-t-0">
               {link.href ? (
-                <Link href={link.href} className={STATUS_ROW_LINK}>
+                <Link href={link.href} prefetch={loadsAhead(link.href)} className={STATUS_ROW_LINK}>
                   <StatusRowLabel label={link.label} />
                 </Link>
               ) : (
@@ -373,7 +374,7 @@ export function StatusCard({
       {link && !linkRow ? (
         <div className="p-[16px]">
           {link.href ? (
-            <Link href={link.href} className={STATUS_LINK}>
+            <Link href={link.href} prefetch={loadsAhead(link.href)} className={STATUS_LINK}>
               {link.label}
             </Link>
           ) : (
@@ -544,7 +545,7 @@ export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; 
         return (
           <li key={`${step.kind}-${step.label}`} className="min-w-0 max-w-full">
             {step.kind === 'go' && step.href ? (
-              <Link href={step.href} className={look}>
+              <Link href={step.href} prefetch={loadsAhead(step.href)} className={look}>
                 {inside}
               </Link>
             ) : (
@@ -707,7 +708,7 @@ export function AnswerSources({ sources, label = 'Where this came from' }: { sou
 export function TickerHead({ symbol, company, score }: { symbol: string; company?: string; score?: number | null }) {
   return (
     <div className="flex items-center gap-[12px]">
-      <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+      <LogoTile symbol={symbol} name={company} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}

@@ -7,7 +7,7 @@ import { todayHere } from '@/lib/today-here';
 import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { DataMark } from '@/components/phone/DataLabel';
-import { Action, HeadlineFigure, ICON, Notice, SourceLine } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, ICON, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { ChoiceList, OpeningRow, Segmented, Sheet } from '@/components/ScreenKitForms';
 import { ArrowUpDown, CalendarX } from 'lucide-react';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
@@ -85,6 +85,9 @@ function SpacChip() {
 
 /** Listings shown on a phone before "Show all". */
 const PHONE_TOP = 5;
+
+/** "31 Jul", as the render writes a day; the year only when it is not this year. */
+const shortDay = (iso: string, thisYear: string) => (iso.slice(0, 4) === thisYear ? writtenDay(iso).replace(/ \d{4}$/, '') : writtenDay(iso));
 
 export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) {
   const [statusFilter, setStatusFilter] = useState<IpoStatus | 'all'>('all');
@@ -164,10 +167,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const phoneShown = phoneAll ? phoneRows : phoneHead.slice(0, PHONE_TOP);
   const more = !phoneAll && phoneRows.length > phoneShown.length;
   // "read 13 Dec", as the render writes it; the year only when it is not this year.
+  const thisYear = localDayIso(new Date(), zone).slice(0, 4);
   const readDay = updatedAt ? localDayIso(new Date(updatedAt), zone) : null;
-  const readWords = readDay
-    ? `Finnhub IPO calendar, read ${readDay.slice(0, 4) === localDayIso(new Date(), zone).slice(0, 4) ? writtenDay(readDay).replace(/ \d{4}$/, '') : writtenDay(readDay)}`
-    : 'Finnhub IPO calendar';
+  const readWords = readDay ? `Finnhub IPO calendar, read ${shortDay(readDay, thisYear)}` : 'Finnhub IPO calendar';
 
   // Only sectors that have a deal in this set (row 637): a filter that returns nothing is not a choice.
   const SECTOR_ORDER: IpoCategory[] = ['mega_cap_platform', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech', 'uncategorised'];
@@ -442,44 +444,40 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           </table>
         </div>
 
-        {/* Mobile cards */}
-        <div className="divide-y divide-line md:hidden">
-          {phoneShown.map((ipo, at) => (
-            <Fragment key={ipo.symbol}>
-            {/* After Show all, the listings older than the 90 days above sit under their own heading, so the count at the top matches what is under it. */}
-            {tab === 'recent' && phoneAll && ipo.ipoDate < windowStart && (at === 0 || phoneShown[at - 1]!.ipoDate >= windowStart) && (
-              <p className="px-3 pt-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Earlier</p>
-            )}
-            <Link href={listingHref(ipo.symbol)} prefetch={false} className="block min-h-11 w-full px-3 py-3 text-left">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
-                  <div className="min-w-0">
-                    <p className="md:truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
-                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : writtenDay(ipo.ipoDate)}</p>
-                    {isSpacUnit(ipo) && <SpacChip />}
-                    {source === 'sample' && <ExampleChip />}
-                  </div>
-                </div>
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipoStatusLabel(ipo.status)}</span>
-              </div>
-              {/* Only the figures Lyra has: a missing one is left out of the line, not printed as a dash (uplift). */}
-              {(() => {
-                const parts: React.ReactNode[] = [];
-                if (Number.isFinite(ipo.valuationUsdM)) parts.push(`Val ${billions(ipo.valuationUsdM)}`);
-                if (Number.isFinite(ipo.proceedsUsdM)) parts.push(`Raised ${billions(ipo.proceedsUsdM)}`);
-                if (ipo.returnSinceIpoPct !== undefined) parts.push(<span key="r" className={toneClass(ipo.returnSinceIpoPct)}>{formatSignedPercent(ipo.returnSinceIpoPct)}</span>);
-                if (parts.length === 0) return null;
-                return (
-                  <p className="mt-2 font-mono text-xs text-ink-2">
-                    {parts.flatMap((part, n) => (n === 0 ? [part] : [' · ', part]))}
-                  </p>
-                );
-              })()}
-            </Link>
-            </Fragment>
-          ))}
-        </div>
+        {/* Phone rows, as explore-ipos.html draws one: the ticker over the company and its sector, the move since listing over the day.
+            The status, the raise and the value are on the listing's own page, one tap down. */}
+        <ul aria-label="Listing rows" className="px-4 md:hidden">
+          {phoneShown.map((ipo, at) => {
+            // Only a return Lyra holds is a figure; with none the day stands alone, never a dash or a zero.
+            const move = Number.isFinite(ipo.returnSinceIpoPct ?? Number.NaN) ? (ipo.returnSinceIpoPct as number) : null;
+            const day = shortDay(ipo.ipoDate, thisYear);
+            const sector = ipo.category === 'uncategorised' ? null : ipoCategoryLabel(ipo.category);
+            const marks = isSpacUnit(ipo) || source === 'sample';
+            return (
+              <Fragment key={ipo.symbol}>
+                {/* After Show all, the listings older than the 90 days above sit under their own heading, so the count at the top matches what is under it. */}
+                {tab === 'recent' && phoneAll && ipo.ipoDate < windowStart && (at === 0 || phoneShown[at - 1]!.ipoDate >= windowStart) && (
+                  <li className="pt-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Earlier</li>
+                )}
+                <TickerRow
+                  symbol={ipo.symbol}
+                  company={[ipo.companyName, sector].filter(Boolean).join(' · ')}
+                  value={move === null ? undefined : formatSignedPercent(move)}
+                  tone={move === null || move === 0 ? 'flat' : move > 0 ? 'up' : 'down'}
+                  sub={ipo.status === 'recent' ? `Listed ${day}` : ipo.status === 'priced' ? `Priced, expected ${day}` : `Expected ${day}`}
+                  href={listingHref(ipo.symbol)}
+                  prefetch={false}
+                  note={marks ? (
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1">
+                      {isSpacUnit(ipo) && <SpacChip />}
+                      {source === 'sample' && <ExampleChip />}
+                    </span>
+                  ) : undefined}
+                />
+              </Fragment>
+            );
+          })}
+        </ul>
         {/* Past listing days the calendar never confirmed: not in the render's list, so they wait behind one row that opens. */}
         {tab === 'recent' && notConfirmed.length > 0 && (
           <ul className="hidden border-t border-line px-3 max-md:block" aria-label="Not confirmed listings">

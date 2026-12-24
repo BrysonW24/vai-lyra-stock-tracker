@@ -17,6 +17,17 @@ export interface ListedTicker {
 
 export type CompanyNumber = { state: 'one'; cik: number } | { state: 'two' } | { state: 'none' };
 
+/**
+ * Only plain US tickers are SEC filers: BHP.AX, 7203.T or SHEL.L never are. A US share class (BRK.B,
+ * BRK-B, HEI.A) is, and SEC lists it with a dash. A one-letter suffix past C is an exchange (.L London,
+ * .V Venture, .F Frankfurt), never a class.
+ */
+export function secTicker(symbol: string): string | null {
+  const upper = symbol.trim().toUpperCase();
+  if (/^[A-Z]{1,5}([.-][A-C])?$/.test(upper)) return upper.replace('.', '-');
+  return null;
+}
+
 /** SEC writes a share class with a dash (BRK-B); readers write a dot. */
 const plain = (ticker: string) => ticker.trim().toUpperCase().replace('.', '-');
 
