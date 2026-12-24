@@ -21,6 +21,9 @@ export function accountPhoneFaults() {
       expect(await whole(name)).toBe(true);
       expect(apart(words, button)).toBe(true);
       expect(button.x + button.width).toBeLessThanOrEqual(width);
+      // Beside the name, or on its own line and filling it.
+      const row = await box(connect.locator('xpath=..'));
+      expect(button.y < words.y + words.height || Math.abs(button.width - row.width) < 1).toBe(true);
       expect(button.height).toBeGreaterThanOrEqual(44);
       await fits(page, width);
       await shot(page, browserName, 'telegram');
