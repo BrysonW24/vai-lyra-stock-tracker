@@ -1,8 +1,0 @@
-{
-  "title": "What is new on a stock's page",
-  "highlights": [
-    "A US stock's page now lists what is new for it, newest first: an insider buying shares on the open market, and a US government contract.",
-    "Each row shows the day and, where the source gives one, the amount. A contract's amount is the money committed so far. Tap a row to open the filing or the award on its source's own site.",
-    "Insiders are named by role only, such as an officer or a director. A stock with nothing new shows no list."
-  ]
-}
