@@ -151,6 +151,7 @@ function holdingAfterTrade(log: LocalTradeLog, saved: LocalHolding | undefined):
     a1 = (q0 * a0 + log.notional_value) / q1;
     if (!Number.isFinite(a1) || a1 < 0) a1 = log.fill_price;
   }
+  const boughtOn = log.side === 'buy' ? log.traded_on : undefined;
   return {
     symbol: log.symbol,
     quantity: q1,
@@ -158,11 +159,12 @@ function holdingAfterTrade(log: LocalTradeLog, saved: LocalHolding | undefined):
     ...(existing?.notes !== undefined ? { notes: existing.notes } : {}),
     // The lot keeps its fee and the day it was first bought; a typed fee adds to the lot's fees.
     ...(log.fee ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
-    // The same rule as the account (migration 093): the purchase day only moves EARLIER. More shares never make a held lot newer.
+    // The same rule as the account (migration 093): the purchase day only moves EARLIER, and only on a buy. More shares
+    // never make a held lot newer, and the day of a sale says nothing about when the shares were bought.
     ...(existing?.purchaseDate
-      ? { purchaseDate: log.traded_on && log.traded_on < existing.purchaseDate ? log.traded_on : existing.purchaseDate }
-      : log.traded_on
-        ? { purchaseDate: log.traded_on }
+      ? { purchaseDate: boughtOn && boughtOn < existing.purchaseDate ? boughtOn : existing.purchaseDate }
+      : boughtOn
+        ? { purchaseDate: boughtOn }
         : {}),
   };
 }
