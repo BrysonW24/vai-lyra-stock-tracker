@@ -62,6 +62,26 @@ const unavailableSnapshot = (): MarketContextSnapshot => ({
   source: 'unavailable',
 });
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Each figure's own trading day. A snapshot stored before the days were kept has one, the S&P 500's, and that
+ * day is given to no other figure.
+ */
+function daysOf(payload: Record<string, unknown>): NonNullable<MarketContextSnapshot['days']> {
+  const stored = payload.session_dates;
+  const all = stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+  const day = (value: unknown) => (typeof value === 'string' && DAY.test(value) ? value : undefined);
+  return {
+    sp500: day(all.sp500) ?? day(payload.us_session_date),
+    nasdaq: day(all.nasdaq),
+    ndx: day(all.ndx),
+    dow: day(all.dow),
+    axjo: day(all.axjo),
+    gold: day(all.gold),
+  };
+}
+
 /** Latest hourly snapshot, mapped to the frontend shape. */
 export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
   const supabase = await createSupabaseServerClient();
@@ -82,6 +102,7 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
     const regime = REGIMES.has(String(row.regime)) ? (row.regime as MarketRegime) : 'neutral';
     return {
       capturedAt: row.captured_at ?? String(payload.captured_at ?? ''),
+      days: daysOf(payload),
       sp500Price: num(payload, 'sp500_price'),
       sp500ChangePct: num(payload, 'sp500_change_pct'),
       nasdaqPrice: num(payload, 'nasdaq_price'),

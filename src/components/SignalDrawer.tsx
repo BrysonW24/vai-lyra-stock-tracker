@@ -7,6 +7,7 @@ import { risingNote } from '@/lib/prime-setups';
 import Link from 'next/link';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { bumpAiUsage } from '@/lib/usage-store';
+import type { SignalHistory } from '@/lib/outcomes';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowUpRight, LineChart, Sparkles } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
@@ -53,7 +54,7 @@ function Bar({ label, value, max, pct }: { label: string; value: number | null; 
 interface FreshSignal {
   asOf: string;
   signal: Partial<SignalRow>;
-  outcome: { summary: string; sampleSize: number | null; state: 'counted' | 'none' | 'unread' | 'not_kept'; source: 'live' } | null;
+  outcome: { summary: string; sampleSize: number | null; state: SignalHistory['state']; source: 'live' } | null;
 }
 
 /**

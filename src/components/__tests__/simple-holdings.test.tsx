@@ -2,7 +2,7 @@
 /** "Your holdings in depth": the one card that replaced the three holdings boards on Home. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PortfolioHolding, SignalRow } from '@/types/scanner';
 import { demoDashboardData } from '@/lib/demo-data';
 
@@ -22,6 +22,10 @@ vi.mock('@/components/HoldingIntelSlide', () => ({ HoldingIntelSlide: () => null
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
 import { HOLDINGS_ON_HOME, SimpleHoldings } from '@/components/simple/SimpleHoldings';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-06-03T02:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 afterEach(() => cleanup());
 

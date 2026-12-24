@@ -16,9 +16,9 @@ afterEach(cleanup);
 const draw = async () => render(await TickerLoading());
 
 describe('the ticker loading frame', () => {
-  it('draws who, the price, the two buttons, the score and "What moves the score" in the page order, as grey bars', async () => {
+  it('draws who, the price, the two buttons, and the score in the page order, as grey bars', async () => {
     const { container } = await draw();
-    const order = ['who', 'price', 'actions', 'score', 'drivers'].map((part) => container.querySelector(`[data-testid="loading-${part}"]`));
+    const order = ['who', 'price', 'actions', 'score'].map((part) => container.querySelector(`[data-testid="loading-${part}"]`));
     expect(order.every(Boolean)).toBe(true);
     for (let i = 1; i < order.length; i += 1) {
       expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

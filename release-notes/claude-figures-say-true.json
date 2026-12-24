@@ -1,0 +1,8 @@
+{
+  "title": "Three figures that were fixed in the code now say what Lyra knows",
+  "highlights": [
+    "What-if tests set your win rate beside \"near 50%\", a number written in the code. It now shows the figure from How past signals did, or says there is none yet, or that it could not be read.",
+    "Every finding's evidence said \"fresh\", however old it was. It now goes by the evidence's own time: fresh for a day, recent for a week, then stale. With no time stored it says the date is not known.",
+    "On a theme's page, a company Lyra had not scored showed a Momentum of 50. It now says \"Not measured\"."
+  ]
+}
