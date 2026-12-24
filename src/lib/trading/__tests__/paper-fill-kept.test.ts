@@ -107,9 +107,11 @@ import { buildPaperOrderIntent } from '../order-intent-builder';
 import { listFlags } from '../notifications-store';
 import { getPaperAccountSummaryAuthAware } from '../paper-account-repo';
 import { getPaperAccountSummary as sessionStore, recordPaperFill } from '../paper-account-store';
-import { executeBotRun, runClose } from '../paper-bot';
+import { executeBotRun, proposeBotRun, runClose } from '../paper-bot';
 import { runPaperBotCommand } from '../paper-bot-commands';
-import type { AiCreds } from '@/lib/ai/run-agent';
+import { runTradeReadiness, type AiCreds } from '@/lib/ai/run-agent';
+
+vi.mock('@/lib/ai/run-agent', async (original) => ({ ...(await original<object>()), runTradeReadiness: vi.fn() }));
 
 const cheapest = [...demoDashboardData.signals].filter((s) => s.close > 0).sort((a, b) => a.close - b.close)[0];
 const NAME = cheapest.symbol;
@@ -131,6 +133,7 @@ const inDollars = () => ['reader-a', 'reader-b', 'alerts-a', 'alerts-b', owner].
 
 beforeEach(() => {
   owner = `reader-${count++}`;
+  fx.rate = null;
   Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: { profiles: inDollars() }, fail: {} });
   for (const name of SECRETS) vi.stubEnv(name, '');
   vi.stubEnv('PAPER_BOT_INTENT_SECRET', 'practice-test-secret');
@@ -394,6 +397,7 @@ describe('a practice account that cannot be read', () => {
     expect(await executeBotRun(waiting, owner)).toEqual({ status: 'error', saved: 'no_currency', error: "Nothing was bought because your currency isn't set, so set it in Your money first." });
     expect([db.tables.paper_accounts ?? [], trades(), flags()]).toEqual([[], [], []]);
     db.tables.profiles = [{ id: 'reader-a', base_currency: 'AUD' }];
+    fx.rate = { rate: 1.5, from: 'USD', to: 'AUD', session: '2026-12-24' };
     expect((await executeBotRun(waiting, owner)).status).toBe('paper_executed');
     expect(trades()).toHaveLength(1);
   });
@@ -617,9 +621,10 @@ describe('the one-step save (migration 134)', () => {
     expect(trades()).toHaveLength(0);
   });
 
-  it('counts a repeat as saved', async () => {
+  it('says a repeat was filled before, with no new price and no second alert', async () => {
     answers([{ saved_trade_id: 't1', already_saved: true }]);
-    expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
+    expect(await executeBotRun(order(), owner)).toEqual({ status: 'error', saved: 'already_filled', error: 'This order was filled before, so nothing more was bought.' });
+    expect(flags()).toEqual([]);
   });
 
   it('says a refused save was not kept, and does not try the older steps', async () => {
@@ -671,5 +676,95 @@ describe('a saved account that also holds an Australian share', () => {
     const closed = await runClose('ZZT.AX', owner);
     expect(closed).toMatchObject({ status: 'closed', fill: { currency: 'AUD' } });
     expect(flags()[0].message).toContain('A$');
+  });
+});
+
+describe('the cash in a practice account', () => {
+  beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example'));
+  afterEach(() => void vi.unstubAllEnvs());
+  /** What one share of the order takes: the price with slippage. The fee on a buy this small is the $3 floor. */
+  const priced = Math.round(cheapest.close * 1.001 * 100) / 100;
+  const account = (cash: number, currency = 'USD') => void (db.tables.paper_accounts = [{ id: 'acct', user_id: 'reader-a', starting_cash: cash, currency }]);
+  const propose = async (quantity: number) => {
+    vi.mocked(runTradeReadiness).mockReset().mockResolvedValue({ ok: true, result: { readiness: 'paper_trade_eligible', reasons: ['Early turn.'] }, evidenceIds: [] } as never);
+    return proposeBotRun({ symbol: NAME, quantity, creds: {} as AiCreds, owner });
+  };
+  const OVER = { status: 'error', saved: 'over_cash', error: 'Nothing was bought because it costs more than your practice cash, fee included.' };
+
+  it('buys nothing over it, fee included, and buys when it is exactly enough', async () => {
+    account(priced * 2 + 2.99);
+    expect(await executeBotRun(order(2), owner)).toEqual(OVER);
+    expect([trades(), position(), flags()]).toEqual([[], undefined, []]);
+    account(priced * 2 + 3);
+    expect((await executeBotRun(order(2), owner)).status).toBe('paper_executed');
+  });
+
+  it('is what is left after the shares already bought', async () => {
+    account(priced * 3 + 3);
+    expect((await executeBotRun(order(2), owner)).status).toBe('paper_executed');
+    expect(await executeBotRun(order(2), owner)).toEqual(OVER);
+    expect(position()).toMatchObject({ quantity: 2 });
+  });
+
+  it('does not stop a sale: a holding worth more than the limit on one order is sold in full', async () => {
+    account(100_000);
+    const quantity = Math.floor(20_000 / cheapest.close);
+    for (const buy of [order(quantity), order(quantity)]) expect((await executeBotRun(buy, owner)).status).toBe('paper_executed');
+    expect(quantity * 2 * cheapest.close).toBeGreaterThan(25_000);
+    expect(await runClose(NAME, owner)).toMatchObject({ status: 'closed', fill: { quantity: quantity * 2 } });
+    expect(position()).toBeUndefined();
+  });
+
+  it('is counted in the account\'s own currency, and nothing is bought with no rate to count it at', async () => {
+    account(priced * 2, 'AUD');
+    const waiting = order(1);
+    expect(await executeBotRun(waiting, owner)).toMatchObject({ status: 'error', saved: 'no_rate' });
+    fx.rate = { rate: 2.5, from: 'USD', to: 'AUD', session: '2026-12-24' };
+    expect(await executeBotRun(waiting, owner)).toEqual(OVER);
+    fx.rate = { rate: 1.5, from: 'USD', to: 'AUD', session: '2026-12-24' };
+    expect((await executeBotRun(waiting, owner)).status).toBe('paper_executed');
+  });
+
+  it('says an order was filled before, not that it costs too much, when its own first save used the cash', async () => {
+    account(5);
+    const approved = order(2);
+    db.tables.paper_trades = [{ id: 't1', user_id: 'reader-a', paper_account_id: 'acct', symbol: NAME, source_order_id: approved.id, entry_price: priced, quantity: 2, fees: 3, exit_time: null }];
+    db.saveStep = () => ({ data: [{ saved_trade_id: 't1', already_saved: true }], error: null });
+    expect((await executeBotRun(approved, owner)).saved).toBe('already_filled');
+    db.saveStep = null;
+  });
+
+  it('stops a proposal over it, and says both figures', async () => {
+    account(100);
+    const run = await propose(2);
+    expect(run.status).toBe('blocked_by_risk');
+    expect(run.report?.blocking.map((check) => check.id)).toEqual(['practice_cash']);
+    expect(run.report?.blocking[0]?.detail).toContain('and you have US$100.00.');
+  });
+
+  it('warns about a large position, measured on the practice account, and still lets it through', async () => {
+    account(priced * 4);
+    const large = await propose(2);
+    expect([large.status, large.report?.passed]).toEqual(['proposed', true]);
+    expect(large.report?.warnings).toMatchObject([{ id: 'max_position_pct', detail: 'at 50% of it, above the 15% limit for one share.' }]);
+    account(priced * 20);
+    expect((await propose(2)).report?.warnings).toEqual([]);
+  });
+
+  it('counts the shares already held in that size', async () => {
+    account(priced * 20);
+    await executeBotRun(order(2), owner);
+    expect((await propose(2)).report?.warnings.map((check) => check.id)).toEqual(['max_position_pct']);
+  });
+
+  it('asks no model when the account cannot be read, has no currency, or has no rate', async () => {
+    db.fail['paper_accounts.select'] = { code: '57014' };
+    expect(JSON.stringify((await propose(1)).verdict)).toContain('could not read your practice account');
+    db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available: 10_000 }];
+    db.tables.profiles = [{ id: 'reader-a', base_currency: null }];
+    expect(JSON.stringify((await propose(1)).verdict)).toContain("Your currency isn't set");
+    account(5000, 'AUD');
+    expect(JSON.stringify((await propose(1)).verdict)).toContain('no exchange rate');
+    expect(runTradeReadiness).not.toHaveBeenCalled();
   });
 });

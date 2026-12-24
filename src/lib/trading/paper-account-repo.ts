@@ -20,7 +20,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { tradingCurrency } from '@/lib/fx';
-import { paperRates, ratesFrom, type PaperRates } from './paper-money';
+import { isOverCash, paperRates, practiceRoom, ratesFrom, type PaperRates } from './paper-money';
 import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, type PaperAccountSummary } from './paper-account-store';
 import type { OrderIntent } from './types';
 import type { PaperFill } from './paper-bot';
@@ -34,7 +34,7 @@ const PAPER_ACCOUNT_NAME = 'Lyra Paper';
 // being saved, waits for that answer and adds nothing. Keyed by account and order. Not by the intent's
 // idempotencyKey, which is the same for every buy of a name on one day: a second buy that day was
 // taken for a retry, saved nowhere and still called filled.
-const fillSaves = new Map<string, Promise<SaveOutcome | 'no_currency'>>();
+const fillSaves = new Map<string, Promise<SaveOutcome | 'already_filled' | FillRefused>>();
 
 /**
  * What became of a write to the signed-in reader's practice account.
@@ -45,6 +45,14 @@ const fillSaves = new Map<string, Promise<SaveOutcome | 'no_currency'>>();
  * site has no accounts.
  */
 export type SaveOutcome = 'saved' | 'not_saved' | 'unsure';
+
+/**
+ * Why a buy was refused before anything was written:
+ *  - no_currency: they have no account yet, and have not said which currency they use
+ *  - over_cash: it costs more than the account's cash, fee included
+ *  - no_rate: Lyra has no rate for the share's currency, so it cannot tell what it costs the account
+ */
+export type FillRefused = 'no_currency' | 'over_cash' | 'no_rate';
 
 /** An answer from the database refused the write. With no code, the write may have landed and only the answer was lost. */
 const afterError = (error: { code?: string }): Exclude<SaveOutcome, 'saved'> => (error.code ? 'not_saved' : 'unsure');
@@ -322,7 +330,7 @@ async function snapshotEquity(supabase: ServerClient, userId: string, account: P
  * Save a simulated fill for a signed-in reader, once for each order. Answers false when there is no
  * account to save to, and `already_filled` for an order that was saved before. Never throws.
  */
-export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent): Promise<false | SaveOutcome | 'already_filled' | 'no_currency'> {
+export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent): Promise<false | SaveOutcome | 'already_filled' | FillRefused> {
   const writer = await resolveWriter().catch(() => 'not_saved' as const);
   if (!writer || writer === 'not_saved') return writer;
   const key = `${writer.userId}:${intent.id}`;
@@ -335,17 +343,36 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
   fillSaves.set(key, save);
   const outcome = await save;
   // Nothing was kept, so the same order can be tried again. An unsure one is not: it could buy twice.
-  if (outcome === 'not_saved' || outcome === 'no_currency') fillSaves.delete(key);
+  if (outcome !== 'saved' && outcome !== 'unsure') fillSaves.delete(key);
   return outcome;
 }
 
+/**
+ * A buy must fit the cash the account has now, not when it was proposed. Null: it does. An order that was
+ * saved before is let through, because its own cost is what used the cash, and the save adds nothing for it.
+ */
+async function refusedForCash(supabase: ServerClient, userId: string, account: PaperAccount, fill: PaperFill, orderId: string): Promise<'not_saved' | FillRefused | null> {
+  const summary = await readPersistedSummary(supabase, userId, account);
+  if (!summary) return 'not_saved';
+  const room = await practiceRoom(summary, fill.symbol);
+  if (!room) return 'no_rate';
+  if (!isOverCash(room, fill)) return null;
+  // Until migration 134 there is no order id to look for: that read fails, and the buy is refused.
+  const { data: before } = await supabase.from('paper_trades').select('id').eq('user_id', userId).eq('source_order_id', orderId).limit(1);
+  return before?.length ? null : 'over_cash';
+}
+
 /** The trade, then the averaged position, then the order line and a point on the equity curve. */
-async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent): Promise<SaveOutcome | 'no_currency'> {
+async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent): Promise<SaveOutcome | 'already_filled' | FillRefused> {
   let started = false;
   try {
     const account = await getOrCreateAccount(supabase, userId);
     if (!account) return 'not_saved';
     if (account === 'no_currency') return account;
+    if (fill.side === 'buy') {
+      const refused = await refusedForCash(supabase, userId, account, fill, intent.id);
+      if (refused) return refused;
+    }
 
     // A buy is saved in one step: all of it or none, and the same order never twice (migration 134).
     if (fill.side === 'buy') {
@@ -366,7 +393,9 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
       if (!error) {
         const kept = (data as Array<{ already_saved: boolean }> | null)?.[0];
         if (!kept) return 'unsure';
-        if (!kept.already_saved) await snapshotEquity(supabase, userId, account);
+        // Another server, or this one before a restart, saved it. Telling it as a new fill would name a new price.
+        if (kept.already_saved) return 'already_filled';
+        await snapshotEquity(supabase, userId, account);
         return 'saved';
       }
       // Until 134 is applied the function is not there, nothing was written, and the steps below save it.

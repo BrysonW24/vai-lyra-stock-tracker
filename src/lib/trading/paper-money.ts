@@ -5,6 +5,7 @@
  */
 import { cached } from '@/lib/cache';
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
+import type { PaperAccountSummary } from './paper-account-store';
 
 export interface PaperRates {
   /** The account's currency for one unit of the share's own. Null: Lyra has no rate for it, so it is in no total. */
@@ -30,3 +31,30 @@ export function ratesFrom(used: FxRate[], into: string): PaperRates {
     used,
   };
 }
+
+/** What a practice account has to buy one share with. Every amount is in the account's own currency. */
+export interface PracticeRoom {
+  /** Cash left. A holding with no rate is in no total here either, so then this is the most it could be. */
+  cash: number;
+  equity: number;
+  /** What it already holds of this share. */
+  held: number;
+  currency: string;
+  /** The account's currency for one unit of the share's own. */
+  perUnit: number;
+}
+
+/** Null when Lyra has no rate for the share, so its cost cannot be set against the account's cash. */
+export async function practiceRoom(summary: PaperAccountSummary, symbol: string): Promise<PracticeRoom | null> {
+  // An account with no named currency adds currencies together as they are (paper-account-store.ts).
+  const perUnit = summary.currency ? (await paperRates([symbol], summary.currency)).perUnit(symbol) : 1;
+  if (perUnit === null) return null;
+  const holding = summary.positions.find((position) => position.symbol === symbol && !position.notCounted);
+  return { cash: summary.equity - summary.marketValue, equity: summary.equity, held: holding?.marketValue ?? 0, currency: summary.currency ?? 'USD', perUnit };
+}
+
+/** What a buy takes from the account, fee included, in the account's currency. */
+export const costIn = (room: PracticeRoom, fill: { notional: number; simulatedFee: number }) => (fill.notional + fill.simulatedFee) * room.perUnit;
+
+/** To the cent, so a buy of exactly what is left goes through. */
+export const isOverCash = (room: PracticeRoom, fill: { notional: number; simulatedFee: number }) => costIn(room, fill) - room.cash >= 0.005;
