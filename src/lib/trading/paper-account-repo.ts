@@ -275,7 +275,7 @@ interface PaperAccount {
   currency: string;
 }
 
-/** The reader's account, opened on first use. `no_currency`: they have none and have not said which currency they use. */
+/** The reader's account, opened on first use. `no_currency`: they have none, and saved cash without saying which currency it is in. */
 async function getOrCreateAccount(supabase: ServerClient, userId: string): Promise<PaperAccount | 'no_currency' | null> {
   const { data: existing, error: readErr } = await readAccount(supabase, userId);
   // An unread account is not a missing one. Making another would put the next trade where nobody looks.
@@ -284,19 +284,20 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   const firstId = firstAccountId(userId);
   if (!firstId) console.warn(JSON.stringify({ event: 'lyra.paper_account_no_server_secret' }));
   // Start a NEW account from the user's real available cash, not a $100k fantasy - a beginner
-  // should build a track record at the size they can actually deploy. Fall back to a realistic
-  // small-account default when no cash is on file yet.
+  // should build a track record at the size they can actually deploy. With no cash on file it is a
+  // small amount of US dollars, whatever currency they use: the same number in yen would buy nothing.
   const [{ data: profile, error: cashErr }, { data: money, error: currencyErr }] = await Promise.all([
     supabase.from('operator_profiles').select('cash_available').eq('user_id', userId).maybeSingle(),
     supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle(),
   ]);
   // Unread cash is not "no cash on file": an account opened now would keep the wrong size for good.
   if (cashErr || currencyErr) return null;
-  // Their cash is in their own currency. With none saved Lyra asks, and never takes it for US dollars.
-  const currency = String(money?.base_currency ?? '').trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) return 'no_currency';
   const realCash = Number(profile?.cash_available);
-  const startingCash = Number.isFinite(realCash) && realCash > 0 ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
+  const hasCash = Number.isFinite(realCash) && realCash > 0;
+  // Saved cash is in their own currency. With none saved Lyra asks, and never takes it for US dollars.
+  const currency = hasCash ? String(money?.base_currency ?? '').trim().toUpperCase() : 'USD';
+  if (!/^[A-Z]{3}$/.test(currency)) return 'no_currency';
+  const startingCash = hasCash ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
   const account = { user_id: userId, name: PAPER_ACCOUNT_NAME, starting_cash: startingCash, current_cash: startingCash, currency };
   const open = (row: Record<string, unknown>) => supabase.from('paper_accounts').insert([row]).select('id, starting_cash, currency').single();
   let { data: created, error } = await open(firstId ? { id: firstId, ...account } : account);
