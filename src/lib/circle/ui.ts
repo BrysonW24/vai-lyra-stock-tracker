@@ -38,8 +38,9 @@ export function ownersLabel(ownerNames: readonly string[]): string {
 export const CIRCLE_STOPPED = 'Your circle reads are paused - send /resume to start them again.';
 
 /**
- * The first message of sign-up, in the approved short shape: you are in, when the reads come, that
- * questions are welcome, and the first question (what to follow), answered on the buttons under it.
+ * The first message of sign-up, in the approved short shape: you are in, when the reads come and how
+ * to stop them, that questions are welcome, and the first question (what to follow), answered on the
+ * buttons under it.
  * The pilot line stays above that question, where a choice is made. Who sees feedback and where the
  * privacy note is stay word for word as the close, the last words before the research line. `short` is
  * whether the short read is switched on, so the read is called short only when it is. Sent as HTML:
@@ -50,7 +51,7 @@ export function welcomeText(member: CircleMember, ownerNames: readonly string[],
   return [
     `<b>You're in${name ? `, ${escapeHtml(name)}` : ''} 👋</b>`,
     '',
-    `${short ? 'A short market read' : 'A market read'} at 8:45am and 7:15pm, Sydney time.`,
+    `${short ? 'A short market read' : 'A market read'} at 8:45am and 7:15pm, Sydney time. /pause stops them.`,
     'Ask me anything, in your own words.',
     PILOT_OPENING,
     '<b>First: what do you follow?</b>',

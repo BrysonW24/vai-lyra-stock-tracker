@@ -187,7 +187,7 @@ describe('circle on the webhook', () => {
     expect(h.sent[0]!.text.split('\n')).toEqual([
       "<b>You're in, Sam 👋</b>",
       '',
-      'A market read at 8:45am and 7:15pm, Sydney time.',
+      'A market read at 8:45am and 7:15pm, Sydney time. /pause stops them.',
       'Ask me anything, in your own words.',
       'Lyra is in pilot.',
       '<b>First: what do you follow?</b>',
@@ -210,7 +210,7 @@ describe('circle on the webhook', () => {
       await handleCircleMessage(message('/start cinvite-code-123456', '1001', '<i>Sam</i>'), h.io);
       const lines = h.sent[0]!.text.split('\n');
       expect(lines[0]).toBe("<b>You're in, &lt;i&gt;Sam&lt;/i&gt; 👋</b>");
-      expect(lines[2]).toBe('A short market read at 8:45am and 7:15pm, Sydney time.');
+      expect(lines[2]).toBe('A short market read at 8:45am and 7:15pm, Sydney time. /pause stops them.');
       expect(lines.at(-2)).toBe('Feedback goes to A &amp; &lt;b&gt;B&lt;/b&gt;, with your first name. /privacy explains what we keep.');
       // Nobody without a first name is greeted with a stray comma.
       await handleCircleMessage(message('/start cinvite-code-123456', '1002', ''), h.io);
