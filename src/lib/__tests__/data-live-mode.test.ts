@@ -74,6 +74,26 @@ describe('who is reading, in live mode', () => {
     expect(data.unavailable).toBeUndefined();
   });
 
+  it('marks a visitor when the session read says there is no session, as Production answers', async () => {
+    userResult = { data: { user: null }, error: { name: 'AuthSessionMissingError', status: 400 } };
+    jar.cookies = { lyra_demo: '1' };
+    expect((await getDashboardData()).lookAround).toBe(true);
+  });
+
+  it.each([
+    ['rate limited', { name: 'AuthApiError', status: 429 }],
+    ['refused', { name: 'AuthApiError', status: 401 }],
+    ['forbidden', { name: 'AuthApiError', status: 403 }],
+    ['a refresh that was refused', { name: 'AuthApiError', status: 400, code: 'refresh_token_not_found' }],
+    ['an error with no name', { message: 'unexpected' }],
+  ])('does not mark a reader whose session could not be read (%s), even with the Look around cookie', async (_why, error) => {
+    userResult = { data: { user: null }, error };
+    jar.cookies = { lyra_demo: '1' };
+    const data = await getDashboardData();
+    expect(data.lookAround).toBeUndefined();
+    expect(data.portfolio).toEqual([]);
+  });
+
   it('does not mark an account whose browser still has the cookie from an earlier look around', async () => {
     jar.cookies = { lyra_demo: '1' };
     expect((await getDashboardData()).lookAround).toBeUndefined();
