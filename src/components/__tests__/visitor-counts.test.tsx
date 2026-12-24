@@ -111,6 +111,9 @@ describe('page views and page speeds', () => {
     // What the packages can't match themselves, and what no page here is: neither may fall back to the address.
     ['/tickers/QZXW', '/tickers/QZXW', {}, '/tickers/[symbol]'],
     ['/holding-QZXW/1234', '/holding-QZXW/1234', {}, '/other'],
+    // The two addresses in use that carry a share's name after the page.
+    ['/holdings?date=QZXW', '/holdings', {}, '/holdings'],
+    ['/portfolio#check-buy-QZXW', '/portfolio', {}, '/portfolio'],
   ])('sends %s as its kind of page', (address, page, params, pattern) => {
     visit(address, page, params as Record<string, string>);
     render(<VisitorCounts />);
@@ -257,6 +260,29 @@ describe('a press', () => {
     expect(all).toContain('"data":{"method":"POST","url":"/api/signals/[symbol]","status_code":200}');
     expect(Sentry.getClient()!.getIntegrationByName('Replay')).toBeUndefined();
     expect(Sentry.getClient()!.getIntegrationByName('Feedback')).toBeUndefined();
+  });
+
+  it.each([
+    ['/holdings?date=QZXW', '/holdings'],
+    ['/portfolio#check-buy-QZXW', '/portfolio'],
+  ])('at %s, on a label, words or a link that name a trade, sends only the page', async (address, page) => {
+    visit(address, page);
+    render(
+      <>
+        <UsageTracker />
+        <VisitorCounts />
+        <button type="button" aria-label="BUY QZXW 1,234 shares at $87.65">Open</button>
+        <button type="button">Worth $108,160</button>
+        <a href="/holdings?date=QZXW#lot-1234">Add the date</a>
+      </>,
+    );
+    const pressed = await pressAll();
+    expect(pressed.size).toBe(3);
+    expect(presses()).toEqual([]);
+    expect(JSON.stringify(sent())).not.toMatch(FROM_THE_PAGE);
+    const all = await breakAndReport(screen.getByText('Open'));
+    expect(all).toContain(`"url":"${window.location.origin}${page}"`);
+    expect(all).not.toMatch(/date=|check-buy|#lot/);
   });
 
   it('is counted only under a name from the fixed list, with the kind of page', async () => {
