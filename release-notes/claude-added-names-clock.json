@@ -1,0 +1,6 @@
+{
+  "title": "A clock fix in the scoring of names readers add.",
+  "highlights": [
+    "Nothing changes on any screen or in any message. The check that a stock still has fresh prices now uses the time its scan started, so a test of it no longer fails from 31 December."
+  ]
+}

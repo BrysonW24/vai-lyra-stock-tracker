@@ -448,7 +448,7 @@ export async function addLocalTradeLog(input: {
     if (quantity > heldNow + 1e-9) {
       input.onRefused?.(
         split?.state === 'unknown'
-          ? `You have ${heldNow} ${symbol} saved, and ${symbol} split ${splitDays(split)}. Lyra can't tell if your saved shares are from before that. Check them on Portfolio, then log this sale.`
+          ? `${symbol} split ${splitDays(split)}, and Lyra can't tell if your ${heldNow} saved shares are from before that, so check them on Portfolio, then log this sale.`
           : `${tradeFactor ? `${tradeNote(shares, tradeFactor)} ` : ''}You hold ${heldNow} ${symbol}, so you cannot sell ${quantity}.`,
         'shares',
       );
