@@ -59,8 +59,9 @@ afterEach(() => {
 /** A page asks for a renewal, Sign out is pressed, and only then does the renewal land. */
 async function pressedWhileRenewing() {
   signIn('first', 1);
-  let answer = (_: Response) => {};
-  renew = () => new Promise((resolve) => (answer = resolve));
+  // The press asks for a renewal of its own, which is never answered. The page's is the first.
+  const answers: ((response: Response) => void)[] = [];
+  renew = () => new Promise((resolve) => answers.push(resolve));
   const page = ask('/portfolio');
   await vi.advanceTimersByTimeAsync(0);
   expect(asked).toEqual(['token']);
@@ -68,7 +69,7 @@ async function pressedWhileRenewing() {
   await vi.advanceTimersByTimeAsync(6_000);
   await press;
   expect(jar.has(NAME)).toBe(false);
-  answer(Response.json(session('first', LATER)));
+  answers[0](Response.json(session('first', LATER)));
   await vi.advanceTimersByTimeAsync(0);
   arrives(await page);
   expect(jar.has(NAME)).toBe(true);

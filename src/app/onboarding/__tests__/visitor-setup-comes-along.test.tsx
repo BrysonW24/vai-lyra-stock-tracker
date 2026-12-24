@@ -60,7 +60,8 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (init?.method && init.method !== 'GET') sent.push(`${init.method} ${url}`);
+    // The count of setup steps carries no answers.
+    if (url !== '/api/activation' && init?.method && init.method !== 'GET') sent.push(`${init.method} ${url}`);
     else if (url === '/api/onboarding') return held();
     return Response.json({ ok: true, held: [], skipped: [], added: [], alreadyHeld: [] });
   });
