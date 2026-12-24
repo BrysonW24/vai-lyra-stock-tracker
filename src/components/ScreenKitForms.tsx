@@ -4,8 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
-import { Action, ICON, IconTile, Notice, SampleTag, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { loadsAhead } from '@/components/kitLink';
+import { LogoTile } from '@/components/LogoTile';
 import { useModalDialog } from '@/components/useModalDialog';
+import type { LogoBroker } from '@/lib/ticker-logos';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -95,7 +98,7 @@ export function BackRow({ label, href, onBack }: { label: string } & ({ href: st
     );
   }
   return (
-    <Link href={href!} className={look}>
+    <Link href={href!} prefetch={loadsAhead(href!)} className={look}>
       {inside}
     </Link>
   );
@@ -529,10 +532,13 @@ export function OpeningRow({
   second,
   icon,
   group = 'desk',
+  broker,
   chevron = 'down',
   value,
   openGroup,
   secondWraps = false,
+  secondStays = false,
+  score,
 }: {
   name: string;
   children: ReactNode;
@@ -548,8 +554,14 @@ export function OpeningRow({
   second?: string;
   /** Show the whole second line, wrapping as it must, instead of two lines cut with "...". */
   secondWraps?: boolean;
+  /** Keep the second line while the row is open, as ticker-v3.html keeps a factor's reading over its detail. Without it the line gives way to the content. */
+  secondStays?: boolean;
+  /** A score chip before the chevron (or the value), as ticker-v3.html ends a factor row. `null` draws the chip with a dash: not scored. */
+  score?: number | null;
   icon?: LucideIcon;
   group?: TileGroup;
+  /** A broker's logo box before the name, in place of an icon: the row is about that broker. */
+  broker?: LogoBroker;
   chevron?: 'down' | 'right';
   /** What the row comes to, muted at the right end in place of the chevron. Without one the chevron stays. */
   value?: string;
@@ -559,28 +571,36 @@ export function OpeningRow({
   const title = second ? (
     <span className="min-w-0 py-2">
       <span className="block">{name}</span>
-      <span className={`${secondWraps ? 'block break-words' : 'line-clamp-2'} text-xs font-normal text-ink-3 group-open/open:hidden`}>{second}</span>
+      <span className={`${secondWraps ? 'block break-words' : 'line-clamp-2'} text-xs font-normal text-ink-3 ${secondStays ? '' : 'group-open/open:hidden'}`}>{second}</span>
     </span>
   ) : (
     <span className="min-w-0">{name}</span>
+  );
+  const end = value ? (
+    <span className="min-w-0 break-words text-right text-sub font-normal text-ink-3">{value}</span>
+  ) : (
+    <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
   );
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
       <details open={open} name={openGroup} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
-          {icon ? (
+          {icon || broker ? (
             <span className="flex min-w-0 items-center gap-[12px]">
-              <IconTile icon={icon} group={group} />
+              {icon ? <IconTile icon={icon} group={group} /> : broker ? <LogoTile broker={broker} name={name} /> : null}
               {title}
             </span>
           ) : (
             title
           )}
-          {value ? (
-            <span className="min-w-0 break-words text-right text-sub font-normal text-ink-3">{value}</span>
+          {score === undefined ? (
+            end
           ) : (
-            <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
+            <span className="flex shrink-0 items-center gap-[10px]">
+              <ScoreChip score={score} />
+              {end}
+            </span>
           )}
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
@@ -962,7 +982,7 @@ export function StepHeader({
           {arrow}
         </button>
       ) : backHref ? (
-        <Link href={backHref} aria-label="Back" className={BACK}>
+        <Link href={backHref} prefetch={loadsAhead(backHref)} aria-label="Back" className={BACK}>
           {arrow}
         </Link>
       ) : null}
