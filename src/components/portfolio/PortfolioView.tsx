@@ -31,6 +31,7 @@ import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type Lo
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
+import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { Action, EmptyState, HeadlineFigure, KeyValueLine, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
 import { bookDayChange } from '@/components/simple/SimpleBook';
@@ -246,6 +247,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const ownPrices = soloMode || demo;
   const quotes = useSoloQuotes(data.signals, ownPrices);
   const deviceCurrency = useDeviceCurrency(soloMode);
+  const sizeLimit = useOneNameLimit(data.maxPositionPct, soloMode);
   // The trade log, read once for every opened holding's Trades row.
   const tradeRead = useTradeLogs(soloMode, bookRead && holdings.length > 0);
   // Log a trade from an opened holding: the ticker it was opened for. Device only, as on /trades.
@@ -1029,7 +1031,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               </dl>
             </OpeningRow>
           )}
-          {!pricesPending && <TradeCheckRow holdings={holdings} base={(data.baseCurrency ?? deviceCurrency) === 'USD' ? 'USD' : 'AUD'} />}
+          {!pricesPending && <TradeCheckRow holdings={holdings} base={(data.baseCurrency ?? deviceCurrency) === 'USD' ? 'USD' : 'AUD'} limit={sizeLimit} />}
           {showDividends && (
             <OpeningRow name="Dividends" icon={Coins} group="discover" chevron="right">
               <DividendsPanel data={{ mode: data.mode, portfolio: holdings }} />
