@@ -38,7 +38,6 @@ export interface AccountsHistory {
 /** Five year-ends for the ratios. */
 export const HISTORY_YEARS = 5;
 const STOCK_PAY = ['ShareBasedCompensation', 'AllocatedShareBasedCompensationExpense'];
-const SHORT_BORROWING = ['ShortTermBorrowings', 'CommercialPaper'];
 /** A year between two year-ends, 52 and 53 week years included. A company that moved its year-end starts again there. */
 const YEAR_GAP = [350, 380] as const;
 /** Two sales tags closer than this are the same figure. */
@@ -79,6 +78,21 @@ function salesByYear(facts: CompanyFacts, ends: string[]): Array<number | null> 
     });
     return onlyPart ? null : total;
   });
+}
+
+/**
+ * Long-term debt with the part due within a year, plus short-term borrowings. Null without a long-term figure. The part due
+ * within a year is often filed a second time inside short-term borrowings (AMD files 874m under both; Analog Devices' 1,681m
+ * is 1,343m of it plus commercial paper), so borrowings at least that large are read as holding it, and it counts once.
+ */
+function totalDebt(held: (concepts: string[]) => number | null): number | null {
+  const whole = held(['LongTermDebt']);
+  const later = held(['LongTermDebtNoncurrent']);
+  if (whole === null && later === null) return null;
+  const due = held(['LongTermDebtCurrent']) ?? (whole !== null && later !== null ? Math.max(whole - later, 0) : 0);
+  const borrowed = held(['ShortTermBorrowings']);
+  const short = borrowed === null ? (held(['CommercialPaper']) ?? 0) : borrowed >= due ? borrowed - due : borrowed;
+  return (whole ?? later! + due) + short;
 }
 
 /** Null when there is no US-dollar annual figure at all. How old the newest year may be is the caller's rule. */
@@ -126,16 +140,12 @@ export function accountsHistory(facts: CompanyFacts, maxYears = HISTORY_YEARS): 
 
   const end = newest.end;
   const held = (concepts: string[]) => pointAt(read(concepts), end)?.val ?? null;
-  const whole = held(['LongTermDebt']);
-  const later = held(['LongTermDebtNoncurrent']);
-  const short = held(SHORT_BORROWING) ?? 0;
   const report = [...sales, ...income].flat().filter((point) => near(point.end, end)).sort((a, b) => a.filed.localeCompare(b.filed)).at(-1)!;
   return {
     years,
     filed: report.filed,
     form: report.form,
     cash: held(CASH),
-    // "Long-term debt" as a whole holds the part due within a year; bills and commercial paper are filed apart from it.
-    debt: whole !== null ? whole + short : later !== null ? later + (held(['LongTermDebtCurrent']) ?? 0) + short : null,
+    debt: totalDebt(held),
   };
 }
