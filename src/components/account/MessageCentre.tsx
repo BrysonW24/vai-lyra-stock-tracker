@@ -2,14 +2,12 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import type { SentMessage } from '@/lib/messaging/centre';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { Action, EmptyState, ICON, ListCard, Notice, PlainRow, Tag } from '@/components/ScreenKit';
+import { Action, EmptyState, ListCard, Notice, SourceLine, Tag, TextAction } from '@/components/ScreenKit';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
-import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 
 type Loaded = { status: 'ready'; signedIn: boolean; messages: SentMessage[] } | { status: 'unavailable' } | null;
 
@@ -45,45 +43,62 @@ function groupByDay(rows: SentMessage[]) {
 
 const channelNames: Record<string, string> = { telegram: 'Telegram', slack: 'Slack', whatsapp: 'WhatsApp' };
 
+const via = (message: SentMessage) => message.channels.map((channel) => channelNames[channel] ?? channel).join(', ');
+
+/** How it went, in full, for the opened row. */
 function outcomeLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return 'Not sent yet - waiting for quiet hours or your hourly limit';
-  const via = message.channels.map((channel) => channelNames[channel] ?? channel).join(', ');
-  if (message.outcome === 'failed') return `Could not be delivered by ${via}`;
-  return `Sent by ${via}${message.opened ? ' - opened' : ''}`;
+  if (message.outcome === 'failed') return `Could not be delivered by ${via(message)}`;
+  return `Sent by ${via(message)}${message.opened ? ' - opened' : ''}`;
 }
 
-/** The row's tag: the first word of the recorded reason, a rule, a schedule, or a test you asked for. */
-/** The reason's first words as a tag. Anything else (centre.ts falls back to "a Lyra alert") gets none. */
+/** After the time on the row, as drawn: the channel ("8:12 am, Telegram"), "held", or that it failed. */
+function rowLine(message: SentMessage): string {
+  if (message.outcome === 'waiting') return ', held';
+  if (message.outcome === 'failed') return ` \u00b7 Could not be delivered by ${via(message)}`;
+  return `, ${via(message)}`;
+}
+
+/** Why it came, as a tag. Anything centre.ts does not know (it falls back to "a Lyra alert") gets none. */
 function reasonTag(why: string): string | null {
-  // Why it was sent, not how it went: "Scheduled" beside "Sent by Telegram" read as a status.
-  if (why.startsWith('schedule')) return 'On a schedule';
-  if (why.startsWith('rule')) return 'From a rule';
+  if (why.startsWith('schedule')) return 'Scheduled';
   if (why.startsWith('you asked')) return 'Test';
-  return null;
+  if (!why.startsWith('rule')) return null;
+  if (/you hold|holding/.test(why)) return 'You hold it';
+  if (/you watch/.test(why)) return 'You watch it';
+  return 'Your alerts';
 }
 
-/** One message: title, time, channel and how it went, with the reason as a tag. It opens to the message and why. */
+/**
+ * One message as account-messages.html draws it: title, then time and channel, with the reason as a
+ * tag. It opens to the message, why it came, how it went and the two settings that change it.
+ */
 function MessageRow({ message }: { message: SentMessage }) {
   const tag = reasonTag(message.why);
   return (
     <li className="border-b border-line last:border-b-0">
-      <details className="group">
+      <details>
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
             <span className="block break-words text-body font-semibold text-ink">{message.title}</span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+            <span className="mt-0.5 block text-xs text-ink-3">
               <time dateTime={message.at}>{new Date(message.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</time>
-              {message.channels.map((c) => (c === 'telegram' || c === 'slack' || c === 'whatsapp') && <ChannelLogo key={c} channel={c} size={16} />)}
-              <span className={message.outcome === 'failed' ? 'text-negative' : ''}>{outcomeLine(message)}</span>
+              {rowLine(message)}
             </span>
           </span>
-          {tag && <Tag>{tag}</Tag>}
-          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
+          {tag && <Tag kind="muted">{tag}</Tag>}
         </summary>
         <div className="space-y-2 break-words pb-3 text-sub text-ink-2">
           <p className="whitespace-pre-line text-body text-ink">{message.body}</p>
           <p>Why: {message.why}.</p>
           {message.detail && <p>{message.detail}</p>}
+          {/* Said once in the down colour, here and not on the row (account-messages-delivery.html). */}
+          <p className={message.outcome === 'failed' ? 'font-semibold text-negative' : undefined}>{outcomeLine(message)}.</p>
+          <p className="flex flex-wrap gap-x-4">
+            {message.outcome === 'failed' && message.channels.includes('telegram') && <TextAction href="/telegram" label="Reconnect Telegram" />}
+            <TextAction href="/account/notifications" label="Change what Lyra sends" />
+            <TextAction href="/account/schedule" label="Quiet hours" />
+          </p>
         </div>
       </details>
     </li>
@@ -99,11 +114,7 @@ export function MessageCentre() {
     void load();
   }, [load]);
 
-  const why = (
-    <Link href={howItWorks('sent')} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
-      Why you get a message
-    </Link>
-  );
+  const why = howItWorks('sent');
 
   return (
     <div className="mx-auto max-w-xl space-y-3">
@@ -121,43 +132,36 @@ export function MessageCentre() {
       )}
 
       {loaded?.status === 'ready' && loaded.messages.length === 0 && (
-        <section className="terminal-panel rounded-panel">
-          <EmptyState
-            line="No messages yet"
-            second={loaded.signedIn ? 'Your account alerts and summaries will appear here.' : accounts ? 'Sign in to see your account messages.' : 'This device has no account inbox.'}
-            action={
-              <Action quiet href={loaded.signedIn ? '/account/notifications' : accounts ? '/auth/login' : '/telegram'}>
-                {loaded.signedIn ? 'Manage alerts' : accounts ? 'Sign in' : 'Explore Telegram'}
-              </Action>
-            }
-          />
-        </section>
+        <>
+          <section className="terminal-panel rounded-panel">
+            <EmptyState line="No messages yet" />
+          </section>
+          {/* The one button, for everyone: Notifications is where alerts start, signed in or not. */}
+          <Action wide href="/account/notifications">
+            Turn on alerts
+          </Action>
+          <p className="text-center text-xs leading-relaxed text-ink-3">
+            <Link href={why} className="inline-flex min-h-11 items-center text-blue-info underline underline-offset-2 hover:text-ink">
+              Why you get a message
+            </Link>
+          </p>
+        </>
       )}
 
       {loaded?.status === 'ready' &&
         groupByDay(loaded.messages).map(([day, messages]) => (
-          <ListCard title={day} key={day}>
+          <ListCard title={day} titleLook="label" key={day}>
             {messages.map((message) => (
               <MessageRow key={message.id} message={message} />
             ))}
           </ListCard>
         ))}
 
-      {loaded?.status === 'ready' && loaded.signedIn && (
-        <>
-          <ListCard label="Message settings">
-            <PlainRow name="Change what Lyra sends" href="/account/notifications" chevron />
-            <PlainRow name="Quiet hours" href="/account/schedule" chevron />
-          </ListCard>
-          <div className="px-1 text-xs text-ink-3">
-            <p>Last 100 account messages.</p>
-            <p>Direct Telegram deliveries stay in your chat.</p>
-            <p>The morning guide and the evening briefing go straight to Telegram and are not listed here.</p>
-          </div>
-        </>
+      {loaded?.status === 'ready' && loaded.messages.length > 0 && (
+        <div className="text-center">
+          <SourceLine words="Last 100 account messages." href={why} linkLabel="Why you get a message" />
+        </div>
       )}
-
-      {loaded?.status === 'ready' && <div className="px-1">{why}</div>}
     </div>
   );
 }

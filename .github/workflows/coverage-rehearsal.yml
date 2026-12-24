@@ -1,0 +1,51 @@
+name: Coverage Rehearsal
+
+# Hand-started only (goal B2, lyra-architecture/2026-12-24-coverage.md). Scores the S&P 500 and the ASX 200
+# through the code that scores a stock a reader adds, and prints counts: scored, not scored and why, seconds
+# a stock, refusals by Yahoo. No secret and no database are given to it, so it cannot store anything.
+#
+# The scan readers rely on asks Yahoo too. So the three parts run one after another, never side by side, and a
+# part that Yahoo refuses fails, which cancels the parts after it: one refusal ends the whole run.
+# Leave names_per_part at 20 for a short trial first. Start it just after a Stock Scanner run has finished.
+
+on:
+  workflow_dispatch:
+    inputs:
+      names_per_part:
+        description: 'Names in each of the three parts (0 for all, 20 for a quick trial)'
+        required: false
+        default: '20'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  rehearse:
+    name: ${{ matrix.market }} part ${{ matrix.part }} of ${{ matrix.parts }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        include:
+          - { market: us, part: 1, parts: 2 }
+          - { market: us, part: 2, parts: 2 }
+          - { market: asx, part: 1, parts: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Score through the added-names path (nothing stored)
+        env:
+          REHEARSAL_MARKET: ${{ matrix.market }}
+          REHEARSAL_PART: ${{ matrix.part }}
+          REHEARSAL_PARTS: ${{ matrix.parts }}
+          REHEARSAL_LIMIT: ${{ inputs.names_per_part }}
+          MARKET_DATA_PROVIDER: yfinance
+        run: python -m workers.coverage_rehearsal.main

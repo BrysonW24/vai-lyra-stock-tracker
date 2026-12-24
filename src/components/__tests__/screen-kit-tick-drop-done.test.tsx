@@ -61,11 +61,38 @@ describe('FileDrop', () => {
   it('shows a file is held over it, and stops when the file leaves', () => {
     const { container } = render(<FileDrop title="Choose a file" onFiles={() => undefined} />);
     const box = container.querySelector('label')!;
-    const before = box.className;
+    expect(box.getAttribute('data-over')).toBeNull();
     fireEvent.dragOver(box);
-    expect(box.className).not.toBe(before);
+    expect(box.getAttribute('data-over')).toBe('true');
     fireEvent.dragLeave(box);
-    expect(box.className).toBe(before);
+    expect(box.getAttribute('data-over')).toBeNull();
+    fireEvent.dragOver(box);
+    fireEvent.drop(box, { dataTransfer: { files: [file('a.csv')] } });
+    expect(box.getAttribute('data-over')).toBeNull();
+  });
+
+  it('is not shown as held over while it is off limits', () => {
+    const { container } = render(<FileDrop title="Choose a file" disabled onFiles={() => undefined} />);
+    const box = container.querySelector('label')!;
+    fireEvent.dragOver(box);
+    expect(box.getAttribute('data-over')).toBeNull();
+  });
+
+  it('reads its hint aloud after its name, and describes nothing when there is no hint', () => {
+    const { rerender } = render(<FileDrop title="Choose a file" hint="CSV, up to 1 MB" onFiles={() => undefined} />);
+    const input = screen.getByLabelText('Choose a file');
+    const described = input.getAttribute('aria-describedby');
+    expect(described).toBeTruthy();
+    expect(document.getElementById(described!)?.textContent).toBe('CSV, up to 1 MB');
+    rerender(<FileDrop title="Choose a file" onFiles={() => undefined} />);
+    expect(screen.getByLabelText('Choose a file').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('hands over a dropped file of another kind too, so the caller is the one to check it', () => {
+    const onFiles = vi.fn();
+    const { container } = render(<FileDrop title="Choose a file" accept=".csv" onFiles={onFiles} />);
+    fireEvent.drop(container.querySelector('label')!, { dataTransfer: { files: [new File(['%PDF'], 'note.pdf', { type: 'application/pdf' })] } });
+    expect((onFiles.mock.calls[0]![0] as File[]).map((f) => f.name)).toEqual(['note.pdf']);
   });
 
   it('takes nothing while it is off limits, and says nothing for an empty choice', () => {
@@ -92,10 +119,10 @@ describe('DoneLine', () => {
   it('has no Undo once nothing can be undone, and goes quiet after it has been', () => {
     const { rerender } = render(<DoneLine>Saved</DoneLine>);
     expect(screen.queryByRole('button')).toBeNull();
-    const done = screen.getByRole('status').className;
+    expect(screen.getByRole('status').getAttribute('data-quiet')).toBeNull();
     rerender(<DoneLine quiet>Removed</DoneLine>);
     expect(screen.getByRole('status').textContent).toContain('Removed');
-    expect(screen.getByRole('status').className).not.toBe(done);
+    expect(screen.getByRole('status').getAttribute('data-quiet')).toBe('true');
   });
 
   it('names its action in the caller\'s word when Undo is not the word', () => {
