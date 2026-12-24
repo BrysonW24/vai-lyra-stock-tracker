@@ -234,6 +234,10 @@ export async function DELETE(request: NextRequest) {
   if (!body.success) return NextResponse.json({ ok: false }, { status: 400 });
 
   if (body.data.item === 'setup') {
+    // The goal as a plan (migration 132) is a setup answer too. It goes first, with its figure, in one
+    // step; where the migration is not applied there is no plan to remove.
+    const goal = await supabase.rpc('clear_goal_plan');
+    if (goal.error && goal.error.code !== 'PGRST202' && goal.error.code !== '42883') return NextResponse.json({ ok: false }, { status: 500 });
     const { error } = await supabase
       .from('operator_profiles')
       .update(Object.fromEntries(SETUP_COLUMNS.map((column) => [column, null])))
