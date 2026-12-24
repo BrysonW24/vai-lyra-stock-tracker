@@ -75,6 +75,21 @@ describe('message centre', () => {
     expect(why(null)).toBe('rule - a price move on a name you watch');
   });
 
+  it('reads the second try of an alert, not the claim the sweep leaves beside it', () => {
+    // The rows as dispatch.ts writes them: the first try, the claim, then the second try under its own key.
+    const blocked = 'telegram sendMessage 403: Forbidden: bot was blocked by the user';
+    const first = { ...delivery('a', 'telegram', 'failed', blocked), idempotency_key: 'a:telegram:chat1' };
+    const claim = { ...delivery('a', 'telegram', 'retrying', 'retry claim - the sweep that wrote this row owns the retry attempt'), idempotency_key: 'a:telegram:claim:retry1' };
+    const second = (reason: string) => ({ ...delivery('a', 'telegram', 'failed', reason), idempotency_key: 'a:telegram:chat1:retry1' });
+    const read = (...rows: Parameters<typeof toMessages>[1]) => toMessages([event('a')], rows, new Set())[0];
+    expect(read(first, claim, second(blocked))).toMatchObject({ outcome: 'failed', channels: ['telegram'] });
+    expect(read(first, claim, second('telegram sendMessage timed out after 8000ms'))).toMatchObject({ outcome: 'unconfirmed', doubt: 'no_answer' });
+    // Claimed, and no second try on record: it may have gone out.
+    expect(read(first, claim)).toMatchObject({ outcome: 'unconfirmed', doubt: 'unclear' });
+    // Another channel's second try settles nothing here.
+    expect(read(first, claim, { ...second(blocked), channel: 'slack' })).toMatchObject({ outcome: 'unconfirmed', channels: ['telegram'] });
+  });
+
   const reader = (tables: Record<string, { data?: unknown[]; error?: { code: string } }>): MessageReader => ({
     from: (table) => {
       const query: Record<string, unknown> = {};
