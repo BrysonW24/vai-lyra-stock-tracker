@@ -64,6 +64,16 @@ describe('the morning read', () => {
     expect(words).not.toMatch(/Brightwater Cloud [+-]/);
   });
 
+  it('does not pay for the lead with the small and large companies: each keeps its move on a full morning', () => {
+    const words = visibleText(html);
+    const section = (head: string) => words.split('\n\n').find((part) => part.startsWith(`${head}\n`))!.split('\n').slice(1);
+    // The headline may be cut for room, the company and its move may not.
+    expect(section('Small caps').some((l) => l.startsWith('• Pennyworth Labs +14.2%'))).toBe(true);
+    expect(section('Large caps').some((l) => l.startsWith('• Orrin Devices +6.1%'))).toBe(true);
+    expect(section('Your names')).toContain('• Brightwater Cloud reports on Wed, 23 Dec');
+    expect(visibleLength(html)).toBeLessThanOrEqual(READ_CHARS.morning);
+  });
+
   it('leads once a session: a later morning of the same close has the count back with the rest of the names', () => {
     const first = read(MON, monday())!;
     expect(first.keys).toContain('held/2026-12-18');

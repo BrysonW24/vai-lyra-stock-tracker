@@ -383,9 +383,12 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
   const compose = (counts: number[], withRest = rest) =>
     [head, board ? `${board.html}${withRest && board.rest ? `\n${board.rest}` : ''}` : '', ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
   const rounds = Math.max(0, ...lines.map((s) => s.lines.length));
+  // The reader's holdings already led: the rest of their names then take one line a round like any other
+  // section, so the lead is not paid for by the small and large companies.
+  const led = lines.some((s) => s.head === HELD && s.lines.length > 0);
   for (let round = 0; round < rounds + 1; round += 1) {
     lines.forEach((section, i) => {
-      const upTo = round + (section.head.startsWith('New ') || section.head === HELD || section.head === OWN ? 2 : 1);
+      const upTo = round + (section.head.startsWith('New ') || section.head === HELD || (section.head === OWN && !led) ? 2 : 1);
       while (taken[i]! < upTo && taken[i]! < section.lines.length) {
         const candidate = section.lines[taken[i]!]!;
         const told = lines.findIndex((s, at) => s.lines.slice(0, taken[at]).some((l) => l.keys.some((key) => candidate.keys.includes(key))));
