@@ -76,7 +76,7 @@
   <div class="stats">
     <span class="stat"><b>44</b> mapped sections</span>
     <span class="stat"><b>16</b> skill chains</span>
-    <span class="stat"><b>11</b> deterministic gates</span>
+    <span class="stat"><b>12</b> deterministic gates</span>
     <span class="stat"><b>5</b> enforcement layers</span>
     <span class="stat"><b>0</b> orphans <span class="hint">(CI-enforced)</span></span>
   </div>
@@ -434,6 +434,12 @@
           <td><code>scripts/migrate-from-zero.sh</code></td>
           <td>the whole schema BUILDS on an empty database - every migration in order plus the sql/ reconcile, against throwaway Postgres. Kills the fresh-clone-cannot-build class (0.36.0). First run found one fossil seed + 8 fossil indexes</td>
           <td class="gruns">CI migrations-from-zero job</td>
+        </tr>
+        <tr>
+          <td class="gname">Restore drill</td>
+          <td><code>scripts/restore-drill.sh</code></td>
+          <td>a copy of the database can be brought back whole. Made-up rows in every table, backed up (scripts/db-backup.sh), restored into an empty database as a role that is not a superuser (scripts/db-restore.sh), then compared: contents, constraints, policies, grants, functions, triggers, and the rights a new table is given. Both databases open whatever is created next to the API roles, as Supabase does. It also damages the copy eleven ways and fails if the comparison misses one. A new table that no made-up row fits fails it by name. It never connects to the real database, so it does not say a backup of it exists</td>
+          <td class="gruns">restore-drill workflow, when a migration or a backup script changes</td>
         </tr>
         <tr>
           <td class="gname">Deploy smoke</td>
