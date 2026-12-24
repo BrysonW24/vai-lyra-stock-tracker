@@ -83,27 +83,39 @@ const A_SALE = /\b(?:SELL|SELLING|SOLD|SALE|SHORT|SHORTED|TRIM|TRIMMED)\b/;
 /** The reason the answer check gives when a reply had no words left to show (src/lib/ai/prompts/chat.ts). */
 const NO_WORDS = /empty after strip$/;
 
+const SIGN = String.raw`(?:(?:US|AU?)?\$\s*)?$`;
 const MONTH = '(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUNE?|JULY?|AUG(?:UST)?|SEPT?(?:EMBER)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)';
-const MONEY_SIGN = /\$\s*$/;
-/** What stands before a number that is not a total: "at" or "@" (the price of one share), a month, a clock's colon. */
-const BEFORE_NOT_A_TOTAL = new RegExp(`(?:\\bAT|@)\\s*(?:(?:US|AU?)?\\$\\s*)?$|\\b${MONTH}\\.?\\s+$|:$`);
-/** What stands after one: a count of shares, a price for one, a time of day, a share of something, a month. */
-const AFTER_NOT_A_TOTAL = new RegExp(`^\\s*(?:(?:SHARES?|UNITS?|SHS|EACH|APIECE|PER\\s+SHARE|A\\s+SHARE|AM|PM|PERCENT|${MONTH})\\b|%)|^:\\d`);
+const CURRENCY = String.raw`(?:DOLLARS?|BUCKS|USD|AUD|US\s+DOLLARS?)\b`;
+/** The number is money: "$500", "500 dollars". */
+const MONEY_BEFORE = /\$\s*$/;
+const MONEY_AFTER = new RegExp(String.raw`^\s*${CURRENCY}`);
+/** The words around it say it is the whole of the trade: "buy of 500", "for 500", "it came to 500", "500 in all". */
+const TOTAL_BEFORE = new RegExp(String.raw`\b(?:(?:BUY|PURCHASE|TRADE|FILL)\s+OF|FOR|(?:CAME|COMES|COMING)\s+TO|TOTAL(?:\s+OF|\s+WAS|:)?|TOTALLING|SPENT|SPENDING|COST(?:\s+ME)?|WORTH)\s+(?:(?:ABOUT|AROUND)\s+)?${SIGN}`);
+const TOTAL_AFTER = new RegExp(String.raw`^\s*(?:${CURRENCY}\s*)?(?:IN\s+ALL|IN\s+TOTAL|TOTAL|ALL\s+UP|ALTOGETHER)\b`);
+/** The price of one share, or a fee: never the total, even with a money sign. "At 500", "$25 each", "price $25", "$10 brokerage". */
+const NOT_TOTAL_BEFORE = new RegExp(String.raw`(?:\bAT|@|\bPRICED?|\bPRICE\s+(?:OF|WAS|IS|PAID)|\b(?:FEES?|BROKERAGE|COMMISSION)(?:\s+(?:OF|WAS))?)\s*:?\s*(?:(?:ABOUT|AROUND|ROUGHLY)\s+)?${SIGN}`);
+const NOT_TOTAL_AFTER = new RegExp(String.raw`^\s*(?:${CURRENCY}\s*)?(?:EACH|APIECE|A\s+PIECE|(?:PER|A|AN?\s+ORDINARY)\s+(?:SHARE|UNIT)|(?:IN\s+)?(?:FEES?|BROKERAGE|COMMISSION))\b`);
+/** With no money sign or word, what follows can still say it is a count, a date, a time or a share of something. */
+const COUNTED_AFTER = new RegExp(String.raw`^\s*(?:(?:[A-Z]+\s+){0,2}(?:SHARES?|UNITS?|STOCKS?|SHS)\b|(?:AM|PM|PERCENT|DAYS?|WEEKS?|MONTHS?|YEARS?|${MONTH})\b|%)|^[:/-]\d`);
+const A_COUNT = /\d\s+(?:[A-Z]+\s+){0,2}(?:SHARES?|UNITS?|STOCKS?|SHS)\b/;
 
 /**
- * Every total in the reader's words: "500 dollars", "$1,500", "2k". A number is left out when the words around it
- * say it is something else: a count ("500 shares", "500 HLDN"), the price of one share ("at 500", "$25 each"),
- * a date ("12 Dec") or a time ("9 am"). The card says "in all", so a count or a price must never reach it.
+ * Every total in the reader's words: "500 dollars", "$1,500", "buy of 2k", "it came to 830". A number counts only when
+ * the words around it say so. A count ("500 shares", "500 HLDN"), the price of one share ("at 500", "$25 each"), a fee,
+ * a date and a time do not: the card says "in all", so any of them there would be a wrong total in Lyra's own words.
  */
 function totalsIn(asked: string, symbol: string): number[] {
-  const count = new RegExp(`^\\s+(?:OF\\s+)?${literal(symbol)}(?![A-Z0-9])`);
+  const ofTheName = new RegExp(String.raw`^\s+(?:OF\s+)?${literal(symbol)}(?![A-Z0-9])`);
   const totals: number[] = [];
-  for (const found of asked.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(K|THOUSAND)?\b/g)) {
+  for (const found of asked.matchAll(/(?<![\d.])(\d[\d,]*(?:\.\d+)?)\s*(K|THOUSAND)?\b/g)) {
     const at = found.index ?? 0;
     const before = asked.slice(0, at);
     const after = asked.slice(at + found[0].trimEnd().length);
-    if (BEFORE_NOT_A_TOTAL.test(before) || AFTER_NOT_A_TOTAL.test(after)) continue;
-    if (!MONEY_SIGN.test(before) && count.test(after)) continue;
+    if (NOT_TOTAL_BEFORE.test(before) || NOT_TOTAL_AFTER.test(after)) continue;
+    const saidTotal = TOTAL_BEFORE.test(before) || TOTAL_AFTER.test(after);
+    const money = MONEY_BEFORE.test(before) || MONEY_AFTER.test(after);
+    // Beside a share count, bare money could be the price of one ("20 shares, $41.50"): only a said total counts.
+    if (money ? !saidTotal && A_COUNT.test(asked) : !saidTotal || COUNTED_AFTER.test(after) || ofTheName.test(after)) continue;
     totals.push(Number(found[1]!.replaceAll(',', '')) * (found[2] ? 1000 : 1));
   }
   return totals;

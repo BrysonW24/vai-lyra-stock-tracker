@@ -123,6 +123,13 @@ describe('tradeOfferText: a buy the model proposed logging, with no words of its
     ['Log my HLDN buy on 12 Dec', 12], ['Log my HLDN buy on Dec 12', 12], ['Log my HLDN buy from December 2026', 2026],
     ['Log my HLDN buy at 9 am', 9], ['Log my HLDN buy made at 10 pm', 10], ['Log my HLDN buy at 9:30', 9], ['Log my HLDN buy at 9:30', 30],
     ['Log my HLDN buy, 5% of my book', 5], ['Log my HLDN buy, 5 percent of my book', 5],
+    ['Log my HLDN buy on 12/12/2026', 12], ['Log my HLDN buy on 2026-12-12', 2026],
+    // The reader's own three (24 Dec), then the ways round a list of words that only names what a number is not.
+    ['Note my HLDN trade: I bought 20 shares at 500', 500], ['Note my HLDN trade: I bought 20 shares at 500', 20], ['Record my HLDN purchase from 12 December, 40 shares', 12],
+    ['Log my HLDN buy, 500 ordinary shares', 500], ['Log my HLDN buy of 500 stocks', 500], ['Log my HLDN buy, qty 500', 500], ['Log my HLDN buy, price 41.50', 41.5],
+    ['Note my HLDN trade: I bought 20 at 41.50, it came to 830 dollars', 20], ['Note my HLDN trade: I bought 20 for 41.50 each, 830 in all', 41.5],
+    // Money beside a share count could be the price of one share; a fee is never the trade.
+    ['Log my HLDN buy, 20 shares, $41.50', 41.5], ['Log my HLDN buy at about $41.50', 41.5], ['Log my HLDN buy of $500 plus $10 brokerage', 10],
   ])('is never offered for a number of the reader\'s that is not a total: %s (%d)', (question, notional) => {
     // The card says "in all": a count or a price there would be a wrong total in Lyra's own words.
     expect(tradeOfferText(question, { ...BUY, notional }, NO_WORDS)).toBeNull();
@@ -131,7 +138,10 @@ describe('tradeOfferText: a buy the model proposed logging, with no words of its
   it.each<[string, number]>([
     ['Log my buy of 500 dollars of HLDN on 12 Dec at 9 am', 500], ['Log my $500 buy of HLDN from 3 December', 500],
     ['Note that I bought HLDN on Dec 12, 500 dollars in all', 500], ['Log my HLDN buy: US$500', 500], ['Log my HLDN buy of A$1,500 at 9:30', 1500],
-  ])('still reads the total beside a date, a time or a currency sign: %s', (question, notional) => {
+    // With a share count in the message too, the total is the number said to be one.
+    ['Note my HLDN trade: I bought 20 shares at 41.50, it came to 830 dollars', 830], ['Log my HLDN buy, 20 shares for $830', 830],
+    ['Log my HLDN buy of $500 plus $10 brokerage', 500], ['Log my buy of 500 dollars of HLDN shares', 500], ['I bought HLDN, log it. I spent 1,200.', 1200],
+  ])('still reads the total beside a date, a time, a share count or a fee: %s', (question, notional) => {
     expect(tradeOfferText(question, { ...BUY, notional }, NO_WORDS)).toContain(`${notional.toLocaleString('en-US')} in all`);
   });
 
