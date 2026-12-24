@@ -55,7 +55,10 @@ export interface LocalTradeLog {
    * shares each saved share was counted as. holding_before is as it was saved, holding_after in today's shares.
    */
   split_factor?: number;
-  /** Set when a split came between the purchase and this trade: the day whose shares holding_after is counted in. */
+  /**
+   * Set when a split came between the purchase and this trade: the day whose shares holding_after is counted in. The
+   * trade's own shares and price are in that day's shares too, so one typed in older shares is kept restated.
+   */
   counted_on?: string;
 }
 
@@ -419,18 +422,27 @@ export async function addLocalTradeLog(input: {
   const splits = snapshotHolding(symbol) ? await readSplits(symbol) : null;
   const tradedBefore = splits && tradedOn && typed ? holdingSplit({ purchaseDate: tradedOn, averagePrice: typed.price }, splits, deviceToday()) : null;
   /**
-   * How the holding is counted for this trade. One saved before a split is in the shares of that day, and a trade made
-   * since is in today's. A trade with no day is taken as today's, unless its price is nearer the one from before the split.
+   * How the holding and this trade are counted together. Each is in the shares of its own day, so where a split came
+   * between them both are brought into today's: the holding by `factor`, the trade by `tradeFactor`. A trade with no day
+   * is taken as today's, unless its price is nearer the one from before the split.
    */
-  const countOf = (held: LocalHolding | null, quote?: number): { split: HoldingSplit | null; factor?: number; countedOn?: string } => {
+  const countOf = (held: LocalHolding | null, quote?: number): { split: HoldingSplit | null; factor?: number; tradeFactor?: number; countedOn?: string } => {
     const split = splits && held ? holdingSplit({ purchaseDate: held.purchaseDate, averagePrice: held.averageBuyPrice, countedOn: held.countedOn }, splits, deviceToday()) : null;
-    if (!split || split.state === 'unknown') return { split };
-    const oldPrice = !tradedOn && typed && quote ? Math.abs(Math.log(typed.price / quote)) > Math.abs(Math.log(split.factor)) / 2 : false;
-    if (oldPrice || (tradedBefore && tradedBefore.state !== 'after')) return { split };
-    return { split, countedOn: deviceToday(), ...(split.state === 'before' ? { factor: split.factor } : {}) };
+    if (!held || split?.state === 'unknown' || tradedBefore?.state === 'unknown') return { split };
+    const oldPrice = split && !tradedOn && typed && quote ? Math.abs(Math.log(typed.price / quote)) > Math.abs(Math.log(split.factor)) / 2 : false;
+    const factor = split?.state === 'before' ? split.factor : 1;
+    const tradeFactor = tradedBefore?.state === 'before' ? tradedBefore.factor : 1;
+    // Both from before the same splits: they are in the same shares already, and stay as saved.
+    if (oldPrice || (factor !== 1 && Math.abs(Math.log(factor / tradeFactor)) < 1e-9)) return { split };
+    if (!split && tradeFactor === 1) return { split };
+    return { split, countedOn: deviceToday(), ...(factor !== 1 ? { factor } : {}), ...(tradeFactor !== 1 ? { tradeFactor } : {}) };
   };
-  const refuseSale = (quantity: number, held: LocalHolding | null, { split, factor }: ReturnType<typeof countOf>): boolean => {
+  /** The trade's own shares in today's, rounded as a holding is. */
+  const tradeToday = (shares: number, tradeFactor: number) => inNewShares(shares, 0, { state: 'before', factor: tradeFactor, splits: [] }).quantity;
+  const tradeNote = (shares: number, tradeFactor: number) => `${symbol} split ${splitDays(tradedBefore!)}, after this trade, so its ${formatShares(shares)} shares were counted as ${formatShares(tradeToday(shares, tradeFactor))}.`;
+  const refuseSale = (shares: number, held: LocalHolding | null, { split, factor, tradeFactor }: ReturnType<typeof countOf>): boolean => {
     if (side !== 'sell') return false;
+    const quantity = tradeFactor ? tradeToday(shares, tradeFactor) : shares;
     const heldNow = held ? (factor ? inTodaysShares(held, factor) : held).quantity : 0;
     if (heldNow <= 1e-9) {
       input.onRefused?.(`You do not hold ${symbol} here, so there is nothing to sell.`, 'symbol');
@@ -440,7 +452,7 @@ export async function addLocalTradeLog(input: {
       input.onRefused?.(
         split?.state === 'unknown'
           ? `${symbol} split ${splitDays(split)}, and Lyra can't tell if your ${heldNow} saved shares are from before that, so check them on Portfolio, then log this sale.`
-          : `You hold ${heldNow} ${symbol}, so you cannot sell ${quantity}.`,
+          : `${tradeFactor ? `${tradeNote(shares, tradeFactor)} ` : ''}You hold ${heldNow} ${symbol}, so you cannot sell ${quantity}.`,
         'shares',
       );
       return true;
@@ -470,10 +482,9 @@ export async function addLocalTradeLog(input: {
   // No price means no honest quantity or fill - refuse rather than fabricate. The chat
   // surfaces this as a failed action, which is truer than a row claiming a $0 fill.
   if (price <= 0) return null;
-  const fillPrice = typed?.price ?? price;
-  const quantity = typed?.shares ?? notional / price;
+  const shares = typed?.shares ?? notional / price;
   const priced = snapshotHolding(symbol);
-  if (refuseSale(quantity, priced, countOf(priced, price))) return null;
+  if (refuseSale(shares, priced, countOf(priced, price))) return null;
 
   const fee = typed && typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
   // A unit that is not a currency code (London's pence) is left unnamed, never read as dollars.
@@ -487,8 +498,11 @@ export async function addLocalTradeLog(input: {
   // Another trade may have moved the holding while the price and the rate were read, so the count and the check are
   // made again on the holding this trade changes. Nothing is waited for from here to the save.
   const before = snapshotHolding(symbol);
-  const { split, factor, countedOn } = countOf(before, price);
-  if (refuseSale(quantity, before, { split, factor })) return null;
+  const count = countOf(before, price);
+  if (refuseSale(shares, before, count)) return null;
+  const { split, factor, tradeFactor, countedOn } = count;
+  const quantity = tradeFactor ? tradeToday(shares, tradeFactor) : shares;
+  const fillPrice = (typed?.price ?? price) / (tradeFactor ?? 1);
   const now = new Date().toISOString();
   const log: LocalTradeLog = {
     id: `${LOCAL_TRADE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -537,10 +551,9 @@ export async function addLocalTradeLog(input: {
     return null;
   }
   const notes = plan.note ? [plan.note] : [];
-  if (split && factor && before) {
-    const now = inTodaysShares(before, factor).quantity;
-    notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${formatShares(before.quantity)} saved shares were counted as ${formatShares(now)} and you hold ${formatShares(log.holding_after?.quantity ?? 0)} now.`);
-  }
+  if (split && factor && before) notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${formatShares(before.quantity)} saved shares were counted as ${formatShares(inTodaysShares(before, factor).quantity)}.`);
+  if (tradeFactor) notes.push(tradeNote(shares, tradeFactor));
+  if (factor || tradeFactor) notes.push(`You hold ${formatShares(log.holding_after?.quantity ?? 0)} now.`);
   if (notes.length) input.onNotice?.(notes.join(' '));
   return log;
 }

@@ -12,7 +12,7 @@ vi.mock('@/lib/request-holding-actions', () => ({ requestHoldingActions: read.sp
 const TODAY = '2026-12-24';
 const nvda: SplitActions = {
   splits: [{ date: '2024-06-10', factor: 10, label: '10-for-1' }],
-  closes: { '2024-01-10': 54, '2024-07-01': 124 },
+  closes: { '2024-01-10': 54, '2024-03-01': 82, '2024-07-01': 124 },
 };
 const saved: LocalHolding = { symbol: 'NVDA', quantity: 10, averageBuyPrice: 540, purchaseDate: '2024-01-10' };
 
@@ -52,7 +52,7 @@ describe('a buy after a split, into shares saved before it', () => {
     expect(log).toMatchObject({ quantity_delta: 5, split_factor: 10 });
     expect(held()!.quantity).toBe(105);
     expect(held()!.averageBuyPrice).toBeCloseTo((5400 + 620) / 105, 9);
-    expect(said).toContain('your 10 saved shares were counted as 100 and you hold 105 now.');
+    expect(said).toContain('your 10 saved shares were counted as 100. You hold 105 now.');
     expect((await trade('sell', 150, 124)).said).toBe('You hold 105 NVDA, so you cannot sell 150.');
     await trade('sell', 20, 124);
     expect(held()!.quantity).toBe(85);
@@ -93,6 +93,78 @@ describe('a buy after a split, into shares saved before it', () => {
     await trade('buy', 5, 124);
     expect(held()!.quantity).toBe(15);
     expect(held()).not.toHaveProperty('countedOn');
+  });
+});
+
+describe('a trade dated before the split, logged after the holding was counted in today\'s shares', () => {
+  const count = async () => {
+    saveLocalHoldings([saved]);
+    await trade('buy', 5, 124, '2024-07-01');
+  };
+
+  it('is brought into today\'s shares for the same money, and says so', async () => {
+    await count();
+    const sale = await trade('sell', 4, 820, '2024-03-01');
+    expect(held()!.quantity).toBe(65);
+    expect(sale.log).toMatchObject({ quantity_delta: -40, fill_price: 82, notional_value: 3280, traded_on: '2024-03-01' });
+    expect(sale.said).toContain('after this trade, so its 4 shares were counted as 40. You hold 65 now.');
+    await count();
+    await trade('buy', 4, 540, '2024-01-10');
+    expect(held()!.quantity).toBe(145);
+    expect(held()!.averageBuyPrice).toBeCloseTo((5400 + 620 + 2160) / 145, 9);
+  });
+
+  it('is refused for more than is held, in today\'s shares, and undone whole', async () => {
+    await count();
+    const before = held();
+    const over = await trade('sell', 11, 820, '2024-03-01');
+    expect(over.log).toBeNull();
+    expect(over.said).toContain('its 11 shares were counted as 110. You hold 105 NVDA, so you cannot sell 110.');
+    const { log } = await trade('sell', 4, 820, '2024-03-01');
+    expect(undoLocalTradeLog(log!.id).ok).toBe(true);
+    expect(held()).toEqual(before);
+  });
+
+  it('is counted so beside shares bought after the split, and the holding is not converted later for its older day', async () => {
+    saveLocalHoldings([{ symbol: 'NVDA', quantity: 100, averageBuyPrice: 124, purchaseDate: '2024-07-01' }]);
+    await trade('buy', 4, 540, '2024-01-10');
+    expect(held()).toMatchObject({ quantity: 140, purchaseDate: '2024-01-10' });
+    expect(readsAs()).toBeNull();
+  });
+
+  it('keeps today\'s shares when the price says it was typed in them', async () => {
+    await count();
+    await trade('sell', 40, 82, '2024-03-01');
+    expect(held()!.quantity).toBe(65);
+  });
+});
+
+describe('two splits', () => {
+  /** Four for one in 2021, then ten for one in 2024. Closes are in today's shares. */
+  const twice: SplitActions = {
+    splits: [{ date: '2021-07-20', factor: 4, label: '4-for-1' }, ...nvda.splits],
+    closes: { '2020-01-10': 6, '2022-03-01': 24, '2024-07-01': 124 },
+  };
+  beforeEach(() => {
+    read.splits.mockResolvedValue({ NVDA: twice });
+    saveLocalHoldings([]);
+  });
+
+  it('counts a trade made between them by the second alone, and the oldest shares by both', async () => {
+    await trade('buy', 10, 240, '2020-01-10');
+    await trade('sell', 5, 240, '2022-03-01');
+    expect(held()).toMatchObject({ quantity: 350, averageBuyPrice: 6 });
+    await trade('buy', 3, 240, '2022-03-01');
+    expect(held()!.quantity).toBe(380);
+    await trade('sell', 80, 124, '2024-07-01');
+    expect(held()!.quantity).toBe(300);
+    const { parcels, leftOut, kept } = soldShares(loadLocalTradeLogs(), loadLocalHoldings(), { NVDA: twice }, TODAY);
+    expect(leftOut).toEqual([]);
+    expect(parcels.map(({ sharesToday, cost, worth, soldOn }) => ({ sharesToday, cost, worth, soldOn }))).toEqual([
+      { sharesToday: 50, cost: 300, worth: 1200, soldOn: '2022-03-01' },
+      { sharesToday: 80, cost: 480, worth: 9920, soldOn: '2024-07-01' },
+    ]);
+    expect(kept.NVDA!.reduce((sum, lot) => sum + lot.cost, 0)).toBeCloseTo(270 * 6 + 30 * 24, 6);
   });
 });
 

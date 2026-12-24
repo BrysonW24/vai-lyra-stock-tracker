@@ -88,7 +88,7 @@ interface Lot {
   boughtOn: string | null;
   shares: number;
   price: number;
-  /** The day the shares were last known to be counted right, when the holding says so. */
+  /** The day the shares were last known to be counted right, when the holding or a trade says so. */
   countedOn?: string;
   /** The fees still belonging to the shares left in this lot. */
   fee: number;
@@ -181,9 +181,10 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
       const shares = Math.abs(log.quantity_delta);
       // The store counted the holding in today's shares before this trade changed it, so the lots are counted so too.
       if (log.split_factor && log.holding_before && lots) inNewCount(lots, log.holding_before.quantity, log.split_factor);
+      if (log.counted_on) for (const lot of lots ?? []) lot.countedOn = log.counted_on;
       if (log.side !== 'sell') {
         daysBought.push(day);
-        lots?.push({ boughtOn: day, shares, price: log.fill_price, fee: log.fee ?? 0 });
+        lots?.push({ boughtOn: day, shares, price: log.fill_price, fee: log.fee ?? 0, ...(log.counted_on ? { countedOn: log.counted_on } : {}) });
         left = after;
         continue;
       }
