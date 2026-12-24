@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { alertOwner, SIGN_IN_UNREAD } from '@/lib/trading/paper-account-repo';
 import { PaperIdeaInput } from '@/lib/trading/paper-idea';
-import { PAPER_BOT_MAX_SHARES } from '@/lib/trading/paper-try-limits';
+import { PAPER_BOT_MAX_SHARES } from '@/lib/trading/paper-bot-link';
 import { checkPaperTry, fillPaperTry } from '@/lib/trading/paper-try';
 
 export const dynamic = 'force-dynamic';
