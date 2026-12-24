@@ -208,6 +208,11 @@ export interface PortfolioHolding {
   priceFinal?: boolean;
   priceSessionDate?: string;
   priceSource?: string;
+  /**
+   * The change over the name's latest session, in percent, from the quote that priced a name the scan does not
+   * cover. Null or absent is not known, never 0. A scanned name's change is on its signal.
+   */
+  dayChangePct?: number | null;
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';

@@ -43,14 +43,28 @@ describe('Your book on Home', () => {
     expect(falling).toEqual(expect.arrayContaining([expect.stringContaining('-$46'), '-0.31%']));
   });
 
-  it("says the book's move is not known when one holding's move was not read, and never shows a zero for it", async () => {
+  // One unread holding used to blank the whole move. The part that was read is now shown as a part, with the
+  // count and the name that was not read (Lyra-comms, 24 Dec: not known is never zero, and never nothing).
+  it("shows the move of the holdings that were read, as N of M, when one holding's move was not read", async () => {
     quotes = { NVDA: priced(180, 2), MSFT: priced(400) };
     const { container } = render(<SimpleBook data={data} market={live} />);
     await waitFor(() => expect(container.textContent).toContain('$5,800'));
-    expect(container.textContent).toContain('Latest move not known');
-    expect(container.textContent).not.toMatch(/[+-]\$0\b|\(\+?0\.00%\)/);
-    // The index is still said: it was read.
+    // NVDA: 1,800 now, 1,764.71 before a 2% rise.
+    expect(container.textContent).toContain('+$35');
+    expect(container.textContent).toContain('from 1 of 2 holdings');
+    expect(container.textContent).toContain('No move read for MSFT');
+    expect(container.textContent).not.toContain('Latest move not known');
+    // A part is never given as the book's percent, and the unread name is never a zero.
+    expect(container.textContent).not.toMatch(/[+-]\$0\b|\(\+?0\.00%\)|\(\+\d/);
     expect(container.textContent).toContain('-0.31% S&P 500');
+  });
+
+  it('says the latest move is not known when no holding had a move read', async () => {
+    quotes = { NVDA: priced(180), MSFT: priced(400) };
+    const { container } = render(<SimpleBook data={data} market={live} />);
+    await waitFor(() => expect(container.textContent).toContain('$5,800'));
+    expect(container.textContent).toContain('Latest move not known');
+    expect(container.textContent).not.toMatch(/[+-]\$\d/);
   });
 
   it('says the S&P 500 move is not known when the market read failed or carries no figure', async () => {
@@ -71,5 +85,26 @@ describe('the index figure', () => {
     expect(indexMove(demoMarketContext, false)).toBeNull();
     expect(indexMove(demoMarketContext, true)).toEqual({ pct: demoMarketContext.sp500ChangePct, sample: true });
     expect(indexMove({ ...live, sp500ChangePct: 0 }, false)).toEqual({ pct: 0, sample: false });
+  });
+  describe('a signed-in account', () => {
+    const holding = (symbol: string, marketValue: number, dayChangePct?: number | null) =>
+      ({ ...demoDashboardData.portfolio[0], id: symbol, symbol, quantity: 10, currentPrice: marketValue / 10, marketValue, scanned: false, currency: 'USD', dayChangePct });
+    const account = (portfolio: ReturnType<typeof holding>[]): DashboardData =>
+      ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals: [], watchlist: [], unavailable: false, baseCurrency: 'USD', portfolio } as DashboardData);
+
+    it("shows the book's move when every holding outside the scan carries its quote's day change", async () => {
+      const { container } = render(<SimpleBook data={account([holding('VOO', 5100, 2), holding('IVV', 4900, -2)])} market={live} />);
+      await waitFor(() => expect(container.textContent).toContain('$10,000'));
+      expect(container.textContent).toContain('$0 (+0.00%)');
+      expect(container.textContent).not.toContain('not known');
+    });
+
+    it('shows the read part as N of M when one holding carries no day change', async () => {
+      const { container } = render(<SimpleBook data={account([holding('VOO', 5100, 2), holding('IVV', 4900, null)])} market={live} />);
+      await waitFor(() => expect(container.textContent).toContain('$10,000'));
+      expect(container.textContent).toContain('+$100');
+      expect(container.textContent).toContain('from 1 of 2 holdings');
+      expect(container.textContent).toContain('No move read for IVV');
+    });
   });
 });

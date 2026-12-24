@@ -1,0 +1,8 @@
+{
+  "title": "Your book shows its move even when you hold names outside the scan",
+  "highlights": [
+    "If you hold a share Lyra does not scan, such as an ASX share or a fund, Home's book now shows the day's move. Before, one such holding left the move blank.",
+    "When a move could not be read for some holdings, the card shows the move of the rest as a part, for example from 3 of 4 holdings, and names the ones not read."
+  ],
+  "bump": "patch"
+}

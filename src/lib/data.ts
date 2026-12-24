@@ -502,6 +502,9 @@ function mapPortfolio(
         priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
         ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
+        // The quote that priced an unscanned name also carries its day's change. Without it here the book's move on
+        // Home was blank for any account holding a name outside the scan list (24 Dec).
+        ...(!signal ? { dayChangePct: dayChangeOf(false, null, quote?.changePercent) } : {}),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
