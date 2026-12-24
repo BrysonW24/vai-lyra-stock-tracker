@@ -51,7 +51,7 @@ One plain sentence replaces the estimate. The peer table can still show where it
 | --- | --- | --- |
 | Loss-makers | Lost money in the last year, or three-year average free cash is zero or less | RIVN, SNOW |
 | Banks, insurers, property trusts | SEC industry codes 6000 to 6799: their cash and debt mean something different | JPM, BAC, BRK.B, O |
-| Too little history | Fewer than five annual reports (three for the cash-flow range) | RDDT, ARM |
+| Too little history | Fewer than five annual reports (four for the cash-flow range) | RDDT, ARM |
 | Not US accounts in US dollars | The parser already returns nothing; no converted figures | ASML, TSM |
 | Stale accounts | Latest year ended more than 550 days ago (the existing rule) | |
 | Share count cannot be trusted | A split the figures cannot be put on one basis for, or share classes with no combined count | |
@@ -77,6 +77,18 @@ Guards on the look back:
 - **Two yardsticks:** the S&P 500 and the average of the 40 themselves, so a lead that belongs to the list is not credited to the estimate.
 - **Survivors.** The 40 were picked on 24 December 2026, so all of them lasted until then. Track Record says so, and says that 40 companies cannot prove the estimate works even on a pass.
 - **Judging is shared with the score test** (`judge()` in `src/lib/score-test.ts`, taking a one-year stretch). Its storage is not: no rows in `signal_outcomes`, no nightly job.
+
+### Settled while building, 24 December 2026, before any look back was run
+
+The page above left these open or could not be followed as written. None was chosen by its effect on a result.
+
+- **The cash-flow range needs four annual reports, not three.** Three years of growth is measured between four year-ends.
+- **A peer's ratio is today's price over its latest yearly figure.** A peer whose year ended over three months after this company's is read on its year before.
+- **Loss of history, not of the company.** A jump in the share count that no split explains (a listing, a merger) drops the years before it. The estimate is refused only when the newest count is missing, or a spin-off sits in the price history as a split.
+- **A report on form 20-F or 40-F gives no estimate.** One US share can stand for several of the company's own.
+- **Free cash in section 3 is before share pay.** When share pay alone takes the average to zero or less, only the cash-flow range is left out.
+- **Debt** is long-term debt with the part due within a year, plus bills and commercial paper. A filing with no long-term debt figure gives no cash-flow range: missing is not zero. **Cash** is cash itself, not the shares and bonds a company holds.
+- **Sales tags are compared only within one report.** A company that sold a division restates its older years, and the old total is larger.
 
 ## 5. The words on screen
 
