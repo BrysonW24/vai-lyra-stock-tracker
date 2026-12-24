@@ -139,6 +139,27 @@ describe('quarterly figures', () => {
       expect(at(quarters, '2025-03-31')!.sales!.value).toBe(100);
     });
 
+    it('still says so over a year after the total stopped, but not for one wrong figure that long ago', () => {
+      const part = [
+        fact('2024-01-01', '2024-03-31', 100, '2024-05-01', 'A-24-1', 'Q1'),
+        fact('2024-04-01', '2024-06-30', 100, '2024-08-01', 'A-24-2', 'Q2'),
+        fact('2025-07-01', '2025-09-30', 120, '2025-11-01', 'A-25-3', 'Q3'),
+      ];
+      const total = part.slice(0, 2).map((row) => ({ ...row, val: 300 }));
+      const last = (rows: Fact[]) => at(quarterlyFigures(company({ [contract]: part, Revenues: rows, NetIncomeLoss: [fact('2025-07-01', '2025-09-30', 9, '2025-11-01', 'A-25-3', 'Q3')] })), '2025-09-30')!.sales;
+      expect(last(total)).toBeNull();
+      // Zscaler's shape: one figure under Revenues, in one report, and never again.
+      expect(last(total.slice(0, 1))).toMatchObject({ value: 120 });
+      // A later filing that gives both tags the same figure settles it: they are both the total.
+      const settled = fact('2024-04-01', '2024-06-30', 100, '2024-08-20', 'A-24-9', 'Q2', '10-Q/A');
+      part.push(settled);
+      expect(last([...total, settled])).toMatchObject({ value: 120 });
+      // One odd figure after that is again only one: the two from before it no longer count.
+      const odd = fact('2024-01-01', '2024-06-30', 200, '2024-08-25', 'A-24-10', 'Q2', '10-Q/A');
+      part.push(odd);
+      expect(last([...total, settled, { ...odd, val: 600 }])).toMatchObject({ value: 120 });
+    });
+
     it('still reads a company that moved its total from one tag to another', () => {
       const old = SALES.filter((row) => row.filed < '2026-03-01');
       const now = SALES.filter((row) => row.filed >= '2025-11-01');
