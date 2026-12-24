@@ -29,6 +29,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
         portfolioSymbols={data.portfolio.map((holding) => holding.symbol)}
         watchlistSymbols={data.watchlist.map((item) => item.symbol)}
         solo={data.mode !== 'supabase'}
+        mode={data.mode}
         unavailable={data.unavailable === true}
         readAt={readAt}
         readToday={readToday}
