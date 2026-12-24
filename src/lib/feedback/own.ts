@@ -22,17 +22,30 @@ export function forgetAccount(): void {
   hadAccount = false;
 }
 
-/** Whether there is a sign-in, and whose: null for no one, and left out when it could not be told. */
+/** As long as the read of the lists gets: renewing a sign-in can wait on the network, and has no limit of its own. */
+const SIGN_IN_MS = 5_000;
+
+/** Whether there is a sign-in, and whose: null for a guest, and left out when it could not be told or has ended. */
 type SignIn = { state: 'in' | 'guest' | 'ended' | 'unread'; who?: string | null };
 
 async function signIn(): Promise<SignIn> {
   const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
   if (!client) return { state: 'guest', who: null };
-  const { data: { session }, error } = await client.auth.getSession();
-  if (session || error) hadAccount = true;
+  // An answer that comes after the limit still counts as having seen a sign-in.
+  const asking = client.auth.getSession().then((answer) => {
+    if (answer.data.session || answer.error) hadAccount = true;
+    return answer;
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SIGN_IN_MS);
+  });
+  const answer = await Promise.race([asking, limit]).finally(() => clearTimeout(timer));
+  if (!answer) return { state: 'unread' };
+  const { data: { session }, error } = answer;
   if (session) return { state: 'in', who: session.user?.id ?? '' };
   if (error) return { state: 'unread' };
-  return { state: hadAccount ? 'ended' : 'guest', who: null };
+  return hadAccount ? { state: 'ended' } : { state: 'guest', who: null };
 }
 
 /** Asked when a page with a feedback box opens, so a sign-in that ends before the first post is still known. */

@@ -6,15 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
 import { AskFeedback, type FeedbackDraft } from '@/components/feedback/AskFeedback';
 import { forgetDraft } from '@/lib/feedback/draft';
-import { forgetAccount } from '@/lib/feedback/own';
+import { forgetAccount, rememberAccount } from '@/lib/feedback/own';
 import { MARK } from '@/lib/feedback/personal';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
 
 let session: object | null;
+/** What the sign-in check answers. */
+let check: () => Promise<{ data: { session: object | null }; error: null }>;
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => true,
-  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session }, error: null }) } }),
+  createSupabaseBrowserClient: () => ({ auth: { getSession: () => check() } }),
 }));
 
 const person = (id: string) => ({ user: { id } });
@@ -27,6 +29,7 @@ beforeEach(() => {
   forgetAccount();
   forgetDraft();
   session = person('u1');
+  check = async () => ({ data: { session }, error: null });
   reads.length = 0;
   posts.length = 0;
   window.localStorage.clear();
@@ -39,6 +42,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -88,6 +92,32 @@ describe('one check serves the card and its button', () => {
   });
 });
 
+describe('a sign-in check that gives no answer', () => {
+  it.each([
+    ['before the read', false],
+    ['after a good read', true],
+  ])('ends in five seconds with nothing posted and the button back: %s', async (_when, readFirst) => {
+    if (!readFirst) {
+      check = () => new Promise(() => {});
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    }
+    render(<Card />);
+    if (readFirst) {
+      await answer({ ok: true, own: [] });
+      check = () => new Promise(() => {});
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    }
+    press('Post it');
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_900); });
+    expect(button('Posting')).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(button('Posting')).toBeNull();
+    expect(button('Try again')).toBeTruthy();
+    expect(screen.getByText('Nothing was posted.')).toBeTruthy();
+    expect(posts).toEqual([]);
+  });
+});
+
 describe('a check that belongs to an earlier sign-in', () => {
   const changes: Array<[string, () => void]> = [
     ['another account', () => { session = person('u2'); }],
@@ -110,6 +140,19 @@ describe('a check that belongs to an earlier sign-in', () => {
     render(<Card />);
     await answer({ ok: true, own: [] });
     change();
+    press('Post it');
+    expect(await screen.findByText('Nothing was posted.')).toBeTruthy();
+    expect(posts).toEqual([]);
+  });
+
+  it("is not used when it was a guest's and a sign-in has ended since", async () => {
+    session = null;
+    render(<Card />);
+    await settle();
+    session = person('u1');
+    rememberAccount();
+    await settle();
+    session = null;
     press('Post it');
     expect(await screen.findByText('Nothing was posted.')).toBeTruthy();
     expect(posts).toEqual([]);
