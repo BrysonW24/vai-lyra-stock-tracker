@@ -7,7 +7,8 @@ import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, verdictWords, type PassMark, type ScoreTest, type YardstickComparison } from '@/lib/score-test';
+import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type YardstickComparison } from '@/lib/score-test';
+import { scoreVerdict, strongMonth } from '@/lib/score-verdict';
 import { SignalList } from './SignalList';
 import {
   type TrackRecord,
@@ -103,17 +104,13 @@ function YardstickRow({ name, result }: { name: string; result: YardstickCompari
 
 /** Strong setups, each stock counted once in a four-week stretch, against holding over the same 20 days. */
 export function AgainstTheMarket({ test, today = new Date().toISOString().slice(0, 10) }: { test: ScoreTest; today?: string }) {
-  const month = test.bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
+  const month = strongMonth(test);
   // Nothing has a yardstick yet: say nothing rather than draw an empty comparison.
   if (!month || (!month.scan && !month.index)) return null;
-  const words = [
-    month.scan ? verdictWords(month.scan.verdict, 'the average stock Lyra scans') : null,
-    month.index ? verdictWords(month.index.verdict, 'a Nasdaq-100 fund') : null,
-    // Ahead of the fund alone is not the score's doing when any scanned stock was.
-    test.listBeatFund ? 'The average scanned stock beat the fund too, so that lead comes from the list, not the score.' : null,
-    // The counting changed after some results had been seen, so the first count's gaps always stand beside these.
-    firstCountWords(test),
-  ].filter((line): line is string => line !== null);
+  // The verdict, as plainly for a fail as for a pass (src/lib/score-verdict.ts).
+  const verdict = scoreVerdict(test);
+  // The counting changed after some results had been seen, so the first count's gaps always stand beside these.
+  const lines = [...verdict.lines, firstCountWords(test)].filter((line): line is string => line !== null);
   const facts = [
     // A reply cached before the counting changed is still counted the first way.
     ...(test.firstCounting
@@ -143,7 +140,7 @@ export function AgainstTheMarket({ test, today = new Date().toISOString().slice(
         <YardstickRow name="Average scanned stock" result={month.scan} />
         <YardstickRow name="Nasdaq-100 fund" result={month.index} />
       </ListCard>
-      <Notice headline={PASS_WORDS[test.passMark]} lines={words} facts={facts} />
+      <Notice kind={verdict.kind} headline={verdict.headline} lines={lines} facts={facts} />
     </>
   );
 }
@@ -158,12 +155,6 @@ function firstCountWords({ firstCounting }: ScoreTest): string | null {
   ].filter((gap): gap is string => gap !== null);
   return gaps.length ? `As the test first counted setups, the gap was ${gaps.join(' and ')}.` : null;
 }
-
-const PASS_WORDS: Record<PassMark, string> = {
-  passed: 'The score passes its market test.',
-  not_passed: 'The score does not pass its market test yet.',
-  too_early: 'There is not enough history yet to say whether the score passes.',
-};
 
 const STALE_RECORD_DAYS = 14;
 

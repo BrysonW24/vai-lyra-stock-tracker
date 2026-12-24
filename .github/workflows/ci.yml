@@ -37,7 +37,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a pull request drops its older run. On main a merge never cuts off the run before it, so a
+  # red main is always seen: the running one finishes, and the newest merge waits its turn.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Server-side version enforcement. The pre-push hook is client-side only: a clone that

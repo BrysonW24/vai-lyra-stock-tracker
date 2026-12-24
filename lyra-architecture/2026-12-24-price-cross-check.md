@@ -64,7 +64,7 @@ Read only. Main has not changed `quote.ts` or `eodhd-asx.ts` since Codex branche
 **A nightly count-only check.** One new step in the nightly job, behind a switch that ships off (`PRICE_CROSS_CHECK`, read from the environment):
 
 - For each scanned name, read the last completed close from Yahoo and from the second source and compare.
-- Log counts only: checked, agreed, disagreed, no answer, and the size of the largest gaps. No reader sees anything change, nothing is sent, no score changes.
+- Log counts only: checked, agreed, disagreed, no answer, and how many names fell within each step of gap. Never a gap itself (see section 6). No reader sees anything change, nothing is sent, no score changes.
 - **Calls:** one per name per night to the second source. About 99 today (under two minutes at Finnhub's pace); about 700 at B2's target (12 minutes).
 - **Storage:** none. No new table, no migration, no rows; the numbers live in the run log. The database is at 276.7 MB against a 300 MB fail line, so this step adds nothing to it.
 - **Cost:** A$0. No new key: Finnhub's is already in the job's environment.
@@ -76,3 +76,13 @@ Read only. Main has not changed `quote.ts` or `eodhd-asx.ts` since Codex branche
 1. **Reading the ASX's site feed.** It is free and it matched Yahoo today, but it is unofficial. Without it the ASX check falls back to EODHD's 20 calls a day.
 2. **The limits** (0.5% and 2%), once the first week's gaps are in.
 3. **Hourly prices stay single-source** unless data is paid for.
+
+## 6. What the sources' terms allow (added 24 Dec 2026, evening)
+
+Read on 24 December 2026; a reading, not legal advice.
+
+- **Finnhub should not be the second source without its written approval.** Its [terms](https://finnhub.io/terms-of-service) bar sharing its data, or results worked out from it. This job's logs are public. So the switch stays off while Finnhub is the source.
+- **A gap beside a stock's name gives the price away** to anyone holding Yahoo's figure. The job therefore prints how many names fell within 0.05%, 0.1%, 0.25%, 0.5%, 1% and 2%, and which names disagreed, and never a gap. Those counts still settle the limit after a week.
+- **Twelve Data's free plan is the closest fit found**: US names, 800 calls a day, "internal non-display" use, not commercial use ([terms](https://twelvedata.com/terms)). Whether a free app for friends counts as internal is a question for its support. Using it is the founder's decision.
+- **Barred or too small:** Tiingo's [terms](https://www.tiingo.com/tos) name checking another end-of-day dataset as a use its free plan does not allow. Alpha Vantage allows 25 calls a day. EODHD allows 20 and treats use for a group as commercial.
+- **No free plan that could be read allows its price to be shown to a reader.** So a free second source can check a price and cannot stand in for one.

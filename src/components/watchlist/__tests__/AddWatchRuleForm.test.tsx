@@ -141,3 +141,30 @@ describe('half-typed numbers are refused with the same sentence (follow-up to #3
     expect(await screen.findByText('The alert price must be above 0. Leave it empty for no price level.')).toBeTruthy();
   });
 });
+
+describe('on this device a rule is saved only with plain numbers, as on an account', () => {
+  async function submit(values: Record<string, string>) {
+    const { container } = render(<AddWatchRuleForm />);
+    for (const [name, value] of Object.entries({ symbol: 'NVDA', ...values })) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+    fireEvent.submit(container.querySelector('form')!);
+  }
+
+  it.each(['1e3', '0x10'])('refuses a price of "%s" and saves nothing', async (targetPrice) => {
+    await submit({ targetPrice });
+    expect(await screen.findByText(`The alert price must be a plain number such as 12.50, not "${targetPrice}".`)).toBeTruthy();
+    expect(window.localStorage.getItem('lyra.watchlist.items')).toBeNull();
+  });
+
+  it('refuses a score of "6e1" and saves nothing', async () => {
+    await submit({ targetSignalScore: '6e1' });
+    expect(await screen.findByText('Score must be a plain number such as 12.50, not "6e1".')).toBeTruthy();
+    expect(window.localStorage.getItem('lyra.watchlist.items')).toBeNull();
+  });
+
+  it('still saves a plain price and score', async () => {
+    await submit({ targetPrice: '12.50', targetSignalScore: '70' });
+    expect(await screen.findByText(/Watching NVDA - saved on this device/)).toBeTruthy();
+    const saved = JSON.parse(window.localStorage.getItem('lyra.watchlist.items')!) as Array<Record<string, unknown>>;
+    expect(saved).toMatchObject([{ symbol: 'NVDA', targetBuyPrice: 12.5, targetSignalScore: 70 }]);
+  });
+});
