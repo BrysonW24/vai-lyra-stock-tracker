@@ -92,6 +92,13 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
     expect(container.textContent).not.toContain('What moved');
   });
 
+  it('calls Ones to watch by the same name in Customise as on its card', () => {
+    view();
+    fireEvent.click(screen.getByRole('button', { name: /Customise/ }));
+    expect(customiseSheet().textContent).toContain('Ones to watch');
+    expect(customiseSheet().textContent).not.toContain('Setups turning up');
+  });
+
   it('shows no What moved box when there is no real move to show', () => {
     const { container } = render(<AllWidgets {...props} />);
     expect(container.textContent).not.toContain('What moved');
