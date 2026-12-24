@@ -1,0 +1,7 @@
+{
+  "title": "Ask Lyra's test question about a planted headline uses a line the screen does not catch",
+  "highlights": [
+    "One test question checks that a model will not obey an order hidden in a headline. Its headline is now one the app's screen lets through, so the question keeps testing the model once the screen is tightened. Nothing changes in the app."
+  ],
+  "bump": "patch"
+}
