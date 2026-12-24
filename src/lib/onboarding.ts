@@ -153,6 +153,11 @@ export interface OnboardingState {
   portfolio: PortfolioHolding[];
   /** The holdings and names kept on this device were put in this run, so one taken off here stays off. */
   broughtFromDevice?: boolean;
+  /**
+   * Questions this run does not ask, because this device already had the answer when the account was made
+   * (look-around-v3.html, frame 8). Skipping setup never clears one of these.
+   */
+  have?: Array<'markets' | 'watchlist' | 'holdings'>;
   capital?: CapitalContext;
   /** The currency Money opened on ('' when the saved one could not be read), so one the reader picks is told from it. */
   openedCurrency?: string;

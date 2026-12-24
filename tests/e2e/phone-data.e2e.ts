@@ -73,7 +73,12 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
     }),
   );
   await page.goto('/track-record');
-  await expect(page.getByRole('heading', { name: 'Strong setups by how long you wait', exact: true })).toBeVisible();
+  // The win rate is one tap down: its closed row says the rate, and the figure opens under it.
+  const rose = page.locator('summary').filter({ hasText: 'How often Strong setups rose' });
+  await expect(rose).toContainText('54% rose above costs after 20 days');
+  await fits(page);
+  await rose.click();
+  await expect(page.getByRole('list', { name: 'Strong setups by how long you wait', exact: true })).toBeVisible();
   const summary = page.getByRole('group', { name: '20-day performance' });
   await expect(summary.getByText('Strong setups above costs after 20 days', { exact: true })).toBeVisible();
   await expect(summary.getByText('54%', { exact: true })).toBeVisible();
