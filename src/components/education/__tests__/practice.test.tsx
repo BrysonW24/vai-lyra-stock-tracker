@@ -105,7 +105,7 @@ describe('the Practice page', () => {
   it('says in words when this device has no scan history, and still offers the Paper Bot', () => {
     render(<PracticeView read={{ state: 'no-history' }} solo />);
     expect(screen.getByText("Past setups come from Lyra's scan history.")).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Try it with fake money/ }).getAttribute('href')).toBe('/paper-bot');
+    expect(screen.getByRole('link', { name: /Try it with pretend money/ }).getAttribute('href')).toBe('/paper-bot');
     expect(screen.queryByRole('button', { name: 'Have a go' })).toBeNull();
     expect(screen.getByText('After you log one')).toBeTruthy();
   });
@@ -179,7 +179,7 @@ describe('the Practice page', () => {
     const rows = within(screen.getByRole('region', { name: 'More practice' })).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent?.replace(/Your MDB trade.*/, 'Your MDB trade'))).toEqual([
       'What would you do?A past setup, then what happened',
-      'Try it with fake moneyOpens the Paper Bot',
+      'Try it with pretend moneyOpens the Paper Bot',
       'Reflect on a tradeYour MDB trade',
     ]);
     // A compass, a flask and a book, as drawn; each row with its arrow.

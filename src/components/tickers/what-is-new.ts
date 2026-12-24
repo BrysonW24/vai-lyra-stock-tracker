@@ -134,7 +134,8 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
     const amount = usdShort(award.amountUsd);
     out.push({
       short: `${award.agency} contract${amount ? `, ${amount} so far` : ''}`,
-      long: `A ${award.agency} contract, ${award.dateIs === 'started' ? 'work from' : 'signed'} ${dayWords(award.date)}${amount ? `, ${amount} committed so far` : ''}`,
+      // No "A" before the agency: some need "An".
+      long: `${award.agency} contract, ${award.dateIs === 'started' ? 'work from' : 'signed'} ${dayWords(award.date)}${amount ? `, ${amount} committed so far` : ''}`,
     });
   }
   if (buy) {

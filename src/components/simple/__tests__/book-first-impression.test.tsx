@@ -5,12 +5,16 @@
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SimpleBook, indexMove } from '@/components/simple/SimpleBook';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoMarketContext, type MarketContextSnapshot } from '@/lib/market-context';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { DashboardData } from '@/types/scanner';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
 vi.mock('@/lib/local-portfolio', () => ({
