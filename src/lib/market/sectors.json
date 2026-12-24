@@ -1,5 +1,11 @@
 {
+  "about": "Which sector each stock is in. The two index lists are adapted from Wikipedia and stay under its licence, CC BY-SA 4.0: show a visible Wikipedia credit wherever a sector is shown. The industry codes are SEC's, which are public.",
+  "licence": "https://creativecommons.org/licenses/by-sa/4.0/",
   "readOn": "2026-12-24",
+  "sourcePages": {
+    "us": "https://en.wikipedia.org/w/index.php?oldid=1392937500",
+    "asx": "https://en.wikipedia.org/w/index.php?oldid=1390249775"
+  },
   "wikipedia": {
     "us": {
       "page": "List of S&P 500 companies",

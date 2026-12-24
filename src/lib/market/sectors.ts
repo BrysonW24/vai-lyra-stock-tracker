@@ -5,9 +5,9 @@
  * the industry code the company registered with SEC. A name in none of them has no sector, and a screen says so.
  * Only codes that sort companies cleanly are listed: 7370, for one, holds both Meta and cloud companies.
  *
- * Wikipedia's text is CC BY-SA 4.0, so a screen that shows a sector shows SECTOR_CREDIT. The eleven groups are S&P and
- * MSCI's scheme as Wikipedia reports it; the names here are Lyra's own. The list is read again by hand (`readOn`): the
- * two indexes change a few members a quarter, and a company that leaves keeps its sector until then.
+ * Wikipedia's text is CC BY-SA 4.0, so a screen that shows a sector shows SECTOR_CREDIT, and calls them plainly
+ * "sectors". The list is read again by hand (`readOn`): the two indexes change a few members a quarter, and a company
+ * that leaves keeps its sector until then.
  */
 import list from '@/lib/market/sectors.json';
 
@@ -37,7 +37,7 @@ const wikiPage = (title: string) => `https://en.wikipedia.org/wiki/${encodeURICo
 /** Show this beside any sector: the licence asks for it. */
 export const SECTOR_CREDIT = {
   words: 'Sectors: Wikipedia (CC BY-SA 4.0) and SEC industry codes',
-  licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  licenceUrl: list.licence,
   pages: [wikiPage(list.wikipedia.us.page), wikiPage(list.wikipedia.asx.page)],
   readOn: list.readOn,
 } as const;
