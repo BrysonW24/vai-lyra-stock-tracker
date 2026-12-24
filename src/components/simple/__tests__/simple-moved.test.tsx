@@ -138,7 +138,8 @@ describe('what moved your portfolio today', () => {
   // The row Production stores: the scanner keeps no day change, so it holds a placeholder 0 marked as not read.
   it('never draws a stored scan row with no day change as a flat day, and draws it once live prices have read the move', () => {
     const row = (symbol: string, over: object) => ({ ...demoDashboardData.signals[0]!, symbol, sample: false, priceDay: '2026-12-23', priceFinal: true, ...over });
-    const stored = { priceChange1d: 0, dayChangeUnread: true as const };
+    // What Production returns for a stored scan row: the scanner stores no day change, so it is not a number (lib/data.ts).
+    const stored = { priceChange1d: Number.NaN };
     const held = [holding('NVDA', 1020, null, { scanned: true }), holding('CBA.AX', 1010, 1)];
     render(<SimpleMoved data={account(held, { signals: [row('NVDA', stored)] as DashboardData['signals'] })} />);
     expect(bars()).toEqual(['CBA.AX+A$10']);
