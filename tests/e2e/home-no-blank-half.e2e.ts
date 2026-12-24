@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { asReturningVisitor, expect, test } from './support';
 
 /**
- * Home on a laptop never leaves half a row blank, whichever card is added or taken off in Customise: a card with
+ * Home on a laptop never leaves half a row blank, as it first opens and whichever card is added or taken off in Customise: a card with
  * nothing beside it takes the row. Measured in the browser, since only layout shows it.
  */
 test.use({ viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false });
@@ -25,12 +25,13 @@ const blankBeside = (page: Page) =>
       });
   });
 
-test('no card added to or taken off Home leaves half a row blank', async ({ page }) => {
+test('Home leaves no half row blank, as it opens or with a card added or taken off', async ({ page }) => {
   await asReturningVisitor(page);
   // A first visit opens the Quick tour over Home, and it catches every click until it is closed.
   await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
   await page.goto('/');
   await expect(page.locator('[data-home-wide]')).toBeVisible();
+  await expect.poll(async () => (await blankBeside(page)).filter(({ alone }) => alone), { message: 'before any change: cards alone in half a row' }).toEqual([]);
   await page.getByRole('button', { name: 'Customise', exact: true }).click();
   const sheet = page.getByRole('dialog');
   const changes = await sheet.locator('[data-customise^="add:"], [data-customise^="remove:"]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-customise')!));
