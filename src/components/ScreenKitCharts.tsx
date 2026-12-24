@@ -84,8 +84,8 @@ function scaleFor(low: number, high: number): { marks: number[]; top: number; bo
 }
 
 /**
- * The days along the foot of a chart, each at its own place in the period. Under 375 wide "Dec 2025" and the
- * "Apr 2026" after it met and printed over each other, so there a year goes under its month, in the room the chart
+ * The days along the foot of a chart, each at its own place in the period. Under 400 wide "Dec 2025" and the
+ * "Apr 2026" after it met, or all but met in a wider font, so there a year goes under its month, in the room the chart
  * already keeps below it.
  */
 function FootDays({ days }: { days: string[] }) {
@@ -94,8 +94,8 @@ function FootDays({ days }: { days: string[] }) {
     const lean = at === 0 ? '' : at === 100 ? '-translate-x-full text-right' : '-translate-x-1/2 text-center';
     const [, month, year] = /^(\D+) (\d{4})$/.exec(day) ?? [];
     return (
-      <span key={`${day}-${position}`} data-foot-day aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 max-[374px]:mt-[3px] max-[374px]:leading-[12px] ${lean}`} style={{ left: `${at}%` }}>
-        {year ? <>{month} <span className="max-[374px]:block">{year}</span></> : day}
+      <span key={`${day}-${position}`} data-foot-day aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 max-[399px]:mt-[3px] max-[399px]:leading-[12px] ${lean}`} style={{ left: `${at}%` }}>
+        {year ? <>{month} <span className="max-[399px]:block">{year}</span></> : day}
       </span>
     );
   });
