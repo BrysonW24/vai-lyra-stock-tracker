@@ -1,8 +1,0 @@
-{
-  "title": "Delivery recovery: a read that may have arrived is not sent twice",
-  "highlights": [
-    "Still switched off, so nothing changes for anyone yet.",
-    "When it is on, an evening read, briefing or morning guide whose outcome is unknown counts as that day's one, so a later run never sends it a second time. A read that was plainly refused can still be tried again."
-  ],
-  "bump": "patch"
-}

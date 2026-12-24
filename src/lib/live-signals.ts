@@ -501,6 +501,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
     // formatters; the supabase merge restores the DB's real hourly value (2026-08-14).
     priceChange1h: Number.NaN,
     priceChange1d: prevClose ? ((close[last] - prevClose) / prevClose) * 100 : 0,
+    ...(prevClose ? {} : { dayChangeUnread: true as const }),
     rsi: snap.rsi14,
     previousRsi: rsi[i - 1],
     rsiDelta: snap.rsiD1,
@@ -747,6 +748,9 @@ export async function applyLiveSignals(
         ? {
             ...signal,
             ...computed,
+            // The scanner stores no day change, so every stored row comes marked as unread. These prices are what
+            // read it, so their own answer stands: the row's mark must not outlive the figure that replaced it.
+            dayChangeUnread: computed.dayChangeUnread,
             priceChange1h:
               base === 'db' && Number.isFinite(signal.priceChange1h)
                 ? signal.priceChange1h

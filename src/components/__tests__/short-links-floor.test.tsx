@@ -87,7 +87,7 @@ describe('/tickers parts', () => {
 
   it('a name Lyra does not scan: 12px heading, each example 44px on touch and 28px with a mouse', () => {
     const { container } = render(
-      <TickerNotScanned symbol="ZZZZ" scannedCount={40} listedCount={40} examples={[{ symbol: 'NVDA', companyName: 'Nvidia' }, { symbol: 'AMD', companyName: 'AMD' }] as never} />,
+      <TickerNotScanned symbol="ZZZZ" priceRead={{ valid: false }} examples={[{ symbol: 'NVDA', companyName: 'Nvidia' }, { symbol: 'AMD', companyName: 'AMD' }] as never} />,
     );
     expect(under(container)).toEqual([]);
     for (const symbol of ['NVDA', 'AMD']) {

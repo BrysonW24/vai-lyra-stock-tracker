@@ -1,7 +1,0 @@
-{
-  "title": "Groundwork for importing and undoing",
-  "highlights": [
-    "Three shared pieces are in place for the screens that use them next: a box to tick beside a name, the box that takes a file, and the green line that says something was done, with Undo.",
-    "Nothing on your screens changes yet."
-  ]
-}
