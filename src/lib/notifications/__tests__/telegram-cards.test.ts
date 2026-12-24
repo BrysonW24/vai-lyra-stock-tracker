@@ -469,6 +469,69 @@ describe('a review of the reader\'s own holdings', () => {
   });
 });
 
+describe('the weekly report', () => {
+  const weekly = (figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type: 'weekly_report',
+        title: '3 strong setups and 5 to watch this week',
+        body: 'Scanner this week: 38 symbols scored, 3 strong setups, 5 watchlist setups, 2 alerts sent.\nPortfolio this week: +5.4% across 4 measured positions.',
+        triggerReason: 'Scheduled weekly report for Saturday 12 December',
+        relatedEntityType: undefined,
+        relatedEntityId: undefined,
+        url: '/radar',
+        dedupeKey: 'weekly_report:u1:2026-12-12',
+        payload: figures,
+      }),
+    );
+  const week = { strong_setups: 3, watchlist_setups: 5, session_date: '2026-12-11', performance_pct: 5.4, positions_measured: 4, positions_skipped: 0, left_out: '' };
+
+  it('reads as the approved message: the return, across how many shares, the setups, the week it covers', () => {
+    expect(weekly(week)).toBe(
+      [
+        '<b>Your week: up 5.4%</b>',
+        '',
+        '🔺 <b>+5.4%</b> across your 4 shares',
+        '3 names looked like they were turning up.',
+        '<i>Week to Fri 11 Dec · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('says a fall, a flat week, one share and one or no setups in their own words', () => {
+    expect(weekly({ ...week, performance_pct: -2.14, positions_measured: 1, strong_setups: 1 }).split('\n').slice(0, 4)).toEqual([
+      '<b>Your week: down 2.1%</b>',
+      '',
+      '🔻 <b>-2.1%</b> on your 1 share',
+      '1 name looked like it was turning up.',
+    ]);
+    expect(weekly({ ...week, performance_pct: 0.04, strong_setups: 0 }).split('\n').slice(0, 4)).toEqual([
+      '<b>Your week: flat</b>',
+      '',
+      '<b>0.0%</b> across your 4 shares',
+      'No names looked like they were turning up.',
+    ]);
+  });
+
+  it('says what the return leaves out', () => {
+    const text = weekly({ ...week, positions_skipped: 1, left_out: '2 positions left out - no cost saved' });
+    expect(text).toContain('turning up.\n1 left out with no stored prices.\n2 positions left out - no cost saved.\n<i>Week to');
+  });
+
+  it('with no return to show, the week is the setups alone', () => {
+    const none = { strong_setups: 3, session_date: '2026-12-11' };
+    expect(weekly(none)).toBe('<b>3 names looked like they were turning up this week</b>\n\n<i>Week to Fri 11 Dec · Research, not advice.</i>');
+    expect(weekly({ ...none, strong_setups: 0 }).split('\n')[0]).toBe('<b>A quiet week: no names were turning up</b>');
+    expect(weekly({ ...none, positions_measured: 0, left_out: '2 positions left out - no cost saved' })).toContain('\n\nNo return to show, 2 positions left out - no cost saved.\n<i>');
+  });
+
+  it('keeps the older message when the week it covers is not stored', () => {
+    for (const figures of [{ strong_setups: 3 }, { strong_setups: 3, session_date: '2026-13-45' }, { session_date: '2026-12-11' }]) {
+      expect(weekly(figures)).toContain('3 strong setups and 5 to watch this week');
+    }
+  });
+});
+
 describe('the company line', () => {
   it('uses the words stored with the event before the ones that ship with the app', () => {
     const text = watched({ current_move_pct: 11.2, ticker_name: 'Micron', ticker_what: 'computer memory' });
@@ -590,6 +653,30 @@ describe('sent through the dispatcher', () => {
     expect(message!.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/portfolio\?nid=.+&ch=telegram$/);
     // The best and the hardest name are put into words once, when the event is stored.
     expect((data.notification_events[0]!.payload as Row).ticker_words).toEqual({ ADBE: { name: 'Adobe', what: 'design software' }, TXN: { name: 'Texas Instruments', what: 'chips' } });
+  });
+
+  it('sends the weekly report with a button to the portfolio when there is a return, and to the setups when there is none', async () => {
+    const send = async (payload: Record<string, unknown>, day: string) => {
+      const data = tables();
+      await dispatchNotificationEvent(fakeSupabase(data), {
+        userId: 'u1',
+        type: 'weekly_report',
+        title: '3 strong setups this week',
+        body: 'Scanner this week: 38 symbols scored.',
+        url: '/radar',
+        relevanceScore: 100,
+        payload,
+        dedupeKey: `weekly_report:u1:${day}`,
+      });
+      return sent().at(-1)!;
+    };
+    const measured = await send({ strong_setups: 3, session_date: '2026-12-11', performance_pct: 5.4, positions_measured: 4 }, '2026-12-12');
+    expect(measured.text.split('\n')[0]).toBe('<b>Your week: up 5.4%</b>');
+    expect(measured.reply_markup!.inline_keyboard.flat().map((button) => button.text)).toEqual(['Why?', 'Mute a name', 'Less like this', 'See your portfolio']);
+    expect(measured.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/portfolio\?/);
+    const setupsOnly = await send({ strong_setups: 3, session_date: '2026-12-18' }, '2026-12-19');
+    expect(setupsOnly.reply_markup!.inline_keyboard.flat().at(-1)).toMatchObject({ text: 'See all setups' });
+    expect(setupsOnly.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/radar\?/);
   });
 
   it('writes the way in as text when the app has no https address for a button', async () => {
