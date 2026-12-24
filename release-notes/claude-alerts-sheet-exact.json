@@ -1,0 +1,8 @@
+{
+  "title": "The alerts sheet and list match their drawing",
+  "highlights": [
+    "The sheet for one name opens on its moves, with no extra switches above them.",
+    "The list is titled Alerts, puts the names that are off last, and has no Done button.",
+    "A name is turned off in the list, and stays where it is until you open the list again; its own sheet says when it is off and offers Turn on."
+  ]
+}
