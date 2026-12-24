@@ -64,7 +64,9 @@ const HELP: string[] = [
 const money = (n: number) => `$${n.toLocaleString()}`;
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
 
-function statusLines(s: Awaited<ReturnType<typeof getPaperAccountSummary>>): string[] {
+const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now. Try again soon.'] };
+
+function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSummary>>>): string[] {
   return [
     `equity ${money(s.equity)}  ·  unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`,
     `${s.openPositions} open position${s.openPositions === 1 ? '' : 's'}  ·  ${s.fillCount} fill${s.fillCount === 1 ? '' : 's'}`,
@@ -95,6 +97,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
 
     case 'status': {
       const s = await getPaperAccountSummary();
+      if (!s) return UNREAD;
       const channels = activeChannels();
       return { ok: true, kind: 'status', lines: [...statusLines(s), `channels: ${channels.length ? channels.join(', ') : 'in-app only (set TELEGRAM_* to enable Telegram)'}`] };
     }
@@ -102,12 +105,14 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
     case 'pos':
     case 'positions': {
       const s = await getPaperAccountSummary();
+      if (!s) return UNREAD;
       if (!s.positions.length) return { ok: true, kind: 'positions', lines: ['No open paper positions. Try `propose NVDA 10`.'] };
       return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${p.avgEntryPrice} -> ${p.currentPrice}  ${signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
     }
 
     case 'pnl': {
       const s = await getPaperAccountSummary();
+      if (!s) return UNREAD;
       return { ok: true, kind: 'pnl', lines: [`unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%) across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${money(s.equity)}`] };
     }
 

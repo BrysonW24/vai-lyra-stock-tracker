@@ -220,8 +220,8 @@ export async function executeBotRun(intent: OrderIntent, owner: string): Promise
   // to save to (false) it is kept for the session, and the page says so before the tap.
   const kept = await persistFillIfAuthed(fill, intent);
   if (kept && kept !== 'saved') return { status: 'error', error: FILL_NOT_KEPT[kept], saved: kept };
-  // The fill now LIVES in the paper account so it can be viewed + analysed (positions, P/L, track record).
-  recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
+  // The session store takes a fill only when there is no account to keep it.
+  if (!kept) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
   recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ $${fill.fillPrice} (notional $${fill.notional.toLocaleString()})` });
   return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill };
 }
@@ -244,6 +244,7 @@ export async function runClose(symbol: string, owner: string): Promise<CloseRun>
   const sym = symbol.toUpperCase();
   const data = await getDashboardData();
   const summary = await getPaperAccountSummaryAuthAware();
+  if (!summary) return { status: 'error', symbol: sym, error: 'Lyra could not read your practice account, so nothing was sold. Try it again.' };
   const pos = summary.positions.find((p) => p.symbol === sym);
   if (!pos || pos.quantity <= 0) return { status: 'no_position', symbol: sym };
 
@@ -266,9 +267,9 @@ export async function runClose(symbol: string, owner: string): Promise<CloseRun>
 
   const fill = simulatePaperFill(intent, referencePrice);
   const kept = await persistCloseIfAuthed(sym, fill.fillPrice, fill.simulatedFee); // durable if authed
-  if (kept && kept !== 'saved') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
-  const closed = closePaperPosition(sym, fill.fillPrice, fill.simulatedFee); // in-memory realised P/L
-  const realisedPnl = closed?.realisedPnl;
+  if (typeof kept === 'string') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
+  // The figure comes from the reader's own saved trades; the session store only when there is no account.
+  const realisedPnl = kept ? kept.realisedPnl : closePaperPosition(sym, fill.fillPrice, fill.simulatedFee)?.realisedPnl;
   recordFlag(owner, {
     kind: 'fill',
     symbol: sym,

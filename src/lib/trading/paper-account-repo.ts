@@ -161,16 +161,7 @@ export function rollupPersisted(input: {
 
 // ---- Auth resolution ------------------------------------------------------
 
-/** The signed-in user + RLS client, or null when Supabase is unconfigured / no session (demo mode). */
-async function resolveAuthed(): Promise<{ supabase: ServerClient; userId: string } | null> {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
-  return { supabase, userId: data.user.id };
-}
-
-/** The account to write to, or why there is none. A sign-in that could not be checked is not "nobody is signed in". */
+/** The signed-in reader, or why there is none. A sign-in that could not be checked is not "nobody is signed in". */
 async function resolveWriter(): Promise<{ supabase: ServerClient; userId: string } | false | 'not_saved'> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return false;
@@ -180,13 +171,15 @@ async function resolveWriter(): Promise<{ supabase: ServerClient; userId: string
 }
 
 async function getOrCreateAccount(supabase: ServerClient, userId: string): Promise<{ id: string; starting_cash: number } | null> {
-  const { data: existing } = await supabase
+  const { data: existing, error: readErr } = await supabase
     .from('paper_accounts')
     .select('id, starting_cash')
     .eq('user_id', userId)
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
+  // An unread account is not a missing one. Making another would put the next trade where nobody looks.
+  if (readErr) return null;
   if (existing) return existing as { id: string; starting_cash: number };
   // Start a NEW account from the user's real available cash, not a $100k fantasy - a beginner
   // should build a track record at the size they can actually deploy. Fall back to a realistic
@@ -324,9 +317,9 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
 /**
  * Save a full close for a signed-in reader: mark the open trade rows closed with their realised P/L,
  * delete the position, then the sell line and a point on the equity curve. Answers false when there is
- * no account to save to. Never throws.
+ * no account to save to. Never throws. A saved close carries its realised P/L, from the reader's own rows.
  */
-export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number): Promise<false | SaveOutcome> {
+export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number }> {
   let started = false;
   try {
     const writer = await resolveWriter();
@@ -367,7 +360,7 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     ]);
     if (orderErr) console.warn(JSON.stringify({ event: 'lyra.paper_order_line_failed', code: orderErr.code ?? 'unknown' }));
     await snapshotEquity(supabase, userId, account);
-    return 'saved';
+    return { realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, 0)) };
   } catch {
     return started ? 'unsure' : 'not_saved';
   }
@@ -391,8 +384,8 @@ export async function readPersistedSummary(
       .order('captured_at', { ascending: true })
       .limit(120),
   ]);
-  // If the core reads errored (RLS/network), return null so the caller falls back to in-memory
-  // rather than rendering an empty account that looks like data loss.
+  // If the core reads errored (RLS/network), null says it could not be read: never an empty account
+  // that looks like data loss.
   if (posRes.error || tradeRes.error) return null;
   const posRows = posRes.data;
   const tradeRows = (tradeRes.data ?? []) as Array<{ symbol: string; fees: number | null; exit_time: string | null; realised_pnl: number | null }>;
@@ -416,28 +409,22 @@ export async function readPersistedSummary(
 }
 
 /**
- * Auth-aware account summary: persisted (durable, per-user) for a signed-in user, else the in-memory
- * session summary (demo). This is what the /api/trading/paper-account endpoint + the CLI should read.
+ * The practice account to show: the reader's own when they are signed in, an empty one marked signedOut
+ * when nobody is, and null when it could not be read. The session store is only for a site with no
+ * accounts at all.
  */
-export async function getPaperAccountSummaryAuthAware(): Promise<PaperAccountSummary> {
-  const supabaseConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
+export async function getPaperAccountSummaryAuthAware(): Promise<PaperAccountSummary | null> {
+  const hasAccounts = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
   try {
-    const auth = await resolveAuthed();
-    if (auth) {
-      const account = await getOrCreateAccount(auth.supabase, auth.userId);
-      if (account) {
-        const summary = await readPersistedSummary(auth.supabase, auth.userId, account);
-        if (summary) return summary;
-      }
-    } else if (supabaseConfigured) {
-      // Configured deploy, no session: the shared in-memory store holds other operators' fills,
-      // so return an empty account rather than leak them. Only demo mode reads the in-memory store.
-      // It says nobody is signed in, so the page can say a fill made now is not saved.
-      return { ...emptyPaperAccountSummary(), signedOut: true };
+    const writer = await resolveWriter();
+    if (writer === 'not_saved') return null;
+    if (writer) {
+      const account = await getOrCreateAccount(writer.supabase, writer.userId);
+      return account ? await readPersistedSummary(writer.supabase, writer.userId, account) : null;
     }
   } catch {
-    // In a configured deploy an auth/read failure must not fall back to the shared store.
-    if (supabaseConfigured) return emptyPaperAccountSummary();
+    return hasAccounts ? null : getInMemorySummary();
   }
-  return getInMemorySummary();
+  // It says nobody is signed in, so the page can say a fill made now is not saved.
+  return hasAccounts ? { ...emptyPaperAccountSummary(), signedOut: true } : getInMemorySummary();
 }

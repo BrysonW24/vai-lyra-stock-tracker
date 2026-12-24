@@ -3,7 +3,7 @@
  * real engine and the real save run here, over a small database held in memory that can refuse a write
  * or lose its answer.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 
 type Row = Record<string, unknown>;
@@ -75,8 +75,11 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
 
+import { GET as readAccount } from '@/app/api/trading/paper-account/route';
 import { buildPaperOrderIntent } from '../order-intent-builder';
 import { listFlags } from '../notifications-store';
+import { getPaperAccountSummaryAuthAware } from '../paper-account-repo';
+import { getPaperAccountSummary as sessionStore } from '../paper-account-store';
 import { executeBotRun, runClose } from '../paper-bot';
 import { runPaperBotCommand } from '../paper-bot-commands';
 import type { AiCreds } from '@/lib/ai/run-agent';
@@ -215,5 +218,86 @@ describe('the same at the command line', () => {
     await executeBotRun(order(2), owner);
     db.fail['paper_trades.update'] = { code: '42501' };
     expect(await run(`close ${NAME}`)).toEqual({ ok: false, kind: 'error', lines: ['Lyra could not save this, so nothing was sold. Try it again.'] });
+  });
+});
+
+describe('a practice account that cannot be read', () => {
+  beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example'));
+  afterEach(() => void vi.unstubAllEnvs());
+
+  /** Another signed-in reader, and a visitor who is not signed in, each buy the name first. */
+  async function othersBuy() {
+    db.user = 'reader-b';
+    await executeBotRun(order(4), 'reader-b');
+    db.user = null;
+    await executeBotRun(order(7), 'visitor');
+    db.user = 'reader-a';
+  }
+
+  it.each([
+    ['the account', 'paper_accounts.select'],
+    ['a new account', 'paper_accounts.insert'],
+    ['the positions', 'paper_positions.select'],
+    ['the trades', 'paper_trades.select'],
+  ])('says so when %s cannot be had, and shows no trades', async (_what, step) => {
+    await othersBuy();
+    db.fail[step] = { code: '57014' };
+    expect(await getPaperAccountSummaryAuthAware()).toBeNull();
+    db.tables.paper_accounts = [];
+    db.fail[step] = { code: '57014' };
+    const answer = await readAccount();
+    expect(answer.status).toBe(503);
+    expect(await answer.json()).toEqual({ ok: false });
+  });
+
+  it('is unread, not signed out, when the sign-in could not be checked', async () => {
+    await othersBuy();
+    Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
+    expect(await getPaperAccountSummaryAuthAware()).toBeNull();
+  });
+
+  it('is not made a second time when the first cannot be read', async () => {
+    await executeBotRun(order(2), owner);
+    db.fail['paper_accounts.select'] = { code: '57014' };
+    expect((await executeBotRun(order(1), owner)).status).toBe('error');
+    expect(db.tables.paper_accounts).toHaveLength(1);
+  });
+
+  it('sells nothing', async () => {
+    await othersBuy();
+    await executeBotRun(order(2), owner);
+    db.fail['paper_positions.select'] = { code: '57014' };
+    expect(await runClose(NAME, owner)).toMatchObject({ status: 'error', error: 'Lyra could not read your practice account, so nothing was sold. Try it again.' });
+    expect(position()).toMatchObject({ quantity: 4 });
+    expect((db.tables.paper_positions ?? []).map((row) => row.quantity)).toEqual([4, 2]);
+  });
+});
+
+describe('two signed-in readers', () => {
+  beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example'));
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it('each see and close only their own trades', async () => {
+    db.user = 'reader-b';
+    await executeBotRun(order(4), 'reader-b');
+    db.user = 'reader-a';
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ positions: [], fillCount: 0 });
+    expect((await runClose(NAME, owner)).status).toBe('no_position');
+
+    const buy = (await executeBotRun(order(2), owner)).fill!;
+    expect((await getPaperAccountSummaryAuthAware())?.positions).toMatchObject([{ symbol: NAME, quantity: 2 }]);
+    const closed = await runClose(NAME, owner);
+    const sell = closed.fill!;
+    expect(closed.realisedPnl).toBeCloseTo((sell.fillPrice - buy.fillPrice) * 2 - buy.simulatedFee - sell.simulatedFee, 1);
+    expect(trades().filter((row) => row.exit_time).map((row) => row.user_id)).toEqual(['reader-a']);
+
+    db.user = 'reader-b';
+    expect((await getPaperAccountSummaryAuthAware())?.positions).toMatchObject([{ symbol: NAME, quantity: 4 }]);
+  });
+
+  it('keep their trades in their accounts, not the session store', async () => {
+    const before = (await sessionStore()).fillCount;
+    await executeBotRun(order(2), owner);
+    expect((await sessionStore()).fillCount).toBe(before);
   });
 });

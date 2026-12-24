@@ -112,6 +112,12 @@ describe('Practice trading', () => {
     expect(practiceChange({ equity: 0, startingEquity: 0 })).toBeNull();
   });
 
+  it('says it could not be read when it was not, never that there are no trades', () => {
+    const { container } = render(<SimplePractice account={null} />);
+    expect(container.textContent).toContain('Could not be read just now');
+    expect(container.textContent).not.toMatch(/No (paper|pretend) trades yet/);
+  });
+
   it('says there are no paper trades yet and offers the first one', () => {
     const { container } = render(<SimplePractice account={emptyPaperAccountSummary()} />);
     expect(screen.getByText('No paper trades yet')).toBeTruthy();
