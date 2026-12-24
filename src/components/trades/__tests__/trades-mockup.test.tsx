@@ -64,20 +64,29 @@ describe('the Trade log, as drawn', () => {
       expect(screen.getAllByText('$120.20')).toHaveLength(2);
     });
 
-    it('says the company and the day, with the year only for an older trade', () => {
-      const { container } = show(trade({ id: 'local-1' }), trade({ id: 'local-2', traded_on: '2025-03-10' }));
+    it('says the company and the day given, the year only for an older trade, and that no day was given where none was', () => {
+      const { container } = show(trade({ id: 'local-1', traded_on: '2026-12-08' }), trade({ id: 'local-2', traded_on: '2025-03-10' }), trade({ id: 'local-3' }));
       expect(container.textContent).toContain('NVIDIA · Semiconductors · Tue 8 Dec');
       expect(container.textContent).toContain('NVIDIA · Semiconductors · 10 Mar 2025');
+      expect(container.textContent).toContain('NVIDIA · Semiconductors · day not given');
     });
 
     it('names the day in the Undo sheet, and the time it was logged in the opened row', async () => {
-      show(trade({}));
+      show(trade({ traded_on: '2026-12-08' }));
       fireEvent.click(screen.getByRole('button', { name: /^BUY NVDA/ }));
       expect(await screen.findByText(/^Logged on 8 Dec at \d{1,2}:\d{2} [ap]m\.$/)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       // The sheet joins a sentence's last two words with a no-break space (keepLastWords); read here as a plain one.
       const sheet = (screen.getByRole('dialog', { name: 'Undo this trade?' }).textContent ?? '').replace(/\s+/g, ' ');
       expect(sheet).toContain('Bought 20 NVDA at $120.20 on Tue 8 Dec.');
+    });
+
+    it('does not say a day in the Undo sheet that was never given', () => {
+      show(trade({}));
+      fireEvent.click(screen.getByRole('button', { name: /^BUY NVDA.*day not given, logged Tue 8 Dec/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      const sheet = (screen.getByRole('dialog', { name: 'Undo this trade?' }).textContent ?? '').replace(/\s+/g, ' ');
+      expect(sheet).toContain('Bought 20 NVDA at $120.20, day not given.');
     });
   });
 

@@ -4,7 +4,7 @@ import { ChevronRight, FileCheck } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { TickerNews } from '@/components/tickers/TickerNews';
-import { TickerPriceChart } from '@/components/tickers/TickerPriceChart';
+import { LastMonthLine } from '@/components/tickers/LastMonthLine';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
@@ -12,7 +12,7 @@ import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { TickerLogo } from '@/components/TickerLogo';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
 import { HeadlineFigure, ICON, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
-import { dayChangeLine, priceNote, priceText, readNotice } from '@/lib/ticker-screen';
+import { dayChangeLine, priceNote, priceText, readNotice, unreadPrice } from '@/lib/ticker-screen';
 
 /**
  * The ticker page: who, the price, the two buttons, why it is one to watch with
@@ -32,10 +32,8 @@ interface TickerDetailProps {
   watching?: boolean;
   /** The clock the notes are read against; a test passes a fixed one. */
   now?: Date;
-  /** The live engine's year of daily closes for the price card's chart; absent when it was not read. */
+  /** The live engine's year of daily closes, for the price card's last month; absent when it was not read. */
   series?: DailyPriceSeries;
-  /** The account's checked watch level for the chart's dashed line (Solo reads its own in the browser). */
-  accountLevel?: number;
   /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
   doing?: ReactNode;
   /** The "What is new" card (ticker-v3.html), read by the page; it draws nothing when the name has no dated item. */
@@ -46,11 +44,12 @@ interface TickerDetailProps {
   sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing, whatIsNew, watchTags, sourceLine }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, doing, whatIsNew, watchTags, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
-  const solo = mode === 'solo';
-  const change = dayChangeLine(signal, mode);
-  const notice = readNotice(signal, mode, now);
+  const unread = unreadPrice(signal, mode);
+  const change = unread ? null : dayChangeLine(signal, mode);
+  // An unread price is said inside the price card, under the last one; any other trouble stays above it.
+  const notice = unread ? null : readNotice(signal, mode, now);
   return (
     <section className="grid gap-[12px]">
       {/* ticker-v3.html's order on a phone: who, the price, the two buttons, why it is one to watch with the score,
@@ -75,9 +74,18 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-span-2 lg:row-start-2" data-testid="ticker-quote">
           {notice ? <Notice kind="trouble" headline={notice.headline} facts={notice.facts} /> : null}
           <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
-            <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change.text} tone={change.tone} note={priceNote(signal, mode, now) ?? undefined} />
+            <div className="flex items-end justify-between gap-[12px]">
+              <div className="min-w-0">
+                <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change?.text} tone={change?.tone} note={(unread ? unread.note : priceNote(signal, mode, now)) ?? undefined} />
+              </div>
+              {unread ? null : <LastMonthLine symbol={signal.symbol} series={series} />}
+            </div>
+            {unread ? (
+              <div className="mt-[16px]">
+                <Notice kind="caution" headline={unread.headline} lines={unread.lines} />
+              </div>
+            ) : null}
             <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
-            <TickerPriceChart symbol={signal.symbol} series={series} solo={solo} accountLevel={accountLevel} />
           </section>
         </div>
         <div className="min-w-0 lg:col-start-2 lg:row-start-2">

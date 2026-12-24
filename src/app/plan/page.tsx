@@ -130,7 +130,6 @@ export default async function PlanPage({ searchParams }: Props) {
         defaultAccountSize={defaultAccountSize}
         baseCurrency={baseCurrency}
         defaultMaxPositionPct={defaultMaxPositionPct}
-        crossCurrencyDefault={baseCurrency !== null && baseCurrency.toUpperCase() !== 'USD'}
         hasCapitalOnFile={hasCapitalOnFile}
         cashWithoutCurrency={cashWithoutCurrency}
         heldValue={heldValue}

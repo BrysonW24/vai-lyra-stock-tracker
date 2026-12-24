@@ -6,10 +6,12 @@ import { BookOpen, Plus } from 'lucide-react';
 import { Action, ICON, IconTile, Tag, TextAction } from '@/components/ScreenKit';
 import { ConfirmSheet, Sheet } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
+import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { clockTime, formatCurrency, formatNumber, formatSessionDay, formatShares, formatWholeCurrency } from '@/lib/format';
 import { LoggedWords, LogTradeForm, type LoggedTrade } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
+import { loggedDay, savedDay, savedDayWords } from '@/components/trades/trade-day';
 import { takeHandOver } from '@/lib/hand-over';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
@@ -55,8 +57,8 @@ interface TradeLog {
   source: string | null;
   created_at: string;
   undone_at: string | null;
-  /** The day the reader said they bought (YYYY-MM-DD), when it was not the day it was logged. */
-  traded_on?: string;
+  /** The day saved with the trade (YYYY-MM-DD). `savedDay` says whether the reader gave it. */
+  traded_on?: string | null;
   /** A brokerage fee the reader typed; already inside cash_delta. */
   fee?: number;
   /** What the trade was priced in. Null on rows from before migration 027: the live database holds no account trade logs, so none is read as dollars. */
@@ -86,8 +88,10 @@ function currencyOfTrade(log: TradeLog): string {
   return tradeCurrency(log.symbol, log.currency);
 }
 
+const known = (code: string): boolean => /^[A-Z]{3}$/.test(code);
+
 function tradeAmount(amount: number, code: string): string {
-  return /^[A-Z]{3}$/.test(code)
+  return known(code)
     ? formatCurrency(amount, code)
     : `${formatNumber(amount, 2)} (currency unknown)`;
 }
@@ -95,7 +99,7 @@ function tradeAmount(amount: number, code: string): string {
 /** Cash as the render writes it, "-$2,404": no ".00" on a whole amount, and the cents kept when there are any (a fee, part shares). */
 function cashAmount(amount: number, code: string): string {
   const whole = Math.round(amount * 100) % 100 === 0;
-  return whole && /^[A-Z]{3}$/.test(code) ? formatWholeCurrency(amount, code) : tradeAmount(amount, code);
+  return whole && known(code) ? formatWholeCurrency(amount, code) : tradeAmount(amount, code);
 }
 
 /**
@@ -104,16 +108,18 @@ function cashAmount(amount: number, code: string): string {
  * reversal path. This reads user_trade_logs (RLS-scoped) newest-first and offers a durable Undo
  * per applied row, calling DELETE /api/trades (undo is reverse-chronological per symbol).
  */
-/** "Tue 8 Dec": the day the reader gave, else the day it was logged where they are. An older year is written out: "8 Dec 2025". */
-function tradeDay(log: TradeLog): string {
-  const day = log.traded_on ?? new Date(log.created_at).toLocaleDateString('en-CA');
-  return day.slice(0, 4) === String(new Date().getFullYear()) ? dayLabel(day) : writtenDay(day);
-}
+/** "Tue 8 Dec", and an older year written out: "8 Dec 2025". */
+const dayOut = (day: string): string => (day.slice(0, 4) === String(new Date().getFullYear()) ? dayLabel(day) : writtenDay(day));
 
-/** The day, with the time it was logged when the reader gave no day. */
+/** The day the reader gave, or that none was given. */
+const tradeDay = (log: TradeLog): string => savedDayWords(log, dayOut);
+
+/** The same, with when it was logged where the reader gave no day. */
 function tradeDate(log: TradeLog): string {
-  if (log.traded_on) return tradeDay(log);
-  return `${tradeDay(log)} ${new Date(log.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+  const saved = savedDay(log);
+  if (saved.kind === 'given') return tradeDay(log);
+  const time = new Date(log.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return saved.kind === 'none' ? `day not given, logged ${dayOut(loggedDay(log))} ${time}` : `${tradeDay(log)} ${time}`;
 }
 
 export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; names?: Record<string, string> }) {
@@ -313,52 +319,63 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
                 const currency = currencyOfTrade(log);
                 const buying = log.side === 'buy';
                 const name = names[log.symbol];
+                // A ticker or a price never breaks across lines. Under 375 wide the shares and the price take a line of their
+                // own: it runs on below the amount, which is one line, so neither squeezes the other.
+                const apart = known(currency);
                 const title = (
-                  <>
-                    <TickerLogo symbol={log.symbol} companyName={name} drawn size={36} />
-                    <span className="min-w-0 flex-1 break-words">
-                      <span className="block font-semibold text-ink max-md:text-body">
-                        <span>{log.symbol}</span>
-                        {' · '}{formatShares(Math.abs(log.quantity_delta))} <span className="sr-only">shares</span> at <span>{tradeAmount(log.fill_price, currency)}</span>
-                      </span>
-                      {/* One line, as drawn. The company shortens before the day does. */}
-                      <span className="flex text-xs text-ink-3 md:hidden">
-                        {name && <span className="truncate">{name}</span>}
-                        <span className="shrink-0 whitespace-pre">{name ? ' · ' : ''}{tradeDay(log)}</span>
-                      </span>
+                  <span className="block font-semibold text-ink max-md:text-body">
+                    <span className="whitespace-nowrap">{log.symbol}</span>
+                    <span className={apart ? 'max-[374px]:hidden' : undefined}>{' · '}</span>
+                    <span className={apart ? 'max-[374px]:block max-[374px]:whitespace-nowrap' : undefined}>
+                      {formatShares(Math.abs(log.quantity_delta))} <span className="sr-only">shares</span> at <span className={apart ? 'whitespace-nowrap' : undefined}>{tradeAmount(log.fill_price, currency)}</span>
                     </span>
-                  </>
+                  </span>
                 );
+                const cash = cashLine(log, currency);
                 return (
                   <Fragment key={log.id}>
-                    <tr className="border-line first:border-t-0 max-md:relative max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:border-t max-md:px-[16px] max-md:pt-[10px] md:border-t">
-                      <td className="text-xs text-ink-3 max-md:hidden md:px-3 md:py-2">{tradeDate(log)}</td>
-                      <td className="min-w-0 max-md:col-start-1 max-md:row-start-1 md:px-3 md:py-2">
-                        {applied ? (
-                          <button
-                            type="button"
-                            aria-expanded={open}
-                            aria-label={`${log.side.toUpperCase()} ${log.symbol} ${formatShares(Math.abs(log.quantity_delta))} shares at ${tradeAmount(log.fill_price, currency)}, ${tradeDate(log)}, reason`}
-                            onClick={() => setJournalId(open ? null : log.id)}
-                            className="flex min-h-11 w-full items-center gap-[12px] text-left hover:underline max-md:after:absolute max-md:after:inset-0"
-                          >
-                            {title}
-                          </button>
-                        ) : <div className="flex min-h-11 items-center gap-[12px]">{title}</div>}
+                    <tr className="border-line first:border-t-0 max-md:relative max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-start max-md:border-t max-md:px-[16px] max-md:pt-[10px] md:border-t">
+                      <td className="text-xs text-ink-3 max-md:hidden md:px-3 md:py-2"><span className="block first-letter:uppercase">{tradeDate(log)}</span></td>
+                      {/* On a phone the cells hand their parts to the row's own grid: the trade and its cash on one line, then
+                          the company and the day, then what happened to the saved cash, each with the row's full width. */}
+                      <td className="max-md:contents md:px-3 md:py-2">
+                        <div className="flex min-h-11 items-center gap-[12px] max-md:contents md:relative">
+                          <span className="flex max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:mr-[12px]">
+                            <TickerLogo symbol={log.symbol} companyName={name} drawn size={36} />
+                          </span>
+                          {/* The press area is the whole row, not the words: static and transform-none undo the 44px area a touch screen
+                              gives every button (globals.css). */}
+                          {applied ? (
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              aria-label={`${log.side.toUpperCase()} ${log.symbol} ${formatShares(Math.abs(log.quantity_delta))} shares at ${tradeAmount(log.fill_price, currency)}, ${tradeDate(log)}, reason`}
+                              onClick={() => setJournalId(open ? null : log.id)}
+                              className="static min-h-0 min-w-0 text-left after:absolute after:inset-0 after:transform-none hover:underline max-md:col-start-2 max-md:row-start-1"
+                            >
+                              {title}
+                            </button>
+                          ) : <div className="min-w-0 max-md:col-start-2 max-md:row-start-1">{title}</div>}
+                          <span data-company className="min-w-0 break-words text-xs text-ink-3 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 md:hidden">
+                            {name ? `${name} · ` : ''}<span className="whitespace-nowrap">{tradeDay(log)}</span>
+                          </span>
+                        </div>
                       </td>
-                      <td className="break-words text-right font-semibold text-ink max-md:col-start-2 max-md:text-body max-md:row-start-1 max-md:max-w-[32vw] md:px-3 md:py-2">
-                        {Number.isFinite(log.cash_delta) ? (
-                          <>{log.cash_delta < 0 ? '-' : log.cash_delta > 0 ? '+' : ''}<span>{cashAmount(Math.abs(log.cash_delta), currency)}</span></>
-                        ) : 'Unavailable'}
-                        {cashLine(log, currency) ? <span className="block text-xs font-normal text-ink-3">{cashLine(log, currency)}</span> : null}
+                      <td className="text-right font-semibold text-ink max-md:contents max-md:text-body md:px-3 md:py-2">
+                        <span data-cash className={`block max-md:col-start-3 max-md:row-start-1 max-md:ml-[8px] ${apart ? 'whitespace-nowrap' : 'max-md:max-w-[45vw]'}`}>
+                          {Number.isFinite(log.cash_delta) ? (
+                            <>{log.cash_delta < 0 ? '-' : log.cash_delta > 0 ? '+' : ''}<span>{cashAmount(Math.abs(log.cash_delta), currency)}</span></>
+                          ) : 'Unavailable'}
+                        </span>
+                        {cash ? <span className="block text-xs font-normal text-ink-3 max-md:col-span-full max-md:row-start-3 max-md:mt-[8px] max-md:text-left">{cash}</span> : null}
                       </td>
-                      <td className="max-md:col-start-1 max-md:row-start-2 md:px-3 md:py-2 md:text-right">
+                      <td className="max-md:col-span-2 max-md:col-start-1 max-md:row-start-4 md:px-3 md:py-2 md:text-right">
                         <div className="flex min-h-11 flex-wrap items-center gap-2 md:justify-end">
                           <Tag kind={buying ? 'good' : 'caution'}>{buying ? 'Bought' : 'Sold'}</Tag>
                           <span className={applied ? 'sr-only' : 'text-xs capitalize text-ink-3 max-md:hidden'}>{applied ? 'applied' : 'undone'}</span>
                         </div>
                       </td>
-                      <td className="text-right max-md:relative max-md:col-start-2 max-md:row-start-2 md:px-3 md:py-2">
+                      <td className="text-right max-md:relative max-md:col-start-3 max-md:row-start-4 max-md:self-center md:px-3 md:py-2">
                         {applied ? (
                           <TextAction label={busyId === log.id ? 'Undoing...' : 'Undo'} disabled={busyId !== null} onClick={() => setUndoId(log.id)} />
                         ) : (
@@ -393,8 +410,9 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
           {demo && <p>Your trade log stays on this device. What you type in chat goes to Lyra&apos;s server.</p>}
           {demo && <p>{SOLO_TRADE_SENT}</p>}
           <p>Tap a trade to record your reason and to see when you logged it.</p>
-          <p>Dates show the trade day when you gave one, otherwise the day you logged it.</p>
-          <p>Once 30 and 90 days have passed, your reason shows how far the price moved from the close on the trade day.</p>
+          <p>Each trade shows the day you gave.<br />With none, it says so, and the days are counted from when you logged it.</p>
+          <p>Once 30 and 90 days have passed, your reason shows how far the price moved since that day&apos;s close.</p>
+          {!demo && <p>What you log comes off the cash saved in your account.<br />To record a sale, <Link href="/holdings" prefetch={false} className="text-blue-info underline underline-offset-2">change the holding</Link>.</p>}
           <p>Undo restores your position and any saved cash balance.<br />Undo the newest trade for a ticker first.</p>
         </div>
       </details>
@@ -410,15 +428,17 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
             else void load();
             setLogged(result);
             setReversed(null);
-            closeForm();
+            if (!result.stay) closeForm();
           }}
+          onDone={closeForm}
+          onOpenLog={() => { closeForm(); void load(); }}
         />
       </Sheet>
       {pending && (
         <ConfirmSheet
           open
           title="Undo this trade?"
-          loss={`${pending.side === 'buy' ? 'Bought' : 'Sold'} ${formatShares(Math.abs(pending.quantity_delta))} ${pending.symbol} at ${tradeAmount(pending.fill_price, currencyOfTrade(pending))} on ${tradeDay(pending)}.`}
+          loss={`${pending.side === 'buy' ? 'Bought' : 'Sold'} ${formatShares(Math.abs(pending.quantity_delta))} ${pending.symbol} at ${tradeAmount(pending.fill_price, currencyOfTrade(pending))}${savedDay(pending).kind === 'given' ? ` on ${tradeDay(pending)}` : `, ${tradeDay(pending)}`}.`}
           lines={undoLines(pending)}
           confirmLabel="Undo trade"
           onConfirm={() => { setUndoId(null); void undo(pending); }}

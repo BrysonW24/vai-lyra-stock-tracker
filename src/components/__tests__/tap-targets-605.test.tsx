@@ -94,7 +94,7 @@ describe('the rest reach 44px on touch', () => {
 
   it('the /plan option switches', () => {
     const symbols: PlanSymbolContext[] = [{ symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome: null }];
-    render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+    render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
     fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
     // As drawn, the options are switches: each one 44px tall and 46px wide on any screen.
     const switches = screen.getAllByRole('switch');

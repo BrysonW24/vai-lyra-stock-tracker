@@ -13,6 +13,7 @@ import { PriceAgainstOthers } from '@/components/tickers/PriceAgainstOthers';
 import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
 import { InsiderCount } from '@/components/tickers/InsiderCount';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
+import { TickerPriceChart } from '@/components/tickers/TickerPriceChart';
 import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
@@ -221,7 +222,16 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
                 fullSetup={view === 'setup'}
               />
             </MoreRow>
-            <MoreRow id="prices" name="Daily prices as a table" line="The last month" symbol={signal.symbol} open={open} view={view}>
+            <MoreRow id="prices" name="Daily prices" line="A week to a year, and the last month as a table" symbol={signal.symbol} open={open} view={view}>
+              {/* The ranges and the reader's own level, one tap in from the stock's page (ticker-v3.html keeps one small line there). */}
+              <div className="pb-[12px]">
+                <TickerPriceChart
+                  symbol={signal.symbol}
+                  series={history.series}
+                  solo={solo}
+                  accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
+                />
+              </div>
               <TickerMonthPrice
                 symbol={signal.symbol}
                 series={history.series}

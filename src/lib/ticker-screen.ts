@@ -2,8 +2,8 @@ import { isStoredRead } from '@/lib/bar-basis';
 import { dateWords } from '@/lib/date-words';
 import { moveDayWords } from '@/lib/home-words';
 import { formatCurrency, formatSignedPercent, relativeTime } from '@/lib/format';
-import { dayInWords } from '@/lib/local-day';
-import { priceAsOf } from '@/lib/price-as-of';
+import { dayInWords, localDayIso } from '@/lib/local-day';
+import { listingOf, priceAsOf } from '@/lib/price-as-of';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { tradeCurrency } from '@/lib/symbols';
 import type { SignalRow, SignalStatus, TrendState } from '@/types/scanner';
@@ -84,6 +84,24 @@ export function readNotice(
   // The render: stale data gets the red notice "with the last good read as its small line".
   if (day && priceAsOf(`${day}T12:00:00Z`, signal.symbol, now)?.stale) return { headline: 'These prices are out of date.', facts: [`Last close ${dayInWords(day)}`] };
   return null;
+}
+
+/**
+ * The price card when the live read failed and an account is shown the worker's last stored price (ticker-v3.html,
+ * frame 6): the day that price is from, on its own exchange's calendar, and the amber notice's words. The stored
+ * day's move is not shown, because it was never today's. Null when the price was read, on Solo and on the demo.
+ */
+export function unreadPrice(
+  signal: Pick<SignalRow, 'symbol' | 'sample' | 'scoredOn' | 'lastUpdated'>,
+  mode: TickerPageMode,
+): { note?: string; headline: string; lines: string[] } | null {
+  if (mode !== 'supabase' || !isStoredRead(signal)) return null;
+  const at = new Date(signal.lastUpdated);
+  return {
+    ...(Number.isFinite(at.getTime()) ? { note: `At the last price Lyra read, ${dayInWords(localDayIso(at, listingOf(signal.symbol).zone))}` } : {}),
+    headline: 'The price could not be read just now',
+    lines: ["So today's move is not shown.", 'The rest of the page is as Lyra last read it.'],
+  };
 }
 
 /** The score as the card shows it: the engine's whole number, or "-". */
