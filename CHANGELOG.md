@@ -6,6 +6,127 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.960.7] - 2026-12-25
+
+The laptop bar on smaller laptop windows.
+
+### Changed
+
+- In the simple view, a window from 1024 wide now gets the laptop bar, with Home, Watchlist, Portfolio, Updates, Ask and Explore along the top. Before, one under 1280 got an older bar and the phone's bottom menu.
+- In those windows, the Simple and Full switch, Latest news, What's new and Change my setup are in the account menu.
+
+## [0.960.6] - 2026-12-25
+
+The sign-out address opens a page.
+
+### Changed
+
+- Opening the sign-out address by hand used to show a blank page. It now takes you to Account, where the Sign out button is, and signs nobody out by itself.
+
+## [0.960.5] - 2026-12-25
+
+Figures line up on the right.
+
+### Changed
+
+- In Manage holdings, the share count now lines up on the right with the line under it.
+
+## [0.960.4] - 2026-12-25
+
+Pretend trade results are due on the right day.
+
+### Changed
+
+- A pretend buy made before the market opens now has its results due from the day its price is from, the same day Lyra measures from. No page shows this yet.
+
+## [0.960.3] - 2026-12-25
+
+Plain words when something can't be saved.
+
+### Changed
+
+- When a trade, holding or setting can't be saved, Lyra now says so in plain words and says whether anything changed. Before, some messages showed the database's own words.
+
+## [0.960.2] - 2026-12-25
+
+Routine package updates.
+
+### Changed
+
+- Routine upkeep: the packages that build, test and report faults in Lyra move to newer releases. Nothing on any screen changes.
+
+## [0.960.1] - 2026-12-25
+
+Moving apart no longer depends on the day of the week.
+
+### Changed
+
+- When Lyra checks whether two markets that usually move together have moved apart, it now measures their link from all five weekdays, not one. No screen shows this yet.
+
+## [0.960.0] - 2026-12-25
+
+Twice as many market charts behind the daily read of the markets.
+
+### Changed
+
+- Lyra now reads 200 market charts each weekday morning instead of 100: 23 more countries' shares, more commodities and currency pairs, and government bonds from the euro area, Japan, Canada and Norway.
+- Government bonds, currency rates and market stress come straight from the central banks and official bodies that publish them, where they do.
+- The US dollar against the Chinese yuan had stopped updating. It now comes from the European Central Bank.
+- No screen shows the new charts yet, so nothing on your screens changes.
+
+## [0.959.1] - 2026-12-25
+
+A check on Log a trade no longer depends on timing.
+
+### Changed
+
+- Nothing changes on any screen. The check that a lost answer brings Open your trade log into view now waits for the page to scroll, so it no longer fails at random.
+
+## [0.959.0] - 2026-12-25
+
+The 5-day follow-up counts similar setups properly.
+
+### Changed
+
+- It now gives the real count, such as 4 of 6 similar setups, and a percentage only from 20 up.
+- Each stock counts once in four weeks, not once an hour, and the setup the message is about is never counted as a similar one.
+
+## [0.958.0] - 2026-12-25
+
+Economy figures while the ABS is switched off.
+
+### Changed
+
+- Inflation, unemployment, jobs growth, GDP, GDP per person and household saving show the ABS figures the RBA publishes, each marked and dated.
+- The figures the RBA does not carry stay blank, and the page says the ABS is switched off until 4 Jan.
+- Lyra now reads the ABS once a day and keeps each figure, so the Economy page opens without waiting for it.
+
+## [0.957.4] - 2026-12-25
+
+A long market holiday can no longer stop the morning's market charts from saving.
+
+### Changed
+
+- When a market shuts for more than three weekdays, as Shanghai and Hong Kong do at Lunar New Year, the day's charts are still saved.
+- If one chart cannot be saved, all the others still are.
+
+## [0.957.3] - 2026-12-25
+
+Visitor counts keep to the page and a fixed button name.
+
+### Changed
+
+- Lyra's visitor counts now send only the kind of page you opened and whether Ask or Explore was opened from the menu.
+- The privacy page says exactly what is counted.
+
+## [0.957.2] - 2026-12-25
+
+A steadier check on Back.
+
+### Changed
+
+- One of our own browser checks on the Back button now waits for the page to arrive first. Nothing on any screen changes.
+
 ## [0.957.1] - 2026-12-25
 
 Log a share again after an undo.
@@ -13575,7 +13696,21 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.957.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.7...HEAD
+[0.960.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.6...v0.960.7
+[0.960.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.5...v0.960.6
+[0.960.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.4...v0.960.5
+[0.960.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.3...v0.960.4
+[0.960.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.2...v0.960.3
+[0.960.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.1...v0.960.2
+[0.960.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.960.0...v0.960.1
+[0.960.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.959.1...v0.960.0
+[0.959.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.959.0...v0.959.1
+[0.959.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.958.0...v0.959.0
+[0.958.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.957.4...v0.958.0
+[0.957.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.957.3...v0.957.4
+[0.957.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.957.2...v0.957.3
+[0.957.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.957.1...v0.957.2
 [0.957.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.957.0...v0.957.1
 [0.957.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.956.0...v0.957.0
 [0.956.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.955.0...v0.956.0

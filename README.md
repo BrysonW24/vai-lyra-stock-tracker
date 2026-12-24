@@ -322,6 +322,20 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.960.7  2026-12-25  The laptop bar on smaller laptop windows
+0.960.6  2026-12-25  The sign-out address opens a page
+0.960.5  2026-12-25  Figures line up on the right
+0.960.4  2026-12-25  Pretend trade results are due on the right day
+0.960.3  2026-12-25  Plain words when something can't be saved
+0.960.2  2026-12-25  Routine package updates
+0.960.1  2026-12-25  Moving apart no longer depends on the day of the week
+0.960.0  2026-12-25  Twice as many market charts behind the daily read of the markets
+0.959.1  2026-12-25  A check on Log a trade no longer depends on timing
+0.959.0  2026-12-25  The 5-day follow-up counts similar setups properly
+0.958.0  2026-12-25  Economy figures while the ABS is switched off
+0.957.4  2026-12-25  A long market holiday can no longer stop the morning's market charts from saving
+0.957.3  2026-12-25  Visitor counts keep to the page and a fixed button name
+0.957.2  2026-12-25  A steadier check on Back
 0.957.1  2026-12-25  Log a share again after an undo
 0.957.0  2026-12-25  Two slow pages open at once
 0.956.0  2026-12-25  Signed out stays signed out
@@ -1668,7 +1682,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1345 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1359 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
