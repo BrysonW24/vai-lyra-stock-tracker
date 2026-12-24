@@ -278,8 +278,8 @@ describe('what moved the book on the day', () => {
     // The pushes add to the book's move: 3000 to 3120.
     expect(result.totalPct).toBeCloseTo(4, 6);
     // The same in Australian dollars, each holding's and the book's.
-    expect(result.pushes.map((push) => Number(push.aud.toFixed(6)))).toEqual([150, -30]);
-    expect(result.totalAud).toBeCloseTo(120, 6);
+    expect(result.pushes.map((push) => Number(push.money.toFixed(6)))).toEqual([150, -30]);
+    expect(result.totalMoney).toBeCloseTo(120, 6);
     expect(result.leftOut).toEqual([]);
   });
 
@@ -293,7 +293,7 @@ describe('what moved the book on the day', () => {
     const book = [held({ marketValue: 1100 }), held({ symbol: 'AMD', marketValue: 5000 }), held({ symbol: 'VOD.L', currency: 'GBP' })];
     const result = dayPushes(book, move({ NVDA: 10, AMD: null, 'VOD.L': 3 }), 1.5)!;
     // AMD's 5000 is not in the sum, so NVDA's push is its own whole move.
-    expect(result.pushes).toEqual([{ symbol: 'NVDA', points: expect.closeTo(10, 6), aud: expect.closeTo(150, 6) }]);
+    expect(result.pushes).toEqual([{ symbol: 'NVDA', points: expect.closeTo(10, 6), money: expect.closeTo(150, 6) }]);
     expect(result.leftOut).toEqual(['AMD', 'VOD.L']);
   });
 
