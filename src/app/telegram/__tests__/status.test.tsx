@@ -171,6 +171,21 @@ describe('a failed send', () => {
     expect(within(card).getByRole('button', { name: 'Reconnect Telegram' })).toBeTruthy();
   });
 
+  it('does not call a message undelivered when Telegram never answered', async () => {
+    serve({
+      'GET /api/notifications': { body: { ...account, channels: [chat] } },
+      'GET /api/messages': { body: { ok: true, messages: [message({ outcome: 'unconfirmed', doubt: 'no_answer' })] } },
+    });
+    open();
+    const card = await screen.findByRole('region', { name: 'Your Telegram connection' });
+    await within(card).findByText('Not confirmed');
+    const words = (within(card).getByRole('status').textContent ?? '').replace(/\s+/g, ' ');
+    expect(words).toContain('May not have arrived: Telegram did not answer in time.');
+    expect(words).toContain('Open Telegram to see if it is there.');
+    expect(card.textContent).not.toMatch(/Not delivered|did not reach|blocked/);
+    expect(within(card).getByRole('link', { name: 'See it in Messages' })).toBeTruthy();
+  });
+
   it('says nothing when a later message reached Telegram, or Messages cannot be read', async () => {
     serve({
       'GET /api/notifications': { body: { ...account, channels: [chat] } },

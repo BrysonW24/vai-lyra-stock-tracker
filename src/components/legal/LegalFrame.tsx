@@ -102,18 +102,22 @@ export function LegalFrame({
     <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
       {/* The bar of every page outside the app, as Support has it: the mark and the name in plain ink. */}
       <BrandBar />
-      <div className="mx-auto max-w-xl px-4 pb-12 pt-3 lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,36rem)_16rem] lg:justify-center lg:gap-x-10">
-        <div className="space-y-3 lg:col-start-1">
-          <PageHeader title={title} sub={updated ? `Last updated ${updated}` : undefined} backHref="/welcome" />
+      {/* The drawing's page: 16px at the sides, 12px above and between its parts, 24px under the last.
+          By pixels: on the 15px root `px-4` paints 15px, a pixel off the bar above. */}
+      <div className="mx-auto max-w-xl px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px] lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,36rem)_16rem] lg:justify-center lg:gap-x-10">
+        <div className="grid gap-[12px] lg:col-start-1">
+          {/* Back to the page the reader came from when it was a Lyra page, else to /welcome, as the
+              drawing's builder note asks and as Support does. */}
+          <PageHeader title={title} sub={updated ? `Last updated ${updated}` : undefined} backFallback="/welcome" />
           {intro ? <div className="text-body leading-relaxed text-ink-2">{intro}</div> : null}
         </div>
 
         {/* At 1280 the list sits beside the text and stays in view; on a phone it comes before the text. */}
-        <aside className="mt-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:self-start">{contents}</aside>
+        <aside className="mt-[12px] lg:sticky lg:top-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:self-start">{contents}</aside>
 
-        <div className="mt-6 space-y-6 lg:col-start-1">{children}</div>
+        <div className="mt-[12px] space-y-6 lg:col-start-1">{children}</div>
 
-        <OtherPages current={current} className="mt-8 lg:col-start-1" />
+        <OtherPages current={current} className="mt-[24px] lg:col-start-1" />
       </div>
     </main>
   );

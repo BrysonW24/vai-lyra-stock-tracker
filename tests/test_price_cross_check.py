@@ -84,17 +84,32 @@ def test_run_counts_a_refused_call_as_silence_and_stops_on_a_refused_key():
         check.run(["AAA"], closes, refused)
 
 
-def test_summary_is_counts_and_percentages():
+def test_the_summary_counts_names_within_each_step():
     results = {
         "AAA": check.Comparison(check.AGREED, 0.1, 0.0),
         "BBB": check.Comparison(check.DISAGREED, 1.25, 3.0),
         "CCC": check.Comparison(check.SECOND_SILENT),
     }
-    lines = check.summarise(results)
-    assert lines[0].startswith("names 3 | checked 2 | agreed 1 | disagreed 1 | second source silent 1")
-    assert "largest 1.250%" in lines[1]
-    assert lines[2] == "largest gaps: BBB 1.250%, AAA 0.100%"
-    assert "1 of 2 within 0.5%" in lines[3]
+    assert check.summarise(results) == [
+        "names 3 | checked 2 | agreed 1 | disagreed 1 | second source silent 1 | first source silent 0"
+        " | different day 0 | limit 0.5%",
+        "previous closes, of 2 compared: within 0.05%: 0 | within 0.1%: 1 | within 0.25%: 1 | within 0.5%: 1"
+        " | within 1%: 1 | within 2%: 2 | over 2%: 0",
+        "last price against the same session's close, of 2: within 0.05%: 1 | within 0.1%: 1 | within 0.25%: 1"
+        " | within 0.5%: 1 | within 1%: 1 | within 2%: 1 | over 2%: 1"
+        " (many far out means the last price is an after-hours trade)",
+    ]
+
+
+def test_nothing_printed_changes_with_the_second_sources_exact_price():
+    """The log is public. Two nights whose prices differ but fall in the same steps must print the same
+    words, or a reader holding the first source's price could work the second's out."""
+    def night(previous_close: float, last: float) -> list[str]:
+        results = check.run(["AAA", "BBB"], lambda _s: CLOSES, lambda _s: {"c": last, "pc": previous_close, "t": TUESDAY_CLOSE})
+        return [*check.summarise(results), str(check.page_line(results))]
+
+    assert night(101.31, 109.21) == night(101.87, 111.43)
+    assert night(101.31, 109.21) != night(100.02, 104.0), "the counts themselves still move"
 
 
 def test_off_by_default_and_asks_nobody(monkeypatch, capsys):
