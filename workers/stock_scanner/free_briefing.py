@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from workers.stock_scanner.briefing_guard import (
@@ -129,7 +130,7 @@ class Article:
         label = (self.source or "Source").strip()
         return label if len(label) <= SOURCE_LABEL_CHARS else label[: SOURCE_LABEL_CHARS - 1].rstrip() + "…"
 
-    @property
+    @cached_property
     def shown(self) -> str:
         """Everything of the page the model reads - and so everything the guard checks against. What the page says
         to a model rather than to a reader is taken out first (outside_text.py)."""

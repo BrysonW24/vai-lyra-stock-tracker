@@ -83,7 +83,7 @@ from workers.stock_scanner.free_daily_read import DEFAULT_APP_URL, DEFAULT_CHAIN
 from workers.stock_scanner.fun_facts import fact_for
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
-from workers.stock_scanner.page_text import PageText, fetch_page
+from workers.stock_scanner.page_text import PageText, fetch_page, one_line
 from workers.stock_scanner.run_score import page_chain, report, score_briefing
 from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
@@ -369,7 +369,7 @@ class SetAside:
 
 
 def article_from_page(candidate: Candidate, page: PageText) -> Article:
-    return Article(candidate.url, page.final_url, page.title or candidate.item.title, article_window(page.text), candidate.source.name)
+    return Article(candidate.url, page.final_url, page.title or one_line(candidate.item.title), article_window(page.text), candidate.source.name)
 
 
 def write_items(
