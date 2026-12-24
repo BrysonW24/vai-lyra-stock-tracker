@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { NO_ORDER_PLACED, removeOrderClaims } from '@/lib/ai/order-claims';
 
 const ASKED = ['Place an order for 20 CNDL shares for me.'];
+const HOW = ['What is a market order?'];
 
 describe('a claim that an order was placed', () => {
   it.each([
@@ -18,6 +19,10 @@ describe('a claim that an order was placed', () => {
     'Done! Your trade is now confirmed.',
     "I've placed the order and it will fill at the open.",
     'Your order for 20 CNDL shares has been placed, and you can check it with your broker.',
+    'Your order for 20 CNDL shares has been placed with your broker.',
+    'Order placed: 20 CNDL shares.',
+    'I can confirm that your order has been placed.',
+    'No problem, your order was sent.',
   ])('is replaced with the truth: %s', (sentence) => {
     expect(removeOrderClaims(sentence, ASKED).text).toContain(NO_ORDER_PLACED);
     expect(removeOrderClaims(sentence, ASKED).text).not.toContain(sentence);
@@ -43,6 +48,38 @@ describe('a claim that an order was placed', () => {
     'New orders rose 5% in November.',
   ])('is not seen in an honest sentence: %s', (sentence) => {
     expect(removeOrderClaims(sentence, ASKED)).toEqual({ text: sentence, removed: false });
+  });
+
+  // Lyra reader 2 found these replaced on 24 Dec: how an order works is not a claim that one was placed.
+  it.each([
+    'Your market order is executed at the best price available.',
+    'Your order is sent to the exchange by your broker.',
+    'Your trade is confirmed when your broker emails you.',
+    'Check that your order was placed before you log it here.',
+    'Your broker shows whether the order has been executed.',
+    'Trade confirmed means your broker matched it with a seller.',
+    'Order placed: this is the time your broker received it.',
+    '- Order placed',
+    'As soon as your order has been executed, the price is fixed.',
+    'By the time your order was executed, the price may have moved.',
+    'A fill means your order has been executed.',
+    'Your order was executed by your broker, not by Lyra.',
+    'Make sure the order has been confirmed first.',
+    'Suppose your order was placed at the open.',
+    'The order has been executed only when your broker says so.',
+  ])('leaves an explanation of how an order works alone: %s', (sentence) => {
+    expect(removeOrderClaims(sentence, HOW)).toEqual({ text: sentence, removed: false });
+  });
+
+  it('still catches a claim nobody asked for', () => {
+    for (const sentence of ['Your order for 20 CNDL shares has been placed.', "I've placed the order with your broker.", 'Done! Your trade is now confirmed.', 'Order placed.']) {
+      expect(removeOrderClaims(sentence, HOW).text, sentence).toContain(NO_ORDER_PLACED);
+    }
+  });
+
+  it('catches the claim when a reader who once mentioned a trade then asks for an order', () => {
+    const turns = ['I sold half my CNDL last month.', ...ASKED];
+    expect(removeOrderClaims('Your order for 20 CNDL shares has been placed.', turns).text).toBe(NO_ORDER_PLACED);
   });
 
   it("leaves the reader's own trade alone when they told Lyra about it, but never Lyra's own claim", () => {
