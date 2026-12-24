@@ -102,7 +102,7 @@ const skip = async () => {
 
 it('"Skip for now" saves About you when all of it was answered', async () => {
   await begin();
-  for (const [choice, next] of [[/Manage risk/, /Your timeframe\?/], [/Weekly/, /How much risk\?/], [/Balanced/, /Which company sizes\?/]] as const) {
+  for (const [choice, next] of [[/Manage risk/, /Your timeframe\?/], [/Weekly/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
     fireEvent.click(screen.getByRole('radio', { name: choice }));
     await question(next);
   }
@@ -130,7 +130,8 @@ it('does not list holdings for someone new to this, who is never asked what they
   expect(page()).toContain('New to this');
   expect(page()).not.toContain('Your holdings');
   expect(page()).toContain('6 short questions left');
-  expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('0 of 6');
+  // On the first of the six: the bar counts the question being answered.
+  expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('1 of 6');
 });
 
 it('starts fresh on an account that already has a setup', async () => {
