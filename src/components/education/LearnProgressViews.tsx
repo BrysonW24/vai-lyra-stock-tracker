@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Compass, GraduationCap, Network, type LucideIcon } from 'lucide-react';
 import { Action, HeadlineFigure, ListCard, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
-import { loadOnboardingSummary } from '@/lib/onboarding-summary';
+import { loadLearnLevel } from '@/lib/learn-level';
 import { LessonCard, LessonJourney, WeekDots } from '@/components/ScreenKitCards';
 import { ChipLinks, ConfirmSheet } from '@/components/ScreenKitForms';
 import { LEARN_PROGRESS_CHANGED, clearLearnProgress, doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
@@ -170,7 +170,8 @@ export function ProgressScreen() {
   const progress = useLearnProgress();
   const [level, setLevel] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
-  useEffect(() => setLevel(LEVEL_WORDS[loadOnboardingSummary()?.experienceLevel ?? ''] ?? 'Beginner'), []);
+  // The level chosen on the learning path, else the one from setup: the same one that page opens on.
+  useEffect(() => setLevel(LEVEL_WORDS[loadLearnLevel()] ?? 'Beginner'), []);
   if (!progress) return <p className="text-sub text-ink-3">Reading your progress on this device...</p>;
   const learned = lessonsLearned(progress);
   const week = thisWeek(progress);
@@ -205,7 +206,7 @@ export function ProgressScreen() {
       ) : null}
       <ListCard label="Level">
         {/* The level choice (learn-progress.html's Level row): the three levels and each one's topics, on their own page. */}
-        <PlainRow name="Level" value={level ?? ''} second="From your setup answers" href="/education/path" chevron />
+        <PlainRow name="Level" value={level ?? ''} href="/education/path" chevron tall />
       </ListCard>
       <p className="text-xs text-ink-3">Your progress is kept on this device only.</p>
       {learned > 0 ? (

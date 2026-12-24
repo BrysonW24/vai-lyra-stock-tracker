@@ -3,7 +3,7 @@
 import { Action } from '@/components/ScreenKit';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, GraduationCap } from 'lucide-react';
-import { loadOnboardingSummary } from '@/lib/onboarding-summary';
+import { loadLearnLevel, saveLearnLevel } from '@/lib/learn-level';
 import { TAP } from '@/lib/tap';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { getTrack } from '@/lib/lessons';
@@ -174,12 +174,6 @@ const LEVELS: { key: Level; label: string }[] = [
   { key: 'advanced', label: 'Advanced' },
 ];
 
-function normalise(level?: string): Level {
-  if (level === 'advanced' || level === 'professional') return 'advanced';
-  if (level === 'intermediate') return 'intermediate';
-  return 'beginner';
-}
-
 /**
  * Learning path - a beginner / intermediate / advanced split of what to actually master.
  * The level tabs drive everything (topics + the beginner walkthrough); each topic is an
@@ -196,8 +190,8 @@ export function LearningPath({ titled = true }: { titled?: boolean } = {}) {
   const [showWalkthrough, setShowWalkthrough] = useState(false);
 
   useEffect(() => {
-    const summary = loadOnboardingSummary();
-    const lvl = normalise(summary?.experienceLevel);
+    // The level chosen here before, else the one given in setup.
+    const lvl = loadLearnLevel();
     setYourLevel(lvl);
     let activeLevel = lvl;
     let walkthrough = false;
@@ -214,6 +208,8 @@ export function LearningPath({ titled = true }: { titled?: boolean } = {}) {
   }, []);
 
   function selectLevel(l: Level) {
+    // Choosing a level is the choice Your progress shows, so it is kept; "you" moves only once it is.
+    if (saveLearnLevel(l)) setYourLevel(l);
     setActive(l);
     setOpenTopic(null);
     setShowWalkthrough(false);
