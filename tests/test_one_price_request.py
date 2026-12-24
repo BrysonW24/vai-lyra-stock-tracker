@@ -1,5 +1,6 @@
 """The price read asks Yahoo once a stock. The real yfinance runs here against a made-up Yahoo that counts."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -10,12 +11,33 @@ yf_data = pytest.importorskip("yfinance.data")
 
 FIRST_BAR = int(datetime(2026, 12, 21, 14, 30, tzinfo=timezone.utc).timestamp())
 
+# A symbol named here is answered with these trading days instead of the five bars above: see `sessions`.
+SESSIONS: dict[str, list[dict]] = {}
+
+
+def sessions(zone, days, opens, bars):
+    """Hourly bars for whole trading days, as the exchange's own clock has them: each day opens at `opens`
+    (hour, minute) local time and has `bars` hourly bars. Yahoo sends plain seconds since 1970 and each day's hours."""
+    local = ZoneInfo(zone)
+    out = []
+    for year, month, day in days:
+        opened = datetime(year, month, day, *opens, tzinfo=local)
+        start = int(opened.timestamp())
+        out.append({
+            "times": [start + 3600 * n for n in range(bars)],
+            "period": {"timezone": opened.tzname(), "start": start, "end": start + 3600 * bars, "gmtoffset": int(opened.utcoffset().total_seconds())},
+        })
+    return out
+
 
 class Answer:
     status_code = 200
     text = "{}"
 
     def __init__(self, symbol, zone):
+        if symbol in SESSIONS:
+            self._body = self._days(symbol, zone, SESSIONS[symbol])
+            return
         times = [FIRST_BAR + 3600 * n for n in range(5)]
         prices = [100.0 + n for n in range(5)]
         self._body = {"chart": {"error": None, "result": [{
@@ -29,6 +51,24 @@ class Answer:
             },
             "timestamp": times,
             "indicators": {"quote": [{"open": prices, "high": prices, "low": prices, "close": prices, "volume": [1000] * 5}]},
+        }]}}
+
+    @staticmethod
+    def _days(symbol, zone, days):
+        times = [moment for day in days for moment in day["times"]]
+        prices = [100.0 + n for n in range(len(times))]
+        last = days[-1]["period"]
+        return {"chart": {"error": None, "result": [{
+            "meta": {
+                "symbol": symbol, "currency": "AUD" if symbol.endswith(".AX") else "USD", "exchangeTimezoneName": zone,
+                "instrumentType": "EQUITY", "longName": "Made Up Ltd", "priceHint": 2, "dataGranularity": "1h",
+                "validRanges": ["1d", "5d", "1mo", "max"], "regularMarketTime": times[-1],
+                # One entry a trading day, each with that day's own offset: the offset changes with the clocks.
+                "tradingPeriods": [[day["period"]] for day in days],
+                "currentTradingPeriod": {part: dict(last) for part in ("pre", "regular", "post")},
+            },
+            "timestamp": times,
+            "indicators": {"quote": [{"open": prices, "high": prices, "low": prices, "close": prices, "volume": [1000] * len(times)}]},
         }]}}
 
     def json(self):
@@ -99,3 +139,48 @@ def test_when_the_timezone_cannot_be_kept_the_prices_still_come(yahoo, monkeypat
 ])
 def test_only_plain_us_and_asx_shares_have_a_known_timezone(symbol, zone):
     assert known_timezone(symbol) == zone
+
+
+# The scan reads 180 days of hourly bars, so every scan from October to March spans a clock change. Sydney put its
+# clocks forward on Sunday 4 October 2026: the ASX opens at 10am local on both sides, which is midnight UTC on the
+# Friday before and 11pm UTC on the Sunday. New York put its clocks back on Sunday 1 November 2026.
+CLOCK_CHANGES = [
+    ("CBA.AX", "Australia/Sydney", [(2026, 10, 2), (2026, 10, 5)], (10, 0), 6,
+     [datetime(2026, 10, 2, 0, tzinfo=timezone.utc), datetime(2026, 10, 4, 23, tzinfo=timezone.utc)]),
+    ("AAPL", "America/New_York", [(2026, 10, 30), (2026, 11, 2)], (9, 30), 7,
+     [datetime(2026, 10, 30, 13, 30, tzinfo=timezone.utc), datetime(2026, 11, 2, 14, 30, tzinfo=timezone.utc)]),
+]
+
+
+@pytest.mark.parametrize(("symbol", "zone", "days", "opens", "bars", "opened_utc"), CLOCK_CHANGES, ids=["asx", "us"])
+def test_bars_either_side_of_a_clock_change_are_the_same_with_one_request_as_with_two(yahoo, monkeypatch, symbol, zone, days, opens, bars, opened_utc):
+    asked, store = yahoo
+    monkeypatch.setitem(SESSIONS, symbol, sessions(zone, days, opens, bars))
+
+    # Today's way: the timezone cannot be kept, so yfinance asks Yahoo for it first. Two requests.
+    with monkeypatch.context() as today:
+        today.setattr(store, "store", lambda key, value: (_ for _ in ()).throw(OSError("read-only")) if len(asked) == 0 else None)
+        before = YFinanceProvider().fetch_ohlcv(symbol, "1h", 180)
+    assert len(asked) == 2 and symbol not in store.zones
+
+    # The new way, on a machine that has never run a scan: Lyra supplies the timezone. One request.
+    asked.clear()
+    after = YFinanceProvider().fetch_ohlcv(symbol, "1h", 180)
+    assert len(asked) == 1 and store.zones[symbol] == zone
+
+    assert after == before
+    assert len(after) == bars * 2
+    hour = timedelta(hours=1)
+    assert [candle.candle_time for candle in after] == [opened + hour * n for opened in opened_utc for n in range(bars)]
+    # On the exchange's own clock each day opens at the same time, though an hour apart in UTC.
+    local = ZoneInfo(zone)
+    assert {(candle.candle_time.astimezone(local).hour, candle.candle_time.astimezone(local).minute) for candle in after[::bars]} == {opens}
+
+
+def test_a_wrong_timezone_already_kept_does_not_move_an_asx_bar_across_the_clock_change(yahoo, monkeypatch):
+    asked, store = yahoo
+    monkeypatch.setitem(SESSIONS, "CBA.AX", sessions("Australia/Sydney", [(2026, 10, 2), (2026, 10, 5)], (10, 0), 6))
+    store.zones["CBA.AX"] = "America/Chicago"
+    candles = YFinanceProvider().fetch_ohlcv("CBA.AX", "1h", 180)
+    assert len(asked) == 1 and len(candles) == 12
+    assert [candle.candle_time for candle in candles[::6]] == [datetime(2026, 10, 2, 0, tzinfo=timezone.utc), datetime(2026, 10, 4, 23, tzinfo=timezone.utc)]
