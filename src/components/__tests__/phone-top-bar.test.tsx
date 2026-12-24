@@ -68,8 +68,10 @@ describe('the top bar on a phone', () => {
     expect(byLabel("What's new").className).toMatch(/(^| )hidden( |$)/);
     expect(byLabel("What's new").className).not.toMatch(/:grid/);
     const logos = [...document.querySelectorAll<HTMLElement>('[aria-label="Lyra home"]')];
-    expect(logos).toHaveLength(1);
-    const [logo] = logos;
+    const [wordmark, logo] = logos;
+    // The wide logo with its word stays out of the daily bar at every width.
+    expect(wordmark.className).toMatch(/^hidden /);
+    expect(wordmark.className).not.toMatch(/:flex/);
     expect(logo.className).toContain('min-w-11');
     expect(logo.className).toContain('min-h-11');
     expect(byLabel('Account menu').className).toMatch(/(^| )h-11 w-11( |$)/);

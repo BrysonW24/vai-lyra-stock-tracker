@@ -364,11 +364,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 compact logo, a smaller gap and the time alone in the scan chip make room for it. The
                 smaller gap starts at 640: signed in with touch, 640-767 had no room to spare. */}
           <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 sm:max-lg:gap-2 ${daily ? 'lg:h-[64px] lg:gap-[12px] lg:px-[16px]' : ''}`}>
-            {!daily && (
-              <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${TAP}`}>
-                <BrandLogo size={26} showWordmark />
-              </Link>
-            )}
+            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center ${daily ? '' : 'lg:flex'} ${TAP}`}>
+              <BrandLogo size={26} showWordmark />
+            </Link>
             <Link href="/" aria-label="Lyra home" className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] ${daily ? 'lg:-mx-[6px]' : 'lg:hidden'}`}>
               <BrandLogo size={32} className="sm:max-lg:[&_svg]:size-[24px]" />
             </Link>
