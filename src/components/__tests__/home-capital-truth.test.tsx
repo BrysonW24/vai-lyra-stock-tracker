@@ -73,6 +73,32 @@ describe('the Solo capital card while prices are read', () => {
   });
 });
 
+describe('a card on Solo Home with nothing to say', () => {
+  const CARDS = ['needs-you', 'goal-cockpit', 'scores', 'daily-brief', 'market-story', 'next-best', 'holdings', 'watchlist'];
+
+  // Home gives a card's half of the row to its neighbour only when the card's place is truly empty. An empty box in it
+  // still holds the half, and the row is left half blank.
+  it.each([['nothing entered', []], ['one holding', ['NVDA']]])('leaves its place truly empty, never an empty box (%s)', async (_who, symbols) => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      removeItem: (key: string) => void stored.delete(key),
+    });
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage });
+    stored.set('lyra.commandLayout.v2', JSON.stringify({ order: CARDS, hidden: [], seen: CARDS }));
+    vi.stubGlobal('fetch', async () => new Response('{}'));
+    for (const symbol of symbols) addLocalHolding({ symbol, quantity: 1, averageBuyPrice: 100 });
+    const data = buildSoloMarketDashboard(demoDashboardData, []);
+    const sections = CARDS.map((id) => ({ id, title: id, node: null }));
+    const { container } = render(<SoloCommandLayout {...({ sourceData: data, market: {}, sections } as unknown as Parameters<typeof SoloCommandLayout>[0])} />);
+    await waitFor(() => expect(container.querySelector('[data-capital-placeholder]')).toBeNull());
+    const places = [...container.querySelectorAll('[data-home-widgets] [data-widget]')];
+    expect(places.map((place) => place.getAttribute('data-widget')).sort()).toEqual([...CARDS].sort());
+    await waitFor(() => expect(places.filter((place) => place.childNodes.length > 0 && !place.textContent?.trim()).map((place) => place.getAttribute('data-widget'))).toEqual([]));
+  });
+});
+
 describe('the currency notice on Solo Home', () => {
   const NOTICE = "Your currency isn't set.";
   const home = async (setUp: () => void = () => {}) => {
@@ -99,6 +125,8 @@ describe('the currency notice on Solo Home', () => {
     const text = await home();
     expect(text).toContain('Your goal and cash');
     expect(text).not.toContain(NOTICE);
+    // Nothing needs them either, so its place on Home is truly empty: Home keeps no half row for an empty box.
+    expect(document.querySelector('[data-widget="needs-you"]')?.childNodes).toHaveLength(0);
   });
 
   it('says nothing about cash to a reader who has holdings and no cash', async () => {
