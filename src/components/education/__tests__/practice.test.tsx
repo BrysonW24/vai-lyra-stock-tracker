@@ -169,7 +169,7 @@ describe('the Practice page', () => {
     expect(screen.getByText('Only you see this; it is kept on this device only.')).toBeTruthy();
   });
 
-  it('draws the three practice rows with a tile each, and ends on the two plain sentences', async () => {
+  it('draws the three practice rows with a tile each, and ends on its one-sentence foot lines', async () => {
     window.localStorage.setItem(
       'lyra.trades.logs',
       JSON.stringify([{ id: 'local-1', symbol: 'MDB', side: 'buy', notional_value: 300, quantity_delta: 1, fill_price: 300, cash_delta: -300, status: 'applied', source: 'chat', created_at: '2026-12-17T01:00:00Z', undone_at: null, currency: 'USD' }]),
