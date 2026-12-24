@@ -215,8 +215,9 @@ export const SIGN_IN_UNREAD = 'Nothing was done because Lyra could not check you
 
 /**
  * The one id a person's first account can have, so two requests at once cannot each open one. Signed with
- * the server's secret, so nobody else can work it out. Null with no secret set: no account is opened then.
- * An account already open is found by its owner, never by this id, so a changed secret loses nothing.
+ * the server's secret, so nobody else can work it out. An account already open is found by its owner, never
+ * by this id, so a changed secret loses nothing. Null with no secret set, as on a copy someone hosts
+ * themselves: the database then picks a random id, and there two first requests at once could each open one.
  */
 function firstAccountId(userId: string): string | null {
   const secret = configuredSecret();
@@ -241,10 +242,7 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   if (readErr) return null;
   if (existing) return existing as { id: string; starting_cash: number };
   const firstId = firstAccountId(userId);
-  if (!firstId) {
-    console.warn(JSON.stringify({ event: 'lyra.paper_account_no_server_secret' }));
-    return null;
-  }
+  if (!firstId) console.warn(JSON.stringify({ event: 'lyra.paper_account_no_server_secret' }));
   // Start a NEW account from the user's real available cash, not a $100k fantasy - a beginner
   // should build a track record at the size they can actually deploy. Fall back to a realistic
   // small-account default when no cash is on file yet.
@@ -259,7 +257,7 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   const startingCash = Number.isFinite(realCash) && realCash > 0 ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
   const account = { user_id: userId, name: PAPER_ACCOUNT_NAME, starting_cash: startingCash, current_cash: startingCash, currency: 'USD' };
   const open = (row: Record<string, unknown>) => supabase.from('paper_accounts').insert([row]).select('id, starting_cash').single();
-  let { data: created, error } = await open({ id: firstId, ...account });
+  let { data: created, error } = await open(firstId ? { id: firstId, ...account } : account);
   if (error?.code === '23505') {
     // Another request opened it between the read and the write, so use that one.
     ({ data: created, error } = await readAccount(supabase, userId));

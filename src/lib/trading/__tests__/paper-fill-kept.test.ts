@@ -385,11 +385,17 @@ describe('a practice account that cannot be read', () => {
     expect(position()).toMatchObject({ quantity: 3 });
   });
 
-  it('is not opened, and nothing is bought, when the server has no secret', async () => {
+  it('is opened with an id the database picks when the server has no secret, and the buy is kept', async () => {
+    await getPaperAccountSummaryAuthAware();
+    const signedId = db.tables.paper_accounts![0]!.id;
+    db.tables = {};
     vi.stubEnv('PAPER_BOT_INTENT_SECRET', '');
-    expect(await getPaperAccountSummaryAuthAware()).toBeNull();
-    expect((await executeBotRun(order(), owner)).saved).toBe('not_saved');
-    expect([db.tables.paper_accounts ?? [], trades()]).toEqual([[], []]);
+    expect((await executeBotRun(order(2), owner)).status).toBe('paper_executed');
+    expect(db.tables.paper_accounts).toHaveLength(1);
+    expect(db.tables.paper_accounts![0]!.id).toBeTruthy();
+    expect(db.tables.paper_accounts![0]!.id).not.toBe(signedId);
+    expect((await getPaperAccountSummaryAuthAware())?.positions).toMatchObject([{ symbol: NAME, quantity: 2 }]);
+    expect(db.tables.paper_accounts).toHaveLength(1);
   });
 
   it('is still opened when its usual id is taken by a row that is not theirs', async () => {
