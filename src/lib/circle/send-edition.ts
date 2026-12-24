@@ -293,15 +293,16 @@ export async function sendEdition(io: IO) {
 const buttonsOn = (edition: Edition, part: number, replyMarkup: unknown) => (part === edition.messages.length - 1 ? { replyMarkup } : {});
 
 /**
- * The messages after the first, each with a delivery row of its own. It stops at the first that fails, so
- * a reader never has a third part without its second.
+ * The messages after the first, each with a delivery row of its own. One that timed out may have arrived,
+ * so the ones after it still go. It stops at one that Telegram refused: the next would be refused too.
  *
  * The read's record of what it showed starts with the first message and grows as each later one goes out.
- * One that timed out may have arrived, so it counts as shown. One that Telegram refused, or that was never
- * sent, does not, and the next read may still show what it held.
+ * One that timed out counts as shown. One that Telegram refused, or that was never sent, does not, and the
+ * next read may still show what it held.
  */
 async function sendRest(io: IO, startedAt: number, eventId: string, user: string, chat: string, edition: Edition, replyMarkup: unknown): Promise<void> {
   const recovery = recoveryOn();
+  let missed = false;
   for (let part = 1; part < edition.messages.length; part += 1) {
     const attemptedAt = new Date(io.now()).toISOString();
     const key = `telegram:part${part + 1}`;
@@ -326,8 +327,10 @@ async function sendRest(io: IO, startedAt: number, eventId: string, user: string
       delivered_at: failure === null ? new Date(io.now()).toISOString() : null,
       ...(recovery ? { provider_message_id: sent.providerMessageId ?? null, attempt: 1, attempted_at: attemptedAt } : {}),
     });
-    if (error || failure !== null) throw new Error('check_delivery');
+    if (error || (failure !== null && kind !== 'unknown')) throw new Error('check_delivery');
+    missed ||= failure !== null;
   }
+  if (missed) throw new Error('check_delivery');
 }
 
 /**

@@ -427,9 +427,18 @@ describe('private delivery', () => {
         expect(shown(rig)).toContain('ipo/QRYL');
       });
 
-      it('leaves what the third held for the next read when the second times out', async () => {
+      it('still sends the third when the second times out, and says that one is unsure', async () => {
         const rig = long();
         rig.io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(timedOut);
+        await expect(sendEdition(rig.io)).rejects.toThrow('check_delivery');
+        expect(rig.io.send).toHaveBeenCalledTimes(3);
+        expect(rig.tables.notification_deliveries.map((row) => row.status)).toEqual(['sent', 'failed', 'sent']);
+        expect(shown(rig)).toContain('ipo/QRYL');
+      });
+
+      it('stops when the second is refused, and leaves what the third held for the next read', async () => {
+        const rig = long();
+        rig.io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(refused);
         await expect(sendEdition(rig.io)).rejects.toThrow('check_delivery');
         expect(rig.io.send).toHaveBeenCalledTimes(2);
         expect(shown(rig)).not.toContain('ipo/QRYL');
