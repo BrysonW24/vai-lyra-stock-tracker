@@ -19,6 +19,7 @@ import { dayChangeOf } from '@/lib/day-change';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { pickLatestRun } from '@/lib/latest-run';
 import { readScanCoverage } from '@/lib/scan-coverage';
+import { SAMPLE_LOTS } from '@/lib/sample-book';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import { momentumWords } from '@/lib/ticker-screen';
@@ -979,3 +980,29 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
 
 /** One read of the dashboard per request: a page and the components it renders share it. */
 export const getDashboardData = cache(loadDashboardData);
+
+/**
+ * The sample portfolio for a visitor on Look around, and null for everyone else. It is read as an account's rows are:
+ * the scan's price or a quote, the share splits, the weights. It is never put in `data.portfolio`: Ask, Updates,
+ * Calendar and Charts read that as what the reader holds, and nobody holds this. A page that draws it says it is a sample.
+ */
+export const getSampleBook = cache(async (): Promise<PortfolioHolding[] | null> => {
+  const data = await getDashboardData();
+  if (!data.lookAround) return null;
+  const signalsBySymbol = new Map(data.signals.map((signal) => [signal.symbol, signal]));
+  const retired = new Set(data.retiredSymbols ?? []);
+  const lots = SAMPLE_LOTS.map((lot): PortfolioPositionRecord => ({
+    id: `sample-${lot.symbol}`,
+    symbol: lot.symbol,
+    quantity: lot.quantity,
+    average_buy_price: lot.averageBuyPrice,
+    brokerage_fee: lot.brokerageFee,
+    purchase_date: lot.purchaseDate,
+    notes: null,
+    is_active: true,
+  }));
+  const quotes = await quoteUnscanned(lots.map((lot) => lot.symbol), signalsBySymbol, retired);
+  const rows = await withSplits(mapPortfolio(lots, [], signalsBySymbol, quotes), retired);
+  // No row id: there is no stored row for a page to change or remove.
+  return rows.map((holding) => ({ ...holding, id: null }));
+});
