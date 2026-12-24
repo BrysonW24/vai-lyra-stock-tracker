@@ -101,7 +101,8 @@ end $$;
 do $$ declare col text; mine uuid; begin
   select id into mine from public.paper_trades where source_order_id = 'order-2';
   foreach col in array array['currency', 'entry_price', 'score_at_entry', 'status_at_entry', 'index_symbol', 'index_entry_price', 'return_5d', 'return_20d',
-    'return_60d', 'index_return_5d', 'index_return_20d', 'index_return_60d', 'results_updated_at', 'bought_at'] loop
+    'return_60d', 'index_return_5d', 'index_return_20d', 'index_return_60d', 'results_updated_at', 'bought_at',
+    'index_exit_price', 'stop_reached_on', 'target_reached_on', 'levels_checked_to'] loop
     begin
       execute format('insert into public.paper_trade_ideas (paper_trade_id, user_id, symbol, came_from, %I) values (%L, auth.uid(), ''TST'', ''ask'', null)', col, mine);
       raise exception 'rights: a signed-in account can write %', col;
@@ -166,6 +167,24 @@ do $$ begin
   update public.paper_trade_ideas set index_return_5d = 1 where user_id = '13400000-0000-4000-8000-00000000000a';
   raise exception 'an index return was kept with no index price';
 exception when check_violation then null;
+end $$;
+-- A price at the sale needs one at the buy, and a level is marked only if there is one and its day was checked.
+do $$ declare
+  mine constant uuid := '13400000-0000-4000-8000-00000000000a';
+  bad text;
+begin
+  update public.paper_trade_ideas set stop_price = 8, target_price = null where user_id = mine;
+  foreach bad in array array['index_exit_price = 400', 'stop_reached_on = date ''2026-12-28''',
+    'stop_reached_on = date ''2026-12-29'', levels_checked_to = date ''2026-12-28''',
+    'target_reached_on = date ''2026-12-28'', levels_checked_to = date ''2026-12-28'''] loop
+    begin
+      execute format('update public.paper_trade_ideas set %s where user_id = %L', bad, mine);
+      raise exception 'this was kept: %', bad;
+    exception when check_violation then null;
+    end;
+  end loop;
+  update public.paper_trade_ideas set index_entry_price = 400, index_exit_price = 410, stop_reached_on = date '2026-12-28', levels_checked_to = date '2026-12-29' where user_id = mine;
+  if not found then raise exception 'the server could not mark a stop'; end if;
 end $$;
 reset role;
 do $$ declare n int; begin

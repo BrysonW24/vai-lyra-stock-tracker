@@ -8,8 +8,9 @@
 --    this asks whether the idea paid; what the reader made is paper_trades.realised_pnl.
 --
 --    Who writes what. The reader's own words and levels come from the reader. The price, score, status,
---    index and results come from Lyra: a signed-in account has no right to write those columns, so they
---    can only be set by the server. The reader can read and delete their rows and change none of them.
+--    index, results and the days a stop or target was reached come from Lyra: a signed-in account has no
+--    right to write those columns, so they can only be set by the server. The reader can read and delete
+--    their rows and change none of them.
 --    The reason is typed text. Nothing sends it to a model unless the reader asks.
 --
 -- 2. paper_trades.source_order_id, with a unique rule on it for each account, and save_paper_fill, which
@@ -52,6 +53,15 @@ create table if not exists public.paper_trade_ideas (
   index_symbol text,
   -- The index fund's price at bought_at. Null when it could not be read, and then so are its returns.
   index_entry_price numeric check (index_entry_price > 0),
+  -- The same fund's price when the shares were sold. Null while they are held, or when it could not be read.
+  index_exit_price numeric check (index_exit_price > 0),
+  -- The first trading day after the buy whose low reached the stop, and whose high reached the target. Where only a
+  -- close is held, the close decides. A day that could not be read never marks one: it ends the check there until
+  -- it can. Empty means not reached by levels_checked_to, the last day with every day up to it read; with that
+  -- empty too, nothing has been checked. These mark a price. Nothing is sold and nobody is told.
+  stop_reached_on date,
+  target_reached_on date,
+  levels_checked_to date,
   return_5d numeric,
   return_20d numeric,
   return_60d numeric,
@@ -60,7 +70,10 @@ create table if not exists public.paper_trade_ideas (
   index_return_60d numeric,
   results_updated_at timestamptz,
 
-  check (index_entry_price is not null or (index_return_5d is null and index_return_20d is null and index_return_60d is null))
+  check (index_entry_price is not null or (index_return_5d is null and index_return_20d is null and index_return_60d is null)),
+  check (index_exit_price is null or index_entry_price is not null),
+  check (stop_reached_on is null or (stop_price is not null and levels_checked_to is not null and stop_reached_on <= levels_checked_to)),
+  check (target_reached_on is null or (target_price is not null and levels_checked_to is not null and target_reached_on <= levels_checked_to))
 );
 
 comment on table public.paper_trade_ideas is
