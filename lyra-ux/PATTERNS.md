@@ -232,6 +232,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   A setting that is on or off is `SwitchRow`, not this.
 - `FileDrop`: the dashed box that takes a file, by a tap or a drop. It checks nothing itself: what
   was wrong with a file goes in a `Notice` under it.
+  `accept` only narrows the picker: a dropped file is not held to it, so the caller checks the kind
+  of every file it is handed. The hint is read aloud after the box's name.
 - `DoneLine`: the green line that says something was done, with Undo at its end while it can still
   be undone; `quiet` once it has been. One line, not a card.
 - `EndsLine`: the two ends of a scale in words, as learn-topic.html draws RSI ("Below 30 oversold" left,

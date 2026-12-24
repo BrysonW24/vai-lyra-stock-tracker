@@ -1,0 +1,8 @@
+{
+  "title": "Small fixes to the file box and the tick row",
+  "highlights": [
+    "A screen reader now hears what kind of file the file box takes, after its name.",
+    "The tick in a ticked row is white on blue in dark mode too, the same as every other tick.",
+    "No screen uses these two pieces yet, so nothing on your screens changes."
+  ]
+}
