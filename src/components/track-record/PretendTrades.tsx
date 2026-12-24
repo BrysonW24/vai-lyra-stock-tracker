@@ -206,7 +206,7 @@ export function PretendTradesCard({ read, onRetry, now = new Date() }: { read: P
     const { lead, note } = countWords(read.counts);
     inside = (
       <>
-        <p className={kitLabelClass}>Against the index, same days</p>
+        <p className={`mt-[12px] ${kitLabelClass}`}>Against the index, same days</p>
         <p className="mt-[2px] text-title font-bold leading-tight text-ink">{lead}</p>
         <p className="mt-[2px] text-xs text-ink-3">{note}</p>
         <ul aria-label="Your pretend trades, newest first" className="mt-[12px] border-y border-line">
