@@ -1,21 +1,21 @@
 'use client';
 
-import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceLink } from '@/components/SourceLink';
-import { KeyValueLine, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { Action, KeyValueLine, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { daysUntil, eventRiskForTicker, macroEventMeta, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent, type MarketDays } from '@/lib/calendar';
 import type { SignalRow } from '@/types/scanner';
-import { companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, type CalendarNames } from './words';
+import { companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, sourceWords, type CalendarNames } from './words';
 
 /**
- * An event opened, as explore-calendar.html draws it: "Adobe earnings" over "ADBE · Adobe · Software",
- * then When, Quarter, Score at last scan and In your book, and one gradient Open. A row the calendar
- * holds nothing for is left out. How much it matters waits one tap deeper.
+ * An event opened, as explore-calendar.html draws it: Back, "Adobe earnings" over "ADBE · Adobe · Software",
+ * then When, Quarter, Score at last scan and In your book, one gradient Open, and one source line. A row
+ * the calendar holds nothing for is left out. How much it matters, and the link to where the date came
+ * from with when it was read, wait one tap deeper.
  */
 export function CalendarEventDrawer({
   event, signals, names, events, source = 'sample', todayIso, marketToday, time, held, watched, onClose,
@@ -53,8 +53,9 @@ export function CalendarEventDrawer({
   const about = event.description ? plainDescription(event.description) : '';
   const linked = source === 'live' ? event.source : undefined;
   return (
-    <DetailDrawer open onClose={onClose} title={openedTitle(event, companies)} subtitle={sub}
-      badge={source === 'sample' ? <DataMark kind="sample" /> : undefined}>
+    <DetailDrawer back open onClose={onClose} title={openedTitle(event, companies)} subtitle={sub}>
+      {/* The demo tour's dates are made up: said over the card, since the opened view carries no badge. */}
+      {source === 'sample' && <p className="flex"><DataMark kind="sample" /></p>}
       <ListCard label={event.type === 'earnings' ? 'Earnings detail' : 'Event details'}>
         <PlainRow name="When" value={dayLabel(event.date)} second={`${label} · ${time ?? macro?.timeLocal ?? 'Time not supplied'}`} />
         {quarter && <PlainRow name="Quarter" value={quarter} />}
@@ -76,21 +77,23 @@ export function CalendarEventDrawer({
         </section>
       )}
       {event.ticker && (
-        <Link href={`/tickers/${event.ticker}`} prefetch={false}
-          className="flex min-h-[44px] items-center justify-center gap-1 rounded-control bg-[image:var(--lyra-brand-gradient)] px-3 py-2 text-body font-semibold text-[color:var(--lyra-on-brand)]">
-          Open {event.ticker} <ArrowUpRight aria-hidden size={16} />
-        </Link>
+        <Action wide href={`/tickers/${event.ticker}`}>
+          Open {event.ticker}
+        </Action>
       )}
       <ListCard label="More about this event">
         <OpeningRow name="How much it matters" second={`${importance} importance`}>
           <KeyValueLine label="Importance" value={importance} />
           {risk ? <KeyValueLine label="Event risk" value={risk.charAt(0).toUpperCase() + risk.slice(1)} /> : null}
         </OpeningRow>
+        {/* Not in the render: the link to the source and when it was read, one tap deeper. */}
+        {linked && (
+          <OpeningRow name="Where this date is from">
+            <SourceLink name={linked.name} href={linked.url} readAt={linked.readAt} readDay={linked.dayOnly} className="max-w-full flex-wrap !px-0 !text-xs" />
+          </OpeningRow>
+        )}
       </ListCard>
-      <div>
-        {linked && <SourceLink name={linked.name} href={linked.url} readAt={linked.readAt} readDay={linked.dayOnly} className="max-w-full flex-wrap !text-xs" />}
-        <SourceLine />
-      </div>
+      <SourceLine words={source === 'sample' ? 'Sample set - not live events' : sourceWords(event) ?? undefined} />
     </DetailDrawer>
   );
 }

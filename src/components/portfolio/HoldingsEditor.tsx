@@ -145,7 +145,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
   };
 
   const send = async (url: string, method: string, body: unknown) => {
-    const response = await accountSave(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await accountSave(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 'device');
     return (await response.json()) as { ok: boolean; demo?: boolean; error?: string; failed?: { reason: string }[] };
   };
 

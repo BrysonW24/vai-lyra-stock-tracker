@@ -139,6 +139,8 @@ jobs:
       DEFAULT_USER_ID: ${{ secrets.DEFAULT_USER_ID }}
       APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
       NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+      # Delivery recovery, for every worker in this job that sends or records a send. Off unless the founder sets it.
+      DELIVERY_RECOVERY: ${{ vars.DELIVERY_RECOVERY || 'off' }}
       # With reader guides on, holders get the guide instead of the daily digest (reader-guide.yml).
       ENABLE_READER_GUIDE: ${{ vars.ENABLE_READER_GUIDE || 'false' }}
       # The exactly-once queue (migration 077) for every send in this job: the daily digest and the reviews it
@@ -233,7 +235,8 @@ jobs:
 
       # Not `curl -sf`: that exits 22 on any 4xx/5xx while hiding the status, body, and
       # response headers - a 0.2s edge rejection and a 401 from the route look identical.
-      # The response carries no secrets, so print all of it and judge the status explicitly.
+      # This repository is public and so is this log: the app's answer can hold a provider's own words
+      # and message ids, so only its counts are printed. The status is judged explicitly.
       - name: Sweep notification deliveries (release held, retry failed)
         if: ${{ !cancelled() && env.APP_BASE_URL != '' && env.NOTIFICATION_DISPATCH_SECRET != '' }}
         run: |
@@ -243,10 +246,10 @@ jobs:
             -H "x-notification-secret: $NOTIFICATION_DISPATCH_SECRET" \
             --data '{"sweep":true}')
           echo "sweep HTTP $STATUS"
-          cat "$RUNNER_TEMP/sweep-body" || true; echo
+          python3 scripts/sweep-counts.py "$RUNNER_TEMP/sweep-body"
           if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
-            echo "--- response headers (who rejected us: the route or the edge?) ---"
-            cat "$RUNNER_TEMP/sweep-headers" || true
+            # Who rejected us, the route or the edge: the server's name only.
+            grep -i '^server:' "$RUNNER_TEMP/sweep-headers" || true
             exit 1
           fi
 

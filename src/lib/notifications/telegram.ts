@@ -16,6 +16,7 @@
  *   table (see docs/integrations/telegram.md - replay and idempotency).
  */
 import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { kindOfError, kindOfReply, recoveryOn, RECOVERY_SEND_TIMEOUT_MS } from './delivery-kind';
 import { visibleText } from './telegram-templates';
 import type { DeliveryRecord } from './types';
 
@@ -89,14 +90,16 @@ interface TelegramSendResponse {
 interface TelegramReply {
   status: number;
   sent: boolean;
+  /** Telegram's own JSON said ok: false. Only that is a refusal. */
+  saidNo: boolean;
   messageId?: number;
   description: string;
 }
 
 /** One sendMessage call with a timer of its own. Throws when it is not answered in time. */
-async function postMessage(token: string, payload: Record<string, unknown>): Promise<TelegramReply> {
+async function postMessage(token: string, payload: Record<string, unknown>, timeoutMs = SEND_TIMEOUT_MS): Promise<TelegramReply> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${TELEGRAM_API_BASE}/bot${token}/sendMessage`, {
       method: 'POST',
@@ -114,6 +117,7 @@ async function postMessage(token: string, payload: Record<string, unknown>): Pro
     return {
       status: res.status,
       sent: res.ok && parsed.ok === true,
+      saidNo: parsed.ok === false,
       messageId: parsed.result?.message_id,
       description: parsed.description ?? raw.slice(0, 200),
     };
@@ -144,7 +148,7 @@ export async function sendTelegramMessage(
   };
 
   if (!chatId.trim() || !text.trim() || !idempotencyKey.trim()) {
-    return { ...base, status: 'failed', errorMessage: 'telegram: chatId, text, and idempotencyKey are required' };
+    return { ...base, status: 'failed', failureKind: 'refused_final', errorMessage: 'telegram: chatId, text, and idempotencyKey are required' };
   }
 
   pruneSentKeys(nowMs);
@@ -170,12 +174,15 @@ export async function sendTelegramMessage(
   if (options.parseMode === 'HTML') {
     const characters = visibleText(text).length;
     if (characters > TELEGRAM_TEXT_LIMIT) {
-      return { ...base, status: 'failed', errorMessage: `telegram: not sent, ${characters} characters is over the limit of ${TELEGRAM_TEXT_LIMIT}` };
+      return { ...base, status: 'failed', failureKind: 'refused_final', errorMessage: `telegram: not sent, ${characters} characters is over the limit of ${TELEGRAM_TEXT_LIMIT}` };
     }
   }
 
   // Why the formatted try was refused, kept so a retry that also fails still says so.
   let refused = '';
+  // With recovery on Telegram gets longer to answer: a slow yes or no beats a fast unknown.
+  const recovery = recoveryOn();
+  const timeoutMs = recovery ? RECOVERY_SEND_TIMEOUT_MS : SEND_TIMEOUT_MS;
   try {
     const basePayload = {
       chat_id: chatId,
@@ -183,7 +190,7 @@ export async function sendTelegramMessage(
       ...(options.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
     };
 
-    let reply = await postMessage(token, options.parseMode ? { ...basePayload, text, parse_mode: options.parseMode } : { ...basePayload, text: clipText(text) });
+    let reply = await postMessage(token, options.parseMode ? { ...basePayload, text, parse_mode: options.parseMode } : { ...basePayload, text: clipText(text) }, timeoutMs);
 
     // Telegram 400s the WHOLE message on malformed markup. An alert is worth more than its
     // formatting, so retry once as plain text rather than let a rendering bug swallow it.
@@ -201,15 +208,21 @@ export async function sendTelegramMessage(
           detail: redactBotToken(reply.description, token).slice(0, 200),
         }),
       );
-      reply = await postMessage(token, { ...basePayload, text: clipText(options.parseMode === 'HTML' ? visibleText(text) : text) });
+      reply = await postMessage(token, { ...basePayload, text: clipText(options.parseMode === 'HTML' ? visibleText(text) : text) }, timeoutMs);
     }
 
     if (!reply.sent) {
       return {
         ...base,
         status: 'failed',
+        failureKind: kindOfReply(reply),
         errorMessage: redactBotToken(`telegram sendMessage ${reply.status}: ${reply.description}${refused}`, token),
       };
+    }
+
+    // The message number is the only proof of delivery Lyra can hold. Without one the outcome is unknown.
+    if (recovery && !(Number.isSafeInteger(reply.messageId) && (reply.messageId ?? 0) > 0)) {
+      return { ...base, status: 'failed', failureKind: 'unknown', errorMessage: `telegram sendMessage ${reply.status}: accepted without a message number${refused}` };
     }
 
     sentKeys.set(idempotencyKey, nowMs);
@@ -224,8 +237,9 @@ export async function sendTelegramMessage(
     return {
       ...base,
       status: 'failed',
+      failureKind: aborted ? 'unknown' : kindOfError(err),
       errorMessage: redactBotToken(
-        `${aborted ? `telegram sendMessage timed out after ${SEND_TIMEOUT_MS}ms` : `telegram sendMessage failed: ${message}`}${refused}`,
+        `${aborted ? `telegram sendMessage timed out after ${timeoutMs}ms` : `telegram sendMessage failed: ${message}`}${refused}`,
         token,
       ),
     };
