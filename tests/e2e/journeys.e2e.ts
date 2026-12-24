@@ -213,8 +213,9 @@ test.describe('someone already set up', () => {
     await page.getByRole('button', { name: 'Position Size' }).click();
     // Each figure has a box to type in, named by its label.
     await page.getByLabel('Risk % a trade', { exact: true }).fill('2');
-    // $50,000 account, 2% risk, $5 stop distance = 200 shares (fixed in v0.146.0), shown as whole shares.
-    await expect(page.getByRole('region', { name: 'Answer', exact: true }).getByText('200', { exact: true })).toBeVisible();
+    // $50,000 account, 2% risk: $1,000. Buy at $100, stop at $95. 174 shares lose $870, $34.80 of brokerage and
+    // $90.48 of slip: $995.28. 175 would lose $1,001. (The old inputs would still say 87.)
+    await expect(page.getByRole('region', { name: 'Answer', exact: true }).getByText('174', { exact: true })).toBeVisible();
   });
 
   test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
