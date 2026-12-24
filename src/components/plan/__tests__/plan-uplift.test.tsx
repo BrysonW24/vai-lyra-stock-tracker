@@ -49,7 +49,8 @@ describe('the plan, as drawn', () => {
   });
 
   it('counts warnings in More as "1 more warning" and "2 more warnings"', () => {
-    card(1000);
+    // 1% of $2,000 is $20: one share loses $16.83 at $150, costs included.
+    card(2000);
     pick('AMD');
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '150' } });
     expect(screen.getByText(/more warning/).textContent).toBe('1 more warning · Costs and the average result');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beatWords, flagCalibration, likelyRange, orderWords, paidWords, type FlagRow } from '../flag-calibration';
+import { beatWords, differenceRange, flagCalibration, likelyRange, orderWords, paidWords, type FlagRow } from '../flag-calibration';
 import { testScore } from '../score-test';
 
 const NOW = new Date('2026-12-24T12:00:00Z');
@@ -36,7 +36,7 @@ describe('flagCalibration', () => {
     expect(got.strong).toMatchObject({ paid: 123, measured: 212 });
     expect(got.forming).toMatchObject({ label: '60 to 74', paid: 171, measured: 330 });
     expect(got.bands.map((band) => band.likely)).toEqual([{ from: 44, to: 84 }, { from: 45, to: 74 }, { from: 47, to: 70 }, { from: 44, to: 65 }]);
-    expect(orderWords(got)).toBe('Stronger flags paid more often, not proven yet.');
+    expect(orderWords(got)).toBe('No clear difference between the bands yet.');
   });
 
   it('puts each score in its band, decimals and edges included, and drops no Strong flag', () => {
@@ -118,27 +118,62 @@ describe('flagCalibration', () => {
 describe('what the bands say together', () => {
   const said = (rows: FlagRow[]) => orderWords(read(rows));
 
-  it('says a higher score did not help when any band fails to beat the one below, a tie included', () => {
-    expect(said([...some(92, 8, 18), ...some(87, 19, 38), ...some(82, 34, 68), ...some(77, 43, 88)])).toBe('A higher score did not help.');
-    expect(said([...some(87, 10, 20), ...some(77, 20, 40)])).toBe('A higher score did not help.');
+  it('says there is no clear difference when a hair either way separates the top band from the bottom one', () => {
+    // The two cases put to Lyra-comms on 24 Dec 2026: the old rule called the first one proven and the second "did not help".
+    expect(read([...some(92, 34, 40, 6), ...some(77, 33, 40, 6)])).toMatchObject({ order: 'no_clear_difference', proven: false });
+    expect(said([...some(92, 19, 29), ...some(87, 26, 38), ...some(82, 40, 68), ...some(77, 48, 88)])).toBe('No clear difference between the bands yet.');
+    expect(said([...some(87, 10, 20), ...some(77, 20, 40)])).toBe('No clear difference between the bands yet.');
   });
 
-  it('does not call it either way from a few flags, or from one band', () => {
+  it('says a clear gap plainly, whichever way it falls', () => {
+    expect(said([...some(92, 32, 40), ...some(77, 40, 88)])).toBe('Stronger flags paid more often, not proven yet.');
+    expect(said([...some(92, 12, 40), ...some(77, 55, 88)])).toBe('Stronger flags paid less often.');
+    // The likely ranges of 60 of 100 and 45 of 100 overlap (50 to 69, 36 to 55). The difference is still clear.
+    expect(likelyRange(60, 100).from).toBeLessThan(likelyRange(45, 100).to);
+    expect(said([...some(92, 60, 100), ...some(77, 45, 100)])).toBe('Stronger flags paid more often, not proven yet.');
+    expect(said([...some(92, 45, 100), ...some(77, 60, 100)])).toBe('Stronger flags paid less often.');
+  });
+
+  it('judges the top band against the bottom one, not the bands between', () => {
+    expect(said([...some(92, 32, 40), ...some(87, 5, 40), ...some(77, 40, 88)])).toBe('Stronger flags paid more often, not proven yet.');
+  });
+
+  it('is not proven when a band between paid less often than the one below it, however clear the top and bottom are', () => {
+    // lyra-reader-1's case, 25 Dec 2026: enough stretches, and the top band clear of the average name.
+    const [top, bottom] = [some(92, 34, 40, 6), some(77, 20, 60, 6)];
+    expect(read([...top, ...some(87, 5, 40, 6), ...bottom])).toMatchObject({ order: 'stronger_paid_more', proven: false });
+    expect(said([...top, ...some(87, 5, 40, 6), ...bottom])).toBe('Stronger flags paid more often, not proven yet.');
+    // Level with the band below is not above it, and level with the band above is not below it.
+    expect(read([...top, ...some(87, 20, 60, 6), ...bottom]).proven).toBe(false);
+    expect(read([...top, ...some(87, 34, 40, 6), ...bottom]).proven).toBe(false);
+    // Each band above the next: the same top and bottom are proven.
+    expect(read([...top, ...some(87, 24, 40, 6), ...bottom]).proven).toBe(true);
+  });
+
+  it('never calls it from one flag in either band, whichever way that flag went', () => {
+    for (const paid of [0, 1]) {
+      // One flag alone would put the range clear of nought in some of these.
+      for (const others of [0, 6, 34, 40]) {
+        expect(said([...some(92, paid, 1), ...some(77, others, 40)])).toBe('No clear difference between the bands yet.');
+        expect(said([...some(92, others, 40), ...some(77, paid, 1)])).toBe('No clear difference between the bands yet.');
+      }
+    }
+    expect(differenceRange({ paid: 34, measured: 40 }, { paid: 0, measured: 1 }).from).toBeGreaterThan(0);
+  });
+
+  it('passes over a band with nothing measured: the next one with results stands as the top or the bottom', () => {
+    const [high, low] = [some(87, 32, 40), some(77, 40, 88)];
+    expect(said([flag(92, null, { day: 350 }), ...high, ...low])).toBe('Stronger flags paid more often, not proven yet.');
+    expect(said([...high, ...low, flag(72, null, { day: 350, signal_status: 'strong_setup' })])).toBe('Stronger flags paid more often, not proven yet.');
+  });
+
+  it('does not call it either way from a few flags in all, or from one band', () => {
     expect(said([...some(87, 0, 1), ...some(77, 1, 2)])).toBe('Too few flags to say whether a higher score helps.');
+    expect(said([...some(82, 9, 9), ...some(77, 0, 10)])).toBe('Too few flags to say whether a higher score helps.');
     expect(said(some(77, 30, 60))).toBe('Too few flags to say whether a higher score helps.');
-    // In order, but three flags in all.
-    expect(said([...some(82, 1, 1), ...some(77, 1, 2)])).toBe('Too few flags to say whether a higher score helps.');
   });
 
-  // The next three are lyra-reader-1's cases on #1847, 24 Dec 2026.
-  it('does not let one flag in a small band turn the answer round', () => {
-    const lower = [...some(87, 26, 38), ...some(82, 40, 68), ...some(77, 48, 88)];
-    expect(said(lower)).toBe('Stronger flags paid more often, not proven yet.');
-    expect(said([...lower, ...some(92, 0, 1)])).toBe('Too few flags to say whether a higher score helps.');
-    // The order fails among the bands that have enough flags, whatever the small one did.
-    expect(said([...some(92, 1, 1), ...some(87, 19, 38), ...some(82, 40, 68)])).toBe('A higher score did not help.');
-  });
-
+  // The next two are lyra-reader-1's cases on #1847, 24 Dec 2026.
   it('is not proven when too few of the top band carry the average name', () => {
     const base = some(77, 20, 60, 6);
     const compared = (count: number) => [...some(92, 40, 40, 6).map((row, i) => (i < count ? row : { ...row, scan_return_20d: null })), ...base];
@@ -149,8 +184,8 @@ describe('what the bands say together', () => {
   });
 
   it('is not proven against a lower band that holds a handful', () => {
-    expect(read([...some(92, 34, 40, 6), ...some(77, 0, 1)])).toMatchObject({ order: 'stronger_paid_more', proven: false });
-    expect(read([...some(92, 34, 40, 6), ...some(77, 9, 19, 6)]).proven).toBe(false);
+    expect(read([...some(92, 34, 40, 6), ...some(77, 0, 1)]).proven).toBe(false);
+    expect(read([...some(92, 34, 40, 6), ...some(77, 9, 19, 6)])).toMatchObject({ order: 'stronger_paid_more', proven: false });
     expect(read([...some(92, 34, 40, 6), ...some(77, 9, 20, 6)]).proven).toBe(true);
     // A lower band still waiting for its 20 days is not a handful of results.
     expect(read([...some(92, 34, 40, 6), ...some(82, 20, 40, 6), flag(77, null, { day: 350 })]).proven).toBe(true);
@@ -196,6 +231,17 @@ describe('the words and the range', () => {
       ['paid 1 of the 3 times', 'beat the average name 1 of the 3 times'],
       ['paid 48 of the 88 times', 'beat the average name 48 of the 88 times'],
     ]);
+  });
+
+  it('gives the range of a difference as Newcombe published it', () => {
+    const rounded = (a: [number, number], b: [number, number]) => {
+      const { from, to } = differenceRange({ paid: a[0], measured: a[1] }, { paid: b[0], measured: b[1] });
+      return [Number((from / 100).toFixed(4)), Number((to / 100).toFixed(4))];
+    };
+    expect(rounded([56, 70], [48, 80])).toEqual([0.0524, 0.3339]);
+    expect(rounded([5, 56], [0, 29])).toEqual([-0.0381, 0.1926]);
+    // The other way round, the same range changes sign.
+    expect(rounded([48, 80], [56, 70])).toEqual([-0.3339, -0.0524]);
   });
 
   it('keeps a range inside 0 to 100 and never makes one win a certainty', () => {

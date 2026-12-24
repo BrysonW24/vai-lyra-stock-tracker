@@ -1,6 +1,7 @@
 'use client';
 
-import { ExternalLink, Lightbulb } from 'lucide-react';
+import { Lightbulb } from 'lucide-react';
+import { FactSource } from '@/components/FactSource';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { SOURCED_FACTS, type SourcedFact } from '@/lib/finance-facts';
 import { localDayIso } from '@/lib/local-day';
@@ -22,10 +23,6 @@ export function tipFor(day: string, facts: readonly SourcedFact[] = SOURCED_FACT
   return facts[tipIndexFor(day, facts.length)] ?? null;
 }
 
-// A link on its own line: 44px to a finger and at phone width, the size of its words to a mouse.
-const SOURCE_LINK =
-  'inline-flex min-h-7 items-center gap-1 text-blue-info underline underline-offset-2 hover:text-ink max-md:min-h-11 max-md:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11';
-
 /**
  * "Tip of the day" on Home (home-widgets-extras.html): one fact a day from the built-in list, whole, with the page
  * it was checked against as a link. Only a fact that has such a page is ever shown, and there is no "next": one a
@@ -43,11 +40,7 @@ export function SimpleTip() {
       </div>
       <p className="flex flex-wrap items-center gap-x-1 text-sub text-ink-3">
         <span>Source:</span>
-        <a href={fact.url} target="_blank" rel="noopener noreferrer" className={SOURCE_LINK}>
-          {fact.source}
-          <ExternalLink size={12} aria-hidden />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
+        <FactSource fact={fact} />
       </p>
     </SimpleSection>
   );

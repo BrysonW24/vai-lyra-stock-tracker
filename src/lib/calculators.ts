@@ -1,4 +1,5 @@
 // Deterministic financial calculator functions - research software only, not investment advice
+import { sizeWithinRisk } from '@/lib/edge/costs';
 
 /**
  * Compound Interest Result
@@ -142,16 +143,18 @@ export function calculateDividends(
  * Position Sizing Result
  */
 export interface PositionSizingResult {
-  positionSizeDollars: number;
+  /** The most shares, part shares included, that keep the loss at the stop inside riskDollars once costs are counted. */
   positionSizeShares: number;
+  /** The same in whole shares. */
+  wholeShares: number;
   riskDollars: number;
-  rMultiple: number;
   maxShares: number;
 }
 
 /**
  * Calculate position size based on risk management
- * Formula: Position Size = (Risk $ / Distance to stop) * Entry Price
+ * The loss it keeps inside the limit is the fall to the stop plus the cost to buy and sell, the same sum the
+ * trade plan uses (lib/edge/costs). The stop is below the entry.
  * @param accountSize Total account size in dollars
  * @param riskPercentPerTrade Risk as percentage of account (e.g., 1 for 1%)
  * @param entryPrice Entry price per share
@@ -163,21 +166,12 @@ export function calculatePositionSizing(
   entryPrice: number,
   stopLossPrice: number
 ): PositionSizingResult {
-  const riskDollars = accountSize * (riskPercentPerTrade / 100);
-  const distanceToStop = Math.abs(entryPrice - stopLossPrice);
-
-  // Position size in shares = Risk $ / (Entry - Stop)
-  const positionSizeShares = distanceToStop > 0 ? riskDollars / distanceToStop : 0;
-  const positionSizeDollars = positionSizeShares * entryPrice;
-
-  // R-multiple: how many risk units
-  const rMultiple = distanceToStop > 0 ? riskDollars / distanceToStop : 0;
-
+  const riskDollars = Math.round(accountSize * riskPercentPerTrade) / 100;
+  const stop = { entryPrice, stopPrice: stopLossPrice };
   return {
-    positionSizeDollars: Math.round(positionSizeDollars * 100) / 100,
-    positionSizeShares: Math.round(positionSizeShares * 10000) / 10000,
-    riskDollars: Math.round(riskDollars * 100) / 100,
-    rMultiple: Math.round(rMultiple * 100) / 100,
+    positionSizeShares: sizeWithinRisk(riskDollars, stop, { step: 0.0001 }).shares,
+    wholeShares: sizeWithinRisk(riskDollars, stop).shares,
+    riskDollars,
     maxShares: Math.floor(accountSize / entryPrice),
   };
 }

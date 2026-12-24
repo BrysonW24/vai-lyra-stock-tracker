@@ -7,11 +7,15 @@
  * it; a tap on the row opens the stock; and the score is not on Home at all.
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { WatchLines } from '@/lib/watch-lines';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T02:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);

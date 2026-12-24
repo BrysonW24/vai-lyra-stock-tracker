@@ -1,0 +1,7 @@
+{
+  "title": "Ask keeps more true answers about your watchlist",
+  "highlights": [
+    "An answer that offers to add a name and also mentions the scan or the top signals now stays as it is, instead of being replaced."
+  ],
+  "bump": "patch"
+}

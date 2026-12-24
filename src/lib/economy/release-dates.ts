@@ -67,6 +67,29 @@ export function nextAbsRelease(release: AbsRelease, today: string): string | nul
   return ABS_RELEASE_DAYS[release].find((day) => day >= today) ?? null;
 }
 
+/** The day and the minute of the day on Sydney's clock, where both agencies announce. */
+function sydneyClock(at: Date): { day: string; minutes: number } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Australia/Sydney', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(at).map(({ type, value }) => [type, value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/**
+ * The first announcement held for a figure that was due after it was read and by now (ISO day), or null.
+ * The ABS publishes at 11:30am Sydney and the RBA announces its rate at 2:30pm.
+ */
+export function newerDueSince(indicatorId: string, readAt: Date, now: Date): string | null {
+  // What pay buys moves when the quarterly wages figure does.
+  const release = absReleaseFor(indicatorId === 'realWages' ? 'wages' : indicatorId);
+  const days: readonly string[] = indicatorId === 'cashRate' ? RBA_DECISION_DAYS : release ? ABS_RELEASE_DAYS[release] : [];
+  const minute = indicatorId === 'cashRate' ? 14 * 60 + 30 : 11 * 60 + 30;
+  const passed = (at: { day: string; minutes: number }, day: string) => at.day > day || (at.day === day && at.minutes >= minute);
+  const read = sydneyClock(readAt);
+  const today = sydneyClock(now);
+  return days.find((day) => !passed(read, day) && passed(today, day)) ?? null;
+}
+
 export interface NextFigures {
   agency: 'RBA' | 'ABS';
   /** "9 Feb 2027" */

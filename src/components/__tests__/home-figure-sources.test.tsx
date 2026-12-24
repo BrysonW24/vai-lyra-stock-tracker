@@ -54,6 +54,27 @@ describe('the Markets tape', () => {
   });
 });
 
+describe('the day on each Markets figure', () => {
+  const live = { ...demoMarketContext, source: 'live' as const, capturedAt: READ };
+  const item = (container: HTMLElement, name: string) =>
+    [...container.querySelectorAll('.tape a')].map((node) => node.textContent ?? '').find((text) => text.includes(name));
+
+  it('gives each its own, so a Thursday close in Sydney never reads as New York on Wednesday', () => {
+    const { container } = render(
+      <MarketContextStrip data={{ ...live, days: { sp500: '2026-12-23', ndx: '2026-12-23', dow: '2026-12-23', axjo: '2026-12-24', gold: '2026-12-24' } }} />,
+    );
+    for (const name of ['S&P 500', 'Nasdaq 100', 'Dow']) expect(item(container, name)).toContain('Wed 23 Dec');
+    for (const name of ['ASX 200', 'Gold']) expect(item(container, name)).toContain('Thu 24 Dec');
+  });
+
+  it('leaves the day off a figure whose day was not kept, and never lends it another one', () => {
+    const { container } = render(<MarketContextStrip data={{ ...live, days: { sp500: '2026-12-23' } }} />);
+    expect(item(container, 'S&P 500')).toContain('Wed 23 Dec');
+    expect(item(container, 'ASX 200')).not.toContain('Dec');
+    expect(item(container, 'Gold')).not.toContain('Dec');
+  });
+});
+
 describe('the Australia tape', () => {
   const cash = { label: 'Cash rate', value: '4.35%', source: 'RBA', sourceUrl: 'https://www.rba.gov.au/', period: 'Nov 2026' };
   const dollar = { label: 'AUD/USD', value: '0.6584', source: 'Yahoo Finance', sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/', readAt: READ };
