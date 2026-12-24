@@ -207,11 +207,50 @@ function rateCard(figures: Figures): TelegramCard | null {
   }
 }
 
+const record = (value: unknown): Figures | null => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Figures) : null);
+const shares = (count: number): string => `${count} share${count === 1 ? '' : 's'}`;
+const PRACTICE = closing('Practice account');
+
+/**
+ * A practice order: waiting for the reader, filled, or stopped by a safety check. The order rides in
+ * the stored figures (`intent`, `fill`), so the name comes from there and not from what the event links to.
+ */
+function practiceCard(event: NotificationEvent, figures: Figures): TelegramCard | null {
+  const order = record(event.type === 'paper_fill' ? figures.fill : figures.intent);
+  const symbol = words(order?.symbol)?.toUpperCase();
+  const side = order?.side === 'buy' || order?.side === 'sell' ? order.side : null;
+  const count = number(order?.quantity);
+  if (!order || !symbol || !side || count === null || count <= 0) return null;
+  const company = companyLine(symbol, figures);
+  if (event.type === 'paper_approval_required') {
+    return card(
+      'A practice order is waiting for you',
+      company,
+      [`${side === 'buy' ? 'Buy' : 'Sell'} ${shares(count)}, practice money only.`, 'Nothing happens until you approve it.'],
+      PRACTICE,
+      { label: 'Review the order', path: '/paper-bot' },
+    );
+  }
+  if (event.type === 'risk_blocked') {
+    return card('A practice order was blocked', company, ['A safety check failed, so nothing happened.'], PRACTICE, { label: 'See which check', path: '/paper-bot' });
+  }
+  const price = number(order.fillPrice);
+  if (price === null) return null;
+  return card(
+    'Your practice order filled',
+    company,
+    [`<b>${side === 'buy' ? 'Bought' : 'Sold'} ${shares(count)} at ${escape(money(price, symbol))}</b>`],
+    closing('Practice money only'),
+    { label: 'Open practice account', path: '/paper-bot' },
+  );
+}
+
 /** The short message for this event, or null when it keeps the longer look. */
 export function telegramCard(event: NotificationEvent): TelegramCard | null {
   const figures = event.payload;
   if (!figures) return null;
   if (event.type === 'macro_event') return rateCard(figures);
+  if (event.type === 'paper_approval_required' || event.type === 'risk_blocked' || event.type === 'paper_fill') return practiceCard(event, figures);
   const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
   if (!symbol) return null;
   if (event.dedupeKey.startsWith('reader_level:')) return levelCard(event, symbol, figures);

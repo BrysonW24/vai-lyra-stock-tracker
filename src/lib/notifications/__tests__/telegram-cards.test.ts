@@ -307,6 +307,61 @@ describe('a central-bank day', () => {
   });
 });
 
+describe('a practice order', () => {
+  const intent = { id: 'intent-1', symbol: 'ADBE', side: 'buy', quantity: 5 };
+  const practice = (type: NotificationEvent['type'], figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type,
+        severity: 'high',
+        title: 'ADBE paper approval required',
+        body: 'BUY 5 ADBE is waiting for approval.',
+        triggerReason: 'The deterministic paper-bot risk gate passed and manual approval is required.',
+        relatedEntityType: 'order_intent',
+        relatedEntityId: 'intent-1',
+        url: '/paper-bot',
+        dedupeKey: 'paper:intent-1',
+        payload: figures,
+      }),
+    );
+
+  it('waiting for the reader: says which way, how many, and that nothing happens until they approve', () => {
+    expect(practice('paper_approval_required', { intent })).toBe(
+      [
+        '<b>A practice order is waiting for you</b>',
+        '<b>Adobe</b> (ADBE) · design software',
+        '',
+        'Buy 5 shares, practice money only.',
+        'Nothing happens until you approve it.',
+        '<i>Practice account · Research, not advice.</i>',
+      ].join('\n'),
+    );
+    expect(practice('paper_approval_required', { intent: { ...intent, side: 'sell', quantity: 1 } })).toContain('Sell 1 share, practice money only.');
+  });
+
+  it('filled: says the price with its currency, to the cent', () => {
+    expect(practice('paper_fill', { intent, fill: { symbol: 'ADBE', side: 'buy', quantity: 5, fillPrice: 412.3 } })).toBe(
+      ['<b>Your practice order filled</b>', '<b>Adobe</b> (ADBE) · design software', '', '<b>Bought 5 shares at US$412.30</b>', '<i>Practice money only · Research, not advice.</i>'].join('\n'),
+    );
+    expect(practice('paper_fill', { fill: { symbol: 'ADBE', side: 'sell', quantity: 2, fillPrice: 410 } })).toContain('<b>Sold 2 shares at US$410.00</b>');
+  });
+
+  it('blocked: says a safety check failed and nothing happened, in no builder words', () => {
+    const text = practice('risk_blocked', { intent });
+    expect(text).toBe(
+      ['<b>A practice order was blocked</b>', '<b>Adobe</b> (ADBE) · design software', '', 'A safety check failed, so nothing happened.', '<i>Practice account · Research, not advice.</i>'].join('\n'),
+    );
+    expect(text).not.toMatch(/deterministic|risk engine|intent/i);
+  });
+
+  it('keeps the older message when the order did not come with the event', () => {
+    for (const figures of [{}, { intent: { symbol: 'ADBE', side: 'buy' } }, { intent: { ...intent, side: 'hold' } }, { intent: { ...intent, quantity: 0 } }]) {
+      expect(practice('paper_approval_required', figures)).toContain('ADBE paper approval required');
+    }
+    expect(practice('paper_fill', { fill: { symbol: 'ADBE', side: 'buy', quantity: 5 } })).toContain('ADBE paper approval required');
+  });
+});
+
 describe('the company line', () => {
   it('uses the words stored with the event before the ones that ship with the app', () => {
     const text = watched({ current_move_pct: 11.2, ticker_name: 'Micron', ticker_what: 'computer memory' });
