@@ -10,8 +10,10 @@ vi.mock('next/link', () => ({
     createElement('a', { href, 'data-prefetch': String(prefetch) }, children),
 }));
 import { ListRow } from '@/components/phone/ListRow';
-import { Action, TextAction } from '@/components/ScreenKit';
-import { ChipLinks, LinkChips, PageHeader } from '@/components/ScreenKitForms';
+import { Action, EmptyState, HeadlineRow, Notice, PlainRow, SourceLine, TextAction } from '@/components/ScreenKit';
+import { NextSteps, StatusCard } from '@/components/ScreenKitCards';
+import { MarketTiles, ThemeMap } from '@/components/ScreenKitCharts';
+import { BackRow, ChipLinks, LinkChips, PageHeader, StepHeader } from '@/components/ScreenKitForms';
 
 /**
  * A prefetched link sends its ticker in a web address before anyone chooses it. Links in lists built
@@ -172,6 +174,35 @@ describe.each([
     expect(renderToStaticMarkup(draw('/portfolio'))).toContain('data-prefetch="undefined"');
     expect(renderToStaticMarkup(draw('/portfolio', false))).toContain('data-prefetch="false"');
     expect(renderToStaticMarkup(draw('/tickers/NVDA', true))).toContain('data-prefetch="true"');
+  });
+});
+
+describe.each([
+  ['PlainRow', (href: string) => createElement(PlainRow, { name: 'More about NWR', href })],
+  ['HeadlineRow', (href: string) => createElement(HeadlineRow, { title: 'Northwind wins a contract', href })],
+  ['Notice', (href: string) => createElement(Notice, { headline: 'Example notice.', link: { label: 'Open', href } })],
+  ['EmptyState', (href: string) => createElement(EmptyState, { line: 'Nothing here yet', link: { label: 'Open', href } })],
+  ['SourceLine', (href: string) => createElement(SourceLine, { source: 'Example source', href })],
+  ['BackRow', (href: string) => createElement(BackRow, { label: 'NWR', href })],
+  ['StepHeader', (href: string) => createElement(StepHeader, { step: 2, of: 3, backHref: href })],
+  ['StatusCard', (href: string) => createElement(StatusCard, { title: 'Example card', link: { label: 'Manage', href } })],
+  ['NextSteps', (href: string) => createElement(NextSteps, { steps: [{ kind: 'go', label: 'Open', href }] })],
+  ['MarketTiles', (href: string) => createElement(MarketTiles, { label: 'Markets', tiles: [{ name: 'Example market', move: '+1.0%', tone: 'up', href }] })],
+  ['ThemeMap', (href: string) => createElement(ThemeMap, { label: 'Themes', blocks: [{ name: 'Example theme', weight: 1, move: 1, text: '+1.0%', href }] })],
+])('a kit <%s> with an address', (_name, draw) => {
+  // Every kit link that takes an address waits for the tap on a ticker page, as Action does: a screen
+  // that hands one a ticker address cannot send the name ahead by forgetting a prop.
+  it('draws a link to a ticker page with prefetch off', () => {
+    const html = renderToStaticMarkup(draw('/tickers/NVDA'));
+    expect(html).toContain('href="/tickers/NVDA"');
+    expect(html).toContain('data-prefetch="false"');
+    expect(html).not.toMatch(/data-prefetch="(true|undefined)"/);
+  });
+
+  it("keeps next/link's own default for any other page", () => {
+    const html = renderToStaticMarkup(draw('/portfolio'));
+    expect(html).toContain('href="/portfolio"');
+    expect(html).toContain('data-prefetch="undefined"');
   });
 });
 

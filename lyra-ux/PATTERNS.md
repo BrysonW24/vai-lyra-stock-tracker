@@ -19,7 +19,8 @@ not change, only the breaks. No sentence-shaped buttons.
 
 - Use `Sentences` (`src/components/Sentences.tsx`): pass `headline`, `lines` and `facts`, not one
   joined string. `SentencesText` takes a string that arrives whole, from the server.
-- The last two words of a line are joined with a no-break space, so none strands at 320.
+- A line wraps with `text-pretty`, so no word strands alone at 320. Nothing joins words with a no-break
+  space.
 - A notice that grows past two or three lines has too much in it: keep the headline and the trouble,
   and move standing detail under the box.
 - Guard: `scripts/check-sentence-lines.mjs`, run by `scripts/lib/__tests__/sentence-lines.test.mjs`.
@@ -43,9 +44,12 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   is never the gradient.
 - `HeadlineFigure`: label, big number, `sub` (what it means, 16px at 600 in ink-2, as `.hero .sub`), change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+  `valueNote` is a small quiet line under the value ("12:30am" over "Sydney"); `mark` is a small picture
+  before it (`Spark`, `CheckDots`). Both need a value.
   `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
   /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
+  `strongAt` and `watchAt` colour the chip on a list's own bands (Small caps: 72 and 58).
   A row that opens something (`href` or `onOpen`) and has neither ends in a 16px arrow in ink-3, drawn by
   the kit, as explore-graph.html and explore-supply-chain.html draw it. No arrow beside a value, a score
   or the bell. Do not draw one on the screen.
@@ -72,7 +76,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   whole row is one tap. On a card use `ReasonTags`.
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
-- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `value` is a figure
+  before the arrow, with `valueNote` small under it. `under` adds a quiet
   action below the words, outside the row's link (feedback.html's "Remove from this list").
   `GroupLabel`: a day or section name above a card.
 - `AskRow` (ask-next-steps-v3.html): the last row of a card, "Ask about this" with the question written
@@ -126,7 +131,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
   "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
-- `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
+- `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `score` puts a score chip before
+  the chevron; `secondStays` keeps the second line while open. `value` stands in for the chevron,
   muted at 14px (a holding's Dividends, "$0.80 a year").
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen. `wide="columns"` lets it reach
   760px from a 768px screen up, for a body in two columns (feedback.html); lay the columns out with `md:`.
@@ -503,3 +509,7 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
 
 - Panels stack in role order; chip rows wrap (no horizontal page scroll); stat grids collapse to
   2 columns; tap targets >= 44px; sticky CTA only where the view's pattern already supports it.
+- Kit links wait for the tap on a ticker page (24 Dec): every kit piece that takes an address hands it to
+  next/link through `loadsAhead` (`src/components/kitLink.ts`), which turns prefetch off for `/tickers/...`
+  and leaves any other page alone. A screen cannot send a name ahead by forgetting a prop. `HoldingTiles`
+  `onOpen` makes a tile a button that opens in place.
