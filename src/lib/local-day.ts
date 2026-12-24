@@ -26,6 +26,20 @@ export function dayLabel(day: string): string {
   return `${get('weekday')} ${get('day')} ${get('month')}`;
 }
 
+/**
+ * Whether a session's day is recent enough to go by its weekday alone. Counted in calendar days to today in Sydney,
+ * which is never behind the reader's own day: on a Friday, last Friday is seven days back and needs its date.
+ */
+export function withinTheWeek(day: string, now: Date = new Date()): boolean {
+  return (Date.parse(localDayIso(now)) - Date.parse(day)) / 86_400_000 < 7;
+}
+
+/** A session's day in words: "Friday" within the last week, "Fri 11 Dec" once older, so an old Friday never reads as the last one. */
+export function sessionDayWords(day: string, now: Date = new Date()): string {
+  if (!withinTheWeek(day, now)) return dayLabel(day);
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
+}
+
 const WRITTEN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "31 Jul 2026" for a plain YYYY-MM-DD day, never 2026-07-31. Anything else is returned as written. */

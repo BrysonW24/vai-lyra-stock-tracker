@@ -15,6 +15,10 @@ import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T10:41:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
+
 const save = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/account-save', () => ({ accountSave: save }));
 
