@@ -111,7 +111,8 @@ interface Table {
   /** The file names its codes as ASX codes. */
   asx?: true;
   columns: Partial<Record<Column, number>>;
-  rows: { line: number; cells: string[] }[];
+  /** `why` is what is wrong with a row that names a share and cannot be counted. */
+  rows: { line: number; cells: string[]; why?: string }[];
 }
 /** One CSV, or one sheet of a workbook. */
 export interface Source {
@@ -273,8 +274,14 @@ function oneLevel(table: Table): Table {
  */
 const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
 /** Loose on purpose: a line that starts as a trade and cannot be read is named and its share left out, never passed over. */
-const LEDGER_TRADE = /^([BS])\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
+/** B 10 CBA @ 100. The words Buy, Bought, Sell and Sold are read the same way. */
+const LEDGER_TRADE = /^(B|S|BUY|BOUGHT|SELL|SOLD)\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
 const LEDGER_TRANSFER = /transfer|tsfer/i;
+/** Shares at a price on any other line: a reversal, a dividend plan, a float, or the code before the shares. */
+const LEDGER_SHARES = /^(.*?)\b(?:\d[\d,.]*\s+([A-Z][A-Z0-9]{2,5})|([A-Z][A-Z0-9]{2,5})\s+\d[\d,.]*)\s*@/i;
+const LEDGER_UNDONE = /revers|cancel|correct|adjust|void/i;
+/** More than any brokerage. The amount is then not these shares at this price, as with an option over 100 of them. */
+const tooMuchFee = (fee: number, worth: number) => fee > Math.max(150, worth * 0.02);
 
 /** An older file calls the column Detail. */
 const ledgerNames = (cells: string[]) => cells.map((cell) => key(cell).replace(/^detail$/, 'details'));
@@ -289,16 +296,31 @@ function ledgerTrades(lines: string[][]): Table | null {
   const [date, reference, details, debit, credit] = LEDGER.map((name) => names.indexOf(name));
   const rows = lines.slice(at + 1).flatMap((cells, i) => {
     const detail = (cells[details] ?? '').trim();
+    const place = { line: at + i + 2 };
+    const written = (side: string, ...rest: string[]) => [cells[date] ?? '', cells[reference] ?? '', side, ...rest];
     const trade = LEDGER_TRADE.exec(detail);
-    if (!trade) return [];
+    if (!trade) {
+      const [, before = '', after, first] = LEDGER_SHARES.exec(detail) ?? [];
+      const code = after ?? first;
+      if (!code) return [];
+      const words = before.trim();
+      // Undone, or a buy or a sell in an order no file is known to use: counting the rest of that share would be wrong.
+      const why = LEDGER_UNDONE.test(detail) ? 'A trade in it was reversed or corrected.' : /^(b|s|buy|bought|sell|sold)$/i.test(words) ? 'This trade is not readable.' : undefined;
+      return [{ ...place, cells: written(why ? 'B' : words || 'Other', code, '', '', ''), why }];
+    }
     const [, letter, units, code, price] = trade;
     // Shares moved in or out start the same way. They are not a buy or a sell, and the reader is told so.
-    const way = LEDGER_TRANSFER.test(detail) ? 'Transfer' : letter.toUpperCase();
+    const way = LEDGER_TRANSFER.test(detail) ? 'Transfer' : letter[0].toUpperCase();
     const worth = amount(units) * amount(price);
     const moved = amount(cells[way === 'B' ? debit : credit]);
+    // Money back for a buy, or paid for a sale, is a trade being undone.
+    const back = amount(cells[way === 'B' ? credit : debit]);
     // There is no brokerage column: it is what a buy cost over the shares at their price, or a sale paid under it.
-    const fee = Number.isNaN(moved) || Number.isNaN(worth) ? '' : String(Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100));
-    return [{ line: at + i + 2, cells: [cells[date] ?? '', cells[reference] ?? '', way, code, units, price, fee] }];
+    const fee = Number.isNaN(moved) || Number.isNaN(worth) ? 0 : Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100);
+    const why = way === 'Transfer' ? undefined
+      : LEDGER_UNDONE.test(detail) || (back > 0 && !(moved > 0)) ? 'A trade in it was reversed or corrected.'
+        : tooMuchFee(fee, worth) ? 'The amount paid does not match the shares and the price.' : undefined;
+    return [{ ...place, cells: written(way, code, units, price, fee ? String(fee) : ''), why }];
   });
   return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
 }
@@ -560,7 +582,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   for (const table of tables) {
     const { columns, broker: source } = table;
     const report = (issue: ImportIssue) => issues.push({ ...issue, ...place(table) });
-    for (const { line, cells } of table.rows) {
+    for (const { line, cells, why } of table.rows) {
       const cell = (column: Column) => (columns[column] === undefined ? '' : (cells[columns[column]!] ?? ''));
       // Stake can write the name after the code (VAS - Vanguard Australian Shares).
       // Interactive Brokers writes a share class with a space (BRK B); the quote source uses a hyphen.
@@ -618,8 +640,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
         ...(date ? { purchaseDate: date } : {}),
       };
       const unreadFee = [cell('fee'), table.gstApart ? cell('gst') : ''].some((text) => /\d/.test(text) && Number.isNaN(amount(text)));
-      const problem = isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
-        : unreadFee ? 'The brokerage is not readable.' : rowProblem(row);
+      const problem = why ?? (!sell && quantity < 0 ? 'A buy in it has a negative quantity.' : undefined) ?? (isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
+        : unreadFee ? 'The brokerage is not readable.' : rowProblem(row));
       if (problem) {
         report({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
         broken.add(symbol);
