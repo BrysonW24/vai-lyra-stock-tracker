@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import math
 import random
+import re
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -394,6 +396,86 @@ def test_an_exchange_still_empty_three_weekdays_back_is_named_closed_or_stopped(
     assert {item["why"] for item in summary["not_current"]} == {"exchange_closed_or_feed_stopped"}
     assert {item["chart"] for item in summary["not_current"]} == {"Aussie one", "Aussie two"}
     assert summary["exchanges_closed"] == [{"exchange": "AU", "status": "capped", "last_session": "2026-12-18", "expected": "2026-12-28"}]
+
+
+def allowed_words() -> dict[str, set[str]]:
+    """Each column of indicator_days the database holds to a list of words, read from the migration that made it."""
+    sql = (Path(__file__).resolve().parents[1] / "supabase/migrations/120_indicator_layer.sql").read_text()
+    table = sql.split("create table if not exists public.indicator_days (", 1)[1].split("\n);", 1)[0]
+    found = re.findall(r"^\s*(\w+) text(?: not null)? check \(\1 in \(([^)]*)\)\)", table, re.MULTILINE)
+    return {column: set(re.findall(r"'([^']*)'", words)) for column, words in found}
+
+
+def refused_by_the_table(rows: list[dict]) -> list[tuple[str, str, str]]:
+    return [(row["chart_id"], column, row[column]) for row in rows for column, words in allowed_words().items()
+            if row[column] is not None and row[column] not in words]
+
+
+def lunar_new_year(registry, members, contract, now, settle):
+    """Every chart fresh but Shanghai's and Hong Kong's, which last traded eight weekdays ago."""
+    raw, failed = everything_fresh(registry, members, contract, now, settle)
+    for chart in registry["charts"]:
+        if chart["exchange"] in ("CN", "HK"):
+            raw[chart["series"]] = walk(5, date(2026, 12, 1))
+    return raw, failed
+
+
+def test_a_long_holiday_writes_only_rows_the_table_takes_and_the_summary_says_why():
+    assert allowed_words()["stale"] and {"unit", "trend_d", "vs200", "extreme", "turning"} <= set(allowed_words())
+    shut = {c["id"]: c["name"] for c in load_registry()["charts"] if c["exchange"] in ("CN", "HK")}
+    client = FakeClient()
+    result = job.run(client, FRIDAY_RUN, fetch=lunar_new_year)
+
+    rows = [row for name, op, payload, *_ in client.calls if name == job.DAYS_TABLE and op == "upsert" for row in payload]
+    assert shut and set(shut) <= {row["chart_id"] for row in rows}
+    assert refused_by_the_table(rows) == []
+    assert {row["stale"] for row in rows if row["chart_id"] in shut} == {"behind"}
+    assert result["not_current"] == [{"chart": name, "why": "exchange_closed_or_feed_stopped"} for name in shut.values()]
+
+
+class RowRefused(Exception):
+    code = "23514"  # Postgres: a row breaks a check
+
+
+class CheckedTable(FakeTable):
+    """The days table with the migration's own checks: one bad row refuses the whole write, as Postgres does."""
+
+    def execute(self):
+        if self.op == "upsert" and self.name == job.DAYS_TABLE and refused_by_the_table(self.payload):
+            raise RowRefused()
+        return super().execute()
+
+
+class CheckedClient(FakeClient):
+    def table(self, name):
+        return CheckedTable(self, name)
+
+
+def test_one_refused_row_costs_its_own_chart_and_no_other():
+    rows, summary = compile_day(small_registry(), small_raw(), ["M1", "M2", "M3"], CONTRACT, FRIDAY_RUN, 5, {})
+    next(row for row in rows if row["chart_id"] == "B2")["stale"] = "a word the table does not know"
+    client = CheckedClient()
+    assert job.store(client, rows, summary) == ["B2"]
+    stored = [row["chart_id"] for name, op, payload, *_ in client.calls if name == job.DAYS_TABLE and op == "upsert" for row in payload]
+    assert sorted(stored) == sorted(row["chart_id"] for row in rows if row["chart_id"] != "B2")  # each once
+    assert [name for name, op, *_ in client.calls if op == "upsert"][-1] == job.SUMMARIES_TABLE
+
+
+def test_a_failure_that_is_not_a_refused_row_is_raised_at_once():
+    tries = []
+
+    class Down(FakeTable):
+        def execute(self):
+            tries.append(self.name)
+            raise ConnectionError("no route")
+
+    class Client(FakeClient):
+        def table(self, name):
+            return Down(self, name)
+
+    with pytest.raises(ConnectionError):
+        job.store(Client(), [{"chart_id": "S1"}, {"chart_id": "S2"}], {})
+    assert tries == [job.DAYS_TABLE]
 
 
 def test_a_normal_day_closes_no_exchange():
