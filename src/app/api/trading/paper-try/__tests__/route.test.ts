@@ -448,3 +448,22 @@ describe('the second tap', () => {
     expect(await buy()).toMatchObject({ checks: { index: 'QQQ', days: [{ days: 5, on: '2027-01-04' }, { days: 20, on: '2027-01-26' }, { days: 60, on: '2027-03-24' }] } });
   });
 });
+
+describe('when the shared guard refuses', () => {
+  it('says in words that there were too many tries, on either tap, and buys nothing', async () => {
+    const { order, token } = await check();
+    for (let asked = 1; asked < 30; asked += 1) await offer();
+    expect(await offer()).toEqual({ ok: false, status: 429, reason: 'Too many tries in a minute, so wait a moment and try again.' });
+    expect(await ask({ action: 'buy', ...order, token, idea })).toEqual({ ok: false, status: 429, reason: 'Nothing was bought because of too many tries in a minute, so wait a moment and try again.' });
+    expect(db.saves).toEqual([]);
+  });
+
+  it('never shows its code for a request it could not read', async () => {
+    const post = (body: string) => POST(new NextRequest('http://localhost/api/trading/paper-try', { method: 'POST', body, headers: { 'x-forwarded-for': `203.0.113.${visit}` } }));
+    for (const [body, status] of [['{', 400], ['x'.repeat(2_000_000), 413]] as const) {
+      const response = await post(body);
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual({ ok: false, reason: 'Enter a name and a whole number of shares.' });
+    }
+  });
+});

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 
 /** Room left between a box and the pinned part. */
 const GAP = 8;
@@ -28,7 +28,7 @@ function useKeyboard(typing: boolean): number {
  * button. It covers the sheet's own bottom padding, sits above a phone's keyboard, and anything given to `clear`,
  * or a box that is focused, is scrolled until none of it is behind.
  */
-export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foot: ReactNode; /** Scrolled into view when it appears. */ clear?: { current: HTMLElement | null; when: unknown } }) {
+export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foot: ReactNode; /** Scrolled into view when it appears. */ clear?: { part: RefObject<HTMLElement | null>; when: unknown } }) {
   const [typing, setTyping] = useState(false);
   const pinned = useRef<HTMLDivElement>(null);
   const box = useRef<Element | null>(null);
@@ -49,14 +49,14 @@ export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foo
   }, [typing, covered, show]);
   const when = clear?.when;
   useEffect(() => {
-    if (when) show(clear?.current ?? null);
+    if (when) show(clear?.part.current ?? null);
     // Only when it appears: a person who has scrolled away since is left where they are.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [when, show]);
 
   return (
     <div
-      className="space-y-3 pb-[var(--covered)] [--sheet-pad:max(1rem,env(safe-area-inset-bottom))]"
+      className="pb-[var(--covered)] [--sheet-pad:max(1rem,env(safe-area-inset-bottom))]"
       style={{ '--covered': `${covered}px` } as CSSProperties}
       onFocus={(event) => {
         if (!(event.target instanceof HTMLInputElement) || event.target.type === 'radio') return;
@@ -67,11 +67,11 @@ export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foo
       }}
       onBlur={() => setTyping(false)}
     >
-      {children}
+      <div className="space-y-3">{children}</div>
       <div
         ref={pinned}
         data-pinned
-        className="sticky bottom-[calc(var(--covered)-var(--sheet-pad))] z-10 -mx-4 -mb-[var(--sheet-pad)] space-y-2 border-t border-line bg-panel px-4 pb-[var(--sheet-pad)] pt-3"
+        className="sticky bottom-[calc(var(--covered)-var(--sheet-pad))] z-10 -mx-4 mt-3 -mb-[var(--sheet-pad)] space-y-2 border-t border-line bg-panel px-4 pb-[var(--sheet-pad)] pt-3"
       >
         {foot}
       </div>
