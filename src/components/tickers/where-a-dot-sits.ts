@@ -1,4 +1,4 @@
-import { closeOn, exchangeOf, isTradingDayOn, nyParts, US_MARKET_CALENDAR_END, US_MARKET_CALENDAR_START } from '@/lib/market-calendar';
+import { ASX_MARKET_CALENDAR_END, closeOn, exchangeOf, isTradingDayOn, nyParts, US_MARKET_CALENDAR_END, US_MARKET_CALENDAR_START, type Exchange } from '@/lib/market-calendar';
 
 /**
  * Where a dated item sits on a stock's price line (mockups/ticker-v3.html, "Where a dot sits"; the rule as
@@ -10,6 +10,10 @@ import { closeOn, exchangeOf, isTradingDayOn, nyParts, US_MARKET_CALENDAR_END, U
  * - An item with a date and no time is not placed by guess. It keeps its row and has no dot.
  * - An event with its own date (an insider trade, a contract award) sits on that date.
  * - Nothing here says the price moved because of the item: the answer is a session's day and nothing else.
+ *
+ * A chart can miss a day the market traded: the source drops a day whose close is blank. The rule is about the
+ * sessions the market held, not the days the chart holds, so an item that belongs to a missing day is not moved
+ * to the next day the chart has. It is not placed, and the reason says the close is missing.
  *
  * Where the answer is not known the item is not placed, and the reason is given so a row can still be drawn.
  * Pure: it reads no clock. Which sessions have finished comes from the closes it is handed.
@@ -38,9 +42,14 @@ export type NotPlaced =
   | 'not-yet'
   /** It is older than the chart's first session. */
   | 'before-chart'
-  /** The market was shut on the event's date, so there is no close for it to sit on. */
+  /** The market was shut on the event's date (a weekend, or a holiday the calendar lists), so there is no close for it to sit on. */
   | 'not-a-session'
-  /** The closing time of the session it would sit on is not known here. */
+  /** The market traded on the day it belongs to, and the chart holds no close for that day. */
+  | 'no-close'
+  /**
+   * What is needed to place it is not known here: the closing time of its session, or, outside the years the
+   * calendar lists, whether a weekday the chart skips was a session or a holiday.
+   */
   | 'close-unknown'
   /** The date or time could not be read. */
   | 'unreadable';
@@ -68,6 +77,15 @@ function sessionBefore(day: string): string {
   return before;
 }
 
+/** The years each exchange's holidays are listed for. The ASX list starts with 2026 and keeps no start of its own. */
+const LISTED: Record<Exchange, readonly [string, string]> = {
+  US: [US_MARKET_CALENDAR_START, US_MARKET_CALENDAR_END],
+  ASX: ['2026-01-01', ASX_MARKET_CALENDAR_END],
+};
+/** The calendar can say whether this day was a session. Outside its years a weekday holiday reads as a trading day. */
+const listed = (day: string, exchange: Exchange) => day >= LISTED[exchange][0] && day <= LISTED[exchange][1];
+const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
+
 /** The sessions that have a close: every day handed over, but for a last day that is still trading. */
 function finished(sessions: ChartSessions): string[] {
   const days = sessions.dates.filter(isDay);
@@ -94,13 +112,20 @@ function publishedAt(at: string, days: string[], symbol: string): DotPlace {
     const clock = newYork(when);
     if (clock.date === session && clock.minutes >= 13 * 60) return no('close-unknown');
   }
-  // The chart's first session is right only when the session before it, which the chart does not hold, had
-  // already closed. Published before that close, the item belongs to a session older than the chart.
-  if (index === 0 && when < closeOn(sessionBefore(session)).getTime()) return no('before-chart');
+  // The day found is right only when the trading day before it had already closed. Published before that close,
+  // the item belongs to an earlier session, one the chart does not hold: older than the chart when the day found
+  // is its first, missing from the middle otherwise. (When the day before is on the chart it had closed, or the
+  // search above would have stopped there.) Outside the calendar's years that day may have been a holiday, which
+  // would make the day found right, so the answer there is that it is not known.
+  const before = sessionBefore(session);
+  if (when < closeOn(before).getTime()) {
+    if (!listed(before, 'US')) return no('close-unknown');
+    return index === 0 ? no('before-chart') : no('no-close');
+  }
   return { placed: true, session };
 }
 
-function onItsOwnDay(day: string, days: string[], all: readonly string[]): DotPlace {
+function onItsOwnDay(day: string, days: string[], all: readonly string[], symbol: string): DotPlace {
   if (!isDay(day)) return no('unreadable');
   if (days.includes(day)) return { placed: true, session: day };
   const first = all.find(isDay);
@@ -109,7 +134,11 @@ function onItsOwnDay(day: string, days: string[], all: readonly string[]): DotPl
   const last = days[days.length - 1];
   // After the last finished session: a day still trading, or one that has not come.
   if (last === undefined || day > last) return no('not-yet');
-  return no('not-a-session');
+  // Inside the chart and not on it: the market was shut, or it traded and the chart has no close for the day.
+  if (isWeekend(day)) return no('not-a-session');
+  const exchange = exchangeOf(symbol);
+  if (!listed(day, exchange)) return no('close-unknown');
+  return isTradingDayOn(day, exchange) ? no('no-close') : no('not-a-session');
 }
 
 /**
@@ -118,7 +147,7 @@ function onItsOwnDay(day: string, days: string[], all: readonly string[]): DotPl
  */
 export function whereADotSits(item: DatedItem, sessions: ChartSessions, symbol: string): DotPlace {
   const days = finished(sessions);
-  if (item.kind === 'event') return onItsOwnDay(item.day.trim(), days, sessions.dates);
+  if (item.kind === 'event') return onItsOwnDay(item.day.trim(), days, sessions.dates, symbol);
   if ('day' in item) return isDay(item.day.trim()) ? no('no-time') : no('unreadable');
   return publishedAt(item.at, days, symbol);
 }
