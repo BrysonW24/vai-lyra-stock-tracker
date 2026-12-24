@@ -14,7 +14,9 @@
  * Only meaningful on a configured deployment - the Solo (unconfigured) build has no account to
  * carry into, so callers gate on isSupabaseConfigured() before writing.
  */
-import type { OnboardingState } from '@/lib/onboarding';
+import { keepsHoldingsHere, loadLocalHoldings } from '@/lib/local-portfolio';
+import { keepsWatchlistHere, loadLocalWatchlist } from '@/lib/local-watchlist';
+import type { OnboardingState, PortfolioHolding, WatchlistItem } from '@/lib/onboarding';
 
 const KEY = 'lyra_demo_carryover_v1';
 
@@ -69,4 +71,66 @@ export function clearDemoCarryover(): void {
   } catch {
     /* best-effort: a failed clear is harmless, the next real save clears again */
   }
+}
+
+const code = (symbol: string) => symbol.toUpperCase().trim();
+
+function holdingsHere(): PortfolioHolding[] {
+  return loadLocalHoldings().map(({ symbol, quantity, averageBuyPrice, brokerageFee, purchaseDate, notes }) => ({
+    symbol,
+    quantity,
+    averageBuyPrice,
+    ...(brokerageFee ? { brokerageFee } : {}),
+    purchaseDate,
+    notes,
+  }));
+}
+
+/** `asked` holds what setup knows of a name and the device does not: its price-move alerts. */
+function namesHere(asked: WatchlistItem[] = []): WatchlistItem[] {
+  const known = new Map(asked.map((item) => [code(item.symbol), item]));
+  return loadLocalWatchlist().map(({ symbol, targetBuyPrice, targetSignalScore, notes }) => ({
+    ...known.get(symbol),
+    symbol,
+    targetBuyPrice,
+    targetSignalScore,
+    notes,
+  }));
+}
+
+/**
+ * A finished setup from Look around, with the holdings and names this device keeps NOW. The snapshot is from the
+ * moment setup ended: a visitor who then loaded a broker file, or removed a name, would sign up with the old lists.
+ * Setup writes its own lists to the device too, so the device has all of them. A list it never kept is the snapshot's.
+ */
+export function withDeviceLists(carried: OnboardingState): OnboardingState {
+  const state = { ...carried, broughtFromDevice: true };
+  if (keepsHoldingsHere()) state.portfolio = holdingsHere();
+  if (keepsWatchlistHere()) {
+    state.watchlist = namesHere(carried.watchlist);
+    const kept = new Set(state.watchlist.map((item) => code(item.symbol)));
+    // Names typed under Markets were put on the watchlist here: one since removed is not added again.
+    if (state.marketUniverse) {
+      state.marketUniverse = { ...state.marketUniverse, customTickers: (state.marketUniverse.customTickers ?? []).filter((symbol) => kept.has(code(symbol))) };
+    }
+  }
+  return state;
+}
+
+/**
+ * A setup not yet finished, begun new or on Look around: what this device keeps is added to what is typed so far.
+ * Done once a run, so a holding the person takes off the list is not put back when the page is opened again.
+ */
+export function addDeviceLists(run: OnboardingState): OnboardingState {
+  if (run.broughtFromDevice) return run;
+  const holdings = holdingsHere();
+  const names = namesHere(run.watchlist);
+  const held = new Set(holdings.map((holding) => code(holding.symbol)));
+  const watched = new Set(names.map((item) => code(item.symbol)));
+  return {
+    ...run,
+    broughtFromDevice: true,
+    portfolio: [...holdings, ...run.portfolio.filter((holding) => !held.has(code(holding.symbol)))],
+    watchlist: [...names, ...run.watchlist.filter((item) => !watched.has(code(item.symbol)))],
+  };
 }
