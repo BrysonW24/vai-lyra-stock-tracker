@@ -12,9 +12,6 @@ import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
 import { tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
 
-/** The one-name limit Lyra's trade plans use when the reader has not set one (edge/trade-plan). */
-export const ONE_NAME_PCT = 20;
-
 export interface TradeCheckInput {
   side: 'buy' | 'sell';
   symbol: string;
@@ -27,6 +24,8 @@ export interface TradeCheckInput {
   audPerUsd: number | null;
   /** YYYY-MM-DD where the reader is. */
   today: string;
+  /** The most of the book one name may be (lib/size-limit). */
+  limitPct: number;
 }
 
 export interface TradeCheck {
@@ -93,7 +92,7 @@ function shareAfter(input: TradeCheckInput, lots: PortfolioHolding[], symbol: st
   const after = Math.max(0, held + (input.side === 'buy' ? amount : -amount) * toBase);
   const pct = (part: number) => (part + others > 0 ? (part / (part + others)) * 100 : 0);
   const [beforePct, afterPct] = [pct(held), pct(after)];
-  return { beforePct, afterPct, overLimit: input.side === 'buy' && afterPct > ONE_NAME_PCT };
+  return { beforePct, afterPct, overLimit: input.side === 'buy' && afterPct > input.limitPct };
 }
 
 function saleOf({ shares, price, today }: TradeCheckInput, lots: PortfolioHolding[]): SaleCheck {
@@ -110,6 +109,18 @@ function saleOf({ shares, price, today }: TradeCheckInput, lots: PortfolioHoldin
     taxDate: status && days[0] ? { day: anniversaryOf(days[0]), daysLeft: Math.max(0, status.daysToAnniversary), past: status.state === 'eligible' } : null,
     severalLots: days.length > 1,
   };
+}
+
+/**
+ * The address that opens the trade check on Portfolio for one name. The ticker sits after the #, which a
+ * browser never sends, so no server log carries a name from a reader's book.
+ */
+export const tradeCheckHref = (symbol: string, side: TradeCheckInput['side'] = 'buy') => `/portfolio#check-${side}-${symbol.trim().toUpperCase()}`;
+
+/** The trade an address asks to check, or null for any other address. */
+export function askedTradeCheck(hash: string): { side: TradeCheckInput['side']; symbol: string } | null {
+  const asked = /^#check-(buy|sell)-([A-Z0-9][A-Z0-9.-]{0,11})$/.exec(hash);
+  return asked ? { side: asked[1] as TradeCheckInput['side'], symbol: asked[2] } : null;
 }
 
 const KEY = 'lyra.trade.planned-reason';
