@@ -152,7 +152,7 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
  * Returns research_only / blocked_missing_evidence when the agent declines, blocked_by_risk when the
  * risk engine blocks, or proposed (with requiresApproval) when it is a valid paper candidate.
  */
-export async function proposeBotRun(params: { symbol: string; quantity: number; creds: AiCreds; owner: string; identity?: string }): Promise<BotRun> {
+export async function proposeBotRun(params: { symbol: string; quantity: number; creds: AiCreds; owner: string | null; identity?: string }): Promise<BotRun> {
   const data = await getDashboardData();
   const signal = data.signals.find((s) => s.symbol === params.symbol.toUpperCase());
   if (!signal) return { status: 'error', error: 'unknown_symbol' };
@@ -206,7 +206,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
  * EXECUTE: re-run the risk gate at execution time (a passed proposal can be blocked if conditions
  * changed), then simulate the paper fill. Only an already-approved intent should reach here.
  */
-export async function executeBotRun(intent: OrderIntent, owner: string): Promise<BotRun> {
+export async function executeBotRun(intent: OrderIntent, owner: string | null): Promise<BotRun> {
   const data = await getDashboardData();
   const signal = data.signals.find((s) => s.symbol === intent.symbol);
   const referencePrice = signal?.close ?? intent.notionalValue / Math.max(1, intent.quantity);
@@ -240,7 +240,7 @@ export interface CloseRun {
  * the approval. Re-runs the risk gate, simulates the sell fill, books realised P/L (in-memory + durable),
  * and removes the position. Returns no_position when there is nothing to close.
  */
-export async function runClose(symbol: string, owner: string): Promise<CloseRun> {
+export async function runClose(symbol: string, owner: string | null): Promise<CloseRun> {
   const sym = symbol.toUpperCase();
   const data = await getDashboardData();
   const summary = await getPaperAccountSummaryAuthAware();

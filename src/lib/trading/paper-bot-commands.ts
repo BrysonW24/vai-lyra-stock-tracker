@@ -75,11 +75,11 @@ function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSum
 
 /**
  * Execute one command line for a specific caller. `identity` scopes the pending-intent state so
- * one user's proposal cannot be approved/executed by another; `flagOwner` (user id when signed in,
- * else DEMO_OWNER) scopes the notification feed so one user's flags never surface to another.
+ * one user's proposal cannot be approved/executed by another; `flagOwner` (from
+ * alertOwner; null for a visitor) scopes the notification feed so one user's flags never surface to another.
  * Reads/writes the in-memory stores and the engine.
  */
-export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identity: string, flagOwner: string): Promise<CommandResult> {
+export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identity: string, flagOwner: string | null): Promise<CommandResult> {
   const line = rawLine.trim();
   if (!line) return { ok: false, kind: 'noop', lines: ['Type `help` for commands.'] };
   const [verb, ...args] = line.split(/\s+/);
@@ -182,6 +182,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
 
     case 'flags':
     case 'alerts': {
+      if (flagOwner === null) return { ok: false, kind: 'flags', lines: ['Sign in to see your alerts.'] };
       const flags = listFlags(flagOwner, 8);
       if (!flags.length) return { ok: true, kind: 'flags', lines: ['No flags yet.'] };
       return { ok: true, kind: 'flags', lines: flags.map((fl) => `[${fl.severity}] ${fl.message}`) };

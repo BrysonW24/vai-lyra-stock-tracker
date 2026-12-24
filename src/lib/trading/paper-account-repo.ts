@@ -11,6 +11,7 @@
  * Verification boundary: the pure mapping (averaging, rollup) is unit-tested; the live round-trip
  * requires a configured Supabase project + an authenticated session (the demo/sim has neither).
  */
+import { DEMO_OWNER } from './notifications-store';
 import { markPrice } from '@/lib/mark-price';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
@@ -167,8 +168,23 @@ async function resolveWriter(): Promise<{ supabase: ServerClient; userId: string
   if (!supabase) return false;
   const { data, error } = await supabase.auth.getUser();
   if (data.user) return { supabase, userId: data.user.id };
-  return error?.name === 'AuthRetryableFetchError' ? 'not_saved' : false;
+  return error?.name === 'AuthRetryableFetchError' || error?.status === 429 ? 'not_saved' : false;
 }
+
+const siteHasAccounts = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
+
+/**
+ * Whose alerts a request reads and writes: the reader's own when signed in, none for a visitor, and the
+ * session's on a site with no accounts. `unread` when the sign-in could not be checked: do nothing then.
+ */
+export async function alertOwner(caller: { authenticated: boolean; identity: string }): Promise<{ owner: string | null } | 'unread'> {
+  if (caller.authenticated) return { owner: caller.identity };
+  if (!siteHasAccounts()) return { owner: DEMO_OWNER };
+  const reader = await resolveWriter().catch(() => 'not_saved' as const);
+  return reader ? 'unread' : { owner: null };
+}
+
+export const SIGN_IN_UNREAD = 'Lyra could not check your sign-in, so nothing was done. Try it again.';
 
 async function getOrCreateAccount(supabase: ServerClient, userId: string): Promise<{ id: string; starting_cash: number } | null> {
   const { data: existing, error: readErr } = await supabase
@@ -414,7 +430,7 @@ export async function readPersistedSummary(
  * accounts at all.
  */
 export async function getPaperAccountSummaryAuthAware(): Promise<PaperAccountSummary | null> {
-  const hasAccounts = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
+  const hasAccounts = siteHasAccounts();
   try {
     const writer = await resolveWriter();
     if (writer === 'not_saved') return null;

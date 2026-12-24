@@ -2,7 +2,8 @@
   "title": "A practice account that can't be read says so",
   "highlights": [
     "If Lyra cannot read your practice account, it now says so and tries again.",
-    "Closing a pretend position now shows the profit or loss from your own saved trades."
+    "Closing a pretend position now shows the profit or loss from your own saved trades.",
+    "If Lyra cannot check your sign-in, Paper Bot says so and does nothing."
   ],
   "bump": "patch"
 }

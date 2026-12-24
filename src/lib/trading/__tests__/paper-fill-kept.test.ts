@@ -10,7 +10,7 @@ type Row = Record<string, unknown>;
 type Failure = { code?: string; lost?: boolean };
 const db = vi.hoisted(() => ({
   user: 'reader-a' as string | null,
-  signInError: null as { name: string } | null,
+  signInError: null as { name: string; status?: number } | null,
   tables: {} as Record<string, Array<Record<string, unknown>>>,
   /** Failures by "table.action", used once each. `lost`: the write lands and only its answer is lost. */
   fail: {} as Record<string, { code?: string; lost?: boolean }>,
@@ -75,7 +75,9 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
 
+import { NextRequest } from 'next/server';
 import { GET as readAccount } from '@/app/api/trading/paper-account/route';
+import { POST as typeCommand } from '@/app/api/trading/paper-bot/command/route';
 import { buildPaperOrderIntent } from '../order-intent-builder';
 import { listFlags } from '../notifications-store';
 import { getPaperAccountSummaryAuthAware } from '../paper-account-repo';
@@ -250,9 +252,9 @@ describe('a practice account that cannot be read', () => {
     expect(await answer.json()).toEqual({ ok: false });
   });
 
-  it('is unread, not signed out, when the sign-in could not be checked', async () => {
+  it.each([{ name: 'AuthRetryableFetchError' }, { name: 'AuthApiError', status: 429 }])('is unread, not signed out, when the sign-in could not be checked (%o)', async (signInError) => {
     await othersBuy();
-    Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
+    Object.assign(db, { user: null, signInError });
     expect(await getPaperAccountSummaryAuthAware()).toBeNull();
   });
 
@@ -299,5 +301,36 @@ describe('two signed-in readers', () => {
     const before = (await sessionStore()).fillCount;
     await executeBotRun(order(2), owner);
     expect((await sessionStore()).fillCount).toBe(before);
+  });
+});
+
+describe('typed commands', () => {
+  beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example'));
+  afterEach(() => void vi.unstubAllEnvs());
+  const type = async (line: string) => {
+    const request = new NextRequest('http://localhost/api/trading/paper-bot/command', { method: 'POST', body: JSON.stringify({ line }), headers: { 'x-forwarded-for': '203.0.113.9' } });
+    return (await (await typeCommand(request)).json()) as { ok: boolean; lines: string[] };
+  };
+
+  it('show a signed-in reader only their own alerts', async () => {
+    db.user = 'alerts-b';
+    await executeBotRun(order(4), 'alerts-b');
+    expect((await type('flags')).lines.join()).toContain(`BUY 4 ${NAME}`);
+    db.user = 'alerts-a';
+    expect(await type('flags')).toMatchObject({ ok: true, lines: ['No flags yet.'] });
+  });
+
+  it('do nothing when the sign-in could not be checked', async () => {
+    Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
+    for (const line of ['flags', 'approve', 'execute', `close ${NAME}`]) {
+      expect(await type(line)).toMatchObject({ ok: false, lines: ['Lyra could not check your sign-in, so nothing was done. Try it again.'] });
+    }
+  });
+
+  it('keep no alerts for a visitor', async () => {
+    db.user = null;
+    await executeBotRun(order(3), null);
+    expect(await type('flags')).toMatchObject({ ok: false, lines: ['Sign in to see your alerts.'] });
+    expect(listFlags('demo').some((flag) => flag.message.includes(`BUY 3 ${NAME}`))).toBe(false);
   });
 });

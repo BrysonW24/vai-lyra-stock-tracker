@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
 import { buildPaperOrderIntent } from '@/lib/trading/order-intent-builder';
 import { signClaim, verifyClaim, type IntentClaim, type IntentStage } from '@/lib/trading/intent-signing';
-import { DEMO_OWNER } from '@/lib/trading/notifications-store';
+import { alertOwner, SIGN_IN_UNREAD } from '@/lib/trading/paper-account-repo';
 
 interface PaperBotRequest {
   action: 'propose' | 'approve' | 'execute';
@@ -113,8 +113,10 @@ export async function POST(request: NextRequest) {
     const tour = Boolean(guard.body.tour);
     // caller binds the signed capability so one user's token cannot be replayed by another.
     const caller = guard.identity;
-    // flagOwner scopes the notification feed (per signed-in user, else the shared demo bucket).
-    const flagOwner = guard.authenticated ? guard.identity : DEMO_OWNER;
+    // Scopes the notification feed to the caller.
+    const alerts = await alertOwner(guard);
+    if (alerts === 'unread') return NextResponse.json({ ok: false, reason: SIGN_IN_UNREAD });
+    const flagOwner = alerts.owner;
 
     if (action === 'propose') {
       if (tour) {
