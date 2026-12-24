@@ -186,6 +186,8 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
       {head}
       {switches}
       {body}
+      {/* The days are said over the picture; this says whose closes they are. Nothing read, nothing named. */}
+      {!loading && market ? <p className="mt-[8px] text-xs text-ink-3">Daily closes: Yahoo Finance</p> : null}
     </section>
   );
 }

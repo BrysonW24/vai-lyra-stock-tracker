@@ -48,6 +48,7 @@ describe('a book in US dollars', () => {
     expect(card.getAttribute('aria-busy')).toBe('true');
     expect(within(card).getByText('Reading the daily prices')).toBeTruthy();
     expect(within(card).queryByRole('img')).toBeNull();
+    expect(within(card).queryByText(/Yahoo/)).toBeNull();
 
     expect(await within(card).findByText('+30.0 points')).toBeTruthy();
     expect(card.getAttribute('aria-busy')).toBeNull();
@@ -55,6 +56,7 @@ describe('a book in US dollars', () => {
     expect(within(card).getByText('+50.0% against +20.0%')).toBeTruthy();
     expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Price only on both sides: no dividends in either.')).toBeTruthy();
+    expect(within(card).getByText('Daily closes: Yahoo Finance')).toBeTruthy();
     expect(radio(card, 'You').getAttribute('aria-checked')).toBe('true');
     expect(radio(card, 'Since bought').getAttribute('aria-checked')).toBe('true');
     expect(within(card).getByRole('img', { name: 'Your return since you bought, +50.0%, against the same money in the S&P 500, +20.0%' })).toBeTruthy();
@@ -209,6 +211,8 @@ describe('when the figures cannot be read', () => {
     render(<AgainstIndexCard holdings={[held({})]} />);
     const card = theCard();
     expect(await within(card).findByText('The S&P 500 could not be read just now.')).toBeTruthy();
+    // Nothing was read, so no source is named.
+    expect(within(card).queryByText(/Yahoo/)).toBeNull();
     expect(within(card).getByText('So no chart is drawn, and nothing here is a sample.')).toBeTruthy();
     expect(within(card).queryByRole('img')).toBeNull();
     expect(card.textContent).not.toMatch(/points/);
