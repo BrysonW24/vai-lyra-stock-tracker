@@ -74,6 +74,16 @@ describe('selling', () => {
     expect(sell([held({ averagePrice: 0 })]).gain).toBeNull();
   });
 
+  it('takes off the cost of selling only the shares the gain counts, when more is typed than is held', () => {
+    // 10 held, 100 typed. The gain is on 10: US$200, less A$14.40 to sell them (A$3 brokerage, A$7.50 currency, A$3.90 slip), US$9.60.
+    const typed = check({ side: 'sell', holdings: [held({})], shares: 100 });
+    expect(typed.sale).toMatchObject({ moreThanHeld: true, afterCosts: true });
+    expect(typed.sale!.gain).toBeCloseTo(190.4);
+    expect(typed.sale!.gain).toBe(sell([held({})], { shares: 10 }).gain);
+    // The cost line is still for the sale as typed.
+    expect(typed.cost!.amount).toBeCloseTo(129, 2);
+  });
+
   it('notices a sale of more than is held, and lots bought on different days', () => {
     expect(sell([held({})], { shares: 11 }).moreThanHeld).toBe(true);
     expect(sell([held({ quantity: 0.1 }), held({ quantity: 0.2, purchaseDate: '2026-05-01' })], { shares: 0.3 })).toMatchObject({ moreThanHeld: false, severalLots: true });

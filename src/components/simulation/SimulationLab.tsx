@@ -306,6 +306,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
     if (!(stopPercent > 0) || !(targetPercent > 0) || !(riskDollar > 0) || !(rewardDollar > 0)) return null;
     return calculateWinRate(rewardDollar, riskDollar);
   }, [analysis, stopPercent, targetPercent]);
+  // Both are set, and the cost to buy and sell takes everything the target makes.
+  const costsUseUpTarget = stopPercent > 0 && targetPercent > 0 && analysis.riskReward.rewardDollar <= 0;
   // EV at the USER'S win-rate assumption (calculateWinRate's own EV is $0 by construction at breakeven).
   const assumptionEv = winRateAnalysis
     ? (winRateAnalysis.avgWinDollar * winRateAssumption) / 100 - winRateAnalysis.avgLossDollar * (1 - winRateAssumption / 100)
@@ -478,7 +480,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                     {[
                       [`Risk ${unit}`, cur(analysis.riskReward.riskDollar), toneClass(-1)],
                       [`Reward ${unit}`, cur(analysis.riskReward.rewardDollar), toneClass(analysis.riskReward.rewardDollar)],
-                      ['R:R ratio', formatNumber(analysis.riskReward.riskRewardRatio, 2), 'text-ink-title'],
+                      ['R:R ratio', analysis.riskReward.riskRewardRatio === null ? 'n/a' : formatNumber(analysis.riskReward.riskRewardRatio, 2), 'text-ink-title'],
                       ['Risk % capital', formatPercent(analysis.riskReward.riskPercent), toneClass(-1)],
                     ].map(([label, value, tone]) => (
                       <div key={label}>
@@ -508,7 +510,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                 name="Win rate needed"
                 icon={Trophy}
                 group="discover"
-                preview={winRateAnalysis ? `${formatPercent(winRateAnalysis.requiredWinRatePercent, 0)} to break even` : 'Needs a stop and a target'}
+                preview={winRateAnalysis ? `${formatPercent(winRateAnalysis.requiredWinRatePercent, 0)} to break even` : costsUseUpTarget ? 'Costs use up the target' : 'Needs a stop and a target'}
               >
                 {winRateAnalysis ? (
                   <>
@@ -531,7 +533,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs leading-5 text-ink-2">Enter a stop loss and a target profit above 0% to see the win rate this trade needs.</p>
+                  <p className="text-xs leading-5 text-ink-2">
+                    {costsUseUpTarget
+                      ? 'The cost to buy and sell uses up all this target makes, so even a win makes no money.'
+                      : 'Enter a stop loss and a target profit above 0% to see the win rate this trade needs.'}
+                  </p>
                 )}
               </OpeningRow>
             )}

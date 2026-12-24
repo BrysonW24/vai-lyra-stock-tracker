@@ -36,7 +36,7 @@ export interface RiskRewardAnalysis {
   riskDollar: number;
   riskPercent: number; // Risk as % of available capital
   rewardDollar: number; // Kept if target hit = shares * (targetPrice - entryPrice) - tradeCost
-  riskRewardRatio: number; // rewardDollar / riskDollar
+  riskRewardRatio: number | null; // rewardDollar / riskDollar; null without a stop and a target, or when costs use up the target
   positionWeightPercent: number; // tradeAmount as % of total capital after trade
 }
 
@@ -114,12 +114,13 @@ export function calculatePositionSizing(inputs: TradeInputs): PositionSizing {
  *
  * Formulas:
  * - rewardDollar = shares * (targetPrice - entryPrice) - the cost to buy and sell
- * - riskRewardRatio = rewardDollar / riskDollar
+ * - riskRewardRatio = rewardDollar / riskDollar. With no stop the only "risk" is the cost, which is no ratio at all.
  * - positionWeightPercent = tradeAmount / availableCash * 100 (buying with cash adds no capital)
  */
 export function calculateRiskReward(inputs: TradeInputs, sizing: PositionSizing): RiskRewardAnalysis {
   const rewardDollar = sizing.shares * (sizing.targetPrice - inputs.entryPrice) - sizing.tradeCost;
-  const riskRewardRatio = sizing.riskDollar > 0 ? rewardDollar / sizing.riskDollar : 0;
+  const hasBoth = inputs.stopPercent > 0 && inputs.targetPercent > 0;
+  const riskRewardRatio = hasBoth && sizing.riskDollar > 0 && rewardDollar > 0 ? rewardDollar / sizing.riskDollar : null;
   const positionWeightPercent = (inputs.tradeAmount / inputs.availableCash) * 100;
   const riskPercent = (sizing.riskDollar / inputs.availableCash) * 100;
 

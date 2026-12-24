@@ -143,6 +143,24 @@ describe('Simulation Lab uplift', () => {
     expect(row?.nextElementSibling?.textContent).not.toContain('50');
   });
 
+  it('shows no reward to risk with no stop, and says the costs use up a target too small to cover them', () => {
+    render(<SimulationLab portfolio={[]} signals={[]} />);
+    type('Trade amount', '2000');
+    type('Entry price', '50');
+    type('Target %', '14');
+    type('Stop loss %', '0');
+    const ratio = () => screen.getByText('R:R ratio', { selector: 'p' }).nextElementSibling?.textContent;
+    expect(ratio()).toBe('n/a');
+    // $16.40 to buy and sell against the $10 a 0.5% target makes.
+    type('Stop loss %', '6');
+    type('Target %', '0.5');
+    expect(ratio()).toBe('n/a');
+    const row = [...document.querySelectorAll('details')].find((d) => d.querySelector('summary')?.textContent === 'Win rate needed');
+    expect(row?.nextElementSibling?.textContent).toBe('Costs use up the target');
+    expect(row?.textContent).toContain('The cost to buy and sell uses up all this target makes, so even a win makes no money.');
+    expect(row?.textContent).not.toContain('Enter a stop loss');
+  });
+
   it('says "at" the target or stop only where the move is the trade\'s, else past or between', () => {
     render(<SimulationLab portfolio={[]} signals={[]} />);
     type('Trade amount', '2000');

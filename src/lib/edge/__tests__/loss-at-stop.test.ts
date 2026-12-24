@@ -89,6 +89,19 @@ describe('the other places that size or state a loss', () => {
     expect(lossAtStop(calculatePositionSizing(5000, 1, 140, 130).positionSizeShares, terms).loss).toBeLessThanOrEqual(50);
   });
 
+  it('the simulation gives no reward to risk without both a stop and a target, or when costs use up the target', () => {
+    const ratio = (stopPercent: number, targetPercent: number) => {
+      const inputs = { availableCash: 5000, ticker: 'X', tradeAmount: 2000, entryPrice: 50, stopPercent, targetPercent, holdingPeriodDays: 21 };
+      return calculateRiskReward(inputs, simulate(inputs)).riskRewardRatio;
+    };
+    // With no stop the only "risk" is the $16.40 of costs: $263.60 over it read as 16 to 1.
+    expect(ratio(0, 14)).toBeNull();
+    expect(ratio(6, 0)).toBeNull();
+    // A 0.5% target makes $10, less than the costs.
+    expect(ratio(6, 0.5)).toBeNull();
+    expect(ratio(6, 14)).toBeCloseTo(263.6 / 136.4, 6);
+  });
+
   it('the simulation loses at the stop what the plan says, and its bear case at the stop agrees', () => {
     const inputs = { availableCash: 5000, ticker: 'X', tradeAmount: 1400, entryPrice: 140, stopPercent: 5, targetPercent: 10, holdingPeriodDays: 21 };
     const sizing = simulate(inputs);
