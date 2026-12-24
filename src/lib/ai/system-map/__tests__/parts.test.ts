@@ -8,6 +8,7 @@ import pool from '@/lib/ai/model-pool.json';
 import { AI_AGENTS_NOT_WIRED } from '@/lib/ai/policy';
 import { CAN_DO, FIRST, MODEL_NAMES, PARTS, allItems, countOf, findItem } from '@/lib/ai/system-map/parts';
 import { ROUTES, ROUTE_OF, stepsToday } from '@/lib/ai/system-map/routes';
+import { callFields } from '@/lib/ai/usage';
 
 describe('the facts that are counted or named', () => {
   it('names every free model the app asks, and no other', () => {
@@ -61,6 +62,13 @@ describe('the facts that are counted or named', () => {
       } else expect(stepsToday(route), route.id).toBeGreaterThan(0);
       expect(Boolean(route.first), route.id).toBe(route.state === 'planned' || route.steps.some((step) => step.coming));
     }
+  });
+
+  it('counts a call without its words, as the page says', () => {
+    const call = { component: 'chat', provider: 'groq', model: 'm', ok: true, latencyMs: 900, tokensIn: 12, tokensOut: 30 };
+    const kept = callFields({ ...call, prompt: 'my question', answer: 'its answer' } as typeof call);
+    expect(kept).toEqual(callFields(call));
+    for (const value of Object.values(kept)) expect(typeof value).toBe('number');
   });
 
   it('shows a reader no file name, address, setting, table or number a caller could plan around', () => {
