@@ -156,7 +156,8 @@
         "src/lib/ml/",
         "src/lib/trading/",
         "src/lib/edge/",
-        "src/lib/trade-check.ts"
+        "src/lib/trade-check.ts",
+        "src/lib/size-limit.ts"
       ],
       "chains": [
         "signal-quality"
@@ -868,6 +869,7 @@
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
+        "src/lib/use-one-name-limit.ts",
         "src/lib/use-watchlist-add.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
