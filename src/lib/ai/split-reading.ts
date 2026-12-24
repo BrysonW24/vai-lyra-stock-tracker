@@ -13,7 +13,7 @@ import { holdingSplit, inNewShares, knownSplits, type SplitActions } from '@/lib
 export type SplitDoubt = 'converted' | 'unchecked' | 'unclear';
 
 export function readAcrossSplits(
-  record: { quantity: number; averagePrice: number; purchaseDate?: string | null },
+  record: { quantity: number; averagePrice: number; purchaseDate?: string | null; countedOn?: string | null },
   actions: SplitActions | null | undefined,
   today: string,
   price?: number | null,

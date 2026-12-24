@@ -29,6 +29,7 @@ import { accountReadsOn } from '@/lib/preferences/market-reads';
 import { DEFAULT_SCHEDULE } from '@/lib/preferences/schedule';
 import { LegalLinks } from '@/components/LegalLinks';
 import { BRAND_NAME } from '@/lib/brand';
+import { showsLogoDevMarks } from '@/lib/ticker-logos';
 import { getWelcomeEntry } from '@/lib/welcome-entry';
 import { WELCOME_DARK_CSS } from './welcome-theme';
 
@@ -195,7 +196,17 @@ export default async function WelcomePage() {
             )}
           </div>
           <p>Lyra never trades for you.</p>
-          <p>Logos belong to their owners.</p>
+          <p>
+            Logos belong to their owners.
+            {showsLogoDevMarks() ? (
+              <>
+                {' '}
+                <a href="https://logo.dev" target="_blank" rel="noreferrer" className="underline underline-offset-2 transition hover:text-[#0E1E3A]">
+                  Logos provided by Logo.dev
+                </a>
+              </>
+            ) : null}
+          </p>
           <p>They name the sources Lyra reads and the services it works with.</p>
           <VersionBadge variant="light" showDate />
         </footer>

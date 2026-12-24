@@ -44,7 +44,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
     <div className="px-1">
       <HeadlineFigure label="Paper account" value={account ? cashText(account.equity) : '...'}
         note={!account ? loading ? 'Reading your practice account…' : 'Could not read the practice account. Retrying…'
-          : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Fake money to practise with.'}
+          : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Pretend money to practise with.'}
         tone={gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
         change={hasTrades && !missing ? `${signedMoney(gain)}${pct} since you started` : undefined} />
     </div>

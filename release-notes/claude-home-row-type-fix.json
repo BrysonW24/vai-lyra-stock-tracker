@@ -1,6 +1,0 @@
-{
-  "title": "Home's Ones to watch passes the type check again",
-  "highlights": [
-    "Nothing changes on screen. Two changes merged minutes apart left Home's row reading a field that no longer exists, which failed the type check on main. A move that was not read still says \"Move not read\"."
-  ]
-}

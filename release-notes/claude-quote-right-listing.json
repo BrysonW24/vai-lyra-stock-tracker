@@ -1,8 +1,0 @@
-{
-  "title": "A price is only shown for the stock you asked about",
-  "highlights": [
-    "When the price source does not answer for a US ticker, Lyra no longer tries the Australian company with the same code.",
-    "A price that comes back for another stock, in the wrong currency for an ASX name, or dated in the future is refused.",
-    "When only a five-day read answers, the day's move is left out instead of showing the move since before those five days."
-  ]
-}

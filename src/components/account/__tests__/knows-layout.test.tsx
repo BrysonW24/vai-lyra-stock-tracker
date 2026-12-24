@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 /**
- * What Lyra knows, as account-knows.html lays it out: each section a card of rows with its edit links
- * as rows, the take-or-delete card as rows, and a failed account read as the kit's trouble notice.
+ * What Lyra knows, as account-knows.html lays it out: four cards of rows, each row's few words under
+ * its name and its edit links under it, one quiet button to Data and privacy, a foot line whose link
+ * says where each item lives, and a failed account read as the kit's trouble notice.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { KnowsView } from '../KnowsView';
+import { KnowsWhere } from '../KnowsWhere';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
@@ -18,23 +20,69 @@ afterEach(() => {
 });
 
 describe('What Lyra knows layout', () => {
-  it('draws each section as one list with its links as rows, and the wipe as a row', async () => {
+  it('draws four cards in the drawn order, each row with its few words under its name and its links under it', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     render(<KnowsView />);
-    const rows = (await screen.findByRole('region', { name: 'What Lyra holds' }));
-    expect(within(rows).getAllByRole('button').map((row) => row.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Holdings and watchlist')]));
-    fireEvent.click(within(rows).getByRole('button', { name: /Holdings and watchlist/ }));
+    const rows = await screen.findByRole('region', { name: 'Holdings and watchlist' });
+    expect(screen.getAllByRole('region').map((card) => card.getAttribute('aria-label'))).toEqual([
+      'Setup answers and name',
+      'Holdings and watchlist',
+      'How Lyra messages you',
+      'Also kept',
+    ]);
+    // One row to the card, as drawn: its words under the name, a tap away from the detail.
+    const row = within(rows).getByRole('button', { name: 'Holdings and watchlist' });
+    expect(within(rows).getAllByRole('button')).toHaveLength(1);
+    expect(document.getElementById(row.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Nothing yet');
+    fireEvent.click(row);
     const book = await screen.findByRole('dialog');
     expect(within(book).getByText('This device only')).toBeTruthy();
     // The edit links are on the list, one tap, not behind the sheet.
     expect(within(book).queryAllByRole('link')).toHaveLength(0);
-    expect(within(rows).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(expect.arrayContaining(['/portfolio', '/watchlist', '/trades']));
-    expect(within(rows).getByRole('link', { name: 'Holdings' })).toBeTruthy();
-    const take = screen.getByRole('region', { name: 'Take it or delete it' });
-    const wipe = within(take).getByRole('link', { name: /^Wipe this device/ });
-    expect(wipe.textContent).toContain('Everything here lives in this browser. You can wipe it from Data and privacy.');
+    expect(within(rows).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Holdings', '/portfolio'],
+      ['Watchlist', '/watchlist'],
+      ['Trades', '/trades'],
+    ]);
+    const setup = screen.getByRole('region', { name: 'Setup answers and name' });
+    expect(within(setup).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Setup answersNot answered yetAnswer', 'Name and currencyNot set yetEdit']);
+    const messages = screen.getByRole('region', { name: 'How Lyra messages you' });
+    expect(within(messages).getAllByRole('link').map((link) => link.textContent)).toEqual(['Message times', 'Alerts']);
+  });
+
+  it('ends on one quiet button to Data and privacy and a foot line that links to where each item lives', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    render(<KnowsView />);
+    await screen.findByRole('region', { name: 'Also kept' });
+    // On Solo the button says what Data and privacy does for this reader: there is no account's copy.
+    const wipe = screen.getByRole('link', { name: 'Wipe this device' });
     expect(wipe.getAttribute('href')).toBe('/account/data');
+    expect(wipe.closest('section')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Take it or delete it' })).toBeNull();
+    const where = screen.getByRole('link', { name: 'Where each item lives' });
+    expect(where.getAttribute('href')).toBe('/account/knows/where');
+    expect(where.closest('p')?.textContent).toBe('Kept on this device only. Where each item lives');
+  });
+
+  it('draws Your AI key as a plain row with Change at its end, and the saved key in its words', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    const first = render(<KnowsView />);
+    const kept = await screen.findByRole('region', { name: 'Also kept' });
+    const key = () => within(screen.getByRole('region', { name: 'Also kept' })).getAllByRole('listitem').find((item) => item.textContent?.startsWith('Your AI key')) as HTMLElement;
+    expect(key().textContent).toBe('Your AI keyNone savedChange');
+    expect(within(key()).getByRole('link', { name: 'Change' }).getAttribute('href')).toBe('/account/ai');
+    expect(within(kept).queryByRole('button', { name: /AI key/ })).toBeNull();
+    // Facts you told Lyra is the card's last row.
+    expect(within(kept).getAllByRole('listitem').at(-1)?.textContent).toContain('Facts you told Lyra');
+    first.unmount();
+    window.localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', model: '', apiKey: 'a-secret-key' }));
+    render(<KnowsView />);
+    await screen.findByRole('region', { name: 'Also kept' });
+    expect(key().textContent).toMatch(/^Your AI keySaved for .+, never shown hereChange$/);
+    expect(document.body.textContent).not.toContain('a-secret-key');
   });
 
   it('shows the real name and currency as a row with its Edit link', async () => {
@@ -42,7 +90,7 @@ describe('What Lyra knows layout', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD', baseCurrencyChosen: true }));
     render(<KnowsView />);
-    const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
+    const rows = await screen.findByRole('region', { name: 'Setup answers and name' });
     await vi.waitFor(() => expect(rows.textContent).toContain('Sam, AUD'));
     expect(within(rows).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/account/profile');
   });
@@ -52,7 +100,7 @@ describe('What Lyra knows layout', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD' }));
     render(<KnowsView />);
-    const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
+    const rows = await screen.findByRole('region', { name: 'Setup answers and name' });
     await vi.waitFor(() => expect(rows.textContent).toContain('Sam'));
     expect(rows.textContent).not.toContain('Sam, AUD');
   });
@@ -77,7 +125,7 @@ describe('What Lyra knows layout', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/^Your account: data\s+unavailable/);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(fetcher.mock.calls.length).toBeGreaterThan(1);
-    expect(screen.getByRole('region', { name: 'Take it or delete it' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Download or delete' }).getAttribute('href')).toBe('/account/data');
   });
 });
 
@@ -101,10 +149,12 @@ describe('What Lyra knows, signed in', () => {
   it('opens Data and privacy from Download or delete, where both are, and says where things are kept', async () => {
     vi.stubGlobal('fetch', vi.fn(account({ facts: [] })));
     const { container } = await open();
-    const row = await screen.findByRole('link', { name: /^Download or delete/ });
+    const row = await screen.findByRole('link', { name: 'Download or delete' });
     expect(row.getAttribute('href')).toBe('/account/data');
     expect(container.querySelector('a[href="/api/account/export"]')).toBeNull();
-    expect(container.textContent).toContain('Kept in your account, private to you. Your AI key stays on this device.');
+    // The foot is one line; that the AI key stays on this device is behind its link, item by item.
+    expect(screen.getByRole('link', { name: 'Where each item lives' }).closest('p')?.textContent).toBe('Kept in your account, private to you. Where each item lives');
+    expect(container.textContent).not.toContain('Your AI key stays on this device.');
   });
 
   it('reads Nothing yet for What Lyra noticed when only the on/off fact is there, and Kept once something is', async () => {
@@ -130,7 +180,7 @@ describe('What Lyra knows, signed in', () => {
   it('takes Name and currency from the account, not this browser, and draws it as a plain row with Edit', async () => {
     vi.stubGlobal('fetch', sectionsFetch([section('setup', 'Setup answers', [{ label: 'Name', value: 'Sam' }, { label: 'Currency', value: 'GBP' }])]));
     await open();
-    const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
+    const rows = await screen.findByRole('region', { name: 'Setup answers and name' });
     await vi.waitFor(() => expect(rows.textContent).toContain('Sam, GBP'));
     expect(within(rows).queryByRole('button', { name: /Name and currency/ })).toBeNull();
     expect(within(rows).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/account/profile');
@@ -167,5 +217,40 @@ describe('What Lyra knows, signed in', () => {
     vi.stubGlobal('fetch', sectionsFetch([section('noticed', 'What Lyra noticed', [{ label: 'Company sizes you ticked', value: 'Large' }, { label: 'Keeping what you open and ask', value: 'off' }])]));
     await open();
     expect(await rowText(/What Lyra noticed/)).toContain('Kept');
+  });
+});
+
+describe('Where each item lives', () => {
+  const places = () => within(screen.getByRole('region', { name: 'Where each item lives' })).getAllByRole('listitem').map((item) => item.textContent);
+
+  it('on Solo names this device for every item, and goes back to What Lyra knows', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    render(<KnowsWhere />);
+    await screen.findByRole('region', { name: 'Where each item lives' });
+    expect(places()).toEqual(expect.arrayContaining(['Setup answersThis device only', 'Holdings and watchlistThis device only', 'Your AI keyThis device only']));
+    expect(places().at(-1)).toBe('Facts you told LyraNeeds an account');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account/knows');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Where each item lives');
+  });
+
+  it('signed in names the account for what it holds and this device for the AI key', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, sections: [{ id: 'setup', title: 'Setup answers', home: 'account', state: 'ok', empty: '', links: [], facts: [], actions: [] }] })));
+    render(<KnowsWhere />);
+    await screen.findByRole('region', { name: 'Where each item lives' });
+    expect(places()).toEqual(['Setup answersYour account', 'Your AI keyThis device only', 'Facts you told LyraYour account']);
+  });
+
+  it('shows a failed account read as a trouble notice that can try again', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ ok: false }), { status: 500 }));
+    vi.stubGlobal('fetch', fetcher);
+    render(<KnowsWhere />);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Your account: data\s+unavailable/);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(fetcher.mock.calls.length).toBeGreaterThan(1);
   });
 });

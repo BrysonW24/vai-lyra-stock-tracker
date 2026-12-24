@@ -32,7 +32,7 @@ export function HowItWorksPanel({ open, onToggle }: { open: boolean; onToggle: (
       {open && (
         <>
           <p className="mt-2 text-xs leading-relaxed text-ink-2">
-            Paper trading runs the <span className="text-ink-title">exact AI-explained, risk-gated pipeline</span> a real bot would - but fills are <span className="text-positive">simulated</span>, with fake money and real prices. The point: build an honest track record and trust the system <span className="text-ink-title">before any real money is ever involved</span>. Below, propose a trade and watch each step; filled trades become positions with live P/L in your paper account.
+            Paper trading runs the <span className="text-ink-title">exact AI-explained, risk-gated pipeline</span> a real bot would - but fills are <span className="text-positive">simulated</span>, with pretend money and real prices. The point: build an honest track record and trust the system <span className="text-ink-title">before any real money is ever involved</span>. Below, propose a trade and watch each step; filled trades become positions with live P/L in your paper account.
           </p>
           <ol className="mt-3 space-y-1.5">
             {HOW_IT_WORKS.map((step, i) => {
