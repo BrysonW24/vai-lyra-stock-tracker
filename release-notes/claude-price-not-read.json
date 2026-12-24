@@ -1,7 +1,7 @@
 {
   "title": "A price that could not be read says so",
   "highlights": [
-    "When a stock's price can't be read, its page keeps the last price with the day it is from, says the price could not be read, and no longer shows an old day's move."
+    "When a stock's price can't be read, its page keeps the last price with the day it is from and says the price could not be read."
   ],
   "bump": "patch"
 }
