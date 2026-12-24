@@ -152,7 +152,9 @@ describe('How Lyra handles your data, on its own page', () => {
   it('on Solo keeps the words whole and goes back to Data and privacy', async () => {
     configured = false;
     const { card, dataHandlingWords } = await words();
-    expect(card.textContent).toBe(dataHandlingWords(true));
+    // Every word of the statement, in order, and one sentence to a line.
+    expect(card.textContent).toBe(dataHandlingWords(true).join(' '));
+    expect(within(card).getByText('It has no account or cloud copy.').textContent).toBe('It has no account or cloud copy.');
     expect(card.textContent).toContain('Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser.');
     expect(card.textContent).toContain('and it is never stored.');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How Lyra handles your data');
@@ -162,7 +164,8 @@ describe('How Lyra handles your data, on its own page', () => {
   it('with accounts keeps the account words whole', async () => {
     configured = true;
     const { card, dataHandlingWords } = await words();
-    expect(card.textContent).toBe(dataHandlingWords(false));
+    expect(card.textContent).toBe(dataHandlingWords(false).join(' '));
+    expect(within(card).getByText('On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage.')).toBeTruthy();
     expect(card.textContent).toContain('When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account');
   });
 });
