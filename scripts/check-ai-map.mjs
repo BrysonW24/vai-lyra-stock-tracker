@@ -141,7 +141,7 @@ const CAN_DO_EVIDENCE = {
   'your-price': { has: [[`${WORKERS}/alert_engine.py`, /def reader_level_decisions/]] },
   'big-moves': { has: [[`${WORKERS}/alert_engine.py`, /portfolio_price_move_/]] },
   'daily-reads': { has: [NIGHTLY('account-reads'), ['src/lib/preferences/market-reads.ts', /accountReadsOn = \(\): boolean => process\.env\./]] },
-  'bad-press': { lacks: [/\/bad[-_]press/i, ['src/lib/circle/cues.ts', /\bbad\b|negative|sentiment/i]] },
+  'bad-press': { has: [['src/lib/intelligence-live.ts', /sentiment: asSentiment\(row\.sentiment\)/]], lacks: [/\/bad[-_]press/i, ['src/lib/circle/cues.ts', /\bbad\b|negative|sentiment/i]] },
   'the-reason': { lacks: [/\/alert[-_](reason|why)/i] },
   'a-buy': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
   'watched-names': { has: [['src/lib/ai/add-request.ts', /export function addRequest/]] },
