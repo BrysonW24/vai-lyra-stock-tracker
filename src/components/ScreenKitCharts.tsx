@@ -280,24 +280,26 @@ const pathOf = (points: Array<number | null>, x: (position: number) => number, y
 };
 
 /**
- * A small line with no axes and no figures, as home-v3.html draws one in a setup's row (44 by 24) and in a
- * market tile (`wide`: it fills the room beside the figure, 28px high). Green when it ends at or above where
- * it began, red when it ends below. `nought` draws a dashed line at nought, for figures that are changes from
- * a start. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under 360px
- * wide, so the price and the move always fit. Fewer than two figures draw nothing.
+ * A small line with no axes and no figures, as home-v3.html draws one in a row beside a price (44 by 24) and
+ * under a market tile's words (`wide`: the tile's full width, 36px high). Green when it ends at or above where
+ * it began, red when it ends below. A faint dashed line marks the level it started at, so a reader sees the
+ * change over the span at a glance (the founder's rule 16, 24 Dec 2026: every chart shows its time). The
+ * card says the span once, in its second line ("lines show 30 days"), and every small line in one card covers
+ * the same span. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
+ * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing.
  */
-export function Spark({ values, nought = false, wide = false }: { values: Array<number | null>; nought?: boolean; wide?: boolean }) {
+export function Spark({ values, wide = false }: { values: Array<number | null>; wide?: boolean }) {
   const points = values.filter(finite);
   if (points.length < 2) return null;
-  const all = nought ? [...points, 0] : points;
-  const low = Math.min(...all);
-  const high = Math.max(...all);
+  const low = Math.min(...points);
+  const high = Math.max(...points);
+  const start = points[0]!;
   const x = (position: number) => (position / (values.length - 1)) * 100;
   const y = (value: number) => (high === low ? 50 : 4 + ((high - value) / (high - low)) * 92);
-  const rose = points[points.length - 1]! >= points[0]!;
+  const rose = points[points.length - 1]! >= start;
   return (
-    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'h-[28px] min-w-0 flex-1' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
-      {nought ? <line x1="0" x2="100" y1={y(0).toFixed(1)} y2={y(0).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" /> : null}
+    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'block h-[36px] w-full' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
+      <line data-start x1="0" x2="100" y1={y(start).toFixed(1)} y2={y(start).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <path d={pathOf(values, x, y)} fill="none" className={rose ? 'stroke-positive' : 'stroke-negative'} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -307,9 +309,9 @@ const MOVE_TEXT = { up: 'text-positive', down: 'text-negative-soft', flat: 'text
 
 /**
  * One market in `MarketTiles`. `name` is the region ("Asia"); `sub` names what the figure is, under it
- * ("Nikkei 225"); `move` is the move as printed ("+0.4%"). `values` is its small line as changes from the
- * start: leave it out where there is no real series, and the tile draws no line. `href` opens a page;
- * `onOpen` makes the tile a button, and `open` says whether what it opens is showing.
+ * ("Nikkei 225"); `move` is the move as printed ("+0.4%"). `values` is its small line over the card's span:
+ * leave it out where there is no real series, and the tile draws no line. `href` opens a page; `onOpen`
+ * makes the tile a button, and `open` says whether what it opens is showing.
  */
 export type MarketTile = {
   name: string;
@@ -323,29 +325,30 @@ export type MarketTile = {
 };
 
 /**
- * Markets side by side, two across, as home-v3.html draws the four regions: each tile its region at 12px,
- * what the figure is under it, then the move at 16px in green or red, and a small line beside them (with
- * its nought drawn) where the caller has a real one. A tile with `href` opens that page; one with `onOpen`
- * is a button that opens the rest of its region, which the caller draws. `label` names the list ("Markets").
+ * Markets side by side, two across, as home-v3.html draws the four regions. Each tile: its region at 14px;
+ * under it what the figure is at 12px, with the move at 16px in green or red beside that; then a small line
+ * across the tile with its dashed start, where the caller has a real series. A tile with `href` opens that
+ * page; one with `onOpen` is a button that opens the rest of its region, which the caller draws. `label`
+ * names the list ("Markets"). The card's second line says the span of the lines once.
  */
 export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: string }) {
   if (tiles.length === 0) return null;
-  const tileLook = 'flex min-h-[52px] w-full items-center justify-between gap-[8px] rounded-control border border-line px-[12px] py-[8px] text-left';
+  const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
       {tiles.map(({ name, sub, move, tone, values, href, onOpen, open }) => {
         const inside = (
           <>
-            <span className="min-w-0">
-              <span className="block truncate text-small font-semibold text-ink-2">{name}</span>
-              {sub ? <span className="block truncate text-small text-ink-3">{sub}</span> : null}
-              <span className={`block text-body font-semibold tabular-nums ${MOVE_TEXT[tone]}`}>{move}</span>
+            <span className="block truncate text-sub font-semibold text-ink">{name}</span>
+            <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-[8px]">
+              {sub ? <span className="min-w-0 truncate text-small text-ink-3">{sub}</span> : null}
+              <span className={`text-body font-semibold tabular-nums ${MOVE_TEXT[tone]}`}>{move}</span>
             </span>
-            {values ? <Spark values={values} nought wide /> : null}
+            {values ? <Spark values={values} wide /> : null}
           </>
         );
         return (
-          <li key={name} className="min-w-0">
+          <li key={name} className="flex min-w-0">
             {href ? (
               <Link href={href} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
@@ -378,12 +381,15 @@ export function ChartOutline({ tall = 112 }: { tall?: 112 | 176 }) {
   );
 }
 
-/** The grey shapes `MarketTiles` leaves while it loads: `count` tiles, two across, each a tile's height. Silent, as `ChartOutline` is. */
-export function TilesOutline({ count = 4 }: { count?: number }) {
+/**
+ * The grey shapes `MarketTiles` leaves while it loads: `count` tiles, two across, each a tile's height
+ * (`lines={false}` for tiles that will draw no small line). Silent, as `ChartOutline` is.
+ */
+export function TilesOutline({ count = 4, lines = true }: { count?: number; lines?: boolean }) {
   return (
     <div aria-hidden className="grid grid-cols-2 gap-[8px]">
       {Array.from({ length: Math.max(0, Math.floor(count)) }, (_, position) => (
-        <span key={position} data-skeleton className={`block h-[52px] ${SKELETON}`} />
+        <span key={position} data-skeleton className={`block ${lines ? 'h-[108px]' : 'h-[66px]'} ${SKELETON}`} />
       ))}
     </div>
   );

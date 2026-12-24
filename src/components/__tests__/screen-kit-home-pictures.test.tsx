@@ -18,13 +18,14 @@ describe('Spark', () => {
     expect(classOf(down.container.querySelector('path'))).toContain('stroke-negative');
   });
 
-  it('draws its nought only when asked, says nothing aloud, and draws nothing under two figures', () => {
-    const plain = render(<Spark values={[0, 1, 2]} />);
-    expect(plain.container.querySelector('line')).toBeNull();
-    expect(plain.container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    cleanup();
-    const marked = render(<Spark values={[0, 1, 2]} nought />);
-    expect(marked.container.querySelector('line')?.getAttribute('stroke-dasharray')).toBeTruthy();
+  it('marks the level it started at with a dashed line, says nothing aloud, and draws nothing under two figures', () => {
+    const drawn = render(<Spark values={[2, 4, 0]} />);
+    const start = drawn.container.querySelector('line[data-start]');
+    expect(start?.getAttribute('stroke-dasharray')).toBeTruthy();
+    // 2 sits halfway between the low of 0 and the high of 4, so its line is drawn halfway down.
+    expect(start?.getAttribute('y1')).toBe('50.0');
+    expect(start?.getAttribute('y2')).toBe('50.0');
+    expect(drawn.container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     cleanup();
     const none = render(<Spark values={[null, 4]} />);
     expect(none.container.firstChild).toBeNull();
@@ -67,13 +68,13 @@ describe('MarketTiles', () => {
     { name: 'Europe', move: '-0.1%', tone: 'down' as const, values: [0, 0.1, -0.1] },
   ];
 
-  it('names each market over its move in green or red, with a small line that shows its nought', () => {
+  it('names each market over its move in green or red, with a small line that shows where it started', () => {
     render(<MarketTiles label="Markets" tiles={tiles} />);
     const items = within(screen.getByRole('list', { name: 'Markets' })).getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual(['Australia+0.4%', 'Europe-0.1%']);
     expect(classOf(screen.getByText('+0.4%'))).toContain('text-positive');
     expect(classOf(screen.getByText('-0.1%'))).toContain('text-negative');
-    for (const item of items) expect(item.querySelector('line')).toBeTruthy();
+    for (const item of items) expect(item.querySelector('line[data-start]')).toBeTruthy();
   });
 
   it('opens a market that has a page, and is plain where it has none', () => {
