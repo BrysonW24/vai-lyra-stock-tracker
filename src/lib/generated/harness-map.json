@@ -744,6 +744,7 @@
         "src/lib/next-best-actions.ts",
         "src/lib/next-rows.ts",
         "src/lib/goal.ts",
+        "src/lib/goal-plan/",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
         "src/app/findings/",
