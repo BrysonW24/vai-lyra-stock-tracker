@@ -208,10 +208,11 @@ describe('when it cannot be done', () => {
   it('asks for a new check once the old one is 15 minutes old', async () => {
     const { order, token } = await check();
     const again = { action: 'buy', id: order.id, symbol: order.symbol, quantity: order.quantity, token, idea };
-    vi.setSystemTime(new Date(NOW.getTime() + 15 * 60_000 + 1));
-    expect(await ask(again)).toMatchObject({ ok: false, checkAgain: true });
     vi.setSystemTime(new Date(NOW.getTime() + 14 * 60_000));
     expect(await ask(again)).toMatchObject({ ok: true });
+    vi.setSystemTime(new Date(NOW.getTime() + 15 * 60_000 + 1));
+    expect(await ask(again)).toMatchObject({ ok: false, checkAgain: true });
+    expect(db.saves).toHaveLength(1);
   });
 
   it('asks a visitor to sign in, and says when the sign-in could not be checked', async () => {
