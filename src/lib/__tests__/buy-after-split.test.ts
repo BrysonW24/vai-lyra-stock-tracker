@@ -52,7 +52,7 @@ describe('a buy after a split, into shares saved before it', () => {
     expect(log).toMatchObject({ quantity_delta: 5, split_factor: 10 });
     expect(held()!.quantity).toBe(105);
     expect(held()!.averageBuyPrice).toBeCloseTo((5400 + 620) / 105, 9);
-    expect(said).toContain('your 10 saved shares were counted as 100. You hold 105 now.');
+    expect(said).toContain('your 10 saved shares were counted as 100 and you hold 105 now.');
     expect((await trade('sell', 150, 124)).said).toBe('You hold 105 NVDA, so you cannot sell 150.');
     await trade('sell', 20, 124);
     expect(held()!.quantity).toBe(85);
