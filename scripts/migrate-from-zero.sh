@@ -61,6 +61,12 @@ echo "migrate-from-zero: asserting stored chat turns are capped (scripts/chat-tu
 $PSQL -f scripts/chat-turns-prune.sql
 echo "migrate-from-zero: asserting a sale saved twice counts once and only its owner can read it (scripts/sold-lots.sql)"
 $PSQL -f scripts/sold-lots.sql
+echo "migrate-from-zero: asserting a goal plan is its owner's alone and moves with the Money goal figure (scripts/account-goals-owner-only.sql)"
+$PSQL -f scripts/account-goals-owner-only.sql
+echo "migrate-from-zero: asserting a monthly history is its owner's alone (scripts/account-deposits-owner-only.sql)"
+$PSQL -f scripts/account-deposits-owner-only.sql
+echo "migrate-from-zero: asserting a pretend trade is saved once, whole, and only by its owner (scripts/paper-trade-ideas-owner-only.sql)"
+$PSQL -f scripts/paper-trade-ideas-owner-only.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""

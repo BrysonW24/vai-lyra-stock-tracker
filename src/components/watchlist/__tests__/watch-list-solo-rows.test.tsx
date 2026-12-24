@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 /** A Solo name added with no target is a row on the one list, and says it is priced, not scored (row 560). The long note sits behind "How it works". */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { outsideScan, scoredNames, SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { demoDashboardData } from '@/lib/demo-data';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T02:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => undefined }));
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({ 'BHP.AX': { price: 56.1, currency: 'AUD', changePercent: 1.5, asOf: '2026-12-11T05:00:00Z' } }) }));

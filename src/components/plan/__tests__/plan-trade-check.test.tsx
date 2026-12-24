@@ -105,8 +105,8 @@ describe('the check before a planned trade', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
     fireEvent.change(screen.getByLabelText(/^Most in one name/), { target: { value: '25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    stopAt('95');
-    // 1% of $20,000 at risk, $5 a share to the stop: 40 shares, $4,000, inside 25% until what is held counts.
+    stopAt('95.8');
+    // 1% of $20,000 at risk, $4.20 a share to the stop and $0.72 of costs: 40 shares, $4,000, inside 25% until what is held counts.
     expect(screen.getByText('40 shares')).toBeTruthy();
     expect(size('KESTR in your account')).toEqual(['8.0% to 28.0%', 'KESTR in your account: 8.0% to 28.0%, your limit 25%']);
     // Of a track that now runs to 50%: 8% is 16% of it, the 20% planned is 40%.

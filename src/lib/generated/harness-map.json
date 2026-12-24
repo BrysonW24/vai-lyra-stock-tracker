@@ -124,6 +124,7 @@
         "src/lib/day-move.ts",
         "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
+        "src/lib/signal-history.ts",
         "src/lib/prime-setups.ts",
         "src/lib/strong-setups.ts",
         "src/lib/setup-changes.ts",
@@ -144,7 +145,8 @@
         "src/lib/request-signal.ts",
         "src/lib/calls/",
         "src/lib/company-size.ts",
-        "src/lib/use-company-tiers.ts"
+        "src/lib/use-company-tiers.ts",
+        "src/lib/measured-win-rate.ts"
       ],
       "chains": [
         "signal-quality"
@@ -643,6 +645,8 @@
         "supabase/migrations/101_crossover_signals.sql",
         "workers/insider_buys/",
         "supabase/migrations/125_insider_buys.sql",
+        "workers/company_value/",
+        "supabase/migrations/135_company_values.sql",
         "workers/company_measure/",
         ".github/workflows/company-facts-measure.yml"
       ],
@@ -748,10 +752,14 @@
         "src/lib/next-best-actions.ts",
         "src/lib/next-rows.ts",
         "src/lib/goal.ts",
+        "src/lib/goal-input.ts",
+        "src/lib/goal-backwards.ts",
+        "src/lib/goal-deposits.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
         "src/app/findings/",
-        "src/app/api/findings/"
+        "src/app/api/findings/",
+        "src/lib/goal-range.ts"
       ],
       "chains": [
         "logs-to-genui"

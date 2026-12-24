@@ -48,7 +48,7 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="theme_open" entityType="theme" entityId={slug} />
-        <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} investors={investors} investorsFailed={read.failed} filingsConnected={Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY)} />
+        <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} investors={investors} investorsFailed={read.failed} scanFailed={data.unavailable === true} filingsConnected={Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY)} />
 
         {/* As the theme list: the research and the month it was written. Its scale and date sit by How it scores. */}
         <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}`} />

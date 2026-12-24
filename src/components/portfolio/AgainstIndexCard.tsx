@@ -100,6 +100,8 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   const read = closes[range]?.key === held ? closes[range]! : null;
   const market = base?.market ?? null;
   const loading = base === null || read === null;
+  /** The page can be answered with nothing in it, so the answer itself is not a close. */
+  const closesRead = Boolean(market?.indices.USD) || Object.values(read?.read ?? {}).some((series) => (series?.closes.length ?? 0) > 0);
 
   const switches = (
     <div className="mt-[12px] grid gap-[8px]">
@@ -186,6 +188,8 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
       {head}
       {switches}
       {body}
+      {/* The days are said over the picture; this says whose closes they are. Nothing read, nothing named. */}
+      {!loading && market && closesRead ? <p className="mt-[8px] text-xs text-ink-3">Daily closes: Yahoo Finance</p> : null}
     </section>
   );
 }

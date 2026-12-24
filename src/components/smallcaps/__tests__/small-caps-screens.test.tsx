@@ -92,6 +92,12 @@ describe('the small company research, picked out for the screens', () => {
     }
   });
 
+  it('gives price momentum the day of its own scan, since the rest of the score is June research', () => {
+    const detail = buildSmallCapDetail('POWL', [{ ...scan('POWL', 97, false), scoredDay: '2026-12-11' }])!;
+    expect(detail.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'High, scan of Fri 11 Dec', share: 0.97 });
+    expect(detail.parts.filter((part) => part.reading.includes('scan of'))).toHaveLength(1);
+  });
+
   it('says a failed read of the scan, rather than Not measured', () => {
     expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'Data unavailable', share: null });
   });
@@ -216,6 +222,8 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.getByText(detail.sub)).toBeTruthy();
     expect(detail.sub.startsWith('Powell Industries · ')).toBe(true);
     expect(screen.getByText('Research score · June 2026')).toBeTruthy();
+    // Whose research it is, at the foot as on the list.
+    expect(screen.getByText('Lyra research, written June 2026', { exact: false })).toBeTruthy();
     expect(screen.getByText(String(detail.score))).toBeTruthy();
     const scored = within(screen.getByRole('region', { name: 'Research score' }));
     expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);
