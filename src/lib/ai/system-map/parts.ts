@@ -235,7 +235,7 @@ export const CAN_DO: Group[] = [
       { id: 'your-price', name: 'Your price', state: 'working', today: ['Tells you when an hourly close crosses the price you set.'] },
       { id: 'big-moves', name: 'Big moves', state: 'working', today: ['Tells you when something you own passes a set gain or loss.'] },
       { id: 'daily-reads', name: 'Daily reads', state: 'working', switch: 'accountReads', today: ['A morning and evening read to every connected chat.'] },
-      { id: 'bad-press', name: 'Bad press', state: 'planned', first: 'stories', today: ['Nothing tells a bad story from a good one.'], later: 'Tells you, because you own it' },
+      { id: 'bad-press', name: 'Bad press', state: 'planned', first: 'stories', today: ['Stock news is marked good, bad or neutral.', 'Nothing warns you when a bad one is about a name you own.'], later: 'Tells you, because you own it' },
       { id: 'the-reason', name: 'The reason', state: 'planned', first: 'stories', today: ['An alert says what happened, not why.'], later: 'Says what was reported that day' },
     ],
   },
