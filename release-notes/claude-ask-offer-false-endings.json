@@ -1,5 +1,0 @@
-{
-  "title": "Ask is stricter about what is on your watchlist",
-  "highlights": ["An answer that offers to add a name and then says it is already on your watchlist is now corrected in more wordings. If the name really is there, the answer stays as it is."],
-  "bump": "patch"
-}
