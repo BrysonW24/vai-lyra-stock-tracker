@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra can say a government award in millions",
+  "highlights": [
+    "An answer that said an award as \"$38 million\" had that sentence removed, because Lyra had only been given \"US$38,000,000\" and took the short form for an invented number. Ask is now given both, so the amount reaches you either way.",
+    "A rounded amount is given as \"about\". A different amount is still removed."
+  ],
+  "bump": "patch"
+}

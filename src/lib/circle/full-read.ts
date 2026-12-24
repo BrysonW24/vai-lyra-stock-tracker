@@ -269,7 +269,7 @@ function dataCentres(quotes: MarketQuote[]): FullRow[] {
     return q?.valid && q.currency === 'AUD' && q.price && q.previousClose && q.sessionDate ? [{ symbol, q, move: 100 * (q.price / q.previousClose - 1), session: q.sessionDate }] : [];
   });
   if (pair.length < 2 || pair[0]!.session !== pair[1]!.session) return [];
-  return pair.map(({ symbol, q, move, session }) => ({ kind: 'company', symbol, company: q.name ?? undefined, ...change(move), note: words(sessionLabel(session), 'EODHD') }));
+  return pair.map(({ symbol, q, move, session }) => ({ kind: 'company', symbol, company: q.name ?? undefined, ...change(move), note: words(sessionLabel(session), q.source === 'Yahoo Finance' ? 'Yahoo Finance' : 'EODHD') }));
 }
 
 /** The reader's own names, and the day's setups across every name Lyra scans. */
