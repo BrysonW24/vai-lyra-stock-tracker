@@ -27,7 +27,7 @@ Two slow pages open at once.
 
 ## [0.956.0] - 2026-12-25
 
-Sign out always wins.
+Signed out stays signed out.
 
 ### Changed
 
@@ -85,14 +85,6 @@ Say which day you bought.
 - If you don't know the day, leave it empty. Lyra says it isn't known, instead of guessing one.
 - If Lyra can't tell whether a trade was saved, it takes you to your trade log instead of offering to log it a second time.
 
-## [0.953.3] - 2026-12-25
-
-Groundwork for buys whose day you don't know.
-
-### Changed
-
-- Nothing changes on screen yet. Lyra can now keep a buy with no day, instead of saving it as bought today.
-
 ## [0.953.2] - 2026-12-25
 
 Back works again after a jump within a page.
@@ -137,14 +129,6 @@ A company's results join What is new.
 
 - On a US stock's page, What is new now shows the latest results: whether sales are up or down on a year earlier, and the day the report was filed.
 - Press the row to open the company's own report. A stock whose accounts Lyra has not read shows no results row.
-
-## [0.950.3] - 2026-12-25
-
-A check on Your position no longer depends on the date.
-
-### Changed
-
-- Nothing changes on any screen or in any message. The check on the day named beside Your position now uses a fixed date, so it no longer fails from 30 December.
 
 ## [0.950.2] - 2026-12-25
 
@@ -212,14 +196,6 @@ Getting ready to show what a company does, who runs it and where it sits.
 ### Changed
 
 - Once it is switched on, a daily job will read the US companies Lyra scans from public records: one checked sentence on what the company does, its chief executive when two sources agree, its town and country, and a year of insider buying and selling by role. No screen shows this yet, so nothing on your screens changes.
-
-## [0.947.1] - 2026-12-25
-
-Steadier company facts, still being readied.
-
-### Changed
-
-- The daily job that will read company facts no longer stops because one company's filings can't be read, and it keeps note of a co-chief executive. No screen shows these facts yet, so nothing on your screens changes.
 
 ## [0.947.0] - 2026-12-25
 

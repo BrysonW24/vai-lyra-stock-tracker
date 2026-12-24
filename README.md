@@ -324,20 +324,18 @@ BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
 0.957.1  2026-12-25  Log a share again after an undo
 0.957.0  2026-12-25  Two slow pages open at once
-0.956.0  2026-12-25  Sign out always wins
+0.956.0  2026-12-25  Signed out stays signed out
 0.955.0  2026-12-25  Lyra says when it could not check your sign-in
 0.954.4  2026-12-25  A price that could not be read says so
 0.954.3  2026-12-25  A share Lyra couldn't look up is no longer taken as American
 0.954.2  2026-12-25  One check tries every link and button
 0.954.1  2026-12-25  Update Next.js to 15.5.31
 0.954.0  2026-12-25  Say which day you bought
-0.953.3  2026-12-25  Groundwork for buys whose day you don't know
 0.953.2  2026-12-25  Back works again after a jump within a page
 0.953.1  2026-12-25  Contracts say what they were for
 0.953.0  2026-12-25  Track Record opens without the wait
 0.952.0  2026-12-25  Paste and Run command no longer do nothing
 0.951.0  2026-12-25  A company's results join What is new
-0.950.3  2026-12-25  A check on Your position no longer depends on the date
 0.950.2  2026-12-25  Plan a trade shows a price for any name Lyra can look up
 0.950.1  2026-12-25  Currency cost is counted only when a trade changes money
 0.950.0  2026-12-25  No more -0.0%
@@ -345,7 +343,6 @@ BUILD    DATE        FEATURE THEME
 0.949.0  2026-12-25  The last month beside the price
 0.948.0  2026-12-25  Home has no blank half on a laptop
 0.947.2  2026-12-25  Getting ready to show what a company does, who runs it and where it sits
-0.947.1  2026-12-25  Steadier company facts, still being readied
 0.947.0  2026-12-25  Commodities has a price for every material
 0.946.1  2026-12-25  Open a stock from its theme
 0.946.0  2026-12-25  A stock's page, in a clearer order
@@ -1671,7 +1668,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1348 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1345 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

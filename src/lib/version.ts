@@ -44,7 +44,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.956.0',
     date: '2026-12-25',
-    title: 'Sign out always wins',
+    title: 'Signed out stays signed out',
     highlights: [
       'Once you press Sign out, this browser stays signed out until you sign in again.',
       'A setup you start while looking around comes with you when you make your first account. You check it before it is saved.',
@@ -102,14 +102,6 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.953.3',
-    date: '2026-12-25',
-    title: 'Groundwork for buys whose day you don\'t know',
-    highlights: [
-      'Nothing changes on screen yet. Lyra can now keep a buy with no day, instead of saving it as bought today.',
-    ],
-  },
-  {
     version: '0.953.2',
     date: '2026-12-25',
     title: 'Back works again after a jump within a page',
@@ -152,14 +144,6 @@ export const RELEASES: Release[] = [
     highlights: [
       'On a US stock\'s page, What is new now shows the latest results: whether sales are up or down on a year earlier, and the day the report was filed.',
       'Press the row to open the company\'s own report. A stock whose accounts Lyra has not read shows no results row.',
-    ],
-  },
-  {
-    version: '0.950.3',
-    date: '2026-12-25',
-    title: 'A check on Your position no longer depends on the date',
-    highlights: [
-      'Nothing changes on any screen or in any message. The check on the day named beside Your position now uses a fixed date, so it no longer fails from 30 December.',
     ],
   },
   {
@@ -227,14 +211,6 @@ export const RELEASES: Release[] = [
     title: 'Getting ready to show what a company does, who runs it and where it sits',
     highlights: [
       'Once it is switched on, a daily job will read the US companies Lyra scans from public records: one checked sentence on what the company does, its chief executive when two sources agree, its town and country, and a year of insider buying and selling by role. No screen shows this yet, so nothing on your screens changes.',
-    ],
-  },
-  {
-    version: '0.947.1',
-    date: '2026-12-25',
-    title: 'Steadier company facts, still being readied',
-    highlights: [
-      'The daily job that will read company facts no longer stops because one company\'s filings can\'t be read, and it keeps note of a co-chief executive. No screen shows these facts yet, so nothing on your screens changes.',
     ],
   },
   {
