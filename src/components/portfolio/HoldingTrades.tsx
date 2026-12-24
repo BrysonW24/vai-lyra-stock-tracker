@@ -34,7 +34,7 @@ export function HoldingTradesRow({ symbol, read, icon = History, note }: { symbo
         <div className="grid gap-[6px]">
           {trades.map((trade) => (
             <div key={trade.id} className={trade.status === 'undone' ? 'text-ink-3' : undefined}>
-              <KeyValueLine label={tradeDay(trade)} value={`${tradeWords(trade)}${trade.status === 'undone' ? ', undone' : ''}`} />
+              <KeyValueLine label={tradeDay(trade).replace(/^[a-z]/, (letter) => letter.toUpperCase())} value={`${tradeWords(trade)}${trade.status === 'undone' ? ', undone' : ''}`} />
             </div>
           ))}
         </div>

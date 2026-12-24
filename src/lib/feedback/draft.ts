@@ -1,3 +1,4 @@
+import { isClosing } from '@/lib/device-owner';
 import type { FeedbackType } from '@/lib/feedback/issue';
 
 type Draft = { type: FeedbackType; message: string };
@@ -12,7 +13,7 @@ let draft: Draft = EMPTY;
 
 export const readDraft = (): Draft => draft;
 export const keepDraft = (next: Draft): void => {
-  draft = next;
+  if (!isClosing()) draft = next;
 };
 export const forgetDraft = (): void => {
   draft = EMPTY;

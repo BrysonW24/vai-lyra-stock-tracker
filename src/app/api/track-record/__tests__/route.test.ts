@@ -7,10 +7,18 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({ client: null as unknown }));
+const hoisted = vi.hoisted(() => ({ client: null as unknown, publicClient: null as unknown }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => hoisted.client,
+  createSupabasePublicClient: () => hoisted.publicClient,
+}));
+
+// after() needs a request scope; here its work is started at once and kept, so a test can see it and wait for it.
+const afterwards = vi.hoisted(() => ({ work: [] as Promise<unknown>[] }));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (work: () => Promise<unknown>) => void afterwards.work.push(work()),
 }));
 
 // Rate limiter degrades to in-memory allow in tests; keep it out of the way.
@@ -41,7 +49,81 @@ function clientWithRows(rows: unknown[], cap = 1000) {
 describe('GET /api/track-record', () => {
   afterEach(() => {
     hoisted.client = null;
+    hoisted.publicClient = null;
+    afterwards.work = [];
+    vi.useRealTimers();
     resetCacheForTests();
+  });
+
+  describe('the last good answer', () => {
+    interface Kept { ok: boolean; totalOutcomes: number; measuredAt: string }
+    const outcomes = (count: number) => Array.from({ length: count }, (_, i) => ({
+      symbol: `S${i}`, signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', signal_score: 80, return_1d: 1, return_5d: null, return_20d: null, return_60d: null,
+      signal_candle_time: '2026-12-22T14:30:00+00:00',
+    }));
+    const failing = (answer: () => Promise<unknown>) => {
+      const chain = { select: () => chain, order: () => chain, range: answer };
+      return { from: () => chain };
+    };
+    const at = (iso: string) => vi.setSystemTime(new Date(iso));
+    const ask = async () => (await (await GET(request())).json()) as Kept;
+    /** Measured with two results at 10:00pm UTC. The reader's own client then fails, so only the kept answer can answer. */
+    const measuredLastNight = async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      at('2026-12-23T22:00:00Z');
+      hoisted.client = clientWithRows(outcomes(2));
+      const first = await ask();
+      hoisted.client = failing(() => Promise.reject(new Error('the reader waited for the table')));
+      return first;
+    };
+
+    it('is given at once with its date, however long nobody looked, and the new one is there for the next reader', async () => {
+      expect(await measuredLastNight()).toMatchObject({ totalOutcomes: 2, measuredAt: '2026-12-23T22:00:00.000Z' });
+      at('2026-12-26T09:00:00Z');
+      let arrive = () => {};
+      const slow = new Promise<void>((resolve) => { arrive = resolve; });
+      hoisted.publicClient = failing(async () => { await slow; return { data: outcomes(3), error: null }; });
+
+      // The table has not answered yet, and the reader already has the record.
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 2, measuredAt: '2026-12-23T22:00:00.000Z' });
+      arrive();
+      await Promise.all(afterwards.work);
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 3, measuredAt: '2026-12-26T09:00:00.000Z' });
+    });
+
+    it('is not measured again within five minutes, and is by one reader only after that', async () => {
+      await measuredLastNight();
+      const client = clientWithRows(outcomes(3));
+      const from = vi.spyOn(client, 'from');
+      hoisted.publicClient = client;
+      at('2026-12-23T22:04:59Z');
+      await ask();
+      expect(from).not.toHaveBeenCalled();
+      at('2026-12-23T22:05:00Z');
+      await ask();
+      await ask();
+      await Promise.all(afterwards.work);
+      expect(from).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['throws', () => Promise.reject(new Error('connection reset'))],
+      ['stops part way', () => Promise.resolve({ data: null, error: { message: 'timeout' } })],
+      ['comes back empty', () => Promise.resolve({ data: [], error: null })],
+    ])('stays when the new measurement %s, and is measured again a minute later', async (_how, answer) => {
+      const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await measuredLastNight();
+      at('2026-12-24T22:00:00Z');
+      hoisted.publicClient = failing(answer as () => Promise<unknown>);
+      await ask();
+      await Promise.all(afterwards.work);
+      hoisted.publicClient = clientWithRows(outcomes(3));
+      at('2026-12-24T22:01:00Z');
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 2, measuredAt: '2026-12-23T22:00:00.000Z' });
+      await Promise.all(afterwards.work);
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 3, measuredAt: '2026-12-24T22:01:00.000Z' });
+      quiet.mockRestore();
+    });
   });
 
   it('reads the table once, then answers from the cache', async () => {

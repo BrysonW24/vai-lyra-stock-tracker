@@ -1,14 +1,20 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { openedForAnother, ownerHasLeft } from '@/lib/device-owner';
+import { forgetOwner, isClosing, openedForAnother, ownerHasLeft } from '@/lib/device-owner';
 import { fillFromAccount } from '@/lib/own-from-account';
 
 /**
  * Loads the page again when it is no longer the page of whoever is here: another account has signed in since it was
- * opened, or the browser brings it back whole (Back) after its owner signed out. Draws nothing.
+ * opened, or the browser brings it back whole (Back) after its owner signed out. After Sign out the welcome page is
+ * where a visitor starts. Draws nothing.
  */
 export function PageOwnerGuard() {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname === '/welcome' && isClosing()) forgetOwner();
+  }, [pathname]);
   useEffect(() => {
     void fillFromAccount(); // Settles whose page this is as it opens.
     const loadAgain = () => {

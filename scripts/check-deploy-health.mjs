@@ -159,6 +159,17 @@ if (failures.length === 0) {
   }
 }
 
+if (failures.length === 0) {
+  // Not a check: a release that changes how the record is kept starts with none, and this asks for it before a
+  // reader does. The first measurement reads the whole table, so a slow or failed answer is only said.
+  try {
+    const res = await get('/api/track-record');
+    process.stdout.write(`  note - track record asked for, HTTP ${res.status}\n`);
+  } catch (err) {
+    process.stdout.write(`  note - track record not ready yet: ${err.message}\n`);
+  }
+}
+
 if (failures.length > 0) {
   process.stdout.write(`\ndeploy-smoke FAIL - ${failures.length} problem(s) on ${BASE}\n`);
   process.exit(1);
