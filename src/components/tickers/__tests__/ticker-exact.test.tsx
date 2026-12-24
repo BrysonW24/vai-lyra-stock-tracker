@@ -8,12 +8,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerActions } from '@/components/tickers/TickerActions';
+import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { readClock } from '@/lib/ticker-screen';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T10:41:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 const save = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/account-save', () => ({ accountSave: save }));
@@ -68,14 +73,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the ticker page, as its render draws it', () => {
-  it('runs who, price, the two buttons, score, your book, what moves the score, news, More detail, then ends on the source line', () => {
+  it('runs who, price, the two buttons, the score with what moves it, your book, news, then ends on the source line', () => {
     const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const at = (needle: string) => html.indexOf(needle);
-    // Save and Share, the chart with indicators, earnings, outcomes, filings and research are on More about (the who
-    // row opens it); More detail, holding the setup read (ruling 10), is the last row above the source line, which ends the page.
-    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-drivers', 'ticker-news', 'ticker-more', 'Setup read', 'ticker-source'].map(at);
+    // Save and Share, the chart with indicators, earnings, outcomes, filings, research, the setup read and the
+    // figures behind the score are on More about (the who row opens it); news is the last card above the source
+    // line, which ends the page (ticker-v3.html, approved 24 Dec 2026).
+    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'ticker-drivers', 'book-slot', 'ticker-news', 'ticker-source'].map(at);
     expect(order.every((position) => position > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const moved of ['Setup read', 'Current metrics', 'Triggered because', 'More detail']) expect(html).not.toContain(moved);
     expect(html).toMatch(/<h1[^>]*>NVDA<\/h1>/);
     expect(html).toContain('NVIDIA Corporation');
     // Who is the logo, the symbol and the company, and it opens More about this name.
@@ -84,7 +91,7 @@ describe('the ticker page, as its render draws it', () => {
     expect(html).not.toContain('Save to your research queue');
   });
 
-  it('places each piece in the render\'s laptop columns: who, price, what moves the score and news left; the rest right', () => {
+  it('places each piece in the render\'s laptop columns: who, price and news left; the rest right', () => {
     const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const classOf = (testId: string) => html.match(new RegExp(`<[a-z]+ [^>]*(?:class="([^"]*)"[^>]*data-testid="${testId}"|data-testid="${testId}"[^>]*class="([^"]*)")`))?.slice(1).find(Boolean) ?? '';
     expect(classOf('ticker-who')).toContain('lg:col-start-1 lg:row-start-1');
@@ -94,10 +101,11 @@ describe('the ticker page, as its render draws it', () => {
     // that last row and not the score's (measured at 1280 in tests/e2e/ticker-width.e2e.ts).
     expect(classOf('ticker-screen')).toContain('lg:grid-rows-[auto_auto_auto_1fr_auto]');
     expect(classOf('ticker-quote')).toContain('lg:col-start-1 lg:row-span-3 lg:row-start-2');
-    // What moves the score and news share one left-hand block in the row after the price card.
+    // News sits in the left-hand block in the row after the price card. What moves the score is inside the score row
+    // (ticker-v3.html frame 2, approved 24 Dec 2026).
     expect(classOf('ticker-moves-news')).toContain('lg:col-start-1 lg:row-start-5');
-    expect(at(html, 'ticker-moves-news')).toBeLessThan(at(html, 'ticker-drivers'));
-    expect(at(html, 'ticker-drivers')).toBeLessThan(at(html, 'ticker-news'));
+    expect(section(html, 'ticker-score')).toContain('What moves the score');
+    expect(at(html, 'ticker-moves-news')).toBeLessThan(at(html, 'ticker-news'));
     // With no book to draw, the source line moves up under the score.
     expect(classOf('ticker-screen')).toContain('lg:[&amp;:has(&gt;[data-book]:empty)&gt;[data-source]]:row-start-3');
   });
@@ -172,18 +180,30 @@ describe('the ticker page, as its render draws it', () => {
     expect(html.indexOf('These prices are out of')).toBeLessThan(html.indexOf('data-testid="ticker-price"'));
   });
 
-  it('keeps what the render leaves off one tap deeper, in More detail', () => {
-    const html = page({ ...read, lifecycleState: 'new_signal' });
-    const more = html.slice(html.indexOf('data-testid="ticker-more"'));
-    expect(html.indexOf('data-testid="ticker-more"')).toBeGreaterThan(-1);
-    // Where each old header figure comes from, one control apiece, first met inside More detail: the cards carry none.
+  it('keeps what the page leaves off one tap deeper, on More about, with nothing dropped', () => {
+    const signal: SignalRow = { ...read, lifecycleState: 'new_signal' };
+    const html = page(signal);
+    const more = renderToStaticMarkup(
+      <>
+        <SetupReadPanel signal={signal} solo={false} />
+        <ScoreFiguresPanel signal={signal} mode="supabase" />
+      </>,
+    );
+    // Where each old header figure comes from, one control apiece, on More about: the stock page's cards carry none.
     for (const label of ['the price', 'the price movement', 'the score', 'score change']) {
-      expect(html.indexOf(`aria-label="Where ${label} comes from"`)).toBeGreaterThan(html.indexOf('data-testid="ticker-more"'));
+      expect(more).toContain(`aria-label="Where ${label} comes from"`);
+      expect(html).not.toContain(`aria-label="Where ${label} comes from"`);
     }
-    // The score in words, with its band and the signal state.
-    expect(more.replace(/<!-- -->/g, '')).toContain('Score 61 out of 100, in the watchlist band, the middle of the scale. Signal state: new signal.');
+    // The score in words, with its band and the signal state: read as text they follow each other, and on the
+    // screen each sentence has a line of its own (lyra-ux/PATTERNS.md).
+    expect(more.replace(/<[^>]+>/g, '')).toContain('Score 61 out of 100, in the watchlist band, the middle of the scale. Signal state: new signal. This is the oversold-recovery score');
+    for (const line of ['Score 61 out of 100, in the watchlist band, the middle of the scale.', 'Signal state: new signal.', 'It is research, not a call to buy or sell.']) {
+      expect(more).toMatch(new RegExp(`<span class="[^"]*\\bblock\\b[^"]*">${line.replace(/[.]/g, '\\.')}</span>`));
+    }
     // The link to the original quote page.
     expect(more).toContain('href="https://finance.yahoo.com/quote/NVDA"');
+    // The who row is the tap that reaches More about.
+    expect(html).toContain('href="/tickers/NVDA/more"');
   });
 });
 

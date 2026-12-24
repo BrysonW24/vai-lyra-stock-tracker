@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { dateWords } from '@/lib/date-words';
 
 export const FALLBACK_ZONE = 'Australia/Sydney';
 
@@ -14,15 +15,13 @@ function browserZone(): string {
 }
 
 function formatTime(iso: string, timeZone: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone }).format(at);
+  const at = dateWords(new Date(iso), timeZone);
+  return at ? `${at.day} ${at.month}, ${at.clock}` : '';
 }
 
 export function formatDay(iso: string, timeZone: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(at);
+  const at = dateWords(new Date(iso), timeZone);
+  return at ? `${at.day} ${at.month} ${at.year}` : '';
 }
 
 /**

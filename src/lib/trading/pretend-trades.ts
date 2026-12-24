@@ -1,0 +1,241 @@
+/**
+ * A person's own pretend trades, for Track Record: each idea they have kept, and how the name moved
+ * against an index fund over the same days (paper_trade_ideas, migration 134).
+ *
+ * One person's rows only, so this is never part of the track record's public reply, which is cached and
+ * the same for everyone. It counts ideas and gives no rate and no average: a handful of trades that one
+ * person chose says nothing about how often anything works.
+ *
+ * A price nobody could read is null and stays null. It is never nought, and it never counts as ahead or behind.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { MARKET_DAY_ZONE } from '@/lib/calendar';
+import { localDayIso } from '@/lib/local-day';
+import { ASX_MARKET_CALENDAR_END, US_MARKET_CALENDAR_END, exchangeOf, isTradingDayOn, type Exchange } from '@/lib/market-calendar';
+import { fetchAllRows } from '@/lib/supabase/paging';
+
+/** Trading days after the buy at which a result is read, as the table has them. */
+export const RESULT_DAYS = [5, 20, 60] as const;
+export type ResultDays = (typeof RESULT_DAYS)[number];
+
+const COLUMNS =
+  'paper_trade_id, symbol, bought_at, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
+  'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
+  'paper_trades(entry_price, exit_time, exit_price)';
+
+interface TradeRow {
+  entry_price: number | null;
+  exit_time: string | null;
+  exit_price: number | null;
+}
+
+/** One idea with its trade, as the database answers. Results are percentages: 4.2 is up 4.2%. */
+export interface IdeaRow {
+  paper_trade_id: string;
+  symbol: string;
+  bought_at: string;
+  currency: string | null;
+  entry_price: number | null;
+  stop_price: number | null;
+  target_price: number | null;
+  index_symbol: string | null;
+  index_entry_price: number | null;
+  index_exit_price: number | null;
+  stop_reached_on: string | null;
+  target_reached_on: string | null;
+  levels_checked_to: string | null;
+  return_5d: number | null;
+  return_20d: number | null;
+  return_60d: number | null;
+  index_return_5d: number | null;
+  index_return_20d: number | null;
+  index_return_60d: number | null;
+  paper_trades: TradeRow | null;
+}
+
+/** How the name moved, and the index fund over the same days. Percent. A null index means it could not be read. */
+export interface Move {
+  pct: number;
+  indexPct: number | null;
+}
+
+export interface ResultStep {
+  days: ResultDays;
+  /** The day it is read, on the stock's own exchange. Null past the end of the exchange's holiday list. */
+  dueOn: string | null;
+  /**
+   * 'in': read. 'due': the day has not come, or came too lately for the nightly job to have saved it.
+   * 'not_read': still no figure DAYS_TO_SAVE days after it, so the page must not call it due. Not final: the
+   * job tries again every night, and a figure that turns up is shown.
+   */
+  state: 'in' | 'due' | 'not_read';
+  move: Move | null;
+}
+
+export interface Level {
+  price: number;
+  reachedOn: string | null;
+  /** The last day checked, with every day up to it. Null: nothing has been checked, so say nothing about it. */
+  checkedTo: string | null;
+}
+
+export interface PretendTrade {
+  id: string;
+  symbol: string;
+  currency: string | null;
+  /** The exchange's own day, which the result days are counted from. */
+  boughtOn: string;
+  boughtPrice: number | null;
+  indexSymbol: string | null;
+  steps: ResultStep[];
+  /** The longest result there is. Null before the first one: show the price paid, never a made-up result. */
+  latest: (Move & { days: ResultDays }) | null;
+  stop: Level | null;
+  target: Level | null;
+  /** Set once the shares were sold. A null move means a price is missing. */
+  sold: { on: string; move: Move | null } | null;
+}
+
+/** Counts of the ideas kept. Every idea is in exactly one of ahead, behind, level, noResult and noIndex. */
+export interface PretendCounts {
+  kept: number;
+  ahead: number;
+  behind: number;
+  level: number;
+  noResult: number;
+  noIndex: number;
+}
+
+export type PretendTradesRead =
+  | { state: 'ready'; trades: PretendTrade[]; counts: PretendCounts }
+  /** Nothing to show: no idea kept yet, or the table is not there yet. */
+  | { state: 'none' }
+  /** Not read, or only part of it was. The page says so, and never shows some of the trades as all of them. */
+  | { state: 'failed' };
+
+/**
+ * Calendar days after the due day before a missing figure is called not read. The job runs on weeknights and
+ * never uses the exchange's current day, so a result due on a Friday is saved on Monday; this allows one missed run too.
+ */
+const DAYS_TO_SAVE = 5;
+
+const CALENDAR_END: Record<Exchange, string> = { US: US_MARKET_CALENDAR_END, ASX: ASX_MARKET_CALENDAR_END };
+const number = (value: unknown): number | null => (value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value));
+const price = (value: unknown): number | null => {
+  const read = number(value);
+  return read !== null && read > 0 ? read : null;
+};
+const exchangeDay = (at: Date, exchange: Exchange) => localDayIso(at, exchange === 'ASX' ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us);
+
+const plusDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The nth day the exchange trades after `from`, not counting `from`. Null past its holiday list, where the day would be a guess. */
+export function tradingDayAfter(from: string, days: number, exchange: Exchange): string | null {
+  const cursor = new Date(`${from}T00:00:00Z`);
+  for (let left = days; left > 0; ) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const day = cursor.toISOString().slice(0, 10);
+    if (day > CALENDAR_END[exchange]) return null;
+    if (isTradingDayOn(day, exchange)) left -= 1;
+  }
+  return cursor.toISOString().slice(0, 10);
+}
+
+const moved = (from: number | null, to: number | null): number | null => (from !== null && to !== null ? (to / from - 1) * 100 : null);
+
+function level(at: unknown, reachedOn: string | null, checkedTo: string | null): Level | null {
+  const set = price(at);
+  return set === null ? null : { price: set, reachedOn, checkedTo };
+}
+
+/** One idea as the page shows it. Pure. */
+export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
+  const exchange = exchangeOf(row.symbol);
+  const today = exchangeDay(now, exchange);
+  const boughtOn = exchangeDay(new Date(row.bought_at), exchange);
+  // Lyra's part is written just after the trade and can be missing. The trade itself always has the price paid.
+  const boughtPrice = price(row.entry_price) ?? price(row.paper_trades?.entry_price);
+
+  const results: Record<ResultDays, [unknown, unknown]> = {
+    5: [row.return_5d, row.index_return_5d],
+    20: [row.return_20d, row.index_return_20d],
+    60: [row.return_60d, row.index_return_60d],
+  };
+  const steps = RESULT_DAYS.map((days): ResultStep => {
+    const pct = number(results[days][0]);
+    const dueOn = tradingDayAfter(boughtOn, days, exchange);
+    if (pct !== null) return { days, dueOn, state: 'in', move: { pct, indexPct: number(results[days][1]) } };
+    return { days, dueOn, state: dueOn !== null && today > plusDays(dueOn, DAYS_TO_SAVE) ? 'not_read' : 'due', move: null };
+  });
+  const last = steps.filter((step) => step.move !== null).at(-1);
+
+  const soldAt = row.paper_trades?.exit_time ?? null;
+  const soldMove = moved(boughtPrice, price(row.paper_trades?.exit_price));
+  return {
+    id: row.paper_trade_id,
+    symbol: row.symbol,
+    currency: row.currency,
+    boughtOn,
+    boughtPrice,
+    indexSymbol: row.index_symbol,
+    steps,
+    latest: last?.move ? { ...last.move, days: last.days } : null,
+    stop: level(row.stop_price, row.stop_reached_on, row.levels_checked_to),
+    target: level(row.target_price, row.target_reached_on, row.levels_checked_to),
+    sold: soldAt
+      ? {
+          on: exchangeDay(new Date(soldAt), exchange),
+          move: soldMove === null ? null : { pct: soldMove, indexPct: moved(price(row.index_entry_price), price(row.index_exit_price)) },
+        }
+      : null,
+  };
+}
+
+/** Which side of the index an idea's latest result falls, judged on the one decimal place the page prints. */
+export function sideOfIndex(trade: Pick<PretendTrade, 'latest'>): 'ahead' | 'behind' | 'level' | 'no_result' | 'no_index' {
+  if (!trade.latest) return 'no_result';
+  if (trade.latest.indexPct === null) return 'no_index';
+  const own = Number(trade.latest.pct.toFixed(1));
+  const index = Number(trade.latest.indexPct.toFixed(1));
+  return own > index ? 'ahead' : own < index ? 'behind' : 'level';
+}
+
+export function countPretendTrades(trades: readonly PretendTrade[]): PretendCounts {
+  const sides = trades.map(sideOfIndex);
+  const count = (side: ReturnType<typeof sideOfIndex>) => sides.filter((each) => each === side).length;
+  return { kept: trades.length, ahead: count('ahead'), behind: count('behind'), level: count('level'), noResult: count('no_result'), noIndex: count('no_index') };
+}
+
+/**
+ * Only a missing table reads as nothing kept. PGRST200 is the same thing said another way: no link from an idea to
+ * its trade, and 134 makes that link with the table. A wrong column or any other failure is a failed read.
+ */
+const NO_TABLE = new Set(['PGRST205', '42P01', 'PGRST200']);
+
+/**
+ * Every idea one signed-in person has kept, newest first. `client` is that person's own client, so
+ * row-level security holds the read to their rows, and `userId` comes from the checked sign-in.
+ */
+export async function readPretendTrades(client: SupabaseClient, userId: string, now: Date): Promise<PretendTradesRead> {
+  let noTable = false;
+  try {
+    const { rows, complete } = await fetchAllRows<IdeaRow>(async (from, to) => {
+      const { data, error } = await client
+        .from('paper_trade_ideas')
+        .select(COLUMNS)
+        .eq('user_id', userId)
+        .order('bought_at', { ascending: false })
+        .order('paper_trade_id', { ascending: true })
+        .range(from, to);
+      if (error) noTable = NO_TABLE.has(error.code);
+      return { data: data as unknown as IdeaRow[] | null, error };
+    });
+    if (noTable) return { state: 'none' };
+    if (!complete) return { state: 'failed' };
+    if (rows.length === 0) return { state: 'none' };
+    const trades = rows.map((row) => pretendTrade(row, now));
+    return { state: 'ready', trades, counts: countPretendTrades(trades) };
+  } catch {
+    return { state: 'failed' };
+  }
+}

@@ -1,8 +1,10 @@
 # Get Lyra alerts on your phone - urgent pings + daily summaries
 
 By the end of this walkthrough your phone buzzes when the scanner finds a strong setup, when a
-signal it previously flagged falls apart, or when a holding or watchlist stock moves through a
-threshold you care about. Everything arrives at most once per scan, gated by your quiet
+signal it previously flagged falls apart, or when a holding moves through a threshold you care
+about. Watchlist stocks do the same only when the scanner runs with
+`ENABLE_WATCHLIST_ALERTS=true`. That is off by default, and the hourly workflow does not pass it
+on. Everything arrives at most once per scan, gated by your quiet
 hours and per-type toggles.
 
 This builds on [walkthrough 3 - Go live with Supabase](./03-go-live-supabase.md). You need live
@@ -40,7 +42,7 @@ market-hours guard can skip a scan. After each scan it decides whether anything 
 | `score_jump` | The score jumps by at least `SIGNAL_CHANGE_THRESHOLD` (default 8) in one scan | 6h |
 | `watchlist_upgrade` | A ticker enters watchlist-setup territory (score >= 60) - only when `ENABLE_WATCHLIST_ALERTS=true` | 12h |
 | `portfolio_risk` | A holding you entered in the app enters `invalidated`, `elevated_risk`, or `overextended` | 6h |
-| `portfolio_price_move_*` / `watchlist_price_move_*` | A holding or watchlist item crosses a +/-5%, 10%, 15%, or 20% move from its cost basis / add-time price | once per threshold |
+| `portfolio_price_move_*` / `watchlist_price_move_*` | A holding or watchlist item crosses a +/-5%, 10%, 15%, or 20% move from its cost basis / add-time price - watchlist items only when `ENABLE_WATCHLIST_ALERTS=true` | once per threshold |
 
 \* The hour-based cooldowns are enforced on the legacy single-operator Telegram path only
 (`recently_alerted` checks in `workers/stock_scanner/main.py`). On the recommended multi-channel
@@ -54,7 +56,7 @@ Three worker env toggles control the firehose (`workers/stock_scanner/config.py`
 
 ```bash
 ENABLE_TELEGRAM_ALERTS=true     # master switch for worker-sent alerts
-ENABLE_WATCHLIST_ALERTS=false   # also alert on watchlist-tier setups (score 60-74) - noisier
+ENABLE_WATCHLIST_ALERTS=false   # also alert on watchlist-tier setups (score 60-74) and watchlist moves - noisier
 ENABLE_HOURLY_DIGEST=false      # see honesty note below
 ```
 

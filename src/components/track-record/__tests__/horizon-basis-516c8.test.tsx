@@ -25,12 +25,12 @@ describe('horizon basis', () => {
     const record = aggregateTrackRecord([...Array.from({ length: 40 }, () => row(3)), ...Array.from({ length: 5 }, () => row(null))]);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, ...record, window: { from: '2026-12-04', to: '2026-12-04' } }))));
     render(<TrackRecordView />);
-    const card = await screen.findByRole('region', { name: 'Strong setups by how long you wait' });
+    const card = await screen.findByRole('list', { name: 'Strong setups by how long you wait' });
     const [day, , month, quarter] = within(card).getAllByRole('listitem');
     expect(within(day).getByText('1 day')).toBeTruthy();
-    expect(within(day).getByText('45 signals')).toBeTruthy();
+    expect(within(day).getByText('45 setups')).toBeTruthy();
     expect(within(month).getByText('20 days')).toBeTruthy();
-    expect(within(month).getByText('40 signals')).toBeTruthy();
+    expect(within(month).getByText('40 setups')).toBeTruthy();
     expect(within(quarter).getByText('60 days')).toBeTruthy();
     expect(within(quarter).getByText('Not measured yet')).toBeTruthy();
     expect(quarter.textContent).not.toMatch(/%/);

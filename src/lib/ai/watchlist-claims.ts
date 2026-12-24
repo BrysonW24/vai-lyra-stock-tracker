@@ -42,13 +42,17 @@ const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
 const LIST = String.raw`(?:to|on|onto) (?:your|the) watch ?list`;
 const NAME = String.raw`(?:(?!\b(?:is|are|was|were|has|have|and|now|already)\b)[^,;:.!?]|\.(?=[A-Z])){1,40}?`;
 const OFFER = new RegExp([
-  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?(?: (?:offer|propose) to)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
+  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: (?:also|certainly|definitely|gladly|happily|easily))?(?: (?:offer|propose) to)?|(?:would|do) you (?:like|want) me to|want me to|(?:shall|should|may) I|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
   String.raw`\b(?:I (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to) (?:propose|suggest) adding ${NAME} ${LIST}\b`,
   // A promise is an offer only when it waits on the reader.
   String.raw`\b(?:I['\u2019]ll|I will) (?:add|put|save) ${NAME} ${LIST}\b(?= (?:once|when|after|if) you\b)`,
   // "Happy to add it" is an offer only when it waits on the reader too: "Happy to add NVDA to your watchlist, done." is not.
   String.raw`\bhappy to (?:add|put|save) ${NAME} ${LIST}\b(?= if you\b)`,
   String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
+  // What would follow if the reader did it: "If you add NFGR to your watchlist, the next scan picks it up".
+  String.raw`\bif you(?: (?:want|like|choose|decide) to|['\u2019]d like to| would like to)? (?:add|put|save) ${NAME} ${LIST}\b`,
+  // The reader is asked to look, not told what is there: "please check if it is included in your personal watchlist".
+  String.raw`\b(?:please|you (?:can|could|may want to|might want to)) (?:check|see|confirm) (?:if|whether) [^,;:.!?]{1,40}? (?:is|are)(?: (?:already|included|listed|saved))? (?:in|on) your (?:own |personal )?watch ?list\b`,
 ].join('|'), 'gi');
 
 /** What is still to come, or why: "once you have signed in", "tap Confirm and it is saved", "so you can see how it is placed". "You asked if" is not. */
@@ -74,10 +78,37 @@ const HAPPENED = new RegExp([
   String.raw`\bconsider (?:it|that) (?:so|done|added|sorted)\b`,
 ].join('|'), 'i');
 
+/**
+ * The same, said of a ticker or of the reader: "HRWU is already there", "alongside HLDN, which you already watch",
+ * "it will join CNDL". True when that name really is on the list, so each is checked against the list, and capitals
+ * decide what a ticker is. Unless the words name the list, the clause has to end there: "you already have it in
+ * your portfolio", "it will join CNDL in the next scan" and "on the list of top signals" are about something else,
+ * and stay.
+ */
+const ENDS = String.raw`(?=(?: (?:there|now|already|on (?:it|(?:your|the) (?:watch ?)?list)))*\s*(?:[,;:.!?)]|$))`;
+const TICKER = String.raw`([A-Z]{2,5}(?:\.[A-Z]{1,2})?)`;
+const NAME_HAPPENED = [
+  String.raw`\b${TICKER}(?:['\u2019]s| is| was| has)(?: (?:now|already|just|been))+ (?:there|tracked|added(?! to)|saved|in place|on (?:it|there))\b${ENDS}`,
+  String.raw`\b${TICKER}(?:['\u2019]s| is| was| has)(?: (?:now|already|just|been))+ on (?:your|the) (?:watch ?)?list\b(?! of\b)`,
+  String.raw`\b${TICKER} is there(?:(?: now| already)${ENDS}|\s*[.!?]?\s*$)`,
+  String.raw`\b${TICKER},? (?:which|that) you(?: already|(?:['\u2019]re| are) already) (?:watch|track|follow)(?:ing)?\b${ENDS}`,
+  String.raw`\bit (?:will|would) (?:join|sit beside|sit alongside) ${TICKER}(?:(?:,|,? and) ${TICKER})*\b${ENDS}`,
+].map((shape) => new RegExp(shape, 'g'));
+const READER_HAS_IT = new RegExp([
+  String.raw`\byou(?:['\u2019]re| are)? (?:already|now) (?:track|watch|follow|have)(?:ing)? (?:it|this|that)\b${ENDS}`,
+  String.raw`(?:\s[-\u2013\u2014]|[:;])\s*(?:added|saved)\s*[.!]?\s*$`,
+].join('|'), 'i');
+
+/** Whether what is left of the sentence says it happened, for a name the reader's list does not hold. */
+function saysHappened(rest: string, listed: Set<string>): boolean {
+  if (HAPPENED.test(rest) || READER_HAS_IT.test(rest)) return true;
+  return NAME_HAPPENED.some((shape) => [...rest.matchAll(shape)].some((m) => !listed.has(m[1]!)));
+}
+
 /** The sentence with a real offer taken out. An offer whose other words say it happened stays in, as a claim to check. */
-function withoutOffer(sentence: string): string {
+function withoutOffer(sentence: string, listed: Set<string>): string {
   const rest = sentence.replace(OFFER, ' ');
-  return rest !== sentence && HAPPENED.test(rest.replace(WAITS_ON_READER, ' ').replace(WAITS, ' ')) ? sentence : rest;
+  return rest !== sentence && saysHappened(rest.replace(WAITS_ON_READER, ' ').replace(WAITS, ' '), listed) ? sentence : rest;
 }
 
 /**
@@ -96,7 +127,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence) => {
-    const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '));
+    const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '), symbols);
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])

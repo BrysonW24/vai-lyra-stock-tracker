@@ -5,7 +5,7 @@
  */
 import type { TwinProfile } from '@/lib/twin/model';
 import type { UserConstraints } from '@/lib/ai/user-context';
-import { reconcileStatedVsRevealed, type Reconciliation } from '@/lib/twin/reconcile';
+import { leavingOut, reconcileStatedVsRevealed, type Reconciliation } from '@/lib/twin/reconcile';
 import { SIGNAL_KIND_LABEL, type SignalKind } from '@/lib/signal-intelligence';
 
 export interface TwinReflection {
@@ -61,7 +61,7 @@ export function buildReflection(profile: TwinProfile, stated: UserConstraints | 
 
   const afterLoss = profile.revealedRisk.sizeAfterLossDeltaPct;
   if (afterLoss !== null && afterLoss > 20) {
-    observations.push(`Your position sizes rise about ${afterLoss}% in the trade right after a losing close.`);
+    observations.push(`Your position sizes rise about ${afterLoss}% in the trade right after a losing close${leavingOut(profile.revealedRisk.sizeAfterLossLeftOut)}.`);
   }
 
   // Ensure there is always something concrete to show once the twin has data.

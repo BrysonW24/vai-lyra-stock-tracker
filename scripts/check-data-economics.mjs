@@ -72,6 +72,8 @@ const MONITORED = [
   { table: 'crossover_signals', ageColumn: 'read_at', horizonDays: null, budgetMb: 2, prunedBy: 'rewritten nightly (departed rows deleted)', awaitingApply: true, feeds: 'nothing yet - a ranked crossover view, once built' },
   // Insiders' open-market purchases (migration 125, applied by hand): one ~250-byte row a filing, a few hundred a year.
   { table: 'insider_buys', ageColumn: 'filed_on', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the insider family of the crossover job, and a later test of whether clusters of buying helped' },
+  // Each scanned US company's year of profit and share counts (migration 135, applied by hand): one ~500-byte row a company, replaced in place.
+  { table: 'company_values', ageColumn: 'tried_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the price for each $1 of profit and the company value on the scan list (src/lib/sec/company-value.ts)' },
   // Live government awards as read (migration 095, applied by hand): tens of rows, rewritten in place by award id.
   { table: 'gov_awards', ageColumn: 'read_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'the award record links, kept as read' },
   { table: 'market_events', ageColumn: 'session_date', horizonDays: 90, budgetMb: 5, prunedBy: 'nightly prune-old-rows.sql (under PRUNE_OLD_ROWS, on since 10 Dec 2026; skipped while the table is absent)', awaitingApply: true, feeds: 'nothing yet - the message jobs, once built' },
@@ -95,6 +97,15 @@ const MONITORED = [
   // The public issues a signed-in reader posted (migration 123, applied by hand): at most 20 a reader a day,
   // ~250 bytes a row, and every row goes with the account.
   { table: 'feedback_issues', ageColumn: 'created_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'Your feedback (/api/feedback/mine)' },
+  // A reader's goal as a plan (migration 132, applied by hand): one ~150-byte row an account, rewritten in
+  // place, and it goes with the account.
+  { table: 'account_goals', ageColumn: 'updated_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the goal a reader set (/api/account/goal); no screen reads it yet' },
+  // What a reader said about their monthly amount (migration 133, applied by hand): at most twelve
+  // ~150-byte rows a person a year, and they go with the account.
+  { table: 'account_deposits', ageColumn: 'created_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the monthly question and its history (/api/account/goal/deposits); no screen reads it yet' },
+  // Why a pretend buy was made and whether it paid (migration 134, applied by hand): one ~300-byte row
+  // a pretend buy, and it goes with the trade or the account.
+  { table: 'paper_trade_ideas', ageColumn: 'bought_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'whether pretend trades paid, in Track Record; no screen reads it yet' },
   { table: 'call_records', ageColumn: 'called_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the owner-only record of exit, trim and wait calls on the AI Ops page' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace
   // days ~ 371d; review_job.py). gte+asc+limit-1 returns a LATER surviving bar if pruned tighter

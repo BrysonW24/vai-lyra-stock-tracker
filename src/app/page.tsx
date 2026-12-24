@@ -46,6 +46,8 @@ import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-rep
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
+import { SimpleSetups } from '@/components/simple/SimpleSetups';
+import { SimpleSetupsLines } from '@/components/simple/SimpleSetupsLines';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
@@ -162,6 +164,12 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </Suspense>
       ),
       comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} unavailable={!calendar || Boolean(calendar.unavailable)} />,
+      // The card is drawn at once without its small lines; they join it when the 30 days of closes are read.
+      setupsSlot: (
+        <Suspense fallback={<SimpleSetups data={data} />}>
+          <SimpleSetupsLines data={data} />
+        </Suspense>
+      ),
     }).map((widget) => [widget.id, widget]),
   );
   const calmWidget = (id: string): CommandSectionNode => calm.get(id) ?? { id, node: null };

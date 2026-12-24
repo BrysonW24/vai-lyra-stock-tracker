@@ -15,6 +15,8 @@ import { ALERTS_CHOICES, alertsChoice, alertsChoicePatch } from '@/lib/alerts-co
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
 import { OPEN_TOUR_EVENT, TOUR_REPLAY_KEY } from '@/components/ProductTour';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
+import { signOutOfThisDevice } from '@/lib/auth/sign-out';
+import { forgetAccount } from '@/lib/feedback/own';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version';
 
@@ -97,10 +99,11 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
     };
   }, [open, demoTour]);
 
-  async function signOut() {
+  function signOut() {
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
-      await supabase.auth.signOut();
+      signOutOfThisDevice(supabase.auth);
+      forgetAccount();
       router.push('/welcome');
       router.refresh();
     }

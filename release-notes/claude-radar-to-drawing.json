@@ -1,8 +1,0 @@
-{
-  "title": "Today's scan leads each row with the price and the day's move",
-  "highlights": [
-    "Every row on Today's scan now shows the share price with the day's move under it, in green or red, and the day it belongs to (\"+1.8% today\", \"-0.4% Thu\").",
-    "The score is no longer on the row. Tap a name and it is the first thing you see, with the five reasons behind it.",
-    "A move that was not read says \"Move not read\". It is never shown as +0.0%."
-  ]
-}

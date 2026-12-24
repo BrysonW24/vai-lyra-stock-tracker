@@ -14,13 +14,14 @@ Regime classification: deterministic rules over index momentum, volatility, and 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 import logging
 from typing import Any, Optional
+from zoneinfo import ZoneInfo
 
 import requests
 
-from workers.world_sessions.sessions import skipped_between
+from workers.world_sessions.sessions import closed_at, load_contract, skipped_between
 
 logger = logging.getLogger(__name__)
 
@@ -73,11 +74,21 @@ class MarketSnapshot:
     # which the regime reads. Defaulted so a snapshot built without it is still whole.
     ndx_price: Optional[float] = None
     ndx_change_pct: Optional[float] = None
+    # The exchange's own trading day of each Yahoo figure, by the name its price is stored under. The
+    # ASX, the US indices and gold futures are often on different days, so one day cannot stand for all.
+    # A figure whose day was not read is left out.
+    session_dates: Optional[dict[str, str]] = None
+    # When each figure whose session has not finished last traded (UTC). Gold futures trade almost round the
+    # clock, so their price here is hours past the close the Commodities page shows. A figure with a day and
+    # no entry here is that day's finished price.
+    moving_at: Optional[dict[str, str]] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "captured_at": self.captured_at.isoformat(),
             "us_session_date": self.us_session_date,
+            "session_dates": self.session_dates or {},
+            "moving_at": self.moving_at or {},
             "sp500_price": self.sp500_price,
             "sp500_change_pct": self.sp500_change_pct,
             "nasdaq_price": self.nasdaq_price,
@@ -109,6 +120,10 @@ class MarketSnapshot:
 # The Yahoo figures that trade the US cash calendar. The 10-year yield, gold and oil futures, the
 # Australian dollar and the ASX 200 keep other hours and holidays, so they are judged by the bars returned.
 US_CALENDAR_SYMBOLS = frozenset({"^GSPC", "^IXIC", "^NDX", "^DJI", "^VIX"})
+
+
+# The markets Home can show, the only ones whose last trade time is stored: this row is written every hour.
+HOME_MARKETS = ("sp500", "nasdaq", "ndx", "dow", "axjo", "gold")
 
 
 def us_listed(meta: dict[str, Any]) -> bool:
@@ -183,6 +198,27 @@ def _session_change(result: dict[str, Any], us_calendar: bool = False) -> dict[s
     }
 
 
+def _moving_at(symbol: str, result: dict[str, Any], session_date: Optional[str], now: datetime) -> Optional[str]:
+    """When the figure last traded, if its session has not finished; None once it has.
+
+    Finished is `closed_at`, the rule the recorded closes use, so a figure called a close here is one the
+    Commodities page and the World board would call a close too.
+    """
+    if not session_date:
+        return None
+    contract = load_contract()
+    # The Composite is not in the contract; it keeps the Nasdaq 100's hours.
+    listed = "^NDX" if symbol == "^IXIC" else symbol
+    exchange = next((row["exchange"] for row in contract["instruments"] if row["symbol"] == listed), None)
+    market = contract["markets"].get(exchange) if exchange else None
+    meta = result.get("meta") or {}
+    zone = ZoneInfo((market or {}).get("timezone") or meta.get("exchangeTimezoneName") or "UTC")
+    if now >= closed_at(date.fromisoformat(session_date), market, zone, contract["settle_minutes"]):
+        return None
+    traded = meta.get("regularMarketTime")
+    return (datetime.fromtimestamp(int(traded), tz=timezone.utc) if traded else now).isoformat()
+
+
 def _fetch_yahoo(symbol: str) -> dict[str, Any]:
     """Fetch price, one-session % change and session date for a Yahoo Finance symbol.
     Returns None values on failure."""
@@ -194,7 +230,9 @@ def _fetch_yahoo(symbol: str) -> dict[str, Any]:
         )
         resp.raise_for_status()
         data = resp.json()
-        return _session_change(data["chart"]["result"][0], us_calendar=symbol in US_CALENDAR_SYMBOLS)
+        result = data["chart"]["result"][0]
+        figure = _session_change(result, us_calendar=symbol in US_CALENDAR_SYMBOLS)
+        return {**figure, "moving_at": _moving_at(symbol, result, figure["session_date"], datetime.now(timezone.utc))}
     except Exception as e:
         logger.warning(f"Failed to fetch {symbol}: {e}")
         return {"price": None, "change_pct": None, "session_date": None}
@@ -310,6 +348,11 @@ def build_market_context() -> MarketSnapshot:
         fear_greed,
     )
 
+    read = {
+        "sp500": sp500, "nasdaq": nasdaq, "ndx": ndx, "dow": dow, "vix": vix, "yield_10y": yield_10y,
+        "gold": gold, "oil": oil, "audusd": audusd, "axjo": axjo,
+    }
+
     return MarketSnapshot(
         captured_at=captured_at,
         sp500_price=sp500.get("price"),
@@ -338,4 +381,6 @@ def build_market_context() -> MarketSnapshot:
         us_session_date=sp500.get("session_date"),
         ndx_price=ndx.get("price"),
         ndx_change_pct=ndx.get("change_pct"),
+        session_dates={name: str(figure["session_date"]) for name, figure in read.items() if figure.get("session_date")},
+        moving_at={name: str(read[name]["moving_at"]) for name in HOME_MARKETS if read[name].get("moving_at")},
     )

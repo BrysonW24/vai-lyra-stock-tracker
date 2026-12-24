@@ -5,7 +5,8 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { GitHubMark } from '@/components/GitHubMark';
 import { RowButton, RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
-import { TickerLogo } from '@/components/TickerLogo';
+import { loadsAhead } from '@/components/kitLink';
+import { LogoTile } from '@/components/LogoTile';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
@@ -61,12 +62,6 @@ type ActionProps = {
     }
 );
 
-/**
- * What Action and TextAction hand next/link. A ticker page waits for the tap: loading it ahead sends the
- * ticker in a web address before anyone chooses it, and the name may be one the reader holds or watches
- * (ticker-link-prefetch.test.ts). Any other page keeps next/link's own default, and `prefetch` says otherwise.
- */
-const loadsAhead = (href: string, prefetch?: boolean) => prefetch ?? (href.startsWith('/tickers/') ? false : undefined);
 
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
 export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, prefetch, onClick, type = 'button', disabled, waits, pressed }: ActionProps) {
@@ -189,10 +184,23 @@ export function PlainRow({
   tag,
   progress,
   tall = false,
+  valueNote,
+  mark,
 }: {
   name: string;
   /** Leave out for a menu row, which names a place and has no value. */
   value?: string;
+  /**
+   * A small quiet line under the value, at the right, as explore-calendar.html draws "12:30am" over
+   * "Sydney" and ticker-v3.html a deal's size over its share count. The second line then sits under the
+   * name, beside it. Drawn only with a value.
+   */
+  valueNote?: string;
+  /**
+   * A small picture before the value, as ticker-v3.html draws a line or a row of check dots beside a
+   * figure: pass `<Spark />` or `<CheckDots />` from ScreenKitCharts. Drawn only with a value.
+   */
+  mark?: ReactNode;
   tone?: keyof typeof TONE;
   /** The bar's fill: blue, or amber for the one that stands out, as explore-supply-chain.html draws its tightest link. */
   progressTone?: 'blue' | 'accent';
@@ -237,14 +245,34 @@ export function PlainRow({
 )) {
   const tiled = Boolean(icon) || number !== undefined;
   const big = tiled || tall;
+  // With a note or a picture the value is its own column at the right, and the second line stays under the name.
+  const column = Boolean(value) && (Boolean(valueNote) || Boolean(mark));
   const text = (
     <>
-      <span className="flex items-baseline justify-between gap-3">
-        {/* 16px by pixels: on the 15px root, `text-base` paints 15px. */}
-        <span className={`min-w-0 break-words font-semibold text-ink ${big ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
-        {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
-      </span>
-      {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
+      {column ? (
+        <span data-value-column className={`flex justify-between gap-3 ${mark ? 'items-center' : 'items-baseline'}`}>
+          <span className="min-w-0">
+            <span className={`block break-words font-semibold text-ink ${big ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
+            {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-[10px]">
+            {mark}
+            <span className="text-right">
+              <span className={`block font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span>
+              {valueNote ? <span className="block text-xs text-ink-3">{valueNote}</span> : null}
+            </span>
+          </span>
+        </span>
+      ) : (
+        <>
+          <span className="flex items-baseline justify-between gap-3">
+            {/* 16px by pixels: on the 15px root, `text-base` paints 15px. */}
+            <span className={`min-w-0 break-words font-semibold text-ink ${big ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
+            {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
+          </span>
+          {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
+        </>
+      )}
       {progress !== undefined ? (
         <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
           <span className={`block h-full rounded-full ${progressTone === 'accent' ? 'bg-accent' : 'bg-blue'}`} style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
@@ -272,7 +300,7 @@ export function PlainRow({
   return (
     <li className="border-b border-line last:border-b-0">
       {href ? (
-        <Link href={href} className={`${look} transition hover:bg-panel`}>
+        <Link href={href} prefetch={loadsAhead(href)} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>
       ) : onClick ? (
@@ -334,7 +362,7 @@ export function SourceLine({
   // lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
   const link = (
     // Height by padding with the same margin taken back, so the line does not move.
-    <Link href={href} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+    <Link href={href} prefetch={loadsAhead(href)} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
       {linkLabel}
     </Link>
   );
@@ -587,6 +615,25 @@ export function TextAction({ label, ariaLabel, href, prefetch, onClick, danger =
   );
 }
 
+/**
+ * A setting and its value as a row of a card, as account-strategy-rules.html draws "Strong setup ... 75"
+ * and learn-practice.html its figures: 48px or taller, 16px, the label in the second ink at the left and
+ * the value semibold at the right, a line between rows. Read, never tapped: a row that goes somewhere is
+ * a `PlainRow`. `second` is a small quiet line under the label. A long value wraps under itself at the
+ * right and is never cut. In a `ul` (a `ListCard`); the quiet pair inside an opened row is `KeyValueLine`.
+ */
+export function KeyValueRow({ label, value, second }: { label: string; value: string; second?: string }) {
+  return (
+    <li data-key-value className="flex min-h-[48px] items-center justify-between gap-[12px] border-b border-line py-[6px] text-[16px] leading-6 last:border-b-0">
+      <span className="min-w-0">
+        <span className="block break-words text-ink-2">{label}</span>
+        {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
+      </span>
+      <b className="min-w-0 max-w-[60%] break-words text-right font-semibold tabular-nums text-ink">{value}</b>
+    </li>
+  );
+}
+
 /** A label and its value on one line, as in a row's opened area: "You hold" (muted) ... "20 at $120.20" (bold). */
 export function KeyValueLine({ label, value }: { label: string; value: string }) {
   return (
@@ -714,6 +761,12 @@ type TickerRowBase = {
   subTone?: keyof typeof TONE;
   /** Shown in place of the value. */
   score?: number | null;
+  /**
+   * Where the score chip turns green and amber, for a list scored on its own bands (Small caps: 72 and
+   * 58). Left out, the chip keeps its own 75 and 60.
+   */
+  strongAt?: number;
+  watchAt?: number;
   /** "Strong" or "Watch" beside the score chip, or `'inside'` it, as the Watchlist render draws "68 Watch". */
   word?: boolean | 'inside';
   /** A short mark under the company name, such as the session being open. */
@@ -741,7 +794,8 @@ type TickerRowBase = {
   /**
    * Why this name is one to watch, as home-v3.html draws a row of Ones to watch: up to three plain grey
    * tags under the logo and name, across the full width. They sit inside the row's link or button, so
-   * the whole row is one tap and a screen reader hears them with the name. See `ReasonTags`.
+   * the whole row is one tap and a screen reader hears them with the name. See `ReasonTags`. In a row with
+   * no bell and nothing to open, the company takes the full width too on a phone, with `spark` at its end.
    */
   reasons?: Reason[];
 };
@@ -789,6 +843,8 @@ export function TickerRow({
   sub,
   tone = 'flat',
   score,
+  strongAt,
+  watchAt,
   word = false,
   note,
   spark,
@@ -810,11 +866,11 @@ export function TickerRow({
     score !== undefined ? (
       sub ? (
         <span className="flex shrink-0 flex-col items-end gap-[2px]">
-          <ScoreChip score={score} word={word} />
+          <ScoreChip score={score} strongAt={strongAt} watchAt={watchAt} word={word} />
           <span className="text-xs text-ink-3">{sub}</span>
         </span>
       ) : (
-        <ScoreChip score={score} word={word} />
+        <ScoreChip score={score} strongAt={strongAt} watchAt={watchAt} word={word} />
       )
     ) : subTone ? (
       <span className="shrink-0 text-right font-mono tabular-nums">
@@ -832,7 +888,7 @@ export function TickerRow({
     return (
       <li className={`relative grid min-w-0 ${bell ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]'} items-center gap-x-[12px] border-b border-line py-[12px] last:border-b-0`}>
         <span className="col-start-1 row-start-1 flex">
-          <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+          <LogoTile symbol={symbol} name={company} />
         </span>
         <span className="col-start-2 row-start-1 min-w-0">
           {href ? (
@@ -889,7 +945,7 @@ export function TickerRow({
   }
   const inside = (
     <>
-      <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+      <LogoTile symbol={symbol} name={company} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
@@ -908,13 +964,31 @@ export function TickerRow({
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
   const extra = Boolean(facts?.length) || Boolean(factsTag) || Boolean(below);
   const look = 'flex min-h-[52px] min-w-0 items-center gap-[12px] py-1.5';
-  // With reasons the head is a block: the row as ever, then the reasons 6px under the logo, 12px above
-  // the line, all inside the one link or button.
+  // With reasons the head is a block, all inside the one link or button. From 640px it is the row as drawn: the
+  // company under the symbol, the small line before the price. On a phone the company had under 50px there and its
+  // words broke in the middle, so it takes the full width under the symbol and price, with the small line at its end.
+  // Then the reasons, 12px above the line.
   const frame = why.length ? 'block min-w-0 pb-[12px]' : look;
   const body = why.length ? (
     <>
-      <span className={look}>{inside}</span>
-      <span data-reasons className={`-mt-[2px] ${REASONS}`}>
+      {/* The symbol keeps its whole width: where both do not fit, the day of the move goes to a second line. */}
+      <span className="grid min-w-0 grid-cols-[auto_minmax(min-content,1fr)_minmax(0,auto)] items-center gap-x-[12px] gap-y-[4px] py-1.5 sm:gap-y-0">
+        <span className="flex sm:row-span-2">
+          <LogoTile symbol={symbol} name={company} />
+        </span>
+        <span className="col-start-2 row-start-1 min-w-0 truncate text-body font-semibold text-ink">{symbol}</span>
+        {company || note || (spark && score === undefined) ? (
+          <span data-company className="col-span-full row-start-2 flex min-h-[24px] min-w-0 items-center gap-[12px] sm:col-span-1 sm:col-start-2">
+            <span className="min-w-0 flex-1 text-xs text-ink-3">
+              {company ? <span className="block break-words">{company}</span> : null}
+              {note}
+            </span>
+            {score === undefined ? spark : null}
+          </span>
+        ) : null}
+        <span className="col-start-3 row-start-1 min-w-0 text-right sm:row-span-2">{figure}</span>
+      </span>
+      <span data-reasons className={REASONS}>
         {why.map((reason) => <ReasonTag key={reason.short} {...reason} />)}
       </span>
     </>
@@ -1000,6 +1074,8 @@ export function FactLine({ facts, join = 'dot', end }: { facts: Fact[]; join?: F
  * for the small capitals a settings section carries (account-notifications.html "Send to"). The title
  * also names the card for a screen reader. `foot` is a small muted note inside the card under the
  * last row, one sentence to a line, as explore-economy.html closes its digest ("Lyra's comparison ...").
+ * `actions` are the card's own buttons, inside it under the last row and stacked, as look-around-v3.html
+ * closes "Still to ask" with "Answer 4 questions" over "Skip for now": pass `Action`s with `wide`.
  */
 export function ListCard({
   children,
@@ -1007,6 +1083,7 @@ export function ListCard({
   title,
   titleLook = 'title',
   foot,
+  actions,
 }: {
   children: ReactNode;
   label?: string;
@@ -1014,6 +1091,8 @@ export function ListCard({
   titleLook?: 'title' | 'label';
   /** The note's sentences, one to a line. */
   foot?: string[];
+  /** The card's buttons, stacked under the last row. */
+  actions?: ReactNode;
 }) {
   return (
     <section aria-label={label ?? title} className="terminal-panel rounded-panel px-4">
@@ -1022,6 +1101,7 @@ export function ListCard({
         <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
       ) : null}
       <ul>{children}</ul>
+      {actions ? <div data-card-actions className="grid gap-[12px] py-[16px]">{actions}</div> : null}
       {foot?.length ? <p className="pb-[12px] pt-[6px] text-small leading-[1.4] text-ink-3"><Sentences plain headline={foot[0]} lines={foot.slice(1)} /></p> : null}
     </section>
   );
@@ -1071,7 +1151,7 @@ export function Notice({
                 <ArrowUpRight aria-hidden size={12} strokeWidth={ICON.stroke} className="ml-[2px] inline align-[-1px]" />
               </a>
             ) : (
-              <Link href={link.href} className={NOTICE_LINK}>
+              <Link href={link.href} prefetch={loadsAhead(link.href)} className={NOTICE_LINK}>
                 {link.label}
               </Link>
             )}
@@ -1156,12 +1236,12 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * `icon` puts a 36px tile before the headline in place of a logo, as explore-intelligence.html draws a story.
  * `tag` sits before the arrow, as explore-filings.html ends a filing with its form ("10-K").
  * `under` is a quiet second action below the words, outside the row's link and 44px tall, as feedback.html
- * draws "Remove from this list".
+ * draws "Remove from this list". `value` is a figure before the arrow, with `valueNote` small under it.
  */
-export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false, tag, under }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
+export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote }: { title: string; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
   const inside = (
     <>
-      {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
+      {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <LogoTile symbol={symbol} /> : null}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
         {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
@@ -1169,6 +1249,12 @@ export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', e
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
           <Tag kind={tag.kind}>{tag.label}</Tag>
+        </span>
+      ) : null}
+      {value ? (
+        <span data-headline-value className="shrink-0 text-right text-body font-semibold tabular-nums text-ink">
+          {value}
+          {valueNote ? <span className="block text-xs font-normal text-ink-3">{valueNote}</span> : null}
         </span>
       ) : null}
       {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : null}
@@ -1183,7 +1269,7 @@ export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', e
           {inside}
         </a>
       ) : href ? (
-        <Link href={href} className={`${look} transition hover:bg-panel`}>
+        <Link href={href} prefetch={loadsAhead(href)} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>
       ) : (
@@ -1296,7 +1382,7 @@ export function EmptyState({
         {second ? <p className="mt-[4px] text-sub text-ink-3">{second}</p> : null}
         {action ? <div className="mt-[16px]">{action}</div> : null}
         {link ? (
-          <Link href={link.href} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
+          <Link href={link.href} prefetch={loadsAhead(link.href)} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
             {link.label}
           </Link>
         ) : null}
@@ -1313,7 +1399,7 @@ export function EmptyState({
       {second ? <p className="max-w-[26ch] text-xs text-ink-3">{second}</p> : null}
       {action}
       {link ? (
-        <Link href={link.href} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
+        <Link href={link.href} prefetch={loadsAhead(link.href)} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
           {link.label}
         </Link>
       ) : null}

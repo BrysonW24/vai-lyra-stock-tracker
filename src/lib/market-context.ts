@@ -32,6 +32,13 @@ export interface MarketContextSnapshot {
   fearGreedIndex: number | null;
   fearGreedLabel: string | null;
   regime: MarketRegime;
+  /** The exchange's own trading day (YYYY-MM-DD) of each figure. One whose day was not stored is absent. */
+  days?: { sp500?: string; nasdaq?: string; ndx?: string; dow?: string; axjo?: string; gold?: string };
+  /**
+   * When each figure whose session had not finished last traded (ISO). A figure with a day and no time here is
+   * that day's close. Absent on a snapshot stored before the times were kept, which cannot say which it is.
+   */
+  movingAt?: { sp500?: string; nasdaq?: string; ndx?: string; dow?: string; axjo?: string; gold?: string };
   /** 'live' = latest hourly worker snapshot; 'sample' = the bundled demo values (no database);
    * 'unavailable' = no snapshot could be read, so every figure is null and the regime means nothing.
    * Surfaces MUST badge sample data - frozen numbers presenting as live is a lie. */

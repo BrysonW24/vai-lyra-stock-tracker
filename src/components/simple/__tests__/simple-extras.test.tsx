@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SimpleAsk } from '@/components/simple/SimpleAsk';
 import { SimpleDateWeather } from '@/components/simple/SimpleDateWeather';
 import { SimplePractice, practiceChange } from '@/components/simple/SimplePractice';
-import { ONE_SENTENCE_TIPS, SimpleTip, tipIndexFor, tipLine } from '@/components/simple/SimpleTip';
+import { SimpleTip, tipFor, tipIndexFor } from '@/components/simple/SimpleTip';
+import { adviceFindings } from '@/lib/ai/guardrails/engine';
+import { SOURCED_FACTS, sourcedFacts, type FinanceFact } from '@/lib/finance-facts';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import { emptyPaperAccountSummary, type PaperAccountSummary } from '@/lib/trading/paper-account-store';
 
@@ -16,34 +18,71 @@ afterEach(() => {
 });
 
 describe('Tip of the day', () => {
-  it('picks the same tip for the same day, and a different one for the next', () => {
+  const dayAfter = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+  it('picks the same fact for the same day, and moves one along each day, across a month end too', () => {
     expect(tipIndexFor('2026-12-18', 40)).toBe(tipIndexFor('2026-12-18', 40));
-    expect(tipIndexFor('2026-12-18', 40)).not.toBe(tipIndexFor('2026-12-19', 40));
+    expect(tipIndexFor('2026-12-19', 40)).toBe((tipIndexFor('2026-12-18', 40) + 1) % 40);
+    expect(tipIndexFor('2027-01-01', 40)).toBe((tipIndexFor('2026-12-31', 40) + 1) % 40);
   });
 
-  it('shows one tip as one sentence, and Next tip changes it', () => {
-    render(<SimpleTip />);
-    const shown = () => document.querySelector('[data-tip]')?.textContent;
-    const first = shown();
-    expect(ONE_SENTENCE_TIPS.map(tipLine)).toContain(first);
-    fireEvent.click(screen.getByRole('button', { name: 'Next tip' }));
-    expect(shown()).not.toBe(first);
-    expect(ONE_SENTENCE_TIPS.map(tipLine)).toContain(shown());
+  it('shows every fact once before any comes round again', () => {
+    const turn = SOURCED_FACTS.map((_, days) => tipFor(dayAfter('2026-12-24', days))!.id);
+    expect(new Set(turn).size).toBe(SOURCED_FACTS.length);
+    expect(tipFor(dayAfter('2026-12-24', SOURCED_FACTS.length))!.id).toBe(turn[0]);
   });
 
-  it('never cuts a longer tip to fit: only whole one-sentence tips are in the list', () => {
-    expect(ONE_SENTENCE_TIPS.length).toBeGreaterThan(30);
-    for (const fact of ONE_SENTENCE_TIPS) expect(fact.body.trim()).not.toMatch(/[.!?]\s/);
+  it('shows the day\'s fact whole, and offers no other', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T01:00:00Z') });
+    try {
+      render(<SimpleTip />);
+      const fact = tipFor('2026-12-24')!;
+      expect(document.querySelector('[data-tip]')?.textContent?.replace(/\s+/g, '')).toBe(fact.body.replace(/\s+/g, ''));
+      expect(screen.queryByRole('button')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('says what a sentence is about when it does not name it', () => {
-    expect(tipLine({ term: 'EPS', body: 'Earnings per share is profit divided by shares.' })).toBe('EPS: Earnings per share is profit divided by shares.');
-    expect(tipLine({ term: 'Alpha', body: 'Alpha is the return above the market.' })).toBe('Alpha is the return above the market.');
+  it('names where the fact was checked, as a link to that page', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T01:00:00Z') });
+    try {
+      render(<SimpleTip />);
+      const fact = tipFor('2026-12-24')!;
+      const link = screen.getByRole('link');
+      expect(link.textContent).toContain(fact.source);
+      expect(link.getAttribute('href')).toBe(fact.url);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toContain('noopener');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('has no arrow, because it opens nothing', () => {
-    const { container } = render(<SimpleTip />);
-    expect(container.querySelectorAll('a')).toHaveLength(0);
+  it('shows nothing when no fact has a source', () => {
+    expect(tipFor('2026-12-24', [])).toBeNull();
+  });
+});
+
+describe('the facts a screen may show', () => {
+  const fact = (over: Partial<FinanceFact>): FinanceFact => ({ id: 'a', term: 'A', body: 'A fact.', category: 'history', ...over });
+
+  it('keeps only a fact with a source and an https page, and never one filed as advice', () => {
+    const kept = sourcedFacts([
+      fact({ id: 'no-source' }),
+      fact({ id: 'no-page', source: 'ASX' }),
+      fact({ id: 'plain-http', source: 'ASX', url: 'http://example.test/a' }),
+      fact({ id: 'blank-source', source: '  ', url: 'https://example.test/a' }),
+      fact({ id: 'advice', source: 'ASX', url: 'https://example.test/a', category: 'advice' }),
+      fact({ id: 'kept-b', source: 'ASX', url: 'https://example.test/b' }),
+      fact({ id: 'kept-a', source: 'RBA', url: 'https://example.test/a' }),
+    ]);
+    expect(kept.map((item) => item.id)).toEqual(['kept-a', 'kept-b']);
+  });
+
+  it('holds facts in Lyra\'s own library, and none of them reads as advice', () => {
+    expect(SOURCED_FACTS.length).toBeGreaterThan(20);
+    for (const item of SOURCED_FACTS) expect(adviceFindings(item.body), item.id).toEqual([]);
   });
 });
 
@@ -98,18 +137,30 @@ describe('Date and weather', () => {
 describe('Practice trading', () => {
   const traded = (extra: Partial<PaperAccountSummary> = {}): PaperAccountSummary => ({ ...emptyPaperAccountSummary(), fillCount: 2, openPositions: 1, closedTrades: 1, startingEquity: 100_000, equity: 101_240, ...extra });
 
-  it('says paper money in named US dollars, with the change since the start', () => {
+  it('says pretend money in named US dollars, with the change since the start', () => {
     const { container } = render(<SimplePractice account={traded()} />);
-    expect(screen.getByText('Paper money')).toBeTruthy();
+    expect(screen.getByText('Pretend money')).toBeTruthy();
     expect(container.textContent).toContain('US$101,240.00');
     expect(container.textContent).toContain('+US$1,240.00 (+1.2%) since you started');
     // How many trades are open and closed is on the page it opens.
     expect(container.textContent).not.toMatch(/\d open|\d closed/);
   });
 
+  it('says US$ for an account opened in US dollars, and A$ for one opened in Australian dollars', () => {
+    const shown = (currency: string) => render(<SimplePractice account={{ ...traded(), currency }} />).container.textContent ?? '';
+    expect(shown('USD')).toContain('US$101,240.00');
+    expect(shown('AUD')).toContain('A$101,240.00');
+  });
+
   it('names a loss with a minus and no invented figure for an empty account', () => {
     expect(practiceChange({ equity: 99_000, startingEquity: 100_000 })?.text).toBe('-US$1,000.00 (-1.0%) since you started');
     expect(practiceChange({ equity: 0, startingEquity: 0 })).toBeNull();
+  });
+
+  it('says it could not be read when it was not, never that there are no trades', () => {
+    const { container } = render(<SimplePractice account={null} />);
+    expect(container.textContent).toContain('Could not be read just now');
+    expect(container.textContent).not.toMatch(/No (paper|pretend) trades yet/);
   });
 
   it('says there are no paper trades yet and offers the first one', () => {

@@ -4,7 +4,8 @@ import type { NextRequest } from 'next/server';
 
 const saved = vi.hoisted(() => ({ currency: 'USD' as string | null }));
 const quoted = vi.hoisted(() => ({ symbol: 'NVDA', currency: 'USD' as string | undefined }));
-const rpc = vi.hoisted(() => vi.fn(async (_name: string, _args: Record<string, unknown>) => ({ data: { id: 'log-1' }, error: null })));
+type Answer = { data: { id: string } | null; error: { message: string; code: string } | null };
+const rpc = vi.hoisted(() => vi.fn(async (_name: string, _args: Record<string, unknown>): Promise<Answer> => ({ data: { id: 'log-1' }, error: null })));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
@@ -58,6 +59,20 @@ describe('POST /api/trades', () => {
     expect(res.code).toBe('currency_not_set');
     expect(res.error).toContain('/onboarding?beat=capital&only=1');
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('says it could not confirm, never a refusal, when the database\'s answer is lost', async () => {
+    const send = () => POST({ json: async () => ({ side: 'buy', symbol: 'NVDA', shares: 10, price: 180 }) } as unknown as NextRequest);
+    // What the Supabase client gives when the connection drops: no throw, and an error with an empty code.
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'TypeError: fetch failed', code: '' } });
+    const lost = await send();
+    expect(lost.status).toBe(503);
+    expect(((await lost.json()) as { error: string }).error).toMatch(/could not confirm.*check your trade log/);
+    // The database's own refusal keeps its words.
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'Not enough available cash.', code: 'P0001' } });
+    const refused = await send();
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toBe('Not enough available cash.');
   });
 
   it('logs the typed count and price, and their product as the amount', async () => {

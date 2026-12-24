@@ -5,6 +5,7 @@
  * more than one trading day, by the exchange's own holiday calendar, has passed since that day, so a price that stopped updating says so.
  * No stamp, no mark: nothing is guessed.
  */
+import { dateWords } from '@/lib/date-words';
 import { sessionDay } from '@/lib/saved-price-since';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { exchangeOf, tradingDaysBetween } from '@/lib/market-calendar';
@@ -101,10 +102,9 @@ export function watchPriceAsOf(stamp: string | null | undefined, symbol: string,
   if (!market || market.label.startsWith('close,')) return market;
   const at = new Date(stamp!);
   try {
-    const local = new Intl.DateTimeFormat('en-AU', {
-      timeZone: readerZone, weekday: 'short', day: 'numeric', month: 'short',
-      hour: '2-digit', minute: '2-digit', hour12: false,
-    }).format(at).replaceAll(',', '');
+    const words = dateWords(at, readerZone);
+    if (!words) return market;
+    const local = `${words.weekday} ${words.day} ${words.month} ${words.clock24}`;
     const readerPlace = readerZone === 'Australia/Sydney' ? 'Sydney' : readerZone === 'America/New_York' ? 'New York' : readerZone;
     return { ...market, label: `${local} ${readerPlace}${readerZone === zoneOf(symbol) ? '' : ` (${market.label} market time)`}` };
   } catch {

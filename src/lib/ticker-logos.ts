@@ -4,13 +4,14 @@
  *
  * Resolution order for a ticker (best first):
  *   1. a curated local override under /public/logos (most reliable, offline-safe)
- *   2. the self-hosted logo from the manifest (Finnhub profile, fetched once)
+ *   2. the self-hosted logo from the manifest (fetched once by scripts/fetch-ticker-logos.mjs)
  *   3. (caller) a deterministic coloured letter badge
  *
  * Always render through the shared `TickerLogo` component so the fallback chain and
  * contrast-safe chip are applied consistently - never hand-roll a favicon <img>.
  */
 import logoManifest from '@/lib/generated/ticker-logo-manifest.json';
+import logoSources from '@/lib/generated/ticker-logo-sources.json';
 
 /** Known company domains, including names without a stored logo. */
 const TICKER_DOMAINS: Record<string, string> = {
@@ -72,7 +73,7 @@ export function tickerLogoSources(symbol: string, _size = 32): string[] {
   const key = symbol.toUpperCase();
   const sources: string[] = [];
   if (LOGO_OVERRIDES[key]) sources.push(LOGO_OVERRIDES[key]);
-  // Self-hosted, fetched once from Finnhub's company profile (scripts/fetch-ticker-logos.mjs).
+  // Self-hosted, fetched once by scripts/fetch-ticker-logos.mjs.
   const hosted = (logoManifest as Record<string, string>)[key];
   if (hosted) {
     sources.push(hosted);
@@ -85,6 +86,42 @@ export function tickerLogoSources(symbol: string, _size = 32): string[] {
 /** Single best logo URL for a ticker, or null - for callers that don't need the fallback chain. */
 export function tickerLogoUrl(symbol: string, size = 32): string | null {
   return tickerLogoSources(symbol, size)[0] ?? null;
+}
+
+/**
+ * The letters a logo box shows when Lyra holds no mark for a ticker: the first two of the ticker
+ * itself, without its exchange ending ("CBA.AX" gives "CB", "BRK-B" gives "BR").
+ */
+export function logoLetters(symbol: string): string {
+  return symbol.toUpperCase().split('.')[0].replace(/[^A-Z0-9]/g, '').slice(0, 2);
+}
+
+/** A broker Lyra reads a file from, as `src/lib/portfolio-import/parse.ts` names it. */
+export type LogoBroker = 'commsec' | 'stake' | 'ibkr';
+
+/** The letters a broker's box shows while Lyra holds no mark for it. */
+export const BROKER_LETTERS: Record<LogoBroker, string> = { commsec: 'CS', stake: 'ST', ibkr: 'IB' };
+
+/**
+ * A broker's own mark, as one of Lyra's files under /public/logos. Empty on purpose: none of the
+ * three publishes terms that allow showing its mark, so a file goes in here only with that broker's
+ * written yes. Until then the box shows the broker's letters.
+ */
+const BROKER_LOGOS: Partial<Record<LogoBroker, string>> = {};
+
+/**
+ * True once any stored company logo came from Logo.dev (the fetch job records where each file came
+ * from). Logo.dev's free plan asks for a visible link on a public page; the link is shown from the
+ * first such file, and not before, so the page never credits a source it is not using.
+ */
+export function showsLogoDevMarks(sources: Record<string, { source?: string }> = logoSources): boolean {
+  return Object.values(sources).some((entry) => entry?.source === 'logo.dev');
+}
+
+/** Ordered logo files for a broker, best first. Empty when Lyra holds none. */
+export function brokerLogoSources(broker: LogoBroker): string[] {
+  const hosted = BROKER_LOGOS[broker];
+  return hosted ? [hosted] : [];
 }
 
 /** The full set of known ticker symbols, sorted - for autocomplete / suggestions. */

@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+/**
+ * The "What is new" card as ticker-v3.html draws it (frame 1f), for a made-up company. The rows are made in
+ * what-is-new.ts and tested there; this checks what the card draws from them, and the read behind it.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
+import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
+
+const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn() }));
+vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.read }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: mocks.client }));
+
+const BUY: NewReason = { kind: 'insider_buy', symbol: 'NWR', role: 'officer', date: '2026-12-10', dateIs: 'traded', valueUsd: 1_000_000, shares: 5400, sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1/form4.xml', readAt: '2026-12-11T02:00:00Z' };
+const AWARD: NewReason = { kind: 'gov_award', symbol: 'NWR', agency: 'Department of Defense', date: '2026-09-11', amountUsd: 48_000_000, sourceUrl: 'https://www.usaspending.gov/award/CONT_AWD_1', readAt: '2026-12-11T02:00:00Z' };
+const NO_AMOUNT: NewReason = { kind: 'gov_award', symbol: 'NWR', agency: 'Department of Energy', date: '2026-10-02', sourceUrl: 'https://www.usaspending.gov/award/CONT_AWD_2', readAt: '2026-12-11T02:00:00Z' };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.client.mockResolvedValue({ from: () => ({}) });
+});
+afterEach(cleanup);
+
+describe('What is new, as drawn', () => {
+  it('lists the newest first: what happened, its kind and day, and the amount at the end', () => {
+    render(<WhatIsNewCard items={whatIsNew([AWARD, BUY, NO_AMOUNT])} />);
+    const box = screen.getByTestId('ticker-what-is-new');
+    expect(within(box).getByRole('heading', { name: 'What is new' })).toBeTruthy();
+    const rows = within(box).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'An officer bought sharesInsider · 10 DecUS$1.0m',
+      'Department of EnergyContract · 2 Oct',
+      'Department of DefenseContract · 11 SepUS$48mso far',
+    ]);
+  });
+
+  it('a contract with no amount has no figure and no "so far": never a zero', () => {
+    render(<WhatIsNewCard items={whatIsNew([NO_AMOUNT])} />);
+    const row = within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem');
+    expect(row.textContent).not.toContain('US$');
+    expect(row.textContent).not.toContain('so far');
+  });
+
+  it('each row opens the filing or the award on its source\'s own site, in a new tab', () => {
+    render(<WhatIsNewCard items={whatIsNew([BUY, AWARD])} />);
+    const links = within(screen.getByTestId('ticker-what-is-new')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([BUY.sourceUrl, AWARD.sourceUrl]);
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toContain('noopener');
+    }
+  });
+
+  it('names no person and says nothing about the price', () => {
+    render(<WhatIsNewCard items={whatIsNew([BUY, AWARD])} />);
+    const words = screen.getByTestId('ticker-what-is-new').textContent ?? '';
+    expect(words).not.toMatch(/because|after the|sent the|worth/i);
+  });
+
+  it('with nothing to show the card is left out', () => {
+    const { container } = render(<WhatIsNewCard items={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('the read behind the card', () => {
+  it('asks once for this one name and draws what comes back', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY, AWARD] });
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(mocks.read).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['NWR'], { perName: 5, eachKind: true });
+    expect(within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('a name with nothing stored, a read that throws and a missing database all leave the card out', async () => {
+    mocks.read.mockResolvedValue({});
+    expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
+    mocks.read.mockRejectedValue(new Error('read failed'));
+    expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
+    mocks.client.mockRejectedValue(new Error('no database'));
+    mocks.read.mockResolvedValue({});
+    expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
+    expect(mocks.read).toHaveBeenLastCalledWith(null, ['NWR'], { perName: 5, eachKind: true });
+  });
+});

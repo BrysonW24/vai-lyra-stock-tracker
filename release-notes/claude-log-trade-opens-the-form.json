@@ -1,0 +1,8 @@
+{
+  "title": "Log a trade on a stock's page opens the form with that stock filled in",
+  "highlights": [
+    "Log a trade on a stock's page now opens the trade form with that stock already in it. When you were signed in, it used to open a page with no form at all.",
+    "Signed in, you can now log a buy on the Trade log page. It is a record in your account, with the same Undo as a trade logged in chat, and no order is placed with a broker. A new holding is dated today, not the day you bought it. To set that day, or to record a sale, the form links to your holdings.",
+    "If a trade can't be logged because your currency or cash isn't saved, the form says so and links to the page that sets it."
+  ]
+}

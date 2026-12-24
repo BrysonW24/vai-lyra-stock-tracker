@@ -68,7 +68,7 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
         lines={[
           ...(priced === 0 ? ['No prices yet.'] : priced < COMMODITIES.length ? [`Prices for ${priced} of ${COMMODITIES.length} so far.`] : []),
           // Each sentence is its own part, so each takes its own line.
-          ...(session ? [`Futures prices are in US dollars, at the close ${formatSessionDay(session)}.`] : []),
+          ...(session ? [`Futures prices are Yahoo Finance's, in US dollars, at the close ${formatSessionDay(session)}.`] : []),
         ]}
       />
       <div className="terminal-panel rounded-panel p-[16px]">
@@ -91,7 +91,8 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
               icon={iconOf(c.name)}
               group="research"
               name={c.name}
-              second={c.from}
+              // The notice gives the newest close; a price from an earlier one says so itself.
+              second={price && price.session !== session ? `${c.from} · Close ${formatSessionDay(price.session)}` : c.from}
               value={price ? [commodityPrice(price.price), price.dayPct === null ? '' : formatSignedPercent(price.dayPct)].filter(Boolean).join(' ') : undefined}
               tone={price ? toneOf(price.dayPct) : 'flat'}
               href={`/commodities/${commoditySlug(c.name)}`}
@@ -129,11 +130,14 @@ export function CommodityOpened({
   commodity,
   price,
   companies,
+  pricedBy,
   scanUnread = false,
 }: {
   commodity: Commodity;
   price?: CommodityPrice;
   companies: ExposedRow[];
+  /** Whose prices the companies' are; left out for example rows. */
+  pricedBy?: string;
   /** The scan could not be read, so which companies are scanned is not known: say so, never "none". */
   scanUnread?: boolean;
 }) {
@@ -149,7 +153,7 @@ export function CommodityOpened({
             value={commodityPrice(price.price)}
             change={price.dayPct === null ? undefined : `${formatSignedPercent(price.dayPct)} on the day`}
             tone={toneOf(price.dayPct)}
-            note={`Futures, US dollars · At the close ${formatSessionDay(price.session)}`}
+            note={`Yahoo Finance futures, US dollars · At the close ${formatSessionDay(price.session)}`}
           />
         </div>
       ) : null}
@@ -173,7 +177,7 @@ export function CommodityOpened({
           ) : null}
         </>
       ) : null}
-      <SourceLine words={companies.length > 0 ? "Companies come from Lyra's own supply-chain research, not from filings" : 'Source countries are reference data'} />
+      <SourceLine words={companies.length > 0 ? `Companies come from Lyra's own supply-chain research, not from filings${pricedBy ? ` · Their prices: ${pricedBy}` : ''}` : 'Source countries are reference data'} />
     </section>
   );
 }

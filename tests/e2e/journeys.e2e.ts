@@ -150,9 +150,12 @@ test.describe('someone already set up', () => {
 
   test('opens a ticker and says so honestly for one it does not scan', async ({ page }) => {
     await page.goto('/tickers/NVDA');
-    // The indicator detail sits under "More detail": closed on arrival, one tap to open.
-    await expect(page.getByText(/current metrics/i)).toBeHidden();
-    await page.getByTestId('ticker-more').locator('summary').click();
+    // The indicator detail is one tap down, on More about (the who row opens it): shut there until its row is tapped.
+    await expect(page.getByText(/current metrics/i)).toHaveCount(0);
+    await page.getByTestId('ticker-who').click();
+    await expect(page).toHaveURL(/\/tickers\/NVDA\/more/);
+    await expect(page.getByText(/current metrics/i)).toHaveCount(0);
+    await page.getByTestId('more-row-metrics').getByRole('link').first().click();
     await expect(page.getByText(/current metrics/i)).toBeVisible();
     await page.goto('/tickers/ZZZZQQ');
     // Which of the two the page says depends on the price source answering this runner, so the check holds for
@@ -210,8 +213,9 @@ test.describe('someone already set up', () => {
     await page.getByRole('button', { name: 'Position Size' }).click();
     // Each figure has a box to type in, named by its label.
     await page.getByLabel('Risk % a trade', { exact: true }).fill('2');
-    // $50,000 account, 2% risk, $5 stop distance = 200 shares (fixed in v0.146.0), shown as whole shares.
-    await expect(page.getByRole('region', { name: 'Answer', exact: true }).getByText('200', { exact: true })).toBeVisible();
+    // $50,000 account, 2% risk: $1,000. Buy at $100, stop at $95. 174 shares lose $870, $34.80 of brokerage and
+    // $90.48 of slip: $995.28. 175 would lose $1,001. (The old inputs would still say 87.)
+    await expect(page.getByRole('region', { name: 'Answer', exact: true }).getByText('174', { exact: true })).toBeVisible();
   });
 
   test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
