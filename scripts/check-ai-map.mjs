@@ -180,15 +180,15 @@ const ROUTE_EVIDENCE = {
     NOT_HERE_YET(/guardrails\/.*source/i), [CHAT, /answerChart\(rows\?\.\[0\]\)/], [CHAT, /void appendChatTurns\(/],
   ],
   morning: [
-    [`${FLOWS}/circle-reads.yml`, /about 8:45am and about 7:15pm Sydney/], [SEND, /status: 'already_sent'/], [SEND, /'board_unreadable'/],
-    NOT_HERE_YET([SEND, /goal-ideas|goal-note/]), [NOTE, /if \(!writer\.ready\(\)\) return null/], NOT_HERE_YET([SEND, /sendPhoto/]), [SEND, /"Your names" line/],
+    [`${FLOWS}/circle-reads.yml`, /cron: '45 21 \* \* 1-5'/], [SEND, /status: 'already_sent'/], [SEND, /'board_unreadable'/],
+    NOT_HERE_YET([SEND, /goal-ideas|goal-note/]), [NOTE, /if \(!writer\.ready\(\)\) return null/], NOT_HERE_YET([SEND, /sendPhoto/]), [SEND, /io\.send\(member\.chatId, html, key/],
   ],
   trade: [
     null, [CHAT, /I can't log a sell yet/], [CHAT, /crossCurrency && !onDevice && !currencyKnown/], NOT_HERE_YET(/\/what[-_]?if/i),
     null, [TRADES, /log_buy_trade/], [TRADES, /undo/i],
   ],
   alert: [
-    null, [CHAT, /alertRequest\(last\.content\)/], NOT_HERE_YET([ALERT, /kind: '(percent|date|news)'/]), [ALERT, /nothing is saved until the reader confirms/],
+    null, [CHAT, /alertRequest\(last\.content\)/], NOT_HERE_YET([ALERT, /kind: '(percent|date|news)'/]), ['src/components/chat/ChatWidget.tsx', /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/],
     [`${FLOWS}/hourly-stock-scanner.yml`, /^\s+- cron: /m], [ENGINE, /def reader_level_decisions/], [ENGINE, /"dedupe_key": f"reader_level:/],
     NOT_HERE_YET(/\/alert[-_](reason|why)/i), [ENGINE, /channel=/],
   ],
@@ -197,17 +197,17 @@ const ROUTE_EVIDENCE = {
     ['src/lib/ai/guardrails/schema.ts', /assertNoFabricatedNumbers/],
   ],
   telegram: [
-    null, [GROUP, /one circle member asks/], [GROUP, /replay = history\.slice/], [GROUP, /deps\.snapshot\(\)/], [GROUP, /deps\.chargeCaps\(/],
+    null, ['src/lib/circle/handle.ts', /if \(!member\) return NOT_OURS/], [GROUP, /replay = history\.slice/], [GROUP, /deps\.snapshot\(\)/], [GROUP, /deps\.chargeCaps\(/],
     [GROUP, /return figures\('busy'\)/], [GROUP, /guardProse\(answer, \[grounding\]\)/], [GROUP, /outcome: 'answered'/],
   ],
   filing: [
     [`${FLOWS}/filing-summaries.yml`, /cron: '50 11 \* \* \*'/], [SUMMARY, /MAX_PER_RUN/], [SUMMARY, /MAX_FILING_CHARS/], [SUMMARY, /fence\(scr/],
-    [SUMMARY, /each with the verbatim passage/], [SUMMARY, /repeats_an_order\(line\.text, line\.quote\)/], ['workers/filing_summaries/guard.py', /def keep/],
-    [SUMMARY, /Fewer than MIN_LINES lines left/], ['src/app/filings/[accession]/page.tsx', /filing-summaries/],
+    [SUMMARY, /= write_lines\(chain, filing, text, ask\)/], [SUMMARY, /repeats_an_order\(line\.text, line\.quote\)/], ['workers/filing_summaries/guard.py', /def keep/],
+    [SUMMARY, /= judge_lines\(judges, kept, ask\)[\s\S]*len\(supported\) < MIN_LINES/], ['src/app/filings/[accession]/page.tsx', /filing-summaries/],
   ],
   news: [
-    [`${FLOWS}/free-briefing.yml`, /cron: '20 9 \* \* 2-6'/], [NEWS, /feeds/], [NEWS, /pages/], [ARTICLE, /screen\(/], [NEWS, /per page/], [ARTICLE, /repeats_an_order\(/],
-    [NEWS, /every figure on the page/], ['src/app/api/updates/publish/route.ts', /checkBriefingItem/], ['src/app/updates/page.tsx', /readLatestBriefing\(/],
+    [`${FLOWS}/free-briefing.yml`, /cron: '20 9 \* \* 2-6'/], [NEWS, /feeds/], [NEWS, /pages/], [ARTICLE, /screen\(/], [ARTICLE, /def write_item\(\s*article: Article/], [ARTICLE, /repeats_an_order\(/],
+    [ARTICLE, /check_item\(/], ['src/app/api/updates/publish/route.ts', /checkBriefingItem/], ['src/app/updates/page.tsx', /readLatestBriefing\(/],
   ],
   'speaks-first': [/\/(speaks?|asks?)[-_]first/i, [SEND, /goal-ideas|goal-note/]],
   'own-ideas': [/src\/.*\/idea[-_](outcome|result)/i, /\/own[-_]record/i],

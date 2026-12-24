@@ -124,7 +124,7 @@ export const ROUTES: Route[] = [
       { kind: 'model', title: 'Writes a few lines', line: 'Each with the passage it came from', stop: 'No model free: nothing is kept' },
       { kind: 'check', title: 'Does a line repeat an order?', line: 'Looked for again after writing', stop: 'Yes: it is not used' },
       { kind: 'check', title: 'Is the passage really there?', line: 'The numbers and the wording too', stop: 'No: the line is cut' },
-      { kind: 'model', title: 'A second model reads each line', line: 'Not the one that wrote it', stop: 'Too few left: nothing is kept' },
+      { kind: 'model', title: 'A model reads each line again', line: 'A different one whenever there are two', stop: 'Too few left: nothing is kept' },
       { kind: 'out', title: 'On the filing', line: 'There when you open it' },
     ],
   },

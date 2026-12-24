@@ -28,6 +28,7 @@ const DYNAMIC: Record<string, string> = {
   '/transparency/can-do/[group]/[item]': '/transparency/can-do/answer/in-ask',
   '/transparency/parts/[group]': '/transparency/parts/reads',
   '/transparency/parts/[group]/[item]': '/transparency/parts/reads/prices-scores',
+  '/transparency/routes/[route]': '/transparency/routes/ask',
 };
 
 /**
