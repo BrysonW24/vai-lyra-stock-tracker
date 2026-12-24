@@ -306,6 +306,10 @@ def benchmark_line(
     )
 
 
+def _mover(mover: tuple[str, float]) -> dict[str, Any]:
+    return {"symbol": mover[0], "pct": round(mover[1], 2)}
+
+
 def compose_review(
     target: ReviewTarget,
     performance: PortfolioPerformance | None,
@@ -373,6 +377,10 @@ def compose_review(
                     {"symbol": symbol, "pct": round(pct, 2)}
                     for symbol, pct in performance.movers[:MOVERS_IN_REVIEW]
                 ],
+                # The two names the sentence above calls best and toughest, for the short message.
+                "best": _mover(performance.movers[0]) if performance.movers else None,
+                "worst": _mover(performance.movers[-1]) if len(performance.movers) > 1 else None,
+                "left_out": left_out_words(performance),
             }
         )
     lines.append("Research, not advice.")

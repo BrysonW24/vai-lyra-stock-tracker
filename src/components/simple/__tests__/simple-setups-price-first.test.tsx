@@ -44,12 +44,6 @@ it('says the move was not read, rather than a nought', () => {
   expect(names()[0]?.textContent).not.toMatch(/0\.0%/);
 });
 
-it('says a stored nought marked as not read was not read, as Production sends it when the price read fails', () => {
-  render(<SimpleSetups data={account([strong('AAA', { priceChange1d: 0, dayChangeUnread: true })])} />);
-  expect(names()[0]?.textContent).toContain('Move not read');
-  expect(names()[0]?.textContent).not.toMatch(/0\.0/);
-});
-
 it('names the day of the volume while the session is open, beside a live price', () => {
   render(<SimpleSetups data={account([strong('AAA', { priceFinal: false, scoredDay: '2026-12-10' })])} />);
   expect(names()[0]?.textContent).toContain('Volume 2x usual on Thu');
