@@ -45,23 +45,9 @@ async function dispatchPaperBotNotification(params: {
   if (!user) return;
 
   try {
-    if (params.run.status === 'proposed' && params.run.intent) {
-      await dispatchNotificationEvent(supabase, {
-        userId: user.id,
-        type: 'paper_approval_required',
-        severity: 'high',
-        title: `${params.run.intent.symbol} paper approval required`,
-        body: `${params.run.intent.side.toUpperCase()} ${params.run.intent.quantity} ${params.run.intent.symbol} is waiting for approval.`,
-        triggerReason: 'The deterministic paper-bot risk gate passed and manual approval is required.',
-        symbol: params.run.intent.symbol,
-        relatedEntityType: 'order_intent',
-        relatedEntityId: params.run.intent.id,
-        relevanceScore: 100,
-        url: '/paper-bot',
-        dedupeKey: `paper_approval_required:${params.run.intent.id}`,
-        payload: { intent: params.run.intent, report: params.run.report },
-      });
-    } else if (params.run.status === 'blocked_by_risk' && params.run.intent) {
+    // No alert for a draft waiting for approval. The draft and its token live only in the tab that made it, so
+    // the alert opened an empty form, moments after the reader's own tap. It can come back once drafts are kept.
+    if (params.run.status === 'blocked_by_risk' && params.run.intent) {
       await dispatchNotificationEvent(supabase, {
         userId: user.id,
         type: 'risk_blocked',

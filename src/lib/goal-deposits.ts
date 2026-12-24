@@ -147,5 +147,5 @@ function ordinal(n: number): string {
   return `${n}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 }
 
-/** The question, in the words agreed for it: a day that has passed, never something they missed. */
-export const depositQuestion = (dueOn: string): string => `The ${ordinal(Number(dueOn.slice(8)))} has passed. Did you add it?`;
+/** The question, in the words agreed for it: a day that has passed, never something they missed. Two lines, for <Sentences>. */
+export const depositQuestion = (dueOn: string): [string, string] => [`The ${ordinal(Number(dueOn.slice(8)))} has passed.`, 'Did you add it?'];

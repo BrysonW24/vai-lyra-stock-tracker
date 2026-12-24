@@ -7,7 +7,7 @@
  * propose->approve->execute chain carries a valid capability, and one caller's capability cannot be
  * replayed by another. The refusal tests go RED against the old status-trusting route.
  */
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('@/lib/api/ai-guard', () => ({ guardAiRoute: vi.fn() }));
@@ -18,8 +18,9 @@ vi.mock('@/lib/notifications/dispatch', () => ({ dispatchNotificationEvent: vi.f
 
 import { POST } from '../route';
 import { guardAiRoute } from '@/lib/api/ai-guard';
-import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
 
 const IDENTITY = 'ip:tester';
 const req = () => new NextRequest('http://localhost/api/trading/paper-bot', { method: 'POST' });
@@ -111,5 +112,35 @@ describe('a fill the account did not keep', () => {
     (executeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'error', saved: 'not_saved', error: words });
     expect(await post({ action: 'execute', intent: approved.intent, token: approved.token, tour: false })).toEqual({ ok: false, reason: words });
     expect(dispatchNotificationEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a signed-in reader is messaged about a practice order', () => {
+  const signedIn = () => (createSupabaseServerClient as unknown as Mock).mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: 'reader-1' } } }) } });
+  const sent = () => (dispatchNotificationEvent as unknown as Mock).mock.calls.map(([, event]) => event.type);
+  const propose = async (run: Record<string, unknown>) => {
+    (proposeBotRun as unknown as Mock).mockResolvedValueOnce(run);
+    return post({ action: 'propose', symbol: 'NVDA', quantity: 10, ai: { provider: 'anthropic', apiKey: 'k' }, tour: false });
+  };
+  afterEach(() => (createSupabaseServerClient as unknown as Mock).mockResolvedValue(null));
+
+  it('sends nothing while a draft waits: only the open tab can approve it', async () => {
+    signedIn();
+    const json = await propose({ status: 'proposed', intent: INTENT, report: { passed: true, requiresApproval: true }, verdict: {}, requiresApproval: true });
+    // The tab still gets what it needs to approve.
+    expect(json.ok).toBe(true);
+    expect(typeof json.token).toBe('string');
+    expect(sent()).toEqual([]);
+  });
+
+  it('still tells them of a blocked order and of a fill', async () => {
+    signedIn();
+    await propose({ status: 'blocked_by_risk', intent: { ...INTENT, status: 'blocked' }, report: { passed: false }, verdict: {} });
+    expect(sent()).toEqual(['risk_blocked']);
+    const proposed = await propose({ status: 'proposed', intent: INTENT, report: { passed: true, requiresApproval: true }, verdict: {}, requiresApproval: true });
+    const approved = await post({ action: 'approve', intent: proposed.intent, token: proposed.token, tour: false });
+    (executeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'paper_executed', intent: INTENT, fill: { symbol: 'NVDA', side: 'buy', quantity: 10, fillPrice: 100, simulatedFee: 1, sourceOrderIntentId: INTENT.id, fillTimestamp: '2026-12-24T01:00:00Z' } });
+    await post({ action: 'execute', intent: approved.intent, token: approved.token, tour: false });
+    expect(sent()).toEqual(['risk_blocked', 'paper_fill']);
   });
 });

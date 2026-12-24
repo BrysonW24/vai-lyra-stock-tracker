@@ -57,7 +57,7 @@ describe('the question', () => {
     ['2027-01-22', 'The 22nd has passed. Did you add it?'],
     ['2027-02-28', 'The 28th has passed. Did you add it?'],
     ['2027-01-31', 'The 31st has passed. Did you add it?'],
-  ])('for %s says "%s"', (dueOn, words) => expect(depositQuestion(dueOn)).toBe(words));
+  ])('for %s says "%s"', (dueOn, words) => expect(depositQuestion(dueOn).join(' ')).toBe(words));
 });
 
 describe('doubling', () => {
