@@ -19,11 +19,12 @@ const holding = {
 const data = { generatedFrom: 'supabase', mode: 'supabase', portfolio: [holding], signals: [], latestRun: { timeframe: '1h' } } as unknown as DashboardData;
 
 describe('portfolio headline', () => {
-  it('shows the total, then the change since purchase', () => {
-    render(<PortfolioView data={data} />);
+  it('shows what it is worth, with the change since purchase one tap in', () => {
+    const { container } = render(<PortfolioView data={data} />);
     const panel = screen.getByRole('region', { name: 'Portfolio total' });
-    // Book money in whole dollars, as the approved render draws it (portfolio.html, 15 Dec).
-    expect(panel.textContent).toMatch(/Total value\$1,200\+\$200 \(\+20\.0%\) since you bought/);
+    // Book money in whole dollars, as the approved render draws it (portfolio-v3.html, 24 Dec).
+    expect(panel.textContent).toMatch(/^Worth now\$1,200/);
+    expect(container.querySelector('[data-book-stats]')?.textContent).toContain('Since you bought+$200 (+20.0%)');
   });
 });
 
