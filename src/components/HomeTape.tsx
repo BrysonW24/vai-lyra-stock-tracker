@@ -34,18 +34,25 @@ function Figure({ figure }: { figure: TapeFigure }) {
           <span className={MOVE_TONE[moveSide(figure.move)]}>{formatMove(figure.move)}</span>
         </>
       ) : null}
-      {figure.when ? <span className="text-ink-3">{figure.when}</span> : null}
+      {figure.when ? (
+        <>
+          {' '}
+          <span className="text-ink-3">{figure.when}</span>
+        </>
+      ) : null}
     </>
   );
 }
 
 const ITEM = 'inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap transition hover:text-ink';
+// Standing still on a narrow phone, a figure is wider than its row: it breaks between its parts, never inside one.
+const FIGURE_ITEM = 'motion-reduce:shrink motion-reduce:flex-wrap motion-reduce:content-center';
 
 /** A figure opens its source in a new tab; a headline opens inside Lyra. */
-function Item({ href, label, copy, children }: { href: string; label: string; copy?: boolean; children: ReactNode }) {
+function Item({ href, label, copy, wraps, children }: { href: string; label: string; copy?: boolean; wraps?: boolean; children: ReactNode }) {
   const hidden = { 'aria-hidden': copy || undefined, tabIndex: copy ? -1 : undefined };
   // The loop's copy is only for the moving run: under reduced motion each entry shows once.
-  const look = copy ? `${ITEM} motion-reduce:hidden` : ITEM;
+  const look = copy ? `${ITEM} motion-reduce:hidden` : wraps ? `${ITEM} ${FIGURE_ITEM}` : ITEM;
   return href.startsWith('/') ? (
     <Link href={href} className={look} {...hidden}>
       {children}
@@ -116,7 +123,7 @@ export function HomeTape({
         key: entryKey(entry),
         words: entryWords(entry),
         draw: (copy) => (
-          <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={copy}>
+          <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={copy} wraps={entry.kind === 'figure'}>
             <EntryBody entry={entry} />
           </Item>
         ),
