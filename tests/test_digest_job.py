@@ -131,16 +131,34 @@ class TestSendDigests:
             assert call["body"].count("Research, not advice.") == 1
             assert call["body"].split("\n")[-1] == "Research, not advice."
 
-    def test_friday_adds_weekly_report_on_top_of_daily(self, monkeypatch):
+    def test_on_friday_the_weekly_report_stands_in_for_the_days_digest(self, monkeypatch):
+        # One message, not two (ruled 24 Dec 2026): a reader with both on hears the week, not the day as well.
         calls = _capture(monkeypatch)
         repo = FakeRepo()
         sent = digest_job.send_digests(repo, dispatch_settings(), now=FRIDAY)
 
-        types = sorted(c["notification_type"] for c in calls)
-        assert types == ["daily_digest", "weekly_report"]
-        assert sent == 2
-        # Every saved alert - daily and weekly - carries the null symbol.
+        assert [c["notification_type"] for c in calls] == ["weekly_report"]
+        assert sent == 1
         assert all(a["symbol"] is None for a in repo.saved_alerts)
+
+    def test_a_reader_with_the_weekly_off_keeps_fridays_digest_and_one_with_the_digest_off_keeps_the_weekly(self, monkeypatch):
+        calls = _capture(monkeypatch)
+        digest_job.send_digests(FakeRepo(prefs={"weekly_digest_enabled": False}), dispatch_settings(), now=FRIDAY)
+        digest_job.send_digests(FakeRepo(prefs={"digest_enabled": False}), dispatch_settings(), now=FRIDAY)
+        assert [c["notification_type"] for c in calls] == ["daily_digest", "weekly_report"]
+
+    def test_the_weekly_report_stores_the_day_its_week_ends_on(self, monkeypatch):
+        calls = _capture(monkeypatch)
+        repo = FakeRepo()
+        # Friday's US close is Saturday morning in UTC+11 and still Friday in New York: the week ends on the Friday.
+        repo.load_latest_signals_snapshot = lambda timeframe, since: [
+            {"symbol": "NVDA", "candle_time": "2026-07-31T19:30:00+00:00", "signal_status": "strong_setup", "signal_score": 82},
+            {"symbol": "AMD", "candle_time": "2026-07-31T19:30:00+00:00", "signal_status": "no_signal", "signal_score": 40},
+            {"symbol": "BHP.AX", "candle_time": "2026-07-31T05:00:00+00:00", "signal_status": "no_signal", "signal_score": 30},
+        ]
+        digest_job.send_digests(repo, dispatch_settings(), now=FRIDAY)
+        assert calls[0]["payload"]["session_date"] == "2026-07-31"
+        assert calls[0]["payload"]["strong_setups"] == 1
 
     def test_thursday_sends_daily_only(self, monkeypatch):
         calls = _capture(monkeypatch)

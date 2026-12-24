@@ -295,12 +295,67 @@ function reviewCard(event: NotificationEvent, figures: Figures): TelegramCard | 
   );
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Fri 11 Dec" from a stored date. The sender stored the exchange's own day, so no time zone is applied. */
+function weekDay(stored: string | null): string | null {
+  const found = stored ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(stored) : null;
+  if (!found) return null;
+  const stamp = new Date(Date.UTC(Number(found[1]), Number(found[2]) - 1, Number(found[3])));
+  const month = MONTHS[stamp.getUTCMonth()];
+  const weekday = WEEKDAYS[stamp.getUTCDay()];
+  return month && weekday && stamp.getUTCDate() === Number(found[3]) ? `${weekday} ${stamp.getUTCDate()} ${month}` : null;
+}
+
+/** "3 names looked like they were turning up": the week's strong setups, in the reader's words. */
+function lookedLikeTurningUp(count: number): string {
+  if (count === 1) return '1 name looked like it was turning up';
+  return `${count > 0 ? count : 'No'} names looked like they were turning up`;
+}
+
+/** The week: the reader's return when there is one, and how many names looked like they were turning up. */
+function weeklyCard(figures: Figures): TelegramCard | null {
+  const day = weekDay(words(figures.session_date));
+  const strong = number(figures.strong_setups);
+  if (!day || strong === null || strong < 0) return null;
+  const footer = closing(`Week to ${day}`);
+  const move = number(figures.performance_pct);
+  const measured = number(figures.positions_measured) ?? 0;
+  const leftOut = words(figures.left_out);
+  if (move === null || measured < 1) {
+    // No holding could be measured: the week is the setups alone, and the button goes to them.
+    return card(
+      strong > 0 ? `${lookedLikeTurningUp(strong)} this week` : 'A quiet week: no names were turning up',
+      null,
+      leftOut ? [`No return to show, ${escape(leftOut)}.`] : [],
+      footer,
+      { label: 'See all setups', path: '/radar' },
+    );
+  }
+  const shown = Number(move.toFixed(1));
+  const size = `${Math.abs(shown).toFixed(1)}%`;
+  const skipped = number(figures.positions_skipped) ?? 0;
+  return card(
+    `Your week: ${shown > 0 ? `up ${size}` : shown < 0 ? `down ${size}` : 'flat'}`,
+    null,
+    [
+      `${shown === 0 ? '' : `${arrow(shown > 0)} `}<b>${signed(shown)}</b> ${measured === 1 ? 'on your 1 share' : `across your ${measured} shares`}`,
+      `${lookedLikeTurningUp(strong)}.`,
+      ...(skipped > 0 ? [`${skipped} left out with no stored prices.`] : []),
+      ...(leftOut ? [`${escape(leftOut)}.`] : []),
+    ],
+    footer,
+    { label: 'See your portfolio', path: '/portfolio' },
+  );
+}
+
 /** The short message for this event, or null when it keeps the longer look. */
 export function telegramCard(event: NotificationEvent): TelegramCard | null {
   const figures = event.payload;
   if (!figures) return null;
   if (event.type === 'macro_event') return rateCard(figures);
   if (event.type === 'monthly_review' || event.type === 'quarterly_review' || event.type === 'yearly_review') return reviewCard(event, figures);
+  if (event.type === 'weekly_report') return weeklyCard(figures);
   if (event.type === 'paper_approval_required' || event.type === 'risk_blocked' || event.type === 'paper_fill') return practiceCard(event, figures);
   const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
   if (!symbol) return null;

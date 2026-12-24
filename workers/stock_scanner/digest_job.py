@@ -17,6 +17,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from workers.stock_scanner.candle_persistence import exchange_zone
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.config import Settings, load_settings
@@ -66,6 +67,24 @@ def digest_title(strong_count: int, watch_count: int, window_label: str) -> str:
     return f"No active setups {window_label}"
 
 
+def session_date(signals: list[dict[str, Any]]) -> str | None:
+    """The exchange day a digest is about, as an ISO date: the day most of its names last closed on,
+    each read on its own exchange (a US close is the day before in Sydney). None with nothing to go by."""
+    days: Counter[Any] = Counter()
+    for row in signals:
+        try:
+            stamp = datetime.fromisoformat(str(row.get("candle_time")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        days[stamp.astimezone(exchange_zone(str(row.get("symbol") or ""))).date()] += 1
+    if not days:
+        return None
+    most = max(days.values())
+    return max(day for day, count in days.items() if count == most).isoformat()
+
+
 def compose_digest(
     latest_signals: list[dict[str, Any]],
     alerts: list[dict[str, Any]],
@@ -112,6 +131,7 @@ def compose_digest(
         "strong_setups": strong_count,
         "watchlist_setups": watch_count,
         "alerts_sent": len(sent_alerts),
+        "session_date": session_date(latest_signals),
         "top_setups": [
             {"symbol": row.get("symbol"), "signal_score": row.get("signal_score")} for row in top
         ],
@@ -159,6 +179,13 @@ def with_weekly_performance(
         )
     lines = body.split("\n")
     lines.insert(max(len(lines) - 1, 0), line)
+    # The figures the short message is drawn from: how many were measured and what the return leaves out.
+    payload = {
+        **payload,
+        "positions_measured": performance.positions_measured,
+        "positions_skipped": performance.positions_skipped,
+        "left_out": left_out,
+    }
     if performance.performance_pct is not None:
         payload = {**payload, "performance_pct": performance.performance_pct}
     return title, "\n".join(lines), payload
@@ -246,10 +273,14 @@ def send_digests(
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
         # With reader guides on, a holder's morning message is their guide: one, not two.
         guided = guide_replaces_digest(getattr(repo, "client", None), user_id)
+        weekly = is_friday and _digest_enabled(prefs, "weekly_digest_enabled")
         if not _digest_enabled(prefs, "digest_enabled"):
             note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "digest_off"))
         elif guided:
             note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "guide_replaces_digest"))
+        elif weekly:
+            # One message, not two: on a Friday the weekly report stands in for the day's digest.
+            note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "weekly_replaces_digest"))
         else:
             jobs.append(("daily_digest", "today", daily_signals, daily_since))
         # weekly_digest_enabled is the REAL column (migration 024) and the same gate the JS
@@ -257,7 +288,7 @@ def send_digests(
         # to read the phantom key "weekly_report_enabled" - a column that exists in no schema -
         # so the missing key defaulted open and a user's weekly opt-out was silently ignored.
         if is_friday:
-            if _digest_enabled(prefs, "weekly_digest_enabled"):
+            if weekly:
                 jobs.append(("weekly_report", "this week", weekly_signals, now - timedelta(days=7)))
             else:
                 note("weekly_report", log_dispatch_skip(LOGGER, "weekly_report", user_id, "weekly_off"))
