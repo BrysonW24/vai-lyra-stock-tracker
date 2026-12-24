@@ -1,0 +1,7 @@
+{
+  "title": "Trial only, never merged: five card questions asked of the free models",
+  "highlights": [
+    "A test branch. It adds five made-up test questions for Ask and changes nothing a reader sees."
+  ],
+  "bump": "patch"
+}

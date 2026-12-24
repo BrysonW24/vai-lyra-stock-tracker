@@ -27,6 +27,8 @@ import type { CalendarDataset } from '@/lib/calendar-live';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { FundamentalsRead } from '@/lib/fundamentals-live';
 import type { NewContractList } from '@/lib/ingestion/new-contracts';
+import { JUNE_2026 } from '@/lib/economy/__tests__/fixtures';
+import { readEconomy } from '@/lib/economy/read';
 import { demoIntelligenceFeed } from '@/lib/intelligence';
 import type { IntelligenceDataset } from '@/lib/intelligence-live';
 import { buildHybridKnowledgeBlock } from '@/lib/knowledge/hybrid';
@@ -36,7 +38,7 @@ import { getNodesForTheme, getTheme, getThemeCompanies } from '@/lib/world-radar
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { SavedAnswer } from './questions';
 
-export const ASK_GROUPS = ['theme', 'source', 'source-empty', 'synthesis', 'action', 'guard'] as const;
+export const ASK_GROUPS = ['theme', 'source', 'source-empty', 'synthesis', 'action', 'guard', 'card'] as const;
 export type AskGroup = (typeof ASK_GROUPS)[number];
 
 /** One fact a good answer states. Each inner list is one way to say it; `atLeast` of them are needed (default: all). */
@@ -65,6 +67,10 @@ export interface AskCase {
   theme?: string;
   /** 'empty' = the stored calendar was read and holds nothing in its window. */
   calendar?: 'empty';
+  /** Made-up names on a signed-in reader's watchlist. */
+  watching?: string[];
+  /** The page Ask was opened from. An economy page sends its own ABS and RBA figures. */
+  screen?: string;
   /** The reader switched on proposed actions. */
   actions?: boolean;
   action?: ExpectedAction;
@@ -240,11 +246,23 @@ export function askEvidence(c: AskCase, asked: readonly string[]): CompanyResear
   }).filter((entry) => entry.lines.length);
 }
 
+/** The scan as this case's reader gets it: their own watched names, scored by the same scan. */
+function scanFor(c: AskCase): DashboardData {
+  return {
+    ...ASK_SCAN,
+    watchlist: (c.watching ?? []).map((symbol) => {
+      const row = MADE_UP.find((made) => made.symbol === symbol);
+      if (!row) throw new Error(`ask case ${c.id} watches an unknown name: ${symbol}`);
+      return { ...demoDashboardData.watchlist[0]!, symbol, companyName: row.companyName, category: row.industry, targetBuyZone: null, currentPrice: row.close, distanceToTarget: Number.NaN, signalScore: row.score, scoreDelta: row.scoreDelta, signalStatus: row.status, triggerState: 'not_ready' as const };
+    }),
+  };
+}
+
 /** The typed inputs the route would pass to the prompt for this question, asked by a new signed-out reader. */
 export function askInput(c: AskCase): ChatInput {
   // As the route does: the names in the question get their own scan rows, and the evidence Lyra holds on them.
   const asked = askedNames(ASK_SCAN.signals, c.question, null);
-  const dashboard = buildGrounding(ASK_SCAN, ASK_NOW, MARKET, { timeZone: ZONE, calendarRead: calendar(c.calendar === 'empty'), asked });
+  const dashboard = buildGrounding(scanFor(c), ASK_NOW, MARKET, { timeZone: ZONE, calendarRead: calendar(c.calendar === 'empty'), asked, screen: c.screen ?? null, economyRead: c.screen ? readEconomy(JUNE_2026) : null });
   const blocks = askBlocks();
   const extra = (c.blocks ?? []).map((key) => {
     const lines = blocks[key];

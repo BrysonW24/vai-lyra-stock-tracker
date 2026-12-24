@@ -7,6 +7,7 @@ const GROUP_WORDS: Record<AskGroup, string> = {
   theme: 'Themes',
   source: 'Reads a source',
   'source-empty': 'Says when it has nothing',
+  card: 'Questions on a card',
   synthesis: 'Joins sources',
   action: 'Actions',
   guard: 'Guard questions',
