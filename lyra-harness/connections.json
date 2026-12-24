@@ -43,7 +43,9 @@
     ["FX01", "CM10"],
     ["FX02", "CM01"],
     ["CM01", "BD04"],
-    ["EQ02", "BD04"]
+    ["EQ02", "BD04"],
+    ["FX01", "FX02"],
+    ["CM05", "BD04"]
   ],
   "routes": [
     {"id": "oil_up", "name": "Oil jumps", "chart": "CM01", "move": 15,

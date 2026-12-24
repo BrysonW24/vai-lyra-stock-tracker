@@ -83,7 +83,7 @@ const MONITORED = [
   // one summary a weekday (~4 KB), ~280 at the 400-day horizon (~1-2 MB). The job prunes both at the end of every run.
   { table: 'indicator_days', ageColumn: 'as_of', horizonDays: 35, budgetMb: 5, prunedBy: 'worker (indicators job, every run)', awaitingApply: true, feeds: 'nothing yet - the indicator read and screen (each chart\'s newest facts; the job reads 10 days back to find what it stored)' },
   { table: 'indicator_summaries', ageColumn: 'as_of', horizonDays: 400, budgetMb: 3, prunedBy: 'worker (indicators job, every run)', awaitingApply: true, feeds: 'nothing yet - the daily indicator read (one summary a day)' },
-  // How the charts connect (migration 141, applied by hand): 47 rows of about 1 KB, replaced in place each weekday.
+  // How the charts connect (migration 141, applied by hand): 49 rows of about 1 KB, replaced in place each weekday.
   { table: 'indicator_connections', ageColumn: 'as_of', horizonDays: null, budgetMb: 1, prunedBy: 'keep (replaced in place)', awaitingApply: true, feeds: 'nothing yet - How they connect and If this, then what, under The world today' },
   { table: 'filing_summaries', ageColumn: 'written_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'the opened filing on /filings - each line with the SEC passage it came from (~3 KB a row, 12 a night at most)' },
   // The stock page's company facts (migration 129, applied by hand): at most four rows a company, replaced in place.

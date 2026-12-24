@@ -39,7 +39,7 @@ def pair(seed: int, share, count: int = TEN_YEARS):
 
 
 def linked(a, b, a_clock=21.0, b_clock=21.0, today="2026-12-24"):
-    return c.link(a, "percent", a_clock, b, "percent", b_clock, today)
+    return c.link(a, "percent", a_clock, b, "percent", b_clock, today, c.margin(129))
 
 
 # --- the fixed list ---------------------------------------------------------------------------------------
@@ -47,7 +47,7 @@ def linked(a, b, a_clock=21.0, b_clock=21.0, today="2026-12-24"):
 def test_the_list_names_real_charts_and_a_broken_one_is_refused(tmp_path):
     registry = load_registry()
     good = c.load_connections(registry)
-    assert len(good["links"]) == 41 and len(good["routes"]) == 6
+    assert len(good["links"]) == 43 and len(good["routes"]) == 6
     for spoil, words in (
         (lambda d: d["links"].append(["EQ01", "EQ01"]), "not two different charts"),
         (lambda d: d["links"].append(d["links"][0][::-1]), "listed twice"),
@@ -67,8 +67,9 @@ def test_the_list_names_real_charts_and_a_broken_one_is_refused(tmp_path):
 def test_a_real_link_is_found_by_day_week_and_month_and_eighteen_months_is_too_few():
     views = linked(*pair(1, lambda _: 0.8))["views"]
     assert {v: views[v]["verdict"] for v in ("day", "week", "month")} == {"day": "linked", "week": "linked", "month": "linked"}
-    assert (views["day"]["stretches"], views["week"]["stretches"], views["month"]["stretches"]) == (252, 50, 125)
-    assert views["18_months"] == {"stretches": 6, "period": "history", "verdict": "too_few"}
+    assert [views[v]["history"]["stretches"] for v in ("day", "week", "month")] == [2519, 503, 125]
+    assert (views["day"]["year"]["stretches"], views["week"]["year"]["stretches"], views["month"]["year"]) == (252, 50, None)
+    assert views["18_months"] == {"stretches": 6, "verdict": "too_few"}
 
 
 def test_two_rising_prices_with_unrelated_changes_are_not_linked():
@@ -81,6 +82,25 @@ def test_a_link_seen_only_this_year_or_only_before_it_is_not_steady():
     for share in (lambda i: 0.8 if i >= TEN_YEARS - 260 else 0.0, lambda i: 0.0 if i >= TEN_YEARS - 260 else 0.8):
         assert linked(*pair(3, share))["views"]["week"]["verdict"] == "not_steady"
     assert linked(*pair(4, lambda i: -0.8 if i >= TEN_YEARS - 260 else 0.8))["views"]["day"]["verdict"] == "not_steady"
+
+
+def test_a_link_must_point_the_same_way_in_four_years_of_five():
+    whole = {"strength": 0.5, "low": 0.4, "high": 0.6, "stretches": 500}
+    year = {"strength": 0.5, "low": 0.1, "high": 0.8, "stretches": 50}
+    mostly = {str(2016 + i): 0.4 if i >= 2 else -0.1 for i in range(10)}
+    assert c.link_verdict(whole, year, mostly) == "linked"
+    assert c.link_verdict(whole, year, {**mostly, "2018": -0.1}) == "not_steady"
+    assert c.link_verdict(whole, year, {"2024": 0.5, "2025": 0.5}) == "not_steady"  # two years cannot show it
+    assert c.link_verdict(whole, {**year, "strength": 0.2}, mostly) == "not_steady"
+    assert c.link_verdict({**whole, "low": -0.01}, year, mostly) == "not_steady"
+    assert c.link_verdict({**whole, "strength": 0.2}, {**year, "strength": 0.1}, mostly) == "no_link"
+    assert c.link_verdict({**whole, "stretches": 29}, year, mostly) == "too_few"
+
+
+def test_each_full_year_is_read_on_its_own():
+    years = linked(*pair(11, lambda i: 0.9 if i >= TEN_YEARS // 2 else -0.9))["views"]["week"]["years"]
+    assert "2017" in years and "2025" in years and years["2018"] < -0.7 and years["2025"] > 0.7
+    assert c.margin(1) == pytest.approx(1.96, abs=0.001) and c.margin(129) == pytest.approx(3.55, abs=0.01)
 
 
 def test_luck_rarely_draws_a_link_and_a_real_one_is_rarely_missed():
@@ -106,7 +126,7 @@ def test_a_price_at_or_below_zero_leaves_that_change_out():
 
 def test_the_answer_does_not_hang_on_the_day_it_is_read():
     a, b = pair(7, lambda _: 0.5)
-    read = [linked(a[: len(a) - k], b[: len(b) - k])["views"]["week"]["strength"] for k in range(5)]
+    read = [linked(a[: len(a) - k], b[: len(b) - k])["views"]["week"]["year"]["strength"] for k in range(5)]
     assert max(read) - min(read) <= 0.06
 
 
@@ -236,7 +256,7 @@ def test_every_row_is_small_and_a_chart_not_read_is_named():
     registry, built = world(3)
     built["CM04"] = None
     rows = compiled(registry, built)
-    assert len(rows) == 47 and len({(r["kind"], r["id"]) for r in rows}) == 47
+    assert len(rows) == 49 and len({(r["kind"], r["id"]) for r in rows}) == 49
     assert max(len(json.dumps(r["facts"])) for r in rows) < 4000
     by_id = {r["id"]: r["facts"] for r in rows}
     assert by_id["CM04-CM01"]["missing"] == ["CM04"] and "views" not in by_id["CM04-CM01"]
@@ -276,11 +296,11 @@ class Store:
         return self
 
 
-def test_the_job_stores_47_rows_and_a_fault_is_reported_not_raised(monkeypatch):
+def test_the_job_stores_49_rows_and_a_fault_is_reported_not_raised(monkeypatch):
     registry, built = world(4)
     monkeypatch.setattr(job, "build_series", lambda *_: built)
     store = Store()
-    assert job.store_connections(store, registry, {}, [], CONTRACT, "2026-12-24") == {"connections": 47}
+    assert job.store_connections(store, registry, {}, [], CONTRACT, "2026-12-24") == {"connections": 49}
     assert {row["as_of"] for row in store.rows} == {"2026-12-24"} and all(row["written_at"] for row in store.rows)
     assert job.store_connections(Store(missing=True), registry, {}, [], CONTRACT, "2026-12-24") == {"connections": "table missing"}
     assert str(job.store_connections(Store(broken=True), registry, {}, [], CONTRACT, "2026-12-24")["connections"]).startswith("failed")

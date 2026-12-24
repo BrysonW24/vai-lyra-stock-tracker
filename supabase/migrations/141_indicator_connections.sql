@@ -4,7 +4,7 @@
 -- years of closes the weekday indicator job already has in memory. No price is stored. Shared market facts, no
 -- personal data: anyone may read (signed-in and anon), only the service role writes.
 --
--- Size: 47 rows (41 links, 6 routes), each about 1 KB, replaced in place every weekday: well under 1 MB for
+-- Size: 49 rows (43 links, 6 routes), each about 1 KB, replaced in place every weekday: well under 1 MB for
 -- good. Nothing grows, so nothing prunes it.
 -- Additive: one new table, no existing row or table touched. Safe to run again.
 -- Apply BEFORE or AFTER the code that writes it: until it exists the job prints a notice and skips this step.
@@ -15,8 +15,9 @@ create table if not exists public.indicator_connections (
   id text not null,
   -- The US session the job compiled for.
   as_of date not null,
-  -- A link: {"a", "b", "since", "through", "views": {"day", "week", "month", "18_months"}, "apart"}; each view has its
-  -- strength from -1 to 1, its 95% margin, how many separate stretches it rests on, and a verdict: linked,
+  -- A link: {"a", "b", "since", "through", "views": {"day", "week", "month", "18_months"}, "apart"}; each view has the
+  -- whole history's and the past year's strength from -1 to 1, with a margin and how many separate stretches it
+  -- rests on, each full year on its own, and a verdict: linked,
   -- not_steady, no_link or too_few. A route: its trigger, how many separate cases, and for each step the times out
   -- of times, the usual rate, and a verdict: more, less, no_better or too_few.
   facts jsonb not null check (jsonb_typeof(facts) = 'object'),

@@ -8,9 +8,13 @@ Links ("How they connect")
 - Measured on changes, never on levels: two rising prices look linked when they are not.
 - By rank (Spearman), so one wild session (oil closed below zero in April 2020) cannot make or break a link.
 - Averaged over every possible starting session, so the answer does not depend on the day it is read.
-- Drawn only when two readings agree: the past year and the whole history, each at least 0.3, each with a 95%
-  margin clear of zero, both the same way. One without the other is "not_steady". A month has only 12 separate
-  stretches in a year, so its two readings are the whole history and both halves of it pointing the same way.
+- Drawn only when all of these hold: the whole history reads at least 0.3, with a margin clear of zero; the
+  past year reads at least 0.3 the same way (a month has only 12 separate stretches in a year, so its past
+  year is not asked); and it is steady: at least three full calendar years, with the same sign in at least
+  four in every five of them. A pair that reaches 0.3 without the rest is "not_steady". One that never
+  does is "no_link".
+- Every margin allows for every pair and view looked at (Bonferroni: 0.05 shared between links x 3), so the
+  chance of even one false line across the whole map is at most about one in twenty.
 - The margin counts separate stretches only, never overlapping ones. Under 30 is "too_few".
 - Closes are matched by when they really happened (`clock`), not by the date printed on them.
 
@@ -45,12 +49,15 @@ CONNECTIONS = ROOT / "lyra-harness" / "connections.json"
 VIEWS = {"day": 1, "week": 5, "month": 20}  # sessions
 EIGHTEEN_MONTHS = 378
 YEAR = 252
-LINK = 0.3  # facts.divergence's own line for a usual link
+LINK = 0.3  # the line facts.divergence draws for a usual link
 APART = 20  # sessions a pair is compared over for "apart now"
 TRIGGER = 20  # sessions a trigger's move is measured over
 CHANCE = 0.05  # the chance of even one false "more than usual" across every step tested
 LATE_DAYS = 5  # a link whose newest shared close is older than this says nothing about "now"
 MIN_READINGS = 4
+STEADY = 0.8  # the share of full calendar years that must point the way the whole history does...
+STEADY_YEARS = 3  # ...and the fewest full years that can show it
+FULL_YEAR = 200  # shared sessions that make a calendar year a full one
 
 Row = tuple[str, float, float]
 
@@ -148,8 +155,14 @@ def _ranks(values: list[float]) -> list[float]:
     return ranks
 
 
-def strength(rows: list[Row], a_unit: str, b_unit: str, step: int) -> dict[str, Any] | None:
-    """How closely two charts' changes over `step` sessions rank together, from -1 to 1, with its 95% margin."""
+def margin(tests: int) -> float:
+    """How many standard errors a margin spans, so all `tests` together are wrong at most CHANCE of the time."""
+    return statistics.NormalDist().inv_cdf(1 - CHANCE / (2 * tests))
+
+
+def strength(rows: list[Row], a_unit: str, b_unit: str, step: int, errors: float) -> dict[str, Any] | None:
+    """How closely two charts' changes over `step` sessions rank together, from -1 to 1, with its margin of
+    `errors` standard errors."""
     readings = []
     for start in range(step):
         pairs = []
@@ -167,24 +180,33 @@ def strength(rows: list[Row], a_unit: str, b_unit: str, step: int) -> dict[str, 
         return None
     value, separate = statistics.fmean(readings), (len(rows) - 1) // step
     middle = math.atanh(max(-0.999999, min(0.999999, value)))
-    half = 1.96 * math.sqrt(1.06 / (separate - 3)) if separate > 3 else math.inf  # 1.06: ranks, not raw changes
+    half = errors * math.sqrt(1.06 / (separate - 3)) if separate > 3 else math.inf  # 1.06: ranks, not raw changes
     return {"strength": round(value, 2), "low": round(math.tanh(middle - half), 2),
             "high": round(math.tanh(middle + half), 2), "stretches": separate}
 
 
-def _clear(reading: dict[str, Any] | None) -> bool:
-    return reading is not None and abs(reading["strength"]) >= LINK and not reading["low"] <= 0 <= reading["high"]
+def by_year(rows: list[Row], a_unit: str, b_unit: str, step: int) -> dict[str, float]:
+    """The strength inside each full calendar year on its own."""
+    years: dict[str, list[Row]] = {}
+    for row in rows:
+        years.setdefault(row[0][:4], []).append(row)
+    read = {year: strength(inside, a_unit, b_unit, step, 0) for year, inside in years.items() if len(inside) >= FULL_YEAR}
+    return {year: reading["strength"] for year, reading in read.items() if reading}
 
 
-def link_verdict(shown: dict[str, Any] | None, others: list[dict[str, Any] | None], *, strict: bool) -> str:
-    """"linked", "not_steady", "no_link" or "too_few". `others` must back `shown`: when `strict` each must be
-    a clear link itself, otherwise it only has to point the same way."""
-    if shown is None or shown["stretches"] < MIN_CASES or any(o is None or o["stretches"] < MIN_CASES for o in others):
+def steady(years: dict[str, float], sign: float) -> bool:
+    return len(years) >= STEADY_YEARS and sum(v * sign > 0 for v in years.values()) >= STEADY * len(years)
+
+
+def link_verdict(whole: dict[str, Any] | None, year: dict[str, Any] | None, years: dict[str, float]) -> str:
+    """"linked", "not_steady", "no_link" or "too_few". `year` is None where a year is too short to ask."""
+    if whole is None or whole["stretches"] < MIN_CASES:
         return "too_few"
-    backed = all(o["strength"] * shown["strength"] > 0 and (_clear(o) or not strict) for o in others if o)
-    if _clear(shown):
-        return "linked" if backed else "not_steady"
-    return "not_steady" if strict and any(_clear(o) for o in others) else "no_link"
+    value = whole["strength"]
+    clear = abs(value) >= LINK and not whole["low"] <= 0 <= whole["high"]
+    if clear and steady(years, value) and (year is None or (year["strength"] * value > 0 and abs(year["strength"]) >= LINK)):
+        return "linked"
+    return "not_steady" if abs(value) >= LINK or (year is not None and abs(year["strength"]) >= LINK) else "no_link"
 
 
 def apart(rows: list[Row], a_unit: str, b_unit: str, sign: float) -> dict[str, Any]:
@@ -200,27 +222,23 @@ def apart(rows: list[Row], a_unit: str, b_unit: str, sign: float) -> dict[str, A
     return {"now": now, "a": round(a[-1], 2), "b": round(b[-1], 2)}
 
 
-def link(a: Series, a_unit: str, a_clock: float, b: Series, b_unit: str, b_clock: float, today: str) -> dict[str, Any]:
+def link(a: Series, a_unit: str, a_clock: float, b: Series, b_unit: str, b_clock: float, today: str,
+         errors: float) -> dict[str, Any]:
     """One pair's facts for every view."""
     rows = align(a, a_clock, b, b_clock)
     if not rows:
         return {"through": None, "since": None, "views": {}, "apart": None}
     views: dict[str, Any] = {}
     for view, step in VIEWS.items():
-        whole = strength(rows, a_unit, b_unit, step)
-        if view == "month":
-            half = len(rows) // 2
-            halves = [strength(rows[:half], a_unit, b_unit, step), strength(rows[half:], a_unit, b_unit, step)]
-            views[view] = {**(whole or {}), "period": "history", "verdict": link_verdict(whole, halves, strict=False)}
-        else:
-            year = strength(rows[-(YEAR + 1):], a_unit, b_unit, step)
-            views[view] = {**(year or {}), "period": "year", "history": whole,
-                           "verdict": link_verdict(year, [whole], strict=True)}
-    views["18_months"] = {"stretches": (len(rows) - 1) // EIGHTEEN_MONTHS, "period": "history", "verdict": "too_few"}
+        whole = strength(rows, a_unit, b_unit, step, errors)
+        year = None if view == "month" else strength(rows[-(YEAR + 1):], a_unit, b_unit, step, errors)
+        years = by_year(rows, a_unit, b_unit, step)
+        views[view] = {"history": whole, "year": year, "years": years, "verdict": link_verdict(whole, year, years)}
+    views["18_months"] = {"stretches": (len(rows) - 1) // EIGHTEEN_MONTHS, "verdict": "too_few"}
     current = _days(rows[-1][0], today) <= LATE_DAYS
     linked = views["week"]["verdict"] == "linked"
-    return {"since": rows[0][0], "through": rows[-1][0], "views": views,
-            "apart": apart(rows, a_unit, b_unit, views["week"]["strength"]) if current and linked else None}
+    return {"since": rows[0][0], "year_since": rows[-(YEAR + 1):][0][0], "through": rows[-1][0], "views": views,
+            "apart": apart(rows, a_unit, b_unit, views["week"]["history"]["strength"]) if current and linked else None}
 
 
 def triggers(series: Series, unit: str, move: float) -> list[int]:
@@ -308,10 +326,11 @@ def compile_connections(connections: dict[str, Any], registry: dict[str, Any], b
     charts = {c["id"]: c for c in registry["charts"]}
     clocks = {cid: clock(chart, contract) for cid, chart in charts.items()}
     rows: list[dict[str, Any]] = []
+    errors = margin(len(connections["links"]) * len(VIEWS))
     for a, b in connections["links"]:
         one, two = built.get(a), built.get(b)
         facts = {"missing": [cid for cid, series in ((a, one), (b, two)) if not series]} if not one or not two else \
-            link(one, charts[a]["unit"], clocks[a], two, charts[b]["unit"], clocks[b], today)
+            link(one, charts[a]["unit"], clocks[a], two, charts[b]["unit"], clocks[b], today, errors)
         rows.append({"kind": "link", "id": f"{a}-{b}", "as_of": today, "facts": {"a": a, "b": b, **facts}})
 
     counts: list[dict[str, Any]] = []
