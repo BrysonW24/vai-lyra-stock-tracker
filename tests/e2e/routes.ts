@@ -15,7 +15,7 @@ export const DYNAMIC: Record<string, string> = {
   '/filings/[accession]': '/filings/0000000000-26-000000',
   // The first story of the sample news read, which CI serves with no database.
   '/intelligence/[story]': '/intelligence/intel-001',
-  '/ipos/[symbol]': '/ipos/SPCX',
+  '/ipos/[symbol]': '/ipos/MRDC9',
   '/small-caps/[symbol]': '/small-caps/POWL',
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',

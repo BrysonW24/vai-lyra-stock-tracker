@@ -22,11 +22,17 @@ export const NOT_PRESSED: Rule[] = [
   { why: 'resets or clears', name: /\b(reset|clear|wipe|start (over|again|fresh))\b/i, except: /\bclear (the )?(search|filters?)\b/i },
   { why: 'sends, posts or invites', name: /^(re-?send|send|post|publish|invite|submit|share|broadcast|test (message|alert))\b/i },
   { why: 'places or confirms', name: /^(place|confirm|execute|approve|buy|sell|close (the |this )?(position|trade))\b/i },
-  { why: 'saves something', name: /^(save|apply|import|record|log (a|this|the)|add (to|it|this))\b/i, except: /^saved\b/i },
+  { why: 'saves something', name: /^(save|apply|import|record|log (a|this|the)|add (to|it|this))\b/i, except: /^(saved\b|import (from|your)\b|log a trade$)/i },
   { why: 'connects or disconnects an account', name: /^(connect|disconnect|reconnect|pair|link (my|your))\b/i },
-  { why: 'changes a setting', name: /^(turn (on|off)|enable|disable|pause|resume|mute|unmute|snooze)\b/i },
+  { why: 'changes a setting', name: /^(turn (on|off)|enable|disable|pause|resume|mute|unmute|snooze)\b/i, except: /\btape$/i },
   { why: 'changes a setting', role: /^(switch|checkbox|radio|menuitemradio|combobox)$/, page: /^\/(account|settings|telegram|onboarding|subscribe)\b/ },
 ];
+
+/**
+ * A second value for a key whose first one may be what the page shows without it: /supply-chain opens on one theme, and
+ * a link that names that theme looks ignored. The walk then asks for this one, which must change the page.
+ */
+export const ANOTHER_VALUE: Record<string, string> = { theme: 'power-grid' };
 
 /** Addresses that act when they are opened, or leave Lyra. `/api/demo` is the way in to Look around, so it is followed. */
 export function whyNotFollowed(href: string, origin: string): string | null {
@@ -50,7 +56,9 @@ export function whyNotPressed(control: Control, page: string, origin: string): s
   for (const rule of NOT_PRESSED) {
     // A link only moves the reader, so only what a link itself could set off counts: signing out.
     if (control.href !== undefined && rule.why !== 'signs out') continue;
-    if (rule.name && !rule.name.test(control.name)) continue;
+    // A summary only opens and closes the text under it, and that text's words are not what pressing it does.
+    if (control.role === 'summary') continue;
+    if (rule.name && !rule.name.test(control.name.slice(0, 40))) continue;
     if (rule.role && !rule.role.test(control.role)) continue;
     if (rule.page && !rule.page.test(page)) continue;
     if (rule.except?.test(control.name)) continue;

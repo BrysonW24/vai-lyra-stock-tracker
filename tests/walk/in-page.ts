@@ -59,7 +59,7 @@ export function readControls(): Reading {
     controls.push({
       id, name, role, href,
       newTab: element.getAttribute('target') === '_blank',
-      disabled: (element as HTMLButtonElement).disabled === true || element.getAttribute('aria-disabled') === 'true',
+      disabled: element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true',
       chosen:
         ['aria-selected', 'aria-checked', 'aria-pressed'].some((state) => element.getAttribute(state) === 'true') && role !== 'switch' && role !== 'checkbox' ||
         Boolean(element.getAttribute('aria-current') && element.getAttribute('aria-current') !== 'false') ||

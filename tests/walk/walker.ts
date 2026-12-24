@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page, Request } from '@playwright/test';
 import { pageAsRead, readControls, startWatching, whatHappened, type Reading, type Seen } from './in-page';
-import { kindOfLink, valueWasUsed, whyNotFollowed, whyNotPressed } from './rules';
+import { ANOTHER_VALUE, kindOfLink, valueWasUsed, whyNotFollowed, whyNotPressed } from './rules';
 
 export type Fault = { what: string; path: string[]; detail: string };
 export type PageReport = {
@@ -60,11 +60,19 @@ export function claim(...key: string[]): boolean {
 /** Requests that only count what was pressed. A button that does this and nothing else does nothing for the reader. */
 const COUNTING = /\/api\/(interaction|notifications\/engaged)\b|\/_vercel\//;
 
+/** A page the app fetches before anybody asks for it, because a link to it is on screen. */
+const aheadOfTime = (request: Request) => Boolean(request.headers()['next-router-prefetch']);
+
 /** Stops every write the page asks for, so nothing is ever sent, saved or deleted whatever is pressed. */
 export async function stopWrites(page: Page, writes: string[]): Promise<void> {
   await page.context().route('**/*', async (route) => {
     const request = route.request();
-    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return route.fallback();
+    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
+      if (!aheadOfTime(request)) return route.fallback();
+      // The app never reads the answer it gets ahead of time for a page that is not there, so the browser keeps that
+      // connection. Six such links and nothing loads any more: one broken link would stop the walk that is there to find it.
+      return route.fetch().then((response) => route.fulfill({ response })).catch(() => route.abort().catch(() => undefined));
+    }
     const { pathname } = new URL(request.url());
     if (!COUNTING.test(pathname)) writes.push(`${request.method()} ${pathname}`);
     return route.fulfill({ status: 503, json: { error: 'Stopped by the walk: it never writes.' } });
@@ -83,7 +91,7 @@ function requestsOf(page: Page): Map<Request, number> {
   if (known) return known;
   const waiting = new Map<Request, number>();
   waitingOn.set(page, waiting);
-  page.on('request', (request) => { if (/^https?:\/\/(localhost|127\.0\.0\.1)/.test(request.url())) waiting.set(request, Date.now()); });
+  page.on('request', (request) => { if (!aheadOfTime(request) && /^https?:\/\/(localhost|127\.0\.0\.1)/.test(request.url())) waiting.set(request, Date.now()); });
   const over = (request: Request) => void waiting.delete(request);
   page.on('requestfinished', over).on('requestfailed', over);
   return waiting;
@@ -147,7 +155,18 @@ export async function ignoredValue(walk: Walk, url: URL): Promise<string | null>
     if (new URL(page.url()).pathname !== url.pathname) return null; // It chose where to send the reader.
     const id = decodeURIComponent(url.hash.slice(1));
     if (id && !url.search && (await page.evaluate((wanted) => Boolean(document.getElementById(wanted)), id))) return null;
-    return valueWasUsed(readings[2], readings[0], readings[1]) ? null : `${url.pathname} is the same page with and without ${url.search}${url.hash}`;
+    if (valueWasUsed(readings[2], readings[0], readings[1])) return null;
+    // The link may name what the page opens on anyway. Then another value has to make the difference.
+    for (const [key, value] of url.searchParams) {
+      if (!ANOTHER_VALUE[key] || ANOTHER_VALUE[key] === value) continue;
+      const other = new URL(url.href);
+      other.searchParams.set(key, ANOTHER_VALUE[key]);
+      await page.goto('about:blank');
+      await page.goto(other.href);
+      await settle(page);
+      if (valueWasUsed(await page.evaluate(pageAsRead), readings[0], readings[1])) return null;
+    }
+    return `${url.pathname} is the same page with and without ${url.search}${url.hash}`;
   } finally {
     await page.close();
   }
@@ -156,8 +175,23 @@ export async function ignoredValue(walk: Walk, url: URL): Promise<string | null>
 /** Opens one page, presses everything on it and in whatever that opens, and follows every link once. */
 export async function walkPage(page: Page, start: string, walk: Walk): Promise<PageReport> {
   const began = Date.now();
-  const deadline = began + (walk.minutes ?? 9) * 60_000;
+  const minutes = walk.minutes ?? 9;
   const report: PageReport = { as: walk.as, width: walk.width, page: start, pressed: [], followed: [], asked: [], elsewhere: 0, alike: {}, skipped: [], faults: [], seconds: 0 };
+  const now = { path: [start] };
+  // A page that has frozen answers nothing, not even a question about itself. It is a fault with a path like any other.
+  let bell: NodeJS.Timeout | undefined;
+  const stuck = new Promise<'stuck'>((ring) => { bell = setTimeout(() => ring('stuck'), (minutes + 1) * 60_000); });
+  const walked = walkInto(report, page, start, walk, began + minutes * 60_000, now);
+  if ((await Promise.race([walked, stuck])) === 'stuck') {
+    walked.catch(() => undefined); // It ends when the page is closed.
+    report.faults.push({ what: 'not finished', path: [...now.path], detail: `${start} stopped answering` });
+  }
+  clearTimeout(bell);
+  report.seconds = Math.round((Date.now() - began) / 1000);
+  return report;
+}
+
+async function walkInto(report: PageReport, page: Page, start: string, walk: Walk, deadline: number, doing: { path: string[] }): Promise<void> {
   const known = new Map<string, Known>();
   const perKind = new Map<string, number>();
   const checkedDialogs = new Set<string>();
@@ -172,7 +206,7 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
     // A write the walk stopped is reported by the browser as a failed request. That is the walk's doing, not the page's.
     // A 401 is the server telling a visitor that a thing needs an account, which is an answer and not a fault.
     const real = walk.problems.slice(from).filter((problem) => !/status of (503|401)/.test(problem));
-    for (const problem of real) fault('error', path, problem.slice(0, 220));
+    for (const problem of real) fault('error', path, problem.replace(/([?&])_rsc=[\w-]+/g, '$1_rsc').slice(0, 220)); // Its value differs each time; the fault does not.
     return real.length > 0;
   };
 
@@ -230,6 +264,9 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
         // Shown only when the keyboard reaches it, so it is pressed with the keyboard.
         await target.focus();
         await page.keyboard.press('Enter');
+      } else if (/^(checkbox|radio)$/.test(control.role) && (await target.evaluate((box) => Boolean(box.closest('label'))))) {
+        // The box itself is often drawn by its label, which is what a finger lands on.
+        await target.locator('xpath=ancestor::label[1]').click({ timeout: 3_000 });
       } else await target.click({ timeout: 3_000 });
     } catch {
       return null;
@@ -297,7 +334,11 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
     const source = await shown(page);
     const errors = walk.problems.length;
     const samePlace = url.href === from || (url.pathname + url.search === new URL(from).pathname + new URL(from).search && Boolean(url.hash));
+    const before = await page.evaluate(pageAsRead);
     let did = await press(control);
+    const moves = !control.newTab && !samePlace;
+    // A page can take a while to answer. Until it has had its fifteen seconds, nothing yet is not nothing.
+    if (moves && did?.length === 0) await page.waitForURL((now) => now.href !== from, { timeout: 15_000 }).then(() => did?.push('moved'), () => undefined);
     if (did === null || (did.length === 0 && url.href !== from)) {
       // Once more on a page just opened, so one slow moment is not called a fault.
       const again = (await open(known.get(key)!.steps)) ? keyed(await read(page)).find((one) => one.key === key) : undefined;
@@ -306,8 +347,12 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
     report.followed.push(address);
     if (did === null) return fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`);
     if (did.length === 0 && url.href !== from) return fault('does nothing', path, `${label(control)}: nothing changed`);
-    if (!control.newTab && !samePlace) {
+    if (moves) {
       await page.waitForURL((now) => now.href !== from, { timeout: 15_000 }).catch(() => undefined);
+      if (page.url() === from && valueWasUsed(await page.evaluate(pageAsRead), before, before)) {
+        opened = key; // It opens here instead, as a figure on Australian Economy does on a laptop. What it opened is walked next.
+        return;
+      }
       if (page.url() === from) return fault('does nothing', path, `${label(control)}: still on the same page after 15 seconds`);
       await arrived(path, url);
       errorsSince(errors, path);
@@ -367,8 +412,7 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
   if (here.pathname !== new URL(start, walk.origin).pathname) {
     // It is another page's address, and that page has a walk of its own.
     report.sentTo = here.pathname;
-    report.seconds = Math.round((Date.now() - began) / 1000);
-    return report;
+    return;
   }
 
   for (;;) {
@@ -399,6 +443,7 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
     const { key, control } = next;
     const entry = known.get(key)!;
     entry.state = 'done';
+    doing.path = pathTo(key);
     const why = whyNotPressed(control, start, walk.origin) ?? (control.disabled ? 'switched off on the page at that moment' : null);
     if (why) { report.skipped.push({ control: label(control), why }); continue; }
     if (control.href !== undefined) { await follow(key, control); continue; }
@@ -433,6 +478,4 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
     opened = key;
   }
   for (const one of known.values()) if (one.state === 'todo') report.skipped.push({ control: label(one.control), why: one.control.closes ? 'closes a sheet the walk had already left' : 'already chosen, and nothing else in its group could be' });
-  report.seconds = Math.round((Date.now() - began) / 1000);
-  return report;
 }

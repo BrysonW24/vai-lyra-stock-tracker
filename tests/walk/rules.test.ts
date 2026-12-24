@@ -13,9 +13,11 @@ describe('what the walk does not press', () => {
     ['Turn off alerts', 'changes a setting'],
   ])('%s', (name, reason) => expect(why(name)).toBe(reason));
 
-  it.each(['Clear search', 'Clear filters', 'Saved', 'More', 'Filters', 'What to buy first', 'Details'])('presses "%s"', (name) => {
+  it.each(['Clear search', 'Clear filters', 'Saved', 'More', 'Filters', 'What to buy first', 'Details', 'Import from a broker', 'Log a trade', 'Pause the News tape'])('presses "%s"', (name) => {
     expect(why(name)).toBeNull();
   });
+
+  it('opens any summary, whatever its text says', () => expect(why('A failed circle delete now says so', 'summary', '/whats-new')).toBeNull());
 
   it('leaves a switch alone on a settings page, and presses it elsewhere', () => {
     expect(why('Voice', 'switch', '/account/notifications')).toBe('changes a setting');
