@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
@@ -14,7 +16,8 @@ const KEEP_SECONDS = 6 * 3600;
 
 /** The app asks by POST, so a ticker is not kept in host logs as part of a web address. */
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { symbol?: unknown } | null;
+  const { body, tooLarge } = await readJsonCapped<{ symbol?: unknown }>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return tooLargeAnswer('That is too long to be a ticker.');
   return closes(request, typeof body?.symbol === 'string' ? body.symbol : '');
 }
 
