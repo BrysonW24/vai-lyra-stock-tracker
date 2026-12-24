@@ -8,6 +8,11 @@ through here so the cap and the counts cannot be skipped. A send is counted (mes
 
 The cap reads message_log: only a send Telegram accepted is a row, so a failed send can be retried. If
 the log cannot be read the send goes ahead - a cap that cannot be checked never costs the reader their read.
+
+One failed send does count: a read whose outcome is unknown (no clear answer came back, so it may have
+arrived). It is on the record as a not-delivered row with an `unknown` event, and it uses up the day's one,
+so a later firing never sends it a second time. A refused read does not count and can still be retried.
+A not-delivered row whose kind cannot be read (no event, as before migration 126) counts as unknown.
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.message_ledger import count_send
-from workers.stock_scanner.message_log import log_not_delivered, log_send
+from workers.stock_scanner.message_log import NOT_DELIVERED, log_not_delivered, log_send
 from workers.stock_scanner.telegram import TelegramResult, send_telegram_message
 
 LOGGER = logging.getLogger(__name__)
@@ -55,7 +60,33 @@ def sent_today(client: Any, user_id: str | None, message_type: str, *, now: date
         )
     except Exception:  # noqa: BLE001 - an unreadable log never blocks a read
         return None
-    return len(rows or [])
+    return len(rows or []) + _may_have_arrived(client, user_id, message_type, start)
+
+
+def _may_have_arrived(client: Any, user_id: str, message_type: str, start: datetime) -> int:
+    """How many of today's failed tries of this type may have arrived: every not-delivered row that an
+    event does not say was refused. Never raises; with no such rows it is 0."""
+    try:
+        tries = (
+            client.table("message_log")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("type", f"{message_type}{NOT_DELIVERED}")
+            .gte("sent_at", start.isoformat())
+            .execute()
+            .data
+        ) or []
+    except Exception:  # noqa: BLE001 - an unreadable log never blocks a read
+        return 0
+    ids = [row["id"] for row in tries if isinstance(row, dict) and row.get("id")]
+    if not ids:
+        return len(tries)
+    try:
+        events = client.table("message_events").select("message_id,value").eq("kind", "not_delivered").in_("message_id", ids).execute().data or []
+    except Exception:  # noqa: BLE001 - a kind that cannot be read is unknown: never send it twice
+        return len(tries)
+    refused = {event.get("message_id") for event in events if event.get("value") in ("refused_retry", "refused_final")}
+    return len(tries) - len(refused & set(ids))
 
 
 def send_counted(

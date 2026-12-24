@@ -216,6 +216,21 @@ describe('CommSec files chosen together', () => {
     expect((await readOk([traded, settled])).rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 10, purchaseDate: '2026-02-03' }]);
   });
 
+  it('one confirmation number on two different quantities is not guessed at: the share is left out', async () => {
+    const listed = confirmations(
+      '120000041,N150000041,5/03/2026,B,BHP,100,40.000,19.95,4019.95,9/03/2026,Confirmed',
+      '120000040,N150000040,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed',
+    );
+    const ledger = transactions('Transactions_1234567_01012026_24122026.csv', '03/02/2026,C120000040,B 12 CBA @ 100.000000,1210.00,,-1210.00');
+    const result = await readOk([listed, ledger]);
+    expect(result.rows.map((row) => row.symbol)).toEqual(['BHP.AX']);
+    const reason = 'Trade number 120000040 is on two different trades, so CBA.AX is left out for you to add by hand.';
+    expect(result.issues).toEqual([
+      { file: 'ConfirmationDetails.csv', line: 3, symbol: 'CBA.AX', reason },
+      { file: 'Transactions_1234567_01012026_24122026.csv', line: 2, symbol: 'CBA.AX', reason },
+    ]);
+  });
+
   it('a low-priced share keeps what was paid, where the listed average price is rounded', async () => {
     // 50,000 at 1.85 cents is 925.00, and 944.95 with brokerage. The Confirmations file lists the price as 0.019.
     const rounded = confirmations('120000020,N150000020,03/02/2026,B,ZZZ,50000,0.019,19.95,944.95,05/02/2026,Confirmed');

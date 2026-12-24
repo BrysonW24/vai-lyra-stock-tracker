@@ -17,8 +17,10 @@ const FACTS = { facts: { 'us-gaap': { Revenues: { units: { USD: [{ start: '2025-
 const TICKERS = Object.fromEntries(SCANNED_NAMES.slice(0, -1).map(([ticker], i) => [i, { cik_str: i + 1, ticker }]));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+/** SEC's company facts carry the company number they are for; each answer here is given the one asked for. */
+const numbered = async (url: string, res: Response) => (res.ok ? json({ cik: Number(url.match(/CIK0*(\d+)\.json/)?.[1]), ...((await res.json()) as object) }) : res);
 const sec = (facts: (url: string) => Response) =>
-  vi.fn(async (url: string | URL | Request, _init?: RequestInit) => (String(url).endsWith('company_tickers.json') ? json(TICKERS) : facts(String(url))));
+  vi.fn(async (url: string | URL | Request, _init?: RequestInit) => (String(url).endsWith('company_tickers.json') ? json(TICKERS) : numbered(String(url), facts(String(url)))));
 
 beforeEach(() => store.clear());
 
