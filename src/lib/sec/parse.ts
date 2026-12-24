@@ -51,6 +51,11 @@ const DAY_MS = 86_400_000;
 /** The next annual report is due well within this; older figures are history, not the latest. */
 export const MAX_AGE_DAYS = 550;
 
+/**
+ * A company can file a part of its sales under one of these and the total under another, and which is which
+ * differs: Affirm's contract sales are a third of its Revenues, NetApp's Revenues leave out a part of its
+ * contract sales. So for one period the largest is the total, whatever its tag (`totalSales`).
+ */
 export const REVENUE = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'];
 export const COST = ['CostOfRevenue', 'CostOfGoodsAndServicesSold'];
 export const NET_INCOME = ['NetIncomeLoss', 'ProfitLoss'];
@@ -94,6 +99,13 @@ function freshest(facts: CompanyFacts, concepts: string[]): Point[] {
   return best;
 }
 
+/** The sales tag that reaches the newest year, and of those that do, the one with the largest figure for it. */
+function totalSales(facts: CompanyFacts): Point[] {
+  const all = REVENUE.map((concept) => annual(facts, concept)).filter((series) => series.length > 0);
+  const newest = all.map((series) => series.at(-1)!.end).sort().at(-1);
+  return all.filter((series) => series.at(-1)!.end === newest).reduce<Point[]>((best, series) => (!best.length || series.at(-1)!.val > best.at(-1)!.val ? series : best), []);
+}
+
 /** The value for the fiscal year ending `end` (a few days' slack for 52/53-week calendars), or null. */
 function at(facts: CompanyFacts, concepts: string[], end: string): number | null {
   for (const concept of concepts) {
@@ -115,7 +127,7 @@ function sharesGrowth(facts: CompanyFacts, end: string): number | null {
 
 /** Null when there is no US-dollar annual figure recent enough to show. */
 export function parseCompanyFacts(facts: CompanyFacts, nowMs: number): AnnualFigures | null {
-  const revenueSeries = freshest(facts, REVENUE);
+  const revenueSeries = totalSales(facts);
   const incomeSeries = freshest(facts, NET_INCOME);
   const anchorSeries = revenueSeries.length && !(incomeSeries.length && days(revenueSeries.at(-1)!.end, incomeSeries.at(-1)!.end) > 200) ? revenueSeries : incomeSeries;
   const anchor = anchorSeries.at(-1);

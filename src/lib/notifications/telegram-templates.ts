@@ -17,6 +17,7 @@ import { isReaderLevel } from './router';
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
 import { RESEARCH_SUFFIX, withoutResearchLine } from './templates';
 import { renderVoiceFraming } from './voice';
+import { cardHtml, telegramCard } from './telegram-cards';
 
 /** Telegram renders literal Unicode, not Slack-style :shortcodes:. */
 interface TelegramTypeStyle {
@@ -245,8 +246,15 @@ function actionLine(event: NotificationEvent): string {
  */
 export function buildTelegramTextForEvent(
   event: NotificationEvent,
-  options: { voice?: VoiceId; name?: string } = {},
+  options: { voice?: VoiceId; name?: string; linkPath?: string } = {},
 ): string {
+  // A short message, where this event has one. The page it opens rides on a button; `linkPath` writes
+  // the same way in as a line of text, for a chat that cannot be given a button.
+  const card = telegramCard(event);
+  if (card) {
+    const url = options.linkPath ? safeUrl(options.linkPath) : null;
+    return cardHtml(card, url ? `<a href="${escapeHtml(url)}">${escapeHtml(card.button.label)}</a>` : null, event.delayNote);
+  }
   // The reader's own rule reads as exactly that: no framing, score meter or action line around it.
   if (isReaderLevel(event)) {
     const url = safeUrl(event.url);

@@ -115,6 +115,10 @@ export interface NotificationEvent {
   relatedEntityType?: string;
   relatedEntityId?: string;
   url?: string;
+  /** The figures the sender stored with the event (price, move, level). A short message is drawn from these, never from prose. */
+  payload?: Record<string, unknown>;
+  /** Set only on a late retry: the sentence saying when the alert is from. It is in `body` too; a short message, which does not print the body, says it itself. */
+  delayNote?: string;
   /** 0-100 relevance from the deterministic engine. */
   relevanceScore: number;
   /**

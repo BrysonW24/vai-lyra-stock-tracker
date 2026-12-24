@@ -4,6 +4,7 @@
  * bookTotals and the scan, thresholds from thresholdsForRisk. It reports and never says what to do.
  */
 import type { CalendarEvent } from '@/lib/calendar';
+import { dayMove } from '@/lib/day-move';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
@@ -91,15 +92,15 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const bySymbol = new Map(input.signals.map((s) => [s.symbol, s]));
   const moves = holdings.flatMap((h) => {
     const signal = bySymbol.get(h.symbol);
-    // A sample row's move is not this reader's day, outside the demo tour.
-    if (signal && (input.mode === 'demo' || !signal.sample) && current(signal.lastUpdated, input.now) && Number.isFinite(signal.priceChange1d)) {
-      return [{ symbol: h.symbol, pct: signal.priceChange1d }];
-    }
     const quote = input.mode === 'solo' ? input.quotes?.[h.symbol] : undefined;
-    if (h.scanned === false && current(quote?.asOf, input.now) && Number.isFinite(quote?.changePercent)) {
-      return [{ symbol: h.symbol, pct: quote!.changePercent as number }];
-    }
-    return [];
+    const move = dayMove(h.symbol, {
+      // A sample row's move is not this reader's day, outside the demo tour.
+      signal: signal && current(signal.lastUpdated, input.now) ? (input.mode === 'demo' ? { ...signal, sample: false } : signal) : null,
+      quote: current(quote?.asOf, input.now) ? quote : null,
+      holding: current(h.priceAsOf, input.now) ? h : null,
+    });
+    // A name with no move is left out, never ranked at zero.
+    return move ? [{ symbol: h.symbol, pct: move.pct }] : [];
   });
   const largest = [...moves].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
   const up = moves.filter((m) => m.pct > 0).length;
