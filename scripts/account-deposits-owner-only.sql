@@ -24,6 +24,9 @@ on conflict (id) do nothing;
 insert into public.account_deposits (user_id, month, agreed_amount, currency, due_on, asked_on)
   values ('13300000-0000-4000-8000-00000000000b', date '2027-01-01', 100, 'USD', date '2027-01-01', date '2027-01-02');
 
+-- What Supabase grants a signed-in account on every public table; the plain database here has to be told.
+grant select, insert, update, delete on public.account_deposits to authenticated;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub', '13300000-0000-4000-8000-00000000000a', false);
 
