@@ -514,7 +514,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Mat
  * The same holding in every figure, as storage keeps it (a fee of 0 and no fee are the same). Notes do
  * not count: a holding whose notes alone changed is unchanged, and undo keeps the reader's notes.
  */
-function sameHolding(a: LocalHolding | null, b: LocalHolding | null): boolean {
+export function sameHolding(a: LocalHolding | null, b: LocalHolding | null): boolean {
   if (!a || !b) return !a && !b;
   return (
     a.symbol === b.symbol &&

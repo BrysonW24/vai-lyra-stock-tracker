@@ -1,5 +1,4 @@
 import { AppShell } from '@/components/AppShell';
-import { PageHeader } from '@/components/ScreenKitForms';
 import { getThemes } from '@/lib/world-radar';
 import { GovAwardsView } from '@/components/gov/GovAwardsView';
 import { getDashboardData } from '@/lib/data';
@@ -20,8 +19,9 @@ export default async function AwardsPage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
-        <PageHeader title={TITLE} sub="Contracts that name scanned companies" />
+        {/* The view draws the header: an opened award takes its place, and a failed read changes its second line. */}
         <GovAwardsView
+          title={TITLE}
           companies={Object.fromEntries(data.signals.map((s) => [s.symbol, s.companyName]))}
           industries={Object.fromEntries(data.tickers.filter((t) => t.industry).map((t) => [t.symbol, t.industry]))}
           themes={Object.fromEntries(getThemes().map((theme) => [theme.slug, theme.name]))}

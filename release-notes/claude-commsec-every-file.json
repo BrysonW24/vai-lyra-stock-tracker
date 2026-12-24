@@ -1,0 +1,9 @@
+{
+  "title": "CommSec: more of its files load",
+  "highlights": [
+    "A CommSec sale contract note is read when the share code follows the words FULLY PAID, where it was refused before.",
+    "CommSec's list of what you hold is read without asking you to name its columns.",
+    "A line in the CommSec Transactions file that starts as a buy or a sell but cannot be read is now named and its share left out, instead of being passed over."
+  ],
+  "bump": "patch"
+}
