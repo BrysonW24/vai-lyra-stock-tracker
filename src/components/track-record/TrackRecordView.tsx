@@ -8,7 +8,7 @@ import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
+import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
 import { gapShowsFrom, scoreVerdict, strongMonth } from '@/lib/score-verdict';
 import { SignalList } from './SignalList';
 import {
@@ -44,9 +44,9 @@ export const withCommas = (n: number): string => n.toLocaleString('en-US');
 const setups = (n: number): string => `${withCommas(n)} setup${n === 1 ? '' : 's'}`;
 
 /**
- * When the Strong tier's 20-day average is not above the Watchlist tier's, say so in plain words:
- * the word "Strong" is a score band, not a measured promise of better returns (row 433, V4-062).
- * Returns null when both are not measured or Strong does beat Watchlist.
+ * Until the Strong tier's 20-day average leads the Watchlist tier's by a point (`MEANINGFUL_EDGE_PCT`), say
+ * so in plain words: the word "Strong" is a score band, not a measured promise of better returns (row 433,
+ * V4-062). Returns null when either is not measured or the lead is that clear.
  */
 export function tierComparisonLines(groups: Array<{ signalStatus: string; horizons: HorizonStat[] }>): [string, string] | null {
   const avg = (status: string) => groups.find((g) => g.signalStatus === status)?.horizons.find((h) => h.horizon === '20d');
@@ -54,9 +54,11 @@ export function tierComparisonLines(groups: Array<{ signalStatus: string; horizo
   const watch = avg('watchlist_setup');
   // Two averages are compared only when each rests on enough results to read.
   if (!strong || !watch || strong.n < MIN_SAMPLE_FOR_CONFIDENCE || watch.n < MIN_SAMPLE_FOR_CONFIDENCE || strong.avgReturnPct === null || watch.avgReturnPct === null) return null;
-  if (strong.avgReturnPct > watch.avgReturnPct) return null;
+  // To two places, as both are printed, so a lead of exactly a point is not lost to rounding.
+  const lead = Number((strong.avgReturnPct - watch.avgReturnPct).toFixed(2));
+  if (lead >= MEANINGFUL_EDGE_PCT) return null;
   return [
-    `So far the Strong tier has not done better than the Watchlist tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}).`,
+    `So far the Strong tier ${lead > 0 ? 'is not clearly ahead of' : 'has not done better than'} the Watchlist tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}).`,
     'Strong means a higher score, not a measured edge.',
   ];
 }

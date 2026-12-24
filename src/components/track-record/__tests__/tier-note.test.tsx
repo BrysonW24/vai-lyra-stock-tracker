@@ -14,8 +14,16 @@ describe('track record wording (row 433, V4-062)', () => {
     expect(note).toMatch(/Strong tier has not done better than the Watchlist tier/);
     expect(note).toMatch(/not a measured edge/);
   });
-  it('says nothing when Strong does beat Watchlist, or either is not measured', () => {
-    expect(tierComparisonNote([group('strong_setup', 1.2), group('watchlist_setup', 0.3)])).toBeNull();
+  it('says Strong is not clearly ahead while it leads by less than a point', () => {
+    expect(tierComparisonNote([group('strong_setup', 2.23), group('watchlist_setup', 2.12)])).toBe(
+      'So far the Strong tier is not clearly ahead of the Watchlist tier over 20 days (average +2.23% against +2.12%). Strong means a higher score, not a measured edge.',
+    );
+    expect(tierComparisonNote([group('strong_setup', 1.29), group('watchlist_setup', 0.3)])).toMatch(/not clearly ahead/);
+    expect(tierComparisonNote([group('strong_setup', 0.3), group('watchlist_setup', 0.3)])).toMatch(/has not done better than/);
+  });
+  it('says nothing once Strong leads by a point, or when either is not measured', () => {
+    expect(tierComparisonNote([group('strong_setup', 2.3), group('watchlist_setup', 1.3)])).toBeNull();
+    expect(tierComparisonNote([group('strong_setup', 1.31), group('watchlist_setup', 0.3)])).toBeNull();
     expect(tierComparisonNote([group('strong_setup', null), group('watchlist_setup', 0.3)])).toBeNull();
     expect(tierComparisonNote([group('strong_setup', -1, 0), group('watchlist_setup', 0.3)])).toBeNull();
     expect(tierComparisonNote([group('watchlist_setup', 0.3)])).toBeNull();
