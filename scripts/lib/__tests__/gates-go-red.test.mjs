@@ -102,6 +102,8 @@ describe('each gate goes red on the thing it exists to catch', () => {
     it.each([
       ['on the page, and no longer in the code', '.github/workflows/free-briefing.yml', (yml) => yml.replaceAll('- cron:', '- never:'), '"evening-news" says it is working'],
       ['in the code, and still not built on the page', 'workers/bad_press.py', () => '# Bad press on a name you own.\n', '"bad-press" says it is planned, and the code now has it'],
+      // The words that describe a check stay behind in a comment. Only the code itself is proof.
+      ['only in a comment, with the code gone', 'workers/filing_summaries/guard.py', (py) => py.replaceAll('return "quote_not_in_filing"', 'pass  # return "quote_not_in_filing"'), '"a-filing" says it is working'],
     ])('%s', (_name, file, damage, says) => {
       const result = withDefect(file, damage, 'check-ai-map.mjs');
       expect(result.status).toBe(1);
