@@ -2,7 +2,8 @@ import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { InvestorRadar } from '@/components/investors/InvestorRadar';
 import { getDashboardData } from '@/lib/data';
-import { DataUnavailable } from '@/components/DataUnavailable';
+import { Notice } from '@/components/ScreenKit';
+import { TryAgain } from '@/components/TryAgain';
 import { groupsBySymbol } from '@/lib/group-names';
 import { getInvestorsRead } from '@/lib/investor-filings';
 import { getSmallCapCompanies, getThemeCompanies, getThemes } from '@/lib/world-radar';
@@ -30,7 +31,12 @@ export default async function InvestorsPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <PageHeader title="Well-known investors" sub={investors.length ? `What ${COUNT_WORDS[investors.length] ?? investors.length} managers last disclosed` : 'What managers last disclosed'} />
-        {failed ? <DataUnavailable what="the investor filings" /> : <InvestorRadar investors={investors} themesBySlug={themesBySlug} smallCapSymbols={smallCapSymbols} filingsConnected={data.mode !== 'solo'} companies={companies} groups={groupsBySymbol(tickers)} />}
+        {failed ? (
+          <section aria-label="Data unavailable" className="space-y-3">
+            <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the 13F filings.', 'Nothing is shown in its place.']} />
+            <TryAgain />
+          </section>
+        ) : <InvestorRadar investors={investors} themesBySlug={themesBySlug} smallCapSymbols={smallCapSymbols} filingsConnected={data.mode !== 'solo'} companies={companies} groups={groupsBySymbol(tickers)} />}
       </div>
     </AppShell>
   );

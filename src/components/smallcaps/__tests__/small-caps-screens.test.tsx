@@ -55,6 +55,7 @@ const THEMES = [
 
 const rowSymbols = () => Array.from(document.querySelectorAll('li a[href^="/small-caps/"]')).map((a) => a.getAttribute('href'));
 const chip = (name: string) => within(screen.getByRole('group', { name: 'Theme' })).getByText(name);
+const chipNames = () => within(screen.getByRole('group', { name: 'Theme' })).getAllByRole('button').map((b) => b.textContent);
 
 describe('the small company research, picked out for the screens', () => {
   it('lists the small and micro companies only, best research score first, with every theme as a chip', () => {
@@ -169,11 +170,15 @@ describe('/small-caps', () => {
 
     fireEvent.click(chip('Fusion'));
     expect(screen.getByText('No names in this theme yet')).toBeTruthy();
+    // The chosen theme leads the row, as the render's "A theme with no names" draws it; the rest keep their order.
+    expect(chipNames()).toEqual(['Fusion', 'All themes', 'Space', 'Power grid', 'Nuclear', 'Several signals']);
+    expect(chip('Fusion').getAttribute('aria-pressed')).toBe('true');
     expect(rowSymbols()).toEqual([]);
     expect(screen.queryByText(/Lyra research, written/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all themes' }));
     expect(chip('All themes').getAttribute('aria-pressed')).toBe('true');
+    expect(chipNames()).toEqual(['All themes', 'Space', 'Power grid', 'Nuclear', 'Fusion', 'Several signals']);
     expect(screen.getByText('On the shortlist')).toBeTruthy();
     expect(rowSymbols()).toHaveLength(5);
   });

@@ -21,7 +21,9 @@ export default async function StrategyRulesPage() {
   const { timeframe, onScan } = scoreTimeframe(data);
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      {/* One 576px column, centred, as Advanced (the page this opens from) and Your activity sit on a
+          laptop; before, the two cards ran the full width of the screen. 12px between the parts, as drawn. */}
+      <div data-page-column className="mx-auto max-w-xl space-y-[12px] pb-28 xl:pb-6">
         <PageHeader title="Strategy rules" backHref="/account/advanced" />
         <ListCard title="Score levels" titleLook="label">
           <PlainRow name="Strong setup" value={String(data.thresholds.alert)} />

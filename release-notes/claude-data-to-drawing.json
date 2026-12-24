@@ -1,0 +1,10 @@
+{
+  "title": "Stored data names an index, not its code",
+  "highlights": [
+    "A market event about an index now reads as its name and market, such as Taiex, Index, Taiwan, on the row and when it is opened. It used to show the price feed's code, ^TWII, and the region in capitals.",
+    "A theme or an index row carries a small chart tile in place of a company logo, and a row's figure sits at the end of the line with no arrow after it. Tap a row to open it, as before.",
+    "When the page cannot load, the line under its name says Could not load.",
+    "The check on the US scan now sits under the tables."
+  ],
+  "bump": "patch"
+}

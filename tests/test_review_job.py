@@ -187,6 +187,16 @@ class TestComposeReview:
         assert body.strip().endswith("Research, not advice.")
         assert payload["performance_pct"] == 8.2
         assert payload["period"] == "2026-07"
+        # The short message names the same two the sentence does: the best and the last, not the top two.
+        assert payload["best"] == {"symbol": "NVDA", "pct": 14.1}
+        assert payload["worst"] == {"symbol": "PLTR", "pct": -6.3}
+        assert payload["left_out"] == ""
+
+    def test_one_holding_has_a_best_and_no_hardest(self):
+        perf = PortfolioPerformance(performance_pct=2.0, positions_measured=1, positions_skipped=0, positions_from_entry=0, movers=(("NVDA", 2.0),))
+        payload = compose_review(self._target(), perf)[2]
+        assert payload["best"] == {"symbol": "NVDA", "pct": 2.0}
+        assert payload["worst"] is None
 
     def test_without_positions(self):
         title, body, payload = compose_review(self._target(), None)

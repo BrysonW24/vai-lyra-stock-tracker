@@ -146,6 +146,34 @@ describe('CommSec', () => {
     expect(result.issues).toEqual([]);
   });
 
+  it('a sale contract note whose security line is one run of text, chosen with the buy note', async () => {
+    const result = await load(['commsec/contract-note-buy.pdf.txt', 'commsec/contract-note-sell.pdf.txt']);
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 600, averageBuyPrice: 120, brokerageFee: 86.4, purchaseDate: '2025-04-14' }]);
+    expect(result.issues).toEqual([]);
+  });
+
+  it('the end of year Transaction Summary: a sale after a split, written as a negative', async () => {
+    const result = await load(['commsec/eofy-summary.csv']);
+    expect(result.broker).toBe('commsec');
+    // LYR as in the Confirmations check above: 40 old shares, 50 new ones sold is 10 of them, 150/200 of the $10 fee left.
+    expect(bySymbol(result.rows)).toEqual({
+      'LYR.AX': { symbol: 'LYR.AX', quantity: 30, averageBuyPrice: 50, brokerageFee: 7.5, purchaseDate: '2025-01-15' },
+      'BHP.AX': { symbol: 'BHP.AX', quantity: 50, averageBuyPrice: 40, brokerageFee: 10, purchaseDate: '2025-08-05' },
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('a list of what is held: read without asking for its columns, its total line not taken for a share', async () => {
+    const result = await load(['commsec/holdings.csv']);
+    expect(result.broker).toBe('commsec');
+    // The file has no purchase dates and no brokerage of its own.
+    expect(result.rows).toEqual([
+      { symbol: 'BHP.AX', quantity: 30, averageBuyPrice: 40, brokerageFee: 0 },
+      { symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 120, brokerageFee: 0 },
+    ]);
+    expect(result.issues).toEqual([]);
+  });
+
   it('the account Transactions file: the trades written in Details, with the brokerage that is inside each amount', async () => {
     const result = await load(['commsec/transactions.csv']);
     expect(result.broker).toBe('commsec');
@@ -249,37 +277,8 @@ describe('Interactive Brokers', () => {
  * When the import learns one of these, move its sample up beside its broker with the figures it should give.
  */
 describe('not loaded yet', () => {
-  it('a CommSec sale contract note whose security line is one run of text: no code can be told apart, and it is refused whole', async () => {
-    expect(await refused('commsec/contract-note-sell.pdf.txt')).toMatchObject({
-      error: 'Part of this contract note could not be read, so export CSV or Excel instead.',
-      file: 'contract-note-sell.pdf',
-    });
-    // With the buy note beside it the sale is not dropped quietly, which would leave all 1,000 shares held.
-    // The same note with the code set apart loads: see the CommSec checks above.
-    expect((await refused('commsec/contract-note-buy.pdf.txt', 'commsec/contract-note-sell.pdf.txt')).file).toBe('contract-note-sell.pdf');
-  });
-
   it('a Stake sheet whose columns end in (AUD): its trades are not read', async () => {
     // The Australian sheet holds a buy and a sale, yet the answer today is that the file has no trades.
     expect((await refused('stake/investment-activity-aud-columns.xlsx.json')).error).toBe('This file has the right columns but no trades in it.');
-  });
-
-  it('a CommSec holdings file: the reader is asked to name its columns, and then it loads', async () => {
-    const asked = await refused('commsec/holdings.csv');
-    expect(asked.unmatched).toMatchObject({
-      line: 2,
-      named: true,
-      names: ['Code', 'Avail Units', 'Purchase($)', 'Last($)', 'Mkt Value($)', 'Profit / Loss($)', 'Profit / Loss(%)', 'Change($)', 'Chg Value($)'],
-      sample: ['BHP', '30', '40.000', '44.000', '1,320.00', '120.00', '10.00', '0.250', '7.50'],
-      known: { symbol: 0 },
-    });
-    const named = await load(['commsec/holdings.csv'], {
-      market: 'ASX',
-      matches: [{ file: 'holdings.csv', sheet: 0, line: 2, named: true, picks: { symbol: 0, quantity: 1, price: 2 } }],
-    });
-    expect(named.rows).toEqual([
-      { symbol: 'BHP.AX', quantity: 30, averageBuyPrice: 40, brokerageFee: 0 },
-      { symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 120, brokerageFee: 0 },
-    ]);
   });
 });
