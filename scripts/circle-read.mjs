@@ -49,8 +49,8 @@ const res = await fetch(`${base}/api/circle/broadcast`, {
 }).catch((error) => ({ ok: false, status: 0, json: async () => ({ reason: error instanceof Error ? error.name : 'network' }) }));
 
 const result = await res.json().catch(() => ({}));
-const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, note, short, missing, lateBy, announced, waiting, reason } = result ?? {};
-console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, note, short, missing, lateBy, announced, waiting, reason }));
+const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, reason } = result ?? {};
+console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, reason }));
 if (status === 'off') {
   console.log('circle-read: reads for connected accounts are switched off on the app (ACCOUNT_READS_ENABLED) - nothing sent.');
   process.exit(0);
@@ -74,5 +74,11 @@ if (status === 'board_unreadable') {
     process.exit(1);
   }
   console.log('::warning::circle-read: the world board could not be read - no read sent; the retry firing tries again.');
+}
+// Copies held because nobody could say whether the chat's linked account had stopped: the database
+// could not be read and no earlier answer is remembered. Red the same hour, whatever else is switched on.
+if (typeof unanswered === 'number' && unanswered > 0) {
+  console.log(`::error::circle-read: ${unanswered} copies were held back: the accounts database could not be read and no earlier answer is kept. A later firing tries again.`);
+  process.exit(1);
 }
 if (!res.ok || (typeof failed === 'number' && failed > 0)) process.exit(1);

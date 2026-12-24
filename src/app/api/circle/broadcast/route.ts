@@ -3,6 +3,7 @@ import { getBriefings } from '@/lib/briefing-live';
 import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
 import { sendAccountReads } from '@/lib/circle/account-reads';
+import { holdWithMemory } from '@/lib/circle/account-hold';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { shortReadsIo } from '@/lib/circle/short-reads';
 import { getDashboardData } from '@/lib/data';
@@ -106,11 +107,14 @@ export async function POST(request: NextRequest) {
       console.info(JSON.stringify({ at: 'account.reads', ...sent }));
       return NextResponse.json({ ok: true, ...sent });
     }
+    // With no database there are no accounts, so nothing to ask.
+    const accounts = createSupabaseServiceClient();
+    const friendsStore = new CircleStore();
     const result = await sendCircleRead(
       body.kind,
       Date.now(),
       {
-        store: new CircleStore(),
+        store: friendsStore,
         send: sendTelegramMessage,
         count: (read, metric) => record({ type: `circle_${read}`, channel: 'telegram', metric }),
         snapshot: () => getWorldSnapshot(),
@@ -121,7 +125,8 @@ export async function POST(request: NextRequest) {
         circleOn: circleIsOn(config),
         groupChatId: config.groupChatId,
         updatesUrl: updatesUrl(request),
-        short: shortReads(request, createSupabaseServiceClient(), body.rehearsal === true && body.short === true),
+        short: shortReads(request, accounts, body.rehearsal === true && body.short === true),
+        held: accounts ? holdWithMemory(accounts, friendsStore) : undefined,
         cues: cuesOn()
           ? {
               events: async () => eventsFromBriefing((await getBriefings(1)).briefings[0]),
