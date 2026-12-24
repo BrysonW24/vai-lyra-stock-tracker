@@ -559,6 +559,58 @@ export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; 
   );
 }
 
+const NEXT_STEP_DOT = { setup: 'bg-blue', look: 'bg-accent', failed: 'bg-negative' } as const;
+
+/**
+ * One row of "Next for you", as ask-next-steps-v3.html draws it: a dot, one line of fact, one small line with
+ * its date, then one quiet button and "Not now". It says what is so and where to go, never what to do with a
+ * holding: the fact is Lyra's ("CBA.AX is 38% of your portfolio"), the button names a place or a set-up task
+ * ("Open the trade check"). Not `NextSteps`, which is the row of chips under an answer in Ask.
+ *
+ * `kind` colours the dot and nothing else: `setup` (blue) to finish setting up, `look` (amber) for a fact about
+ * a name, `failed` (red) for something that did not work. The words must say it too. Words wrap and are never
+ * cut, and at 320 "Not now" drops under a long button. Goes in a `<ul>`, at most three rows, and the card's one
+ * gradient, if it has one, is somewhere else. After "Not now" the caller takes the row away and moves focus.
+ */
+export function NextStepRow({
+  kind = 'look',
+  fact,
+  second,
+  action,
+  onNotNow,
+}: {
+  kind?: keyof typeof NEXT_STEP_DOT;
+  /** One line, no full stop: "KSL reports in 6 days". */
+  fact: string;
+  /** The date or the detail under it: "Results on Wed 30 Dec · on your watchlist". */
+  second: string;
+  action: { label: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
+  onNotNow: () => void;
+}) {
+  return (
+    <li className="grid grid-cols-[10px_minmax(0,1fr)] gap-x-[12px] border-b border-line py-[12px] last:border-b-0">
+      <span aria-hidden data-step-dot={kind} className={`h-[10px] w-[10px] self-center rounded-full ${NEXT_STEP_DOT[kind]}`} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <b className="block text-body font-semibold leading-[1.3] text-ink">{fact}</b>
+        <span className="mt-[2px] block text-small text-ink-3">{second}</span>
+      </span>
+      <span className="col-start-2 mt-[8px] flex min-w-0 flex-wrap items-center gap-x-[12px] gap-y-[4px]">
+        {action.href !== undefined ? (
+          <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
+            {action.label}
+          </Action>
+        ) : (
+          <Action quiet onClick={action.onClick} className="max-w-full">
+            {action.label}
+          </Action>
+        )}
+        {/* Three rows would have three "Not now" buttons: each says aloud which one it puts away. */}
+        <TextAction label="Not now" ariaLabel={`Not now: ${fact}`} onClick={onNotNow} />
+      </span>
+    </li>
+  );
+}
+
 /**
  * A company at the head of a card, as the confirm card draws it (ai-confirm-card.html): logo, symbol,
  * company · industry, then the score chip with its word inside. Not a link: the card is about acting.
