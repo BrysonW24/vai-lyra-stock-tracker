@@ -1,0 +1,5 @@
+{
+  "title": "Getting ready for charts by sector",
+  "highlights": ["Lyra now keeps one plain sector for each company it scans, and for the 200 largest on the ASX. Nothing on your screens changes yet: the charts that use it come later."],
+  "bump": "patch"
+}
