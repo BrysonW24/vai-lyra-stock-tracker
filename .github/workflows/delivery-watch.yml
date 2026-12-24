@@ -13,11 +13,20 @@ name: Delivery Watch
 # OFF until the repository variable DELIVERY_RECOVERY is 'on'. The app has its own switch of the same
 # name in its environment; both are the founder's.
 #
+# A manual start is the rehearsal, and only the rehearsal: it replays the last days of the delivery
+# log through the rule and prints what it would have done. It reads only, runs with the switch off,
+# retries nothing and pages nobody.
+#
 # This repository is public, so its logs are: counts, kinds and slot names only.
 on:
   schedule:
     - cron: '7 * * * *'   # every hour, seven days: a weekend failure is seen like any other
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Rehearsal - how many days of the delivery log to replay (1 to 90)
+        type: number
+        default: 14
 
 # Least privilege. `actions: write` is only for the keepalive step (see its action for why).
 permissions:
@@ -29,8 +38,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  rehearsal:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Passed through the environment, never written into the command.
+      REHEARSAL_DAYS: ${{ inputs.days }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Replay the delivery log through the recovery rule (reads only)
+        run: python -m workers.stock_scanner.delivery_watch --rehearsal --days "${REHEARSAL_DAYS:-14}"
+
   watch:
-    if: vars.DELIVERY_RECOVERY == 'on'
+    if: github.event_name == 'schedule' && vars.DELIVERY_RECOVERY == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: Production

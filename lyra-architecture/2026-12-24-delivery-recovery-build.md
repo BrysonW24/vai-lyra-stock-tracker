@@ -33,31 +33,41 @@ Lyra-data's four notes are requirements here: anything that cannot be proven nev
 
 The kind is stored in front of the reason, for example `[unknown] telegram sendMessage timed out after 20000ms`. No migration: the columns exist.
 
-## Does a price alert go out again as a new alert if its level still holds?
+## A level that still holds after a failed alert: no new alert (ruled, closed)
 
-**No, not on main, and not in this build.** The scanner does try again at the next scan, because a failed alert starts no cooldown. But the router answers "already told" whenever a message with the same key exists, whether or not it was delivered, so nothing is sent.
+**A level a reader set fires once.** A refused send gets its one retry inside the hour under the switch. An unknown outcome is held, shown as "May not have arrived", and rides in the next read. Sending a "new" alert for the same key would be a second copy whenever the first did arrive, which is the fault this work removes. So the router's "already told" check in `dispatch.ts` stays as it is. (Lyra-comms, 24 Dec.)
 
-What it would take: at that one check in `dispatch.ts`, let a new message through when the earlier one has no delivered try, so it is composed afresh with the current price and time. That is a change to what reaches a chat and to the once-only rule for a level a reader set, so it is a decision of its own and is not built here.
+How main behaves, for the record: the scanner does try again at the next scan, because a failed alert starts no cooldown, and the router answers "already told" whenever a message with the same key exists, delivered or not. Nothing is sent, and that is the intended result.
+
+## Slack and WhatsApp under the switch (accepted)
+
+Those two senders do not say what kind of failure they had, so with the switch on their failures are unknown and are not retried. Today the sweep retries them once. The founder is told this before the switch goes on. The rehearsal prints how many Slack and WhatsApp sends and failures the period held (`rehearsal: slack rows sent= failed=`, and the same for `whatsapp`), so the size of that change is read from its output and not guessed here.
 
 ## Rehearsal (reads Production, sends and writes nothing)
 
-From the repository root, with the worker's two read settings in the environment (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`):
+**No secret on any machine:** start the Delivery Watch workflow by hand from Actions. A manual start runs only the rehearsal, with the switch off; `days` defaults to 14. It retries nothing and pages nobody.
+
+The same thing from a shell that has the worker's two read settings:
 
 ```bash
 python -m workers.stock_scanner.delivery_watch --rehearsal --days 14
 ```
 
-It prints counts only. A pass is all of these:
+It prints counts, kinds and dates only: no message, name, account or chat, and for a missed read the date without which of the day's reads it was. A pass is all of these:
 
-- The command exits 0.
-- The `telegram rows sent=` and `failed=` figures match an independent count for the same 14 days.
+- The run is green.
+- The `telegram rows sent=` and `failed=` figures match an independent count for the same days.
 - `never delivered=` equals the three kinds added together.
 - Every `would ...` line is one of: `held_may_have_arrived`, `held_refused_for_good`, `held_too_old`, `retried_at_ten_past`, `retried_within_the_hour`, `retried_within_the_day`.
 - The last line reads `the recovery rule sends again after an unknown outcome: 0`.
 
-The 8am read of 21 Dec should show as `would read:held_may_have_arrived = 1` with the slot `2026-12-21/morning`: whichever of the two stored reasons it carries, a timeout or none, its outcome is unknown. The line "today's rule sent again after an unknown outcome" counts the possible second copies the present sweep has already sent.
+The 8am read of 21 Dec should show as `would read:held_may_have_arrived = 1` with the date `2026-12-21`: whichever of the two stored reasons it carries, a timeout or none, its outcome is unknown. The line "today's rule sent again after an unknown outcome" counts the possible second copies the present sweep has already sent.
+
+## Who turns it on
+
+Nobody sets `DELIVERY_RECOVERY`, in the app or as a repository variable. The founder's yes turns it on, after the rehearsal passes.
 
 ## Not in this build
 
-- A failed scheduled read from a Python worker is still not written to `message_log`; it is counted in the run and its reason is now kept on the result.
+- A failed scheduled read from a Python worker is still not written to `message_log`. That is the next pull request: without it the Messages screen cannot show such a failure.
 - The Messages screen wording "May not have arrived" is Lyra-messaging's. The stored reason starts with the kind so that screen can read it.

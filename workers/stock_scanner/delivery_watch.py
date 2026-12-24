@@ -20,7 +20,8 @@ name, an account id or a chat id.
 
   python -m workers.stock_scanner.delivery_watch --rehearsal --days 14
       Replays that many days through the recovery rule and prints what it would have done. Sends
-      nothing, writes nothing, and runs whether or not the switch is on.
+      nothing, writes nothing, and runs whether or not the switch is on. A manual start of the
+      workflow runs this, so it needs no secret on anyone's machine.
 """
 
 from __future__ import annotations
@@ -206,7 +207,8 @@ def run_rehearsal(client: Any, now: datetime, days: int) -> int:
     print(f"rehearsal: kinds read from the stored words (rows before the switch carry no tag): {sum(1 for item in items if not item.tagged)}")
     for key in sorted(plan):
         print(f"rehearsal: would {key} = {plan[key]}")
-    print(f"rehearsal: read slots never delivered: {','.join(sorted(slots)) or 'none'}")
+    # The dates only: which of a day's reads it was stays out of a public log.
+    print(f"rehearsal: dates with a read never delivered: {','.join(sorted({slot.split('/', 1)[0] for slot in slots})) or 'none'}")
     print(f"rehearsal: pages the operator would have had (one an hour at most): {len({item.first_failed.replace(minute=0, second=0, microsecond=0) for item in items})}")
     print(f"rehearsal: today's rule sent again after an unknown outcome (possible second copy): {resent_unknown}")
     print("rehearsal: the recovery rule sends again after an unknown outcome: 0")

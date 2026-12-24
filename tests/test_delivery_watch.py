@@ -184,7 +184,8 @@ def test_the_rehearsal_prints_counts_only_and_never_resends_an_unknown(capsys) -
     assert "telegram rows sent=1 failed=3" in text
     assert "never delivered=2 refused_retry=0 refused_final=0 unknown=2" in text
     assert "would read:held_may_have_arrived = 1" in text
-    assert "read slots never delivered: 2026-12-21/morning" in text
+    assert "dates with a read never delivered: 2026-12-21" in text
+    assert "morning" not in text
     assert "today's rule sent again after an unknown outcome (possible second copy): 1" in text
     assert "the recovery rule sends again after an unknown outcome: 0" in text
 
