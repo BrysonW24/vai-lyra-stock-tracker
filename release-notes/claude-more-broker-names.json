@@ -1,0 +1,10 @@
+{
+  "title": "Sharesies, Pearler and Sharesight files load, fees and all",
+  "highlights": [
+    "Files from Sharesies, Pearler and Sharesight are read by their own column names, and the fee on each trade is kept.",
+    "A Sharesight workbook lists each trade on two sheets. It is now counted once, and shares from a reinvested dividend are counted.",
+    "The Transaction History file from Interactive Brokers loads.",
+    "A CMC Invest trade marked as reversed is left out and named, instead of being counted."
+  ],
+  "bump": "patch"
+}

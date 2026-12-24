@@ -1,9 +1,8 @@
 import { Action } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
-import { DataUnavailable } from '@/components/DataUnavailable';
 import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
-import { NoRun } from '@/components/emerging-winner/NoRun';
+import { NoRun, RunUnread } from '@/components/emerging-winner/NoRun';
 import { getDashboardData } from '@/lib/data';
 import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
 import { emergingNames } from '@/lib/emerging-winner/names';
@@ -22,7 +21,12 @@ export default async function EmergingWinnersPage() {
   const names = emergingNames(data.signals ?? [], data.tickers ?? []);
   return (
     <AppShell data={data}>
-      {queue.unavailable ? <><PageHeader title="Rising names" /><DataUnavailable what="the Emerging Winner run" /></> : queue.demo || queue.empty ? (
+      {queue.unavailable ? (
+        <div className="mx-auto max-w-3xl space-y-3">
+          <PageHeader title="Rising names" sub="Small companies that resemble past winners" />
+          <RunUnread />
+        </div>
+      ) : queue.demo || queue.empty ? (
         <div className="mx-auto max-w-3xl space-y-3">
           <PageHeader title="Rising names" sub="Small companies that resemble past winners" />
           <NoRun queue={queue} />

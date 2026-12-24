@@ -17,7 +17,8 @@
 import { Fragment, useId } from 'react';
 import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
-import { TickerLogo } from '@/components/TickerLogo';
+import { loadsAhead } from '@/components/kitLink';
+import { LogoTile } from '@/components/LogoTile';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
 export type SeriesSlot = number | 'other';
@@ -321,18 +322,22 @@ const pathOf = (points: Array<number | null>, x: (position: number) => number, y
  * the same span. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
  * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing. With `slot` the
  * line takes that holding's own colour instead of green or red, for a picture where colour is the name.
+ * `card` is the larger line beside a headline figure, as ticker-v3.html draws one by the price: 96 by 48,
+ * and 72 wide under 360px, where it stays (the row's small one is dropped there). `start` is the level the
+ * dashed line sits at when that is not the first figure: nought for a line of gain since bought, so the
+ * line is green above the price paid and red below it. The picture always holds that level.
  */
-export function Spark({ values, wide = false, slot }: { values: Array<number | null>; wide?: boolean; slot?: SeriesSlot }) {
+export function Spark({ values, wide = false, card = false, slot, start: from }: { values: Array<number | null>; wide?: boolean; card?: boolean; slot?: SeriesSlot; start?: number }) {
   const points = values.filter(finite);
   if (points.length < 2) return null;
-  const low = Math.min(...points);
-  const high = Math.max(...points);
-  const start = points[0]!;
+  const start = from !== undefined && Number.isFinite(from) ? from : points[0]!;
+  const low = Math.min(start, ...points);
+  const high = Math.max(start, ...points);
   const x = (position: number) => (position / (values.length - 1)) * 100;
   const y = (value: number) => (high === low ? 50 : 4 + ((high - value) / (high - low)) * 92);
   const rose = points[points.length - 1]! >= start;
   return (
-    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'block h-[36px] w-full' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
+    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'block h-[36px] w-full' : card ? 'h-[48px] w-[96px] shrink-0 max-[359px]:w-[72px]' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
       <line data-start x1="0" x2="100" y1={y(start).toFixed(1)} y2={y(start).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <path data-line={slot === undefined ? (rose ? 'up' : 'down') : 'named'} d={pathOf(values, x, y)} fill="none" className={slot === undefined ? (rose ? 'stroke-positive' : 'stroke-negative') : look(slot).stroke} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
@@ -396,7 +401,7 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
         return (
           <li key={name} className="flex min-w-0">
             {href ? (
-              <Link href={href} className={`${tileLook} transition hover:bg-well`}>
+              <Link href={href} prefetch={loadsAhead(href)} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </Link>
             ) : onOpen ? (
@@ -660,7 +665,7 @@ export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: strin
         return (
           <li key={block.name} data-theme-block={block.name} className="absolute p-[1px]" style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}>
             {block.href ? (
-              <Link href={block.href} aria-label={`${block.name} ${block.text}`} className={look}>
+              <Link href={block.href} prefetch={loadsAhead(block.href)} aria-label={`${block.name} ${block.text}`} className={look}>
                 {inside}
               </Link>
             ) : (
@@ -752,13 +757,18 @@ export type HoldingTile = {
   values?: Array<number | null>;
   slot: SeriesSlot;
   href?: string;
+  /**
+   * Opens the holding in place (a sheet), in place of a page: the tile is then a button named by its
+   * symbol, and nothing is fetched ahead of the tap. Wins over `href`.
+   */
+  onOpen?: () => void;
 };
 
 /**
  * A small chart for each holding, two across, as portfolio-v3.html draws them: the logo, the symbol with its
  * return over the span beside it, the holding's line in its own colour with a dashed start, then the price
  * and today's move. The card's second line says the span once ("lines show 1 month"). A tile with `href`
- * opens that holding. `label` names the list ("Your holdings"). A symbol given twice (held in two accounts)
+ * opens that holding's page; one with `onOpen` opens it in place. `label` names the list ("Your holdings"). A symbol given twice (held in two accounts)
  * gets two tiles.
  */
 export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: string }) {
@@ -766,11 +776,11 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href }, place) => {
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href, onOpen }, place) => {
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
-              <TickerLogo symbol={symbol} companyName={company} size={28} drawn />
+              <LogoTile symbol={symbol} name={company} size="tile" />
               <span className="min-w-0">
                 <span className="block truncate text-sub font-semibold text-ink">{symbol}</span>
                 <span className={`block text-small tabular-nums ${MOVE_TEXT[sinceTone]}`}>{since}</span>
@@ -785,7 +795,11 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
         );
         return (
           <li key={`${symbol}-${place}`} className="flex min-w-0">
-            {href ? (
+            {onOpen ? (
+              <button type="button" data-open-holding={symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
+                {inside}
+              </button>
+            ) : href ? (
               <Link href={href} prefetch={false} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </Link>

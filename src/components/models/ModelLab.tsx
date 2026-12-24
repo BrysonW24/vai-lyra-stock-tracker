@@ -262,7 +262,9 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
       {/* Before a run the page is a reading page: heading and question centred, as the others are. */}
       <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
-        <PageHeader title="Model Lab" />
+        {/* The drawn head has its back arrow. It returns to the page the reader came from, and to Learn
+            (where the lab is listed) when they opened it from outside Lyra. */}
+        <PageHeader title="Model Lab" backFallback="/education" />
       </div>
 
       {run ? (

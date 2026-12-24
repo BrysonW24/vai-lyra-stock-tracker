@@ -94,7 +94,7 @@ describe('what Lyra offers for it', () => {
       'I can set a price alert on NVDA at US$150.00.',
       'Lyra checks each hourly close and tells you when one crosses it, up or down.',
       'It was US$172.30 at the last check.',
-      'This also adds NVDA to your watchlist, with its usual move alerts.',
+      'This also adds NVDA to your watchlist.',
       'Confirm below and it is done - you can undo it.',
     ].join('\n'));
   });
