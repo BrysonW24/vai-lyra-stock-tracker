@@ -97,9 +97,32 @@ describe('AgainstTheMarket', () => {
     expect(said()).not.toMatch(/would show from|comes from the list|reading list|not shown to beat/);
   });
 
+  it('shows the first counting beside this one, says when it changed, and names the score tested', () => {
+    // Each stock comes back in its stretch with a 20-point win the new count leaves out.
+    const back = levelWithList.map((row) => ({ ...row, return_20d: 25, signal_candle_time: new Date(Date.parse(row.signal_candle_time!) + 8 * 86_400_000).toISOString() }));
+    const once = levelWithList.filter((_, i) => i % 20 < 19);
+    render(<AgainstTheMarket test={testScore([...once, ...back.filter((_, i) => i % 20 < 19)])} today="2026-12-24" />);
+    const list = screen.getByRole('region', { name: 'Against the market after 20 days' });
+    expect(within(list).getByText('Average scanned stock').closest('li')?.textContent).toMatch(/\+0\.2%/);
+    expect(said()).toMatch(/As the test first counted setups, the gap was \+10\.2% against the average scanned stock and \+\d+\.\d% against the fund\./);
+    expect(said()).toContain('Each stock counts once in each four-week stretch.');
+    expect(said()).toContain('That changed on 24 Dec 2026, after some results had been seen.');
+    expect(said()).toContain('The scores tested here come from hourly prices.');
+    expect(said()).toContain('The score on your screens comes from daily prices.');
+  });
+
+  it('describes a reply kept from before the change the way it was counted', () => {
+    const { basis: _basis, startedOn: _startedOn, restartedOn: _restartedOn, firstCounting: _firstCounting, ...older } = testScore(levelWithList);
+    render(<AgainstTheMarket test={older} today="2026-12-24" />);
+    expect(said()).toContain('Each setup counts once, until its stock has been out of the band for 7 days.');
+    expect(said()).not.toMatch(/first counted|four-week stretch/);
+  });
+
   it('gives no figure on a handful of setups', () => {
     render(<AgainstTheMarket test={testScore(setups(1, 3, 5, 0))} />);
     expect(screen.getAllByText('3 setups, too few to read yet')).toHaveLength(2);
+    // Nor in the line about the first counting, which rests on the same few.
+    expect(said()).not.toContain('the gap was');
   });
 
   it('draws nothing until a setup has a yardstick', () => {

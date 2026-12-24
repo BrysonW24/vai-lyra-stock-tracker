@@ -13,7 +13,7 @@
  * Where the record cannot say, the sale is named with the reason and no figure is made up for it.
  */
 import { anniversaryOf, cgtStatusFor } from '@/lib/cgt';
-import { holdingSplit, knownSplits, type SplitActions } from '@/lib/holding-splits';
+import { holdingSplit, inNewShares, knownSplits, type SplitActions } from '@/lib/holding-splits';
 import { localDayIso } from '@/lib/local-day';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { sameHolding, type LocalTradeLog } from '@/lib/local-trades';
@@ -183,6 +183,8 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
         left = after;
         continue;
       }
+      // The store counted the holding in today's shares before this sale came off it, so the lots are counted so too.
+      if (log.split_factor && log.holding_before && lots) inNewCount(lots, log.holding_before.quantity, log.split_factor);
       const sale: Sale = { symbol, day, shares, price: log.fill_price, fee: log.fee ?? 0, currency: tradeCurrency(symbol, log.currency) };
       if (lots && after && sharesBy(lots, day) < shares - TINY) {
         // Dated before some of the shares it sold. Which are kept cannot be told, so no part of the sale is costed.
@@ -216,6 +218,16 @@ interface Sale {
 /** A share cannot be sold before it was bought, whatever order the two were typed in. */
 const boughtBy = (lots: Lot[], day: string) => lots.filter((lot) => !lot.boughtOn || lot.boughtOn <= day);
 const sharesBy = (lots: Lot[], day: string) => boughtBy(lots, day).reduce((sum, lot) => sum + lot.shares, 0);
+
+/** The lots of a holding of `quantity` shares after a split: more shares at a lower price, the same money. They still add up to the holding, which is rounded. */
+function inNewCount(lots: Lot[], quantity: number, factor: number): void {
+  const now = inNewShares(quantity, 0, { state: 'before', factor, splits: [] }).quantity;
+  const by = now / lots.reduce((sum, lot) => sum + lot.shares, 0);
+  for (const lot of lots) {
+    lot.shares *= by;
+    lot.price /= by;
+  }
+}
 
 /** Takes one sale off the oldest lots, which it reduces in place. What cannot be costed goes on `leftOut`. */
 function takeSale(leftOut: SoldLeftOut[], sale: Sale, lots: Lot[] | null, splits: Record<string, SplitActions | null> | null, today: string): SoldParcel[] {
@@ -257,7 +269,8 @@ function takeSale(leftOut: SoldLeftOut[], sale: Sale, lots: Lot[] | null, splits
 
 /**
  * The shares sold, in today's shares. 'split' when a split between the purchase and the sale leaves the count in
- * doubt: this log takes a sale off the shares as first typed, so the two may not be the same shares. A split since
+ * doubt: unless the log says it counted the split (`split_factor`), a sale comes off the shares as first typed, so
+ * the two may not be the same shares. A split since
  * the sale is read as it is for a share still held: the trade may have been typed in the new shares already.
  */
 function inTodaysShares(shares: number, bought: { purchaseDate: string; averagePrice: number }, soldOn: string, record: SplitActions | null | undefined, today: string): number | 'split' {
