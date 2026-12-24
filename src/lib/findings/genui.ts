@@ -61,7 +61,7 @@ export function collectAllowedNumbers(finding: Finding): string[] {
   const out = new Set<string>();
   for (const m of buildAllowedMetrics(finding)) out.add(m.value);
   for (const ev of finding.evidence) {
-    out.add(ev.eventDate);
+    if (ev.eventDate) out.add(ev.eventDate);
     for (const v of Object.values(ev.rawPayload ?? {})) if (typeof v === 'number') out.add(String(v));
   }
   for (const t of finding.timeline) out.add(t.date);
