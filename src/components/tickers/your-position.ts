@@ -35,6 +35,15 @@ export interface YourPosition {
   notes: string[];
 }
 
+/**
+ * The page's year of daily prices as the closes the line is made from. The last day has no close yet while
+ * the price card says the session is still open.
+ */
+export function closesOf(series: { points: { date: string; value: number }[] } | undefined, signal: Pick<SignalRow, 'priceFinal'>): ClosesBySymbol[string] {
+  if (!series || series.points.length < 2) return undefined;
+  return { dates: series.points.map((point) => point.date), closes: series.points.map((point) => point.value), lastDayFinished: signal.priceFinal !== false };
+}
+
 type Priced = Pick<SignalRow, 'symbol' | 'close' | 'priceChange1d' | 'sample' | 'priceDay' | 'priceFinal' | 'lastUpdated'>;
 
 /** A US dollar amount never reads as the reader's own dollars: "US$3,364". Other currencies carry their own sign. */
