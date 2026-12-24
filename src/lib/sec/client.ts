@@ -6,6 +6,7 @@
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { env } from '@/lib/env';
+import { tickerNumbers, type ListedTicker } from './identity';
 
 const TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json';
 const DEFAULT_USER_AGENT = 'Lyra research audit (contact: research@vivacityai.com.au)';
@@ -47,14 +48,16 @@ export function secGetter({ fetchImpl = fetch, spacingMs = SPACING_MS, budgetMs 
   return { get, budget };
 }
 
-/** Every SEC-listed ticker to its CIK, read once a week. Null when SEC could not be read. */
+/**
+ * Every SEC-listed ticker to its CIK, read once a week. Null when SEC could not be read. A ticker SEC lists for
+ * two companies maps to TWO_COMPANIES: read a number out with companyNumber(), never by index.
+ */
 export async function secCikMap(get: SecGetter['get']): Promise<Record<string, number> | null> {
   const kept = await cacheGet<Record<string, number>>(ALL_TICKERS_KEY);
   if (kept) return kept;
   const res = await get(TICKERS_URL);
   if (!res.ok) return null;
-  const listed = Object.values((await res.json()) as Record<string, { cik_str: number; ticker: string }>);
-  const map = Object.fromEntries(listed.map((entry) => [entry.ticker.toUpperCase(), entry.cik_str]));
+  const map = tickerNumbers(Object.values((await res.json()) as Record<string, ListedTicker>));
   if (!Object.keys(map).length) return null;
   await cacheSet(ALL_TICKERS_KEY, map, TICKERS_KEEP_SECONDS);
   return map;
@@ -67,6 +70,9 @@ export const archiveUrl = (cik: number, accession: string, doc: string) =>
   `https://www.sec.gov/Archives/edgar/data/${cik}/${accession.replace(/-/g, '')}/${doc.split('/').pop() ?? doc}`;
 
 export interface Submissions {
+  /** The company number, zero-padded, and the tickers SEC lists for it. */
+  cik?: string | number;
+  tickers?: string[];
   filings?: {
     recent?: {
       accessionNumber?: string[];

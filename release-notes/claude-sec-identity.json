@@ -1,0 +1,8 @@
+{
+  "title": "A filing is only shown for the company it belongs to",
+  "highlights": [
+    "Lyra now uses a company filing for a stock only when the SEC's company number and the ticker both match.",
+    "If the SEC lists one ticker for two companies, Lyra shows nothing for it and says why, rather than guess."
+  ],
+  "bump": "patch"
+}

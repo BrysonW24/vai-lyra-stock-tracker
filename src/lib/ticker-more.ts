@@ -57,6 +57,7 @@ export function insiderLine(read: InsiderFilingsRead | null): string {
   if (!read) return 'Open-market trades in the last 90 days';
   if (read.status === 'unavailable') return 'Did not load';
   if (read.status === 'not-us') return 'None: Form 4 is a US filing';
+  if (read.status === 'two-companies') return 'None: the SEC lists this ticker for two companies';
   const trades = read.filings.flatMap((filing) => filing.transactions);
   const bought = trades.filter((trade) => trade.side === 'buy').length;
   const sold = trades.length - bought;

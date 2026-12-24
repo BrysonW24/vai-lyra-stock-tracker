@@ -121,6 +121,9 @@ export function LiveFilingsSection({
         })
       )}
       {visible.length > shown ? <Action quiet wide onClick={() => setShown((n) => n + STEP)}>Show older</Action> : null}
+      {board.twoCompanies?.length ? (
+        <p className="px-1 text-xs leading-relaxed text-ink-3">The SEC lists each of these for two companies, so Lyra shows no filings for them: {board.twoCompanies.join(', ')}.</p>
+      ) : null}
       <SourceLine words={read ? `Filings: SEC EDGAR, read ${read}` : 'Filings: SEC EDGAR'} />
       {board.pending > 0 ? (
         <p className="text-small text-ink-3">
