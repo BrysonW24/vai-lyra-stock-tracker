@@ -1,0 +1,148 @@
+/**
+ * A trade's size is in the share's own currency and the starting cash is in the account's. The profile divided one by
+ * the other as they stood. Each size is turned into the account's currency first; a trade with no rate is left out.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const world = vi.hoisted(() => ({
+  tables: {} as Record<string, unknown>,
+  constraints: null as null | Record<string, unknown>,
+  rates: {} as Record<string, number>,
+  asked: [] as string[],
+}));
+
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: { id: 'reader-1' } } }) },
+    from: (table: string) => {
+      const answer = (none: unknown) => Promise.resolve({ data: world.tables[table] ?? none, error: null });
+      const chain = { select: () => chain, eq: () => chain, order: () => chain, limit: () => answer([]), maybeSingle: () => answer(null) };
+      return chain;
+    },
+  }),
+}));
+vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => world.constraints }));
+vi.mock('@/lib/cache', () => ({ cached: (_key: string, _ttl: number, read: () => unknown) => read() }));
+vi.mock('@/lib/fx', async (original) => ({
+  ...(await original<typeof import('@/lib/fx')>()),
+  fxRate: async (from: string, to: string) => {
+    world.asked.push(`${from}${to}`);
+    const rate = world.rates[`${from}${to}`];
+    return rate ? { rate, from, to, session: '2026-12-24' } : null;
+  },
+}));
+
+import { loadTwinAffinity, loadTwinReflection } from '../repo';
+
+const NOW = Date.parse('2026-12-25T00:00:00Z');
+const trade = (symbol: string, entry_price: number, quantity: number, day = '2026-12-01', closed?: { day: string; pnl: number }) => ({
+  symbol, entry_price, quantity,
+  entry_time: `${day}T15:00:00Z`,
+  exit_time: closed ? `${closed.day}T15:00:00Z` : null,
+  realised_pnl: closed?.pnl ?? null,
+  signal_snapshot: {},
+});
+const account = (starting_cash: number, currency: string) => { world.tables.paper_accounts = { starting_cash, currency }; };
+const factors = async () => (await loadTwinReflection(NOW))?.reconciliation.factors ?? [];
+
+afterEach(() => {
+  world.tables = {};
+  world.constraints = null;
+  world.rates = {};
+  world.asked = [];
+});
+
+describe('average position, in the currency the cash is in', () => {
+  it('turns US shares into Australian dollars before dividing by Australian cash', async () => {
+    account(10_000, 'AUD');
+    world.rates = { USDAUD: 1.5 };
+    world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('BHP.AX', 50, 30)];
+    // US$1,000 is A$1,500, twice, and A$1,500: the average is A$1,500 of A$10,000. Unconverted it was 11.7%.
+    expect(await factors()).toEqual(['Average position ~15% of capital.']);
+  });
+
+  it('turns Australian shares into US dollars for a US dollar account', async () => {
+    account(5_000, 'USD');
+    world.rates = { AUDUSD: 0.65 };
+    world.tables.paper_trades = [trade('BHP.AX', 50, 20), trade('CBA.AX', 100, 10), trade('NVDA', 100, 5)];
+    // US$650 + US$650 + US$500 = US$1,800, so US$600 of US$5,000.
+    expect(await factors()).toEqual(['Average position ~12% of capital.']);
+  });
+
+  it('leaves out a trade with no rate and says how many', async () => {
+    account(10_000, 'AUD');
+    world.tables.paper_trades = [trade('NVDA', 100, 10), trade('VOD.L', 70, 100), trade('BHP.AX', 50, 20), trade('CBA.AX', 100, 10)];
+    expect(await factors()).toEqual(['Average position ~10% of capital, leaving out 2 trades Lyra has no exchange rate for.']);
+  });
+
+  it('shows no percentage when no trade can be converted', async () => {
+    account(10_000, 'AUD');
+    world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('MSFT', 100, 10)];
+    expect(await factors()).toEqual([]);
+  });
+
+  it('needs no rate when the shares and the cash are in one currency', async () => {
+    account(10_000, 'USD');
+    world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('MSFT', 100, 10)];
+    expect(await factors()).toEqual(['Average position ~10% of capital.']);
+    expect(world.asked).toEqual([]);
+  });
+
+  it('uses saved cash in its own currency when there is no practice account', async () => {
+    world.constraints = { cashAvailable: 10_000, baseCurrency: 'AUD', maxPositionSizePct: 10 };
+    world.rates = { USDAUD: 1.5 };
+    world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('MSFT', 100, 10)];
+    expect(await factors()).toEqual(['Average position ~15% of capital vs your 10% stated cap.']);
+  });
+
+  it('shows no percentage of cash saved without a currency', async () => {
+    world.constraints = { cashAvailable: 10_000, baseCurrency: null };
+    world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('MSFT', 100, 10)];
+    expect(await factors()).toEqual([]);
+  });
+});
+
+describe('sizes after a loss, in one currency', () => {
+  // The trade opened after the losing close is the third one.
+  const history = (afterLoss: ReturnType<typeof trade>) => [
+    trade('BHP.AX', 50, 30, '2026-12-01', { day: '2026-12-02', pnl: 40 }),
+    trade('CBA.AX', 100, 15, '2026-12-03', { day: '2026-12-04', pnl: -30 }),
+    afterLoss,
+    trade('WES.AX', 50, 30, '2026-12-08'),
+  ];
+  const win = { day: '2026-12-06', pnl: 10 };
+
+  it('does not call an equal size smaller because it was in US dollars', async () => {
+    account(10_000, 'AUD');
+    world.rates = { USDAUD: 1.5 };
+    world.tables.paper_trades = history(trade('NVDA', 100, 10, '2026-12-05', win));
+    // US$1,000 is A$1,500, the size of the rest. Unconverted it read as 33% smaller.
+    expect(await factors()).toEqual(['Average position ~15% of capital.']);
+  });
+
+  it('still compares shares in one currency when there is no rate into the account', async () => {
+    account(1_000_000, 'JPY');
+    world.tables.paper_trades = [
+      trade('NVDA', 100, 10, '2026-12-01', { day: '2026-12-02', pnl: 40 }),
+      trade('AMD', 100, 10, '2026-12-03', { day: '2026-12-04', pnl: -30 }),
+      trade('MSFT', 100, 15, '2026-12-05', win),
+      trade('AAPL', 100, 10, '2026-12-08'),
+    ];
+    const twin = await loadTwinReflection(NOW);
+    expect(twin?.reconciliation.factors).toEqual(['Positions ~50% larger right after a losing close.']);
+    expect(twin?.observations).toContain('Your position sizes rise about 50% in the trade right after a losing close.');
+  });
+
+  it('says how many trades that comparison leaves out', async () => {
+    account(10_000, 'AUD');
+    world.tables.paper_trades = [...history(trade('RIO.AX', 100, 30, '2026-12-05', win)), trade('VOD.L', 70, 100, '2026-12-09')];
+    expect(await factors()).toContain('Positions ~100% larger right after a losing close, leaving out 1 trade Lyra has no exchange rate for.');
+  });
+});
+
+it('looks up no rate for the names and themes alone, which Home reads', async () => {
+  account(10_000, 'AUD');
+  world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('MSFT', 100, 10)];
+  expect(await loadTwinAffinity(NOW)).not.toBeNull();
+  expect(world.asked).toEqual([]);
+});
