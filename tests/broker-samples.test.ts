@@ -64,11 +64,6 @@ async function load(paths: string[], choices?: ReadChoices): Promise<Read> {
   if (!result.ok) throw new Error(`${paths.join(' + ')} did not load: ${result.error}`);
   return result;
 }
-const refused = async (...paths: string[]) => {
-  const result = await parse(paths);
-  if (result.ok) throw new Error(`${paths.join(' + ')} loaded, and was expected to be refused`);
-  return result;
-};
 const bySymbol = (rows: ImportRow[]) => Object.fromEntries(rows.map((row) => [row.symbol, row]));
 
 /** The rows saved to the device book, priced, and set beside the index fund of each currency. */
@@ -196,6 +191,17 @@ describe('CommSec', () => {
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({ symbol: 'CBA.AX', quantity: 600, averageBuyPrice: 120, brokerageFee: 86.4 });
   });
+
+  it('a Transactions file with a split, a dividend plan and a reversed sale: nothing it leaves out passes unsaid', async () => {
+    const result = await load(['commsec/transactions-corrections.csv']);
+    expect(bySymbol(result.rows)).toEqual({
+      // 50 new LYR sold after the split is 10 of the 40 bought, so 30/40 of the $10 fee is left.
+      'LYR.AX': { symbol: 'LYR.AX', quantity: 30, averageBuyPrice: 50, brokerageFee: 7.5, purchaseDate: '2025-01-15' },
+      'BHP.AX': { symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 45.1, brokerageFee: 19.95, purchaseDate: '2025-02-03' },
+    });
+    expect(result.issues).toEqual([{ line: 2, symbol: 'WES.AX', reason: 'A trade in it was reversed or corrected. WES.AX is left out so it is not half counted.' }]);
+    expect(result.notes).toContain('Not counted, as they are not a buy or a sell: BHP (DRP).');
+  });
 });
 
 describe('Stake', () => {
@@ -229,6 +235,13 @@ describe('Stake', () => {
 
   it('the other spellings a Stake workbook may use: day-first dates, VAS.ASX, BUY and SELL', async () => {
     const result = await load(['stake/investment-activity-variant.xlsx.json']);
+    // 37 bought, 7 sold: 30 stay with 30/37 of the $3 fee.
+    expect(result.rows).toEqual([{ symbol: 'VAS.AX', quantity: 30, averageBuyPrice: 100.39, brokerageFee: 2.432432, purchaseDate: '2024-02-05' }]);
+    expect(result.issues).toEqual([]);
+  });
+
+  it('a workbook whose Australian columns end in (AUD)', async () => {
+    const result = await load(['stake/investment-activity-aud-columns.xlsx.json']);
     // 37 bought, 7 sold: 30 stay with 30/37 of the $3 fee.
     expect(result.rows).toEqual([{ symbol: 'VAS.AX', quantity: 30, averageBuyPrice: 100.39, brokerageFee: 2.432432, purchaseDate: '2024-02-05' }]);
     expect(result.issues).toEqual([]);
@@ -269,16 +282,5 @@ describe('Interactive Brokers', () => {
     });
     expect([...result.traded].sort()).toEqual(['AAPL', 'CBA.AX', 'MSFT', 'NVDA']);
     expect(result.issues).toEqual([{ line: 8, symbol: 'NVDA250117C00150000', reason: 'Lyra imports shares only, not options, futures or currency.' }]);
-  });
-});
-
-/**
- * Layouts that do not load today. Each is refused in words, never half read, and that is what is held here.
- * When the import learns one of these, move its sample up beside its broker with the figures it should give.
- */
-describe('not loaded yet', () => {
-  it('a Stake sheet whose columns end in (AUD): its trades are not read', async () => {
-    // The Australian sheet holds a buy and a sale, yet the answer today is that the file has no trades.
-    expect((await refused('stake/investment-activity-aud-columns.xlsx.json')).error).toBe('This file has the right columns but no trades in it.');
   });
 });

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -17,7 +18,7 @@ from workers.stock_scanner.app_client import AppError, RecentBriefings
 from workers.stock_scanner.briefing_guard import BriefingItem, Source
 from workers.stock_scanner.free_briefing import ItemOutcome
 from workers.stock_scanner.open_model import Completion
-from workers.stock_scanner.page_text import PageText
+from workers.stock_scanner.page_text import PageText, extract_text
 
 NOW = datetime(2026, 11, 19, 9, 25, tzinfo=timezone.utc)  # 20:25 in Sydney, 19 Nov
 CHAIN = om.parse_chain("local:gemma-4-e4b-qat")
@@ -456,3 +457,19 @@ def test_a_shadow_night_with_nothing_to_open_is_a_result_not_a_failure(monkeypat
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "**Guard pass rate: no item reached the guard tonight**" in summary
     assert "| Pages chosen to open | 0 |" in summary and "| (none) | 0 |" in summary
+
+
+@pytest.mark.parametrize("where", ["window title", "og:title", "feed title"])
+def test_a_title_is_one_short_line_wherever_it_came_from(where):
+    """However long the title a site or a feed sends, reading the article stays quick."""
+    long_title = "Lumen Foundry" + "\n" * 8_000 + "raises $1.2 billion " + "again " * 200
+    head = {"window title": f"<title>{long_title}</title>", "og:title": f'<meta property="og:title" content="{long_title}">', "feed title": "<title>\n\n</title>"}[where]
+    title, text = extract_text(f"<html><head>{head}</head><body><p>Lumen Foundry announced a Series D today.</p></body></html>")
+    candidate = feb.Candidate(entry(long_title, "https://news.example/1"), source(), 5.0, ("fresh",))
+    started = time.perf_counter()
+    article = feb.article_from_page(candidate, PageText("https://news.example/1", title, text))
+    shown = article.shown
+    assert time.perf_counter() - started < 1
+    assert article.title.startswith("Lumen Foundry raises $1.2 billion again") and len(article.title) <= 300 and "\n" not in article.title
+    assert shown == f"{article.title}\n\nLumen Foundry announced a Series D today."
+    assert article.shown is shown, "screened once, however often it is read"
