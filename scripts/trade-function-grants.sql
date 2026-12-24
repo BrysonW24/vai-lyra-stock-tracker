@@ -1,6 +1,6 @@
 -- trade-function-grants.sql - run by migrate-from-zero.sh after the migrations (092, board row 495).
 -- The trade functions can be called by a signed-in account and by nobody else: not anon, not PUBLIC.
--- Written over every overload of the two functions (not one signature) so a later migration that
+-- Written over every overload of the three functions (not one signature) so a later migration that
 -- changes the arguments (093 adds a fee and a day) cannot slip a new one past it with the default grant.
 
 do $$
@@ -11,7 +11,7 @@ begin
   for fn in
     select p.oid, p.oid::regprocedure::text as sig
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname in ('log_buy_trade', 'undo_trade_log')
+    where n.nspname = 'public' and p.proname in ('log_buy_trade', 'log_buy_trade_day_unknown', 'undo_trade_log')
   loop
     seen := seen + 1;
     if has_function_privilege('anon', fn.oid, 'execute') then
@@ -27,7 +27,7 @@ begin
       raise exception '% cannot be executed by a signed-in account', fn.sig;
     end if;
   end loop;
-  if seen < 2 then
+  if seen < 3 then
     raise exception 'expected the trade functions, found %', seen;
   end if;
 end $$;
