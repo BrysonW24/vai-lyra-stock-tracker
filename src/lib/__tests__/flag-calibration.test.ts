@@ -138,6 +138,18 @@ describe('what the bands say together', () => {
     expect(said([...some(92, 32, 40), ...some(87, 5, 40), ...some(77, 40, 88)])).toBe('Stronger flags paid more often, not proven yet.');
   });
 
+  it('is not proven when a band between paid less often than the one below it, however clear the top and bottom are', () => {
+    // lyra-reader-1's case, 25 Dec 2026: enough stretches, and the top band clear of the average name.
+    const [top, bottom] = [some(92, 34, 40, 6), some(77, 20, 60, 6)];
+    expect(read([...top, ...some(87, 5, 40, 6), ...bottom])).toMatchObject({ order: 'stronger_paid_more', proven: false });
+    expect(said([...top, ...some(87, 5, 40, 6), ...bottom])).toBe('Stronger flags paid more often, not proven yet.');
+    // Level with the band below is not above it, and level with the band above is not below it.
+    expect(read([...top, ...some(87, 20, 60, 6), ...bottom]).proven).toBe(false);
+    expect(read([...top, ...some(87, 34, 40, 6), ...bottom]).proven).toBe(false);
+    // Each band above the next: the same top and bottom are proven.
+    expect(read([...top, ...some(87, 24, 40, 6), ...bottom]).proven).toBe(true);
+  });
+
   it('never calls it from one flag in either band, whichever way that flag went', () => {
     for (const paid of [0, 1]) {
       // One flag alone would put the range clear of nought in some of these.

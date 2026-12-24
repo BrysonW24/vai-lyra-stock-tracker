@@ -161,6 +161,10 @@ function clearlyMore(a: Paid, b: Paid): boolean {
   return above(a, b) && above({ ...a, paid: a.paid - 1 }, b) && above(a, { ...b, paid: b.paid + 1 });
 }
 
+/** Whether each band paid more often than the next one down. Cross-multiplied, so equal shares are equal and not a rounding apart. */
+const rises = (highestFirst: BandCount[]) =>
+  highestFirst.every((band, i) => i === 0 || highestFirst[i - 1]!.paid * band.measured > band.paid * highestFirst[i - 1]!.measured);
+
 function orderOf(strong: BandCount, bands: BandCount[]): BandOrder {
   const measured = bands.filter((band) => band.measured > 0);
   if (strong.few || measured.length < 2) return 'cannot_tell';
@@ -202,6 +206,8 @@ export function flagCalibration(rows: readonly FlagRow[], now: Date = new Date()
     order,
     proven:
       order === 'stronger_paid_more' &&
+      // The order looks at the top and bottom bands only. Proven asks it of every band on the way down.
+      rises(bands.filter((band) => band.measured > 0)) &&
       bands.every((band) => band.measured === 0 || !band.few) &&
       topStretches >= MIN_SPELLS &&
       topAgainst !== null &&
