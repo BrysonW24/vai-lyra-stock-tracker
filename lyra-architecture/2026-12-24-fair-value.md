@@ -1,6 +1,6 @@
 # Fair-value estimate for US stocks (goal B5) - method
 
-Status: method only, for the founder's yes. Nothing is built. Written 24 December 2026 against main v0.736.4.
+Status: for the founder's yes. The calculation is built as a library with its tests (`src/lib/sec/history.ts`, `src/lib/fair-value/estimate.ts`). No screen uses it. Written 24 December 2026 against main v0.736.4.
 
 **Proposal:** show price ranges per stock from three different methods, side by side with their inputs and dates. Never one number, never a blend, and nothing at all where the methods do not fit the company. No analyst forecasts are used, so every input is free.
 
@@ -87,8 +87,10 @@ The page above left these open or could not be followed as written. None was cho
 - **Loss of history, not of the company.** A jump in the share count that no split explains (a listing, a merger) drops the years before it. The estimate is refused only when the newest count is missing, or a spin-off sits in the price history as a split.
 - **A report on form 20-F or 40-F gives no estimate.** One US share can stand for several of the company's own.
 - **Free cash in section 3 is before share pay.** When share pay alone takes the average to zero or less, only the cash-flow range is left out.
-- **Debt** is long-term debt with the part due within a year, plus bills and commercial paper. A filing with no long-term debt figure gives no cash-flow range: missing is not zero. **Cash** is cash itself, not the shares and bonds a company holds.
-- **Sales tags are compared only within one report.** A company that sold a division restates its older years, and the old total is larger.
+- **Debt** is long-term debt with the part due within a year, plus bills and commercial paper. The part due within a year counts once: short-term borrowings at least as large as it are read as holding it, as AMD's and Analog Devices' do. A filing with no long-term debt figure gives no cash-flow range: missing is not zero. One exception: when there is a long-term figure but none for the part due within a year, for short-term borrowings or for commercial paper, that piece counts as zero, which can make the range a little too high.
+- **How often debt is missing.** Of the 95 scanned companies with accounts, 36 give no long-term debt figure. Some, such as Palantir and Arista, may owe nothing; the filing does not say so under these tags, so Lyra does not assume it.
+- **Cash** is cash itself, not the shares and bonds a company holds.
+- **Sales tags are compared only within one report.** A company that sold a division restates its older years, and the old total is larger. When the newest report gives only a figure that an older report shows as part of a larger total, that year's sales are not known.
 
 ## 5. The words on screen
 
