@@ -113,7 +113,8 @@ export function FullSizePicture({ title, ...picture }: Picture & { title: string
     <>
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="block w-full cursor-zoom-in rounded-cell focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus">
         <Image {...picture} alt={picture.alt} unoptimized className="h-auto w-full rounded-cell border border-line" />
-        <span className="sr-only"> Open it full size.</span>
+        {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}{' '}
+        <span className="sr-only">Open it full size.</span>
       </button>
       {open ? createPortal(<FullSize title={title} picture={picture} onClose={() => setOpen(false)} />, document.body) : null}
     </>

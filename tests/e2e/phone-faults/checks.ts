@@ -2,36 +2,23 @@ import type { Locator, Page } from '@playwright/test';
 import { asReturningVisitor, expect, test } from '../support';
 
 /**
- * What a phone cut or hid on 25 Dec: a name under its button, a control under 44px, two lines ended by an
- * ellipsis, and model slides too small to read. Run in Chromium and in Safari's engine; each leaves its
- * pictures in import-shots, which CI keeps whether or not the run passes.
+ * What a phone cut or hid on 25 Dec: a control under 44px, a line ended by an ellipsis, and model slides too
+ * small to read. Run in Chromium and in Safari's engine; each leaves its pictures in import-shots, which CI
+ * keeps whether or not the run passes. This build is the one Solo ships, which draws no Connect Telegram and no
+ * account settings: those two are checked in tests/signed-in/phone-faults.ts.
  */
-const box = async (at: Locator) => (await at.boundingBox())!;
-const apart = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+export const box = async (at: Locator) => (await at.boundingBox())!;
+export const apart = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
   a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-const whole = (line: Locator) => line.evaluate((el) => el.scrollWidth <= el.clientWidth && getComputedStyle(el).textOverflow !== 'ellipsis');
+export const whole = (line: Locator) => line.evaluate((el) => el.scrollWidth <= el.clientWidth && getComputedStyle(el).textOverflow !== 'ellipsis');
 /** No page of these moves sideways. */
-const fits = async (page: Page, width: number) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+export const fits = async (page: Page, width: number) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
 export function phoneFaults() {
   for (const width of [320, 375, 430]) {
     test.describe(`at ${width}`, () => {
       test.use({ viewport: { width, height: 740 } });
       const shot = (page: Page, engine: string, name: string) => page.screenshot({ path: `import-shots/phone-${name}-${width}-${engine}.png` });
-
-      test('Welcome keeps On Telegram clear of its button', async ({ page, browserName }) => {
-        await page.goto('/welcome');
-        const connect = page.getByRole('link', { name: 'Connect Telegram' });
-        await connect.scrollIntoViewIfNeeded();
-        const name = page.getByText('On Telegram', { exact: true });
-        const [words, button] = [await box(name), await box(connect)];
-        expect(await whole(name)).toBe(true);
-        expect(apart(words, button)).toBe(true);
-        expect(button.x + button.width).toBeLessThanOrEqual(width);
-        expect(button.height).toBeGreaterThanOrEqual(44);
-        await fits(page, width);
-        await shot(page, browserName, 'telegram');
-      });
 
       test('a model slide opens full size, gets larger and moves in its own box', async ({ page, browserName }) => {
         await page.goto('/welcome');
@@ -40,7 +27,7 @@ export function phoneFaults() {
         await expect(async () => {
           if (!(await sheet.isVisible())) await page.getByRole('button', { name: /^Scorecard/ }).click();
           await expect(sheet).toBeVisible({ timeout: 1000 });
-        }).toPass();
+        }).toPass({ timeout: 20_000 });
         await sheet.getByRole('button', { name: /Open it full size/ }).click();
         const full = page.getByRole('dialog', { name: 'Scorecard, full size' });
         const picture = full.getByRole('img');
@@ -80,19 +67,14 @@ export function phoneFaults() {
         await shot(page, browserName, 'learning');
       });
 
-      test('the muted lines on Notifications and Appearance are whole', async ({ page, browserName }) => {
+      test('the muted line on Appearance is whole', async ({ page, browserName }) => {
         await asReturningVisitor(page);
-        for (const [route, words, name] of [
-          ['/account/notifications', 'Moves and score rules, not sent yet', 'notifications'],
-          ['/account/appearance', 'Fewer tabs at the bottom, in Simple view', 'appearance'],
-        ]) {
-          await page.goto(route);
-          const line = page.getByText(words, { exact: true });
-          await line.scrollIntoViewIfNeeded();
-          expect(await whole(line)).toBe(true);
-          await fits(page, width);
-          await shot(page, browserName, name);
-        }
+        await page.goto('/account/appearance');
+        const line = page.getByText('Fewer tabs at the bottom, in Simple view', { exact: true });
+        await line.scrollIntoViewIfNeeded();
+        expect(await whole(line)).toBe(true);
+        await fits(page, width);
+        await shot(page, browserName, 'appearance');
       });
     });
   }
