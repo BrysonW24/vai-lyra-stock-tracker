@@ -143,6 +143,14 @@ describe('the evening read', () => {
     expect(text).not.toContain('A story midday had');
   });
 
+  it('keeps Europe when it opens at 6pm and its first prices are not in yet', () => {
+    // Late March: Frankfurt opens at 6pm Sydney, and the read goes out two minutes later.
+    const text = (minute: string) => words('evening', quiet(board('2027-03-30')), '2027-03-31', Date.parse(`2027-03-31T07:${minute}:00Z`));
+    expect(part(text('02'), 'Europe')).toContain('Tue 30 Mar close, usually opens at 6pm');
+    // Long after the open with no price, it is not called about to open.
+    expect(text('20')).not.toContain('usually opens');
+  });
+
   it('gives Europe as open when it is, in the Australian winter', () => {
     const open = { trading: true, session: '2026-07-06' };
     const text = words('evening', quiet(board('2026-07-03', { '^STOXX': open, '^FTSE': open, '^GDAXI': open })), '2026-07-06', Date.parse('2026-07-06T08:00:00Z'));

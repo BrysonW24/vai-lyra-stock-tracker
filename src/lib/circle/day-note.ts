@@ -101,7 +101,7 @@ function europeAhead(world: WorldSnapshot, date: string, ms: number): Section | 
   const indices = mainIndices(world, at);
   const session = mostSession(indices);
   const opens = opening('DE', date);
-  if (!session || opens <= ms) return null;
+  if (!session || opens <= ms - JUST_OPENED) return null;
   return { head: `${at.emoji} ${bold(at.name)} - ${esc(dayLabel(session))} close, usually opens at ${clock(opens)}`, lines: [dots(indices.map((m) => gauge(m, session)))] };
 }
 
