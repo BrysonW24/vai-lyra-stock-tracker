@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { aboutWords, calendarReadWords, getIpos } from '@/lib/ipos';
 import { localDayIso, writtenDay } from '@/lib/local-day';
+import { listingOf } from '@/lib/price-as-of';
 
 const lookup = vi.fn();
 vi.mock('@/lib/ipos-live', () => ({ getIpoBySymbolLive: () => lookup() }));
@@ -111,10 +112,11 @@ describe('/ipos/[symbol]', () => {
     expect(document.body.textContent).not.toContain('2026-07-31');
   });
 
-  // The most recent weekday before today in the exchange's own zone, so the stored close is never stale whenever
-  // this runs. Counted in UTC it was two sessions old for an .AX name between midnight and 11am in Sydney.
+  // The most recent weekday before today on the listing's own clock, the one the page reads its close on, so the
+  // stored close is never stale whenever this runs. Counted in UTC it was two sessions old for an .AX name between
+  // midnight and 11am in Sydney; counted in New York it was two old for a London name from midnight in London.
   const lastWeekday = (symbol: string) => {
-    const day = new Date(`${localDayIso(new Date(), symbol.endsWith('.AX') ? 'Australia/Sydney' : 'America/New_York')}T12:00:00Z`);
+    const day = new Date(`${localDayIso(new Date(), listingOf(symbol).zone)}T12:00:00Z`);
     do { day.setUTCDate(day.getUTCDate() - 1); } while ([0, 6].includes(day.getUTCDay()));
     return day.toISOString().slice(0, 10);
   };
@@ -161,6 +163,26 @@ describe('/ipos/[symbol]', () => {
     expect(screen.getByText('GBP 12.50')).toBeTruthy();
     expect(document.body.textContent).not.toContain('US$12.50');
     reset();
+  });
+
+  // Main was red on 24 Dec 2026 from 1:36am London: New York was still on the 23rd, so a close dated by New York's
+  // day was two London sessions old and the page rightly left it out. The hour is set here so it is tried every run.
+  it.each([
+    ['1:36am in London, with New York still on the day before', '2026-12-24T01:36:00Z'],
+    ['2pm in London', '2026-12-23T14:00:00Z'],
+    ['11pm in London on a Sunday', '2026-12-20T23:00:00Z'],
+  ])('shows a London close at %s', async (_when, instant) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(instant));
+    try {
+      signals.push({ ...close({ symbol: 'ZZZ.L' }), currency: 'GBP' } as Held);
+      await open({ ...live, symbol: 'ZZZ.L', exchange: 'LSE', companyName: 'Zed Corp' });
+      expect(screen.getByText(/^Last close, /)).toBeTruthy();
+      expect(screen.getByText('GBP 12.50')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+      reset();
+    }
   });
 
   it('leaves the close out when the exchange is unknown and the quote names no currency', async () => {
