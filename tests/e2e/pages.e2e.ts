@@ -25,6 +25,8 @@ test('every sample address in the browser tests opens a real page', async ({ pag
   await asReturningVisitor(page);
   const samples = sampleAddresses(routes);
   expect(samples.length).toBeGreaterThan(routes.length / 2);
+  const read = new Set(samples.map((sample) => sample.address));
+  expect(Object.values(DYNAMIC).filter((address) => !read.has(address)), 'samples this check did not read').toEqual([]);
   const isThere = async (address: string) => {
     const answer = await page.request.get(address.split('#')[0], { timeout: 60_000 });
     return answer.status() < 400 && !(await answer.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
