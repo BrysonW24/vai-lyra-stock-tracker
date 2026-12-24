@@ -48,6 +48,8 @@ it('draws the five groups of the render, and opens a dated detail with its verdi
   }));
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cpi' ? { ...i, history: history.slice(-8), chartHistory: history } : i));
   render(<EconomyReport read={read} today="2026-12-15" />);
+  // The page carries the name the menu opens it by.
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Australian Economy');
   expect([...document.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(expect.arrayContaining(['Rates and prices', 'Growth', 'Jobs and pay', 'Households']));
   // Underemployment, participation and the contributions to growth are one tap deeper, in a detail.
   expect(tiles()).toHaveLength(11);

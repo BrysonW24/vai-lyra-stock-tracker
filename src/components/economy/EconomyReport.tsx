@@ -238,6 +238,9 @@ function Finding({ indicators, living }: { indicators: EconomyIndicator[]; livin
 }
 
 /** Number words for a count read at a glance ("Two figures"), digits past ten. */
+/** The page carries the name the menu opens it by (nav-pages.ts). explore-economy.html heads it "Australia's economy". */
+const ECONOMY_TITLE = 'Australian Economy';
+
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 function PackCard({ today }: { today?: string }) {
@@ -515,14 +518,14 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
 
   if (read.empty) {
     return <div className="mx-auto max-w-2xl space-y-4">
-      <PageHeader title="Australia's economy" />
+      <PageHeader title={ECONOMY_TITLE} />
       <NoFigures />
     </div>;
   }
 
   return (
     <div className="mx-auto min-w-0 max-w-[1200px] space-y-[12px] pb-24 xl:pb-6">
-      <PageHeader title="Australia's economy" sub="Latest official figures · ABS and RBA" />
+      <PageHeader title={ECONOMY_TITLE} sub="Latest official figures · ABS and RBA" />
       <Finding indicators={indicators} living={read.livingStandards} />
       {missing > 0 && (
         <Notice
@@ -568,7 +571,7 @@ function NoFigures() {
 
 /**
  * One figure as its own page (/economy/<figure>), how frame 3 opens on a phone: the render's back row,
- * "Australia's economy", over the figure's detail. Its related figures open their own pages.
+ * "Australian Economy", over the figure's detail. Its related figures open their own pages.
  */
 export function EconomyFigure({ read, id, today }: { read: EconomyRead; id: string; today?: string }) {
   const indicators = useMemo(() => [...read.questions.flatMap((q) => q.indicators), ...read.context], [read]);
@@ -576,7 +579,7 @@ export function EconomyFigure({ read, id, today }: { read: EconomyRead; id: stri
   const question = read.questions.find((q) => q.indicators.some((i) => i.id === id));
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-[12px] pb-24 xl:pb-6">
-      <PageHeader title="Australia's economy" backFallback="/economy" />
+      <PageHeader title={ECONOMY_TITLE} backFallback="/economy" />
       {read.empty || !indicator
         ? <NoFigures />
         : <TileDetail indicator={indicator} indicators={indicators} question={question} ask={(asked) => openLauncher('chat', asked)} today={today} named />}

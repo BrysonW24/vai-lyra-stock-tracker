@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 it('heads the figure with the page it belongs to, then its label and period, the figure, its change and its companion', () => {
   render(<EconomyFigure read={readEconomy(JUNE_2026)} id="cpi" today="2026-12-18" />);
-  expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(["Australia's economy"]);
+  expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Australian Economy']);
   expect(screen.getByLabelText('Back')).toBeTruthy();
   expect(screen.getByText('Inflation · year to Sep 2026')).toBeTruthy();
   // Rising inflation is bad for households, so its change is in the down tone, as drawn.
