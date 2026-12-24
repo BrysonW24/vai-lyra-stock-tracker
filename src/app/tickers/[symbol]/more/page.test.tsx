@@ -10,13 +10,15 @@ import type { FundamentalsRead } from '@/lib/fundamentals-live';
 import type { InsiderFilingsRead } from '@/lib/emerging-winner/insider-filings';
 import MorePage from './page';
 
-const mocks = vi.hoisted(() => ({ figures: vi.fn(), insider: vi.fn(), insiderKept: vi.fn(), quote: vi.fn(), retired: vi.fn(), data: { mode: 'demo' as 'demo' | 'supabase' } }));
+const mocks = vi.hoisted(() => ({ figures: vi.fn(), insider: vi.fn(), insiderKept: vi.fn(), quote: vi.fn(), retired: vi.fn(), data: { mode: 'demo' as 'demo' | 'solo' | 'supabase', amd: {} as Record<string, unknown> } }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => '/tickers/AMD/more' }));
 vi.mock('@/lib/data', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
   // A signed-in visitor's page is mode 'supabase' with an empty book; the older cases here keep the sample shape.
   const visitor = () => (mocks.data.mode === 'supabase' ? { mode: 'supabase' as const, portfolio: [], watchlist: [] } : {});
-  return { getDashboardData: async () => ({ ...demoDashboardData, ...visitor(), latestRun: { ...demoDashboardData.latestRun, coverage: { listed: 62, scored: 9, priceOnly: 0 } } }) };
+  // `mocks.data.amd` shapes AMD's row for one case: a stored scan, a daily read, an example row.
+  const signals = () => demoDashboardData.signals.map((signal) => (signal.symbol === 'AMD' ? { ...signal, ...mocks.data.amd } : signal));
+  return { getDashboardData: async () => ({ ...demoDashboardData, signals: signals(), ...visitor(), ...(mocks.data.mode === 'solo' ? { mode: 'solo' as const } : {}), latestRun: { ...demoDashboardData.latestRun, coverage: { listed: 62, scored: 9, priceOnly: 0 } } }) };
 });
 vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => ({ events: [], source: 'live', unavailable: false }) }));
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: mocks.retired }));
@@ -57,13 +59,17 @@ const row = (id: string) => screen.getByTestId(`more-row-${id}`);
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.data.mode = 'demo';
+  mocks.data.amd = {};
   mocks.figures.mockResolvedValue(OK_FIGURES);
   mocks.insiderKept.mockResolvedValue(TWO_SALES);
   mocks.insider.mockResolvedValue(TWO_SALES);
   mocks.quote.mockResolvedValue(null);
   mocks.retired.mockResolvedValue(false);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('More about a name', () => {
   it('names what each company row holds while it is shut, and never asks SEC for a shut row', async () => {
@@ -169,6 +175,68 @@ describe('More about a name', () => {
     expect(within(row('metrics')).getByText('Price vs moving averages', { exact: false })).toBeTruthy();
     expect(row('metrics').textContent).toMatch(/Since (last scan|the previous day)/);
     expect(screen.queryByText('Triggered because')).toBeNull();
+  });
+});
+
+/**
+ * The score's rows moved here from the stock page, where they sat under its red notice. The notice comes with
+ * them (lyra-reader-2, 24 Dec): an open row never prints a score from prices that failed or are old without
+ * saying so. The clock is pinned to one instant, 2pm Sydney on Thu 24 Dec 2026, so these read the same any day.
+ */
+describe('The score on More about says when its prices failed or are old', () => {
+  const NOW = new Date('2026-12-24T03:00:00Z');
+  const notice = () => screen.queryByTestId('more-score-notice')?.textContent ?? null;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
+
+  it('the live read failed and the stored scan is three days old: both rows open under the notice', async () => {
+    mocks.data.mode = 'supabase';
+    // What Production sends for a stored hourly scan: not a sample, no daily read, no day change.
+    mocks.data.amd = { sample: false, scoredOn: undefined, priceDay: undefined, scoredDay: undefined, priceChange1d: Number.NaN, lastUpdated: '2026-12-21T03:00:00Z' };
+    const first = await open({ open: 'read' });
+    expect(notice()).toContain('Prices did not load just now.');
+    expect(notice()).toContain('Last scan 3 days ago');
+    expect(row('read').textContent).toMatch(/Score \d+ out of 100/);
+    first.unmount();
+
+    await open({ open: 'metrics' });
+    expect(notice()).toContain('Prices did not load just now.');
+    expect(notice()).toContain('Last scan 3 days ago');
+  });
+
+  it('a daily read whose last close is two weeks back: the notice names that close', async () => {
+    mocks.data.mode = 'supabase';
+    mocks.data.amd = { sample: false, scoredOn: 'daily', priceDay: '2026-12-10', scoredDay: '2026-12-10', priceChange1d: Number.NaN, lastUpdated: '2026-12-10T21:00:00Z' };
+    const first = await open({ open: 'read' });
+    expect(notice()).toContain('These prices are out of date.');
+    expect(notice()).toContain('Last close Thu 10 Dec');
+    first.unmount();
+
+    await open({ open: 'metrics' });
+    expect(notice()).toContain('Last close Thu 10 Dec');
+  });
+
+  it('an example row in a browser with no database: the notice says the prices did not load', async () => {
+    mocks.data.mode = 'solo';
+    mocks.data.amd = { sample: true };
+    await open({ open: 'read' });
+    expect(notice()).toContain('Prices did not load just now.');
+  });
+
+  it('a daily read from the last session carries no notice, and neither does a shut row', async () => {
+    mocks.data.mode = 'supabase';
+    mocks.data.amd = { sample: false, scoredOn: 'daily', priceDay: '2026-12-23', scoredDay: '2026-12-23', priceChange1d: Number.NaN, lastUpdated: '2026-12-23T21:00:00Z' };
+    const fresh = await open({ open: 'read,metrics' });
+    expect(notice()).toBeNull();
+    fresh.unmount();
+
+    mocks.data.amd = { sample: false, scoredOn: undefined, priceDay: undefined, scoredDay: undefined, priceChange1d: Number.NaN, lastUpdated: '2026-12-21T03:00:00Z' };
+    await open();
+    expect(notice()).toBeNull();
+    cleanup();
+    await open({ open: 'figures' });
+    expect(notice()).toBeNull();
   });
 });
 

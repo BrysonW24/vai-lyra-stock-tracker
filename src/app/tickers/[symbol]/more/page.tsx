@@ -26,6 +26,7 @@ import { lookupMarketQuote } from '@/lib/market/quote';
 import { ofListed } from '@/lib/scan-coverage';
 import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { didNotLoadHeadline, figuresLine, insiderLine, openPanels } from '@/lib/ticker-more';
+import { readNotice } from '@/lib/ticker-screen';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 
 interface MorePageProps {
@@ -119,6 +120,9 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
   const insiderFailed = insider?.status === 'unavailable';
   const figuresFailed = figures.status === 'unavailable';
   const failed = [figuresFailed ? 'Company figures' : null, insiderFailed ? 'insider trades' : null].filter((name): name is string => name !== null);
+  // The score's two rows moved here from the stock page, where they sat under its red notice. An open row prints the
+  // score and its figures, so the same notice comes with them: the live read failed, or the prices are out of date.
+  const scoreNotice = open.includes('read') || open.includes('metrics') ? readNotice(signal, data.mode) : null;
 
   return (
     <AppShell data={data}>
@@ -186,6 +190,11 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
             </ul>
           </section>
 
+          {scoreNotice ? (
+            <div data-testid="more-score-notice">
+              <Notice kind="trouble" headline={scoreNotice.headline} facts={scoreNotice.facts} />
+            </div>
+          ) : null}
           {/* The stock page's old "More detail" block, whole, as two rows of its own (ticker-v3.html moves it here). */}
           <section aria-label="The score" className="terminal-panel rounded-panel px-4">
             <h2 className="-mx-4 px-[16px] pb-[4px] pt-[12px] text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">The score</h2>
