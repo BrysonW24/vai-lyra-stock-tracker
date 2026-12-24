@@ -64,6 +64,7 @@ export interface Fill {
   notional: number;
   simulatedFee: number;
   simulatedSlippage: number;
+  currency?: 'USD' | 'AUD' | null;
 }
 
 export interface BotRun {
@@ -89,6 +90,10 @@ export interface AccountPosition {
   unrealisedPnlPct: number;
   /** No scan price: marked at entry, so the P/L is fees only. */
   priceMissing?: boolean;
+  /** The currency its two prices are in; null when Lyra cannot name it. The value and profit are US dollars. */
+  currency?: 'USD' | 'AUD' | null;
+  /** No rate into US dollars: listed, and in none of the totals. */
+  notCounted?: boolean;
 }
 
 export interface Account {
@@ -109,6 +114,10 @@ export interface Account {
   avgLoss: number;
   expectancy: number;
   dataSource: 'persisted' | 'demo';
+  /** US dollars for one Australian dollar, and the trading day of that rate. */
+  audRate?: { rate: number; session: string };
+  /** Shares, held or sold, that no total holds because Lyra had no rate for them. */
+  notCounted?: string[];
   /** The site has accounts and nobody is signed in: a fill made now is saved nowhere. */
   signedOut?: boolean;
 }

@@ -76,6 +76,12 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
+const fx = vi.hoisted(() => ({ rate: null as null | { rate: number; from: string; to: string; session: string } }));
+vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async () => fx.rate }));
+vi.mock('@/lib/cache', async (original) => ({
+  ...(await original<typeof import('@/lib/cache')>()),
+  cached: async (_key: string, _ttl: number, read: () => Promise<unknown>) => read(),
+}));
 
 import { NextRequest } from 'next/server';
 import { GET as readAccount } from '@/app/api/trading/paper-account/route';
@@ -334,5 +340,44 @@ describe('typed commands', () => {
     await executeBotRun(order(3), null);
     expect(await type('flags')).toMatchObject({ ok: false, lines: ['Sign in to see your alerts.'] });
     expect(listFlags('demo').some((flag) => flag.message.includes(`BUY 3 ${NAME}`))).toBe(false);
+  });
+});
+
+describe('a saved account that also holds an Australian share', () => {
+  /** Ten shares at A$40, and A$100 made on ten sold before. */
+  const seed = () => {
+    db.tables = {
+      paper_accounts: [{ id: 'acct', user_id: 'reader-a', name: 'Lyra Paper', starting_cash: 5000 }],
+      paper_positions: [{ id: 'p', paper_account_id: 'acct', user_id: 'reader-a', symbol: 'ZZT.AX', quantity: 10, average_price: 40 }],
+      paper_trades: [
+        { id: 't1', paper_account_id: 'acct', user_id: 'reader-a', symbol: 'ZZT.AX', entry_price: 40, quantity: 10, fees: 0, exit_time: null },
+        { id: 't2', paper_account_id: 'acct', user_id: 'reader-a', symbol: 'ZZT.AX', entry_price: 30, quantity: 10, fees: 0, exit_time: '2026-12-20T01:00:00Z', realised_pnl: 100 },
+      ],
+    };
+  };
+  afterEach(() => void (fx.rate = null));
+
+  it('adds both up in US dollars and leaves the stored rows alone', async () => {
+    seed();
+    const stored = structuredClone(db.tables);
+    fx.rate = { rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' };
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ totalInvested: 260, realisedPnl: 65, equity: 5065, audRate: { session: '2026-12-24' } });
+    expect(db.tables).toMatchObject(stored);
+  });
+
+  it('puts no point on the account line while a share cannot be counted, and one when it can', async () => {
+    seed();
+    expect((await executeBotRun(order(1), owner)).status).toBe('paper_executed');
+    expect(db.tables.paper_equity_snapshots ?? []).toEqual([]);
+    fx.rate = { rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' };
+    await executeBotRun(order(1), owner);
+    expect(db.tables.paper_equity_snapshots).toHaveLength(1);
+  });
+
+  it('can still be sold when no rate can be read, with the result in its own currency', async () => {
+    seed();
+    const closed = await runClose('ZZT.AX', owner);
+    expect(closed).toMatchObject({ status: 'closed', fill: { currency: 'AUD' } });
+    expect(flags()[0].message).toContain('A$');
   });
 });

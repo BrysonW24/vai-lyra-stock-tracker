@@ -12,6 +12,7 @@
  * bleed the security audit flagged. Still in-memory (best-effort on serverless); durable per-user
  * sessions arrive with the Supabase persistence pass.
  */
+import { moneyNamed, signedMoneyNamed } from '@/lib/money-named';
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { proposeBotRun, executeBotRun, runClose } from './paper-bot';
@@ -62,12 +63,15 @@ const HELP: string[] = [
 ];
 
 const money = (n: number) => `$${n.toLocaleString()}`;
+/** A share's price in its own currency. The session store does not name one, so its prices stay plain. */
+const ownPrice = (n: number, currency: string | null | undefined) => (currency === undefined ? `${n}` : moneyNamed(n, currency));
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
 
 const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now, so try again soon.'] };
 
 function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSummary>>>): string[] {
   return [
+    ...(s.notCounted ? [`not counted, no exchange rate: ${s.notCounted.join(', ')}`] : []),
     `equity ${money(s.equity)}  ·  unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`,
     `${s.openPositions} open position${s.openPositions === 1 ? '' : 's'}  ·  ${s.fillCount} fill${s.fillCount === 1 ? '' : 's'}`,
   ];
@@ -107,7 +111,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
       if (!s.positions.length) return { ok: true, kind: 'positions', lines: ['No open paper positions. Try `propose NVDA 10`.'] };
-      return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${p.avgEntryPrice} -> ${p.currentPrice}  ${signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
+      return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? 'not counted' : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
     }
 
     case 'pnl': {
@@ -167,7 +171,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       }
       setPending(identity, null);
       const f = run.fill;
-      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${f.fillPrice} · notional ${money(f.notional)} (fee ${f.simulatedFee}, slippage ${f.simulatedSlippage}).`] };
+      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${moneyNamed(f.fillPrice, f.currency)} · notional ${moneyNamed(f.notional, f.currency)} (fee ${moneyNamed(f.simulatedFee, f.currency)}, slippage ${moneyNamed(f.simulatedSlippage, f.currency)}).`] };
     }
 
     case 'close': {
@@ -177,7 +181,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (run.status === 'no_position') return { ok: false, kind: 'no_position', lines: [`No open ${symbol} position to close.`] };
       if (run.status === 'blocked_by_risk') return { ok: false, kind: 'blocked', lines: [`Close blocked by the risk gate for ${symbol}.`] };
       if (run.status !== 'closed' || !run.fill) return { ok: false, kind: 'error', lines: [run.error ?? `Could not close ${symbol}.`] };
-      return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${run.fill.fillPrice} · realised P/L ${run.realisedPnl !== undefined ? signed(run.realisedPnl) : 'n/a'}`] };
+      return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${moneyNamed(run.fill.fillPrice, run.fill.currency)} · realised P/L ${run.realisedPnl !== undefined ? signedMoneyNamed(run.realisedPnl, run.fill.currency) : 'n/a'}`] };
     }
 
     case 'flags':
