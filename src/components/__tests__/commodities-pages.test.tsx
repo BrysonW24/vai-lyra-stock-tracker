@@ -84,7 +84,7 @@ describe('/commodities/[slug]', () => {
     expect(rows[0]!.textContent).toContain('$120.00');
     // The move names its day, and the foot names whose prices these are.
     expect(rows[0]!.textContent).toContain('+2.0% today');
-    expect(screen.getByText(/not from filings · Their prices: Yahoo Finance · /)).toBeTruthy();
+    expect(screen.getByText(/not from filings · Their prices: Yahoo Finance ·$/)).toBeTruthy();
     // The stored row with no day change shows its price and no move.
     expect(rows[1]!.textContent).toContain('$50.00');
     expect(rows[1]!.textContent).not.toMatch(/%/);
