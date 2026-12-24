@@ -67,4 +67,7 @@ test('a row opens its route, and a step on a laptop says what happens there', as
   await expect(main.getByText('Yes: answered with no model')).toBeVisible();
   await expect(page).toHaveURL(/\/transparency\/routes$/);
   await shot(page, `ai-${info.project.name}-1280-routes`);
+  // The narrowest width that shows the laptop rows: thirteen pictures still fit beside the name and the count.
+  await page.setViewportSize({ width: 1024, height: 900 });
+  expect(await main.evaluate((element) => [...element.querySelectorAll('*')].filter((one) => one.getBoundingClientRect().right > innerWidth + 1).length)).toBe(0);
 });

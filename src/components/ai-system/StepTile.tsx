@@ -30,13 +30,12 @@ export function StepTile({ kind, quiet = false, size = 'full' }: { kind: StepKin
   );
 }
 
-/** What each picture means. A phone shows the ones that are not plain from their shape, as drawn. */
+/** What each picture means, all of them on a phone too: the small ones there cannot be pressed to ask. */
 export function KindKey() {
-  const plain: StepKind[] = ['you', 'clock', 'read', 'out'];
   return (
-    <ul aria-label="Key" className="flex flex-wrap gap-x-[16px] gap-y-[8px] text-xs text-ink-2">
+    <ul aria-label="Key" className="flex flex-wrap gap-x-[14px] gap-y-[8px] text-xs text-ink-2">
       {(Object.keys(LOOK) as StepKind[]).map((kind) => (
-        <li key={kind} className={`items-center gap-[6px] ${plain.includes(kind) ? 'hidden lg:flex' : 'flex'}`}><StepTile kind={kind} size="key" />{KIND_WORDS[kind]}</li>
+        <li key={kind} className="flex items-center gap-[6px]"><StepTile kind={kind} size="key" />{KIND_WORDS[kind]}</li>
       ))}
       <li className="flex items-center gap-[6px]"><span aria-hidden className={`h-[24px] w-[24px] rounded-[6px] ${QUIET}`} />Not built yet</li>
     </ul>

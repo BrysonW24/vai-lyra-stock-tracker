@@ -9,14 +9,19 @@ import { ROUTES_AT } from './groups';
 import { StateMark } from './marks';
 import { StepTile } from './StepTile';
 
+/** The half dot never stands alone: every step can work and the job still not be on for everyone. */
+function Partial({ route, at }: { route: Route; at: string }) {
+  return route.partial ? <span className={`${at} items-center gap-[6px] text-xs text-ink-2`}><StateMark state={route.state} small />{route.partial}</span> : null;
+}
+
 /** "9 of 13 steps work": what is true today, added up from the list. */
 function Today({ route }: { route: Route }) {
   const today = stepsToday(route);
   if (route.state === 'planned') return <span className="hidden rounded-full bg-blue-tint px-[8px] py-[2px] text-blue-info lg:inline">Not built yet</span>;
   return (
-    <span className="flex items-center gap-[6px] text-ink-3">
-      {route.state === 'working' ? null : <StateMark state={route.state} small />}
+    <span className="grid gap-[2px] text-right text-ink-3">
       <span>{today === route.steps.length ? `All ${today}` : `${today} of ${route.steps.length}`}<span className="sr-only lg:not-sr-only"> steps work</span></span>
+      <Partial route={route} at="hidden lg:flex" />
     </span>
   );
 }
@@ -47,7 +52,7 @@ export function RouteRows({ routes }: { routes: Route[] }) {
                 <li key={route.id} className={`relative border-line px-[16px] hover:bg-well ${at === 1 ? 'border-t max-lg:first:border-t-0' : 'border-t first:border-t-0'}`}>
                   <div className="flex min-h-[60px] items-center gap-[12px] py-[8px] lg:gap-[16px] lg:py-0">
                     <div className="grid min-w-0 flex-1 gap-[6px] lg:flex lg:items-center lg:gap-[16px]">
-                      <div className="flex items-baseline justify-between gap-[8px] lg:w-[236px] lg:shrink-0">
+                      <div className="flex items-baseline justify-between gap-[8px] lg:w-[200px] xl:w-[236px] lg:shrink-0">
                         <Link href={`${ROUTES_AT}/${route.id}`} prefetch={false} className={`text-body font-semibold leading-[1.3] after:absolute after:inset-0 after:content-[''] ${quiet ? 'text-ink-2' : 'text-ink'}`}>
                           {route.name}{quiet ? <span className="sr-only">, not built yet</span> : null}
                         </Link>
@@ -56,10 +61,11 @@ export function RouteRows({ routes }: { routes: Route[] }) {
                       <span aria-hidden className="flex gap-[2px] lg:hidden">
                         {route.steps.map((one, index) => <StepTile key={index} kind={one.kind} quiet={quiet || one.coming} size="line" />)}
                       </span>
+                      <Partial route={route} at="flex lg:hidden" />
                       <div className="relative z-10 hidden min-w-0 flex-1 items-center lg:flex">
                         {route.steps.map((one, index) => (
                           <Fragment key={index}>
-                            {index ? <span aria-hidden className="pointer-events-none h-[2px] min-w-[8px] flex-1 bg-line-strong" /> : null}
+                            {index ? <span aria-hidden className="pointer-events-none h-[2px] min-w-[4px] flex-1 bg-line-strong" /> : null}
                             <button
                               type="button"
                               aria-expanded={shown === index}
@@ -73,12 +79,12 @@ export function RouteRows({ routes }: { routes: Route[] }) {
                         ))}
                       </div>
                     </div>
-                    <span className="hidden w-[128px] shrink-0 justify-end text-xs lg:flex"><Today route={route} /></span>
+                    <span className="hidden w-[140px] shrink-0 justify-end text-xs lg:flex"><Today route={route} /></span>
                     <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 lg:hidden" />
                   </div>
                   <div aria-live="polite" className="hidden lg:block">
                     {step ? (
-                      <p className="flex flex-wrap items-baseline gap-x-[8px] pb-[12px] text-sub text-ink-2 lg:pl-[252px]">
+                      <p className="flex flex-wrap items-baseline gap-x-[8px] pb-[12px] text-sub text-ink-2 lg:pl-[216px] xl:pl-[252px]">
                         <b className="font-semibold text-ink">{step.title}</b>
                         <span>{step.line}</span>
                         {quiet || step.coming ? <span className="text-blue-info">Not built yet</span> : null}

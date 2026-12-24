@@ -24,6 +24,8 @@ export interface Route {
   state: State;
   /** Said once on the route's own page, where the state needs a reason. */
   why?: string;
+  /** The same in a few words, beside the half dot on its row: what is partial about it. */
+  partial?: string;
   steps: Step[];
   /** What has to be built before the steps still to come. */
   first?: FirstId;
@@ -54,7 +56,7 @@ export const ROUTES: Route[] = [
     ],
   },
   {
-    id: 'morning', name: 'The morning read', state: 'partly', why: 'It is not on for everyone yet.', first: 'idea-record',
+    id: 'morning', name: 'The morning read', state: 'partly', why: 'It is not on for everyone yet.', partial: 'Not for everyone yet', first: 'idea-record',
     steps: [
       { kind: 'clock', title: 'Mornings, Sydney', line: 'After a US session, and again in the evening' },
       { kind: 'code', title: 'Sent already?', line: 'Checked for each person', stop: 'Yes: nobody gets it twice' },
@@ -102,7 +104,7 @@ export const ROUTES: Route[] = [
     ],
   },
   {
-    id: 'telegram', name: 'A question on Telegram', state: 'partly', why: 'Only invited people get answers, in their own chat.',
+    id: 'telegram', name: 'A question on Telegram', state: 'partly', why: 'Only invited people get answers, in their own chat.', partial: 'Invited people only',
     steps: [
       { kind: 'you', title: 'You send a message', line: 'In your own chat with Lyra' },
       { kind: 'code', title: 'Are you invited?', line: 'Only invited people get answers', stop: 'No: you get commands, not answers' },

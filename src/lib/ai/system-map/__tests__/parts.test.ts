@@ -54,6 +54,8 @@ describe('the facts that are counted or named', () => {
     // Every part still to come says which route it changes, but for the thumbs, which are on none.
     for (const item of allItems(PARTS).filter((one) => one.later && one.id !== 'your-thumbs')) expect(ROUTE_OF[item.id], item.id).toBeTruthy();
     for (const route of ROUTES) {
+      // A half dot always says what is partial.
+      expect(Boolean(route.partial && route.why), route.id).toBe(route.state === 'partly');
       // One short line for every step, so a tap always says something.
       for (const step of route.steps) expect(step.line.length, `${route.id}: ${step.title}`).toBeGreaterThan(0);
       if (route.state === 'planned') {
@@ -74,7 +76,7 @@ describe('the facts that are counted or named', () => {
   it('shows a reader no file name, address, setting, table or number a caller could plan around', () => {
     const words = [...PARTS, ...CAN_DO].flatMap((group) => [group.name, ...group.items.flatMap((item) => [item.name, ...item.today, item.later ?? ''])]);
     words.push(...Object.values(FIRST).flatMap((one) => [one.name, one.line]), ...Object.values(MODEL_NAMES).flatMap((one) => [one.name, one.line]));
-    words.push(...ROUTES.flatMap((route) => [route.name, route.why ?? '', ...route.steps.flatMap((step) => [step.title, step.line, step.stop ?? ''])]));
+    words.push(...ROUTES.flatMap((route) => [route.name, route.why ?? '', route.partial ?? '', ...route.steps.flatMap((step) => [step.title, step.line, step.stop ?? ''])]));
     for (const line of words) {
       expect(line).not.toMatch(/\.(ts|tsx|py|yml|json|sql)\b|\/api\/|https?:|[a-z]+_[a-z]+|[A-Z]{3,}_[A-Z]+/);
       expect(line).not.toMatch(/\d+ (a|per) (day|minute|person)|answers a day/i);

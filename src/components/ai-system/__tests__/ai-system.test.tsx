@@ -188,6 +188,14 @@ describe('the routes', () => {
     expect(row.textContent).toContain(`${ask.steps.filter((step) => !step.coming).length} of ${ask.steps.length} steps work`);
   });
 
+  it('says in words what is partial beside a half dot, and names every picture in the key', async () => {
+    await draw((await import('@/app/transparency/routes/page')).default());
+    const row = screen.getByRole('link', { name: 'A question on Telegram' }).closest('li')!;
+    expect(row.textContent).toContain('Invited people only');
+    const key = within(screen.getByRole('list', { name: 'Key' })).getAllByRole('listitem').map((one) => one.textContent);
+    expect(key).toEqual(['You', 'A clock', 'Plain code', 'Reads', 'A model', 'A check', 'The end', 'Not built yet']);
+  });
+
   it('says what happens at a step when its picture is pressed, one step at a time', async () => {
     await draw((await import('@/app/transparency/routes/page')).default());
     const press = (name: string) => fireEvent.click(screen.getAllByRole('button', { name })[0]!);
