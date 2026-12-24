@@ -1,0 +1,43 @@
+'use client';
+
+import { StatTiles } from '@/components/ScreenKitCards';
+import { useHoldingActions } from '@/components/portfolio/DividendsPanel';
+import { bookDividends, figureTiles, type DayFigure } from '@/lib/portfolio-figures';
+import { convert, currencyOf, type FxRates } from '@/lib/portfolio-totals';
+import type { PortfolioHolding } from '@/types/scanner';
+
+/** The figures under the first card (portfolio-v3.html): worth now, the day's move, and a year of dividends. */
+export function BookFigures({
+  holdings,
+  worth,
+  days,
+  fx,
+  account,
+  dividends,
+}: {
+  holdings: PortfolioHolding[];
+  worth: Array<{ currency: string; value: number }>;
+  days: DayFigure[];
+  /** The rate the total was worked out with. */
+  fx: FxRates | null;
+  account: boolean;
+  /** False where dividends are not read: then the page says nothing of them. */
+  dividends: boolean;
+}) {
+  const actions = useHoldingActions(dividends ? holdings : [], account);
+  const inOne = worth.length === 1;
+  const paid = !dividends || worth.length === 0 ? undefined
+    : actions === 'loading' ? ('reading' as const)
+    : actions === null ? null
+    : worth.flatMap(({ currency }) => {
+        const held = inOne ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
+        return bookDividends(held, actions, currency, (amount, from) => convert(amount, from, currency, inOne ? fx : null)) ?? [];
+      });
+  const { tiles, notes } = figureTiles({ worth, days, dividends: paid });
+  return (
+    <>
+      {tiles.length > 0 && <StatTiles tiles={tiles} />}
+      {notes.map((note) => <p key={note} className="mt-2 px-1 text-small text-ink-2">{note}</p>)}
+    </>
+  );
+}

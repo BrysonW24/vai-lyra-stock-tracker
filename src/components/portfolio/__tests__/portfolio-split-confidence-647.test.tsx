@@ -73,7 +73,8 @@ describe.each(splitMarkets)('Portfolio split confidence for $symbol', ({ symbol,
     const detail = screen.getByRole('region', { name: 'Dividends and splits' });
     await within(detail).findByText('No dividend listed in the last 12 months.');
     const headline = screen.getByRole('region', { name: 'Portfolio total' });
-    const gain = screen.getByRole('region', { name: 'Portfolio total' });
+    // The gain since you bought sits beside what was paid, one tap in.
+    const gain = container.querySelector('[data-book-stats]')!;
     // The headline and the phone rows draw book money in whole dollars (portfolio.html); the table keeps cents.
     await waitFor(() => expect(gain.textContent).toContain(formatWholeCurrency(90, currency)));
     const desktopRow = screen.getByRole('row', { name: new RegExp(symbol, 'i') });
@@ -114,9 +115,9 @@ it('keeps the dated holding in the total when the other currency has an unresolv
     { symbol: 'NVDA', quantity: 3, averageBuyPrice: 120, purchaseDate: '2025-01-02' },
     { symbol: 'XYZ.AX', quantity: 3, averageBuyPrice: 1200 },
   ]);
-  render(<PortfolioView data={{ ...dashboard, fx: { asOf: '10 Dec', usdPer: { AUD: 0.65 } } }} firstView showDividends />);
+  const { container } = render(<PortfolioView data={{ ...dashboard, fx: { asOf: '10 Dec', usdPer: { AUD: 0.65 } } }} firstView showDividends />);
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
-  const gain = screen.getByRole('region', { name: 'Portfolio total' });
+  const gain = container.querySelector('[data-book-stats]')!;
   await screen.findByText(/left out of value, cost and gain/i);
   expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
   expect(gain.textContent).toContain(formatWholeCurrency(90, 'USD'));
@@ -136,7 +137,8 @@ it("keeps today's change for the rest of the book, and says a purchase date sett
   expect(within(note).getByRole('link', { name: 'Add purchase date for NVDA' }).getAttribute('href')).toBe('/holdings?date=NVDA');
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
   // MSFT alone: 3 at $150 is $450, up 2% on the day, so $8.82 of it is today's.
-  await waitFor(() => expect(headline.textContent).toContain('on Thursday, without NVDA'));
+  await waitFor(() => expect(headline.textContent).toContain("The day's move leaves out NVDA."));
   expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
-  expect(headline.textContent).toContain('+$9 (+2.0%)');
+  // It is one holding of two, so it says so in place of a percent.
+  expect(headline.textContent).toContain('On Thursday+$91 of 2 holdings');
 });

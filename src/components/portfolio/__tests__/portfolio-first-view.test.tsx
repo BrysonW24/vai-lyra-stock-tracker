@@ -38,13 +38,17 @@ describe('the portfolio first view', () => {
     const signals = [{ symbol: 'NVDA', priceChange1d: 20 }] as DashboardData['signals'];
     const { container, rerender } = render(<PortfolioView data={{ ...data, signals }} firstView />);
     const total = screen.getByRole('region', { name: 'Portfolio total' });
-    expect(total.textContent).toContain('+$200 (+20.0%) last session');
-    expect(total.textContent).toContain('+$200 (+20.0%) since you bought');
+    expect(total.textContent).toContain('Last session+$200+20.0%');
+    expect(container.querySelector('[data-book-stats]')?.textContent).toContain('Since you bought+$200 (+20.0%)');
     expect(container.querySelector('[data-view="list"]')?.textContent).toContain('+20.0% last session');
     rerender(<PortfolioView data={{ ...data, signals, portfolio: [holding, { ...holding, symbol: 'AAPL' }] }} firstView />);
-    expect(total.textContent).not.toMatch(/today|last session/);
+    // AAPL's move was not read: the figure is said to be one holding's of two, with no percent for the book.
+    expect(total.textContent).toContain('Last session+$2001 of 2 holdings');
+    expect(total.textContent).toContain("The day's move leaves out AAPL.");
+    expect(total.textContent).not.toContain('+20.0%');
     rerender(<PortfolioView data={{ ...data, signals: signals.map((row) => ({ ...row, sample: true })) }} firstView />);
-    expect(total.textContent).not.toMatch(/today|last session/);
+    expect(total.textContent).not.toMatch(/today|last session/i);
+    expect(total.textContent).toContain('Latest move not known.');
     expect(container.querySelector('[data-view="list"]')?.textContent).not.toMatch(/today|last session/);
   });
 
@@ -68,14 +72,24 @@ describe('the portfolio first view', () => {
     expect(heads.find((th) => th.textContent === 'Market Value')?.querySelector('button')).toBeNull();
   });
 
-  it('leads with the value and then the gain, with the detail counts folded', () => {
+  it('leads with the value, with the gain and the detail counts folded', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const total = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
     // Whole dollars, as the render draws book money.
-    expect(total.textContent!.indexOf('$1,200')).toBeGreaterThan(-1);
-    expect(total.textContent!.indexOf('+$200')).toBeGreaterThan(total.textContent!.indexOf('$1,200'));
-    expect(total.textContent).toContain('since you bought');
-    expect(container.querySelector('[data-book-stats]')?.closest('details')?.open).toBe(false);
+    expect(total.textContent).toContain('Worth now$1,200');
+    const stats = container.querySelector('[data-book-stats]')!;
+    expect(stats.textContent).toContain('Since you bought+$200');
+    expect(stats.closest('details')?.open).toBe(false);
+  });
+
+  it('counts a move the scan did not read from the quote that priced the holding, and never as a flat day', () => {
+    const unread = [{ symbol: 'NVDA', priceChange1d: 0, dayChangeUnread: true }] as unknown as DashboardData['signals'];
+    const { container, rerender } = render(<PortfolioView data={{ ...data, signals: unread }} firstView />);
+    const total = screen.getByRole('region', { name: 'Portfolio total' });
+    expect(total.textContent).toContain('Latest move not known.');
+    expect(container.querySelector('[data-view="list"]')?.textContent).not.toMatch(/last session/i);
+    rerender(<PortfolioView data={{ ...data, signals: unread, portfolio: [{ ...holding, dayChangePct: 20 }] }} firstView />);
+    expect(total.textContent).toContain('+$200+20.0%');
   });
   it('says what the gain is on through How it works, and keeps what was paid one tap deeper', () => {
     const { container } = render(<PortfolioView data={data} firstView />);

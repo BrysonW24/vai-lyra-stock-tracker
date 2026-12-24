@@ -146,6 +146,12 @@ interface Sized {
 }
 
 const rateOf = (currency: string, audPerUsd: number | null): number | null => (currency === 'AUD' ? 1 : currency === 'USD' ? audPerUsd : null);
+/** What one unit of `from` is worth in `to`: 1 for the same currency, null with no rate for either. */
+function rateInto(from: string, to: string, audPerUsd: number | null): number | null {
+  if (from === to) return 1;
+  const [a, b] = [rateOf(from, audPerUsd), rateOf(to, audPerUsd)];
+  return a !== null && b !== null && b > 0 ? a / b : null;
+}
 
 /**
  * One entry a name, lots added together. A lot with no price or no rate adds nothing; a name with none is left out.
@@ -254,15 +260,15 @@ export interface DayPush {
   symbol: string;
   /** This holding's part of the book's move on the day, in percentage points. */
   points: number;
-  /** The same change in Australian dollars, at the one rate used for the whole book. */
-  aud: number;
+  /** The same change in money, in the currency asked for, at the one rate used for the whole book. */
+  money: number;
 }
 
 export interface DayPushes {
   /** The book's move on the day, in percent: the pushes added together. */
   totalPct: number;
-  /** The same move in Australian dollars: the pushes' dollars added together. */
-  totalAud: number;
+  /** The same move in money: the pushes' money added together. */
+  totalMoney: number;
   /** The largest lift first, the largest drag last. */
   pushes: DayPush[];
   /** Holdings with no move read, no price, or a currency with no rate here. They are not counted as unmoved. */
@@ -273,14 +279,15 @@ export interface DayPushes {
  * What moved the book on the day: the same sum as the morning guide's line, over every holding with a rate.
  * `moveOf` is the day's percent the page already shows on a holding's row, so the two cannot disagree.
  * Each holding's move is over its own latest session, and one rate is used on both sides of it, so a
- * currency's own move on the day is not in these figures. Null when no holding has a move.
+ * currency's own move on the day is not in these figures. Money is in `currency`, the one the page prints
+ * the total in, and a book held in that currency alone needs no rate. Null when no holding has a move.
  */
-export function dayPushes(holdings: PortfolioHolding[], moveOf: (holding: PortfolioHolding) => number | null, audPerUsd: number | null): DayPushes | null {
+export function dayPushes(holdings: PortfolioHolding[], moveOf: (holding: PortfolioHolding) => number | null, audPerUsd: number | null, currency = 'AUD'): DayPushes | null {
   const changes = new Map<string, number>();
   const leftOut: string[] = [];
   let before = 0;
   for (const holding of holdings) {
-    const rate = rateOf(currencyOf(holding), audPerUsd);
+    const rate = rateInto(currencyOf(holding), currency, audPerUsd);
     const move = moveOf(holding);
     if (!isPriced(holding) || rate === null || move === null || !Number.isFinite(move) || move <= -100) {
       if (!leftOut.includes(holding.symbol)) leftOut.push(holding.symbol);
@@ -291,10 +298,10 @@ export function dayPushes(holdings: PortfolioHolding[], moveOf: (holding: Portfo
     changes.set(holding.symbol, (changes.get(holding.symbol) ?? 0) + holding.marketValue * rate - was);
   }
   if (changes.size === 0 || !(before > 0)) return null;
-  const pushes = [...changes].map(([symbol, change]) => ({ symbol, points: (change / before) * 100, aud: change })).sort((a, b) => b.points - a.points || a.symbol.localeCompare(b.symbol));
+  const pushes = [...changes].map(([symbol, change]) => ({ symbol, points: (change / before) * 100, money: change })).sort((a, b) => b.points - a.points || a.symbol.localeCompare(b.symbol));
   return {
     totalPct: pushes.reduce((sum, push) => sum + push.points, 0),
-    totalAud: pushes.reduce((sum, push) => sum + push.aud, 0),
+    totalMoney: pushes.reduce((sum, push) => sum + push.money, 0),
     pushes,
     leftOut: leftOut.filter((name) => !changes.has(name)),
   };

@@ -9,12 +9,12 @@ import { CircleDollarSign } from 'lucide-react';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { clockTime, formatCurrency, formatShares } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
-import type { Dividend, HoldingActions } from '@/lib/market/corporate-actions';
+import type { Dividend } from '@/lib/market/corporate-actions';
+import { EX_DATE_ZONE, yearOfDividends, yearPaid } from '@/lib/portfolio-figures';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { panelClass } from '@/lib/ui';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 
-const DAY_MS = 86_400_000;
 const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const money = (dividend: Dividend, currency: string | null) =>
   `${currency ? `${currency} ` : ''}${dividend.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
@@ -22,11 +22,8 @@ const money = (dividend: Dividend, currency: string | null) =>
 /** The day a stored read was made, in the reader's own time, e.g. "11 Dec 2026". */
 const readDay = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Sydney' });
 
-/** The zone ex-dividend dates are stated in. */
-const EX_DATE_ZONE = 'America/New_York';
-
 /** The dividends and splits read for these holdings: null when the read failed. */
-function useHoldingActions(held: ReadonlyArray<{ symbol: string }>, account: boolean): ActionsBySymbol | null | 'loading' {
+export function useHoldingActions(held: ReadonlyArray<{ symbol: string }>, account: boolean): ActionsBySymbol | null | 'loading' {
   const [actions, setActions] = useState<ActionsBySymbol | null | 'loading'>('loading');
   const key = holdingsKey(held);
   useEffect(() => {
@@ -43,17 +40,6 @@ function useHoldingActions(held: ReadonlyArray<{ symbol: string }>, account: boo
   return actions;
 }
 
-/** Ex-dividend dates are New York dates, so upcoming and recent split on the New York day, not the UTC day. */
-function yearOfDividends(known: HoldingActions | null | undefined, symbol: string, now: Date) {
-  const today = symbol.endsWith('.AX') ? localDayIso(now, 'Australia/Sydney') : localDayIso(now, EX_DATE_ZONE);
-  const yearAgo = localDayIso(new Date(now.getTime() - 365 * DAY_MS), EX_DATE_ZONE);
-  return {
-    upcoming: known?.dividends.filter((d) => d.exDate > today) ?? [],
-    recent: known?.dividends.filter((d) => d.exDate <= today && d.exDate >= yearAgo).reverse() ?? [],
-    splits: known?.splits.filter((split) => split.date >= yearAgo) ?? [],
-  };
-}
-
 /**
  * What a holding's last 12 months of dividends come to on the shares held now: "$0.80 a year". Words, never
  * a figure, when the read failed, the share count is in doubt or the currency is not one Lyra can name.
@@ -61,13 +47,11 @@ function yearOfDividends(known: HoldingActions | null | undefined, symbol: strin
 export function yearlyDividendWords(holding: Pick<PortfolioHolding, 'symbol' | 'quantity' | 'splitCheck' | 'splitUnclear'>, actions: ActionsBySymbol | null | 'loading', now: Date = new Date()): { text: string; counted: boolean } {
   const said = (text: string) => ({ text, counted: false });
   if (actions === 'loading') return said('Reading dividends');
-  const known = actions?.[holding.symbol];
-  if (!known) return said('Data unavailable');
-  const { recent } = yearOfDividends(known, holding.symbol, now);
-  if (!recent.length) return said('None in the last 12 months');
-  if (holding.splitCheck || holding.splitUnclear || !/^[A-Z]{3}$/.test(known.currency ?? '')) return said(`${recent.length} in the last 12 months`);
-  const total = recent.reduce((sum, dividend) => sum + dividend.amount, 0) * holding.quantity;
-  return { text: `${formatCurrency(total, known.currency as string)} a year`, counted: true };
+  const year = yearPaid(holding, actions, now);
+  if (!year) return said('Data unavailable');
+  if (!year.times) return said('None in the last 12 months');
+  if (year.amount === null) return said(`${year.times} in the last 12 months`);
+  return { text: `${formatCurrency(year.amount, year.currency)} a year`, counted: true };
 }
 
 /** One holding's Dividends row, opening in place to each payment. */
