@@ -135,6 +135,11 @@ describe('similar companies', () => {
     expect(got.peers.found).toBe(3);
   });
 
+  it('never sets a US company beside a price in another currency, nor an Australian stock beside US ones', () => {
+    expect(fairValue(company(), [...three, peer(4, 50, { symbol: 'RMD.AX' })], TODAY).peers.found).toBe(3);
+    expect(fairValue(company({ symbol: 'RMD.AX' }), three, TODAY).peers).toMatchObject({ own: null, named: [], found: 0 });
+  });
+
   it('ignores other industries, and has no peers without a recorded one', () => {
     expect(fairValue(company(), three.map((other) => ({ ...other, industry: '3674' })), TODAY).peers.found).toBe(0);
     const got = shown(fairValue(company({ industry: null }), three.map((other) => ({ ...other, industry: null })), TODAY));
@@ -212,6 +217,10 @@ describe('when there is no estimate', () => {
     ['financial', { industry: '6021' }],
     ['financial', { industry: '6798' }],
     ['foreign_report', { accounts: accounts({ form: '20-F' }) }],
+    ['australian', { symbol: 'BHP.AX', cik: null, industry: null, accounts: null }],
+    // ResMed is on the ASX and files US accounts: its price is in Australian dollars and its accounts are not.
+    ['australian', { symbol: 'RMD.AX' }],
+    ['not_us', { symbol: 'VOD.L' }],
     ['no_accounts', { accounts: null }],
     ['stale', { accounts: accounts({ years: [year('2024-12-31')] }) }],
     ['no_price', { prices: { dates: ['2026-11-01'], closes: [45] } }],

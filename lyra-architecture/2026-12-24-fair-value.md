@@ -49,6 +49,7 @@ One plain sentence replaces the estimate. The peer table can still show where it
 
 | Case | Rule | Examples |
 | --- | --- | --- |
+| Australian stocks | US stocks only. Australian company accounts need paid data, and the founder said no to paying on 24 December 2026. This holds even when the company also files US accounts, because its ASX price is in Australian dollars | BHP.AX, RMD.AX |
 | Loss-makers | Lost money in the last year, or three-year average free cash is zero or less | RIVN, SNOW |
 | Banks, insurers, property trusts | SEC industry codes 6000 to 6799: their cash and debt mean something different | JPM, BAC, BRK.B, O |
 | Too little history | Fewer than five annual reports (four for the cash-flow range) | RDDT, ARM |
@@ -112,7 +113,7 @@ Title: **Fair-value estimate**
 
 Under it, always: "An estimate, not advice. Small changes in the assumptions move it a long way. A price below a range is not a reason to buy. Check the company's health and why it fell."
 
-When nothing is shown: "No estimate for JPM. Banks' cash and debt do not fit these methods."
+When nothing is shown: "No estimate for JPM. Banks' cash and debt do not fit these methods." For an Australian stock: "No estimate for BHP. Fair value covers US stocks only, because there is no free source for Australian company accounts."
 
 Lyra says below, inside or above a range. It does not say cheap, undervalued, bargain or overvalued. Ask Lyra may quote a range only with its date and the same sentence, under the existing guard.
 
@@ -124,7 +125,7 @@ If the founder later wants a range's history on screen, that is one small row pe
 
 ## Not in this proposal
 
-- Australian companies: they need paid data, and wait on the founder.
+- Australian companies: they need paid data, and the founder said no to that on 24 December 2026. They show no estimate, with the reason.
 - Analyst forecasts and price targets: paid.
 - Quarterly figures: a later step that would make the inputs fresher.
 - The older `rich` / `fair` / `cheap` flag in `workers/fundamentals_worker/valuation_engine.py` uses words this page rules out. Whether to retire or reword it is a separate decision.
