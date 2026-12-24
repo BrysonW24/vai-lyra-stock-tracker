@@ -1,13 +1,13 @@
 # Never to be merged. Three presses whose answer was not always shown, on the same app before and after.
-name: Three presses (not a check)
+name: Save goal count (not a check)
 on:
   pull_request:
     branches: [claude/next-16]
-    paths: ['tests/proof/**', 'playwright.proof.config.ts', '.github/workflows/next-16-presses.yml']
+    paths: ['tests/proof/**', 'playwright.proof.config.ts', '.github/workflows/next-16-goal.yml']
 permissions:
   contents: read
 concurrency:
-  group: next-16-presses-${{ github.ref }}
+  group: next-16-goal-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   presses:

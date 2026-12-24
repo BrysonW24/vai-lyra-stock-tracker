@@ -1,6 +1,6 @@
-/** Never to be merged. Three presses, signed in, whose answer was seen to arrive without the screen changing. */
+/** Never to be merged. Saving a goal, and opening a copied # link, counted. */
 import { randomUUID } from 'node:crypto';
-import { devices, test, type Page } from '@playwright/test';
+import { devices, test, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 
 async function signIn(page: Page) {
   const id = `aaaaaaaa${randomUUID().slice(8)}`;
@@ -11,66 +11,73 @@ async function signIn(page: Page) {
   await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
 }
 
-const presses = {
-  'save a goal': {
-    from: '/?goal=1', answer: (url: URL) => url.pathname === '/',
-    before: (page: Page) => page.locator('#goal').getByLabel('Your goal amount').fill('50000'),
-    target: (page: Page) => page.locator('#goal').getByRole('button', { name: 'Save', exact: true }),
-    shown: (page: Page) => page.locator('#goal').getByText(/^Towards .*50,000$/).first(),
-  },
-  'chart pack section': {
-    from: '/economy/chart-pack', answer: (url: URL) => url.search.includes('section=australian-growth'), before: async () => {},
-    target: (page: Page) => page.getByRole('link', { name: /Australian Growth/ }),
-    shown: (page: Page) => page.getByRole('heading', { level: 1, name: 'Australian Growth' }),
-  },
-  'small caps to POWL': {
-    from: '/small-caps', answer: (url: URL) => url.pathname === '/small-caps/POWL', before: async () => {},
-    target: (page: Page) => page.locator('a[href="/small-caps/POWL"]:visible').first(),
-    shown: (page: Page) => page.getByRole('heading', { level: 1 }).filter({ hasText: /Powell|POWL/ }).first(),
-  },
-};
 const WIDTHS = { phone: { chromium: devices['Pixel 7'], webkit: devices['iPhone 15'] }, laptop: { chromium: devices['Desktop Chrome'], webkit: devices['Desktop Safari'] } };
 
-/** Pressed as soon as the page works, or once it has gone quiet and the pointer has rested on it, as the walk does. */
-async function press(page: Page, name: keyof typeof presses, calm: boolean) {
-  const one = presses[name];
+/** The loop test's own steps: open, wait for load, type, save. */
+async function saveGoal(page: Page, clock: string, wait: string) {
   await signIn(page);
-  await page.goto(one.from);
-  await page.waitForFunction(() => Object.keys(document.querySelector('main') ?? {}).some((key) => key.startsWith('__react')));
-  if (calm) { await page.waitForLoadState('networkidle'); await page.waitForTimeout(500); }
-  await one.before(page);
-  if (calm) await one.target(page).hover();
-  const heard: string[] = [];
-  const start = Date.now();
+  if (clock === 'fixed clock') await page.clock.setFixedTime(new Date());
+  await page.goto('/?goal=1');
+  if (wait === 'after 2 s') await page.waitForTimeout(2000);
+  const goal = page.locator('#goal');
+  await goal.getByLabel('Your goal amount').fill('50000');
+  let posts = 0;
+  const refreshes: string[] = [];
   page.on('response', async (response) => {
+    const url = new URL(response.url());
     const headers = response.request().headers();
-    if (!headers.rsc || headers['next-router-prefetch'] || headers['next-router-segment-prefetch'] || !one.answer(new URL(response.url()))) return;
-    const ended = await response.finished().then(() => 'finished', () => 'broken off');
-    heard.push(`${response.status()} ${ended} ${Date.now() - start < 2000 ? 'within 2 s' : 'later'}`);
+    if (url.pathname === '/api/account/goal' && response.request().method() === 'POST') posts += 1;
+    if (!headers.rsc || headers['next-router-prefetch'] || headers['next-router-segment-prefetch'] || url.pathname !== '/') return;
+    refreshes.push(`${response.status()} ${await response.finished().then(() => 'finished', () => 'broken off')}`);
   });
-  await one.target(page).click();
-  const seen = await one.shown(page).waitFor({ timeout: 12_000 }).then(() => true, () => false);
-  if (seen) return 'shown';
-  const address = new URL(page.url()).pathname + new URL(page.url()).search;
+  await goal.getByRole('button', { name: 'Save', exact: true }).click();
+  const shown = goal.getByText(/^Towards .*50,000$/).first();
+  const seen = (timeout: number) => shown.waitFor({ timeout }).then(() => true, () => false);
+  if (await seen(12_000)) return 'shown';
+  if (posts === 0) return 'nothing was sent (typed before the page was ready)';
+  const arrived = refreshes.join(', ') || 'none';
+  // Does the page still answer a press, and does that bring the held-back page up?
+  const again = await goal.getByRole('button', { name: /Set a goal|Change goal/ }).click({ timeout: 3_000 }).then(() => 'pressed', () => 'could not be pressed');
+  const after = await seen(3_000);
   await page.reload();
-  const there = await one.shown(page).waitFor({ timeout: 12_000 }).then(() => 'a reload shows it', () => 'a reload does not show it either');
-  return `NEVER SHOWN, answers: ${heard.join(', ') || 'none'}, address ${address}, ${there}`;
+  return `NEVER SHOWN, refreshes: ${arrived}, Set a goal ${again}, ${after ? 'which brought it up' : 'still not shown'}, ${await seen(12_000) ? 'a reload shows it' : 'a reload does not show it either'}`;
 }
 
-for (const engine of ['chromium', 'webkit'] as const) for (const width of ['phone', 'laptop'] as const) for (const name of Object.keys(presses) as (keyof typeof presses)[]) for (let part = 1; part <= 4; part += 1) {
-  test(`${engine} ${width} ${name} ${part} of 4`, async ({ playwright }) => {
-    test.setTimeout(8 * 60_000);
-    const browser = await playwright[engine].launch();
-    const { defaultBrowserType: _unused, ...device } = WIDTHS[width][engine];
-    for (let n = 0; n < 10; n += 1) {
-      const context = await browser.newContext({ ...device, baseURL: 'http://localhost:3044', locale: 'en-AU', timezoneId: 'Australia/Sydney' });
-      const page = await context.newPage();
-      page.setDefaultTimeout(20_000);
-      const calm = n % 2 === 0;
-      const outcome = await press(page, name, calm).catch((error: Error) => `NOT COUNTED ${error.message.split('\n')[0]}`);
-      console.log(`COUNT|${engine}|${width}|${name}|${calm ? 'settled' : 'at once'}|${outcome}`);
-      await context.close();
-    }
-    await browser.close();
+/** A cold open of a copied # link, and how far the page got. */
+async function copiedLink(page: Page) {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('lyra.tourSeen', 'true');
+    const kept = window as unknown as { furthest: number };
+    kept.furthest = 0;
+    window.addEventListener('scroll', () => { kept.furthest = Math.max(kept.furthest, Math.round(window.scrollY)); }, { passive: true });
   });
+  await page.goto('/privacy#your-rights');
+  await page.waitForTimeout(5_000);
+  const [inView, top, now, furthest] = await page.getByRole('heading', { level: 2, name: 'Your rights' }).evaluate((heading) => {
+    const box = heading.getBoundingClientRect();
+    return [box.top >= 0 && box.bottom <= window.innerHeight, Math.round(box.top), Math.round(window.scrollY), (window as unknown as { furthest: number }).furthest];
+  });
+  return inView ? 'at its section' : `NOT AT ITS SECTION, it is ${top} px away, scrolled ${now}, furthest ${furthest}`;
+}
+
+async function count(playwright: PlaywrightWorkerArgs['playwright'], engine: 'chromium' | 'webkit', width: 'phone' | 'laptop', tries: number, label: string, one: (page: Page) => Promise<string>) {
+  test.setTimeout(10 * 60_000);
+  const browser = await playwright[engine].launch();
+  const { defaultBrowserType: _unused, ...device } = WIDTHS[width][engine];
+  for (let n = 0; n < tries; n += 1) {
+    const context = await browser.newContext({ ...device, baseURL: 'http://localhost:3044', locale: 'en-AU', timezoneId: 'Australia/Sydney' });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20_000);
+    const outcome = await one(page).catch((error: Error) => `NOT COUNTED ${error.message.split('\n')[0]}`);
+    console.log(`COUNT|${engine}|${width}|${label}|${outcome}`);
+    await context.close();
+  }
+  await browser.close();
+}
+
+for (const engine of ['chromium', 'webkit'] as const) {
+  for (const width of ['laptop', 'phone'] as const) for (const clock of ['normal clock', 'fixed clock']) for (const wait of ['at load', 'after 2 s']) for (const part of [1, 2]) {
+    test(`${engine} ${width} save a goal, ${clock}, ${wait}, ${part} of 2`, ({ playwright }) => count(playwright, engine, width, 25, `save a goal|${clock}|${wait}`, (page) => saveGoal(page, clock, wait)));
+  }
+  for (const part of [1, 2]) test(`${engine} phone copied link ${part} of 2`, ({ playwright }) => count(playwright, engine, 'phone', 25, 'copied # link', copiedLink));
 }
