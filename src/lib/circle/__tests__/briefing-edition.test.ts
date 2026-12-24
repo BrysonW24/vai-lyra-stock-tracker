@@ -4,8 +4,9 @@ import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supabase';
 import { fakeTelegram } from '@/lib/notifications/__tests__/fake-telegram';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
+import { visibleText } from '@/lib/notifications/telegram-templates';
 import { currentEdition, type Inputs, type Scan } from '../briefing-edition';
-import { READ_CHARS } from '../daily-read';
+import { NOTE_CHARS } from '../morning-note';
 import { sendEdition, readWait } from '../send-edition';
 import { loadAccountReaders } from '../account-reads';
 import owed from '../../../../tests/fixtures/scheduled_read_owed.json';
@@ -213,6 +214,9 @@ function setup() {
   return { tables, io, pref };
 }
 
+/** Everything the reader was sent, in order: the morning read is two messages here. */
+const everyWord = (io: { send: { mock: { calls: unknown[][] } } }) => io.send.mock.calls.map((args) => String(args[1])).join('\n\n');
+
 describe('through the real sender', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -220,20 +224,21 @@ describe('through the real sender', () => {
   });
 
   it.each([
-    ['morning', morning],
-    ['midday', noon],
-    ['evening', night],
-  ])('delivers the %s read as one whole, formatted message with its two buttons', async (_, at) => {
+    ['morning', morning, 2],
+    ['midday', noon, 1],
+    ['evening', night, 1],
+  ])('delivers the %s read whole and formatted, with its two buttons under the last message', async (_, at, parts) => {
     const { tables, io } = setup();
     const telegram = fakeTelegram();
     vi.stubGlobal('fetch', telegram.fetch);
     vi.stubEnv('TELEGRAM_BOT_TOKEN', '123456:test-token-never-real');
     expect(await sendEdition({ ...io, now: () => at, send: sendTelegramMessage })).toBe('sent');
-    expect(telegram.bodies).toHaveLength(1);
-    expect(telegram.delivered).toMatchObject([
+    expect(telegram.bodies).toHaveLength(parts);
+    for (const early of telegram.delivered.slice(0, -1)) expect(early).not.toHaveProperty('reply_markup');
+    expect(telegram.delivered.slice(-1)).toMatchObject([
       { parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Full read', url: `${app}/updates/read` }, { text: 'Explore themes', url: `${app}/themes` }]] } },
     ]);
-    expect(tables.notification_deliveries).toMatchObject([{ status: 'sent', error_message: null }]);
+    expect(tables.notification_deliveries).toMatchObject(Array(parts).fill({ status: 'sent', error_message: null }));
   });
 });
 
@@ -247,7 +252,9 @@ describe('private delivery', () => {
       expect(await sendEdition(io)).toBe('already_claimed');
     }
     expect(new Set(io.send.mock.calls.map((args) => args[0]))).toEqual(new Set(['41']));
-    expect(tables.notification_deliveries).toHaveLength(3);
+    // One row for each message: two in the morning, one at midday and one in the evening.
+    expect(tables.notification_events).toHaveLength(3);
+    expect(tables.notification_deliveries).toHaveLength(4);
     expect((await loadAccountReaders(io.client, noon, 'morning')).some((r) => r.userId === 'only')).toBe(false);
   });
 
@@ -255,13 +262,13 @@ describe('private delivery', () => {
     const { tables, io } = setup();
     io.now = () => morning;
     expect(await sendEdition(io)).toBe('sent');
-    expect(io.send).toHaveBeenCalledOnce();
-    const sent = String(io.send.mock.calls[0]![1]);
+    expect(io.send).toHaveBeenCalledTimes(2);
+    const sent = everyWord(io);
     expect(sent).toContain('Brightwater Cloud');
     expect(sent).not.toContain('SECRET');
     const body = String(tables.notification_events![0]!.body);
     expect(body).toContain('Your names');
-    expect(body.length).toBeLessThanOrEqual(READ_CHARS.morning);
+    for (const [, html] of io.send.mock.calls) expect(visibleText(String(html)).length).toBeLessThanOrEqual(NOTE_CHARS);
   });
 
   it('never reads this week’s whole-of-government contracts into the message', async () => {
@@ -286,7 +293,7 @@ describe('private delivery', () => {
     tables.news_items = [{ title: story.headline, source: story.source, url: story.url, published_at: story.published_at, created_at: story.published_at }];
     io.now = () => morning;
     expect(await sendEdition(io)).toBe('sent');
-    expect(String(io.send.mock.calls[0]![1]).match(/example\.test\/bwcl/g)).toHaveLength(1);
+    expect(everyWord(io).match(/example\.test\/bwcl/g)).toHaveLength(1);
   });
 
   it('records why a read failed, and keeps the claim', async () => {
@@ -321,9 +328,11 @@ describe('private delivery', () => {
       expect(tables.notification_deliveries).toMatchObject([
         { status: 'failed', error_message: '[refused_retry] telegram sendMessage 429: Too Many Requests', attempt: 1 },
         { status: 'sent', error_message: null, provider_message_id: '88', attempt: 2 },
+        // The second message goes out for the first time, once the first has arrived.
+        { status: 'sent', error_message: null, attempt: 1 },
       ]);
       expect(await sendEdition(io)).toBe('already_claimed');
-      expect(io.send).toHaveBeenCalledTimes(2);
+      expect(io.send).toHaveBeenCalledTimes(3);
     });
 
     it('gives up after the second refusal', async () => {
@@ -361,7 +370,8 @@ describe('private delivery', () => {
       await expect(sendEdition(io)).rejects.toThrow('check_delivery');
       io.now = () => tenPast;
       expect((await Promise.all([sendEdition(io), sendEdition(io)])).sort()).toEqual(['already_claimed', 'sent']);
-      expect(io.send).toHaveBeenCalledTimes(2);
+      // The refused message, then the read's two messages from one of the firings.
+      expect(io.send).toHaveBeenCalledTimes(3);
     });
 
     it('does not send a third time when the second try was started and never finished', async () => {
@@ -377,9 +387,112 @@ describe('private delivery', () => {
 
     it('keeps the proof of delivery', async () => {
       const { tables, io } = start();
-      io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' });
+      io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce({ status: 'sent', providerMessageId: '78' });
       expect(await sendEdition(io)).toBe('sent');
-      expect(tables.notification_deliveries).toMatchObject([{ status: 'sent', provider_message_id: '77', attempt: 1 }]);
+      expect(tables.notification_deliveries).toMatchObject([
+        { status: 'sent', provider_message_id: '77', attempt: 1 },
+        { status: 'sent', provider_message_id: '78', attempt: 1 },
+      ]);
+    });
+
+    it('says so when the second message is refused, sends neither again, and keeps what it held for the next read', async () => {
+      const { tables, io } = start();
+      io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(refused);
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      expect(tables.notification_deliveries).toMatchObject([{ status: 'sent' }, { status: 'failed', error_message: '[refused_retry] telegram sendMessage 429: Too Many Requests' }]);
+      expect(everyWord(io)).toContain('Robotics &amp; AI partners build a factory');
+      const kept = (tables.notification_events![0]!.payload as { editionKeys: string[] }).editionKeys;
+      expect(kept.join()).not.toContain('example.test/article');
+      io.now = () => tenPast;
+      expect(await sendEdition(io)).toBe('already_claimed');
+      expect(io.send).toHaveBeenCalledTimes(2);
+    });
+
+    describe('a morning of three messages', () => {
+      // The news and the new listing are in the last message, so what it held is easy to tell.
+      const long = () => {
+        const rig = start();
+        rig.tables.ipos = [{ symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-15', exchange: 'NYSE', status: 'priced', offer_price: '18' }];
+        rig.tables.portfolio_positions = Array.from({ length: 110 }, (_, i) => ({ user_id: 'only', is_active: true, symbol: `H${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}` }));
+        return rig;
+      };
+      const shown = (rig: ReturnType<typeof long>) => (rig.tables.notification_events![0]!.payload as { editionKeys: string[] }).editionKeys.join();
+
+      it('records what all three held when all three arrive', async () => {
+        const rig = long();
+        expect(await sendEdition(rig.io)).toBe('sent');
+        expect(rig.io.send).toHaveBeenCalledTimes(3);
+        for (const { symbol } of rig.tables.portfolio_positions as Array<{ symbol: string }>) expect(everyWord(rig.io)).toContain(`<b>${symbol}</b>`);
+        expect(String(rig.io.send.mock.calls[2]![1])).toContain('Quarry Labs');
+        expect(shown(rig)).toContain('ipo/QRYL');
+      });
+
+      it('still sends the third when the second times out, and says that one is unsure', async () => {
+        const rig = long();
+        rig.io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(timedOut);
+        await expect(sendEdition(rig.io)).rejects.toThrow('check_delivery');
+        expect(rig.io.send).toHaveBeenCalledTimes(3);
+        expect(rig.tables.notification_deliveries.map((row) => row.status)).toEqual(['sent', 'failed', 'sent']);
+        expect(shown(rig)).toContain('ipo/QRYL');
+      });
+
+      it('stops when the second is refused, and leaves what the third held for the next read', async () => {
+        const rig = long();
+        rig.io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(refused);
+        await expect(sendEdition(rig.io)).rejects.toThrow('check_delivery');
+        expect(rig.io.send).toHaveBeenCalledTimes(2);
+        expect(shown(rig)).not.toContain('ipo/QRYL');
+      });
+
+      it('ends inside the 60-second job however slowly Telegram answers', async () => {
+        const rig = long();
+        let clock = morning;
+        rig.io.now = () => clock;
+        rig.io.world.mockImplementation(async () => {
+          clock += 14_000;
+          return world();
+        });
+        // Every answer takes both tries and all the time it was given.
+        rig.io.send.mockImplementation(async (...args: unknown[]) => {
+          clock += 2 * (args[3] as { timeoutMs: number }).timeoutMs;
+          return { status: 'sent' };
+        });
+        await sendEdition(rig.io).catch(() => null);
+        expect(clock - morning).toBeLessThanOrEqual(55_000);
+      });
+
+      it('sends all three after one slow yes', async () => {
+        const rig = long();
+        let clock = morning + 14_000;
+        rig.io.now = () => clock;
+        rig.io.send.mockImplementationOnce(async () => {
+          clock += 20_000;
+          return { status: 'sent' };
+        });
+        expect(await sendEdition(rig.io)).toBe('sent');
+        expect(rig.io.send).toHaveBeenCalledTimes(3);
+      });
+
+      it('does not start a message it has no time for, and says so', async () => {
+        const rig = long();
+        let clock = morning;
+        rig.io.now = () => clock;
+        rig.io.send.mockImplementation(async () => {
+          clock += 53_000;
+          return { status: 'sent' };
+        });
+        await expect(sendEdition(rig.io)).rejects.toThrow('check_delivery');
+        expect(rig.io.send).toHaveBeenCalledOnce();
+        expect(rig.tables.notification_deliveries).toMatchObject([{ status: 'sent' }, { status: 'failed', error_message: '[refused_retry] not sent: the read ran out of time' }]);
+        expect(shown(rig)).not.toContain('ipo/QRYL');
+      });
+    });
+
+    it('counts a second message that may have arrived as shown', async () => {
+      const { tables, io } = start();
+      io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(timedOut);
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      expect((tables.notification_events![0]!.payload as { editionKeys: string[] }).editionKeys.join()).toContain('example.test/article');
     });
   });
 
@@ -421,15 +534,31 @@ describe('private delivery', () => {
     io.now = () => morning;
     io.send.mockResolvedValueOnce({ status: 'failed', errorMessage: 'telegram sendMessage timed out after 8000ms' });
     await expect(sendEdition(io)).rejects.toThrow('check_delivery');
-    expect(String(io.send.mock.calls[0]![1])).toContain('Quarry Labs');
+    // The first message failed, so the second was never tried.
+    expect(io.send).toHaveBeenCalledOnce();
     // The reader never got it, so the next morning still has the listing to show.
+    io.send.mockClear();
     io.now = () => morning + day;
     expect(await sendEdition(io)).toBe('sent');
-    expect(String(io.send.mock.calls[1]![1])).toContain('Quarry Labs');
+    expect(everyWord(io)).toContain('Quarry Labs');
     // That one arrived, so the morning after does not repeat it.
+    io.send.mockClear();
     io.now = () => morning + 2 * day;
     expect(await sendEdition(io)).toBe('sent');
-    expect(String(io.send.mock.calls[2]![1])).not.toContain('Quarry Labs');
+    expect(everyWord(io)).not.toContain('Quarry Labs');
+  });
+
+  it('prices each of the reader’s names in the morning only, and goes on without prices or the economy when they fail', async () => {
+    const { io } = setup();
+    const prices = vi.fn().mockRejectedValue(new Error('not read'));
+    const economy = vi.fn().mockRejectedValue(new Error('not read'));
+    for (const at of [morning, noon, night]) expect(await sendEdition({ ...io, now: () => at, prices, economy })).toBe('sent');
+    expect(prices.mock.calls).toEqual([[['KSTL', 'BWCL', 'HQB.AX', 'NVRB', 'TLWS']]]);
+    expect(economy).toHaveBeenCalledOnce();
+    // The scan's own close stands in, and a name it does not cover says that no price was read.
+    expect(everyWord(io)).toContain('US$48.20 · -2.1%');
+    expect(everyWord(io)).toContain('<b>HQB.AX</b>\nno price read');
+    expect(everyWord(io)).not.toContain('Australian economy');
   });
 
   it('counts every earlier read as shown when the deliveries cannot be read', async () => {
@@ -444,9 +573,11 @@ describe('private delivery', () => {
       if (table === 'notification_deliveries') query.in = () => { throw new Error('unreadable'); };
       return query;
     };
+    expect(everyWord(io)).toContain('Quarry Labs');
+    io.send.mockClear();
     io.now = () => morning + 24 * 3600_000;
     expect(await sendEdition(io)).toBe('sent');
-    expect(String(io.send.mock.calls[1]![1])).not.toContain('Quarry Labs');
+    expect(everyWord(io)).not.toContain('Quarry Labs');
   });
 
   it.each([
@@ -494,6 +625,6 @@ describe('a read is owed: one rule for the app and for the watch', () => {
     // The app refuses two readers by throwing: nobody is sent a read, which is "not owed" to the watch.
     const outcome = await sendEdition(io).catch(() => 'refused');
     expect(outcome).toBe(shared.owed ? 'sent' : shared.readers.length > 1 ? 'refused' : 'paused');
-    expect(io.send).toHaveBeenCalledTimes(shared.owed ? 1 : 0);
+    expect(io.send).toHaveBeenCalledTimes(!shared.owed ? 0 : shared.slot === 'morning' ? 2 : 1);
   });
 });
