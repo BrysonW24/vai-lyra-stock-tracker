@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+/** Two accounts and a visitor on one browser: each keeps their own values, through the functions the screens call. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildLocalCopy, loadAgent, loadAi, loadProfile, removeAiKey, saveAgent, saveAi, saveProfile, DEFAULT_AI, DEFAULT_PROFILE } from '@/lib/account';
+import { forgetOwner, openedForAnother, ownerHasLeft } from '@/lib/device-owner';
+import { clearOnboardingProgress, loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { createInitialOnboardingState, SETUP_PATHS } from '@/lib/onboarding';
+import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
+import { plannedReason, savePlannedReason } from '@/lib/trade-check';
+import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+
+const NAME = 'sb-x-auth-token';
+const FIRST = { id: 'first', email: 'first@example.test' };
+const SECOND = { id: 'second', email: 'second@example.test' };
+const clear = () => {
+  for (const part of document.cookie.split('; ')) if (part.startsWith('sb-')) document.cookie = `${part.split('=')[0]}=; path=/; max-age=0`;
+};
+/** Signs in without opening the page again, as another tab would. */
+const signIn = (user: { id: string; email: string } | null, parts = 1) => {
+  clear();
+  if (!user) return;
+  const value = `base64-${Buffer.from(JSON.stringify({ access_token: 'a.b.c', user })).toString('base64url')}`;
+  if (parts === 1) document.cookie = `${NAME}=${value}; path=/`;
+  else for (let i = 0, size = Math.ceil(value.length / parts); i < parts; i += 1) document.cookie = `${NAME}.${i}=${value.slice(i * size, (i + 1) * size)}; path=/`;
+};
+/** A page opened by this person. */
+const open = (user: { id: string; email: string } | null, parts = 1) => {
+  signIn(user, parts);
+  forgetOwner();
+};
+
+const step = SETUP_PATHS.full_setup.steps[0];
+const write = (word: string) => {
+  saveProfile({ ...DEFAULT_PROFILE, displayName: word });
+  saveAi({ ...DEFAULT_AI, mode: 'byo', apiKey: `key-${word}` });
+  saveAgent({ actionsEnabled: true });
+  saveOnboardingProgress({ state: createInitialOnboardingState('full_setup'), currentStep: step, phase: 'questionnaire', savedAt: word });
+  saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 1, watchlistCount: 2, experienceLevel: 'advanced' });
+  savePlannedReason('ABC', word);
+};
+const read = () => ({
+  name: loadProfile().displayName,
+  key: loadAi().apiKey,
+  act: loadAgent().actionsEnabled,
+  setup: loadOnboardingProgress()?.savedAt ?? '',
+  answers: loadOnboardingSummary()?.experienceLevel ?? '',
+  reason: plannedReason('ABC'),
+});
+const NOTHING = { name: '', key: '', act: false, setup: '', answers: '', reason: '' };
+const all = (word: string) => ({ name: word, key: `key-${word}`, act: true, setup: word, answers: 'advanced', reason: word });
+
+/** Values as they were stored before each account had its own, with the email the profile held. */
+const earlier = (email?: string) => {
+  open(null);
+  write('before');
+  window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'before', ...(email ? { email } : {}) }));
+};
+const names = () => Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)!).sort();
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co');
+  open(null);
+});
+afterEach(() => {
+  open(null);
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe('one browser, two accounts and a visitor', () => {
+  it.each([1, 3])('gives each account its own values, with the sign-in saved in %i part(s)', (parts) => {
+    open(FIRST, parts);
+    write('one');
+    open(SECOND, parts);
+    expect(read()).toEqual(NOTHING);
+    write('two');
+    open(null);
+    expect(read()).toEqual(NOTHING);
+    open(FIRST, parts);
+    expect(read()).toEqual(all('one'));
+    open(SECOND, parts);
+    expect(read()).toEqual(all('two'));
+  });
+
+  it('keeps a visitor’s own values for the visitor, under the names they had', () => {
+    write('visitor');
+    expect(names()).toContain('lyra.onboarding.summary');
+    open(FIRST);
+    expect(read()).toEqual(NOTHING);
+    clearOnboardingProgress();
+    open(null);
+    // A site with accounts lets only a signed-in person choose a key, so none is used here.
+    expect(read()).toEqual({ ...all('visitor'), key: '' });
+  });
+
+  it('changes nothing on Solo', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    open(null);
+    write('solo');
+    expect(read()).toEqual(all('solo'));
+  });
+
+  it('puts only the reader’s own values in their copy, and never a key', () => {
+    open(FIRST);
+    write('alfa');
+    open(SECOND);
+    write('two');
+    const copy = buildLocalCopy(window.localStorage);
+    expect(copy.data['lyra.account.profile']).toMatchObject({ displayName: 'two' });
+    expect(JSON.stringify(copy)).not.toMatch(/alfa|key-/);
+  });
+});
+
+describe('a page and the person it was opened for', () => {
+  it('reads and writes nothing once another account has signed in elsewhere', () => {
+    open(FIRST);
+    write('one');
+    signIn(SECOND);
+    expect(openedForAnother()).toBe(true);
+    expect(read()).toEqual(NOTHING);
+    expect(saveProfile({ ...DEFAULT_PROFILE, displayName: 'one' })).toBe(false);
+    write('one again');
+    open(SECOND);
+    expect(read()).toEqual(NOTHING);
+    open(FIRST);
+    expect(read()).toEqual(all('one'));
+  });
+
+  it('keeps the page with its owner when a sign-in ends by itself', () => {
+    open(FIRST);
+    write('one');
+    signIn(null);
+    expect([openedForAnother(), ownerHasLeft()]).toEqual([false, true]);
+    expect(read()).toEqual(all('one'));
+    savePlannedReason('ABC', 'later');
+    open(null);
+    expect(read()).toEqual(NOTHING);
+  });
+
+  it('reads and writes nothing with a sign-in nobody can read', () => {
+    write('visitor');
+    document.cookie = `${NAME}=base64-broken; path=/`;
+    forgetOwner();
+    expect(read()).toEqual(NOTHING);
+    expect(savePlannedReason('ABC', 'x')).toBe(false);
+  });
+});
+
+describe('values stored before each account had its own', () => {
+  it('moves them to the account whose email the profile holds, and leaves no plain copy', () => {
+    earlier(' First@Example.test ');
+    open(FIRST);
+    expect(read()).toEqual(all('before'));
+    expect(names().filter((name) => !name.endsWith(':first'))).toEqual(['lyra.device.earlier']);
+    open(SECOND);
+    expect(read()).toEqual(NOTHING);
+    open(null);
+    expect(read()).toEqual(NOTHING);
+  });
+
+  it('keeps a moved AI key working until Sign out', () => {
+    earlier(FIRST.email);
+    open(FIRST);
+    expect(loadAi().apiKey).toBe('key-before');
+    removeAiKey();
+    open(FIRST);
+    expect(read()).toEqual({ ...all('before'), key: '' });
+  });
+
+  it.each([['another email', 'someone@example.test'], ['no email', undefined]])('leaves them alone and unused with %s', (_, email) => {
+    earlier(email);
+    const before = names().map((name) => window.localStorage.getItem(name));
+    open(FIRST);
+    expect(read()).toEqual(NOTHING);
+    expect(names().map((name) => window.localStorage.getItem(name))).toEqual(before);
+  });
+
+  it('keeps the plain copy of a value that could not be stored, and moves it next time', () => {
+    earlier(FIRST.email);
+    const store = window.localStorage;
+    const put = store.setItem.bind(store);
+    vi.spyOn(store, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'lyra.onboarding.summary:first') throw new Error('full');
+      put(key, value);
+    });
+    open(FIRST);
+    expect(loadProfile().displayName).toBe('before');
+    expect(store.getItem('lyra.onboarding.summary')).not.toBeNull();
+    vi.restoreAllMocks();
+    open(FIRST);
+    expect(read()).toEqual(all('before'));
+    expect(store.getItem('lyra.onboarding.summary')).toBeNull();
+  });
+
+  it('never writes over a value the account already has', () => {
+    open(FIRST);
+    savePlannedReason('ABC', 'mine');
+    earlier(FIRST.email);
+    open(FIRST);
+    expect(plannedReason('ABC')).toBe('mine');
+    expect(window.localStorage.getItem('lyra.trade.planned-reason')).toContain('before');
+  });
+});
+
+describe('the AI key at Sign out', () => {
+  it('goes for the person signing out, and everything else stays as it was', () => {
+    earlier();
+    open(FIRST);
+    write('one');
+    open(SECOND);
+    write('two');
+    removeAiKey();
+    expect(read()).toEqual({ ...all('two'), key: '' });
+    expect(window.localStorage.getItem('lyra.account.ai')).toContain('key-before');
+    open(FIRST);
+    expect(read()).toEqual(all('one'));
+  });
+});

@@ -675,6 +675,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     ? `Free open model - grab a free key from ${PROVIDER_META[ai.provider].keyHost} (no card needed). It's saved only in this browser and sent with each question.`
                     : `It's saved only in this browser and sent with each question, and only used for ${PROVIDER_META[ai.provider].label} requests.`}
               </p>
+              {!soloMode && <p className="text-xs leading-snug text-ink-dim">Signing out removes this key from this device.</p>}
 
                 </div>
               </details>

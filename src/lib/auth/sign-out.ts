@@ -4,6 +4,11 @@
  * The service's answer is never waited for. Only a press comes here: a sign-in check with no answer does not.
  */
 import { createServerClient } from '@supabase/ssr';
+import { removeAiKey } from '@/lib/account';
+import { forgetOwner } from '@/lib/device-owner';
+import { forgetDraft } from '@/lib/feedback/draft';
+import { stopAlertsHere } from '@/lib/push/client';
+import { stopAlertsTo } from '@/lib/push/stop';
 
 type Saved = { name: string; value: string };
 
@@ -17,8 +22,9 @@ export const TELL_MS = 5_000;
 /**
  * Asks the service to end a sign-in already cleared here. It works on a copy, under a name of its own, so a renewal on
  * the way cannot put the sign-in back. The service may not hear, so nothing on a page may say it did. Never throws.
+ * `alerts` is the address this browser had for alerts, so the account stops sending there.
  */
-export async function tellService(saved: Saved[]): Promise<void> {
+export async function tellService(saved: Saved[], alerts?: Promise<string | null>): Promise<void> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key || saved.length === 0) return;
@@ -37,11 +43,18 @@ export async function tellService(saved: Saved[]): Promise<void> {
       cookies: { getAll: () => copy, setAll: () => {} },
       global: { fetch: (input, init) => fetch(input, { ...init, signal: stop.signal }) },
     });
-    await client.auth.signOut();
+    const endpoint = await alerts;
+    const { data } = endpoint ? await client.auth.getSession() : { data: { session: null } };
+    await Promise.all([endpoint && data.session ? stopAlertsTo(client, data.session.user.id, endpoint) : null, client.auth.signOut()]);
   })().catch(() => undefined);
   await Promise.race([told, limit]);
   clearTimeout(timer);
 }
+
+const loadAgain = (event: Event): void => {
+  event.stopImmediatePropagation();
+  window.location.reload();
+};
 
 /** For the Sign out buttons. The device is clear when this returns; the service is told behind it. */
 export function signOutOfThisDevice(auth: { signOut: (options: { scope: 'local' }) => Promise<unknown> }): void {
@@ -51,8 +64,15 @@ export function signOutOfThisDevice(auth: { signOut: (options: { scope: 'local' 
       return { name: part.slice(0, cut), value: part.slice(cut + 1) };
     }),
   );
+  // The key goes while this page can still tell whose it is.
+  removeAiKey();
+  forgetDraft();
+  const alerts = stopAlertsHere();
   for (const { name } of saved) document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
   // With nothing saved this asks the service nothing. It tells the rest of the app, and other open tabs.
   void (async () => auth.signOut({ scope: 'local' }))().catch(() => undefined);
-  void tellService(saved);
+  void tellService(saved, alerts);
+  forgetOwner();
+  // The router keeps the pages already opened in this tab. Back loads the address again instead of showing one.
+  window.addEventListener('popstate', loadAgain, { capture: true });
 }

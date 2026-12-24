@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountMenu } from '@/components/AccountMenu';
 import { AccountHub } from '@/components/account/AccountHub';
+import { forgetOwner } from '@/lib/device-owner';
+import { keepDraft, readDraft } from '@/lib/feedback/draft';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
@@ -44,6 +46,7 @@ beforeEach(() => {
   document.cookie = 'theme=dark; path=/';
   turn += 1;
   save(LATER);
+  forgetOwner();
 });
 afterEach(async () => {
   cleanup();
@@ -118,4 +121,60 @@ it('tells the rest of the app that the reader signed out', async () => {
   await wait(100);
   data.subscription.unsubscribe();
   expect(heard).toContain('SIGNED_OUT');
+});
+
+describe.each(['Account', 'the account menu'])('what else leaves with Sign out in %s', (where) => {
+  /** A browser that already shows this person's alerts. */
+  const withAlerts = () => {
+    const endpoint = 'https://push.example.test/this-browser';
+    const unsubscribe = vi.fn(async () => true);
+    const register = vi.fn();
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register, getRegistration: async () => ({ pushManager: { getSubscription: async () => ({ endpoint, unsubscribe }) } }) },
+    });
+    return { endpoint, unsubscribe, register };
+  };
+  afterEach(() => void Reflect.deleteProperty(navigator, 'serviceWorker'));
+
+  it.each(TROUBLE)('stops this browser’s alerts when the service %s', async (_what, says) => {
+    const { unsubscribe, register } = withAlerts();
+    await press(where, says);
+    await wait(100);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('tells the account to stop sending alerts to this browser only', async () => {
+    const { endpoint } = withAlerts();
+    await press(where, normal, LATER);
+    await wait(100);
+    const [url, init] = vi.mocked(fetch).mock.calls.find(([input, sent]) => String(input).includes('/rest/v1/push_subscriptions') && sent?.method === 'PATCH')!;
+    const asks = new URL(String(url)).searchParams;
+    expect([asks.get('user_id'), asks.get('endpoint')]).toEqual(['eq.u1', `eq.${endpoint}`]);
+    expect(new Headers(init!.headers).get('Authorization')).toBe('Bearer a.b.c');
+    expect(asked).toContain('logout');
+  });
+
+  it('takes the AI key and the unsent feedback words, and keeps the rest for the account', async () => {
+    window.localStorage.setItem('lyra.account.ai:u1', JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'sample', model: 'm' }));
+    window.localStorage.setItem('lyra.trade.planned-reason:u1', '{"ABC":"why"}');
+    keepDraft({ type: 'idea', message: 'unsent' });
+    await press(where, TROUBLE[0][1]);
+    expect(JSON.parse(window.localStorage.getItem('lyra.account.ai:u1')!)).toEqual({ mode: 'byo', provider: 'openai', apiKey: '', model: 'm' });
+    expect(window.localStorage.getItem('lyra.trade.planned-reason:u1')).toBe('{"ABC":"why"}');
+    expect(readDraft().message).toBe('');
+  });
+
+  it('never lets Back show a page the router kept', async () => {
+    const shown = vi.fn();
+    await press(where, normal);
+    window.addEventListener('popstate', shown);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.removeEventListener('popstate', shown);
+    expect(shown).not.toHaveBeenCalled();
+  });
 });
