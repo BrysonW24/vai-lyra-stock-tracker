@@ -71,13 +71,13 @@ it("changes only the level of a watched name, and undo puts the reader's own lev
 
 const gradient = (el: Element) => el.className.includes('lyra-brand-gradient');
 
-it('draws the card as its render does: Confirm is words only and holds the one gradient, and the foot is one paragraph', async () => {
+it('draws the card as its render does: Confirm is words only and holds the one gradient, and the foot is one paragraph of three sentences', async () => {
   action = {};
   const confirm = await ask();
   expect(confirm.querySelector('svg')).toBeNull();
   expect(gradient(confirm)).toBe(true);
   expect(gradient(screen.getByLabelText('Send'))).toBe(false);
-  expect(screen.getByText('You confirm. Lyra never acts on its own. You can undo it.').tagName).toBe('P');
+  expect(screen.getByText('You confirm.').closest('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('You confirm. Lyra never acts on its own. You can undo it.');
 });
 
 it('says Saving while it saves, with no gradient on the screen', async () => {

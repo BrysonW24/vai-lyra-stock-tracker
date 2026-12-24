@@ -896,7 +896,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       return (
         <div className="space-y-3">
           <Notice
-            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : type === 'set_level' ? `Could not set the ${symbol} alert.` : `Could not add ${symbol}.`}
+            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : `Could not add ${symbol}.`}
             lines={['Nothing changed.', m.actionError ?? 'Try again.']}
           />
           {m.actionLink ? (
@@ -1027,7 +1027,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
           )}
         </div>
         <p className="text-xs leading-relaxed text-ink-3">
-          {level ? 'You confirm. Lyra never acts on its own. You can undo it.' : <Sentences plain headline="You confirm." lines={['Lyra never acts on its own.', 'You can undo it.']} />}
+          <Sentences plain headline="You confirm." lines={['Lyra never acts on its own.', 'You can undo it.']} />
         </p>
       </div>
     );
