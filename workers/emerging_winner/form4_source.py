@@ -47,9 +47,32 @@ def _strip_xsl(doc: str) -> str:
     return doc.split("/")[-1] if doc else doc
 
 
+def _ticked(text: Optional[str]) -> bool:
+    return (text or "").strip().lower() in ("1", "true")
+
+
+def owner_role(root: ET.Element) -> Optional[dict]:
+    """Pure: who filed, from the boxes the form ticks - an officer (with the title as written), a
+    director, or an owner of more than 10%. A joint filing names a person and their funds: the first
+    owner stands for the one decision to trade. An officer who is also a director is an officer.
+    None when no box is ticked or only "other" is: the page then says "Insider", never a guess."""
+    relation = root.find("reportingOwner/reportingOwnerRelationship")
+    if relation is None:
+        return None
+    if _ticked(relation.findtext("isOfficer")):
+        title = " ".join((relation.findtext("officerTitle") or "").split())[:120]
+        return {"kind": "officer", **({"title": title} if title else {})}
+    if _ticked(relation.findtext("isDirector")):
+        return {"kind": "director"}
+    if _ticked(relation.findtext("isTenPercentOwner")):
+        return {"kind": "large owner"}
+    return None
+
+
 def parse_form4_xml(text: str) -> dict:
-    """Pure: one Form 4 XML -> {net_usd, buy_usd, sell_usd, n_transactions}. Unparseable or
-    non-transactional documents produce zeros with n_transactions=0 (never a crash, never a guess)."""
+    """Pure: one Form 4 XML -> {net_usd, buy_usd, sell_usd, n_transactions, transactions} and, where
+    the form says it, `role`: who filed. Unparseable or non-transactional documents produce zeros
+    with n_transactions=0 (never a crash, never a guess)."""
     out = {"net_usd": 0.0, "buy_usd": 0.0, "sell_usd": 0.0, "n_transactions": 0, "transactions": []}
     try:
         # Strip default namespaces so element names match regardless of schema version.
@@ -94,6 +117,9 @@ def parse_form4_xml(text: str) -> dict:
             out["net_usd"] -= usd
     for k in ("net_usd", "buy_usd", "sell_usd"):
         out[k] = round(out[k], 2)
+    role = owner_role(root)
+    if role:
+        out["role"] = role
     return out
 
 
@@ -195,6 +221,8 @@ def sponsorship_features(cik: Optional[int], bundle: Optional[dict], cache_dir: 
                 "transactions": parsed["transactions"],
                 "read_at": parsed.get("read_at"),
                 **({"company": company} if company else {}),
+                # Filings parsed before the role was kept have none; the page then says "Insider".
+                **({"role": parsed["role"]} if parsed.get("role") else {}),
             })
     if read == 0:
         return None  # nothing could actually be read this run - unavailable beats a fake zero

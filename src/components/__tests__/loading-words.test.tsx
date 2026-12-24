@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 
 import Loading from '@/app/loading';
-import { TickerDetail } from '@/components/TickerDetail';
+import { ScoreFiguresPanel } from '@/components/tickers/ScoreDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const INTEL = { news: [], newsSource: 'sample' as const, pageMode: 'solo' as const };
@@ -28,10 +28,10 @@ describe('the loading screen', () => {
   });
 });
 
-describe('the metric hint on a stock page', () => {
+describe('the metric hint on a stock (the figures behind the score, on More about)', () => {
   it('says "Select the ?", which is true with a mouse and with a finger', () => {
     const signal = demoDashboardData.signals[0];
-    const html = renderToStaticMarkup(<TickerDetail signal={signal} intel={INTEL} />);
+    const html = renderToStaticMarkup(<ScoreFiguresPanel signal={signal} mode={INTEL.pageMode} />);
     expect(html).toContain('Select the ? on any metric');
     expect(html).not.toContain('Tap the ?');
   });

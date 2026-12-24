@@ -47,6 +47,9 @@ insert into made_up values
   ('paper_trade_ideas', 'symbol', $v$'TST{i}'$v$),
   ('paper_trade_ideas', 'currency', $v$'USD'$v$),
   ('person_facts', 'expires_at', $v$now() + interval '{i} day'$v$),
+  ('sold_lots', 'symbol', $v$'TST{i}'$v$),
+  ('sold_lots', 'currency', $v$'AUD'$v$),
+  ('sold_lots', 'source', $v$'import'$v$),
   ('read_claims', 'claim_hash', $v$repeat('{i}', 64)$v$),
   ('telegram_chat_proofs', 'chat_id', $v$'99000000{i}'$v$),
   ('user_trade_logs', 'side', $v$'buy'$v$);
