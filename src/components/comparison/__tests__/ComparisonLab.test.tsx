@@ -47,7 +47,7 @@ describe('Compare names', () => {
     render(<ComparisonLab data={data} />);
     expect(columns()).toEqual(['BBB', 'CCC', 'AAA']);
     expect(within(screen.getByRole('table')).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
-      'Score↓', 'Change in score', 'Today', 'Momentum (RSI)', 'Trend (MACD)', 'Volume vs usual', 'Above 60-day low',
+      'Price', 'Today', 'Score↓', 'Change in score', 'Momentum (RSI)', 'Trend (MACD)', 'Volume vs usual', 'Above 60-day low',
     ]);
     expect(screen.getByRole('rowheader', { name: /Score/ }).getAttribute('aria-sort')).toBe('descending');
     // The chosen names keep the reader's order, with company and industry where the scan knows it.
@@ -55,6 +55,28 @@ describe('Compare names', () => {
     expect(within(screen.getByRole('region', { name: 'Score' })).getByText('Highest score')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Score' })).getByText('BBB · BBB Corp')).toBeTruthy();
     expect(screen.getByText(/No history is kept per name yet/)).toBeTruthy();
+  });
+
+  it('leads the table with each name\'s price in its own currency and the day\'s move', () => {
+    holds('AAA', 'BHP.AX');
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 123.45, priceChange1d: -1.25 }), signal('BHP.AX', 60, 50, { close: 45.1, priceChange1d: 0.8 })] }} />);
+    expect(columns()).toEqual(['BHP.AX', 'AAA']);
+    expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['A$45.10', '$123.45']);
+    expect(within(screen.getByRole('row', { name: /^Today/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['+0.8%', '-1.3%']);
+  });
+
+  it('prints "-" for a move that was not read, never +0.0%, and for a price that is not one', () => {
+    // A stored scan row with no day change, as Production returns it: the move is NaN, never a placeholder 0.
+    holds('AAA', 'BBB');
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 20, priceChange1d: Number.NaN }), signal('BBB', 60, 50, { close: 0, priceChange1d: 0 })] }} />);
+    expect(columns()).toEqual(['BBB', 'AAA']);
+    expect(within(screen.getByRole('row', { name: /^Today/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['+0.0%', '-']);
+    expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['-', '$20.00']);
+    // Sorted by the move, the name whose move is not known goes last either way.
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Today' }));
+    expect(columns()).toEqual(['BBB', 'AAA']);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Today' }));
+    expect(columns()).toEqual(['BBB', 'AAA']);
   });
 
   it('sorts the names by a figure on a tap, and turns the order round on a second tap', () => {

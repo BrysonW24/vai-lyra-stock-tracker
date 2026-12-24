@@ -66,7 +66,7 @@ describe('awards provider outcomes', () => {
     const { result, view } = await show(async () => ({ ok: false, status: 503, json: async () => ({ results: [] }) }));
     expect(result.readStatus).toBe('failed');
     expect(result.recipientsSucceeded).toBe(0);
-    expect(view.getByTestId('awards-empty').textContent).toContain('Awards could not be checked');
+    expect(view.getByTestId('awards-empty').textContent).toContain('This page did not load.');
     expect(view.getByTestId('awards-empty').textContent).toContain('USAspending could not be read');
     expect(view.getByTestId('awards-empty').textContent).not.toContain('nothing matched');
   });

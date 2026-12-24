@@ -24,6 +24,13 @@ describe('/investors read failure', () => {
     expect(screen.queryByText('the roster')).toBeNull();
   });
 
+  it('says it in the render\'s words: the filings were not read, and nothing stands in for them', async () => {
+    read.mockResolvedValue({ investors: [], failed: true });
+    render(await InvestorsPage());
+    const notice = screen.getByRole('region', { name: 'Data unavailable' });
+    expect(notice.textContent!.replace(/\s+/g, ' ')).toContain('Lyra could not read the 13F filings. Nothing is shown in its place.');
+  });
+
   it('shows the roster when the read worked', async () => {
     read.mockResolvedValue({ investors: [], failed: false });
     render(await InvestorsPage());
