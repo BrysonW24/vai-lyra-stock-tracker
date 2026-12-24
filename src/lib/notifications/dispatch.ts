@@ -390,7 +390,9 @@ async function deliverChat(
   const card = channelType === 'telegram' ? telegramCard(taggedEvent) : null;
   const cardPath = card ? tagEngagementUrl(card.button.path, event.id, channelType) : undefined;
   const cardKeys = card ? openKeyboard(card.button.label, openUrl(cardPath)) : null;
-  const keys = card ? cardKeys : SCHEDULED_TYPES.includes(event.type) ? actionKeyboard(openUrl(taggedEvent.url)) : null;
+  // A scheduled summary keeps Why?, Mute a name and Less like this beside the button that opens its page.
+  const scheduled = SCHEDULED_TYPES.includes(event.type);
+  const keys = scheduled ? actionKeyboard(openUrl(card ? cardPath : taggedEvent.url), card?.button.label) : cardKeys;
 
   for (const destination of destinations) {
     const idempotencyKey = `${buildIdempotencyKey(event.id, channelType)}:${destination.id}${idempotencySuffix}`;
@@ -461,11 +463,21 @@ interface StoredEventRow {
  * The company's name and what it does, for a message about one name. The names that ship with the app
  * answer first; the reference list fills what they lack. A failed read adds nothing and never throws.
  */
-async function companyWords(supabase: SupabaseLike, symbol: string | undefined): Promise<Record<string, string>> {
-  if (!symbol) return {};
+async function companyWords(supabase: SupabaseLike, symbol: string | undefined, figures?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  // A summary names companies in its figures (a review's best and hardest name); they get their words too.
+  const named = [figures?.best, figures?.worst]
+    .map((entry) => (entry && typeof entry === 'object' ? (entry as { symbol?: unknown }).symbol : null))
+    .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
+  if (!symbol && !named.length) return {};
   try {
-    const [found] = await describeTickers([symbol], supabase as never);
-    return { ...(found?.name ? { ticker_name: found.name } : {}), ...(found?.what ? { ticker_what: found.what } : {}) };
+    const found = await describeTickers([...(symbol ? [symbol] : []), ...named], supabase as never);
+    const own = symbol ? found[0] : undefined;
+    const others = Object.fromEntries(found.slice(symbol ? 1 : 0).map((entry) => [entry.symbol, { name: entry.name, what: entry.what }]));
+    return {
+      ...(own?.name ? { ticker_name: own.name } : {}),
+      ...(own?.what ? { ticker_what: own.what } : {}),
+      ...(named.length ? { ticker_words: others } : {}),
+    };
   } catch {
     return {};
   }
@@ -862,7 +874,7 @@ export async function dispatchNotificationEvent(
 
   const payload: Record<string, unknown> = {
     ...(input.payload ?? {}),
-    ...(await companyWords(supabase, input.symbol)),
+    ...(await companyWords(supabase, input.symbol, input.payload)),
     // Stored in the payload jsonb (no dedicated column) so held-release and
     // retry re-renders can rebuild event.performancePct via eventFromRow.
     ...(typeof input.performancePct === 'number' && Number.isFinite(input.performancePct)
