@@ -14,6 +14,9 @@ import type { Broker } from '../parse';
 type Declared = { broker: Broker; verified: false; note: string } | { broker: Broker; verified: true; source: string };
 
 const FIXTURE_HEADERS: Record<string, Declared> = {
+  'Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($)': {
+    broker: 'commsec', verified: false, note: 'CommSec account Transactions as downloaded in 2019, from one public sample file (bobbayj/green-bucket)',
+  },
   'Date,Reference,Type,Code,Description,Quantity,Unit Price,Brokerage,Net Amount': {
     broker: 'commsec', verified: false, note: 'CommSec trade history, written from the column names in public guides',
   },
