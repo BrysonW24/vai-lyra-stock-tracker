@@ -1,8 +1,0 @@
-{
-  "title": "Government contracts: a back arrow, an opened contract on its own page, and a plainer could-not-load",
-  "highlights": [
-    "Government contracts has a back arrow beside its name.",
-    "Opening a contract shows it on its own page under its own title, with an arrow back to the list. Your phone's back button returns to the list too, at the row you opened.",
-    "When the contracts cannot be read, the page says it did not load, shows nothing out of date, and offers Try again."
-  ]
-}
