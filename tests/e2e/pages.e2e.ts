@@ -20,6 +20,8 @@ const DYNAMIC: Record<string, string> = {
   '/small-caps/[symbol]': '/small-caps/POWL',
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
+  // A chart of the registry: CI has no database, so the page says it has no figure.
+  '/world/[chart]': '/world/EQ01',
   '/themes/[slug]': '/themes/fusion-energy',
   '/tickers/[symbol]': '/tickers/NVDA',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',

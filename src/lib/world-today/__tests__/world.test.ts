@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import registry from '../../../../lyra-harness/indicators.json';
+import { CHARTS, FUNDS } from '../registry';
+import { factsOf, nextRead, worldOf } from '../world';
+import { averageWords, changeWords, highWords, levelWords, moveWords, recordNotice, recordWords } from '../words';
+import { chart, charts, classes, funds, record, row, run, summary } from './fixtures';
+
+const build = (...given: Parameters<typeof run>) => worldOf(run(...given), charts, funds, classes);
+const tiles = (world: ReturnType<typeof worldOf>) => Object.fromEntries([...world.markets, ...world.fundMarkets].flatMap(({ groups }) => groups.flatMap((group) => group.tiles)).map((tile) => [tile.id, tile]));
+const change = (event: string, dir: 'up' | 'down' = 'up', verdict = 'no_better_than_usual') => ({ event, dir, record: record(verdict) });
+
+describe('the world today', () => {
+  it('counts what the registry holds', () => {
+    const world = worldOf(run([]));
+    expect([world.charts, world.funds]).toEqual([registry.charts.length, registry.etfs.length]);
+    expect(world.markets.flatMap(({ groups }) => groups.flatMap((group) => group.tiles)).map(({ id }) => id).sort()).toEqual(CHARTS.map(({ id }) => id).sort());
+    expect(world.fundMarkets.flatMap(({ groups }) => groups[0]!.tiles)).toHaveLength(FUNDS.length);
+  });
+
+  it('groups by market, and cuts the US sectors out of shares', () => {
+    expect(build([]).markets.map(({ title, groups }) => [title, groups.map((group) => [group.title, group.tiles.map(({ short }) => short)])])).toEqual([
+      ['Shares', [['World shares', ['Alpha', 'Beta index']], ['US sectors', ['Energy']]]],
+      ['Currencies', [['Currencies', ['Yuan']]]],
+      ['Bonds and rates', [['Bonds and rates', ['Ten year yield']]]],
+    ]);
+  });
+
+  it('shows no direction for a chart that is late, stuck or not stored, whatever its last day said', () => {
+    const shown = tiles(build([row('A'), row('D', { as_of: '2026-12-16' }), row('E')], summary({}, { not_current: [{ chart: 'Ten year yield', why: 'behind' }, { chart: 'Yuan', why: 'not_updating' }] })));
+    expect(['A', 'B', 'D', 'E'].map((id) => [shown[id]!.state, shown[id]!.trends.w])).toEqual([['ok', 'flat'], ['none', null], ['late', null], ['stuck', null]]);
+  });
+
+  it('gives a fund its chart’s day, and calls one late when its exchange has moved on', () => {
+    const shown = tiles(build([row('A'), row('F2', { as_of: '2026-12-21' }), row('F3')]));
+    expect(['F1', 'F2', 'F3'].map((id) => [shown[id]!.short, shown[id]!.state])).toEqual([['ALP', 'ok'], ['BET', 'late'], ['GAM', 'ok']]);
+  });
+
+  it('lists only what turned in this run: a shut exchange keeps yesterday’s turn', () => {
+    const { changed } = build([
+      row('A', { changed_today: [change('daily_trend_up'), change('monthly_trend_up')] }),
+      row('B', { as_of: '2026-12-23', written_at: '2026-12-23T21:12:00Z', changed_today: [change('weekly_trend_down', 'down')] }),
+      row('C', { changed_today: [change('crossed_below_200d', 'down'), change('momentum_turning_up')] }),
+      row('E', { changed_today: [change('momentum_turning_up')] }),
+    ]);
+    expect(changed.charts).toBe(2);
+    expect(changed.lead).toBe('Alpha index: month trend now rising');
+    expect(changed.groups.map(({ title, parts }) => [title, parts.map((part) => [part.title, part.turns.map(({ short }) => short)])])).toEqual([
+      ['Trend turned', [['Month', ['Alpha']], ['Day', ['Alpha']]]],
+      ['Crossed an average', [['200 day', ['US energy']]]],
+    ]);
+  });
+
+  it('counts no turn on a chart that is late', () => {
+    const late = summary({}, { not_current: [{ chart: 'Alpha index', why: 'behind' }] });
+    expect(build([row('A', { changed_today: [change('monthly_trend_up')] })], late).changed).toMatchObject({ charts: 0, lead: null, groups: [] });
+  });
+
+  it('takes the largest move of each market, and never mixes points with percent', () => {
+    const { moves } = build([row('A', { chg20: 2 }), row('C', { chg20: -9.04 }), row('D', { unit: 'points', chg20: 40 }), row('E', { chg20: null })]);
+    expect(moves.map(({ short, text }) => [short, text])).toEqual([['US energy', '-9.0%']]);
+  });
+
+  it('names a pair only when both moved against their usual link', () => {
+    const divergence = { with: 'C', corr: 0.6, z: 1.4, pair_z: -1.8, diverging: true };
+    expect(build([row('A', { divergence }), row('C', { chg20: -7 })]).pair).toMatchObject({ same: true, moves: [{ text: '+3.5%' }, { text: '-7.0%' }] });
+    expect(build([row('A', { divergence: { ...divergence, diverging: false } }), row('C')]).pair).toBeNull();
+  });
+
+  it('closes to the last US session, also when the US was shut', () => {
+    expect(build([]).day).toBe('2026-12-24');
+    expect(build([], summary({ as_of: '2026-12-25' }, { exchanges_closed: [{ exchange: 'US', status: 'closed', last_session: '2026-12-24' }] })).day).toBe('2026-12-24');
+  });
+});
+
+describe('one chart', () => {
+  const facts = (id: string, ...given: Parameters<typeof run>) => factsOf(id, run(...given), charts, funds)!;
+
+  it('says its figure, its direction, what turned and where it sits', () => {
+    expect(facts('A', [row('A', { close: 7430.93, changed_today: [change('crossed_above_50d')] })])).toMatchObject({
+      state: 'ok', day: '2026-12-24', level: '7,430.93', move: { text: '+3.5%', tone: 'up' }, trends: { d: 'up', w: 'flat', m: 'down' },
+      changes: [{ title: 'Crossed above its 50 day average' }],
+      gaps: [{ value: '0.3% above' }, { value: '2.0% below' }, { value: '5.0% below' }],
+      source: 'Yahoo',
+    });
+  });
+
+  it('keeps only the last figure and its day when it is late', () => {
+    const late = facts('D', [row('D', { as_of: '2026-12-16', close: 4.668, unit: 'points' })], summary({}, { not_current: [{ chart: 'Ten year yield', why: 'behind' }] }));
+    expect(late).toMatchObject({ state: 'late', day: '2026-12-16', level: '4.668%', move: null, changes: [], gaps: [], publisher: 'RBA', source: 'Source: RBA 2026' });
+  });
+
+  it('has a page for every chart and fund, stored or not, and for nothing else', () => {
+    for (const { id } of [...CHARTS, ...FUNDS]) expect(factsOf(id, null)).toMatchObject({ id, state: 'none', level: null });
+    expect(factsOf('nope', null)).toBeNull();
+  });
+
+  it('says who published the figures behind Lyra’s own sums', () => {
+    expect(['BD09', 'VI02', 'VI06', 'BD04'].map((id) => factsOf(id, null)!.source)).toEqual(['Worked out by Lyra from US Treasury figures', 'Worked out by Lyra from Yahoo prices', 'Worked out by Lyra from Yahoo prices', 'US Treasury']);
+  });
+});
+
+describe('the words', () => {
+  const points = chart('P', 'Yield', { unit: 'points', kind: 'yield' });
+  it('writes each kind of figure as itself', () => {
+    expect([
+      levelWords(2.17, points), levelWords(0.5, { ...points, kind: 'curve' }), levelWords(6.7052, charts[4]!), levelWords(3.512, chart('G', 'Gas')),
+      levelWords(61.4, { ...points, kind: 'breadth', series: 'US above200' }), levelWords(-40, { ...points, kind: 'breadth', series: 'US hilo' }),
+      levelWords(7, { ...points, kind: 'breadth', series: 'ASX sectors above200', members: Array.from({ length: 11 }, String) }),
+    ]).toEqual(['2.17%', '0.50 points', '6.7052', '3.512', '61.4%', '-40', '7 of 11']);
+  });
+  it('writes a move in points without a sign, and a move of almost nothing as nought', () => {
+    expect([moveWords(0.05, points), moveWords(-0.05, points), moveWords(0, points), moveWords(-0.04, charts[0]!), moveWords(12, charts[0]!)]).toEqual(['Up 0.05 points', 'Down 0.05 points', 'No change', '0.0%', '+12.0%']);
+    expect([averageWords(-0.13, 'below', points), highWords(0, points), highWords(-0.33, points)]).toEqual(['0.13 below', 'At the high', '0.33 below']);
+  });
+  it('claims a record only when the strict rule does', () => {
+    expect([record('too_few_cases', 17), record('better_than_usual'), record('worse_than_usual'), record('no_better_than_usual'), record('no_better_than_usual', 44, 30, 68, 68)].map(recordWords)).toEqual(['Too few to say', 'More often than usual', 'Less often than usual', 'No better than usual', 'Same as usual']);
+    expect(recordNotice({ charts: 0, better: [], worse: [] })).toBeNull();
+    expect(recordNotice({ charts: 3, better: [], worse: ['US highs'] })).toEqual({ headline: 'None beats its usual record', lines: ['US highs carried on less often than usual.'] });
+    expect(recordNotice({ charts: 3, better: ['Gold', 'Corn'], worse: [] })!.headline).toBe('Gold and Corn beat their usual record');
+  });
+  it('has no words for an event it does not know', () => {
+    expect(changeWords({ event: 'volume_spike', dir: 'up' })).toBeNull();
+  });
+  it('says when the next read is on the days without one, in summer and winter', () => {
+    expect(nextRead(new Date('2026-12-27T01:00:00Z'))).toBe('Next read: Tuesday, about 8:15am.');
+    expect(nextRead(new Date('2026-07-06T01:00:00Z'))).toBe('Next read: Tuesday, about 7:15am.');
+    expect(nextRead(new Date('2026-12-24T22:00:00Z'))).toBeNull();
+  });
+});

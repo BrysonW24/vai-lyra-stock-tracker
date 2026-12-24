@@ -28,6 +28,8 @@ const DYNAMIC: Record<string, string> = {
   '/ipos/[symbol]': '/ipos/FIGR',
   // The first story of the sample news read, which CI serves with no database.
   '/intelligence/[story]': '/intelligence/intel-001',
+  // A chart of the registry: CI has no database, so the page says it has no figure.
+  '/world/[chart]': '/world/EQ01',
   '/themes/[slug]': '/themes/agi-infrastructure',
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
