@@ -5,9 +5,12 @@ import { recoveryOn, taggedKind, tagReason } from '@/lib/notifications/delivery-
 import { isWithinQuietHours } from '@/lib/notifications/router';
 import type { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { visibleText } from '@/lib/notifications/telegram-templates';
+import type { EconomyIndicator } from '@/lib/economy/types';
 import type { SupabaseLike } from '@/lib/subscribe-store';
+import type { InstrumentMove } from '@/lib/world/compute';
 import { currentEdition } from './briefing-edition';
 import { composeRead, READ_CHARS, visibleLength } from './daily-read';
+import { composeMorning, NOTE_CHARS } from './morning-note';
 import { companyInputs, marketInputs, ownNames, rows, scanInputs, type LiveSources } from './read-sources';
 
 /** Room for Telegram's own words on both tries, and no more. */
@@ -18,6 +21,26 @@ interface IO extends LiveSources {
   now: () => number;
   send: typeof sendTelegramMessage;
   app: string;
+  /** Daily closes for the reader's own names, one by one. Without it a name shows the scan's close. */
+  prices?: (symbols: string[]) => Promise<Array<InstrumentMove | null>>;
+  /** The Australian figures. Without it the morning read has no economy section. */
+  economy?: () => Promise<readonly EconomyIndicator[]>;
+}
+/** How long the morning waits for the prices of the reader's names, and for the economy, before it goes without. */
+const EXTRAS_MS = 12_000;
+const within = <T>(work: Promise<T>, otherwise: T): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(otherwise), EXTRAS_MS);
+  });
+  return Promise.race([work.catch(() => otherwise), late]).finally(() => clearTimeout(timer));
+};
+
+/** One read as it goes out: its messages in order, and what each of them shows. */
+interface Edition {
+  label: string;
+  messages: string[];
+  keys: string[][];
 }
 interface Reader {
   user_id: string;
@@ -168,6 +191,13 @@ export async function sendEdition(io: IO) {
     ownNames(client, user),
   ]);
   const data = { ...market, ...scan, ...company, ...own };
+  const morning = window.slot === 'morning';
+  const symbols = morning ? [...new Set([...own.holdings, ...own.watched.map((w) => w.symbol)])] : [];
+  const [priced, economy] = await Promise.all([
+    symbols.length && io.prices ? within(io.prices(symbols), []) : [],
+    morning && io.economy ? within(io.economy(), []) : [],
+  ]);
+  const prices = new Map(priced.flatMap((move, i) => (move && symbols[i] ? [[symbols[i], move] as const] : [])));
   const confirmed = await optedIn(client, io.now());
   if (
     !confirmed ||
@@ -176,17 +206,20 @@ export async function sendEdition(io: IO) {
     currentEdition(io.now())?.slot !== window.slot
   )
     return 'paused';
-  const edition = composeRead(
-    window,
-    ms,
-    { ...data, previous, mutedSymbols: confirmed.pref.muted_symbols ?? [], mutedThemes: confirmed.pref.muted_themes ?? [] },
-    io.app,
-  );
-  if (!edition || visibleLength(edition.html) > READ_CHARS[window.slot]) return 'unavailable';
+  const personal = { ...data, previous, mutedSymbols: confirmed.pref.muted_symbols ?? [], mutedThemes: confirmed.pref.muted_themes ?? [] };
+  let edition: Edition | null;
+  if (morning) {
+    edition = composeMorning(window.date, ms, { ...personal, prices, economy }, io.app);
+  } else {
+    const read = composeRead(window, ms, personal, io.app);
+    edition = read && { label: read.label, messages: [read.html], keys: [read.keys] };
+  }
+  const limit = morning ? NOTE_CHARS : READ_CHARS[window.slot];
+  if (!edition || edition.messages.some((html) => visibleLength(html) > limit)) return 'unavailable';
 
   // The unique (user_id, dedupe_key) index is the cross-instance claim. Never
   // release it on a timeout: Telegram may already have delivered the message.
-  const body = visibleText(edition.html);
+  const body = edition.messages.map((html) => visibleText(html)).join('\n\n');
   const replyMarkup = {
     inline_keyboard: [
       [
@@ -205,7 +238,7 @@ export async function sendEdition(io: IO) {
       title: edition.label,
       body,
       trigger_reason: 'Sydney briefing schedule',
-      payload: { editionKeys: edition.keys },
+      payload: { editionKeys: edition.keys.flat() },
       dedupe_key: key,
       idempotency_key: randomUUID(),
       created_at: new Date(ms).toISOString(),
@@ -215,7 +248,7 @@ export async function sendEdition(io: IO) {
   if (error?.code === '23505') return 'already_claimed';
   if (error || !event?.id) throw new Error('claim_failed');
   const attemptedAt = new Date(io.now()).toISOString();
-  const sent = await io.send(confirmed.chat, edition.html, `${event.id}:telegram`, { userId: user, eventId: event.id, parseMode: 'HTML', replyMarkup });
+  const sent = await io.send(confirmed.chat, edition.messages[0]!, `${event.id}:telegram`, { userId: user, eventId: event.id, parseMode: 'HTML', ...buttonsOn(edition, 0, replyMarkup) });
   // Why it failed: the sender has already taken the bot token out of its reason.
   const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client.from('notification_deliveries').insert({
@@ -230,7 +263,41 @@ export async function sendEdition(io: IO) {
     ...(recovery ? { provider_message_id: sent.providerMessageId ?? null, attempt: 1, attempted_at: attemptedAt } : {}),
   });
   if (logError || failure !== null) throw new Error('check_delivery');
+  await sendRest(io, event.id, user, confirmed.chat, edition, replyMarkup);
   return 'sent';
+}
+
+/** The buttons go under the read's last message. */
+const buttonsOn = (edition: Edition, part: number, replyMarkup: unknown) => (part === edition.messages.length - 1 ? { replyMarkup } : {});
+
+/**
+ * The messages after the first, each with a delivery row of its own. It stops at the first that fails, so
+ * a reader never has a third part without its second. A part Telegram refused never reached the reader:
+ * what it held is taken off the read's record, so the next read may still show it.
+ */
+async function sendRest(io: IO, eventId: string, user: string, chat: string, edition: Edition, replyMarkup: unknown): Promise<void> {
+  const recovery = recoveryOn();
+  for (let part = 1; part < edition.messages.length; part += 1) {
+    const attemptedAt = new Date(io.now()).toISOString();
+    const key = `telegram:part${part + 1}`;
+    const sent = await io.send(chat, edition.messages[part]!, `${eventId}:${key}`, { userId: user, eventId, parseMode: 'HTML', ...buttonsOn(edition, part, replyMarkup) });
+    const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
+    const kind = sent.failureKind ?? 'unknown';
+    const { error } = await io.client.from('notification_deliveries').insert({
+      event_id: eventId,
+      user_id: user,
+      channel: 'telegram',
+      status: failure === null ? 'sent' : 'failed',
+      error_message: failure === null || !recovery ? failure : tagReason(kind, failure),
+      idempotency_key: `sydney-read/${eventId}:${key}`,
+      delivered_at: failure === null ? new Date(io.now()).toISOString() : null,
+      ...(recovery ? { provider_message_id: sent.providerMessageId ?? null, attempt: 1, attempted_at: attemptedAt } : {}),
+    });
+    if (failure !== null && kind !== 'unknown') {
+      await io.client.from('notification_events').update({ payload: { editionKeys: edition.keys.slice(0, part).flat() } }).eq('id', eventId);
+    }
+    if (error || failure !== null) throw new Error('check_delivery');
+  }
 }
 
 /**
@@ -243,7 +310,7 @@ async function retryEdition(
   eventId: string,
   user: string,
   chat: string,
-  edition: { html: string; label: string; keys: string[] },
+  edition: Edition,
   body: string,
   replyMarkup: unknown,
 ) {
@@ -261,8 +328,8 @@ async function retryEdition(
   });
   if (claimError) return 'already_claimed';
   // What this try shows, so the next read does not repeat it. Losing this write loses nothing sent.
-  await client.from('notification_events').update({ title: edition.label, body, payload: { editionKeys: edition.keys } }).eq('id', eventId);
-  const sent = await io.send(chat, edition.html, `${eventId}:telegram:retry1`, { userId: user, eventId, parseMode: 'HTML', replyMarkup, attempt: 2 });
+  await client.from('notification_events').update({ title: edition.label, body, payload: { editionKeys: edition.keys.flat() } }).eq('id', eventId);
+  const sent = await io.send(chat, edition.messages[0]!, `${eventId}:telegram:retry1`, { userId: user, eventId, parseMode: 'HTML', ...buttonsOn(edition, 0, replyMarkup), attempt: 2 });
   const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client
     .from('notification_deliveries')
@@ -274,5 +341,6 @@ async function retryEdition(
     })
     .eq('idempotency_key', retryKey);
   if (logError || failure !== null) throw new Error('check_delivery');
+  await sendRest(io, eventId, user, chat, edition, replyMarkup);
   return 'sent';
 }

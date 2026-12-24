@@ -1,6 +1,7 @@
 /**
  * The three Sydney reads: morning (8:00), midday (12:00, Monday to Friday) and evening (18:00). One
  * short message each, composed by code from what Lyra stores. No model writes any of it.
+ * The 8:00 read for the "briefings only" account is the fuller one in morning-note.ts.
  *
  * The world pulse is the health check and comes first. In the morning the reader's own holdings come
  * straight under it, the first time a session's close is told: how many rose and fell, and the two that
@@ -64,8 +65,9 @@ const EXCHANGE = new Map(WORLD_INSTRUMENTS.map((i) => [i.symbol, i.exchange]));
  * The closing bell of the move's exchange has rung on its session day. The board's copy can be ten
  * minutes old and a market can shut in that time, so a move the copy calls open is checked against the clock.
  */
-function bellRung(move: Pick<InstrumentMove, 'symbol' | 'session'>, ms: number): boolean {
-  const market = BELLS[EXCHANGE.get(move.symbol) ?? ''];
+export function bellRung(move: Pick<InstrumentMove, 'symbol' | 'session'>, ms: number): boolean {
+  // A share that is not on the board is placed by its listing: no suffix is a US one, and .AX the ASX.
+  const market = BELLS[EXCHANGE.get(move.symbol) ?? (move.symbol.endsWith('.AX') ? 'AU' : /^[A-Z][A-Z0-9-]*$/.test(move.symbol) ? 'US' : '')];
   if (!market) return false;
   const part = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', { timeZone: market.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -478,7 +480,8 @@ export interface ComposedRead {
   keys: string[];
 }
 
-export function composeRead(window: Window, ms: number, raw: Inputs, app: string): ComposedRead | null {
+/** What a read may show this reader: nothing they muted, and no market called open once its bell has rung. */
+export function forReader(raw: Inputs, ms: number): { input: Inputs; world: WorldSnapshot | null; allowed: (symbol: string) => boolean } {
   const muted = new Set(raw.mutedSymbols ?? []);
   const topics = new Set((raw.mutedThemes ?? []).map((t) => t.toLowerCase()));
   const allowed = (symbol: string) => !muted.has(symbol) && !themeOf(symbol).some((id) => topics.has(id));
@@ -494,6 +497,11 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
     largeCaps: raw.largeCaps?.filter((m) => allowed(m.symbol)),
     themeRanks: raw.themeRanks?.filter((t) => !topics.has(t.id)),
   };
+  return { input, world, allowed };
+}
+
+export function composeRead(window: Window, ms: number, raw: Inputs, app: string): ComposedRead | null {
+  const { input, world, allowed } = forReader(raw, ms);
   const { slot, date } = window;
   const { days, session } = nameDays(input.scans, input.prior ?? []);
   const companies = new Map((input.companies ?? []).map((r) => [r.symbol, r]));
