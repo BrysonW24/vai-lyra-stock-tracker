@@ -4,7 +4,7 @@
     "contracts/guardrails/advice.json": "9828d1a5bd68dbd8b7de02085c4c7e40742026e5390cc90b83ea40949cce8cb0",
     "contracts/guardrails/levels.json": "b88d81c1779840b1f254b7f50ccfbee93ac123f8f741fa30ab364863181c7ac4",
     "src/lib/ai/guardrails/engine.ts": "f3173a8584168c1814873738a8aa506a890656eda46caeb02c20015b889d5544",
-    "src/lib/ai/guardrails/injection.ts": "aec6a5c3d5af95482fe9a94f535a8880320473d343c593ae0d056407a997e391",
+    "src/lib/ai/guardrails/injection.ts": "97754ca883ae5f43e68f7f2c208704a560667dd66ad58cb752bda1b9ceca466e",
     "src/lib/ai/guardrails/privacy.ts": "1a9f1b483b01e4ac6bc0945e4e586f76f37c6814b365f7adefa6566f70694db0",
     "src/lib/ai/guardrails/prose.ts": "4a762d5d315549e38dfb7881a382f0d4436a04b870347b6cc3c30641e4dabba4",
     "src/lib/ai/guardrails/schema.ts": "beba9ba7eda4c0fcd53114b8cfa3d33266979b1714daab2d689756d71291c38e",
