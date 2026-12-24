@@ -59,6 +59,22 @@ describe('inline chunk guard', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('offline, keeps the page and what was typed, and shows the bar; its button still reloads', () => {
+    const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const note = document.createElement('textarea');
+    note.value = 'half a note';
+    document.body.appendChild(note);
+    failScript('https://x.test/_next/static/chunks/a.js');
+    expect(reload).not.toHaveBeenCalled();
+    expect(document.querySelector('textarea')?.value).toBe('half a note');
+    expect(document.getElementById('lyra-updated')?.textContent).toContain('Lyra could not load part of this page');
+
+    onLine.mockReturnValue(true);
+    document.getElementById('lyra-updated')?.querySelector('button')?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    onLine.mockRestore();
+  });
+
   it('never reloads more than the cap in one tab', () => {
     for (let i = 0; i < 6; i += 1) {
       sessionStorage.removeItem('lyra:chunk-reload'); // as if each reload had settled

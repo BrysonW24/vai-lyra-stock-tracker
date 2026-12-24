@@ -3,99 +3,90 @@
 import { useEffect, useState } from 'react';
 import { Target } from 'lucide-react';
 import type { DashboardData, SignalRow } from '@/types/scanner';
+import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
-import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
 import { DataLabel } from '@/components/phone/DataLabel';
-import { Notice, ScoreChip, TickerRow } from '@/components/ScreenKit';
-import { AsOfMark } from '@/components/tickers/AsOfMark';
+import { Action, EmptyState, Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { formatSignedPercent } from '@/lib/format';
 import { companyLine, latestSession, moveDayWords } from '@/lib/home-words';
-import { byScoreDesc, isKnown } from '@/lib/score-words';
-import { priceText, scoreRead } from '@/lib/ticker-screen';
+import { isKnown } from '@/lib/score-words';
+import { priceText } from '@/lib/ticker-screen';
+import { onesToWatch } from '@/lib/watch-reasons';
 
-/** Strong setups on names the reader does not already watch, highest score first. */
-export function newSetups(data: DashboardData, watched: string[]) {
-  const have = new Set(watched);
-  return data.signals
-    .filter((signal) => !signal.sample && isStrongSetup(signal.status) && isKnown(signal.score) && !have.has(signal.symbol))
-    .sort(byScoreDesc)
-    .slice(0, 3);
-}
+/** How many names the card lists. The rest are on the radar, one tap from the card's last row. */
+const SHOWN = 3;
 
 /** Today's move as the row's second figure: "+1.2% today", "-0.4% on Friday". A move that was not read says so. */
 function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
   const move = signal.priceChange1d;
+  // A move that was not read is NaN (scanner.ts), never a placeholder 0.
   if (typeof move !== 'number' || !Number.isFinite(move)) return { text: 'Move not read', tone: 'flat' };
   return { text: `${formatSignedPercent(move)} ${moveDayWords([signal])}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' };
 }
 
 /**
- * What a setup row opens to: the score with its word, and the read in plain sentences, the ticker page's own.
- * The founder, 24 Dec 2026: a row leads with "the stock price ... and the movement", and the score shows
- * "if it's clicked".
- */
-function SetupScore({ signal, solo }: { signal: SignalRow; solo: boolean }) {
-  return (
-    <>
-      <p className="flex flex-wrap items-center gap-x-[8px] gap-y-[4px]">
-        <ScoreChip score={signal.score} word />
-        <span className="text-ink-2">Lyra&apos;s score, out of 100</span>
-      </p>
-      <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block" />
-      <p className="text-ink-2">{scoreRead(signal, solo).join(' ')}</p>
-    </>
-  );
-}
-
-/**
- * "Setups turning up" on Home. Each row leads with the price and its move; the score is one tap in. With none to add, it says which (home-widgets-extras.html): no strong
- * setup in the latest session, or every one already on the reader's watchlist. Left out only when no
- * real scored row exists yet (examples only, or no scan), where neither line would be true.
+ * "Ones to watch" on Home, as home-v3.html draws it (the founder's yes, 24 Dec 2026): each row is the
+ * name, its price and the day's move, with the reasons why under it, and a tap on the row opens the
+ * stock. The score is not on Home: it is on the stock page, with why. The last row opens the radar,
+ * which lists every name Lyra scores. A name with no reason to show is not listed, and neither is
+ * one the reader already watches or holds (watch-reasons.ts).
+ *
+ * A day with none says "Nothing new to watch today" and offers the radar, never an empty box. Where the day's
+ * prices did not load, so no reason could be read, it says that instead: a quiet day would be a guess. The card
+ * is left out only when no real scored row exists yet (examples only, or no scan), where neither state
+ * would be true.
+ *
+ * Not drawn yet, each for want of a true source on Home: the 30-day small line in a row (no daily
+ * closes for a scanned name are read here), so the second line does not say "lines show 30 days"; and
+ * the contract and insider reasons (see watch-reasons.ts).
  */
 export function SimpleSetups({ data }: { data: DashboardData }) {
   const solo = data.mode === 'solo';
   const [local, setLocal] = useState<string[] | null>(null);
   useEffect(() => {
     if (!solo) return;
-    const sync = () => setLocal(loadLocalWatchlist().map((item) => item.symbol));
+    const sync = () => setLocal([...loadLocalWatchlist(), ...loadLocalHoldings()].map((item) => item.symbol));
     sync();
     window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
-    return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
+    return () => {
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
+    };
   }, [solo]);
 
-  const watched = solo ? local : data.watchlist.map((row) => row.symbol);
-  if (watched === null) return null;
+  const mine = solo ? local : [...data.watchlist, ...data.portfolio].map((row) => row.symbol);
+  if (mine === null) return null;
   const card = (sub: string | undefined, children: React.ReactNode) => (
-    <SimpleSection title="Setups turning up" icon={Target} group="research" href="/radar" linkLabel="Open radar" sub={sub} rows={!data.unavailable}>
+    <SimpleSection title="Ones to watch" icon={Target} group="research" sub={sub} rows={!data.unavailable}>
       {children}
     </SimpleSection>
   );
-  if (data.unavailable) return card(undefined, <Notice kind="trouble" headline="Scores are unavailable just now." />);
+  if (data.unavailable) return card(undefined, <Notice kind="trouble" headline="The list could not be read just now." lines={['Nothing here has changed.', 'Try again in a minute.']} />);
 
-  const setups = newSetups(data, watched);
-  const session = latestSession(data);
-  // The same day words as the count: "today" while the session is open, else "on Friday".
-  const day = session ? (session.open ? 'today' : `on ${session.day}`) : null;
-  if (setups.length === 0) {
-    if (!data.signals.some((signal) => !signal.sample && isKnown(signal.score))) return null;
-    const anyStrong = newSetups(data, []).length > 0;
-    // "None on Friday", under the card's own title: the same shape as the count, and no "strong" (the founder,
-    // 24 Dec 2026). This replaces the render's "No strong setups today" (home-widgets-extras.html).
-    return card(anyStrong ? 'All on your watchlist' : day ? `None ${day}` : 'None in the last scan', null);
+  const scored = data.signals.filter((signal) => !signal.sample && isKnown(signal.score));
+  if (scored.length === 0) return null;
+  const { ones, unread } = onesToWatch(data.signals, mine, solo);
+  if (ones.length === 0 && unread > 0) {
+    return card(undefined, <Notice kind="trouble" headline="The day's prices did not load just now." lines={['The reasons to watch a name come from them.', 'Try again in a minute.']} link={{ label: 'Open radar', href: '/radar' }} />);
   }
-  // Every strong setup in the scan, counted as the Daily brief counts them (daily-brief.ts): by the
-  // engine's own status, a row kept from the authored sample left out, never just the three rows shown
-  // (Lyra-walk, 20 Dec: it read 3 while 17 were strong). The line is the number and the day under the
-  // card's own title, "17 on Friday": the founder, 24 Dec 2026, of this card: "the numbers and strong is
-  // kind of meaningless".
-  const real = data.signals.filter((signal) => !signal.sample);
-  const count = watched.length === 0 && day ? `${strongSetups(real, (signal) => signal.status).length} ${day}` : undefined;
-  return card(count, (
+  if (ones.length === 0) {
+    // The quiet day: the card is this one block, as the render draws it, so it carries its name for a screen reader.
+    return (
+      <section aria-label="Ones to watch" className="terminal-panel relative overflow-hidden rounded-panel">
+        <EmptyState icon={Target} group="research" line="Nothing new to watch today" action={<Action quiet href="/radar">Open radar</Action>} />
+      </section>
+    );
+  }
+  const session = latestSession(data);
+  // "today" while the session is open, else the day it closed: "3 today", "3 on Friday".
+  const day = session ? (session.open ? 'today' : `on ${session.day}`) : null;
+  return card(day ? `${ones.length} ${day}` : undefined, (
     <>
-      {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some scores are examples, not today's" />}
+      {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some of these are examples, not today's" />}
       <ul>
-        {setups.map((signal) => {
+        {ones.slice(0, SHOWN).map(({ signal, reasons }) => {
           const move = dayMove(signal);
           return (
             <TickerRow
@@ -107,11 +98,11 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
               subTone={move.tone}
               href={`/tickers/${signal.symbol}`}
               prefetch={false}
-              openLabel={`${signal.symbol} score`}
-              opened={<SetupScore signal={signal} solo={solo} />}
+              reasons={reasons}
             />
           );
         })}
+        <PlainRow tall chevron name="Open radar" second={`All ${scored.length} names Lyra is watching`} href="/radar" />
       </ul>
     </>
   ));
