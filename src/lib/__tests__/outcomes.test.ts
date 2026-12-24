@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { countedHistory, formatMeasuredOutcome, historyShort, historyWords, type SignalHistory } from '../outcomes';
+import { formatMeasuredOutcome, historyShort, historyWords, type SignalHistory } from '../outcomes';
 
-describe('how past signals turned out, in words', () => {
+const counted = (measured: number, rose: number): SignalHistory => ({ state: 'counted', measured, rose, median: 1, mean: 1, newest: '2026-11-03' });
+
+describe('how past setups turned out, in words', () => {
   const cases: Array<[SignalHistory, string, string]> = [
-    [countedHistory(0, 0), 'No past signal like this has a 20-day result yet', 'None yet'],
-    [countedHistory(1, 1), 'The one past signal like this rose above costs after 20 trading days', '1 of 1 rose'],
-    [countedHistory(1, 0), 'The one past signal like this did not rise above costs after 20 trading days', '0 of 1 rose'],
-    [countedHistory(6, 4), '4 of 6 past signals like this rose above costs after 20 trading days', '4 of 6 rose'],
-    [countedHistory(1587, 803), '803 of 1,587 past signals like this rose above costs after 20 trading days', '803 of 1,587 rose'],
-    [{ state: 'unread' }, 'Lyra could not read how past signals like this turned out', 'Could not be read'],
+    [{ state: 'none' }, 'No past setup like this has a 20-day result yet', 'None yet'],
+    [counted(1, 1), 'The one past setup like this rose above costs after 20 trading days', '1 of 1 rose'],
+    [counted(1, 0), 'The one past setup like this did not rise above costs after 20 trading days', '0 of 1 rose'],
+    [counted(6, 4), '4 of 6 separate setups like this rose above costs after 20 trading days', '4 of 6 rose'],
+    [counted(1587, 803), '803 of 1,587 separate setups like this rose above costs after 20 trading days', '803 of 1,587 rose'],
+    [{ state: 'unread' }, 'Lyra could not read how past setups like this turned out', 'Could not be read'],
+    [{ state: 'not_counted' }, 'Lyra counts past results for setups only, and this is not one now', 'Not a setup now'],
     [{ state: 'not_kept' }, 'Solo keeps no past results', 'Not kept in Solo'],
   ];
   it.each(cases)('%j', (history, words, short) => {

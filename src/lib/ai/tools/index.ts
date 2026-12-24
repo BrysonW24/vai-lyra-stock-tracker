@@ -266,11 +266,12 @@ export async function readTradePlan(args: {
   // Only the real count reaches the model, or the words for why there is none. A sample row's status is not Lyra's.
   const status = sig && !sig.sample ? String(sig.status) : null;
   const history = status ? (await readSignalHistory([status]))[status]! : null;
+  // The count alone: an average from a handful is not handed over.
   const pastSignals = history
-    ? { ...history, words: historyWords(history) }
+    ? { state: history.state, ...(history.state === 'counted' ? { measured: history.measured, rose: history.rose } : {}), words: historyWords(history) }
     : data.unavailable
       ? { state: 'unread' as const, words: historyWords({ state: 'unread' }) }
-      : { state: 'no_signal' as const, words: `Lyra has no scored signal for ${symbol}, so there are no past signals to compare` };
+      : { state: 'no_signal' as const, words: `Lyra has no scored signal for ${symbol}, so there are no past setups to compare` };
   const text = renderTradePlanText(plan, pastSignals.words);
 
   const noFunds = fundStatusWords(funds.status);
