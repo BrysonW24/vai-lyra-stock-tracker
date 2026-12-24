@@ -796,6 +796,33 @@ describe('the currency cost of a pretend trade', () => {
     expect(await runClose('ZZT', owner)).toMatchObject({ beforeCurrencyCost: 'some', fill: { quantity: 400, currencyCost: 19.98 } });
   });
 
+  it('counts an older sold trade only while it is in the total: with no rate, it is not said of the one that is', async () => {
+    open('AUD');
+    older('ZZT');
+    older('ZZT.AX');
+    for (const symbol of ['ZZT', 'ZZT.AX']) expect((await runClose(symbol, owner)).status).toBe('closed');
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ closedTrades: 2, closedBeforeCurrencyCost: 1 });
+    fx.rate = null;
+    const summary = (await getPaperAccountSummaryAuthAware())!;
+    expect(summary).toMatchObject({ closedTrades: 1, notCounted: ['ZZT'] });
+    expect(summary.closedBeforeCurrencyCost).toBeUndefined();
+  });
+
+  it('is charged once for each part when a sale stopped between two buys and is closed again', async () => {
+    open('AUD');
+    await executeBotRun(buy('ZZT'), owner);
+    await executeBotRun(buy('ZZT', 200), owner);
+    db.fail['paper_trades.update'] = { code: '42501', after: 1 };
+    expect((await runClose('ZZT', owner)).status).toBe('error');
+    const first = { ...trades()[0] };
+    const sale = await runClose('ZZT', owner);
+    // 300 shares at 39.96 is 11,988, so changing it back is 59.94 in all: 19.98 for the first part, 39.96 for the second.
+    expect(sale).toMatchObject({ status: 'closed', fill: { quantity: 300, currencyCost: 59.94 } });
+    expect(sale.beforeCurrencyCost).toBeUndefined();
+    expect(trades()[0]).toEqual(first);
+    expect(sale.realisedPnl).toBeCloseTo(trades().reduce((sum, row) => sum + Number(row.realised_pnl), 0), 2);
+  });
+
   it('says nothing about an older trade that would pay none today', async () => {
     open('USD');
     older('ZZT');
