@@ -60,6 +60,14 @@ const SCREENS: Screen[] = [
   },
   { name: 'home', path: '/' },
   { name: 'portfolio', path: '/portfolio' },
+  {
+    // One reader has kept four pretend trades, the other none.
+    name: 'track-record-pretend-trades', path: '/track-record',
+    open: async (page) => {
+      await page.getByText('Your pretend trades', { exact: true }).click();
+      await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
+    },
+  },
 ];
 
 /**
