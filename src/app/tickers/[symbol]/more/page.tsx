@@ -15,6 +15,7 @@ import { InsiderCount } from '@/components/tickers/InsiderCount';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
 import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
+import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { getDashboardData } from '@/lib/data';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getInsiderFilings, getInsiderFilingsKept } from '@/lib/emerging-winner/insider-filings';
@@ -48,7 +49,9 @@ function MoreHead({ symbol, sub }: { symbol: string; sub: string }) {
 /**
  * More about a name: the research Lyra holds beyond the ticker page's score, one row each, none open until
  * asked (mockups/ticker-more.html, approved 18 Dec 2026). A row opens its own panel with that panel's own
- * words, figures, source line and loading, empty and failed states. News and the setup read stay on the ticker page.
+ * words, figures, source line and loading, empty and failed states. News stays on the ticker page. The setup
+ * read and the figures behind the score are here, under "The score": the stock page's drawing
+ * (mockups/ticker-v3.html, approved 24 Dec 2026) moves them one tap down, behind their own rows.
  */
 export default async function TickerMorePage({ params, searchParams }: MorePageProps) {
   const { symbol: raw } = await params;
@@ -119,8 +122,8 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
 
   return (
     <AppShell data={data}>
-      {/* The render's phone order is the DOM order: who (with Back), Save and Share, coming up, the company, history, the source
-          line. On a laptop each takes its place in the render's columns: who, coming up and the company on the left;
+      {/* The render's phone order is the DOM order: who (with Back), Save and Share, coming up, the company, the score, history, the source
+          line. On a laptop each takes its place in the render's columns: who, coming up, the company and the score on the left;
           Save and Share, history and the source line on the right. Coming up and the company span the left column's
           last two rows (the last one stretches), so the source line sits right under history. */}
       <div
@@ -179,6 +182,19 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
               </MoreRow>
               <MoreRow id="research" name="Research summary" line="Written when you ask, with sources" symbol={signal.symbol} open={open} view={view}>
                 <ResearchSummary symbol={signal.symbol} />
+              </MoreRow>
+            </ul>
+          </section>
+
+          {/* The stock page's old "More detail" block, whole, as two rows of its own (ticker-v3.html moves it here). */}
+          <section aria-label="The score" className="terminal-panel rounded-panel px-4">
+            <h2 className="-mx-4 px-[16px] pb-[4px] pt-[12px] text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">The score</h2>
+            <ul>
+              <MoreRow id="read" name="The setup read" line="What triggered it, what is missing and the risks" symbol={signal.symbol} open={open} view={view}>
+                <SetupReadPanel signal={signal} solo={solo} />
+              </MoreRow>
+              <MoreRow id="metrics" name="The figures behind the score" line="RSI, MACD, moving averages and the change since yesterday" symbol={signal.symbol} open={open} view={view}>
+                <ScoreFiguresPanel signal={signal} mode={data.mode} />
               </MoreRow>
             </ul>
           </section>
