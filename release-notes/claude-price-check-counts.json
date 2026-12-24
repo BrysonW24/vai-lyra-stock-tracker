@@ -1,0 +1,5 @@
+{
+  "title": "A second price source, counting first",
+  "highlights": ["Behind the scenes, Lyra can now count how often a second source agrees with its US closing prices. It is switched off, and nothing you see changes yet."],
+  "bump": "patch"
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import type { MarketContextSnapshot } from '@/lib/market-context';
+import { moveSide } from '@/lib/updates/flat-band';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -16,7 +18,7 @@ import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { latestSession } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 
 /** How long a Solo price read may take before the book says what it could not read. */
 export const PRICE_WAIT_MS = 8000;
@@ -90,7 +92,19 @@ function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | n
   return { symbol, price: quote.price!, currency: quote.currency, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source };
 }
 
-export function SimpleBook({ data }: { data: DashboardData }) {
+/**
+ * The S&P 500's move over its latest session, to set beside the book's own. Only a figure that was
+ * read counts: the bundled example figures show on the demo tour alone, and say they are a sample.
+ * Null is "not known", which the card says in words: never a zero standing in for it.
+ */
+export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source'> | undefined, demo: boolean): { pct: number; sample: boolean } | null {
+  if (!market || market.source === 'unavailable') return null;
+  if (market.source === 'sample' && !demo) return null;
+  const pct = market.sp500ChangePct;
+  return typeof pct === 'number' && Number.isFinite(pct) ? { pct, sample: market.source === 'sample' } : null;
+}
+
+export function SimpleBook({ data, market }: { data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
   // A signed-in read is the truth as rendered; anything else waits for this device's copy.
@@ -232,6 +246,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   const when = session ? (session.open ? 'today' : `on ${session.day}`) : 'over the last session';
   const sign = change && change.money < 0 ? '-' : '+';
   const doubted = counted.some((h) => h.splitCheck);
+  const index = indexMove(market, data.mode === 'demo');
+  const indexSide = index ? moveSide(index.pct) : null;
 
   return (
     <BookCard>
@@ -241,6 +257,10 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           value={formatWholeCurrency(book.value, book.currency)}
           change={change ? `${sign}${formatWholeCurrency(Math.abs(change.money), book.currency)} (${sign}${Math.abs(change.pct).toFixed(2)}%) ${when}` : undefined}
           tone={!change || doubted ? 'flat' : change.money > 0 ? 'up' : change.money < 0 ? 'down' : 'flat'}
+          // Not known is said in words. A missing move is never drawn as nothing, and never as zero.
+          sub={change ? undefined : 'Latest move not known'}
+          lines={index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? 'up' : indexSide === 'down' ? 'down' : 'flat', words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []}
+          note={index ? undefined : 'S&P 500 move not known'}
         />
         {book.note && <p className="text-xs text-ink-3">{book.note}</p>}
         {unclearNote && (
