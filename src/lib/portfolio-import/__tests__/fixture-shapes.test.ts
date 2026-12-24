@@ -41,6 +41,9 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Trade Date,Settlement Date,Symbol,Name,Side,Trade Identifier,Units,Avg. Price,Value,Fees,GST,Total Value,Currency': {
     broker: 'stake', verified: false, note: 'Stake Investment activity workbook, column and sheet names from two public parsers that differ on Name',
   },
+  'Trade Date,Symbol,Side,Trade Identifier,Units,Avg. Price (AUD),Fees (AUD),GST (AUD)': {
+    broker: 'stake', verified: false, note: 'the Australian sheet with (AUD) after its amounts, which a public parser accepts; not confirmed that Stake writes it',
+  },
   'Payment Date,Symbol,Units,Dividend/Share,Total Amount': {
     broker: 'stake', verified: false, note: 'Stake Investment income workbook with columns dropped, refused with the right report named',
   },

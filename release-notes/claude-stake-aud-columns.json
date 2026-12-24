@@ -1,0 +1,8 @@
+{
+  "title": "Stake: a workbook is never half read",
+  "highlights": [
+    "A Stake workbook whose Australian columns end in (AUD) now loads.",
+    "If one sheet of trades in a Stake workbook cannot be read, the import names that sheet and loads nothing, instead of showing you only the other half."
+  ],
+  "bump": "patch"
+}

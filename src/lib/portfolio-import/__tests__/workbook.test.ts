@@ -81,6 +81,22 @@ describe('Stake Investment activity', () => {
     expect(neither).toEqual({ ok: false, error: 'This file has the right columns but no trades in it.' });
   });
 
+  it('reads Australian columns that end in (AUD), beside a US sheet and with no Currency column', async () => {
+    const sheet = [
+      header(['Trade Date,Symbol,Side,Trade Identifier,Units,Avg. Price (AUD),Fees (AUD),GST (AUD)']),
+      ['2026-02-03', 'VAS', 'Buy', '11', 37, 100.39, 2.73, 0.27],
+    ];
+    const result = read(parseBrokerWorkbook(await readWorkbook(xlsxFile({ ...workbook, 'Aus Equities': sheet }))));
+    expect(result.rows.map(({ symbol, quantity, brokerageFee }) => [symbol, quantity, brokerageFee])).toEqual([['VAS.AX', 37, 3], ['AAPL', 6, 1.98]]);
+    expect(result.unplaced ?? []).toEqual([]);
+  });
+
+  it('loads nothing when one sheet of trades reads and the other does not, and names the sheet', async () => {
+    const priceless = [AUS.map((name) => (name === 'Avg. Price' ? 'What each cost' : name)), ...workbook['Aus Equities'].slice(1)];
+    const result = parseBrokerWorkbook(await readWorkbook(xlsxFile({ ...workbook, 'Aus Equities': priceless })));
+    expect(result.ok ? '' : result.error).toBe('The Aus Equities sheet has trades in it that Lyra cannot read, so nothing from this file is loaded.');
+  });
+
   it('counts trades alone when a sheet of what is held sits beside them', async () => {
     const held = [['Symbol', 'Units', 'Price', 'Currency'], ['VAS', 37, 101, 'AUD']];
     const result = read(parseBrokerWorkbook(await readWorkbook(xlsxFile({ Holdings: held, 'Aus Equities': workbook['Aus Equities'] }))));

@@ -315,8 +315,19 @@ function dealColumn(rows: Table['rows'], columns: Table['columns']): number | un
   return undefined;
 }
 
+/** Stake's Australian sheet. Its prices are Australian dollars, so a column that ends in (AUD) says nothing new. */
+const isAustralianSheet = (name?: string) => /^aus equities$/i.test((name ?? '').trim());
+
+/** A sheet of Stake trades, by its own column names, that has at least one row under them. */
+function listsStakeTrades({ lines }: Source): boolean {
+  const at = lines.slice(0, 30).findIndex((cells) => ['symbol', 'side', 'tradeidentifier'].every((name) => cells.map(key).includes(name)));
+  return at >= 0 && lines.slice(at + 1).some((cells) => cells.some(Boolean));
+}
+
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
-function tableIn({ name, pdf, lines }: Source): Table | null {
+function tableIn({ name, pdf, lines: written }: Source): Table | null {
+  const australian = isAustralianSheet(name);
+  const lines = australian ? written.map((cells, i) => (i < 30 ? cells.map((cell) => cell.replace(/\s*\(AUD\)$/i, '')) : cells)) : written;
   if (lines.some((cells) => cells[1] === 'Header')) {
     const held = ibkrSection(lines, 'Open Positions', 'Summary');
     const trades = ibkrSection(lines, 'Trades', 'Order');
@@ -350,7 +361,7 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
     sheet: name,
     pdf,
     ...(gstApart ? { gstApart: true as const } : {}),
-    ...(names[columns.symbol!] === 'asxcode' ? { asx: true as const } : {}),
+    ...(names[columns.symbol!] === 'asxcode' || (australian && columns.currency === undefined) ? { asx: true as const } : {}),
     columns,
     rows,
   });
@@ -418,6 +429,9 @@ function tablesOf(sources: Source[], match?: Match): Table[] | string {
     return 'This looks like an income report, so choose the Investment activity report instead.';
   }
   if (!found.length) return NO_ROWS;
+  // One sheet of trades read and another not would be half a history, with nothing on the screen to say so.
+  const unread = sources.find((source) => source.name && tableIn(source) === null && listsStakeTrades(source));
+  if (unread) return `The ${unread.name} sheet has trades in it that Lyra cannot read, so nothing from this file is loaded.`;
   // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
   const history = found.filter(({ columns }) => columns.side !== undefined);
   return (history.length ? history : found).filter(({ rows }) => rows.length);
