@@ -159,11 +159,10 @@ describe.each(['Account', 'the account menu'])('what else leaves with Sign out i
     expect(asked).toContain('logout');
   });
 
-  it('stops them as the signed-in person before the sign-in ends, and ends it even when that has no answer', async () => {
+  it.each([['', false], [', and ends it even when that has no answer', true]])('stops them as the signed-in person before the sign-in ends%s', async (_what, silent) => {
     withAlerts();
     const order: string[] = [];
     const plain = vi.mocked(fetch).getMockImplementation()!;
-    let silent = false;
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const address = String(input);
       if (address.includes('/rest/v1/')) {
@@ -175,15 +174,9 @@ describe.each(['Account', 'the account menu'])('what else leaves with Sign out i
       return plain(input, init);
     });
     await press(where, normal, LATER);
-    await wait(100);
-    const all = ['PATCH push_subscriptions', 'HEAD push_subscriptions', 'POST user_alert_preferences'].map((call) => `${call} Bearer a.b.c`);
-    expect(order).toEqual([...all, 'logout']);
-    cleanup();
-    order.length = 0;
-    silent = true;
-    await press(where, normal, LATER);
     await wait(4_000);
-    expect(order).toEqual([all[0], 'logout']);
+    const all = ['PATCH push_subscriptions', 'HEAD push_subscriptions', 'POST user_alert_preferences'].map((call) => `${call} Bearer a.b.c`);
+    expect(order).toEqual([...(silent ? all.slice(0, 1) : all), 'logout']);
   });
 
   it('takes the AI key and the unsent feedback words, and keeps the rest for the account', async () => {

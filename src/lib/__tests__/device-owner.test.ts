@@ -85,6 +85,10 @@ describe('one browser, two accounts and a visitor', () => {
   });
 
   it('keeps a visitor’s own values for the visitor, under the names they had', () => {
+    // An account has been used here, so the browser has had its one look at earlier values.
+    open(FIRST);
+    read();
+    open(null);
     write('visitor');
     expect(names()).toContain('lyra.onboarding.summary');
     open(FIRST);
@@ -192,6 +196,7 @@ describe('values stored before each account had its own', () => {
     earlier();
     window.localStorage.setItem('lyra.account.profile', '{before');
     open(FIRST);
+    expect(read()).toEqual(NOTHING);
     outOfReach();
   });
 
@@ -227,6 +232,7 @@ describe('values stored before each account had its own', () => {
   it('does it once: what a visitor stores later is theirs', () => {
     earlier();
     open(FIRST);
+    expect(read()).toEqual(NOTHING);
     open(null);
     write('visitor');
     open(SECOND);
@@ -257,10 +263,11 @@ describe('values stored before each account had its own', () => {
     expect(names().map((name) => store.getItem(name)).join()).not.toContain('key-');
     vi.restoreAllMocks();
     open(FIRST);
+    expect(read()).toEqual(NOTHING);
     outOfReach();
   });
 
-  it('keeps the plain copy of a value that could not be stored, and moves it next time', () => {
+  it('keeps a value that could not be stored, and moves it next time', () => {
     earlier(FIRST.email);
     const store = window.localStorage;
     const put = store.setItem.bind(store);
@@ -270,11 +277,11 @@ describe('values stored before each account had its own', () => {
     });
     open(FIRST);
     expect(loadProfile().displayName).toBe('before');
-    expect(store.getItem('lyra.onboarding.summary')).not.toBeNull();
+    expect(store.getItem(ASIDE)).toContain('advanced');
     vi.restoreAllMocks();
     open(FIRST);
     expect(read()).toEqual(all('before'));
-    expect(store.getItem('lyra.onboarding.summary')).toBeNull();
+    expect(store.getItem(ASIDE)).toBe('{}');
   });
 
   it('never writes over a value the account already has', () => {
@@ -283,7 +290,9 @@ describe('values stored before each account had its own', () => {
     earlier(FIRST.email);
     open(FIRST);
     expect(plannedReason('ABC')).toBe('mine');
-    expect(window.localStorage.getItem('lyra.trade.planned-reason')).toContain('before');
+    open(null);
+    expect(read()).not.toEqual(all('mine'));
+    expect(names().map((name) => window.localStorage.getItem(name)).join()).toContain('"ABC":"before"');
   });
 });
 
