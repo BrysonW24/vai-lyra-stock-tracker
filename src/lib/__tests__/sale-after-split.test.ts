@@ -188,8 +188,7 @@ describe('a sale that is not converted', () => {
     expect(said).toBe(`You have 10 NVDA saved, and NVDA split ${splitDays(tenForOne)}. Lyra can't tell if your saved shares are from before that. Check them on Portfolio, then log this sale.`);
   });
 
-  it('does not wait for splits on a buy', async () => {
-    hold();
+  it('does not wait for splits on a first buy, which has nothing saved to convert', async () => {
     await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 1, price: 180 });
     expect(read.splits).not.toHaveBeenCalled();
     expect(loadLocalTradeLogs()).toHaveLength(1);
