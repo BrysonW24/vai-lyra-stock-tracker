@@ -1,6 +1,8 @@
--- 132_goal_plans.sql
--- A reader's goal as a plan: a figure to reach or a yearly rate, the date to reach it by, what they
--- had on the day they set it, and what they add each month. One row an account.
+-- 132_account_goals.sql
+-- A reader's own goal: a figure to reach or a yearly growth rate, the date to reach it by if they gave
+-- one, what they had on the day they set it, and what they add each month. One live goal an account:
+-- the account is the key, so setting a new goal replaces the old one. It is never compared with anyone
+-- else's.
 --
 -- Why a table of its own and not more columns on operator_profiles: every AI surface reads the profile
 -- in one select, and a column that is not there yet fails that whole read (what 037 did when it had
@@ -11,7 +13,9 @@
 -- context, What Lyra knows, the Telegram /goal reply and the goal_standing job still read that column.
 -- So every write changes both in ONE transaction, through the three functions below: saving a dollar
 -- goal sets that figure, saving a yearly rate goal or removing the goal clears it, and the older "set
--- my target" door moves the plan with the figure. A write that fails changes nothing.
+-- my target" door moves the plan with the figure. The monthly amount is the same number setup asks for
+-- (operator_profiles.monthly_contribution, 003), so saving a goal writes it there too; removing the goal
+-- leaves it, because it is an answer of its own. A write that fails changes nothing.
 --
 -- Small: one row an account, about 150 bytes, rewritten in place when the reader changes their goal.
 -- Owner-only RLS: a signed-in account reads and writes its own row and no other. The row goes when
@@ -20,12 +24,13 @@
 -- Idempotent + additive: no existing table, column or row is altered, dropped or rewritten. The only
 -- policies touched are this table's own, dropped and made again so a second run changes nothing.
 
-create table if not exists public.goal_plans (
+create table if not exists public.account_goals (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   -- 'amount': target_value is a figure in `currency`. 'yearly_rate': target_value is a percent a year.
   target_kind text not null check (target_kind in ('amount', 'yearly_rate')),
   target_value numeric not null check (target_value > 0 and target_value <= 1000000000000),
-  target_date date not null,
+  -- The day to reach it by. Null: the reader set no date.
+  target_date date,
   -- What the reader had on started_on, their own calendar day when they set the goal.
   starting_amount numeric not null check (starting_amount >= 0 and starting_amount <= 1000000000000),
   started_on date not null,
@@ -34,35 +39,35 @@ create table if not exists public.goal_plans (
   currency text not null check (currency ~ '^[A-Z]{3}$'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (target_date > started_on),
+  check (target_date is null or target_date > started_on),
   check (target_kind <> 'yearly_rate' or target_value <= 100)
 );
 
-comment on table public.goal_plans is
-  'One goal an account: a figure or a yearly rate, a date, the starting amount and the monthly addition. Owner-only. Read by /api/account/goal; written only through save_goal_plan, clear_goal_plan and set_goal_figure, which keep operator_profiles.goal_target_amount in step.';
+comment on table public.account_goals is
+  'One live goal an account: a figure or a yearly rate, an optional date, the starting amount and day, and the monthly addition. Owner-only. Read by /api/account/goal; written only through save_account_goal, clear_account_goal and set_goal_figure, which keep operator_profiles.goal_target_amount in step.';
 
-alter table public.goal_plans enable row level security;
+alter table public.account_goals enable row level security;
 
-drop policy if exists goal_plans_owner_sel on public.goal_plans;
-create policy goal_plans_owner_sel on public.goal_plans
+drop policy if exists account_goals_owner_sel on public.account_goals;
+create policy account_goals_owner_sel on public.account_goals
   for select using (auth.uid() = user_id);
 
-drop policy if exists goal_plans_owner_ins on public.goal_plans;
-create policy goal_plans_owner_ins on public.goal_plans
+drop policy if exists account_goals_owner_ins on public.account_goals;
+create policy account_goals_owner_ins on public.account_goals
   for insert with check (auth.uid() = user_id);
 
-drop policy if exists goal_plans_owner_upd on public.goal_plans;
-create policy goal_plans_owner_upd on public.goal_plans
+drop policy if exists account_goals_owner_upd on public.account_goals;
+create policy account_goals_owner_upd on public.account_goals
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
-drop policy if exists goal_plans_owner_del on public.goal_plans;
-create policy goal_plans_owner_del on public.goal_plans
+drop policy if exists account_goals_owner_del on public.account_goals;
+create policy account_goals_owner_del on public.account_goals
   for delete using (auth.uid() = user_id);
 
 -- Save the caller's goal. Security invoker: row-level security on both tables holds the caller to
 -- their own rows, and auth.uid() is the only account id used. The plan row and the Money goal figure
 -- (operator_profiles.goal_target_amount, 037) change together or not at all.
-create or replace function public.save_goal_plan(
+create or replace function public.save_account_goal(
   p_kind text,
   p_target_value numeric,
   p_target_date date,
@@ -80,10 +85,10 @@ declare
   v_user uuid := auth.uid();
 begin
   if v_user is null then
-    raise exception 'save_goal_plan: not signed in' using errcode = '28000';
+    raise exception 'save_account_goal: not signed in' using errcode = '28000';
   end if;
 
-  insert into public.goal_plans (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
+  insert into public.account_goals (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
   values (v_user, p_kind, p_target_value, p_target_date, p_starting_amount, p_started_on, p_monthly_addition, p_currency)
   on conflict (user_id) do update set
     target_kind = excluded.target_kind,
@@ -95,18 +100,21 @@ begin
     currency = excluded.currency,
     updated_at = now();
 
-  -- The Money goal is a figure: a dollar goal sets it, a yearly rate goal has none.
-  insert into public.operator_profiles (user_id, goal_target_amount)
-  values (v_user, case when p_kind = 'amount' then p_target_value end)
-  on conflict (user_id) do update set goal_target_amount = excluded.goal_target_amount;
+  -- The Money goal is a figure: a dollar goal sets it, a yearly rate goal has none. The monthly amount
+  -- is the one setup asks for, so it is kept the same in both places.
+  insert into public.operator_profiles (user_id, goal_target_amount, monthly_contribution)
+  values (v_user, case when p_kind = 'amount' then p_target_value end, p_monthly_addition)
+  on conflict (user_id) do update set
+    goal_target_amount = excluded.goal_target_amount,
+    monthly_contribution = excluded.monthly_contribution;
 end;
 $$;
 
-revoke all on function public.save_goal_plan(text, numeric, date, numeric, date, numeric, text) from public, anon;
-grant execute on function public.save_goal_plan(text, numeric, date, numeric, date, numeric, text) to authenticated;
+revoke all on function public.save_account_goal(text, numeric, date, numeric, date, numeric, text) from public, anon;
+grant execute on function public.save_account_goal(text, numeric, date, numeric, date, numeric, text) to authenticated;
 
 -- Remove the caller's goal: the plan row goes and the Money goal figure is cleared, together.
-create or replace function public.clear_goal_plan()
+create or replace function public.clear_account_goal()
 returns void
 language plpgsql
 security invoker
@@ -116,16 +124,16 @@ declare
   v_user uuid := auth.uid();
 begin
   if v_user is null then
-    raise exception 'clear_goal_plan: not signed in' using errcode = '28000';
+    raise exception 'clear_account_goal: not signed in' using errcode = '28000';
   end if;
 
-  delete from public.goal_plans where user_id = v_user;
+  delete from public.account_goals where user_id = v_user;
   update public.operator_profiles set goal_target_amount = null where user_id = v_user;
 end;
 $$;
 
-revoke all on function public.clear_goal_plan() from public, anon;
-grant execute on function public.clear_goal_plan() to authenticated;
+revoke all on function public.clear_account_goal() from public, anon;
+grant execute on function public.clear_account_goal() to authenticated;
 
 -- The older door (POST /api/account/goal sets or clears the Money goal figure alone). With a plan in
 -- place the plan follows the figure: a new figure makes it a dollar goal for that amount, keeping its
@@ -149,9 +157,9 @@ begin
   on conflict (user_id) do update set goal_target_amount = excluded.goal_target_amount;
 
   if p_amount is null then
-    delete from public.goal_plans where user_id = v_user and target_kind = 'amount';
+    delete from public.account_goals where user_id = v_user and target_kind = 'amount';
   else
-    update public.goal_plans set target_kind = 'amount', target_value = p_amount, updated_at = now() where user_id = v_user;
+    update public.account_goals set target_kind = 'amount', target_value = p_amount, updated_at = now() where user_id = v_user;
   end if;
 end;
 $$;

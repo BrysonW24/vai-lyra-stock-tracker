@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, formatDay, formatRate, formatSpan, isDay, monthsBetween, pathValueOn, readGoal, standingOn, valueAfter, type GoalPlan } from '../plan';
+import { daysBetween, formatDay, formatRate, formatSpan, isDay, monthsBetween, pathValueOn, readGoal, standingOn, valueAfter, type GoalPlan } from '../goal';
 
 /** $10,000 to double in ten years with nothing added: the rate is 2^(1/10) - 1, by hand 7.1773%. */
 const doubling: GoalPlan = { kind: 'amount', targetValue: 20000, targetDate: '2036-01-01', startAmount: 10000, startDate: '2026-01-01', monthlyAddition: 0, currency: 'USD' };
@@ -356,5 +356,47 @@ describe('ahead or behind, and by how much', () => {
     for (const current of [13000, 14142, 15000, 20500]) {
       expect(standingOn(doubling, day, current).lines.join(' ')).not.toMatch(/should|buy|sell|you will|on track to|guarantee/i);
     }
+  });
+});
+
+describe('a goal with no date', () => {
+  const start = { targetDate: null, startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500, currency: 'AUD' } as const;
+
+  it('an amount has no rate and no path, and says what a date would add', () => {
+    const goal = plan({ ...start, kind: 'amount', targetValue: 250000 });
+    const read = readGoal(goal);
+    expect(read).toMatchObject({ status: 'no_date', yearlyPct: null, endAmount: null, months: null, paidIn: null, fromGrowth: null });
+    expect(read.lines).toEqual(['A$168,000 to go, with no date set.', 'Add a date to see the yearly growth it needs.']);
+    expect(pathValueOn(goal, '2027-12-24')).toBeNull();
+    // Nothing to be ahead of or behind, however long it takes.
+    expect(standingOn(goal, '2040-01-01', 90000)).toMatchObject({ status: 'no_path', expected: null, difference: null });
+    expect(standingOn(goal, '2040-01-01', 250000).status).toBe('reached');
+  });
+
+  it('a yearly rate has a path that goes on', () => {
+    // 8% a year on $10,000 with nothing added: $10,800 after one year and $11,664 after two, by hand.
+    const goal = plan({ kind: 'yearly_rate', targetValue: 8, targetDate: null });
+    expect(readGoal(goal)).toMatchObject({ status: 'stated', yearlyPct: 8, endAmount: null, months: null, veryHigh: false });
+    expect(readGoal(goal).lines).toEqual(['Your goal is 8% a year, with no end date.']);
+    expect(pathValueOn(goal, '2025-06-01')).toBeCloseTo(10000, 6);
+    expect(pathValueOn(goal, '2027-01-01')).toBeCloseTo(10800, 6);
+    expect(pathValueOn(goal, '2028-01-01')).toBeCloseTo(11664, 6);
+    expect(standingOn(goal, '2028-01-01', 11000)).toMatchObject({ status: 'behind' });
+    expect(standingOn(goal, '2028-01-01', 12000)).toMatchObject({ status: 'ahead' });
+    // With no date there is no day it can pass.
+    expect(standingOn(goal, '2090-01-01', 11000).status).toBe('behind');
+  });
+
+  it('a very high rate is still said plainly, and a goal already met is met', () => {
+    const high = readGoal(plan({ kind: 'yearly_rate', targetValue: 61, targetDate: null }));
+    expect(high.veryHigh).toBe(true);
+    expect(high.lines).toEqual(['Your goal is 61% a year, with no end date.', '61% a year is very high.']);
+    expect(readGoal(plan({ targetValue: 10000, targetDate: null }))).toMatchObject({ status: 'already_there', yearlyPct: 0, endAmount: 10000 });
+    expect(readGoal(plan({ startAmount: 0, targetDate: null })).status).toBe('nothing_to_grow');
+  });
+
+  it('a date that is not a day is still unreadable, never read as no date', () => {
+    expect(readGoal(plan({ targetDate: '' })).status).toBe('unreadable');
+    expect(readGoal(plan({ targetDate: '2027-02-30' })).status).toBe('unreadable');
   });
 });

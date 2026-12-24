@@ -93,7 +93,7 @@ const MONITORED = [
   { table: 'feedback_issues', ageColumn: 'created_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'Your feedback (/api/feedback/mine)' },
   // A reader's goal as a plan (migration 132, applied by hand): one ~150-byte row an account, rewritten in
   // place, and it goes with the account.
-  { table: 'goal_plans', ageColumn: 'updated_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the goal a reader set (/api/account/goal); no screen reads it yet' },
+  { table: 'account_goals', ageColumn: 'updated_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the goal a reader set (/api/account/goal); no screen reads it yet' },
   { table: 'call_records', ageColumn: 'called_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the owner-only record of exit, trim and wait calls on the AI Ops page' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace
   // days ~ 371d; review_job.py). gte+asc+limit-1 returns a LATER surviving bar if pruned tighter

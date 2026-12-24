@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { isDay, monthsBetween, type GoalPlan } from './plan';
+import { isDay, monthsBetween, type GoalPlan } from './goal';
 
 /**
  * The doors into and out of a goal plan: what the account route accepts from a screen, what a stored
- * row (goal_plans, migration 132) reads back as, and what a plan is saved as. A figure that makes no
+ * row (account_goals, migration 132) reads back as, and what a plan is saved as. A figure that makes no
  * sense is refused here and never reaches the arithmetic.
  */
 
@@ -26,7 +26,8 @@ export const GoalPlanInput = z
     kind: z.enum(['amount', 'yearly_rate']),
     /** 'amount': the figure to reach. 'yearly_rate': percent a year, so 8 means 8%. */
     targetValue: cents(0.01),
-    targetDate: day,
+    /** The day to reach it by, or null: a goal does not have to have a date. Always sent, never left out. */
+    targetDate: day.nullable(),
     startAmount: cents(0),
     /** The reader's own calendar day when they set the goal. */
     startDate: day,
@@ -34,8 +35,7 @@ export const GoalPlanInput = z
   })
   .strict()
   .refine((plan) => plan.kind !== 'yearly_rate' || plan.targetValue <= MAX_YEARLY_RATE_PCT)
-  .refine((plan) => monthsBetween(plan.startDate, plan.targetDate) > 0)
-  .refine((plan) => monthsBetween(plan.startDate, plan.targetDate) <= MAX_GOAL_YEARS * 12);
+  .refine((plan) => plan.targetDate === null || (monthsBetween(plan.startDate, plan.targetDate) > 0 && monthsBetween(plan.startDate, plan.targetDate) <= MAX_GOAL_YEARS * 12));
 
 export type GoalPlanInput = z.infer<typeof GoalPlanInput>;
 
@@ -45,7 +45,7 @@ const numeric = z.union([z.number(), z.string().regex(/^\d+(\.\d+)?$/).transform
 const GoalPlanRow = z.object({
   target_kind: z.enum(['amount', 'yearly_rate']),
   target_value: numeric.pipe(z.number().positive()),
-  target_date: day,
+  target_date: day.nullable(),
   starting_amount: numeric,
   started_on: day,
   monthly_addition: numeric,
@@ -61,7 +61,7 @@ export function planFromRow(row: unknown): GoalPlan | null {
 }
 
 /**
- * A plan as the arguments of save_goal_plan (migration 132). No account id: the function takes it from
+ * A plan as the arguments of save_account_goal (migration 132). No account id: the function takes it from
  * the signed-in session.
  */
 export function saveArgsFromPlan(plan: GoalPlan) {

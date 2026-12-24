@@ -1,4 +1,4 @@
--- goal-plans-owner-only.sql - run by migrate-from-zero.sh after the migrations (132).
+-- account-goals-owner-only.sql - run by migrate-from-zero.sh after the migrations (132).
 -- A reader's goal as a plan is theirs alone, and it never disagrees with the older Money goal figure
 -- (operator_profiles.goal_target_amount, 037). Proven on a database built from the migrations, as the
 -- `authenticated` role with a JWT sub, where row access actually applies:
@@ -32,7 +32,7 @@ update public.operator_profiles set goal_target_amount = null, cash_available = 
   where user_id in ('13200000-0000-4000-8000-00000000000a', '13200000-0000-4000-8000-00000000000b');
 
 -- B has a goal of their own, written by the owner of the database. It must come through untouched.
-insert into public.goal_plans (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
+insert into public.account_goals (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
   values ('13200000-0000-4000-8000-00000000000b', 'amount', 50000, date '2030-01-01', 1000, date '2026-12-24', 100, 'USD');
 update public.operator_profiles set goal_target_amount = 50000 where user_id = '13200000-0000-4000-8000-00000000000b';
 
@@ -42,7 +42,7 @@ do $$ declare fn record; seen int := 0; begin
     select p.oid, p.proname, p.oid::regprocedure::text as sig, p.prosecdef,
            coalesce(array_to_string(p.proconfig, ','), '') as config
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname in ('save_goal_plan', 'clear_goal_plan', 'set_goal_figure')
+    where n.nspname = 'public' and p.proname in ('save_account_goal', 'clear_account_goal', 'set_goal_figure')
   loop
     seen := seen + 1;
     if fn.prosecdef then raise exception '% is security definer', fn.sig; end if;
@@ -55,37 +55,38 @@ do $$ declare fn record; seen int := 0; begin
     if not has_function_privilege('authenticated', fn.oid, 'execute') then raise exception '% cannot be executed by a signed-in account', fn.sig; end if;
   end loop;
   if seen <> 3 then raise exception 'expected the three goal functions with one signature each, found % signatures', seen; end if;
-  if not (select relrowsecurity from pg_class where oid = 'public.goal_plans'::regclass) then
-    raise exception 'goal_plans has row level security switched off';
+  if not (select relrowsecurity from pg_class where oid = 'public.account_goals'::regclass) then
+    raise exception 'account_goals has row level security switched off';
   end if;
 end $$;
 
 -- What Supabase grants a signed-in account on every public table; the plain database here has to be told.
-grant select, insert, update, delete on public.goal_plans to authenticated;
+grant select, insert, update, delete on public.account_goals to authenticated;
 grant select, insert, update on public.operator_profiles to authenticated;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '13200000-0000-4000-8000-00000000000a', false);
 
 -- 2. Saving, changing and removing a goal moves the plan and the figure together.
-do $$ declare plan public.goal_plans; figure numeric; cash numeric; n int; begin
+do $$ declare plan public.account_goals; figure numeric; cash numeric; monthly numeric; n int; begin
   -- A dollar goal: one row, and the figure is its target.
-  perform public.save_goal_plan('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
-  select * into plan from public.goal_plans where user_id = auth.uid();
+  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+  select * into plan from public.account_goals where user_id = auth.uid();
   if not found then raise exception 'save: no plan was written'; end if;
   if plan.target_kind <> 'amount' or plan.target_value <> 250000 or plan.target_date <> date '2034-06-30'
      or plan.starting_amount <> 82000 or plan.started_on <> date '2026-12-24' or plan.monthly_addition <> 500 or plan.currency <> 'AUD' then
     raise exception 'save: the plan is not what was sent: %', row_to_json(plan);
   end if;
-  select goal_target_amount, cash_available into figure, cash from public.operator_profiles where user_id = auth.uid();
+  select goal_target_amount, cash_available, monthly_contribution into figure, cash, monthly from public.operator_profiles where user_id = auth.uid();
   if figure is distinct from 250000 then raise exception 'save: the figure is %, expected 250000', figure; end if;
   if cash is distinct from 700 then raise exception 'save: the cash figure moved to %', cash; end if;
+  if monthly is distinct from 500 then raise exception 'save: the monthly amount in setup is %, expected 500', monthly; end if;
 
   -- Saving again rewrites the one row in place.
-  perform public.save_goal_plan('amount', 300000, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
-  select count(*) into n from public.goal_plans where user_id = auth.uid();
+  perform public.save_account_goal('amount', 300000, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
+  select count(*) into n from public.account_goals where user_id = auth.uid();
   if n <> 1 then raise exception 'save twice: % rows, expected 1', n; end if;
-  select * into plan from public.goal_plans where user_id = auth.uid();
+  select * into plan from public.account_goals where user_id = auth.uid();
   if plan.target_value <> 300000 or plan.target_date <> date '2035-06-30' or plan.starting_amount <> 90000 or plan.monthly_addition <> 600 then
     raise exception 'save twice: the row was not rewritten: %', row_to_json(plan);
   end if;
@@ -93,21 +94,30 @@ do $$ declare plan public.goal_plans; figure numeric; cash numeric; n int; begin
   if figure is distinct from 300000 then raise exception 'save twice: the figure is %, expected 300000', figure; end if;
 
   -- A yearly rate goal has no figure.
-  perform public.save_goal_plan('yearly_rate', 8, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
-  select * into plan from public.goal_plans where user_id = auth.uid();
+  perform public.save_account_goal('yearly_rate', 8, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
+  select * into plan from public.account_goals where user_id = auth.uid();
   if plan.target_kind <> 'yearly_rate' or plan.target_value <> 8 then raise exception 'rate goal: the plan is %', row_to_json(plan); end if;
+
+  -- A date is optional, for either kind. Saving without one takes the old date away.
+  perform public.save_account_goal('amount', 300000, null, 90000, date '2026-12-25', 600, 'AUD');
+  select * into plan from public.account_goals where user_id = auth.uid();
+  if plan.target_kind <> 'amount' or plan.target_value <> 300000 or plan.target_date is not null then raise exception 'no date: the plan is %', row_to_json(plan); end if;
+  perform public.save_account_goal('yearly_rate', 8, null, 90000, date '2026-12-25', 600, 'AUD');
+  select * into plan from public.account_goals where user_id = auth.uid();
+  if plan.target_kind <> 'yearly_rate' or plan.target_date is not null then raise exception 'rate goal with no date: the plan is %', row_to_json(plan); end if;
+  perform public.save_account_goal('yearly_rate', 8, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
   select goal_target_amount into figure from public.operator_profiles where user_id = auth.uid();
   if figure is not null then raise exception 'rate goal: the figure is %, expected none', figure; end if;
 
   -- The older door, clearing: a yearly rate goal has no figure to clear, so it stays.
   perform public.set_goal_figure(null);
-  if not exists (select 1 from public.goal_plans where user_id = auth.uid() and target_kind = 'yearly_rate') then
+  if not exists (select 1 from public.account_goals where user_id = auth.uid() and target_kind = 'yearly_rate') then
     raise exception 'older door, clear: the yearly rate goal was removed';
   end if;
 
   -- The older door, a new figure: the plan becomes a dollar goal for it and keeps its date and amounts.
   perform public.set_goal_figure(400000);
-  select * into plan from public.goal_plans where user_id = auth.uid();
+  select * into plan from public.account_goals where user_id = auth.uid();
   if plan.target_kind <> 'amount' or plan.target_value <> 400000 or plan.target_date <> date '2035-06-30'
      or plan.starting_amount <> 90000 or plan.monthly_addition <> 600 then
     raise exception 'older door, set: the plan is %', row_to_json(plan);
@@ -117,30 +127,31 @@ do $$ declare plan public.goal_plans; figure numeric; cash numeric; n int; begin
 
   -- The older door, clearing a dollar goal: the plan goes with the figure.
   perform public.set_goal_figure(null);
-  if exists (select 1 from public.goal_plans where user_id = auth.uid()) then raise exception 'older door, clear: the dollar goal stayed'; end if;
+  if exists (select 1 from public.account_goals where user_id = auth.uid()) then raise exception 'older door, clear: the dollar goal stayed'; end if;
   select goal_target_amount into figure from public.operator_profiles where user_id = auth.uid();
   if figure is not null then raise exception 'older door, clear: the figure is %, expected none', figure; end if;
 
   -- The older door with no plan writes the figure and makes no plan.
   perform public.set_goal_figure(120000);
-  if exists (select 1 from public.goal_plans where user_id = auth.uid()) then raise exception 'older door, no plan: a plan was made'; end if;
+  if exists (select 1 from public.account_goals where user_id = auth.uid()) then raise exception 'older door, no plan: a plan was made'; end if;
   select goal_target_amount into figure from public.operator_profiles where user_id = auth.uid();
   if figure is distinct from 120000 then raise exception 'older door, no plan: the figure is %, expected 120000', figure; end if;
 
   -- Removing the goal clears the plan and the figure.
-  perform public.save_goal_plan('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
-  perform public.clear_goal_plan();
-  if exists (select 1 from public.goal_plans where user_id = auth.uid()) then raise exception 'remove: the plan stayed'; end if;
-  select goal_target_amount, cash_available into figure, cash from public.operator_profiles where user_id = auth.uid();
+  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+  perform public.clear_account_goal();
+  if exists (select 1 from public.account_goals where user_id = auth.uid()) then raise exception 'remove: the plan stayed'; end if;
+  select goal_target_amount, cash_available, monthly_contribution into figure, cash, monthly from public.operator_profiles where user_id = auth.uid();
   if figure is not null then raise exception 'remove: the figure is %, expected none', figure; end if;
+  if monthly is distinct from 500 then raise exception 'remove: the monthly amount in setup is %, expected it left at 500', monthly; end if;
   if cash is distinct from 700 then raise exception 'remove: the cash figure moved to %', cash; end if;
   -- Removing a goal that is not there is not an error.
-  perform public.clear_goal_plan();
+  perform public.clear_account_goal();
 end $$;
 
 -- 3. A save the table refuses changes nothing: the plan and the figure stay as they were.
-do $$ declare plan public.goal_plans; figure numeric; bad record; begin
-  perform public.save_goal_plan('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+do $$ declare plan public.account_goals; figure numeric; bad record; begin
+  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
   for bad in
     select * from (values
       ('a yearly rate above 100', 'yearly_rate', 150::numeric, date '2034-06-30', 82000::numeric, date '2026-12-24', 500::numeric, 'AUD'),
@@ -155,12 +166,12 @@ do $$ declare plan public.goal_plans; figure numeric; bad record; begin
     ) as t(what, kind, target, by_date, starting, started, monthly, currency)
   loop
     begin
-      perform public.save_goal_plan(bad.kind, bad.target, bad.by_date, bad.starting, bad.started, bad.monthly, bad.currency);
+      perform public.save_account_goal(bad.kind, bad.target, bad.by_date, bad.starting, bad.started, bad.monthly, bad.currency);
       raise exception 'refused save: % was saved', bad.what;
     exception when check_violation then
       null;
     end;
-    select * into plan from public.goal_plans where user_id = auth.uid();
+    select * into plan from public.account_goals where user_id = auth.uid();
     select goal_target_amount into figure from public.operator_profiles where user_id = auth.uid();
     if plan.target_kind <> 'amount' or plan.target_value <> 250000 or plan.target_date <> date '2034-06-30' or figure is distinct from 250000 then
       raise exception 'refused save: % changed something: plan %, figure %', bad.what, row_to_json(plan), figure;
@@ -168,8 +179,8 @@ do $$ declare plan public.goal_plans; figure numeric; bad record; begin
   end loop;
   -- A missing piece is refused too.
   begin
-    perform public.save_goal_plan('amount', 900000, null, 82000, date '2026-12-24', 500, 'AUD');
-    raise exception 'refused save: a goal with no date was saved';
+    perform public.save_account_goal('amount', 900000, date '2034-06-30', null, date '2026-12-24', 500, 'AUD');
+    raise exception 'refused save: a goal with no starting amount was saved';
   exception when not_null_violation then
     null;
   end;
@@ -177,23 +188,23 @@ end $$;
 
 -- 4. A sees only their own plan and cannot touch B's, directly or through a function.
 do $$ declare n int; begin
-  select count(*) into n from public.goal_plans;
+  select count(*) into n from public.account_goals;
   if n <> 1 then raise exception 'fence: A sees % plans, expected only their own', n; end if;
-  if exists (select 1 from public.goal_plans where user_id = '13200000-0000-4000-8000-00000000000b') then
+  if exists (select 1 from public.account_goals where user_id = '13200000-0000-4000-8000-00000000000b') then
     raise exception 'fence: A can read B''s plan';
   end if;
 
-  update public.goal_plans set target_value = 1 where user_id = '13200000-0000-4000-8000-00000000000b';
+  update public.account_goals set target_value = 1 where user_id = '13200000-0000-4000-8000-00000000000b';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'fence: A changed % of B''s rows', n; end if;
 
-  delete from public.goal_plans where user_id = '13200000-0000-4000-8000-00000000000b';
+  delete from public.account_goals where user_id = '13200000-0000-4000-8000-00000000000b';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'fence: A removed % of B''s rows', n; end if;
 
   -- A cannot hand their own row to B either.
   begin
-    update public.goal_plans set user_id = '13200000-0000-4000-8000-00000000000b' where user_id = auth.uid();
+    update public.account_goals set user_id = '13200000-0000-4000-8000-00000000000b' where user_id = auth.uid();
     raise exception 'fence: A moved a plan onto B';
   exception when insufficient_privilege or unique_violation then
     null;
@@ -201,20 +212,20 @@ do $$ declare n int; begin
 
   -- Every function acts on the caller's own row and no other.
   perform public.set_goal_figure(null);
-  perform public.clear_goal_plan();
+  perform public.clear_account_goal();
 end $$;
 
 -- A cannot write a plan in B's name: not as a new row, and not by writing over B's row.
 do $$ begin
   begin
-    insert into public.goal_plans (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
+    insert into public.account_goals (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
       values ('13200000-0000-4000-8000-00000000000b', 'amount', 1, date '2030-01-01', 0, date '2026-12-24', 0, 'USD');
     raise exception 'fence: A added a plan in B''s name';
   exception when insufficient_privilege then
     null;
   end;
   begin
-    insert into public.goal_plans (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
+    insert into public.account_goals (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
       values ('13200000-0000-4000-8000-00000000000b', 'amount', 1, date '2030-01-01', 0, date '2026-12-24', 0, 'USD')
       on conflict (user_id) do update set target_value = 1;
     raise exception 'fence: A wrote over B''s plan';
@@ -227,12 +238,12 @@ end $$;
 select set_config('request.jwt.claim.sub', '', false);
 do $$ begin
   begin
-    perform public.save_goal_plan('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+    perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
     raise exception 'no account: a goal was saved';
   exception when invalid_authorization_specification then null;
   end;
   begin
-    perform public.clear_goal_plan();
+    perform public.clear_account_goal();
     raise exception 'no account: a goal was removed';
   exception when invalid_authorization_specification then null;
   end;
@@ -247,16 +258,16 @@ reset role;
 set role anon;
 do $$ begin
   begin
-    perform public.clear_goal_plan();
-    raise exception 'anon ran clear_goal_plan';
+    perform public.clear_account_goal();
+    raise exception 'anon ran clear_account_goal';
   exception when insufficient_privilege then null;
   end;
 end $$;
 reset role;
 
 -- Back as the owner of the database: B's plan and figure are exactly as they were written.
-do $$ declare plan public.goal_plans; figure numeric; begin
-  select * into plan from public.goal_plans where user_id = '13200000-0000-4000-8000-00000000000b';
+do $$ declare plan public.account_goals; figure numeric; begin
+  select * into plan from public.account_goals where user_id = '13200000-0000-4000-8000-00000000000b';
   if not found then raise exception 'fence: B''s plan is gone'; end if;
   if plan.target_kind <> 'amount' or plan.target_value <> 50000 or plan.target_date <> date '2030-01-01'
      or plan.starting_amount <> 1000 or plan.monthly_addition <> 100 or plan.currency <> 'USD' then
@@ -264,7 +275,7 @@ do $$ declare plan public.goal_plans; figure numeric; begin
   end if;
   select goal_target_amount into figure from public.operator_profiles where user_id = '13200000-0000-4000-8000-00000000000b';
   if figure is distinct from 50000 then raise exception 'fence: B''s figure is %, expected 50000', figure; end if;
-  if (select count(*) from public.goal_plans where user_id = '13200000-0000-4000-8000-00000000000a') <> 0 then
+  if (select count(*) from public.account_goals where user_id = '13200000-0000-4000-8000-00000000000a') <> 0 then
     raise exception 'A''s plan was not removed';
   end if;
 end $$;
@@ -272,7 +283,7 @@ end $$;
 -- 6. Deleting the account deletes its plan.
 delete from public.profiles where id = '13200000-0000-4000-8000-00000000000b';
 do $$ begin
-  if exists (select 1 from public.goal_plans where user_id = '13200000-0000-4000-8000-00000000000b') then
+  if exists (select 1 from public.account_goals where user_id = '13200000-0000-4000-8000-00000000000b') then
     raise exception 'a deleted account left its goal plan behind';
   end if;
 end $$;

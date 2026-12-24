@@ -54,7 +54,7 @@ const put = (body: unknown) => PUT(new NextRequest(url, { method: 'PUT', body: t
 
 /** A$250,000 by the end of June 2034, from A$82,000, adding A$500 a month, set on 24 Dec 2026. */
 const sent = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500 };
-/** The same goal as a goal_plans row: numeric columns as JSON numbers, dates as YYYY-MM-DD. */
+/** The same goal as an account_goals row: numeric columns as JSON numbers, dates as YYYY-MM-DD. */
 const row = { target_kind: 'amount', target_value: 250000, target_date: '2034-06-30', starting_amount: 82000, started_on: '2026-12-24', monthly_addition: 500, currency: 'AUD' };
 const missing = ['42P01', 'PGRST205', '42883', 'PGRST202'];
 
@@ -86,33 +86,38 @@ describe('reading the goal (GET)', () => {
   });
 
   it('returns the goal, read from the signed-in account\'s own row', async () => {
-    db.tables.goal_plans = { data: row };
+    db.tables.account_goals = { data: row };
     expect(await (await GET()).json()).toEqual({ ok: true, goal: { ...sent, currency: 'AUD' } });
-    expect(db.reads).toEqual([expect.objectContaining({ table: 'goal_plans', filters: [['user_id', 'owner']] })]);
+    expect(db.reads).toEqual([expect.objectContaining({ table: 'account_goals', filters: [['user_id', 'owner']] })]);
+  });
+
+  it('returns a goal with no date as it was set, not as a goal that cannot be read', async () => {
+    db.tables.account_goals = { data: { ...row, target_kind: 'yearly_rate', target_value: 8, target_date: null } };
+    expect(await (await GET()).json()).toEqual({ ok: true, goal: { ...sent, kind: 'yearly_rate', targetValue: 8, targetDate: null, currency: 'AUD' } });
   });
 
   it.each(missing)('says unavailable, not "no goal", when the migration is not applied (%s)', async (code) => {
-    db.tables.goal_plans = { error: { code } };
+    db.tables.account_goals = { error: { code } };
     const response = await GET();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: false, unavailable: true });
   });
 
   it('fails when the read fails', async () => {
-    db.tables.goal_plans = { error: { code: '57014' } };
+    db.tables.account_goals = { error: { code: '57014' } };
     const response = await GET();
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ ok: false });
   });
 
   it('fails on a row it cannot read: that is not "no goal yet"', async () => {
-    db.tables.goal_plans = { data: { ...row, target_value: null } };
+    db.tables.account_goals = { data: { ...row, target_value: null } };
     expect((await GET()).status).toBe(500);
   });
 });
 
 describe('saving the goal (PUT)', () => {
-  const saved = () => db.calls.filter(([name]) => name === 'save_goal_plan');
+  const saved = () => db.calls.filter(([name]) => name === 'save_account_goal');
 
   it('answers a stranger with 401 and saves nothing', async () => {
     db.user = null;
@@ -125,12 +130,18 @@ describe('saving the goal (PUT)', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, goal: { ...sent, currency: 'AUD' } });
     expect(db.calls).toEqual([
-      ['save_goal_plan', { p_kind: 'amount', p_target_value: 250000, p_target_date: '2034-06-30', p_starting_amount: 82000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_currency: 'AUD' }],
+      ['save_account_goal', { p_kind: 'amount', p_target_value: 250000, p_target_date: '2034-06-30', p_starting_amount: 82000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_currency: 'AUD' }],
     ]);
     // The currency was read from the signed-in account's own profile.
     expect(db.reads).toEqual([expect.objectContaining({ table: 'profiles', columns: 'base_currency', filters: [['id', 'owner']] })]);
     // Nothing is written outside that one call.
     expect(db.upsert).not.toHaveBeenCalled();
+  });
+
+  it('saves a goal with no date', async () => {
+    const response = await put({ ...sent, targetDate: null });
+    expect(await response.json()).toEqual({ ok: true, goal: { ...sent, targetDate: null, currency: 'AUD' } });
+    expect(saved()).toEqual([['save_account_goal', expect.objectContaining({ p_target_value: 250000, p_target_date: null })]]);
   });
 
   it('saves a yearly rate goal', async () => {
@@ -195,14 +206,14 @@ describe('saving the goal (PUT)', () => {
   });
 
   it.each(missing)('says unavailable when the migration is not applied (%s)', async (code) => {
-    db.functions.save_goal_plan = { error: { code } };
+    db.functions.save_account_goal = { error: { code } };
     const response = await put(sent);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: false, unavailable: true });
   });
 
   it('fails when the save fails, and does not say it saved', async () => {
-    db.functions.save_goal_plan = { error: { code: '23514', message: 'check violated' } };
+    db.functions.save_account_goal = { error: { code: '23514', message: 'check violated' } };
     const response = await put(sent);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ ok: false });
@@ -218,17 +229,17 @@ describe('removing the goal (DELETE)', () => {
 
   it('removes the goal and its figure in one call', async () => {
     expect(await (await DELETE()).json()).toEqual({ ok: true, goal: null });
-    expect(db.calls).toEqual([['clear_goal_plan', undefined]]);
+    expect(db.calls).toEqual([['clear_account_goal', undefined]]);
     expect(db.upsert).not.toHaveBeenCalled();
   });
 
   it.each(missing)('says unavailable when the migration is not applied (%s)', async (code) => {
-    db.functions.clear_goal_plan = { error: { code } };
+    db.functions.clear_account_goal = { error: { code } };
     expect(await (await DELETE()).json()).toEqual({ ok: false, unavailable: true });
   });
 
   it('fails when the removal fails', async () => {
-    db.functions.clear_goal_plan = { error: { code: '57014' } };
+    db.functions.clear_account_goal = { error: { code: '57014' } };
     expect((await DELETE()).status).toBe(500);
   });
 });

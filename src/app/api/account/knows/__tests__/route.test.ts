@@ -125,18 +125,18 @@ describe('/api/account/knows', () => {
 
   it('removes the goal as a plan with the setup answers', async () => {
     expect(await erase({ item: 'setup' })).toBe(200);
-    expect(db.calls).toEqual(['clear_goal_plan']);
+    expect(db.calls).toEqual(['clear_account_goal']);
     expect(db.writes[0]).toMatchObject({ table: 'operator_profiles', op: 'update', value: { goal_target_amount: null } });
   });
 
   it.each(['PGRST202', '42883'])('still clears the answers where the goal plan is not applied yet (%s)', async (code) => {
-    db.functions.clear_goal_plan = { error: { code } };
+    db.functions.clear_account_goal = { error: { code } };
     expect(await erase({ item: 'setup' })).toBe(200);
     expect(db.writes[0]).toMatchObject({ table: 'operator_profiles', op: 'update' });
   });
 
   it('clears nothing, and says it failed, when the goal plan could not be removed', async () => {
-    db.functions.clear_goal_plan = { error: { code: '57014' } };
+    db.functions.clear_account_goal = { error: { code: '57014' } };
     expect(await erase({ item: 'setup' })).toBe(500);
     expect(db.writes).toHaveLength(0);
   });

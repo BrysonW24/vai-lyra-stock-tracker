@@ -1,13 +1,13 @@
 import { GOAL_TARGET_ERROR, parseGoalTarget } from '@/lib/goal-target-amount';
-import { GoalPlanInput, planFromRow, saveArgsFromPlan } from '@/lib/goal-plan/input';
-import { daysBetween, type GoalPlan } from '@/lib/goal-plan/plan';
+import { GoalPlanInput, planFromRow, saveArgsFromPlan } from '@/lib/goal-input';
+import { daysBetween, type GoalPlan } from '@/lib/goal';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * The signed-in reader's goal as a plan (goal_plans, migration 132): GET reads it, PUT saves it and
+ * The signed-in reader's goal as a plan (account_goals, migration 132): GET reads it, PUT saves it and
  * DELETE removes it. Every call runs under the reader's own session, so row access holds them to their
  * own row. A save or a removal is one database function, so the plan and the older Money goal figure
  * (goal_target_amount) change together or not at all: a failure means nothing was changed.
@@ -35,7 +35,7 @@ export async function GET() {
     if (!userId) return signIn();
 
     const { data, error } = await supabase
-      .from('goal_plans')
+      .from('account_goals')
       .select('target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency')
       .eq('user_id', userId)
       .maybeSingle();
@@ -56,7 +56,7 @@ export async function PUT(request: NextRequest) {
     if (!userId) return signIn();
 
     const sent = GoalPlanInput.safeParse(await request.json().catch(() => null));
-    if (!sent.success) return NextResponse.json({ ok: false, error: 'Enter a figure or a yearly rate, a later date, and amounts of zero or more.' }, { status: 400 });
+    if (!sent.success) return NextResponse.json({ ok: false, error: 'Enter a figure or a yearly rate, a later date if you want one, and amounts of zero or more.' }, { status: 400 });
     // The start day is the reader's own today. Their calendar is never more than a day from the server's (UTC).
     const fromToday = daysBetween(new Date().toISOString().slice(0, 10), sent.data.startDate);
     if (fromToday === null || Math.abs(fromToday) > 1) return NextResponse.json({ ok: false, error: 'A goal starts today.' }, { status: 400 });
@@ -71,7 +71,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const goal: GoalPlan = { ...sent.data, currency };
-    const { error } = await supabase.rpc('save_goal_plan', saveArgsFromPlan(goal));
+    const { error } = await supabase.rpc('save_account_goal', saveArgsFromPlan(goal));
     if (error) return notApplied(error.code) ? unavailable() : failed();
     return NextResponse.json({ ok: true, goal });
   } catch {
@@ -85,7 +85,7 @@ export async function DELETE() {
     if (!supabase) return unavailable();
     if (!userId) return signIn();
 
-    const { error } = await supabase.rpc('clear_goal_plan');
+    const { error } = await supabase.rpc('clear_account_goal');
     if (error) return notApplied(error.code) ? unavailable() : failed();
     return NextResponse.json({ ok: true, goal: null });
   } catch {

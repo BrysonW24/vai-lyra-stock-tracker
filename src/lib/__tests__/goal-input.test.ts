@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GoalPlanInput, planFromRow, saveArgsFromPlan } from '../input';
+import { GoalPlanInput, planFromRow, saveArgsFromPlan } from '../goal-input';
 
 /** What the setup step sends: A$250,000 by the end of June 2034, from A$82,000, adding A$500 a month. */
 const sent = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500 };
@@ -16,6 +16,13 @@ describe('what a screen may send to save a goal', () => {
     expect(accepts({ ...sent, targetValue: 250000.55, startAmount: 0.01 })).toBe(true);
     expect(accepts({ ...sent, startAmount: 0, monthlyAddition: 0 })).toBe(true);
     expect(accepts({ ...sent, targetValue: 1e12 })).toBe(true);
+  });
+
+  it('takes a goal with no date, sent as null and never left out', () => {
+    expect(GoalPlanInput.parse({ ...sent, targetDate: null })).toEqual({ ...sent, targetDate: null });
+    expect(accepts({ ...sent, kind: 'yearly_rate', targetValue: 8, targetDate: null })).toBe(true);
+    expect(accepts({ ...sent, targetDate: undefined })).toBe(false);
+    expect(accepts({ ...sent, targetDate: '' })).toBe(false);
   });
 
   it('takes a target that needs a very high rate: any goal can be saved', () => {
@@ -62,7 +69,7 @@ describe('what a screen may send to save a goal', () => {
 });
 
 describe('a stored row read back as a plan', () => {
-  /** A goal_plans row as PostgREST sends it: numeric columns as JSON numbers, dates as YYYY-MM-DD. */
+  /** An account_goals row as PostgREST sends it: numeric columns as JSON numbers, dates as YYYY-MM-DD. */
   const row = {
     user_id: 'b7c0e9c2-5a54-4a1b-9c0e-2f6a4d1c9e11',
     target_kind: 'amount',
@@ -87,6 +94,12 @@ describe('a stored row read back as a plan', () => {
 
   it('reads a yearly rate goal', () => {
     expect(planFromRow({ ...row, target_kind: 'yearly_rate', target_value: 8 })).toMatchObject({ kind: 'yearly_rate', targetValue: 8 });
+  });
+
+  it('reads a goal with no date, and saves it back with none', () => {
+    const undated = planFromRow({ ...row, target_date: null });
+    expect(undated).toEqual({ ...plan, targetDate: null });
+    expect(undated && saveArgsFromPlan(undated).p_target_date).toBeNull();
   });
 
   it.each([
