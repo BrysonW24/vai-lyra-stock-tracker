@@ -91,7 +91,8 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
               icon={iconOf(c.name)}
               group="research"
               name={c.name}
-              second={c.from}
+              // The notice gives the newest close; a price from an earlier one says so itself.
+              second={price && price.session !== session ? `${c.from} · Close ${formatSessionDay(price.session)}` : c.from}
               value={price ? [commodityPrice(price.price), price.dayPct === null ? '' : formatSignedPercent(price.dayPct)].filter(Boolean).join(' ') : undefined}
               tone={price ? toneOf(price.dayPct) : 'flat'}
               href={`/commodities/${commoditySlug(c.name)}`}

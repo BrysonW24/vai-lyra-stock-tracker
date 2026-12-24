@@ -4,7 +4,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DataMark } from '@/components/phone/DataLabel';
 import { Tape } from '@/components/Tape';
-import { dayInWords } from '@/lib/local-day';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
 
 /** One figure on a tape: its name, the figure in bold, then its move, green up and red down. */
@@ -14,8 +13,8 @@ export interface TapeFigure {
   value: string;
   /** Percent since the previous close. Left out when there is none. */
   move?: number | null;
-  /** The trading day the figure is from (YYYY-MM-DD). Left out when it is not known. */
-  day?: string;
+  /** When the figure is from, in words: "Wed 23 Dec close", "at 1:05am". Left out when it is not known. */
+  when?: string;
   href: string;
   /** A seeded figure says so on itself, so a mixed tape never reads as all live. */
   sample?: boolean;
@@ -35,7 +34,7 @@ function Figure({ figure }: { figure: TapeFigure }) {
           <span className={MOVE_TONE[moveSide(figure.move)]}>{formatMove(figure.move)}</span>
         </>
       ) : null}
-      {figure.day ? <span className="text-ink-3">{dayInWords(figure.day)}</span> : null}
+      {figure.when ? <span className="text-ink-3">{figure.when}</span> : null}
     </>
   );
 }
@@ -65,7 +64,7 @@ const entryLabel = (entry: TapeEntry) => (entry.kind === 'figure' ? entry.figure
 // The sample mark is a word too.
 const entryWords = (entry: TapeEntry) =>
   entry.kind === 'figure'
-    ? [entry.figure.name, entry.figure.value, entry.figure.sample ? 'Sample' : '', typeof entry.figure.move === 'number' ? formatMove(entry.figure.move) : '', entry.figure.day ? dayInWords(entry.figure.day) : ''].filter(Boolean).join(' ')
+    ? [entry.figure.name, entry.figure.value, entry.figure.sample ? 'Sample' : '', typeof entry.figure.move === 'number' ? formatMove(entry.figure.move) : '', entry.figure.when ?? ''].filter(Boolean).join(' ')
     : entry.text;
 
 function EntryBody({ entry }: { entry: TapeEntry }) {
