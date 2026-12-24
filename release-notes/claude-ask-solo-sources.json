@@ -1,8 +1,0 @@
-{
-  "title": "Ask on Solo answers from a company's accounts and insider trades",
-  "highlights": [
-    "On Solo, Ask Lyra said it had no accounts or insider trades for a company whose own page showed both. Ask now reads the same SEC sources the page does, and lists them under the answer.",
-    "A slow or failed read of SEC costs the answer nothing: Ask answers from what it has."
-  ],
-  "bump": "patch"
-}

@@ -1,8 +1,0 @@
-{
-  "title": "Messages matches its drawing",
-  "highlights": [
-    "Each message row reads its time and channel, with a plain tag for why it came: Scheduled, You hold it, You watch it.",
-    "With no messages the page is one line and one button, Turn on alerts.",
-    "The settings links moved into each opened message, and the notes on what is not listed moved behind Why you get a message."
-  ]
-}
