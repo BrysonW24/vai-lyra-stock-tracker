@@ -158,7 +158,7 @@ describe('a busy day in the month grid on a phone', () => {
     const more = grid.getByRole('button', { name: '+2 more' });
     expect(more.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(more);
-    expect(shown()).toEqual(expect.arrayContaining(['AAPL', 'MSFT', 'AMZN', 'MACRO', 'Show fewer']));
+    expect(shown()).toEqual(expect.arrayContaining(['AAPL', 'MSFT', 'AMZN', 'Economy', 'Show fewer']));
     const fewer = grid.getByRole('button', { name: 'Show fewer' });
     expect(fewer.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(fewer);
