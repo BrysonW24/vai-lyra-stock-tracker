@@ -21,8 +21,12 @@ if (process.env.SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_URL) {
  * when Supabase isn't configured (demo mode). Falls back to the unprefixed SUPABASE_URL
  * for the URL (the service client already does this) so server routes still work if only
  * the public URL var is missing; the anon key remains required.
+ *
+ * Only the sign-out route passes `signingOut`. The sign-in library also empties the saved sign-in when a renewal is
+ * turned away for too many requests, and a page or route must not sign someone out for that. A sign-in the service
+ * clearly refuses is emptied by the middleware, which runs before every page and route.
  */
-export async function createSupabaseServerClient() {
+export async function createSupabaseServerClient({ signingOut = false }: { signingOut?: boolean } = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
@@ -35,6 +39,7 @@ export async function createSupabaseServerClient() {
         return cookieStore.getAll();
       },
       setAll(cookiesToSet) {
+        if (!signingOut && cookiesToSet.every(({ value }) => value === '')) return;
         try {
           cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
         } catch {
