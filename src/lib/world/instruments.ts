@@ -45,7 +45,10 @@ export interface WorldInstrument {
   themes?: readonly string[];
   /** Counted in its theme and answered about, but not on the regional board or in the tech pulse. */
   themeOnly?: boolean;
-  /** An index kept for the continent table: read and recorded, off the regional board, in no theme. */
+  /**
+   * Kept for one table or page alone: an index for the continent table, or a commodity future for the
+   * Commodities page. Read and recorded, off the regional board and the circle's reads, in no theme.
+   */
   offBoard?: boolean;
 }
 
