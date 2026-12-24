@@ -1,5 +1,5 @@
 /**
- * Gold, oil, currencies and bitcoin have no closing bell. Until their day ends the figure is a price so far, and
+ * Gold, oil, currencies and bitcoin have no closing bell; the VIX and the 10-year yield have one of their own. Until their day ends the figure is a price so far, and
  * no Telegram read may call it a close. The moves are worked out from bars by the board's own code, at fixed
  * instants: gold's day here is Thursday 24 December in New York.
  */
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import { buildWorldSnapshot, describeMove, type DailyBars, type InstrumentMove, type WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
-import { regionHtml, worldFactsText } from '@/lib/world/text';
+import { regionHtml, themeFactsText, worldFactsText } from '@/lib/world/text';
 import { figuresCard } from '../figures-card';
 import { composeMorning } from '../morning-note';
 import { APP, quiet } from './read-fixtures';
@@ -30,8 +30,11 @@ const bars = (closes: number[], at: string): DailyBars => ({
 });
 const GOLD = [3580, 3590, 3601, 3607, 3619, 3652];
 const VIX = [17, 17, 17, 17, 17, 18];
+/** The VIX's day as Yahoo gives it: 3:00am to 4:15pm in New York. */
+const VIX_DAY = { start: Date.parse('2026-12-24T08:00:00Z') / 1000, end: Date.parse('2026-12-24T21:15:00Z') / 1000 };
+const vixBars = (tradedAt: string): DailyBars => ({ ...bars(VIX, TRADING), timezone: 'America/Chicago', period: VIX_DAY, traded: Date.parse(tradedAt) / 1000 });
 const board = (at: string): WorldSnapshot =>
-  buildWorldSnapshot(new Map([['GC=F', bars(GOLD, at)], ['^VIX', bars(VIX, at)]]), Date.parse(at));
+  buildWorldSnapshot(new Map([['GC=F', bars(GOLD, at)], ['^VIX', vixBars('2026-12-24T21:15:01Z')]]), Date.parse(at));
 const gold = (at: string): InstrumentMove => describeMove(WORLD_INSTRUMENTS.find((i) => i.symbol === 'GC=F')!, bars(GOLD, at), Date.parse(at))!;
 const clockTo = (at: string) => void vi.setSystemTime(new Date(at));
 
@@ -116,4 +119,68 @@ describe('the reply when no answer can be written', () => {
     expect(card(DONE)).toMatch(/Thu,? 24 Dec close/);
     expect(card(DONE)).not.toContain('still trading');
   });
+});
+
+describe('a gauge with a closing bell', () => {
+  const one = (symbol: string, tradedAt: string, at: string, period = VIX_DAY) => {
+    clockTo(at);
+    return describeMove(WORLD_INSTRUMENTS.find((i) => i.symbol === symbol)!, { ...vixBars(tradedAt), period }, Date.parse(at))!;
+  };
+  const only = (symbol: string, tradedAt: string, at: string) => {
+    clockTo(at);
+    return buildWorldSnapshot(new Map([[symbol, vixBars(tradedAt)]]), Date.parse(at));
+  };
+
+  it.each(['^VIX', '^TNX'])('%s is never called a close while it trades', (symbol) => {
+    // 11:00am in New York.
+    const at = '2026-12-24T16:00:00Z';
+    const card = figuresCard([one(symbol, '2026-12-24T15:58:00Z', at)], 'busy').text;
+    expect(card).toContain('still trading');
+    expect(card).not.toContain('close');
+    const facts = worldFactsText(only(symbol, '2026-12-24T15:58:00Z', at));
+    expect(facts).toContain(' - still trading');
+    expect(facts).not.toContain(', closed');
+    expect(regionHtml(only(symbol, '2026-12-24T15:58:00Z', at).regions[0]!)).toContain(', now)');
+  });
+
+  it('is moving before the start Yahoo gives, which the yield trades ahead of', () => {
+    const late = { start: Date.parse('2026-12-24T15:30:00Z') / 1000, end: Date.parse('2026-12-24T19:00:00Z') / 1000 };
+    expect(one('^TNX', '2026-12-24T14:29:00Z', '2026-12-24T14:45:00Z', late).movingAt).toBeDefined();
+  });
+
+  it.each([
+    ['its last trade is at the bell', '2026-12-24T21:15:01Z', '2026-12-24T21:20:00Z', false],
+    ['the bell has rung but the last price has not come', '2026-12-24T21:05:00Z', '2026-12-24T21:20:00Z', true],
+    ['half an hour after the bell, whatever came', '2026-12-24T21:14:00Z', '2026-12-24T21:45:00Z', false],
+  ])('when %s', (_when, tradedAt, at, moving) => {
+    expect(one('^VIX', tradedAt, at).movingAt !== undefined).toBe(moving);
+  });
+});
+
+describe('figures that share a word', () => {
+  const both = (at: string) =>
+    buildWorldSnapshot(new Map([['GC=F', bars(GOLD, at)], ['CL=F', bars([84, 84, 84, 84, 81.29, 80.53], at)], ['^VIX', vixBars('2026-12-24T21:15:01Z')]]), Date.parse(at));
+
+  it.each([
+    ['Now', TRADING],
+    ['At 9:00am today', BREAK],
+  ])('say "%s" once for the line', (lead, at) => {
+    clockTo(at);
+    const world = both(at);
+    const line = `${lead}: Gold 3,652 (+0.9%) · Crude oil 80.53 (-0.9%)`;
+    expect(regionHtml(world.regions.find((region) => region.region === 'macro')!).split('\n')).toContain(line);
+    const note = composeMorning('2026-12-25', Date.parse(at), quiet(world), APP)!.messages.map((html) => visibleText(html)).join('\n');
+    expect(note.split('\n')).toContain(line);
+    expect(note).toMatch(/VIX 18\.00 \(\+5\.9%\)/);
+  });
+});
+
+it('the theme facts do not call an open market’s line a daily close', () => {
+  clockTo('2026-12-24T16:00:00Z');
+  const open = { start: Date.parse('2026-12-24T14:30:00Z') / 1000, end: Date.parse('2026-12-24T21:00:00Z') / 1000 };
+  const themed = WORLD_INSTRUMENTS.find((i) => i.themeOnly && i.themes?.length)!;
+  const world = buildWorldSnapshot(new Map([[themed.symbol, { ...bars(GOLD, TRADING), period: open }]]), Date.parse('2026-12-24T16:00:00Z'));
+  const text = themeFactsText(world, `how is ${themed.label}?`);
+  expect(text).toContain(' - still trading');
+  expect(text.split('\n')[0]).toContain('except where a line says it is still trading');
 });

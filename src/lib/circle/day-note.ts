@@ -11,10 +11,10 @@ import { isTradingDayOn, nyParts } from '@/lib/market-calendar';
 import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, type InstrumentMove, type WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
-import { notableHtml } from '@/lib/world/text';
+import { notableHtml, unfinishedWords } from '@/lib/world/text';
 import { articles, companyReports, day, hour, inPast, link, stamp, type Edition } from './briefing-edition';
 import { forReader, reachedSince, usOpen } from './daily-read';
-import { againstLevel, arrow, bold, chip, clock, comingUp, DATA_CENTRES, dayLabel, dots, formatChange, gauge, GAUGES, industryWords, inMessages, instant, label, level, levelGap, mostSession, price, readerNames, REGIONS, SETUP, TECH, TECH_NAMES, titled, type MorningInputs, type MorningNote, type Name, type Place, type Section, type Watched } from './morning-note';
+import { againstLevel, arrow, bold, chip, clock, comingUp, DATA_CENTRES, dayLabel, dots, formatChange, gauge, gaugeAt, GAUGES, industryWords, inMessages, instant, label, level, levelGap, mostSession, price, readerNames, REGIONS, SETUP, TECH, TECH_NAMES, titled, type MorningInputs, type MorningNote, type Name, type Place, type Section, type Watched } from './morning-note';
 import { pulse, pulseSentence } from './pulse';
 import { usSession } from './pulse-inputs';
 import contract from '../../../contracts/world/instruments.json';
@@ -128,7 +128,7 @@ function macroNow(world: WorldSnapshot, slot: Slot, ms: number): Section | null 
   const lines = read.map((group) =>
     dots(
       group.flatMap((m) => {
-        if (!open.includes(m)) return slot === 'evening' && working && (m.kind === 'volatility' || m.kind === 'rate') ? [gauge(m, 'now')] : [];
+        if (!open.includes(m)) return slot === 'evening' && working && (m.kind === 'volatility' || m.kind === 'rate') ? [gaugeAt(m, 'now', ms, unfinishedWords(m, new Date(ms)) === 'now')] : [];
         const from = countedFrom(m, us);
         return [`${label(m)} ${level(m)} (${formatChange(m.change1d, m.unit)}${from ? `, since ${dayLabel(from)}` : ''})`];
       }),

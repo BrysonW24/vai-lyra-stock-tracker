@@ -78,21 +78,22 @@ export function sessionLabel(session: string | null): string {
 
 const sinceWords = (day: string) => `since the ${sessionLabel(day)} close`;
 
-/** Gold, oil, currencies, bitcoin and futures: no closing bell, so `trading` is never true of them. */
-const NO_BELL: ReadonlySet<InstrumentMove['kind']> = new Set(['future', 'fx', 'commodity', 'crypto']);
 /** The board is kept for ten minutes and its prices run about ten behind: older than this is not "now". */
 const NOW_MS = 30 * 60_000;
 
 /**
- * What to say of a price from a market with no closing bell whose day has not finished: "now", or "at 9:00am
- * today" (Sydney) once it has stopped for its daily break or the weekend. Null when the figure is a close.
+ * What to say of a gauge (gold, a currency, the VIX) whose day has not finished: "now", or "at 9:00am today"
+ * (Sydney) once it has stopped for its daily break or the weekend. Null when the figure is a close.
  */
 export function unfinishedWords(move: InstrumentMove, now: Date = new Date()): string | null {
-  if (!move.movingAt || !NO_BELL.has(move.kind)) return null;
+  if (!move.movingAt) return null;
   if (now.getTime() - Date.parse(move.movingAt) <= NOW_MS) return 'now';
   const clock = readClock(move.movingAt, 'Australia/Sydney', now);
   return clock && `at ${clock}${clock.includes(',') ? '' : ' today'}`;
 }
+
+/** What a heading over closes adds, for the lines under it that `unfinishedFact` marks. */
+export const UNLESS_UNFINISHED = 'except where a line says it is still trading or not finished';
 
 /**
  * The same for a model's facts line, a share or index in its open session included. '' for a close. It gives
@@ -200,7 +201,7 @@ function moveFact(move: InstrumentMove, against: string | null): string {
  * region's names that session, and futures are grouped apart under their own.
  */
 export function worldFactsText(snapshot: WorldSnapshot): string {
-  const lines: string[] = [`WORLD MARKETS (daily closes from Yahoo, except where a line says it is still trading or not finished; computed ${snapshot.asOf}):`];
+  const lines: string[] = [`WORLD MARKETS (daily closes from Yahoo, ${UNLESS_UNFINISHED}; computed ${snapshot.asOf}):`];
   for (const region of snapshot.regions) {
     const { current, earlier, futures } = regionParts(region);
     const cash = [...current, ...earlier.flatMap((group) => group.moves)];
@@ -273,7 +274,7 @@ export function themeFactsText(snapshot: WorldSnapshot, question: string): strin
     .sort((a, b) => Math.abs(b.change5d ?? 0) - Math.abs(a.change5d ?? 0));
   const picked = [...byName, ...byTheme].slice(0, MAX_THEME_LINES);
   if (!picked.length) return '';
-  return `THEME NAMES THEY ASKED ABOUT (daily closes; each line says its session):\n${picked.map((move) => `- ${moveFact(move, null)} (session ${move.session})`).join('\n')}`;
+  return `THEME NAMES THEY ASKED ABOUT (daily closes, ${UNLESS_UNFINISHED}; each line says its session):\n${picked.map((move) => `- ${moveFact(move, null)} (session ${move.session})`).join('\n')}`;
 }
 
 // --- Telegram ---------------------------------------------------------------------------------
@@ -285,10 +286,28 @@ function chip(move: InstrumentMove, period: '1d' | '5d', against: string | null 
   return `${escapeHtml(move.label)} ${value}${own ? ` (${escapeHtml(sessionLabel(own))})` : ''}`;
 }
 
+/** "Now: " or "At 9:00am today: ", in front of figures that share it. */
+export const goingLead = (words: string) => `${words[0]!.toUpperCase()}${words.slice(1)}: `;
+
+/** The gauges: those that share a word such as "now" on a line that says it once, then the rest. */
+function gaugeLines(moves: InstrumentMove[], against: string | null): string[] {
+  const groups = new Map<string, InstrumentMove[]>();
+  for (const move of moves) {
+    const words = unfinishedWords(move);
+    if (words) groups.set(words, [...(groups.get(words) ?? []), move]);
+  }
+  const shared = [...groups].filter(([, group]) => group.length > 1);
+  const rest = moves.filter((move) => !shared.some(([, group]) => group.includes(move)));
+  return [
+    ...shared.map(([words, group]) => `${escapeHtml(goingLead(words))}${group.map((move) => gauge(move, against, '')).join(' · ')}`),
+    ...(rest.length ? [rest.map((move) => gauge(move, against)).join(' · ')] : []),
+  ];
+}
+
 /** A macro gauge: its level and day move - "VIX volatility 18.20 (+3.1%)", with its own day when it differs. */
-function gauge(move: InstrumentMove, against: string | null): string {
+function gauge(move: InstrumentMove, against: string | null, going: string | null = unfinishedWords(move)): string {
   const own = ownDay(move, against);
-  const when = unfinishedWords(move) ?? (own && sessionLabel(own));
+  const when = going ?? (own && sessionLabel(own));
   return `${escapeHtml(move.label)} ${escapeHtml(formatLevel(move))} (${dayFigure(move)}${when ? `, ${escapeHtml(when)}` : ''})`;
 }
 
@@ -310,7 +329,7 @@ export function regionHtml(region: RegionMoves): string {
   if (region.region === 'macro') {
     // Its gauges trade on different calendars: once one carries its own day, the others' day is said too.
     if (current.some((move) => move.session !== region.session)) lines[0] += escapeHtml(` - ${sessionLabel(region.session)} unless dated`);
-    if (current.length) lines.push(current.map((move) => gauge(move, region.session)).join(' · '));
+    lines.push(...gaugeLines(current, region.session));
     for (const group of earlier) lines.push(asOf(group, (move) => gauge(move, group.session)));
     return lines.join('\n');
   }
