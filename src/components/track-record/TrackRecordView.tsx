@@ -148,11 +148,13 @@ export function AgainstTheMarket({ test, today = new Date().toISOString().slice(
   );
 }
 
-/** The gaps as the test first counted them, for the yardsticks shown above; null on a reply from before the change. */
+/** The gaps as the test first counted them; null on too few setups to read, and on a reply from before the change. */
 function firstCountWords({ firstCounting }: ScoreTest): string | null {
+  const gapOf = (result: YardstickComparison | null | undefined, against: string) =>
+    result && result.n >= MIN_SAMPLE_FOR_CONFIDENCE ? `${formatPct(result.differencePct)} against ${against}` : null;
   const gaps = [
-    firstCounting?.scan ? `${formatPct(firstCounting.scan.differencePct)} against the average scanned stock` : null,
-    firstCounting?.index ? `${formatPct(firstCounting.index.differencePct)} against the fund` : null,
+    gapOf(firstCounting?.scan, 'the average scanned stock'),
+    gapOf(firstCounting?.index, 'the fund'),
   ].filter((gap): gap is string => gap !== null);
   return gaps.length ? `As the test first counted setups, the gap was ${gaps.join(' and ')}.` : null;
 }

@@ -113,6 +113,8 @@ describe('AgainstTheMarket', () => {
   it('gives no figure on a handful of setups', () => {
     render(<AgainstTheMarket test={testScore(setups(1, 3, 5, 0))} />);
     expect(screen.getAllByText('3 setups, too few to read yet')).toHaveLength(2);
+    // Nor in the line about the first counting, which rests on the same few.
+    expect(said()).not.toContain('the gap was');
   });
 
   it('draws nothing until a setup has a yardstick', () => {
