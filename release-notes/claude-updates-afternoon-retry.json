@@ -1,0 +1,8 @@
+{
+  "title": "Updates: a missed morning read is retried in the early afternoon",
+  "highlights": [
+    "If the morning could not write the read of the last US session, Lyra now tries again in the early afternoon, Sydney time, instead of waiting until the evening.",
+    "The two Australian data-centre names in the Sydney read are now read from the first price source, and the second, limited source is asked only when the first has no closing price."
+  ],
+  "bump": "patch"
+}
