@@ -1,0 +1,104 @@
+name: Tests Ahead
+
+# The unit tests and the worker tests, every night, with the clock moved forward.
+#
+# Why: a test that holds fixed dates against the real clock passes until its day comes, then turns
+# every open pull request red at once. On 24 Dec 2026 one such test failed about 30 runs, and another,
+# caught by a reader, would have failed main from 6:30am Sydney on 26 December. This finds them first.
+#
+# Two clocks: a day ahead (what breaks tomorrow) and a week ahead (time to fix it in working hours).
+# Only the test process sees the moved clock (libfaketime); the runner keeps the real one.
+#
+# It gates nothing: no pull request waits for it. A pull request that edits this file runs it, as its
+# own proof. No secret reaches the tests, no database, nothing is sent; a red night pages the operator.
+on:
+  schedule:
+    - cron: '20 17 * * *'   # 4:20am Sydney (3:20am in winter), when no pull request is waiting for a runner
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/tests-ahead.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-ahead-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: unit tests, ${{ matrix.days }} day(s) ahead
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        days: [1, 7]
+    env:
+      DAYS: ${{ matrix.days }}
+      # Timers and timeouts keep real time; only the date moves.
+      FAKETIME_DONT_FAKE_MONOTONIC: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Install faketime
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq faketime
+      # Without this a clock that silently stayed put would be a green that means nothing. It reads the
+      # clock in a process that Node starts, because the test runner starts its own.
+      - name: The clock really moves
+        run: |
+          real=$(date +%s)
+          moved=$(faketime -f "+${DAYS}d" node -p "require('node:child_process').execFileSync(process.execPath, ['-p', 'Math.floor(Date.now() / 1000)']).toString().trim()")
+          off=$(( moved - real - DAYS * 86400 ))
+          echo "moved by $(( moved - real )) seconds"
+          [ "${off#-}" -lt 60 ]
+      - name: Unit tests
+        run: faketime -f "+${DAYS}d" npm run test
+
+  worker:
+    name: worker tests, ${{ matrix.days }} day(s) ahead
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        days: [1, 7]
+    env:
+      DAYS: ${{ matrix.days }}
+      FAKETIME_DONT_FAKE_MONOTONIC: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-worker
+      - name: Install faketime
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq faketime
+      - name: The clock really moves
+        run: |
+          real=$(date +%s)
+          moved=$(faketime -f "+${DAYS}d" python -c "import time; print(int(time.time()))")
+          off=$(( moved - real - DAYS * 86400 ))
+          echo "moved by $(( moved - real )) seconds"
+          [ "${off#-}" -lt 60 ]
+      - name: Worker tests
+        run: faketime -f "+${DAYS}d" python -m pytest tests -q
+
+  notify:
+    needs: [unit, worker]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: "Lyra tests: some will fail within a week (nothing is broken today)"
+          detail: "unit=${{ needs.unit.result }} worker=${{ needs.worker.result }}. The failed job's name says one day or seven. Make that test hold on any date before then."
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
