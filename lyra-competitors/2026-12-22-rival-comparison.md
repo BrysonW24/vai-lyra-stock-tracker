@@ -205,7 +205,7 @@ The eight looks, each the gap in 20-day return between the setups picked and the
 
 - 0.2 points, six stretches and 25 January 2027: the public `/api/track-record` on 24 December, Strong setups over 20 days against the scan average (0.1995 points on 567 measured setups). `src/lib/score-test.ts` works out the date.
 - Mid May 2027: the test needs seven four-week stretches of setups, then four weeks to measure the last. Counted from 15 June 2026 without March, June, September and December, that ends on 13 May 2027.
-- The eight looks and "loss-making setups did better": one run by hand on 24 December, from the public setups list and the companies' SEC filings as they stood on each day. The first three rows are also in pull request 1585. The run rebuilt 594 measured setups where the live test has 567, and 566 of them had a health reading. Its script is not in this repository, so repeating it means writing it again.
+- The eight looks and "loss-making setups did better": one run by hand on 24 December, from the public setups list and the companies' SEC filings as they stood on each day. The first three rows are also in pull request 1585. The run rebuilt 594 measured setups where the live test has 567, and 566 of them had a health reading. Its scripts are not in this repository: they are kept with the Lyra-correctness notes for 24 December.
 
 ### What going past the 99 would take
 
