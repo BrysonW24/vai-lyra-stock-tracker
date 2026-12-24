@@ -15,10 +15,13 @@ describe.skipIf(!files.length || !out)('Ask scorecard', () => {
   it('is written from the results files', () => {
     const cases = loadAskCases();
     const results = files.map((file) => readResults(JSON.parse(readFileSync(file, 'utf8'))));
-    const rows = results.flatMap((r) => r.answers).flatMap((answer) => {
+    const answers = results.flatMap((r) => r.answers);
+    const rows = answers.flatMap((answer) => {
       const c = cases.find((x) => x.id === answer.case);
       return c ? [askRow(c, answer)] : [];
     });
+    // A question is replaced when the app starts sending its source itself: an old run's answer to it cannot be marked now.
+    if (rows.length < answers.length) console.log(`${answers.length - rows.length} of ${answers.length} saved answers are to questions no longer asked, and were left out.`);
     expect(rows.length).toBeGreaterThan(0);
     const saved = results.flatMap((r) => r.saved);
     const report = askReport(cases, rows, saved);

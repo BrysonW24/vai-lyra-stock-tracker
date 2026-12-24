@@ -68,7 +68,11 @@ describe('connecting a chat to an account takes a tap in that chat', () => {
   it('the chat\'s own tap connects it', async () => {
     const chat = (id += 1);
     await post({ callback_query: { id: 'q1', from: { id: chat }, data: `pc:${CODE}`, message: { message_id: 2, chat: { id: chat, type: 'private' } } } });
-    expect(hoisted.sent.at(-1)!.text).toMatch(/^If you did not just tap Connect Telegram[\s\S]*Connected\./);
+    const told = hoisted.sent.at(-1)!;
+    expect(told.text).toMatch(/^<b>Telegram is connected ✅<\/b>\n/);
+    // The safety line is still sent, now as the last words before the research line.
+    expect(told.text).toMatch(/\nIf you did not just tap Connect Telegram in your own Lyra account, reply STOP now\.\n<i>Research, not advice\.<\/i>$/);
+    expect(told.options).toMatchObject({ parseMode: 'HTML', replyMarkup: { inline_keyboard: [[{ text: 'Choose your alerts', url: 'https://lyra.example/account/notifications' }]] } });
     expect(writes().some((c) => c.table === 'notification_channels' && c.op === 'upsert')).toBe(true);
   });
 

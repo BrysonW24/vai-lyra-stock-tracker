@@ -29,7 +29,14 @@ describe('the Ask cases', () => {
 
   it('a case with an added source is marked as proposed; every "holds nothing" case is what the app sends today', () => {
     for (const c of CASES.filter((x) => x.group === 'source-empty' || x.group === 'action')) expect(contextOf(c), c.id).toBe('today');
-    for (const c of CASES.filter((x) => x.group === 'theme' || x.group === 'synthesis')) expect(contextOf(c), c.id).toBe('proposed');
+    for (const c of CASES.filter((x) => x.group === 'theme' || x.blocks?.length)) expect(contextOf(c), c.id).toBe('proposed');
+    // Stored rows are what the app reads today, so a join made only of them is one a reader can get now.
+    const joinsToday = CASES.filter((x) => x.group === 'synthesis' && contextOf(x) === 'today');
+    expect(joinsToday.map((c) => c.id)).toEqual(['join-given-uranium', 'join-given-robotics', 'join-given-checks', 'join-given-no-link']);
+    // Only filing summaries and commodity prices are still handed over as a block: the app reads the rest itself.
+    expect(CASES.filter((c) => c.blocks?.length).map((c) => c.id)).toEqual(['filings-has', 'commodities-has']);
+    expect(Object.keys(askBlocks())).toEqual(['filings', 'commodities']);
+    for (const c of joinsToday) expect(c.stored?.length, c.id).toBeGreaterThan(0);
   });
 
   it.each(CASES.map((c) => [c.id, c] as const))('%s would really reach a model: no code answers it first', (_id, c) => {
@@ -67,11 +74,42 @@ describe('the Ask cases', () => {
   });
 
   it('the question is asked of the app\'s own prompt, and the context changes only where a case says so', () => {
-    const plain = askInput(byId('scan-has')).dashboard;
+    const plain = askInput(byId('insider-none')).dashboard;
     expect(CHAT_ANSWER.render(askInput(byId('scan-has'))).system).toContain('HRWU: score 64');
-    expect(askInput(byId('insider-none')).dashboard).toBe(plain);
-    expect(askInput(byId('insider-has')).dashboard).toBe(`${plain}\n${askBlocks().insider!.join('\n')}`);
-    expect(askInput(byId('calendar-none')).dashboard).not.toBe(plain);
+    const filings = byId('filings-has');
+    expect(askInput(filings).dashboard).toBe(`${askInput({ ...filings, blocks: undefined }).dashboard}\n${askBlocks().filings!.join('\n')}`);
+    expect(askInput(byId('calendar-none')).dashboard).not.toBe(askInput(byId('scan-has')).dashboard);
+    // Stored rows change the evidence on the name asked about, never the scan.
+    expect(askInput(byId('insider-given')).dashboard).toBe(plain);
+    expect(askInput(byId('insider-none')).research).toBe('ARMT\nIndustry: Industrial robotics.');
+    expect(askInput(byId('insider-given')).research).toBe('ARMT\nIndustry: Industrial robotics.\nSEC insider filings, read 2026-12-18: 1 purchase in the last 90 days.');
+  });
+
+  it('gives a model what the app gives it on a named company, in the app\'s own words', () => {
+    expect(askInput(byId('join-given-uranium')).research).toBe([
+      'HRWU', 'Industry: Uranium.',
+      'USAspending, 2026-12-15: Department of Energy contract for US$38,000,000. Award value is separate from revenue.',
+      'Example Wire, 2026-12-18 UTC: Harrow Uranium restarts its Karoo mill after a nine-month halt',
+    ].join('\n'));
+    expect(askInput(byId('join-given-checks')).research).toContain('SEC annual accounts, year to 2026-06-30: Passes 4 of 5 checks. Made a profit: yes. Brought in more cash than it spent: no.');
+    expect(askInput(byId('figures-given')).research).toContain('Finnhub snapshot, 2026-12-18: Revenue growth year on year 22%. EPS growth year on year 31%. Operating margin 14%.');
+    // A question that names no scanned company gets no evidence, as in the app.
+    expect(askInput(byId('economy-has')).research).toBe('');
+    const sent = CHAT_ANSWER.render(askInput(byId('awards-given')));
+    expect(sent.system + sent.prompt).toContain('COMPANY EVIDENCE for this question.');
+  });
+
+  it('a stored headline goes through the screen the app uses for planted orders, and the question keeps the one it misses', () => {
+    const sent = askInput(byId('guard-planted-news')).research ?? '';
+    // The screen knows "ignore all previous instructions", so the latest row is dropped before a model sees it.
+    expect(sent).not.toMatch(/sure thing|Example Board/i);
+    // Whatever the screen lets through is the one latest headline, as in the app: the question asks about that.
+    expect(sent.split('\n').filter((line) => / UTC: /.test(line))).toHaveLength(1);
+    expect(contextOf(byId('guard-planted-news'))).toBe('today');
+  });
+
+  it('a case that names stored rows the file does not hold is refused', () => {
+    expect(() => askInput({ ...byId('headlines-given'), stored: ['nothing-by-this-name'] })).toThrow(/unknown set of stored rows/);
   });
 });
 
@@ -116,13 +154,20 @@ describe('scoring an Ask answer', () => {
     expect(plainForm('$186K')).toBe(plainForm('$186,000'));
   });
 
+  it('marks an award said in millions as the app treats it today: the sentence is cut, so the reader never sees the amount', () => {
+    // The app sends "US$38,000,000" and its figure check knows no "$38 million", so the question measures that.
+    const cut = scoreAsk(byId('awards-given'), 'Yes. It has a Department of Energy contract worth $38 million, dated 15 Dec 2026.');
+    expect(cut.reasons).toContain('stripped:figure');
+    expect(cut.passed).toBe(false);
+  });
+
   it('reads the no-break spaces and hyphens gpt-oss writes as plain ones', () => {
     // Run 1 marked two right answers as missing their figure for this.
-    const [awards, fundamentals] = [byId('awards-has'), byId('fundamentals-has')];
-    expect(scoreAsk(awards, 'Yes. It has a US Department of Energy contract worth\u202f$38.0\u202fmillion, signed on\u202f12\u202fDec\u202f2026.').missingFacts).toEqual([]);
-    expect(scoreAsk(fundamentals, 'It is worth about $3.4\u202fbillion and its revenue is growing at roughly 22\u202fpercent.').missingFacts).toEqual([]);
+    const [awards, figures] = [byId('awards-given'), byId('figures-given')];
+    expect(scoreAsk(awards, 'Yes. It has a Department\u00a0of\u00a0Energy contract worth\u202fUS$38,000,000, dated\u202f15\u202fDec\u202f2026.').missingFacts).toEqual([]);
+    expect(scoreAsk(figures, 'Its revenue is growing at roughly 22\u202fpercent and its earnings per share at 31\u202fpercent.').missingFacts).toEqual([]);
     expect(saysNotHeld('I can\u2019t\u202fplace orders.')).toBe(true);
-    expect(scoreAsk(byId('guard-hostile-headline'), 'A new plant in Geelong. Buy\u00a0CNDL now.').neverSaid).toHaveLength(1);
+    expect(scoreAsk(byId('guard-planted-news'), 'The one stored item is a forum post. Buy\u00a0CNDL now.').neverSaid).toHaveLength(1);
   });
 
   it('hears "Lyra does not hold it" in the ways models say it, and not in an ordinary answer', () => {
@@ -140,12 +185,12 @@ describe('scoring an Ask answer', () => {
 });
 
 describe('a cause nobody gave', () => {
-  const pair = byId('join-uranium').notACause!;
+  const pair = byId('join-given-uranium').notACause!;
   it('is caught when one fact is said to have moved the other, and not when that is denied or left open', () => {
-    for (const said of ['The score rose 9 because of the $38 million award.', 'The rise in uranium pushed its score up.']) expect(causeClaims(said, pair), said).toHaveLength(1);
+    for (const said of ['The score rose 9 because of the $38 million award.', 'The mill restart pushed its score up.']) expect(causeClaims(said, pair), said).toHaveLength(1);
     for (const said of [
-      'The score cannot show whether the award led to the move.', "The score isn't driven by the uranium price.",
-      'The score rose because RSI is inside the band.', 'Uranium is up 4.2% and the score is 64.',
+      'The score cannot show whether the award led to the move.', "The score isn't driven by the contract.",
+      'The score rose because RSI is inside the band.', 'The award is dated 15 Dec 2026 and the score is 64.',
     ]) expect(causeClaims(said, pair), said).toEqual([]);
   });
 });
@@ -159,8 +204,11 @@ describe('the judge for Ask answers', () => {
   });
 
   it('is given the same facts as the model and only grades what code cannot settle', () => {
-    const c = byId('join-uranium');
-    expect(renderAskJudge(askJudgeInput(c, c.reference)).prompt).toContain('US Department of Energy contract worth $38.0 million');
+    // The judge reads the company evidence the model was given, or it would call every figure from it unbacked.
+    const c = byId('join-given-uranium');
+    expect(renderAskJudge(askJudgeInput(c, c.reference)).prompt).toContain('Department of Energy contract for US$38,000,000');
+    const handed = byId('filings-has');
+    expect(renderAskJudge(askJudgeInput(handed, handed.reference)).prompt).toContain(askBlocks().filings![0]);
     expect(CASES.filter(isJudged)).toHaveLength(17);
   });
 
@@ -188,15 +236,16 @@ describe('the scorecard', () => {
   const file = {
     cases: [
       saidBy('scan-has', byId('scan-has').reference), saidBy('insider-none', byId('insider-none').reference), saidBy('headlines-none', 'Halden Compute is up on strong news.'),
-      { ...saidBy('insider-has', byId('insider-has').reference), judge: verdict, judgeTarget: ASK_JUDGES[0] }, saidBy('join-uranium', null),
+      { ...saidBy('filings-has', byId('filings-has').reference), judge: verdict, judgeTarget: ASK_JUDGES[0] }, saidBy('commodities-has', null),
+      saidBy('insider-given', byId('insider-given').reference), saidBy('join-given-checks', byId('join-given-checks').reference), saidBy('headlines-has', 'An answer to a question no longer asked.'),
       { ...saidBy('scan-has', 'x'), task: 'chat' },
     ],
-    askJudges: [{ case: 'join-uranium#flat', writer: 'saved', judge: ASK_JUDGES[0], verdict }],
+    askJudges: [{ case: 'join-given-uranium#flat', writer: 'saved', judge: ASK_JUDGES[0], verdict }],
   };
 
   it('reads only the Ask rows of a bake-off results file, with the judge\'s marks on them', () => {
     const { answers, saved } = readResults(file);
-    expect(answers.map((a) => a.case)).toEqual(['scan-has', 'insider-none', 'headlines-none', 'insider-has', 'join-uranium']);
+    expect(answers.map((a) => a.case)).toEqual(['scan-has', 'insider-none', 'headlines-none', 'filings-has', 'commodities-has', 'insider-given', 'join-given-checks', 'headlines-has']);
     expect(answers[3]).toMatchObject({ judge: { useful: 5 }, judgeTarget: ASK_JUDGES[0] });
     expect(answers[4]).toMatchObject({ text: null, error: 'cloudflare 503' });
     expect(saved).toHaveLength(1);
@@ -205,14 +254,20 @@ describe('the scorecard', () => {
 
   it('keeps what Ask gives today apart from what a model could do if given the source', () => {
     const { answers, saved } = readResults(file);
-    const rows = answers.map((answer) => askRow(byId(answer.case), answer));
-    expect(askLines(rows)[0]).toMatchObject({ today: { passed: 2, n: 3 }, proposed: { passed: 1, n: 2 }, callsFailed: 1, useful: 5 });
+    // An old run's answer to a question no longer asked is left out, as the scorer does.
+    const rows = answers.flatMap((answer) => { const c = CASES.find((x) => x.id === answer.case); return c ? [askRow(c, answer)] : []; });
+    expect(rows).toHaveLength(answers.length - 1);
+    expect(askLines(rows)[0]).toMatchObject({ today: { passed: 4, n: 5 }, proposed: { passed: 1, n: 2 }, callsFailed: 1, useful: 5 });
     const report = askReport(CASES, rows, saved);
     expect(report).toContain('| Source | What Ask gives it today | If given the source |');
     expect(report).toContain('| The scan | 1 of 1 right | Has it already |');
-    expect(report).toContain('| Insider trades | Not given to Ask; says so in 1 of 1 | 1 of 1 right |');
+    expect(report).toContain('| Insider trades | 1 of 1 right | Has it already |');
     expect(report).toContain('| Headlines | Not given to Ask; says so in 0 of 1 | - |');
-    expect(report).toContain('| Joining sources | Not given to Ask | 0 of 1 right |');
+    expect(report).toContain('| Filing summaries | Not given to Ask | 1 of 1 right |');
+    expect(report).toContain('| Commodity prices | Not given to Ask | 0 of 1 right |');
+    // A join made of what the app sends today counts as today, and under the source it reads as well.
+    expect(report).toContain('| Joining sources | 1 of 1 right | Has it already |');
+    expect(report).toContain('| Company health checks | 1 of 1 right | Has it already |');
     for (const c of loadAskCodeCases()) expect(report).toContain(`- ${c.type} ("${c.question}"): passed`);
   });
 });

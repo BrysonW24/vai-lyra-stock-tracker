@@ -1,0 +1,7 @@
+{
+  "title": "Ask's test questions now match what the app sends",
+  "highlights": [
+    "The questions used to compare free models on Ask now give each model the same company evidence the app sends: stored news, government awards, company figures, insider filings and the company health checks. Nothing changes in the app itself."
+  ],
+  "bump": "patch"
+}

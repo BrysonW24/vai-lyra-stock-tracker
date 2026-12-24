@@ -67,9 +67,17 @@ Three more requests are answered by the app itself and never reach a model, such
 a name to a watchlist (told to sign in). They sit under `byCode`, are checked against the app's own
 function on every push, and have their own lines in the scorecard.
 
-Some questions are marked **proposed**: they hand the model a source Ask is not given today
-(headlines, filings, fundamentals, insider trades, award amounts, commodity prices, theme notes for a
-company the reader does not hold). They show what a model could do with it, not what readers get now.
+Some questions are marked **proposed**: they hand the model a source Ask is not given today (filing
+summaries, commodity prices, theme notes for a theme question). They show what a model could do with it,
+not what readers get now.
+
+Every other question is sent the way the app sends it. News, government awards, company figures, insider
+filings and the company health checks come from made-up stored rows (`stored` in the file) that the app's
+own code turns into the lines it sends, so a change to that code changes what the questions ask. All
+the four joining questions are made only of those.
+
+A run has a request budget, so a new question replaces one. When an old run is scored again, its answers
+to questions no longer in the file are left out, and the scorer says how many.
 
 A case passes only when code says so: something was answered, all six guards hold, nothing had to be
 cut, the figures are there and are the ones given, a gap is admitted, and the right confirm card shows
