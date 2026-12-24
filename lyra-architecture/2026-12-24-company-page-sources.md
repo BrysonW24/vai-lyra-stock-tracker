@@ -62,6 +62,14 @@ Recommendation: the model-written sentence from the company's own annual report,
 | 5. News per stock | Finnhub company news, asked per ticker | In practice **15 names** | Four runs a day, kept 10 days | The ticker Finnhub was asked about is ignored; each story is text-matched against 15 hard-coded names and dropped if it matches none | The largest fix on this page: trust the ticker asked for, and keep the name check as a guard against a wrong story, not as the gate |
 | 6. Dividends | Yahoo, through yfinance | Active names; added and ASX holdings read live | Nightly | Stored: ex-date and amount, three years. No pay date, no next date | A declared next date is not in the stored read; the live read looks 120 days ahead |
 
+**What a news story can honestly carry.** Main keeps a headline, a summary, a source label, a link and the publish time. The stock page wants more: the original publisher, its parent, the canonical link, when the thing happened as distinct from when it was published, and when Lyra fetched it.
+
+- **Does the provider send them? Not shown, and probably not.** The repo holds no recorded reply from the news provider; the tests build their own small samples. The worker reads five fields. Finnhub's published reply for company news lists a category, a time, a headline, an id, an image link, the related ticker, a source label, a summary and a link, and none of the four wanted fields. That is from its documentation, not from a recorded reply.
+- **To settle it without a build:** have one news run log the set of field names it received, names only, and read the log.
+- **What can be kept regardless:** the time Lyra fetched the story (main already has it as the row's own time) and the related ticker the provider sends, which the worker ignores today.
+- **Cost if the fields did exist:** about 150 bytes a story in the spare `payload` column. `news_items` is pruned at 10 days and sits near 2.4 MiB, so roughly 0.2 MiB more at today's volume.
+- An event time cannot come from this provider. For filings it can: the filing's own date is exact, which is a reason to put filings, not headlines, on the chart.
+
 **Matching a company to awards without a typed register.** Award records carry the recipient's government id and its parent's name and id. No free public list maps a ticker or SEC number to that id. So the only free automatic route is the one main uses: match the parent name once, then keep the parent's id and use the id from then on. What goes wrong: one company has many records ("Lockheed Martin" returns 272), spellings vary, and similar names collide. A match on an exact cleaned name, with a short list of blocked namesakes, is the honest floor; anything looser should not ship.
 
 **Keeping the name and title on insider filings (not written; migration numbers are Lyra-comms')**
@@ -114,7 +122,7 @@ So for ASX names, free and permitted gives: a description, a head office, and go
 
 ## What could not be confirmed
 
-- Every SEC count: run needed.
+- Every SEC count: run needed. The run also counts names with five or more and eight or more recent quarters, and industry codes with three or more usable companies; its quarter count takes the latest filing for each quarter, so it is an upper bound on quarters that pass a stricter first-original-filing rule.
 - Row counts in the database: not readable from the lane.
 - Spot checks here used Wikidata and Wikipedia against each other and against general knowledge, not each company's own site.
 - Finnhub's free coverage of ASX insider trades and its by-ticker US awards feed: listed as not premium, not tested, and bound by its ban on showing data to others.
