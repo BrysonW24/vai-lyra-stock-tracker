@@ -83,6 +83,26 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }, info)
   });
 });
 
+test('signed in: an amount typed before the app has started is kept, and saves', async ({ page }) => {
+  // A slow phone: the page is there to type in while the app's own scripts are still on their way.
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => { arrive = resolve; });
+  await page.route('**/_next/static/**/*.js*', async (route) => {
+    await arrived;
+    await route.fallback();
+  });
+  await signIn(page);
+  await page.goto('/?goal=1', { waitUntil: 'commit' });
+  const goal = page.locator('#goal');
+  const amount = goal.getByLabel('Your goal amount');
+  await amount.fill('50000');
+  arrive();
+  await started(amount);
+  await expect(amount).toHaveValue('50000');
+  await goal.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(goal.getByText(/^Towards .*50,000$/)).toBeVisible();
+});
+
 test('Look around: the same idea, evidence and risk rules, and a plain ask to sign in before anything is kept', async ({ page }) => {
   await page.context().addCookies([{ name: 'lyra_demo', value: '1', domain: 'localhost', path: '/' }]);
 
