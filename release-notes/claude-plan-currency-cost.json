@@ -1,0 +1,10 @@
+{
+  "title": "Currency cost is counted only when a trade changes money",
+  "highlights": [
+    "Plan a trade now counts the cost of changing money only when the share is priced in another currency than your account. An ASX share in an Australian dollar account no longer pays it, and in a US dollar account it now does.",
+    "When Lyra can't tell a share's currency, Plan a trade and the trade simulation say that no currency cost is counted.",
+    "The Count currency cost switch stays where you put it.",
+    "If a price couldn't be read, choosing the same name again now asks again."
+  ],
+  "bump": "patch"
+}

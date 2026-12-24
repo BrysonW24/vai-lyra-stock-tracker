@@ -33,3 +33,14 @@ export function tradeCurrency(symbol: string, quoted?: string | null): string {
   if (upper.endsWith('.AX')) return 'AUD';
   return /^[A-Z][A-Z0-9-]*$/.test(upper) ? currencyForSymbol(upper) : 'unknown';
 }
+
+/**
+ * Whether a trade changes money, and so pays the currency cost: the share's own currency against the account's.
+ * The one rule for every sum that sizes a trade. Null when either currency is not known: the screen says so,
+ * and nothing is assumed. London's pence (GBp) are pounds.
+ */
+export function changesMoney(shareCurrency: string | null | undefined, accountCurrency: string | null | undefined): boolean | null {
+  const known = (currency: string | null | undefined) => (currency === 'GBp' ? 'GBP' : currency && /^[A-Z]{3}$/.test(currency) ? currency : null);
+  const [share, account] = [known(shareCurrency), known(accountCurrency)];
+  return share === null || account === null ? null : share !== account;
+}

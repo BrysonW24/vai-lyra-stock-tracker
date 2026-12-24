@@ -7,6 +7,8 @@ import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
+import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
+import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
 import { WatchTags } from '@/components/tickers/WhyOneToWatch';
 import { scanReasons } from '@/components/tickers/scan-reasons';
@@ -38,7 +40,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const { view } = await searchParams;
   // The full setup (chart with every study on) now lives on More about; an old link lands there, open.
   if (view === 'setup') redirect(`/tickers/${encodeURIComponent(decodeURIComponent(symbol))}/more?view=setup`);
-  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's chart.
+  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's last month.
   const history: { series?: DailyPriceSeries } = {};
   const [data, intel] = await Promise.all([
     getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
@@ -93,7 +95,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           signal={signal}
           watching={Boolean(watch)}
           series={history.series}
-          accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
           // With a position the card says what is held, and the sentence under it is left to the watch rule.
           book={
             position ? (
@@ -127,6 +128,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             data.mode === 'supabase' && scan.length > 0 ? (
               <Suspense fallback={<WatchTags scan={scan} />}>
                 <SourcedWatchTags symbol={signal.symbol} scan={scan} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read again: the prices' source shows at once, and the rows' own sources join it.
+          sourceLine={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={<PriceSourceLine readAt={signal.lastUpdated} />}>
+                <SourcedSourceLine symbol={signal.symbol} readAt={signal.lastUpdated} />
               </Suspense>
             ) : undefined
           }
