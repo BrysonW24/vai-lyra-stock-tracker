@@ -33,3 +33,7 @@ describe('scanFreshness', () => {
     expect(r.hoursAgo).toBe(0);
   });
 });
+
+it('cannot show a future job completion time as fresh', () => {
+  expect(scanFreshness(hoursAgoIso(-1), NOW).stale).toBe(true);
+});

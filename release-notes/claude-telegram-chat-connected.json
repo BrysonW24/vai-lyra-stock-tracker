@@ -1,0 +1,7 @@
+{
+  "title": "Connecting Telegram now answers with a short message and a button",
+  "highlights": [
+    "The message you get when Telegram is connected is now five short lines with a bold first line and a button, Choose your alerts.",
+    "It still tells you to reply STOP if it was not you who connected, as its last line."
+  ]
+}

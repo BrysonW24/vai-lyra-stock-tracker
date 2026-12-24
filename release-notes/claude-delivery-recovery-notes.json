@@ -1,0 +1,9 @@
+{
+  "title": "Delivery recovery: four checks before it can be switched on",
+  "highlights": [
+    "Still switched off, so nothing changes for anyone yet.",
+    "When it is on, the operator is told within the hour about a read that was started and never recorded, and a chat that has blocked the bot is flagged once a day, not every hour.",
+    "The public job logs now print counts only for the nightly delivery sweep, never the words a message service sent back."
+  ],
+  "bump": "patch"
+}

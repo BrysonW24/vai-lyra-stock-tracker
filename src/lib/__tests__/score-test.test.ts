@@ -59,7 +59,7 @@ describe('testScore', () => {
 
   it('says nothing where no row has a yardstick', () => {
     expect(month([setup('A', 0, 4, null, null)])).toMatchObject({ scan: null, index: null });
-    expect(testScore([])).toEqual({ bands: [], passMark: 'too_early' });
+    expect(testScore([])).toEqual({ bands: [], passMark: 'too_early', waitingOn: null, listBeatFund: false });
   });
 
   it('gives no verdict from one good stretch, however many setups it holds', () => {
@@ -111,6 +111,36 @@ describe('testScore', () => {
     it('cannot pass on a market that only ever rose', () => {
       const rose = Array.from({ length: 8 }, (_, spell) => Array.from({ length: 5 }, (_, i) => setup(`S${spell}N${i}`, spell * 28 + i, 8 + (spell % 3) * 0.1, 5, 5))).flat();
       expect(testScore(rose).passMark).toBe('too_early');
+    });
+  });
+
+  describe('what a verdict waits on', () => {
+    // The shape of the live record on 24 Dec 2026: level with the scanned list, well ahead of the fund.
+    const againstList = [1.2, -0.8, 1.0, -0.6, 0.9, -0.5];
+    const againstFund = [6, 2, 7, 1, 6, 2];
+    const levelWithList = againstList.flatMap((gap, spell) =>
+      Array.from({ length: 20 }, (_, i) => setup(`S${spell}N${i}`, spell * 28 + i, 5, 5 - ROUND_TRIP_COST_PCT - gap, 5 - ROUND_TRIP_COST_PCT - againstFund[spell])),
+    );
+
+    it('names the comparison that is not clear yet, never the one that already is', () => {
+      const test = testScore(levelWithList);
+      const { scan, index } = month(levelWithList);
+      expect([scan!.verdict, index!.verdict]).toEqual(['no_clear_difference', 'ahead']);
+      // The fund's own date is years later, and is not the one a reader is waiting for.
+      expect(index!.enoughFrom! > scan!.enoughFrom!).toBe(true);
+      expect(test.passMark).toBe('too_early');
+      expect(test.waitingOn).toEqual({ yardstick: 'scan', detectablePct: scan!.detectablePct, enoughFrom: scan!.enoughFrom });
+    });
+
+    it('says a lead over the fund is the list\'s when the average scanned stock had it too', () => {
+      expect(testScore(levelWithList).listBeatFund).toBe(true);
+      // Clearly ahead of both: the lead is the score's own.
+      expect(testScore(spells([3, 3.1, 2.9, 3, 3.1, 2.9, 3, 3.1])).listBeatFund).toBe(false);
+    });
+
+    it('waits on nothing once there is a verdict', () => {
+      expect(testScore(spells([3, 3.1, 2.9, 3, 3.1, 2.9, 3, 3.1])).waitingOn).toBeNull();
+      expect(testScore(spells([-3, -3.1, -2.9, -3, -3.1, -2.9, -3, -3.1])).waitingOn).toBeNull();
     });
   });
 
