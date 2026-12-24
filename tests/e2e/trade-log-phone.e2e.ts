@@ -35,7 +35,7 @@ for (const engine of [chromium, webkit]) {
         const cash = row.querySelector('[data-cash]')!;
         const company = row.querySelector('[data-company]')!;
         // Clear of the bottom bar, as a reader brings a row before pressing it.
-        row.scrollIntoView({ block: 'center' });
+        row.scrollIntoView({ block: 'center', behavior: 'instant' });
         const at = cash.getBoundingClientRect();
         const edge = row.getBoundingClientRect();
         const press = [0.05, 0.5, 0.95].every((across) => document.elementFromPoint(edge.left + edge.width * across, edge.top + 14)?.closest('button')?.hasAttribute('aria-expanded'));
