@@ -184,6 +184,7 @@ export function circleStartFlow(args: string): { flow: 'invite' | 'owner'; code:
 export type CircleTap =
   | { kind: 'topic'; topic: string }
   | { kind: 'topics_done' }
+  | { kind: 'all_commands' }
   | { kind: 'size'; tier: string }
   | { kind: 'sizes_done' }
   | { kind: 'setup_skip_names' }
@@ -212,6 +213,7 @@ export function parseCircleTap(data: string | undefined): CircleTap | null {
   const parts = data.split(':');
   if (parts[1] === 't' && parts[2] && /^[a-z_]{2,16}$/.test(parts[2])) return { kind: 'topic', topic: parts[2] };
   if (parts[1] === 'td' && parts.length === 2) return { kind: 'topics_done' };
+  if (parts[1] === 'hc' && parts.length === 2) return { kind: 'all_commands' };
   if (parts[1] === 'c' && parts[2] && /^[a-z]{2,8}$/.test(parts[2])) return { kind: 'size', tier: parts[2] };
   if (parts[1] === 'cd' && parts.length === 2) return { kind: 'sizes_done' };
   if (parts[1] === 'sn' && parts.length === 2) return { kind: 'setup_skip_names' };

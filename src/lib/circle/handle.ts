@@ -39,6 +39,7 @@ import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { issueGuestTicket, validGuestTicket } from './guest-invite';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, readNamesReply } from './commands';
+import { HELP_HTML, HELP_KEYBOARD } from './ui';
 import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
 import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
@@ -408,9 +409,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'help':
       // Also gives anyone who joined before the menu existed theirs.
       await io.setMenu?.(message.chatId, member.role);
-      await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT, io.appUrl?.startsWith('https://') ? {
-        replyMarkup: { inline_keyboard: [[{ text: 'Browse commands', url: new URL('/telegram#commands', io.appUrl).href }]] },
-      } : undefined);
+      await reply(HELP_HTML, { parseMode: 'HTML', replyMarkup: HELP_KEYBOARD });
       return;
     case 'why':
       await reply(whyThisText(member, await onShortReads(member, io)));
@@ -820,6 +819,16 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, topicKeyboard(topics));
         return true;
       }
+      case 'all_commands':
+        // The full list Help had before it was shortened, with an owner's tools under it.
+        await io.answerTap(tap.id);
+        await io.send(
+          member.chatId,
+          member.role === 'owner' ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT,
+          `circle:commands:${tap.id}`,
+          io.appUrl?.startsWith('https://') ? { replyMarkup: { inline_keyboard: [[{ text: 'Browse commands', url: new URL('/telegram#commands', io.appUrl).href }]] } } : undefined,
+        );
+        return true;
       case 'topics_done':
         await io.answerTap(tap.id, 'Saved');
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
