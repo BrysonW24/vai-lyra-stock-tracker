@@ -42,7 +42,7 @@ const size = (label: string) => [check().getByText(label).nextElementSibling?.te
 /** How much of the track each fill of the size bar takes, by name. The track runs to twice the limit. */
 const fills = () => Object.fromEntries(Array.from(document.querySelectorAll<HTMLElement>('[data-range-fill]'), (fill) => [fill.dataset.rangeFill, fill.style.width]));
 /** The words under the size bar: the key, or why there is no bar. */
-const underBar = () => Array.from(document.querySelectorAll('[data-range-bar] li, [data-range-bar] + p'), (part) => part.textContent);
+const underBar = () => Array.from(document.querySelectorAll('[data-range-bar] p span.inline-flex, [data-range-bar] + p'), (part) => part.textContent);
 const taxLine = () => check().getByRole('img', { name: /^The 12-month tax discount/ }).getAttribute('aria-label');
 const planLine = () => document.querySelector('[data-plan-line]');
 /** All a screen reader hears of the plan's picture. The keys under it are plain text. */

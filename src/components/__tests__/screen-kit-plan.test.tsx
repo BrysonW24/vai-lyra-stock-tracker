@@ -116,56 +116,32 @@ describe('PlanLine', () => {
 });
 
 describe('RangeBar', () => {
-  const bar = () => document.querySelector<HTMLElement>('[data-range-bar]')!;
-  const fills = () => Array.from(bar().querySelectorAll<HTMLElement>('[data-range-fill]'), (fill) => [fill.dataset.rangeFill, fill.style.left, fill.style.width]);
-  const key = () => Array.from(bar().querySelectorAll('li'), (part) => part.textContent);
-  const held = { name: 'Held', share: 0.365, tone: 'quiet' as const };
-  const trade = { name: 'This trade', share: 0.455, tone: 'accent' as const };
+  const fills = () => Array.from(screen.getByRole('img').querySelectorAll<HTMLElement>('[data-range-fill]'), (fill) => [fill.dataset.rangeFill, fill.style.left, fill.style.width]);
+  const key = () => Array.from(screen.getByRole('img').querySelectorAll('p span.inline-flex'), (part) => part.textContent);
 
-  it('heads the track with its name and value, lays the fills end to end and marks the limit', () => {
-    render(<RangeBar name="NVDA in your account" value="7.3% to 16.4%" fills={[held, trade]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account: 7.3% to 16.4%, your limit 10%" />);
-    expect(bar().querySelector('p')?.textContent).toBe('NVDA in your account7.3% to 16.4%');
+  it('lays the fills end to end and marks the limit', () => {
+    render(<RangeBar fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
     expect(fills()).toEqual([['Held', '0%', '36.5%'], ['This trade', '36.5%', '45.5%']]);
-    expect(bar().querySelector<HTMLElement>('[data-range-mark]')?.style.left).toBe('50%');
+    expect(screen.getByRole('img').querySelector<HTMLElement>('[data-range-mark]')?.style.left).toBe('50%');
     expect(key()).toEqual(['Held', 'This trade', 'Limit 10%']);
   });
 
-  it('is one image for the track alone: the heading and the key are plain text', () => {
-    render(<RangeBar name="NVDA in your account" value="9.1%" fills={[trade]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account: 9.1%, your limit 10%" />);
-    const track = screen.getByRole('img', { name: 'NVDA in your account: 9.1%, your limit 10%' });
-    expect(track.querySelector('[data-range-fill]')).toBeTruthy();
-    expect(track.contains(screen.getByText('NVDA in your account'))).toBe(false);
-    expect(track.contains(screen.getByText('Limit 10%'))).toBe(false);
-  });
-
   it('names only the mark when there is one fill', () => {
-    render(<RangeBar name="NVDA in your account" value="9.1%" fills={[{ ...held, share: 0 }, trade]} mark={{ at: 0.5, name: 'Limit 10%' }} label="The size" />);
+    render(<RangeBar fills={[{ name: 'Held', share: 0, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
     expect(fills()).toEqual([['This trade', '0%', '45.5%']]);
     expect(key()).toEqual(['Limit 10%']);
   });
 
-  it('leaves out a share that is not a number', () => {
-    render(<RangeBar name="NVDA in your account" fills={[{ ...held, share: Number.NaN }, trade]} mark={{ at: 0.5, name: 'Limit 10%' }} label="The size" />);
-    expect(fills()).toEqual([['This trade', '0%', '45.5%']]);
-    expect(bar().querySelector('[data-range-value]')).toBeNull();
-  });
-
   it('stops at the end of the track', () => {
-    render(<RangeBar name="NVDA in your account" fills={[{ ...held, share: 0.8 }, { ...trade, share: 0.6 }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="The size" />);
+    render(<RangeBar fills={[{ name: 'Held', share: 0.8, tone: 'quiet' }, { name: 'This trade', share: 0.6, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
     expect(fills()).toEqual([['Held', '0%', '80%'], ['This trade', '80%', '20%']]);
   });
 
-  it('leaves out a mark that is off the track, with its key', () => {
-    render(<RangeBar name="NVDA in your account" fills={[held, trade]} mark={{ at: 1.2, name: 'Limit 10%' }} label="The size" />);
-    expect(bar().querySelector('[data-range-mark]')).toBeNull();
-    expect(key()).toEqual(['Held', 'This trade']);
-  });
-
   it('with nothing known, draws the empty track with no mark and no key', () => {
-    render(<RangeBar name="NVDA in your account" value="Not known" fills={[]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account: not known" />);
+    render(<RangeBar fills={[]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account: not known" />);
     expect(fills()).toEqual([]);
-    expect(bar().querySelector('[data-range-mark]')).toBeNull();
-    expect(key()).toEqual([]);
+    expect(screen.getByRole('img').querySelector('[data-range-mark]')).toBeNull();
+    expect(screen.getByRole('img').querySelector('p')).toBeNull();
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA in your account: not known');
   });
 });

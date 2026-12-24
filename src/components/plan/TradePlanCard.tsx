@@ -667,10 +667,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
               </ListCard>
               {/* Goal F7: the check before any planned trade. Its size against the limit and the tax date, as pictures; its cost is the tick on the line above. */}
               <ListCard title="Check this trade first" titleLook="label">
-                <li className="border-b border-line py-[12px] last:border-b-0">
+                <li className="border-b border-line pb-[10px] last:border-b-0">
+                  <Row label={sizeLabel} value={sizeWords} plain />
                   <RangeBar
-                    name={sizeLabel}
-                    value={sizeWords}
                     fills={!sizeCheck ? [] : [
                       { name: 'Held', share: onTrack(sizeCheck.beforePct), tone: 'quiet' },
                       { name: 'This trade', share: onTrack(sizeCheck.afterPct - sizeCheck.beforePct), tone: 'accent' },
@@ -730,12 +729,12 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 }
 
 /** A figure row. `sub` sits under the value, as drawn for "0.6% of the account". `plain` is the quiet label over a picture. */
-function Row({ label, value, sub, loss = false }: { label: string; value: string; sub?: string; loss?: boolean }) {
-  const tone = loss ? 'text-negative-soft' : 'text-ink-2';
+function Row({ label, value, sub, loss = false, plain = false }: { label: string; value: string; sub?: string; loss?: boolean; plain?: boolean }) {
+  const tone = loss ? 'text-negative-soft' : plain ? 'font-semibold text-ink' : 'text-ink-2';
   return (
     // The label gives way and wraps between words; a figure is never split ("97.56" over "%" at 320).
-    <div className="flex min-h-[48px] items-center justify-between gap-3 py-2 text-sub">
-      <span className="min-w-0 font-semibold text-ink">{label}</span>
+    <div className={`flex items-center justify-between gap-3 text-sub ${plain ? 'min-h-[40px] py-[6px]' : 'min-h-[48px] py-2'}`}>
+      <span className={`min-w-0 ${plain ? 'text-ink-2' : 'font-semibold text-ink'}`}>{label}</span>
       {sub ? (
         <span className="text-right">
           <span className={`block whitespace-nowrap tabular-nums ${tone}`}>{value}</span>

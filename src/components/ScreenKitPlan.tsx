@@ -5,7 +5,7 @@
  *
  * Green and red say gain and loss here, as on Home's pictures, and each prints its figure in the colour. The
  * caller formats every figure: these pieces place and colour, and work nothing out about a trade. Each
- * picture is one image to a screen reader (`label`); its keys and its heading are plain text beside it.
+ * picture is one image to a screen reader (`label`). The price line's keys are plain text under it.
  */
 
 /** A price on a `PlanLine`: where it sits, and how it is printed ("$182.40"). */
@@ -25,9 +25,6 @@ const usable = (mark: PlanPrice | null | undefined): mark is PlanPrice => Boolea
 const percent = (share: number) => `${Number((Math.min(1, Math.max(0, share)) * 100).toFixed(1))}%`;
 const holds = (share: number, figure: string) => share >= Math.max(SIDE_HOLDS_FIGURE, (figure.length + 1) * SIDE_A_CHARACTER);
 
-const KEYS = 'flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2';
-const KEY = 'inline-flex min-h-[24px] items-center gap-[6px]';
-const KEY_DOT = 'h-[10px] w-[10px] shrink-0 rounded-full';
 
 /**
  * A plan on one price line: a dot for the stop, the buy and the target, each in its true place between the
@@ -130,20 +127,20 @@ export function PlanLine({
         </div>
       </div>
       {outside.length > 0 || covered ? (
-        <ul className={`mt-[6px] ${KEYS}`}>
+        <p className="mt-[6px] flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
           {outside.map((item) => (
-            <li key={item.key} data-plan-key={item.key} className={`${KEY} tabular-nums`}>
-              <span aria-hidden className={`${KEY_DOT} ${item.tone}`} />
+            <span key={item.key} data-plan-key={item.key} className="inline-flex min-h-[24px] items-center gap-[6px] tabular-nums">
+              <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${item.tone}`} />
               {item.text}
-            </li>
+            </span>
           ))}
           {covered ? (
-            <li data-plan-key="costs" className={`${KEY} tabular-nums`}>
-              <span aria-hidden className={`${KEY_DOT} bg-accent`} />
+            <span data-plan-key="costs" className="inline-flex min-h-[24px] items-center gap-[6px] tabular-nums">
+              <span aria-hidden className="h-[10px] w-[10px] shrink-0 rounded-full bg-accent" />
               {covered.text}
-            </li>
+            </span>
           ) : null}
-        </ul>
+        </p>
       ) : null}
     </div>
   );
@@ -155,27 +152,13 @@ export type RangeFill = { name: string; share: number; tone: 'quiet' | 'accent' 
 const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent' } as const;
 
 /**
- * A share on a track, as the kit's range rows: `name` at the left over the track with `value` at the right
- * in ink, then fills laid end to end from the left, and an ink mark where a limit sits (`mark.at`, 0 to 1).
- * A share that is not a number or not above 0 is left out, a fill that is drawn is at least 2px wide, and
- * the fills stop at the end of the track. A mark outside 0 to 1 is left out with its key. Under the track, a
- * key: each fill's name with its colour when there are two or more, then the mark's name ("Limit 10%").
- * With no fills it draws the empty track with no mark and no key, for a share that is not known: the caller
- * says why. `label` is what a screen reader hears of the track; the heading and the key are plain text.
+ * A share on a track, as the kit's range rows: fills laid end to end from the left, and an ink mark where a
+ * limit sits (`mark.at`, 0 to 1). A fill that is drawn is at least 2px wide, and the fills stop at the end of the track. Under it, a key: each fill's name
+ * with its colour when there are two or more, then the mark's name ("Limit 10%"). With no fills it draws the
+ * empty track and no key, for a share that is not known: the caller says why. `label` is what a screen
+ * reader hears.
  */
-export function RangeBar({
-  name,
-  value,
-  fills,
-  mark,
-  label,
-}: {
-  name: string;
-  value?: string;
-  fills: RangeFill[];
-  mark?: { at: number; name: string } | null;
-  label: string;
-}) {
+export function RangeBar({ fills, mark, label }: { fills: RangeFill[]; mark?: { at: number; name: string } | null; label: string }) {
   const shown = fills.filter((fill) => Number.isFinite(fill.share) && fill.share > 0);
   let from = 0;
   const placed = shown.map((fill) => {
@@ -185,12 +168,8 @@ export function RangeBar({
   });
   const marked = shown.length > 0 && mark && Number.isFinite(mark.at) && mark.at >= 0 && mark.at <= 1 ? mark : null;
   return (
-    <div data-range-bar className="grid gap-[6px]">
-      <p className="flex justify-between gap-[8px] text-sub text-ink-2">
-        <span className="min-w-0">{name}</span>
-        {value ? <span data-range-value className="whitespace-nowrap font-semibold tabular-nums text-ink">{value}</span> : null}
-      </p>
-      <div role="img" aria-label={label} className="relative my-[5px] h-[8px] rounded-full bg-well">
+    <div role="img" aria-label={label} data-range-bar>
+      <div className="relative h-[8px] rounded-full bg-well">
         {placed.map((fill, order) => (
           <span
             key={fill.name}
@@ -202,22 +181,22 @@ export function RangeBar({
         {marked ? <span data-range-mark className="absolute bottom-[-5px] top-[-5px] ml-[-1px] w-[2px] bg-ink" style={{ left: percent(marked.at) }} /> : null}
       </div>
       {marked || placed.length > 1 ? (
-        <ul className={KEYS}>
+        <p className="mt-[6px] flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
           {placed.length > 1
             ? placed.map((fill) => (
-                <li key={fill.name} className={KEY}>
-                  <span aria-hidden className={`${KEY_DOT} ${FILL[fill.tone]}`} />
-                  <span className="font-semibold text-ink">{fill.name}</span>
-                </li>
+                <span key={fill.name} className="inline-flex min-h-[24px] items-center gap-[6px]">
+                  <span className={`h-[10px] w-[10px] shrink-0 rounded-full ${FILL[fill.tone]}`} />
+                  {fill.name}
+                </span>
               ))
             : null}
           {marked ? (
-            <li data-range-mark-key className={KEY}>
-              <span aria-hidden className="h-[14px] w-[2px] shrink-0 bg-ink" />
-              <span className="font-semibold text-ink">{marked.name}</span>
-            </li>
+            <span className="inline-flex min-h-[24px] items-center gap-[6px]">
+              <span className="h-[14px] w-[2px] shrink-0 bg-ink" />
+              {marked.name}
+            </span>
           ) : null}
-        </ul>
+        </p>
       ) : null}
     </div>
   );
