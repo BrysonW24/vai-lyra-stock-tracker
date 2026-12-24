@@ -11,12 +11,15 @@ import { PathnameContext, PathParamsContext, SearchParamsContext } from 'next/di
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
 import { ChatWidget } from '@/components/chat/ChatWidget';
+import { PracticeView } from '@/components/education/PracticeView';
+import { TradePlanCard } from '@/components/plan/TradePlanCard';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 import { UsageTracker } from '@/components/UsageTracker';
 import { VisitorCounts } from '@/components/VisitorCounts';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { demoDashboardData } from '@/lib/demo-data';
+import { toggleSavedPrompt } from '@/lib/saved-prompts';
 import { browserSentryOptions } from '@/lib/sentry-browser';
 import type { DashboardData, WatchlistRow } from '@/types/scanner';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
@@ -168,16 +171,26 @@ const watched = {
   signalStatus: 'watch', triggerState: 'not_ready', targetSignalScore: 60, rsi: 45, macdHistogram: 0, volumeRatio: 1, alertStatus: '', notes: 'Smelter',
   explanation: { action: 'hold', triggeredBecause: [], missingConfirmation: [], riskNotes: [] },
 } as unknown as WatchlistRow;
+const PLAN = (
+  <TradePlanCard
+    key="l"
+    symbols={['QZXW', 'QZYW'].map((symbol) => ({ symbol, name: 'Quillon Zinc', close: 91.43, status: 'strong_setup' as const, outcome: { winRatePct: 55, avgWinPct: 9, avgLossPct: 5 }, provenance: 'illustrative' as const }))}
+    defaultAccountSize={43210}
+    baseCurrency="USD"
+    defaultMaxPositionPct={17}
+    hasCapitalOnFile
+  />
+);
 const REASON = 'Smelter reopens in March';
 const QUESTION = 'Should I trim QZXW at 91.43?';
 /** Anything a row, a plan or a question could give away. */
-const FROM_THE_PAGE = /QZXW|Quillon|1,?234|87\.65|91\.43|108,?160|Smelter|trim|reason|details/i;
+const FROM_THE_PAGE = /43,?210|changed it|Rushed|QZXW|Quillon|1,?234|87\.65|91\.43|108,?160|Smelter|trim|reason|details/i;
 
 const shown = () => [...document.querySelectorAll<HTMLElement>('button, a[href]')];
 const words = (el: HTMLElement) => `${el.getAttribute('aria-label') ?? ''} ${el.textContent ?? ''} ${el.getAttribute('href') ?? ''}`;
 
 /** What the row, the plan or the question holds, as it could be found in a report full of times and ids. */
-const PRIVATE = /QZXW|Quillon|(?<![\d.])(?:1,?234\b(?!\.)|87\.65|91\.43|108,?160)|Smelter|Should I trim/;
+const PRIVATE = /43,?210|changed it|Rushed|QZXW|Quillon|(?<![\d.])(?:1,?234\b(?!\.)|87\.65|91\.43|108,?160)|Smelter|Should I trim/;
 
 let breaks = 0;
 /** Something breaks after the presses, with a timing named as Sentry names them, and everything it would post is read. */
@@ -275,6 +288,31 @@ describe('a press', () => {
       fireEvent.click(screen.getByRole('button', { name: /^send/i }));
     });
     await breakAndReport(screen.getByText(QUESTION));
+    expect(presses()).toEqual([]);
+    expect(JSON.stringify(sent())).not.toMatch(FROM_THE_PAGE);
+  });
+
+  it.each<[string, string, ReactElement, RegExp[]]>([
+    ['a question asked, then saved', '/ask', <ChatWidget key="a" open question={QUESTION} onClose={() => {}} />, [/^send/i, /You asked: Should I trim QZXW/, /Save question/]],
+    ['a saved question', '/ask', <ChatWidget key="s" open onClose={() => {}} />, [/^\s*Should I trim QZXW/]],
+    ['Plan, on the stock chosen and the limits', '/plan', PLAN, [/QZXW/, /Change ticker, currently QZXW/, /QZXW/, /Your limits, \$43,210 account/]],
+    ['Practice, on a trade, its plan and its mood', '/education/practice', <PracticeView key="r" read={{ state: 'none' }} solo={false} />, [/Your QZXW trade/, /Yes, but I changed it/, /Rushed/, /^\s*Save\s*$/]],
+    ['a watchlist row, then Edit level', '/watchlist', <WatchTriggers key="e" rows={[watched]} signals={[]} soloMode={false} />, [/^Show .*Edit level/, /Edit watch rule for QZXW/]],
+  ])('on %s sends nothing', async (name, page, screenShown, steps) => {
+    if (name === 'a saved question') toggleSavedPrompt(QUESTION);
+    await open(page, screenShown, () => expect(shown().length).toBeGreaterThan(0));
+    for (const step of steps) {
+      const el = await waitFor(() => {
+        const found = shown().find((one) => step.test(words(one)) && !(one as HTMLButtonElement).disabled);
+        if (!found) throw new Error(`No button says ${step}`);
+        return found;
+      });
+      const label = el.cloneNode(true) as HTMLElement;
+      await act(async () => {
+        fireEvent.click(el);
+      });
+      await breakAndReport(label);
+    }
     expect(presses()).toEqual([]);
     expect(JSON.stringify(sent())).not.toMatch(FROM_THE_PAGE);
   });
