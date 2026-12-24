@@ -22,6 +22,9 @@ export const KIND: Record<EventType, string> = {
   product_launch: 'Product launch', investor_day: 'Investor day', options_expiry: 'Options expiry',
 };
 
+/** A market event's kind in a month cell, where a day is about 70px wide: the row's word, cut to fit. */
+export const MONTH_WORD: Record<EventType, string> = { ...KIND, product_launch: 'Launch', options_expiry: 'Options' };
+
 /** Each name the scan carries, with its company and group ("Adobe", "Software"). */
 export type CalendarNames = Readonly<Record<string, { company?: string | null; group?: string | null }>>;
 

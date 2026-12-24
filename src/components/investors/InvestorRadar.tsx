@@ -2,7 +2,7 @@
 
 import { Building2, Clock } from 'lucide-react';
 import { useState } from 'react';
-import { OpeningRow, Segmented, Sheet } from '@/components/ScreenKitForms';
+import { Chips, OpeningRow, Segmented, Sheet } from '@/components/ScreenKitForms';
 import { Action, IconTile, ListCard, Notice, PlainRow, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { SampleNote } from '@/components/SampleNote';
 import { companyLine } from '@/lib/group-names';
@@ -255,7 +255,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
         <Notice kind="caution" headline="Solo does not read filings" lines={['The managers below are typed by hand, so there are no filing counts to show.']} />
       ) : null}
 
-      <Segmented label="View filings" value={view} onChange={setView}
+      <Chips oneRow label="View filings" value={view} onChange={setView}
         options={[{ value: 'manager', label: 'Managers' }, { value: 'shared', label: 'Held by several' }]} />
       <div hidden={view !== 'manager'} className="space-y-3">
         <ListCard label="Managers" foot={['Moves are changes in a manager\'s largest holdings since its filing before.']}>
@@ -338,7 +338,8 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
         </OpeningRow>
       </ListCard>
 
-      <SourceLine source={official.length > 0 ? `SEC 13F filings, newest filed ${dayShort(official.map((inv) => inv.filingDate).sort().at(-1)!, year)}` : 'Typed by hand from 13F filings'} />
+      {/* The screen's own words, as explore-investors.html ends: the source, then How it works. */}
+      <SourceLine words={official.length > 0 ? `SEC 13F filings, newest filed ${dayShort(official.map((inv) => inv.filingDate).sort().at(-1)!, year)}` : 'Typed by hand from 13F filings'} />
     </div>
   );
 }

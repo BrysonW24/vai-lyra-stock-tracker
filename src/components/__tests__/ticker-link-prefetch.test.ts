@@ -27,6 +27,8 @@ const OWN: Record<string, number> = {
   // The same who row for a name with no score, and the names Lyra scores now.
   'components/TickerNotScanned.tsx': 2,
   'components/DailyBriefCard.tsx': 1,
+  // The scanned companies a material touches. The scan list is the reader's to choose, so they can be their own names.
+  'components/CommoditiesCard.tsx': 1,
   // Lists the reader's own names first, under Your book: an item's logo, and the opened item's other names.
   'components/briefing/BriefingView.tsx': 2,
   'components/GoalCockpit.tsx': 2,

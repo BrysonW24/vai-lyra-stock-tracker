@@ -73,7 +73,7 @@ export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' |
  * never built with a price missing: the card names what could not be read instead.
  */
 export function SimpleBook({ data, market }: { data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
-  const { state, soloMode, localRead, refreshing, priorRows, quotes, holdings, counted, unresolved, unpriced, book } = useHomeBook(data);
+  const { state, soloMode, localRead, refreshing, priorRows, quotes, holdings, counted, unresolved, unpriced, book, own } = useHomeBook(data);
 
   if (state === 'unavailable') {
     return (
@@ -122,9 +122,10 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
     );
   }
 
-  const change = bookDayChange(data, counted, quotes, book);
+  // `own` carries the currency the total was counted in, so the move is counted the same way.
+  const change = bookDayChange(own, counted, quotes, book);
   // Some names read and some not: the part that was read is shown as a part, with the rest named.
-  const part = change ? null : bookPartMove(data, counted, quotes, book.currency);
+  const part = change ? null : bookPartMove(own, counted, quotes, book.currency);
   const moved = change?.money ?? part?.money ?? 0;
   const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
   const unclearFix = splitUnclearFix(unresolved, holdings);

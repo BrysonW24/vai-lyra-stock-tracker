@@ -155,7 +155,8 @@ export interface FxRates {
   usdPer: Record<string, number>;
 }
 
-function convert(amount: number, from: string, to: string, fx: FxRates | null): number | null {
+/** An amount in another currency at the day's rate, or null when there is no rate for it. */
+export function convert(amount: number, from: string, to: string, fx: FxRates | null): number | null {
   if (!fx) return from === to ? amount : null;
   const rate = (code: string) => (code === 'USD' ? 1 : fx.usdPer[code]);
   const a = rate(from);

@@ -28,11 +28,16 @@ export function parseActionData(data: string | undefined | null): Action | null 
 }
 
 /** For a message to a connected account. Telegram takes only an https link on a button. */
-export function actionKeyboard(openUrl: string | null): ActionKeyboard {
+export function actionKeyboard(openUrl: string | null, openLabel?: string): ActionKeyboard {
   const { why, mute, less, open } = contract.actions;
   const last: Button[] = [{ text: less, callback_data: `${PREFIX}:less` }];
-  if (openUrl?.startsWith('https://')) last.push({ text: open, url: openUrl });
+  if (openUrl?.startsWith('https://')) last.push({ text: openLabel ?? open, url: openUrl });
   return { inline_keyboard: [[{ text: why, callback_data: `${PREFIX}:why` }, { text: mute, callback_data: `${PREFIX}:mute` }], last] };
+}
+
+/** One button that opens a page, under a short message about one thing. Null when there is no https address to open. */
+export function openKeyboard(label: string, openUrl: string | null): ActionKeyboard | null {
+  return openUrl?.startsWith('https://') ? { inline_keyboard: [[{ text: label, url: openUrl }]] } : null;
 }
 
 /** Under every morning and evening read: one tap turns them off. */

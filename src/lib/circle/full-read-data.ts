@@ -1,7 +1,7 @@
 /** What the Full read page shows: the market part read once for everyone, the reader's own part for them. */
 import { cacheGet, cacheSet } from '@/lib/cache';
-import { readAsxDirectory, readAsxQuote } from '@/lib/market/eodhd-asx';
-import type { MarketQuote } from '@/lib/market/quote';
+import { EODHD_ASX_SOURCE, readAsxDirectory, readAsxQuote } from '@/lib/market/eodhd-asx';
+import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import { readSecFilings } from '@/lib/sec/filings-live';
 import type { SupabaseLike } from '@/lib/subscribe-store';
@@ -24,10 +24,54 @@ export interface MarketRead {
 
 export const sydneyDay = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: SYDNEY });
 
-/** The two Australian data-centre names on Lyra's board, within the ASX source's own daily cap. */
-export async function dataCentreQuotes(ms: number): Promise<MarketQuote[]> {
+const DATA_CENTRES = ['NXT.AX', 'GMG.AX'];
+
+/** The two names straight from the capped ASX feed. The release check uses this: it is the feed it checks. */
+export async function asxFeedPair(ms: number): Promise<MarketQuote[]> {
   if (!(await readAsxDirectory()).length) return [];
-  const pair = await Promise.all(['NXT.AX', 'GMG.AX'].map((symbol) => readAsxQuote(symbol, new Date(ms))));
+  const pair = await Promise.all(DATA_CENTRES.map((symbol) => readAsxQuote(symbol, new Date(ms))));
+  return pair.filter((q) => q !== null);
+}
+
+/** The Sydney clock of an instant: its calendar day and minutes past midnight. */
+function sydneyClock(ms: number): { day: string; minutes: number } {
+  const parts = new Intl.DateTimeFormat('en-AU', { timeZone: SYDNEY, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return { day: sydneyDay(ms), minutes: part('hour') * 60 + part('minute') };
+}
+
+/** The ASX closing auction prints at about 4:10pm Sydney; a price stamped before that is not a close. */
+const ASX_CLOSE_MINUTES = 16 * 60 + 10;
+
+/**
+ * A quote from the first source as a completed ASX close, or null when it is not one: it must be a
+ * valid AUD price with the close before it and the instant it is from, and that instant must be a
+ * day's closing print (4:10pm Sydney or later) - never a price from the middle of a session.
+ */
+export function settledAsxClose(quote: MarketQuote, ms: number): MarketQuote | null {
+  const at = Date.parse(quote.asOf ?? '');
+  if (!quote.valid || quote.currency !== 'AUD' || !quote.price || !quote.previousClose || !Number.isFinite(at) || at > ms) return null;
+  const stamped = sydneyClock(at);
+  return stamped.minutes >= ASX_CLOSE_MINUTES ? { ...quote, sessionDate: stamped.day } : null;
+}
+
+/**
+ * The two Australian data-centre names on Lyra's board. The first source is asked first and costs
+ * nothing; the capped ASX feed is asked only for a name the first source could not give a completed
+ * close for, so the feed's shared daily allowance is not spent on a read the first source can serve.
+ */
+export async function dataCentreQuotes(
+  ms: number,
+  io: { first: (symbol: string) => Promise<MarketQuote>; feed: (symbol: string, now: Date) => Promise<MarketQuote | null> } = { first: lookupMarketQuote, feed: readAsxQuote },
+): Promise<MarketQuote[]> {
+  const pair = await Promise.all(
+    DATA_CENTRES.map(async (symbol) => {
+      const quote = await io.first(symbol).catch(() => null);
+      // The price lookup may itself have fallen back to the feed for a signed-in reader: that answer is already a close.
+      if (quote?.valid && quote.source === EODHD_ASX_SOURCE) return quote;
+      return (quote && settledAsxClose({ ...quote, symbol }, ms)) ?? io.feed(symbol, new Date(ms));
+    }),
+  );
   return pair.filter((q) => q !== null);
 }
 

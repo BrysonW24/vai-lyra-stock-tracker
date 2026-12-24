@@ -47,6 +47,11 @@ export interface HomeBook {
   unpriced: PortfolioHolding[];
   /** The total of `counted`. Shown only when the state is `valued`. */
   book: Book;
+  /**
+   * The dashboard with the currency the total is counted in: the account's, or the one chosen on this device.
+   * The move sums (lib/home-book) take this, so the day before is counted the same way as the total.
+   */
+  own: DashboardData;
 }
 
 /**
@@ -150,6 +155,9 @@ export function useHomeBook(data: DashboardData): HomeBook {
           ? 'unvalued'
           : 'valued';
 
+  // The total and its move in one currency: the account's, or the one chosen on this device.
+  const own = useMemo(() => ({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }), [data, deviceCurrency]);
+
   return {
     state,
     soloMode,
@@ -161,6 +169,7 @@ export function useHomeBook(data: DashboardData): HomeBook {
     counted,
     unresolved,
     unpriced,
-    book: bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, counted),
+    book: bookOf(own, counted),
+    own,
   };
 }

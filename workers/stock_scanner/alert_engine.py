@@ -7,6 +7,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.market_hours import follows
 from workers.stock_scanner.models import DEFAULT_MOVE_STEPS, PortfolioOverlay, SignalResult, WatchlistOverlay
 
 
@@ -66,14 +67,25 @@ def _price(value: float, symbol: str) -> str:
     return f"{prefix}{value:,.2f}"
 
 
-def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dict[str, float | None]) -> list[AlertDecision]:
+def reader_level_decisions(
+    overlays: list[WatchlistOverlay],
+    previous_close: dict[str, float | None],
+    previous_time: dict[str, datetime | None] | None = None,
+) -> list[AlertDecision]:
     """A level the reader set on a watched name, crossed between the last two hourly closes. The words report
-    their own rule and what the price did: never what to do about it."""
+    their own rule and what the price did: never what to do about it.
+
+    `previous_time` is when the bar behind each previous close began. The scanner always gives it, and a
+    crossing is then called only when that bar is the completed hour just before this one
+    (market_hours.follows): with an hour missing in between, the pair says nothing and the next clean
+    pair decides. Without it the two closes are taken as given."""
     decisions: list[AlertDecision] = []
     for overlay in overlays:
         level = overlay.explanation.get("target_price")
         now, before = overlay.current_price, previous_close.get(overlay.symbol)
         if not level or now is None or before is None:
+            continue
+        if previous_time is not None and not follows(overlay.symbol, previous_time.get(overlay.symbol), overlay.candle_time):
             continue
         side = "below" if before >= level > now else "above" if before <= level < now else None
         if not side:
@@ -89,6 +101,11 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
                 payload={
                     "target_price": level,
                     "current_price": now,
+                    # Kept as figures of their own, so the short message is drawn from them and not from the sentence.
+                    "target_price_set_at": overlay.explanation.get("target_price_set_at"),
+                    "level_note": str(overlay.explanation.get("level_note", "")).strip(),
+                    # The hour read. A message held overnight says this day, not the day it arrives.
+                    "candle_time": overlay.candle_time.isoformat(),
                     "dedupe_key": f"reader_level:{overlay.symbol}:{side}:{level:.2f}:{overlay.candle_time:%Y-%m-%d}",
                 },
                 user_id=overlay.user_id,
@@ -150,6 +167,8 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
                         "threshold_pct": threshold,
                         "current_move_pct": move,
                         "current_price": overlay.current_price,
+                        "candle_time": overlay.candle_time.isoformat(),
+                        "uncosted_lots": uncosted,
                         "dedupe_key": f"portfolio_price_move:{overlay.symbol}:{direction}:{abs(threshold)}",
                     },
                     user_id=overlay.user_id,
@@ -158,13 +177,33 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
     return decisions
 
 
-def watchlist_alert_decisions(overlays: list[WatchlistOverlay], settings: Settings) -> list[AlertDecision]:
+RULE_MET_COOLDOWN_HOURS = 12
+
+
+def rule_met_is_news(overlay: WatchlistOverlay, untold: set[str] | None) -> bool:
+    """Whether a met rule is put forward to be told. `untold` holds the watch ids whose present run
+    of being met began with a change on record and has not been told yet (load_untold_rules). The
+    twelve hour cooldown still stands in front of the send, so a change that lands inside it waits:
+    it is put forward again on every scan, and goes once when the cooldown ends, if the rule is still
+    met then. Once told, the run leaves `untold` and nothing more is sent until the rule stops being
+    met and is met again. With no set at all the caller compares against its own baseline (added
+    names), and every met rule is put to it."""
+    if overlay.watchlist_trigger_state != "triggered":
+        return False
+    return untold is None or (overlay.watchlist_item_id or "") in untold
+
+
+def watchlist_alert_decisions(
+    overlays: list[WatchlistOverlay],
+    settings: Settings,
+    untold: set[str] | None = None,
+) -> list[AlertDecision]:
     if not settings.enable_watchlist_alerts:
         return []
 
     decisions: list[AlertDecision] = []
     for overlay in overlays:
-        if overlay.watchlist_trigger_state == "triggered":
+        if rule_met_is_news(overlay, untold):
             decisions.append(
                 AlertDecision(
                     should_send=True,
@@ -172,8 +211,12 @@ def watchlist_alert_decisions(overlays: list[WatchlistOverlay], settings: Settin
                     alert_type="watchlist_upgrade",
                     channel="telegram",
                     reason=f"Watchlist item {overlay.symbol} triggered.",
-                    cooldown_hours=12,
-                    payload=overlay.explanation,
+                    cooldown_hours=RULE_MET_COOLDOWN_HOURS,
+                    payload={
+                        **overlay.explanation,
+                        # One key per rule, alert type and bar: the router tells a key once, for ever.
+                        "dedupe_key": f"watchlist_upgrade:{overlay.symbol}:{overlay.watchlist_item_id or 'none'}:{int(overlay.candle_time.timestamp())}",
+                    },
                     user_id=overlay.user_id,
                 )
             )
@@ -195,6 +238,7 @@ def watchlist_alert_decisions(overlays: list[WatchlistOverlay], settings: Settin
                         "threshold_pct": threshold,
                         "current_move_pct": move_pct,
                         "current_price": current_price,
+                        "candle_time": overlay.candle_time.isoformat(),
                         "dedupe_key": f"watchlist_price_move:{overlay.symbol}:{direction}:{abs(threshold)}",
                     },
                     user_id=overlay.user_id,

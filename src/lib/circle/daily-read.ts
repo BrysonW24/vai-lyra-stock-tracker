@@ -1,6 +1,7 @@
 /**
  * The three Sydney reads: morning (8:00), midday (12:00, Monday to Friday) and evening (18:00). One
  * short message each, composed by code from what Lyra stores. No model writes any of it.
+ * The 8:00 read for the "briefings only" account is the fuller one in morning-note.ts.
  *
  * The world pulse is the health check and comes first; what is new comes next. New means it reached
  * Lyra after the read before and was not sent before, so a later read never repeats an earlier one, and
@@ -51,8 +52,9 @@ const EXCHANGE = new Map(WORLD_INSTRUMENTS.map((i) => [i.symbol, i.exchange]));
  * The closing bell of the move's exchange has rung on its session day. The board's copy can be ten
  * minutes old and a market can shut in that time, so a move the copy calls open is checked against the clock.
  */
-function bellRung(move: Pick<InstrumentMove, 'symbol' | 'session'>, ms: number): boolean {
-  const market = BELLS[EXCHANGE.get(move.symbol) ?? ''];
+export function bellRung(move: Pick<InstrumentMove, 'symbol' | 'session'>, ms: number): boolean {
+  // A share that is not on the board is placed by its listing: no suffix is a US one, and .AX the ASX.
+  const market = BELLS[EXCHANGE.get(move.symbol) ?? (move.symbol.endsWith('.AX') ? 'AU' : /^[A-Z][A-Z0-9-]*$/.test(move.symbol) ? 'US' : '')];
   if (!market) return false;
   const part = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', { timeZone: market.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -271,8 +273,6 @@ function yourLines(c: Context): Line[] {
   const soon = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7)).map((e) => [e.symbol, e.date]));
   const mine = [...c.holdings, ...c.watched.map((w) => w.symbol).filter((s) => !c.holdings.includes(s))];
   const moved = c.holdings.flatMap((s) => c.days.get(s)?.change ?? []);
-  // The day the first line gives, when there is one: a move from that day need not say it again.
-  const said = moved.length ? c.session : null;
   for (const symbol of mine) {
     const due = soon.get(symbol);
     if (due) items.push({ rank: 90, symbol, line: line(`• ${c.ticker(symbol)} reports ${due === c.date ? 'today' : `on ${esc(sessionLabel(due))}`}`) });
@@ -282,13 +282,12 @@ function yourLines(c: Context): Line[] {
     if (change !== null && Math.abs(change) >= 3) {
       // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
       const on = scanned !== null ? c.session : (listed?.session ?? null);
-      const open = scanned === null && Boolean(listed?.trading);
-      const when = on === null ? '' : moveDay(on, c.ms, c.date, open, said);
+      // Whole or cut to its lead, the line says its own day. The section's first line gives a day too, but
+      // that line can be dropped for room while this one is kept, so nothing here leans on it.
+      const when = on === null ? '' : moveDay(on, c.ms, c.date, scanned === null && Boolean(listed?.trading), null);
       const news = onFile(c, symbol);
-      const start = `• ${c.ticker(symbol)} ${signed(change)}`;
-      // The lead stands in for the line when room is short, and the first line can be dropped while it is kept: it always says its own day.
-      const lead = `${start}${on === null ? '' : moveDay(on, c.ms, c.date, open, null)}`;
-      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${start}${when}${news.html}`, ...news.keys), symbol, lead } });
+      const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
+      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
     }
   }
   for (const w of c.watched) {
@@ -397,7 +396,8 @@ export interface ComposedRead {
   keys: string[];
 }
 
-export function composeRead(window: Window, ms: number, raw: Inputs, app: string): ComposedRead | null {
+/** What a read may show this reader: nothing they muted, and no market called open once its bell has rung. */
+export function forReader(raw: Inputs, ms: number): { input: Inputs; world: WorldSnapshot | null; allowed: (symbol: string) => boolean } {
   const muted = new Set(raw.mutedSymbols ?? []);
   const topics = new Set((raw.mutedThemes ?? []).map((t) => t.toLowerCase()));
   const allowed = (symbol: string) => !muted.has(symbol) && !themeOf(symbol).some((id) => topics.has(id));
@@ -413,6 +413,11 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
     largeCaps: raw.largeCaps?.filter((m) => allowed(m.symbol)),
     themeRanks: raw.themeRanks?.filter((t) => !topics.has(t.id)),
   };
+  return { input, world, allowed };
+}
+
+export function composeRead(window: Window, ms: number, raw: Inputs, app: string): ComposedRead | null {
+  const { input, world, allowed } = forReader(raw, ms);
   const { slot, date } = window;
   const { days, session } = nameDays(input.scans, input.prior ?? []);
   const companies = new Map((input.companies ?? []).map((r) => [r.symbol, r]));

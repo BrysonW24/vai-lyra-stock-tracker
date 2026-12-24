@@ -35,9 +35,10 @@ class AddedRead:
     latest: IndicatorSnapshot
     signal: SignalResult
     previous_close: float | None  # of the bar before: what a reader's own level is checked against
+    previous_time: datetime | None = None  # when that bar began: a crossing needs it to be the hour just before
 
 
-def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
+def _read_one(provider, settings, ticker: Ticker, now: datetime) -> AddedRead | None:
     provider_symbol = ticker.provider_symbol or ticker.symbol
     timeframe = ticker.scan_timeframe or settings.default_timeframe
     raw = provider.fetch_ohlcv(provider_symbol, timeframe, settings.lookback_period_days)
@@ -46,7 +47,7 @@ def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
         return None
     listings = getattr(provider, "listings", None)
     listing = listings.get(provider_symbol) if isinstance(listings, dict) else None
-    if unhealthy_reason(ticker, candles, listing, datetime.now(timezone.utc)):
+    if unhealthy_reason(ticker, candles, listing, now):
         return None
     indicators = calculate_indicators(candles)
     if len(indicators) < 4:
@@ -56,7 +57,7 @@ def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
     _, before = calculate_signal(ticker, indicators[-2], indicators[-3], indicators[-4], settings)
     previous = {"signal_score": before.signal_score, "signal_status": before.signal_status}
     _, signal = calculate_signal(ticker, indicators[-1], indicators[-2], indicators[-3], settings, previous)
-    return AddedRead(ticker, indicators[-1], signal, indicators[-2].close)
+    return AddedRead(ticker, indicators[-1], signal, indicators[-2].close, indicators[-2].candle_time)
 
 
 def window(tickers: list[Ticker], run_index: int, size: int = MAX_ADDED_NAMES) -> tuple[list[Ticker], int]:
@@ -86,6 +87,7 @@ def read_added_names(provider, settings, tickers: list[Ticker], now: datetime | 
     `last_skips` holds counts by reason for the caller to log.
     """
     global last_skips
+    now = now or datetime.now(timezone.utc)
     reads: dict[str, AddedRead] = {}
     chosen, deferred = window(tickers, run_index(now))
     if deferred:
@@ -98,7 +100,7 @@ def read_added_names(provider, settings, tickers: list[Ticker], now: datetime | 
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             for ticker in chosen:
                 try:
-                    read = _read_one(provider, settings, ticker)
+                    read = _read_one(provider, settings, ticker, now)
                 except Exception:  # noqa: BLE001 - one name must not cost the others
                     skips["error"] += 1
                     continue

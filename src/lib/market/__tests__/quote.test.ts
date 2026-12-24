@@ -16,7 +16,8 @@ const yahooBody = (symbol: string, price: number) =>
         {
           meta: {
             symbol,
-            currency: 'USD',
+            // As the source answers: an ASX listing is in Australian dollars.
+            currency: symbol.endsWith('.AX') ? 'AUD' : 'USD',
             exchangeName: 'NMS',
             regularMarketPrice: price,
             regularMarketTime: 1765414800,
@@ -100,7 +101,8 @@ describe('lookupMarketQuote cache integration', () => {
   });
 
   it('never asks Next to save the price: the request carries no-store and no revalidate window', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit & { next?: { revalidate?: number } }) => new Response(yahooBody('NVDA', 141.22)));
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit & { next?: { revalidate?: number } }) =>
+      new Response(yahooBody(url.split('/chart/')[1]!.split('?')[0]!, 141.22)));
     vi.stubGlobal('fetch', fetchMock);
 
     await lookupMarketQuoteUncached('NVDA');
@@ -121,5 +123,163 @@ describe('lookupMarketQuote cache integration', () => {
     price = 141.22;
     expect((await lookupMarketQuoteUncached('NVDA')).price).toBe(141.22);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a symbol with no listing, kept apart from a source that did not answer', () => {
+    const notFound = () =>
+      new Response(JSON.stringify({ chart: { result: null, error: { code: 'Not Found', description: 'No data found, symbol may be delisted' } } }), { status: 404 });
+    /** Stands in for the price source: answers each symbol asked for, and keeps the symbols in the order asked. */
+    const source = (answer: (symbol: string) => Response) => {
+      const asked: string[] = [];
+      vi.stubGlobal('fetch', async (url: string) => {
+        const symbol = decodeURIComponent(String(url).split('/chart/')[1]!.split('?')[0]!);
+        asked.push(symbol);
+        return answer(symbol);
+      });
+      return asked;
+    };
+
+    it('says so when the source answers that it has nothing under the symbol, as typed and as an ASX code', async () => {
+      const asked = source(notFound);
+      const quote = await lookupMarketQuote('ZZZZ');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBe(true);
+      expect(new Set(asked)).toEqual(new Set(['ZZZZ', 'ZZZZ.AX']));
+    });
+
+    it('says so for a symbol that already names its market, from the one answer', async () => {
+      source(notFound);
+      expect((await lookupMarketQuote('ZZZ.AX')).notFound).toBe(true);
+    });
+
+    it.each([429, 500, 502, 503])('does not call a %i from the source a missing listing', async (status) => {
+      source(() => new Response('not now', { status }));
+      const quote = await lookupMarketQuote('CBA.AX');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('does not call a request that timed out, or never left, a missing listing', async () => {
+      source(() => {
+        throw new Error('The operation timed out.');
+      });
+      const quote = await lookupMarketQuote('CBA.AX');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('needs every answer: not found as typed, with no answer for the ASX code, is not a missing listing', async () => {
+      source((symbol) => (symbol.endsWith('.AX') ? new Response('not now', { status: 503 }) : notFound()));
+      const quote = await lookupMarketQuote('CBA');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('nor is no answer as typed, with the ASX code not found', async () => {
+      source((symbol) => (symbol.endsWith('.AX') ? notFound() : new Response('not now', { status: 503 })));
+      const quote = await lookupMarketQuote('CBA');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('still finds an ASX name typed without .AX once the bare symbol is not found', async () => {
+      source((symbol) => (symbol === 'CBA.AX' ? new Response(yahooBody('CBA.AX', 150)) : notFound()));
+      const quote = await lookupMarketQuote('CBA');
+      expect(quote.valid).toBe(true);
+      expect(quote.price).toBe(150);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('makes no claim about a symbol it never asked the source for', async () => {
+      const asked = source(notFound);
+      for (const lookup of [lookupMarketQuote, lookupMarketQuoteUncached]) {
+        const quote = await lookup('ZZ$Z');
+        expect(quote.valid).toBe(false);
+        expect(quote.notFound).toBeUndefined();
+      }
+      expect(asked).toEqual([]);
+    });
+
+    it('never keeps a not-found answer, so a name that lists later is found', async () => {
+      let listed = false;
+      source(() => (listed ? new Response(yahooBody('NEWCO', 12)) : notFound()));
+      expect((await lookupMarketQuote('NEWCO')).notFound).toBe(true);
+      listed = true;
+      const quote = await lookupMarketQuote('NEWCO');
+      expect(quote.valid).toBe(true);
+      expect(quote.price).toBe(12);
+    });
+  });
+
+  describe('the answer must be for the stock that was asked', () => {
+    const LIVE_AT = Date.parse('2026-12-23T21:00:01Z') / 1000;
+    const answer = (meta: Record<string, unknown>, closes: Array<[number, number | null]> = []) =>
+      Response.json({ chart: { result: [{
+        meta: { currency: 'USD', exchangeTimezoneName: 'America/New_York', longName: 'Example Company', ...meta },
+        timestamp: closes.map(([at]) => at),
+        indicators: { quote: [{ close: closes.map(([, close]) => close) }] },
+      }] } });
+    /** Answers by symbol and by range, and keeps what was asked. */
+    const source = (reply: (symbol: string, range: string) => Response) => {
+      const asked: string[] = [];
+      vi.stubGlobal('fetch', async (url: string) => {
+        const { pathname, searchParams } = new URL(String(url));
+        const symbol = decodeURIComponent(pathname.split('/chart/')[1]!);
+        const range = searchParams.get('range')!;
+        asked.push(`${symbol} ${range}`);
+        return reply(symbol, range);
+      });
+      return asked;
+    };
+
+    it.each([429, 503])('a US ticker the source did not answer for (%i) never becomes the ASX company with the same code', async (status) => {
+      const asked = source((symbol) => (symbol === 'ALL.AX'
+        ? answer({ symbol: 'ALL.AX', currency: 'AUD', regularMarketPrice: 61, regularMarketTime: LIVE_AT })
+        : new Response('not now', { status })));
+      for (const lookup of [lookupMarketQuote, lookupMarketQuoteUncached]) {
+        expect(await lookup('ALL')).toMatchObject({ valid: false, symbol: 'ALL', price: null });
+      }
+      expect(asked.filter((ask) => ask.startsWith('ALL.AX'))).toEqual([]);
+    });
+
+    it('nor when the request timed out', async () => {
+      source((symbol) => {
+        if (symbol === 'ALL.AX') return answer({ symbol, currency: 'AUD', regularMarketPrice: 61, regularMarketTime: LIVE_AT });
+        throw new Error('The operation timed out.');
+      });
+      expect((await lookupMarketQuote('ALL')).valid).toBe(false);
+    });
+
+    it('refuses a price that comes back under another symbol, and does not keep it', async () => {
+      source(() => answer({ symbol: 'OTHER', regularMarketPrice: 12, regularMarketTime: LIVE_AT }));
+      const quote = await lookupMarketQuote('NEWCO');
+      expect(quote).toMatchObject({ valid: false, price: null });
+      expect(quote.notFound).toBeUndefined();
+      expect(await cacheGet('quote:NEWCO')).toBeFalsy();
+    });
+
+    it('refuses an ASX name priced in another currency', async () => {
+      source((symbol) => answer({ symbol, currency: 'USD', regularMarketPrice: 38, regularMarketTime: LIVE_AT }));
+      expect(await lookupMarketQuote('BHP.AX')).toMatchObject({ valid: false, price: null });
+    });
+
+    it('passes over a price stamped in the future for the last close that has happened', async () => {
+      const ahead = Date.now() / 1000 + 86_400;
+      source((symbol) => answer({ symbol, regularMarketPrice: 999, regularMarketTime: ahead }, [[LIVE_AT - 23_401, 104], [ahead, 999]]));
+      const quote = await lookupMarketQuote('NEWCO');
+      expect(quote).toMatchObject({ valid: true, price: 104, sessionDate: '2026-12-23' });
+    });
+
+    it('believes a price stamped a few seconds ahead of this clock', async () => {
+      source((symbol) => answer({ symbol, regularMarketPrice: 104, regularMarketTime: Math.floor(Date.now() / 1000) + 20 }));
+      expect(await lookupMarketQuote('NEWCO')).toMatchObject({ valid: true, price: 104 });
+    });
+
+    it('never tells a five-day chart\'s opening reference as yesterday\'s close', async () => {
+      // The one-day read failed. The five-day read's own reference is the close before all five days.
+      source((symbol, range) => (range === '1d' ? new Response('not now', { status: 429 })
+        : answer({ symbol, regularMarketPrice: 104, regularMarketTime: LIVE_AT, chartPreviousClose: 90 }, [[LIVE_AT - 109_801, 103], [LIVE_AT - 23_401, 104]])));
+      expect(await lookupMarketQuote('NEWCO')).toMatchObject({ valid: true, price: 104, previousClose: null, changePercent: null });
+    });
   });
 });

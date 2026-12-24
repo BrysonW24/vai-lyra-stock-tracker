@@ -46,7 +46,7 @@ function leftOutSentences(leftOut: Array<{ symbol: string; reason: NoMove }>): s
  * read: the first card says so. A holding with no move is named under the bars, never drawn as unmoved.
  */
 export function SimpleMoved({ data }: { data: DashboardData }) {
-  const { state, localRead, quotes, holdings, book } = useHomeBook(data);
+  const { state, localRead, quotes, holdings, book, own: counted } = useHomeBook(data);
   const held = uniqueNames(holdings).length;
   if (state === 'unavailable' || state === 'empty' || !localRead || held < 2) return null;
 
@@ -66,7 +66,7 @@ export function SimpleMoved({ data }: { data: DashboardData }) {
     ));
   }
 
-  const { moves, leftOut, names } = holdingMoves(data, holdings, quotes, book);
+  const { moves, leftOut, names } = holdingMoves(counted, holdings, quotes, book);
   if (moves.length === 0) return null;
 
   const slots = seriesSlots(names);

@@ -10,7 +10,9 @@ import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_C
 import { ALERT_RETRY_WINDOW_MS, recoveryOn, taggedKind, tagReason, type FailureKind } from './delivery-kind';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
 import { buildTelegramTextForEvent } from './telegram-templates';
-import { actionKeyboard } from './telegram-actions';
+import { actionKeyboard, openKeyboard } from './telegram-actions';
+import { telegramCard } from './telegram-cards';
+import { describeTickers } from '@/lib/ticker-words';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type ChannelType, type NotificationEvent, type NotificationPreferences, type NotificationType } from './types';
 import { BRIEFINGS_ONLY } from './briefing-mode';
 import { sendTelegramMessage } from './telegram';
@@ -383,6 +385,14 @@ async function deliverChat(
   const delivered: string[] = [];
   const suppressed: string[] = [];
   const errors: string[] = [];
+  // A short message opens its page from one button. Where no button can be made (no https address
+  // for the app), the same way in is written as a line of text instead.
+  const card = channelType === 'telegram' ? telegramCard(taggedEvent) : null;
+  const cardPath = card ? tagEngagementUrl(card.button.path, event.id, channelType) : undefined;
+  const cardKeys = card ? openKeyboard(card.button.label, openUrl(cardPath)) : null;
+  // A scheduled summary keeps Why?, Mute a name and Less like this beside the button that opens its page.
+  const scheduled = SCHEDULED_TYPES.includes(event.type);
+  const keys = scheduled ? actionKeyboard(openUrl(card ? cardPath : taggedEvent.url), card?.button.label) : cardKeys;
 
   for (const destination of destinations) {
     const idempotencyKey = `${buildIdempotencyKey(event.id, channelType)}:${destination.id}${idempotencySuffix}`;
@@ -390,9 +400,9 @@ async function deliverChat(
       channelType === 'telegram'
         ? await sendTelegramMessage(
             destination.destination!,
-            buildTelegramTextForEvent(taggedEvent, { voice: voiceOpts.voice, name: voiceOpts.name }),
+            buildTelegramTextForEvent(taggedEvent, { voice: voiceOpts.voice, name: voiceOpts.name, linkPath: cardKeys ? undefined : cardPath }),
             idempotencyKey,
-            { eventId: event.id, userId: event.userId, parseMode: 'HTML', ...(SCHEDULED_TYPES.includes(event.type) ? { replyMarkup: actionKeyboard(openUrl(taggedEvent.url)) } : {}) },
+            { eventId: event.id, userId: event.userId, parseMode: 'HTML', ...(keys ? { replyMarkup: keys } : {}) },
           )
         : channelType === 'slack'
           ? await sendSlackMessage(
@@ -449,6 +459,31 @@ interface StoredEventRow {
   payload?: Record<string, unknown> | null;
 }
 
+/**
+ * The company's name and what it does, for a message about one name. The names that ship with the app
+ * answer first; the reference list fills what they lack. A failed read adds nothing and never throws.
+ */
+async function companyWords(supabase: SupabaseLike, symbol: string | undefined, figures?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  // A summary names companies in its figures (a review's best and hardest name, a digest's setups); they get their words too.
+  const listed = Array.isArray(figures?.strong_names) ? (figures.strong_names as unknown[]) : [];
+  const named = [figures?.best, figures?.worst, ...listed]
+    .map((entry) => (entry && typeof entry === 'object' ? (entry as { symbol?: unknown }).symbol : null))
+    .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
+  if (!symbol && !named.length) return {};
+  try {
+    const found = await describeTickers([...(symbol ? [symbol] : []), ...named], supabase as never);
+    const own = symbol ? found[0] : undefined;
+    const others = Object.fromEntries(found.slice(symbol ? 1 : 0).map((entry) => [entry.symbol, { name: entry.name, what: entry.what }]));
+    return {
+      ...(own?.name ? { ticker_name: own.name } : {}),
+      ...(own?.what ? { ticker_what: own.what } : {}),
+      ...(named.length ? { ticker_words: others } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 /** performance_pct out of a stored payload - only a real finite number survives. */
 function performancePctFromPayload(payload: Record<string, unknown> | null | undefined): number | undefined {
   const value = payload?.performance_pct;
@@ -470,6 +505,7 @@ function eventFromRow(row: StoredEventRow): NotificationEvent {
     relatedEntityId: row.related_entity_id ?? undefined,
     relevanceScore: Number(row.relevance_score ?? 100),
     performancePct: performancePctFromPayload(row.payload),
+    payload: row.payload ?? undefined,
     dedupeKey: row.dedupe_key ?? row.id,
     idempotencyKey: row.idempotency_key ?? `${row.id}:event`,
     url: row.url ?? undefined,
@@ -641,7 +677,8 @@ async function readAllRows<T>(build: () => any): Promise<T[]> {
 function withDelayNote(event: NotificationEvent): NotificationEvent {
   const parts = new Intl.DateTimeFormat('en-AU', { timeZone: DEFAULT_TIMEZONE, hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(event.createdAt));
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return { ...event, body: `${event.body}\n\nDelayed: this alert is from ${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()} Sydney time.` };
+  const delayNote = `Delayed: this alert is from ${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()} Sydney time.`;
+  return { ...event, body: `${event.body}\n\n${delayNote}`, delayNote };
 }
 
 export async function sweepNotifications(supabase: SupabaseLike, now: Date = new Date(), options: { retriesOnly?: boolean } = {}): Promise<SweepResult> {
@@ -836,6 +873,16 @@ export async function dispatchNotificationEvent(
   const about = wantsCard ? await cardMessageLines(supabase as never, input.userId, input.symbol) : [];
   const body = about.length ? `${input.body}\n\n${about.join('\n')}` : input.body;
 
+  const payload: Record<string, unknown> = {
+    ...(input.payload ?? {}),
+    ...(await companyWords(supabase, input.symbol, input.payload)),
+    // Stored in the payload jsonb (no dedicated column) so held-release and
+    // retry re-renders can rebuild event.performancePct via eventFromRow.
+    ...(typeof input.performancePct === 'number' && Number.isFinite(input.performancePct)
+      ? { performance_pct: input.performancePct }
+      : {}),
+  };
+
   const { data: inserted, error: insertError } = await supabase
     .from('notification_events')
     .insert({
@@ -852,14 +899,7 @@ export async function dispatchNotificationEvent(
       related_entity_id: input.relatedEntityId ?? input.symbol ?? input.theme ?? null,
       relevance_score: input.relevanceScore ?? 100,
       url: eventUrl(input),
-      payload: {
-        ...(input.payload ?? {}),
-        // Stored in the payload jsonb (no dedicated column) so held-release and
-        // retry re-renders can rebuild event.performancePct via eventFromRow.
-        ...(typeof input.performancePct === 'number' && Number.isFinite(input.performancePct)
-          ? { performance_pct: input.performancePct }
-          : {}),
-      },
+      payload,
       dedupe_key: input.dedupeKey ?? null,
       idempotency_key: input.idempotencyKey ?? randomUUID(),
     })
@@ -889,6 +929,7 @@ export async function dispatchNotificationEvent(
       typeof input.performancePct === 'number' && Number.isFinite(input.performancePct)
         ? input.performancePct
         : undefined,
+    payload,
     dedupeKey: input.dedupeKey ?? inserted.id,
     idempotencyKey: input.idempotencyKey ?? `${inserted.id}:event`,
     url: inserted.url ?? eventUrl(input),
