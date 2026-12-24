@@ -247,7 +247,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const ownPrices = soloMode || demo;
   const quotes = useSoloQuotes(data.signals, ownPrices);
   const deviceCurrency = useDeviceCurrency(soloMode);
-  const sizeLimit = useOneNameLimit(data.maxPositionPct, soloMode);
+  const sizeLimit = useOneNameLimit(data.maxPositionPct, soloMode || data.lookAround === true);
   // The trade log, read once for every opened holding's Trades row.
   const tradeRead = useTradeLogs(soloMode, bookRead && holdings.length > 0);
   // Log a trade from an opened holding: the ticker it was opened for. Device only, as on /trades.
