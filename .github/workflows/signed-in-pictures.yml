@@ -42,8 +42,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-app
-      - name: Install the browser (version pinned by @playwright/test)
-        run: npx playwright install --with-deps chromium
+      - name: Install the browsers (versions pinned by @playwright/test)
+        run: npx playwright install --with-deps chromium webkit
       # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
       - name: Start the stand-in for Supabase
         run: |

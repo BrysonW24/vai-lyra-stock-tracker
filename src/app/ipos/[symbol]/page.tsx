@@ -130,7 +130,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
 
         {/* The list tags a SPAC unit beside its name. Opened, the page says it too, since it has no company figures to show. */}
         {isSpacUnit(ipo) ? (
-          <p className="text-sub text-ink-2">This is a SPAC unit, a blank-check shell that raised money to buy a company later.</p>
+          <p className="text-sub text-ink-2">This is a SPAC unit, a blank-cheque shell that raised money to buy a company later.</p>
         ) : null}
 
         {figure ? (
