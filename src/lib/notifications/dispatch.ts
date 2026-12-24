@@ -457,8 +457,9 @@ interface StoredEventRow {
  * answer first; the reference list fills what they lack. A failed read adds nothing and never throws.
  */
 async function companyWords(supabase: SupabaseLike, symbol: string | undefined, figures?: Record<string, unknown>): Promise<Record<string, unknown>> {
-  // A summary names companies in its figures (a review's best and hardest name); they get their words too.
-  const named = [figures?.best, figures?.worst]
+  // A summary names companies in its figures (a review's best and hardest name, a digest's setups); they get their words too.
+  const listed = Array.isArray(figures?.strong_names) ? (figures.strong_names as unknown[]) : [];
+  const named = [figures?.best, figures?.worst, ...listed]
     .map((entry) => (entry && typeof entry === 'object' ? (entry as { symbol?: unknown }).symbol : null))
     .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
   if (!symbol && !named.length) return {};

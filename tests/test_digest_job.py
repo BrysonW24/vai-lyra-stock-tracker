@@ -52,6 +52,9 @@ class FakeRepo:
     def load_alerts_since(self, since, user_id=None):
         return []
 
+    def load_closes_from(self, symbol, timeframe, start):
+        return []
+
     # Weekly performance path: no positions, so performance is None and the plain digest sends.
     def load_portfolio_positions(self, user_id):
         return []
@@ -204,6 +207,86 @@ class TestSendDigests:
         sent = digest_job.send_digests(FakeRepo(), settings, now=THURSDAY)
         assert sent == 0
         assert calls == []
+
+
+class TestShortDigestFigures:
+    """The figures the short Telegram digest is drawn from: each named setup with its own day's move."""
+
+    SIGNALS = [
+        {"symbol": "NVDA", "candle_time": "2026-07-30T19:30:00+00:00", "signal_status": "strong_setup", "signal_score": 82},
+        {"symbol": "AMD", "candle_time": "2026-07-30T19:30:00+00:00", "signal_status": "strong_setup", "signal_score": 90},
+        {"symbol": "TXN", "candle_time": "2026-07-30T19:30:00+00:00", "signal_status": "watchlist_setup", "signal_score": 95},
+    ]
+
+    def _repo(self, closes):
+        repo = FakeRepo()
+        repo.load_latest_signals_snapshot = lambda timeframe, since: self.SIGNALS
+        repo.load_closes_from = closes
+        return repo
+
+    def test_each_strong_setup_is_named_with_its_move_on_its_own_day_best_score_first(self, monkeypatch):
+        calls = _capture(monkeypatch)
+
+        def closes(symbol, timeframe, start):
+            last = {"NVDA": 103.4, "AMD": 98.0}[symbol]
+            return [
+                (datetime(2026, 7, 29, 19, 30, tzinfo=timezone.utc), 100.0),
+                (datetime(2026, 7, 30, 14, 30, tzinfo=timezone.utc), 101.0),
+                (datetime(2026, 7, 30, 19, 30, tzinfo=timezone.utc), last),
+            ]
+
+        digest_job.send_digests(self._repo(closes), dispatch_settings(), now=THURSDAY.replace(hour=22))
+        payload = calls[0]["payload"]
+        # A setup still forming (TXN) is counted, not named: the short message names strong setups only.
+        assert payload["strong_names"] == [
+            {"symbol": "AMD", "day_change_pct": -2.0, "day": "2026-07-30"},
+            {"symbol": "NVDA", "day_change_pct": 3.4, "day": "2026-07-30"},
+        ]
+        assert payload["session_date"] == "2026-07-30"
+        assert (payload["strong_setups"], payload["watchlist_setups"]) == (2, 1)
+
+    def test_a_name_whose_closes_cannot_be_read_is_still_named_and_the_digest_still_goes(self, monkeypatch):
+        calls = _capture(monkeypatch)
+
+        def closes(symbol, timeframe, start):
+            if symbol == "AMD":
+                raise RuntimeError("read failed")
+            return [(datetime(2026, 7, 30, 19, 30, tzinfo=timezone.utc), 103.4)]  # one day only: no move to give
+
+        sent = digest_job.send_digests(self._repo(closes), dispatch_settings(), now=THURSDAY.replace(hour=22))
+        assert sent == 1
+        assert calls[0]["payload"]["strong_names"] == [{"symbol": "AMD"}, {"symbol": "NVDA"}]
+
+    def test_the_closes_are_read_once_a_run_not_once_a_reader(self, monkeypatch):
+        _capture(monkeypatch)
+        reads: list[str] = []
+        repo = self._repo(lambda symbol, timeframe, start: reads.append(symbol) or [])
+        repo.load_active_user_ids = lambda: ["u1", "u2", "u3"]
+        digest_job.send_digests(repo, dispatch_settings(), now=THURSDAY.replace(hour=22))
+        assert sorted(reads) == ["AMD", "NVDA"]
+
+    def test_the_level_counts_say_only_what_was_checked(self, monkeypatch):
+        from types import SimpleNamespace
+
+        calls = _capture(monkeypatch)
+        repo = FakeRepo()
+        level = lambda symbol, **extra: SimpleNamespace(symbol=symbol, target_price=10.0, target_unchecked=False, level_note="", **extra)  # noqa: E731
+        monkeypatch.setattr(digest_job, "adjust_watchlist_for_splits", lambda items, history, now: items)
+        repo.load_watchlist_items = lambda user_id=None: [
+            level("NVDA"),
+            level("AMD"),
+            SimpleNamespace(symbol="TXN", target_price=10.0, target_unchecked=True, level_note="TXN split: check your level."),
+            level("ZZZZ"),  # not a name Lyra scans
+            SimpleNamespace(symbol="MU", target_price=None, target_unchecked=False, level_note=""),
+        ]
+        repo.load_active_tickers = lambda: [SimpleNamespace(symbol=symbol) for symbol in ("NVDA", "AMD", "TXN", "MU")]
+        digest_job.send_digests(repo, dispatch_settings(), now=THURSDAY)
+        payload = calls[0]["payload"]
+        assert (payload["levels_checked"], payload["levels_unchecked"], payload["level_crossed"]) == (2, 2, False)
+
+        repo.load_alerts_since = lambda since, user_id=None: [{"alert_type": "reader_level_below", "sent_status": "sent"}]
+        digest_job.send_digests(repo, dispatch_settings(), now=THURSDAY)
+        assert calls[1]["payload"]["level_crossed"] is True
 
 
 class TestDigestWords:

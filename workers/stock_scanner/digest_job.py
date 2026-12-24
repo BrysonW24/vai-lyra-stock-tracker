@@ -21,6 +21,7 @@ from workers.stock_scanner.candle_persistence import exchange_zone
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.config import Settings, load_settings
+from workers.stock_scanner.day_move import day_move
 from workers.stock_scanner.event_radar import send_event_notices
 from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
@@ -48,6 +49,8 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository
 LOGGER = get_logger("stock_scanner.digest_job")
 
 TOP_SETUPS_IN_DIGEST = 3
+# Far enough back to hold the close before a long weekend; a handful of rows per name.
+DAY_MOVE_LOOKBACK_DAYS = 7
 
 
 def _count(number: int, noun: str) -> str:
@@ -85,10 +88,34 @@ def session_date(signals: list[dict[str, Any]]) -> str | None:
     return max(day for day, count in days.items() if count == most).isoformat()
 
 
+def strongest(latest_signals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The strong setups a short digest names, best score first."""
+    strong = [row for row in latest_signals if str(row.get("signal_status")) == "strong_setup"]
+    strong.sort(key=lambda row: float(row.get("signal_score") or 0), reverse=True)
+    return strong[:TOP_SETUPS_IN_DIGEST]
+
+
+def day_moves(repo: Any, timeframe: str, rows: list[dict[str, Any]], now: datetime) -> dict[str, tuple[float, Any]]:
+    """Each named setup's move on its latest exchange day, from the stored closes. A name whose closes
+    cannot be read is left out, and is then shown without a figure: one name must not cost the digest."""
+    moves: dict[str, tuple[float, Any]] = {}
+    for row in rows:
+        symbol = str(row.get("symbol") or "")
+        try:
+            found = day_move(repo.load_closes_from(symbol, timeframe, now - timedelta(days=DAY_MOVE_LOOKBACK_DAYS)), exchange_zone(symbol))
+        except Exception as exc:  # noqa: BLE001 - counted in the log; the name is still listed
+            LOGGER.error("A setup's day move could not be read: %s", type(exc).__name__)
+            continue
+        if found:
+            moves[symbol] = found
+    return moves
+
+
 def compose_digest(
     latest_signals: list[dict[str, Any]],
     alerts: list[dict[str, Any]],
     window_label: str,
+    moves: dict[str, tuple[float, Any]] | None = None,
 ) -> tuple[str, str, dict[str, Any]]:
     """Pure composer: (title, body, payload) from engine-persisted rows.
 
@@ -134,6 +161,18 @@ def compose_digest(
         "session_date": session_date(latest_signals),
         "top_setups": [
             {"symbol": row.get("symbol"), "signal_score": row.get("signal_score")} for row in top
+        ],
+        # The names the short message lists: strong setups only, each with its own day's move when known.
+        "strong_names": [
+            {
+                "symbol": row.get("symbol"),
+                **(
+                    {"day_change_pct": round(moves[str(row.get("symbol"))][0], 2), "day": moves[str(row.get("symbol"))][1].isoformat()}
+                    if moves and str(row.get("symbol")) in moves
+                    else {}
+                ),
+            }
+            for row in strongest(latest_signals)
         ],
     }
     return title, "\n".join(lines), payload
@@ -242,6 +281,8 @@ def send_digests(
 
     daily_since = now - timedelta(hours=24)
     daily_signals = repo.load_latest_signals_snapshot(settings.default_timeframe, daily_since)
+    # Read once for the run: the same few names for every reader.
+    daily_moves = day_moves(repo, settings.default_timeframe, strongest(daily_signals), now)
 
     weekly_signals: list[dict[str, Any]] = []
     if is_friday:
@@ -295,7 +336,7 @@ def send_digests(
 
         for notification_type, window_label, signals, since in jobs:
             alerts = repo.load_alerts_since(since, user_id=user_id)
-            title, body, payload = compose_digest(signals, alerts, window_label)
+            title, body, payload = compose_digest(signals, alerts, window_label, daily_moves if notification_type == "daily_digest" else None)
             if notification_type == "daily_digest":
                 # The instant, read per name on its exchange session; `today` is the reader's date, for display.
                 items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, now)
@@ -305,6 +346,14 @@ def send_digests(
                 scanned = {ticker.symbol for ticker in repo.load_active_tickers()} if levelled else set()
                 checked = sum(1 for symbol in levelled if symbol in scanned)
                 quiet = quiet_levels_line(checked, alerts, len(levelled) - checked)
+                # The same count for the short message, which says "not crossed" only of levels that were checked.
+                sure = sum(1 for item in items if item.target_price and item.symbol in scanned and not item.target_unchecked)
+                payload = {
+                    **payload,
+                    "levels_checked": sure,
+                    "levels_unchecked": len(levelled) - sure,
+                    "level_crossed": any(str(row.get("alert_type", "")).startswith("reader_level_") for row in alerts),
+                }
                 if resplit:
                     quiet = " ".join(filter(None, [quiet, *resplit]))
                 if quiet:

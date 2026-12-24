@@ -425,6 +425,95 @@ describe('a review of the reader\'s own holdings', () => {
   });
 });
 
+describe('the daily digest', () => {
+  const digest = (figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type: 'daily_digest',
+        title: '2 strong setups and 5 to watch today',
+        body: 'Scanner today: 38 symbols scored, 2 strong setups, 5 watchlist setups, 0 alerts sent.\nTop setups: ADBE 78/100 (+9), SWKS 74/100.',
+        triggerReason: 'Scheduled daily digest for Tuesday 15 December',
+        relatedEntityType: undefined,
+        relatedEntityId: undefined,
+        url: '/radar',
+        dedupeKey: 'daily_digest:u1:2026-12-15',
+        payload: figures,
+      }),
+    );
+  const day = {
+    strong_setups: 2,
+    watchlist_setups: 5,
+    alerts_sent: 0,
+    session_date: '2026-12-14',
+    strong_names: [
+      { symbol: 'ADBE', day_change_pct: 3.41, day: '2026-12-14' },
+      { symbol: 'TXN', day_change_pct: 1.1, day: '2026-12-14' },
+    ],
+  };
+
+  it('reads as the approved message: how many are turning up, each by name with its day, how many are forming', () => {
+    expect(digest(day)).toBe(
+      [
+        '<b>2 names look like they are turning up</b>',
+        '',
+        '🔺 <b>Adobe</b> (ADBE, design software) +3.4%',
+        '🔺 <b>Texas Instruments</b> (TXN, chips) +1.1%',
+        '5 more are forming.',
+        '<i>Mon 14 Dec close · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('says one name, a fall on the day, and the names it has no room for', () => {
+    const one = digest({ ...day, strong_setups: 1, watchlist_setups: 1, strong_names: [{ symbol: 'ADBE', day_change_pct: -0.62, day: '2026-12-14' }] });
+    expect(one.split('\n').slice(0, 4)).toEqual(['<b>1 name looks like it is turning up</b>', '', '🔻 <b>Adobe</b> (ADBE, design software) -0.6%', '1 more is forming.']);
+    expect(digest({ ...day, strong_setups: 6 })).toContain('+1.1%\n4 more like these, and 5 more are forming.\n<i>');
+    expect(digest({ ...day, strong_setups: 6, watchlist_setups: 0 })).toContain('+1.1%\n4 more like these.\n<i>');
+    expect(digest({ ...day, watchlist_setups: 0 })).toContain('+1.1%\n<i>Mon 14 Dec close');
+  });
+
+  it('lists a name without a figure when its day move is not known, and never invents one', () => {
+    const text = digest({ ...day, strong_names: [{ symbol: 'ADBE' }, { symbol: 'TXN', day_change_pct: 1.1, day: '2026-12-14' }] });
+    expect(text).toContain('\n<b>Adobe</b> (ADBE, design software)\n🔺 <b>Texas Instruments</b>');
+  });
+
+  it('a name that last closed on another day says its own day', () => {
+    const text = digest({ ...day, strong_names: [{ symbol: 'ADBE', day_change_pct: 3.4, day: '2026-12-14' }, { symbol: 'BHP.AX', day_change_pct: 0.9, day: '2026-12-15' }] });
+    expect(text).toContain('+3.4%\n');
+    expect(text).toMatch(/\(BHP\.AX[^)]*\) \+0\.9% · Tue 15 Dec\n/);
+  });
+
+  it('a day with no strong setup is a quiet day, said in the approved words', () => {
+    expect(digest({ strong_setups: 0, watchlist_setups: 0, alerts_sent: 0, session_date: '2026-12-14', levels_checked: 2, levels_unchecked: 0, level_crossed: false })).toBe(
+      ['<b>A quiet day: nothing new for you</b>', '', 'None of your names crossed a level.', '<i>Mon 14 Dec close · Research, not advice.</i>'].join('\n'),
+    );
+  });
+
+  it('a quiet day never says "not crossed" of a level that was crossed or could not be checked', () => {
+    const quiet = { strong_setups: 0, watchlist_setups: 0, alerts_sent: 0, session_date: '2026-12-14' };
+    expect(digest({ ...quiet, levels_checked: 2, level_crossed: true })).not.toContain('crossed a level');
+    expect(digest({ ...quiet, levels_checked: 0, levels_unchecked: 2 })).toContain('\n\n2 of your levels could not be checked.\n<i>');
+    expect(digest({ ...quiet, levels_checked: 0, levels_unchecked: 2 })).not.toContain('None of your names');
+    expect(digest(quiet)).toBe('<b>A quiet day: nothing new for you</b>\n\n<i>Mon 14 Dec close · Research, not advice.</i>');
+  });
+
+  it('a quiet day still says what is forming, and does not say "nothing new" to a reader who had alerts', () => {
+    const text = digest({ strong_setups: 0, watchlist_setups: 3, alerts_sent: 2, session_date: '2026-12-14', levels_checked: 1, level_crossed: false });
+    expect(text.split('\n')).toEqual([
+      '<b>A quiet day: no new setups</b>',
+      '',
+      '3 names are forming.',
+      'None of your names crossed a level.',
+      'You had 2 alerts in the last day.',
+      '<i>Mon 14 Dec close · Research, not advice.</i>',
+    ]);
+  });
+
+  it('keeps the older message when the day it covers is not stored', () => {
+    expect(digest({ strong_setups: 2, watchlist_setups: 5 })).toContain('2 strong setups and 5 to watch today');
+  });
+});
+
 describe('the weekly report', () => {
   const weekly = (figures: Record<string, unknown>) =>
     buildTelegramTextForEvent(
@@ -609,6 +698,24 @@ describe('sent through the dispatcher', () => {
     expect(message!.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/portfolio\?nid=.+&ch=telegram$/);
     // The best and the hardest name are put into words once, when the event is stored.
     expect((data.notification_events[0]!.payload as Row).ticker_words).toEqual({ ADBE: { name: 'Adobe', what: 'design software' }, TXN: { name: 'Texas Instruments', what: 'chips' } });
+  });
+
+  it('sends the daily digest with its named setups put into words and a button to all the setups', async () => {
+    const data = tables();
+    await dispatchNotificationEvent(fakeSupabase(data), {
+      userId: 'u1',
+      type: 'daily_digest',
+      title: '1 strong setup today',
+      body: 'Scanner today: 38 symbols scored.',
+      url: '/radar',
+      relevanceScore: 100,
+      payload: { strong_setups: 1, watchlist_setups: 0, alerts_sent: 0, session_date: '2026-12-14', strong_names: [{ symbol: 'ADBE', day_change_pct: 3.4, day: '2026-12-14' }] },
+      dedupeKey: 'daily_digest:u1:2026-12-15',
+    });
+    const [message] = sent();
+    expect(message!.text.split('\n').slice(0, 3)).toEqual(['<b>1 name looks like it is turning up</b>', '', '🔺 <b>Adobe</b> (ADBE, design software) +3.4%']);
+    expect(message!.reply_markup!.inline_keyboard.flat().map((button) => button.text)).toEqual(['Why?', 'Mute a name', 'Less like this', 'See all setups']);
+    expect((data.notification_events[0]!.payload as Row).ticker_words).toEqual({ ADBE: { name: 'Adobe', what: 'design software' } });
   });
 
   it('sends the weekly report with a button to the portfolio when there is a return, and to the setups when there is none', async () => {
