@@ -34,7 +34,7 @@ vi.mock('@/lib/request-quote', () => ({
 }));
 vi.mock('@/lib/request-holding-actions', () => ({
   holdingsKey: (held: Array<{ symbol: string }>) => held.map((h) => h.symbol).join(','),
-  requestHoldingActions: async () => ({ 'BHP.AX': { currency: 'AUD', splits: [], dividends: [] } }),
+  requestHoldingActions: async () => ({ 'BHP.AX': { currency: 'AUD', splits: [], dividends: [] }, 'RIO.AX': { currency: 'AUD', splits: [], dividends: [] } }),
 }));
 
 const sample = {
@@ -80,11 +80,12 @@ describe('a book kept on this device during Look around', () => {
   });
 
   it('on Production, where Look around reads the real market, shows and prices the holdings kept here', async () => {
-    saveLocalHoldings(OWN);
+    // A share of its own: a price is remembered for a minute, so BHP.AX is not asked for a second time.
+    saveLocalHoldings([{ ...OWN[0]!, symbol: 'RIO.AX' }]);
     render(<PortfolioView data={visitor} />);
-    await screen.findAllByText('BHP.AX');
+    await screen.findAllByText('RIO.AX');
     expect(screen.queryByText('No holdings yet.')).toBeNull();
-    await waitFor(() => expect(lookups.map((lookup) => lookup.symbol)).toContain('BHP.AX'));
+    await waitFor(() => expect(lookups.map((lookup) => lookup.symbol)).toContain('RIO.AX'));
     await act(async () => lookups.forEach(({ answer }) => answer({ valid: true, price: 77.3, currency: 'AUD' })));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Portfolio total' }).textContent).toContain('A$773'));
   });
