@@ -190,6 +190,7 @@ export function EducationCarousel() {
               type="button"
               onClick={() => setI(idx)}
               aria-label={`Go to slide ${idx + 1}`}
+              aria-current={idx === i ? 'step' : undefined}
               className="group grid h-11 w-8 place-items-center"
             >
               <span className={`h-1.5 rounded-full transition-all ${idx === i ? 'w-6 bg-[#f3a33a]' : 'w-1.5 bg-[#263241] group-hover:bg-[#3a4754]'}`} />

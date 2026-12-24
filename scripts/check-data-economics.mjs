@@ -84,6 +84,10 @@ const MONITORED = [
   { table: 'indicator_days', ageColumn: 'as_of', horizonDays: 35, budgetMb: 5, prunedBy: 'worker (indicators job, every run)', awaitingApply: true, feeds: 'nothing yet - the indicator read and screen (each chart\'s newest facts; the job reads 10 days back to find what it stored)' },
   { table: 'indicator_summaries', ageColumn: 'as_of', horizonDays: 400, budgetMb: 3, prunedBy: 'worker (indicators job, every run)', awaitingApply: true, feeds: 'nothing yet - the daily indicator read (one summary a day)' },
   { table: 'filing_summaries', ageColumn: 'written_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'the opened filing on /filings - each line with the SEC passage it came from (~3 KB a row, 12 a night at most)' },
+  // The stock page's company facts (migration 129, applied by hand): at most four rows a company, replaced in place.
+  // At 700 companies it measured 1.74 MB and is 2.27 MB at the most (24 Dec 2026, lyra-architecture/
+  // 2026-12-24-company-page-sources.md). Nothing trims it, so the budget sits above that most: 3 MB.
+  { table: 'company_facts', ageColumn: 'read_at', horizonDays: null, budgetMb: 3, prunedBy: 'keep (replaced in place)', awaitingApply: true, feeds: 'nothing yet - the stock page: what it does, who runs it, where it sits, a year of insider trades' },
   // The weekly reference stock list (migration 089, applied by hand): a few thousand rows, rewritten in place.
   { table: 'reference_stocks', ageColumn: 'profiled_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'ticker type-ahead, company logos and size sorting' },
   { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 40, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },
