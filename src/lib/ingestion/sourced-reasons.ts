@@ -76,6 +76,8 @@ export interface ReasonOptions {
   now?: Date;
   /** Most reasons returned for one name. */
   perName?: number;
+  /** Count `perName` for each kind apart, so a run of insider purchases never hides an older contract. */
+  eachKind?: boolean;
 }
 
 const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -214,7 +216,8 @@ export async function readSourcedReasons(db: ReasonsDb | null, symbols: readonly
   const out: Record<string, SourcedReason[]> = {};
   for (const reason of found) {
     const list = (out[reason.symbol] ??= []);
-    if (list.length < perName) list.push(reason);
+    const counted = options.eachKind ? list.filter((kept) => kept.kind === reason.kind) : list;
+    if (counted.length < perName) list.push(reason);
   }
   return out;
 }

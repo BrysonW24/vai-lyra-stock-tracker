@@ -1,0 +1,9 @@
+{
+  "title": "Pretend trades add up in one currency",
+  "highlights": [
+    "Australian shares in your practice account are now turned into US dollars before they are added up, with the rate and its day shown.",
+    "Each pretend trade names its own currency, such as A$40.00 or US$120.00.",
+    "If Lyra has no exchange rate for a share, it says that share is not counted."
+  ],
+  "bump": "patch"
+}

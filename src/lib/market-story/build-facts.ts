@@ -43,6 +43,8 @@ export interface StoryCatalyst {
   /** Sample catalysts are never told as dates to watch. */
   dataSource: 'live' | 'sample';
   sources?: Array<{ name: string; domain: string }>;
+  /** When the date was read from its source; null when no time of day is stored. */
+  readAt?: string | null;
 }
 
 export interface StoryHeadline {
@@ -268,8 +270,8 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
       beat: 'why',
       text: `Reported as: “${h.headline}” - ${h.source}, ${formatInZone(h.at, input.timeZone)}.`,
       values: {},
-      observedAt: h.at,
-      source: { name: h.source || 'Outlet', url: h.url },
+      observedAt: '',
+      source: { name: h.source || 'Outlet', url: h.url, publishedAt: h.at },
       symbols: syms,
       quote: h.headline,
     });
@@ -285,14 +287,14 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
       beat: 'why',
       text: `${o.publisher} published: “${o.title}” (${formatInZone(o.at, input.timeZone)}).`,
       values: {},
-      observedAt: o.at,
-      source: { name: o.publisher, url: o.url },
+      observedAt: '',
+      source: { name: o.publisher, url: o.url, publishedAt: o.at },
       symbols: syms,
       quote: o.title,
     });
   }
   // Newest first; two is plenty for a short story.
-  return out.sort((a, b) => b.observedAt.localeCompare(a.observedAt)).slice(0, 2);
+  return out.sort((a, b) => (b.source.publishedAt ?? '').localeCompare(a.source.publishedAt ?? '')).slice(0, 2);
 }
 
 /** Beat 3: how it touches the reader's names. */
@@ -343,7 +345,7 @@ export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>):
     if (isName && !book.has(id)) continue;
     const safe = (url: string): boolean => /^https:\/\//i.test(url);
     const listed = c.families.filter((f) => f.sources.some((s) => safe(s.url)));
-    const links: FactSource[] = listed.flatMap((f) => f.sources).filter((s) => safe(s.url)).map((s) => ({ name: s.name, url: s.url }));
+    const links: FactSource[] = listed.flatMap((f) => f.sources).filter((s) => safe(s.url)).map((s) => ({ name: s.name, url: s.url, readAt: s.readAt }));
     const windowDays = c.windowCalendarDays ?? c.windowTradingDays;
     if (links.length === 0 || c.k < 1 || listed.length !== c.k || !windowDays) continue;
     const families = listed.map((f) => FAMILY_WORDS[f.family]);
@@ -379,7 +381,7 @@ function nextFacts(input: StoryInputs): Fact[] {
     beat: 'next' as const,
     text: `${formatCalendarDate(c.date)}: ${c.title} (${c.dateConfidence}).`,
     values: { date: c.date, daysUntil: c.daysUntil },
-    observedAt: `${c.date}T00:00:00.000Z`,
+    observedAt: c.readAt ?? '',
     source: c.sources?.[0] ? { name: c.sources[0].name, url: `https://${c.sources[0].domain}` } : CALENDAR_SOURCE,
     symbols: c.tickers.map((t) => t.toUpperCase()),
   }));

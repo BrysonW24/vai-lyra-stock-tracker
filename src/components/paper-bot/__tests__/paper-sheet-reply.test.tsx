@@ -75,3 +75,27 @@ it('keeps the reply to a fill typed in the sheet on screen until the sheet is cl
   fireEvent.click(screen.getByText('How it works'));
   expect(within(sheet()).queryByText('Command line')).toBeNull();
 });
+
+it('holds a typed draft in the page and sends it with the next command, until it is told to let go', async () => {
+  const draft = { intent: { id: 'draft-1' }, token: 'signed' };
+  const answers = [{ ok: true, lines: ['proposed'], draft }, { ok: true, lines: ['held'] }, { ok: true, lines: ['filled'], draft: null }, { ok: true, lines: ['done'] }];
+  const sent: Array<{ line: string; draft?: unknown }> = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url === '/api/trading/paper-account') return Response.json(traded);
+    if (url === '/api/trading/notifications') return Response.json({ flags: [], channels: [] });
+    if (url !== '/api/trading/paper-bot/command') return new Response(null, { status: 404 });
+    sent.push(JSON.parse(String(init?.body)));
+    return Response.json(answers[sent.length - 1]);
+  }));
+  render(<PaperBotView />);
+  await screen.findByText('$5,199');
+  const typed = document.querySelector<HTMLInputElement>('input[aria-label="Command"]')!;
+  for (const [index, line] of ['propose NVDA 10', 'status', 'execute', 'status'].entries()) {
+    fireEvent.change(typed, { target: { value: line } });
+    fireEvent.submit(typed.closest('form')!);
+    await screen.findByText(answers[index]!.lines[0]!);
+    await vi.waitFor(() => expect(typed.disabled).toBe(false));
+  }
+  expect(sent.map((body) => body.draft)).toEqual([undefined, draft, draft, undefined]);
+});
