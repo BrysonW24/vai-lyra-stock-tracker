@@ -92,6 +92,8 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
                     # Kept as figures of their own, so the short message is drawn from them and not from the sentence.
                     "target_price_set_at": overlay.explanation.get("target_price_set_at"),
                     "level_note": str(overlay.explanation.get("level_note", "")).strip(),
+                    # The hour read. A message held overnight says this day, not the day it arrives.
+                    "candle_time": overlay.candle_time.isoformat(),
                     "dedupe_key": f"reader_level:{overlay.symbol}:{side}:{level:.2f}:{overlay.candle_time:%Y-%m-%d}",
                 },
                 user_id=overlay.user_id,
@@ -153,6 +155,7 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
                         "threshold_pct": threshold,
                         "current_move_pct": move,
                         "current_price": overlay.current_price,
+                        "candle_time": overlay.candle_time.isoformat(),
                         "uncosted_lots": uncosted,
                         "dedupe_key": f"portfolio_price_move:{overlay.symbol}:{direction}:{abs(threshold)}",
                     },
@@ -199,6 +202,7 @@ def watchlist_alert_decisions(overlays: list[WatchlistOverlay], settings: Settin
                         "threshold_pct": threshold,
                         "current_move_pct": move_pct,
                         "current_price": current_price,
+                        "candle_time": overlay.candle_time.isoformat(),
                         "dedupe_key": f"watchlist_price_move:{overlay.symbol}:{direction}:{abs(threshold)}",
                     },
                     user_id=overlay.user_id,

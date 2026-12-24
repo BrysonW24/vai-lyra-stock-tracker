@@ -59,6 +59,9 @@ def test_a_level_set_before_a_split_is_divided_and_sends_nothing_false() -> None
     sent = alerts(adjusted)
     assert not any("triggered" in line or "-90" in line for line in sent)
     assert sent == ["Watchlist item XYZ moved -8.3% from its add-time price, crossing -5%."]
+    # The move rides with the hour it was read, so the short message can say its day.
+    [move] = watchlist_alert_decisions(overlays(adjusted), SimpleNamespace(enable_watchlist_alerts=True))
+    assert move.payload["candle_time"] == NOW.isoformat() and move.payload["current_price"] == 110.0
 
 
 def test_an_adjusted_level_says_what_was_typed() -> None:

@@ -664,7 +664,8 @@ async function readAllRows<T>(build: () => any): Promise<T[]> {
 function withDelayNote(event: NotificationEvent): NotificationEvent {
   const parts = new Intl.DateTimeFormat('en-AU', { timeZone: DEFAULT_TIMEZONE, hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(event.createdAt));
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return { ...event, body: `${event.body}\n\nDelayed: this alert is from ${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()} Sydney time.` };
+  const delayNote = `Delayed: this alert is from ${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()} Sydney time.`;
+  return { ...event, body: `${event.body}\n\n${delayNote}`, delayNote };
 }
 
 export async function sweepNotifications(supabase: SupabaseLike, now: Date = new Date(), options: { retriesOnly?: boolean } = {}): Promise<SweepResult> {
