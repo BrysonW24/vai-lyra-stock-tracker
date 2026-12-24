@@ -145,7 +145,8 @@
         "src/lib/request-signal.ts",
         "src/lib/calls/",
         "src/lib/company-size.ts",
-        "src/lib/use-company-tiers.ts"
+        "src/lib/use-company-tiers.ts",
+        "src/lib/measured-win-rate.ts"
       ],
       "chains": [
         "signal-quality"

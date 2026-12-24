@@ -17,6 +17,7 @@ import { EmptyState, ListCard, Notice, PlainRow, SourceLine, Tag, TextAction } f
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { readMeasuredWinRate, type MeasuredWinRate } from '@/lib/measured-win-rate';
 import {
   loadLocalHoldings,
   PORTFOLIO_CHANGED_EVENT,
@@ -54,8 +55,25 @@ const CURRENCY_NAMES: Record<string, string> = {
 /** The currency as a reader writes it: A$, NZ$, US$, £. */
 const currencySign = (currency: string) => (currency === 'USD' ? 'US$' : formatCurrency(0, currency).replace(/[\d.,\s]/g, ''));
 
-/** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
-export const MEASURED_WIN_RATE_PCT = 50;
+/**
+ * What the reader's win rate is set beside (row 433, V4-063): Track Record's own figure, that there is none yet, or
+ * that it could not be read (undefined: still being read, when only a guess better than even is noted). Nothing is said of a guess at or under what was measured.
+ */
+export function winRateNote(assumed: number, measured: MeasuredWinRate | null | undefined): string[] | null {
+  const yours = `${assumed}% is your assumption.`;
+  if (measured === undefined) return assumed > 50 ? [yours, 'Reading what Track Record measured...'] : null;
+  if (!measured) return [yours, 'Track Record could not be read, so there is nothing measured to set it beside.'];
+  if (measured.kind === 'none') {
+    const few = measured.count > 0 ? ` (${measured.count} so far, too few to read)` : '';
+    return [yours, `Track Record has no measured rate yet${few}, so there is nothing to set it beside.`];
+  }
+  if (assumed <= measured.ratePct) return null;
+  return [
+    yours,
+    `Track Record: ${measured.ratePct}% of ${measured.count.toLocaleString('en-US')} strong setups were above costs after 20 days.`,
+    'A higher figure makes the projection look better than anything measured.',
+  ];
+}
 /** Said against THIS trade's stop and target, never the scenario's own wording: "at" only where the move is the trade's. */
 export function scenarioWords(move: number, stopPct: number, targetPct: number): string {
   const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -190,6 +208,18 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
   };
 
   const quotes = useSoloQuotes(signals, soloMode);
+
+  // Read once, when More first opens: the win rate box is behind it. Undefined until the read answers.
+  const [measuredRate, setMeasuredRate] = useState<MeasuredWinRate | null>();
+  const [rateAsked, setRateAsked] = useState(false);
+  useEffect(() => { if (more) setRateAsked(true); }, [more]);
+  useEffect(() => {
+    if (!rateAsked) return;
+    let alive = true;
+    void readMeasuredWinRate().then((rate) => { if (alive) setMeasuredRate(rate); });
+    return () => { alive = false; };
+  }, [rateAsked]);
+  const rateNote = winRateNote(winRateAssumption, measuredRate);
 
   // Separate from the scenario seeding below, so a late quote never resets what is being typed.
   useEffect(() => {
@@ -375,9 +405,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
             {field('simulation-number-of-months', 'Months', <ScenarioNumber labelId="simulation-number-of-months" value={numberOfTrades} onAccept={accept(setNumberOfTrades)} whole min={1} />)}
             {field('simulation-assumed-win-rate', 'Win rate %', <ScenarioNumber labelId="simulation-assumed-win-rate" value={winRateAssumption} onAccept={accept(setWinRateAssumption)} min={0} max={100} />)}
           </div>
-          {winRateAssumption > MEASURED_WIN_RATE_PCT && (
+          {rateNote && (
             <p role="note" className={more ? 'mt-2 text-xs leading-snug text-accent' : 'hidden'}>
-              {winRateAssumption}% is your assumption. Lyra&apos;s signals have resolved near {MEASURED_WIN_RATE_PCT}% (see Track record), so a higher figure makes the projection look better than anything measured.
+              {rateNote.map((line) => <span key={line} className="block">{line}</span>)}
             </p>
           )}
           {soloMode && (
