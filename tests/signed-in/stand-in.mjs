@@ -108,7 +108,13 @@ const CORS = {
 };
 
 export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows.json'), logFile = process.env.REQUEST_LOG } = {}) {
-  const data = JSON.parse(readFileSync(rowsFile, 'utf8'));
+  // "@now-2h" in a sample row is a time that long before the run, so "Today" and "Yesterday" stay true.
+  const started = Date.now();
+  const UNIT = { m: 60_000, h: 3_600_000, d: 86_400_000 };
+  const data = JSON.parse(readFileSync(rowsFile, 'utf8'), (_key, value) => {
+    const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
+    return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
+  });
   if (logFile) {
     mkdirSync(dirname(logFile), { recursive: true });
     writeFileSync(logFile, '');

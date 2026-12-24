@@ -1,67 +1,845 @@
 {
-  "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Two readers: one with stock alerts on, one in Briefs only (user_alert_preferences.frequency = briefings_only).",
-  "users": [
-    {
-      "id": "00000000-0000-4000-8000-00000000a1e7",
-      "aud": "authenticated",
-      "role": "authenticated",
-      "email": "alerts-reader@example.test",
-      "email_confirmed_at": "2026-01-05T00:00:00Z",
-      "created_at": "2026-01-05T00:00:00Z",
-      "updated_at": "2026-01-05T00:00:00Z",
-      "app_metadata": { "provider": "email", "providers": ["email"] },
-      "user_metadata": { "onboarded": true },
-      "identities": []
-    },
-    {
-      "id": "00000000-0000-4000-8000-0000000b71ef",
-      "aud": "authenticated",
-      "role": "authenticated",
-      "email": "briefs-reader@example.test",
-      "email_confirmed_at": "2026-01-05T00:00:00Z",
-      "created_at": "2026-01-05T00:00:00Z",
-      "updated_at": "2026-01-05T00:00:00Z",
-      "app_metadata": { "provider": "email", "providers": ["email"] },
-      "user_metadata": { "onboarded": true },
-      "identities": []
-    }
-  ],
-  "rpc": {},
-  "tables": {
-    "profiles": [
-      { "id": "00000000-0000-4000-8000-00000000a1e7", "display_name": "Sample Reader", "created_at": "2026-01-05T00:00:00Z" },
-      { "id": "00000000-0000-4000-8000-0000000b71ef", "display_name": "Sample Reader", "created_at": "2026-01-05T00:00:00Z" }
-    ],
-    "user_alert_preferences": [
-      {
-        "id": "10000000-0000-4000-8000-00000000a1e7", "user_id": "00000000-0000-4000-8000-00000000a1e7",
-        "alert_mode": "balanced", "alerts_enabled": true, "frequency": "hourly", "timezone": "Australia/Sydney",
-        "quiet_hours_enabled": true, "quiet_start": "22:00:00", "quiet_end": "07:00:00", "allow_weekends": false,
-        "strong_setup_enabled": true, "watchlist_trigger_enabled": true, "portfolio_risk_enabled": true,
-        "invalidation_enabled": true, "score_jump_enabled": true, "digest_enabled": true, "mute_all": false,
-        "created_at": "2026-01-05T00:00:00Z", "updated_at": "2026-01-05T00:00:00Z"
-      },
-      {
-        "id": "10000000-0000-4000-8000-0000000b71ef", "user_id": "00000000-0000-4000-8000-0000000b71ef",
-        "alert_mode": "balanced", "alerts_enabled": true, "frequency": "briefings_only", "timezone": "Australia/Sydney",
-        "quiet_hours_enabled": true, "quiet_start": "22:00:00", "quiet_end": "07:00:00", "allow_weekends": false,
-        "strong_setup_enabled": true, "watchlist_trigger_enabled": true, "portfolio_risk_enabled": true,
-        "invalidation_enabled": true, "score_jump_enabled": true, "digest_enabled": true, "mute_all": false,
-        "created_at": "2026-01-05T00:00:00Z", "updated_at": "2026-01-05T00:00:00Z"
-      }
-    ],
-    "notification_channels": [
-      {
-        "id": "20000000-0000-4000-8000-00000000a1e7", "user_id": "00000000-0000-4000-8000-00000000a1e7",
-        "channel_type": "telegram", "destination": "100000001", "is_active": true, "is_verified": true,
-        "verified_at": "2026-01-06T00:00:00Z", "channel_label": "Telegram", "created_at": "2026-01-06T00:00:00Z"
-      },
-      {
-        "id": "20000000-0000-4000-8000-0000000b71ef", "user_id": "00000000-0000-4000-8000-0000000b71ef",
-        "channel_type": "telegram", "destination": "100000002", "is_active": true, "is_verified": true,
-        "verified_at": "2026-01-06T00:00:00Z", "channel_label": "Telegram", "created_at": "2026-01-06T00:00:00Z"
-      }
-    ],
-    "push_subscriptions": []
+ "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Four readers: alerts-reader (stock alerts on, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) and missed-reader (the newest Telegram message failed). A value written @now-2h is a time that long before the run.",
+ "users": [
+  {
+   "id": "00000000-0000-4000-8000-00000000a1e7",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "alerts-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000b71ef",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "briefs-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000c0de0",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "new-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000fa11d",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "missed-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
   }
+ ],
+ "rpc": {},
+ "tables": {
+  "profiles": [
+   {
+    "id": "00000000-0000-4000-8000-00000000a1e7",
+    "display_name": "Sample Reader",
+    "created_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "00000000-0000-4000-8000-0000000b71ef",
+    "display_name": "Sample Reader",
+    "created_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "00000000-0000-4000-8000-0000000c0de0",
+    "display_name": "Sample Reader",
+    "created_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "00000000-0000-4000-8000-0000000fa11d",
+    "display_name": "Sample Reader",
+    "created_at": "2026-01-05T00:00:00Z"
+   }
+  ],
+  "user_alert_preferences": [
+   {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "alert_mode": "balanced",
+    "alerts_enabled": true,
+    "frequency": "hourly",
+    "timezone": "Australia/Sydney",
+    "quiet_hours_enabled": true,
+    "quiet_start": "22:00:00",
+    "quiet_end": "07:00:00",
+    "allow_weekends": false,
+    "strong_setup_enabled": true,
+    "watchlist_trigger_enabled": true,
+    "portfolio_risk_enabled": true,
+    "invalidation_enabled": true,
+    "score_jump_enabled": true,
+    "digest_enabled": true,
+    "mute_all": false,
+    "created_at": "2026-01-05T00:00:00Z",
+    "updated_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000002",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "alert_mode": "balanced",
+    "alerts_enabled": true,
+    "frequency": "briefings_only",
+    "timezone": "Australia/Sydney",
+    "quiet_hours_enabled": true,
+    "quiet_start": "22:00:00",
+    "quiet_end": "07:00:00",
+    "allow_weekends": false,
+    "strong_setup_enabled": true,
+    "watchlist_trigger_enabled": true,
+    "portfolio_risk_enabled": true,
+    "invalidation_enabled": true,
+    "score_jump_enabled": true,
+    "digest_enabled": true,
+    "mute_all": false,
+    "created_at": "2026-01-05T00:00:00Z",
+    "updated_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000003",
+    "user_id": "00000000-0000-4000-8000-0000000c0de0",
+    "alert_mode": "balanced",
+    "alerts_enabled": true,
+    "frequency": "hourly",
+    "timezone": "Australia/Sydney",
+    "quiet_hours_enabled": true,
+    "quiet_start": "22:00:00",
+    "quiet_end": "07:00:00",
+    "allow_weekends": false,
+    "strong_setup_enabled": true,
+    "watchlist_trigger_enabled": true,
+    "portfolio_risk_enabled": true,
+    "invalidation_enabled": true,
+    "score_jump_enabled": true,
+    "digest_enabled": true,
+    "mute_all": false,
+    "created_at": "2026-01-05T00:00:00Z",
+    "updated_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000004",
+    "user_id": "00000000-0000-4000-8000-0000000fa11d",
+    "alert_mode": "balanced",
+    "alerts_enabled": true,
+    "frequency": "hourly",
+    "timezone": "Australia/Sydney",
+    "quiet_hours_enabled": true,
+    "quiet_start": "22:00:00",
+    "quiet_end": "07:00:00",
+    "allow_weekends": false,
+    "strong_setup_enabled": true,
+    "watchlist_trigger_enabled": true,
+    "portfolio_risk_enabled": true,
+    "invalidation_enabled": true,
+    "score_jump_enabled": true,
+    "digest_enabled": true,
+    "mute_all": false,
+    "created_at": "2026-01-05T00:00:00Z",
+    "updated_at": "2026-01-05T00:00:00Z"
+   }
+  ],
+  "notification_channels": [
+   {
+    "id": "20000000-0000-4000-8000-000000000001",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "channel_type": "telegram",
+    "destination": "100000001",
+    "is_active": true,
+    "is_verified": true,
+    "verified_at": "2026-01-06T00:00:00Z",
+    "channel_label": "Telegram",
+    "created_at": "2026-01-06T00:00:00Z"
+   },
+   {
+    "id": "20000000-0000-4000-8000-000000000002",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "channel_type": "telegram",
+    "destination": "100000002",
+    "is_active": true,
+    "is_verified": true,
+    "verified_at": "2026-01-06T00:00:00Z",
+    "channel_label": "Telegram",
+    "created_at": "2026-01-06T00:00:00Z"
+   },
+   {
+    "id": "20000000-0000-4000-8000-000000000003",
+    "user_id": "00000000-0000-4000-8000-0000000fa11d",
+    "channel_type": "telegram",
+    "destination": "100000004",
+    "is_active": true,
+    "is_verified": true,
+    "verified_at": "2026-01-06T00:00:00Z",
+    "channel_label": "Telegram",
+    "created_at": "2026-01-06T00:00:00Z"
+   }
+  ],
+  "push_subscriptions": [],
+  "telegram_chat_proofs": [
+   {
+    "chat_id": "100000001",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "proven_at": "2026-01-06T00:00:00Z"
+   },
+   {
+    "chat_id": "100000002",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "proven_at": "2026-01-06T00:00:00Z"
+   },
+   {
+    "chat_id": "100000004",
+    "user_id": "00000000-0000-4000-8000-0000000fa11d",
+    "proven_at": "2026-01-06T00:00:00Z"
+   }
+  ],
+  "notification_events": [
+   {
+    "id": "30000000-0000-4000-8000-000100041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your evening brief",
+    "body": "Sample brief: three of your names moved more than 2% today. NVDA led, up 3.1%.",
+    "trigger_reason": "Your evening brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-1h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000200041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "type": "portfolio_price_move",
+    "severity": "medium",
+    "title": "NVDA is up 5% since you bought",
+    "body": "Sample alert: NVDA crossed 5% above your buy price.",
+    "trigger_reason": "You hold NVDA and asked to hear about 5% moves.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-3h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000300041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "type": "watchlist_trigger",
+    "severity": "medium",
+    "title": "MSFT reached your level",
+    "body": "Sample alert: MSFT traded at the level you set.",
+    "trigger_reason": "MSFT is on your watchlist with a price level.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-5h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000400041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your morning brief",
+    "body": "Sample brief: markets opened flat. Nothing on your list moved more than 1%.",
+    "trigger_reason": "Your morning brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-26h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000500041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your evening brief",
+    "body": "Sample brief: a quiet day for your names.",
+    "trigger_reason": "Your evening brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-30h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000100029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your evening brief",
+    "body": "Sample brief: three of your names moved more than 2% today. NVDA led, up 3.1%.",
+    "trigger_reason": "Your evening brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-1h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000200029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "type": "portfolio_price_move",
+    "severity": "medium",
+    "title": "NVDA is up 5% since you bought",
+    "body": "Sample alert: NVDA crossed 5% above your buy price.",
+    "trigger_reason": "You hold NVDA and asked to hear about 5% moves.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-3h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000300029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "type": "watchlist_trigger",
+    "severity": "medium",
+    "title": "MSFT reached your level",
+    "body": "Sample alert: MSFT traded at the level you set.",
+    "trigger_reason": "MSFT is on your watchlist with a price level.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-5h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000400029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your morning brief",
+    "body": "Sample brief: markets opened flat. Nothing on your list moved more than 1%.",
+    "trigger_reason": "Your morning brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-26h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000500029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your evening brief",
+    "body": "Sample brief: a quiet day for your names.",
+    "trigger_reason": "Your evening brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-30h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000100041245",
+    "user_id": "00000000-0000-4000-8000-0000000fa11d",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your evening brief",
+    "body": "Sample brief: three of your names moved more than 2% today.",
+    "trigger_reason": "Your evening brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-1h"
+   },
+   {
+    "id": "30000000-0000-4000-8000-000200041245",
+    "user_id": "00000000-0000-4000-8000-0000000fa11d",
+    "type": "daily_digest",
+    "severity": "medium",
+    "title": "Your morning brief",
+    "body": "Sample brief: markets opened flat.",
+    "trigger_reason": "Your morning brief, at the time you chose.",
+    "symbol": null,
+    "url": null,
+    "payload": {},
+    "created_at": "@now-9h"
+   }
+  ],
+  "notification_deliveries": [
+   {
+    "id": "40000000-0000-4000-8000-000100041447",
+    "event_id": "30000000-0000-4000-8000-000100041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "channel": "telegram",
+    "destination": "100000001",
+    "status": "sent",
+    "error_message": null,
+    "attempt": 1,
+    "attempted_at": "@now-1h",
+    "delivered_at": "@now-1h",
+    "created_at": "@now-1h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000200041447",
+    "event_id": "30000000-0000-4000-8000-000200041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "channel": "telegram",
+    "destination": "100000001",
+    "status": "sent",
+    "error_message": null,
+    "attempt": 1,
+    "attempted_at": "@now-3h",
+    "delivered_at": "@now-3h",
+    "created_at": "@now-3h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000300041447",
+    "event_id": "30000000-0000-4000-8000-000300041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "channel": "held",
+    "destination": null,
+    "status": "held",
+    "attempt": 1,
+    "created_at": "@now-5h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000400041447",
+    "event_id": "30000000-0000-4000-8000-000400041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "channel": "telegram",
+    "destination": "100000001",
+    "status": "failed",
+    "error_message": "Sample: the chat could not be reached.",
+    "attempt": 1,
+    "attempted_at": "@now-26h",
+    "delivered_at": null,
+    "created_at": "@now-26h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000500041447",
+    "event_id": "30000000-0000-4000-8000-000500041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "channel": "telegram",
+    "destination": "100000001",
+    "status": "sent",
+    "error_message": null,
+    "attempt": 1,
+    "attempted_at": "@now-30h",
+    "delivered_at": "@now-30h",
+    "created_at": "@now-30h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000100029167",
+    "event_id": "30000000-0000-4000-8000-000100029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "channel": "telegram",
+    "destination": "100000002",
+    "status": "sent",
+    "error_message": null,
+    "attempt": 1,
+    "attempted_at": "@now-1h",
+    "delivered_at": "@now-1h",
+    "created_at": "@now-1h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000200029167",
+    "event_id": "30000000-0000-4000-8000-000200029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "channel": "telegram",
+    "destination": "100000002",
+    "status": "sent",
+    "error_message": null,
+    "attempt": 1,
+    "attempted_at": "@now-3h",
+    "delivered_at": "@now-3h",
+    "created_at": "@now-3h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000300029167",
+    "event_id": "30000000-0000-4000-8000-000300029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "channel": "held",
+    "destination": null,
+    "status": "held",
+    "attempt": 1,
+    "created_at": "@now-5h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000400029167",
+    "event_id": "30000000-0000-4000-8000-000400029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "channel": "telegram",
+    "destination": "100000002",
+    "status": "failed",
+    "error_message": "Sample: the chat could not be reached.",
+    "attempt": 1,
+    "attempted_at": "@now-26h",
+    "delivered_at": null,
+    "created_at": "@now-26h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000500029167",
+    "event_id": "30000000-0000-4000-8000-000500029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "channel": "telegram",
+    "destination": "100000002",
+    "status": "sent",
+    "error_message": null,
+    "attempt": 1,
+    "attempted_at": "@now-30h",
+    "delivered_at": "@now-30h",
+    "created_at": "@now-30h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000100041245",
+    "event_id": "30000000-0000-4000-8000-000100041245",
+    "user_id": "00000000-0000-4000-8000-0000000fa11d",
+    "channel": "telegram",
+    "destination": "100000004",
+    "status": "failed",
+    "error_message": "Sample: the chat could not be reached.",
+    "attempt": 1,
+    "attempted_at": "@now-1h",
+    "delivered_at": null,
+    "created_at": "@now-1h"
+   },
+   {
+    "id": "40000000-0000-4000-8000-000200041245",
+    "event_id": "30000000-0000-4000-8000-000200041245",
+    "user_id": "00000000-0000-4000-8000-0000000fa11d",
+    "channel": "telegram",
+    "destination": "100000004",
+    "status": "sent",
+    "error_message": null,
+    "attempt": 1,
+    "attempted_at": "@now-9h",
+    "delivered_at": "@now-9h",
+    "created_at": "@now-9h"
+   }
+  ],
+  "notification_engagements": [
+   {
+    "id": "50000000-0000-4000-8000-000200041447",
+    "event_id": "30000000-0000-4000-8000-000200041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "kind": "opened",
+    "created_at": "@now-3h"
+   },
+   {
+    "id": "50000000-0000-4000-8000-000200029167",
+    "event_id": "30000000-0000-4000-8000-000200029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "kind": "opened",
+    "created_at": "@now-3h"
+   }
+  ],
+  "watchlist_items": [
+   {
+    "id": "60000000-0000-4000-8000-000100041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "NVDA",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": true,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "60000000-0000-4000-8000-000200041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "MSFT",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": true,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "60000000-0000-4000-8000-000300041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "AAPL",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": true,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "60000000-0000-4000-8000-000400041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "CBA.AX",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": false,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "60000000-0000-4000-8000-000100029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "symbol": "NVDA",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": true,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "60000000-0000-4000-8000-000200029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "symbol": "MSFT",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": true,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "60000000-0000-4000-8000-000300029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "symbol": "AAPL",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": true,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "60000000-0000-4000-8000-000400029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "symbol": "CBA.AX",
+    "target_price": null,
+    "target_signal_score": 75,
+    "rsi_min": 35,
+    "rsi_max": 50,
+    "require_macd_histogram_rising": true,
+    "require_volume_ratio": 0.8,
+    "notes": null,
+    "alert_enabled": false,
+    "is_active": true,
+    "created_at": "2026-02-01T00:00:00Z",
+    "updated_at": "2026-02-01T00:00:00Z"
+   }
+  ],
+  "portfolio_positions": [
+   {
+    "id": "70000000-0000-4000-8000-000100041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "NVDA",
+    "quantity": 10,
+    "average_buy_price": 120.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-000200041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "MSFT",
+    "quantity": 4,
+    "average_buy_price": 400.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-03-10",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-03-10T00:00:00Z",
+    "updated_at": "2026-03-10T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-000300041447",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "CBA.AX",
+    "quantity": 30,
+    "average_buy_price": 150.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-04-14",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-04-14T00:00:00Z",
+    "updated_at": "2026-04-14T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-000100029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "symbol": "NVDA",
+    "quantity": 10,
+    "average_buy_price": 120.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-000200029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "symbol": "MSFT",
+    "quantity": 4,
+    "average_buy_price": 400.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-03-10",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-03-10T00:00:00Z",
+    "updated_at": "2026-03-10T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-000300029167",
+    "user_id": "00000000-0000-4000-8000-0000000b71ef",
+    "symbol": "CBA.AX",
+    "quantity": 30,
+    "average_buy_price": 150.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-04-14",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-04-14T00:00:00Z",
+    "updated_at": "2026-04-14T00:00:00Z"
+   }
+  ],
+  "stock_tickers": [
+   {
+    "symbol": "NVDA",
+    "company_name": "NVIDIA Corporation",
+    "name": "NVIDIA Corporation",
+    "is_active": true,
+    "exchange": "NASDAQ",
+    "currency": "USD"
+   },
+   {
+    "symbol": "MSFT",
+    "company_name": "Microsoft Corporation",
+    "name": "Microsoft Corporation",
+    "is_active": true,
+    "exchange": "NASDAQ",
+    "currency": "USD"
+   },
+   {
+    "symbol": "AAPL",
+    "company_name": "Apple Inc.",
+    "name": "Apple Inc.",
+    "is_active": true,
+    "exchange": "NASDAQ",
+    "currency": "USD"
+   },
+   {
+    "symbol": "CBA.AX",
+    "company_name": "Commonwealth Bank of Australia",
+    "name": "Commonwealth Bank of Australia",
+    "is_active": true,
+    "exchange": "ASX",
+    "currency": "AUD"
+   }
+  ]
+ }
 }
