@@ -81,16 +81,22 @@ const HAPPENED = new RegExp([
 /**
  * The same, said of a ticker or of the reader: "HRWU is already there", "alongside HLDN, which you already watch",
  * "it will join CNDL". True when that name really is on the list, so each is checked against the list, and capitals
- * decide what a ticker is.
+ * decide what a ticker is. Unless the words name the list, the clause has to end there: "you already have it in
+ * your portfolio" and "HLDN is there in the scan" are about something else, and stay.
  */
+const ENDS = String.raw`(?=(?: (?:there|now|already|on (?:it|(?:your|the) (?:watch ?)?list)))*\s*(?:[,;:.!?)]|$))`;
 const TICKER = String.raw`([A-Z]{2,5}(?:\.[A-Z]{1,2})?)`;
 const NAME_HAPPENED = [
-  String.raw`\b${TICKER}(?:['\u2019]s| is| was| has)(?: (?:now|already|just|been))+ (?:there|tracked|added(?! to)|saved|in place|on (?:it|there|(?:your|the) (?:watch ?)?list))\b`,
-  String.raw`\b${TICKER} is there(?: now| already)?\b`,
-  String.raw`\b${TICKER},? (?:which|that) you(?: already|(?:['\u2019]re| are) already) (?:watch|track|follow)(?:ing)?\b`,
+  String.raw`\b${TICKER}(?:['\u2019]s| is| was| has)(?: (?:now|already|just|been))+ (?:there|tracked|added(?! to)|saved|in place|on (?:it|there))\b${ENDS}`,
+  String.raw`\b${TICKER}(?:['\u2019]s| is| was| has)(?: (?:now|already|just|been))+ on (?:your|the) (?:watch ?)?list\b`,
+  String.raw`\b${TICKER} is there(?:(?: now| already)${ENDS}|\s*[.!?]?\s*$)`,
+  String.raw`\b${TICKER},? (?:which|that) you(?: already|(?:['\u2019]re| are) already) (?:watch|track|follow)(?:ing)?\b${ENDS}`,
   String.raw`\bit (?:will|would) (?:join|sit beside|sit alongside) ${TICKER}\b`,
 ].map((shape) => new RegExp(shape, 'g'));
-const READER_HAS_IT = /\byou(?:['\u2019]re| are)? (?:already|now) (?:track|watch|follow|have)(?:ing)? (?:it|this|that)\b|(?:\s[-\u2013\u2014]|[:;])\s*(?:added|saved)\s*[.!]?\s*$/i;
+const READER_HAS_IT = new RegExp([
+  String.raw`\byou(?:['\u2019]re| are)? (?:already|now) (?:track|watch|follow|have)(?:ing)? (?:it|this|that)\b${ENDS}`,
+  String.raw`(?:\s[-\u2013\u2014]|[:;])\s*(?:added|saved)\s*[.!]?\s*$`,
+].join('|'), 'i');
 
 /** Whether what is left of the sentence says it happened, for a name the reader's list does not hold. */
 function saysHappened(rest: string, listed: Set<string>): boolean {

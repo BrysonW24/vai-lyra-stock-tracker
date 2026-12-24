@@ -14,8 +14,10 @@ const OFFERS = ['I can add HRWU to your watchlist', 'I can certainly add HRWU to
 const FALSE_ENDINGS = [
   ', HRWU is already there.',
   ', and HRWU is there now.',
+  ', HRWU is there.',
   ', and HRWU has already been added.',
   ', and HRWU is now on your list.',
+  ', and HRWU is now on your list for the next scan.',
   ', you are already tracking it.',
   ', and you already have it.',
   ' alongside HLDN, which you already watch.',
@@ -45,6 +47,13 @@ describe('what is true, or still to come, stays', () => {
     'If you add HRWU to your watchlist, HRWU is added to the next scan.',
     'I can add HRWU to your watchlist, and it is saved once you confirm.',
     'Shall I add HRWU to your watchlist?',
+    'I can add HRWU to your watchlist, you already have it in your portfolio.',
+    'You already have it in your portfolio, but I can add HRWU to your watchlist.',
+    'Would you like me to add HRWU to your watchlist, as you already follow that sector?',
+    'I can add HRWU to your watchlist, and HLDN is there in the scan at 82.',
+    'I can add HRWU to your watchlist: HLDN is already tracked by the scan.',
+    'I can add HRWU to your watchlist, and CNDL is there, scoring 78.',
+    'I can add HRWU to your watchlist alongside HLDN, which you already follow in the scan.',
   ])('keeps, with an empty list: %s', (said) => {
     expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
   });
