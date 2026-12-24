@@ -90,11 +90,32 @@ def test_a_link_must_point_the_same_way_in_four_years_of_five():
     mostly = {str(2016 + i): 0.4 if i >= 2 else -0.1 for i in range(10)}
     assert c.link_verdict(whole, year, mostly) == "linked"
     assert c.link_verdict(whole, year, {**mostly, "2018": -0.1}) == "not_steady"
-    assert c.link_verdict(whole, year, {"2024": 0.5, "2025": 0.5}) == "not_steady"  # two years cannot show it
+    assert c.link_verdict(whole, year, {"2024": 0.5, "2025": 0.5}) == "too_few"  # two years cannot show it
     assert c.link_verdict(whole, {**year, "strength": 0.2}, mostly) == "not_steady"
     assert c.link_verdict({**whole, "low": -0.01}, year, mostly) == "not_steady"
     assert c.link_verdict({**whole, "strength": 0.2}, {**year, "strength": 0.1}, mostly) == "no_link"
     assert c.link_verdict({**whole, "stretches": 29}, year, mostly) == "too_few"
+
+
+def test_a_short_history_never_counts_the_same_year_twice():
+    for sessions in (253, 378, 504):  # a year, a year and a half, two years
+        views = linked(*pair(12, lambda _: 0.8, sessions))["views"]
+        assert {views[v]["verdict"] for v in c.VIEWS} == {"too_few"}
+    views = linked(*pair(13, lambda i: 0.8 if i >= TEN_YEARS - 252 else 0.0))["views"]
+    assert views["day"]["year"]["strength"] > 0.7 and abs(views["day"]["earlier"]["strength"]) < 0.1
+
+
+def test_a_step_that_only_moves_with_its_trigger_is_not_seen_to_follow_it():
+    # The step is priced before the trigger's close but dated the same day. Counted from that price, the day's
+    # shared move would look like something that followed.
+    right = cases = 0
+    for seed in range(12):
+        cause, step = pair(300 + seed, lambda _: 0.9)
+        fired = c.triggers(cause, "percent", 5)
+        early = [(step[i][0], step[i - 1][1]) for i in range(1, len(step))]
+        counted = c.count(early, c.starts(cause[1:], 21, [i - 1 for i in fired], early, 21, 1), 1, "up")
+        right, cases = right + counted["right"], cases + counted["n"]
+    assert cases > 200 and 0.42 <= right / cases <= 0.58
 
 
 def test_each_full_year_is_read_on_its_own():
@@ -182,11 +203,12 @@ def test_a_trigger_counts_once_however_long_it_lasts():
 
 def test_a_step_starts_at_the_first_close_after_the_trigger_was_known():
     series = flat(120, {})
-    assert c.starts(series, 21, [50], series, 21, 5) == [50]
+    assert c.starts(series, 21, [50], series, 24, 5) == [50]  # Bitcoin's day ends after the US close
+    assert c.starts(series, 21, [50], series, 21, 5) == [51]  # the same clock is not after: yields are priced before the shares close
     assert c.starts(series, 21, [50], series, 5, 5) == [51]  # Australia had already shut
     assert c.starts(series, 21, [50], series, -1, 5) == [51]  # a currency close is a session behind its date
-    assert c.starts(series, 21, [50, 52, 118], series, 21, 5) == [50]  # overlapping, and not finished yet
-    assert c.starts(series, 21, [30, 60, 100], series, 21, 40) == [30]  # 60 overlaps, 100 is not finished
+    assert c.starts(series, 21, [50, 52, 118], series, 21, 5) == [51]  # overlapping, and not finished yet
+    assert c.starts(series, 21, [30, 60, 100], series, 21, 40) == [31]  # 60 overlaps, 100 is not finished
 
 
 def test_times_out_of_times_against_the_usual_rate():

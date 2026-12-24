@@ -16,7 +16,7 @@ create table if not exists public.indicator_connections (
   -- The US session the job compiled for.
   as_of date not null,
   -- A link: {"a", "b", "since", "through", "views": {"day", "week", "month", "18_months"}, "apart"}; each view has the
-  -- whole history's and the past year's strength from -1 to 1, with a margin and how many separate stretches it
+  -- strength of the whole history, of the past year and of the years before it, from -1 to 1, with a margin and how many separate stretches it
   -- rests on, each full year on its own, and a verdict: linked,
   -- not_steady, no_link or too_few. A route: its trigger, how many separate cases, and for each step the times out
   -- of times, the usual rate, and a verdict: more, less, no_better or too_few.

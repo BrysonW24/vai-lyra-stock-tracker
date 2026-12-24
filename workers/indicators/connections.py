@@ -1,28 +1,30 @@
 """How the charts connect, and what tended to follow: the sums behind the connections map.
 
 Plain sums, no model, no network, no clock. The links and routes are fixed in lyra-harness/connections.json,
-written down before any result was looked at. The fetched ten years come in; one row per link and per route
+the routes written down before any result was looked at. The fetched ten years come in; one row per link and per route
 goes out. No price is stored.
 
 Links ("How they connect")
 - Measured on changes, never on levels: two rising prices look linked when they are not.
 - By rank (Spearman), so one wild session (oil closed below zero in April 2020) cannot make or break a link.
 - Averaged over every possible starting session, so the answer does not depend on the day it is read.
-- Drawn only when all of these hold: the whole history reads at least 0.3, with a margin clear of zero; the
-  past year reads at least 0.3 the same way (a month has only 12 separate stretches in a year, so its past
-  year is not asked); and it is steady: at least three full calendar years, with the same sign in at least
-  four in every five of them. A pair that reaches 0.3 without the rest is "not_steady". One that never
-  does is "no_link".
+- Drawn only when all of these hold: the years before the past one read at least 0.3, with a margin clear of
+  zero; the past year reads at least 0.3 the same way; and it is steady: the same sign in at least four in
+  every five full calendar years. The two readings share no session, so one year is never counted twice. (A
+  month has only 12 separate stretches in a year, so it is asked of the whole history at once.) A pair that
+  reaches 0.3 without the rest is "not_steady". One that never does is "no_link".
 - Every margin allows for every pair and view looked at (Bonferroni: 0.05 shared between links x 3), so the
   chance of even one false line across the whole map is at most about one in twenty.
-- The margin counts separate stretches only, never overlapping ones. Under 30 is "too_few".
+- The margin counts separate stretches only, never overlapping ones. Under 30, or under three full
+  calendar years, is "too_few".
 - Closes are matched by when they really happened (`clock`), not by the date printed on them.
 
 Routes ("If this, then what")
 - A case is the first session a trigger is met. The next needs a gap of 20 sessions or the look ahead,
   whichever is longer, and its look ahead may not overlap the last one: overlapping days count once.
-- Every step is counted from the trigger, never from the step before, and starts at the step's first close at
-  or after the trigger was known.
+- Every step is counted from the trigger, never from the step before, and starts at the step's first close after
+  the trigger was known. Two closes on the same clock do not count as after: a US yield is priced, and gold
+  settles, before the shares close on the same day, so such a step starts at the next close.
 - The usual rate is how often any stretch of that length went that way.
 - "More than usual" needs 30 cases and Fisher's exact test, corrected with Holm for EVERY step in every route
   and view, counted before any drops out. With about 76 looked at together, luck alone would otherwise put
@@ -195,15 +197,16 @@ def by_year(rows: list[Row], a_unit: str, b_unit: str, step: int) -> dict[str, f
 
 
 def steady(years: dict[str, float], sign: float) -> bool:
-    return len(years) >= STEADY_YEARS and sum(v * sign > 0 for v in years.values()) >= STEADY * len(years)
+    return sum(v * sign > 0 for v in years.values()) >= STEADY * len(years)
 
 
-def link_verdict(whole: dict[str, Any] | None, year: dict[str, Any] | None, years: dict[str, float]) -> str:
-    """"linked", "not_steady", "no_link" or "too_few". `year` is None where a year is too short to ask."""
-    if whole is None or whole["stretches"] < MIN_CASES:
+def link_verdict(evidence: dict[str, Any] | None, year: dict[str, Any] | None, years: dict[str, float]) -> str:
+    """"linked", "not_steady", "no_link" or "too_few". `evidence`: the years before `year`, or the whole history
+    where a year is too short to ask (`year` is None)."""
+    if evidence is None or min(evidence["stretches"], (year or evidence)["stretches"]) < MIN_CASES or len(years) < STEADY_YEARS:
         return "too_few"
-    value = whole["strength"]
-    clear = abs(value) >= LINK and not whole["low"] <= 0 <= whole["high"]
+    value = evidence["strength"]
+    clear = abs(value) >= LINK and not evidence["low"] <= 0 <= evidence["high"]
     if clear and steady(years, value) and (year is None or (year["strength"] * value > 0 and abs(year["strength"]) >= LINK)):
         return "linked"
     return "not_steady" if abs(value) >= LINK or (year is not None and abs(year["strength"]) >= LINK) else "no_link"
@@ -231,9 +234,13 @@ def link(a: Series, a_unit: str, a_clock: float, b: Series, b_unit: str, b_clock
     views: dict[str, Any] = {}
     for view, step in VIEWS.items():
         whole = strength(rows, a_unit, b_unit, step, errors)
-        year = None if view == "month" else strength(rows[-(YEAR + 1):], a_unit, b_unit, step, errors)
+        year = earlier = None
+        if view != "month":  # the session between them ends one reading and starts the other, so no change is in both
+            year = strength(rows[-(YEAR + 1):], a_unit, b_unit, step, errors)
+            earlier = strength(rows[:-YEAR], a_unit, b_unit, step, errors)
         years = by_year(rows, a_unit, b_unit, step)
-        views[view] = {"history": whole, "year": year, "years": years, "verdict": link_verdict(whole, year, years)}
+        views[view] = {"history": whole, "earlier": earlier, "year": year, "years": years,
+                       "verdict": link_verdict(whole if view == "month" else earlier, year, years)}
     views["18_months"] = {"stretches": (len(rows) - 1) // EIGHTEEN_MONTHS, "verdict": "too_few"}
     current = _days(rows[-1][0], today) <= LATE_DAYS
     linked = views["week"]["verdict"] == "linked"
@@ -259,14 +266,14 @@ def separate(fired: list[int], gap: int) -> list[int]:
 
 
 def starts(trigger: Series, trigger_clock: float, fired: list[int], target: Series, target_clock: float, ahead: int) -> list[int]:
-    """Where each case starts on the target: its first close at or after the trigger was known. A case whose
+    """Where each case starts on the target: its first close after the trigger was known. A case whose
     look ahead overlaps the last one, or is not finished yet, is left out."""
     dates = [day for day, _ in target]
     kept: list[int] = []
     for i in separate(fired, max(TRIGGER, ahead)):
         day = trigger[i][0]
         at = bisect_right(dates, day)
-        if at and dates[at - 1] == day and target_clock >= trigger_clock:
+        if at and dates[at - 1] == day and target_clock > trigger_clock:
             at -= 1
         if at + ahead < len(target) and _days(dates[at], day) <= LATE_DAYS and (not kept or at - kept[-1] >= ahead):
             kept.append(at)
