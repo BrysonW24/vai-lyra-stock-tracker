@@ -85,6 +85,9 @@ export interface Inputs extends PulseInputs {
   events?: MarketEvent[];
   earnings?: Earning[];
   calendar?: CalendarItem[];
+  /** Set when the calendar or the results dates could not be read: an empty list then says nothing. */
+  calendarUnread?: boolean;
+  earningsUnread?: boolean;
   ipos?: Ipo[];
   mutedSymbols?: string[];
   mutedThemes?: string[];

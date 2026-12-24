@@ -128,7 +128,7 @@ export async function keptForm4Read(symbol: string): Promise<Form4Read | null> {
  * BRK-B, HEI.A) is, and SEC lists it with a dash. A one-letter suffix past C is an exchange (.L London,
  * .V Venture, .F Frankfurt), never a class.
  */
-function secTicker(symbol: string): string | null {
+export function secTicker(symbol: string): string | null {
   const upper = symbol.trim().toUpperCase();
   if (/^[A-Z]{1,5}([.-][A-C])?$/.test(upper)) return upper.replace('.', '-');
   return null;
