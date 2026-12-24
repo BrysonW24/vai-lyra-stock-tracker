@@ -45,6 +45,8 @@ const sample = {
 } as unknown as PortfolioHolding;
 const tour = { generatedFrom: 'demo', mode: 'demo', portfolio: [sample], signals: [], latestRun: { timeframe: '1h' } } as unknown as DashboardData;
 const account = { ...tour, generatedFrom: 'supabase', mode: 'supabase' } as unknown as DashboardData;
+/** What Production serves on Look around: real market data, no holdings, and the mark that says who is reading. */
+const visitor = { ...account, portfolio: [], lookAround: true } as unknown as DashboardData;
 const OWN = [{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5, purchaseDate: '2026-11-03' }];
 
 beforeEach(() => {
@@ -75,6 +77,27 @@ describe('a book kept on this device during Look around', () => {
     await waitFor(() => expect(total.textContent).toContain('A$773'));
     expect(document.body.textContent).not.toContain('Reading prices');
     await waitFor(() => expect(counted.rows).toEqual(['BHP.AX 773']));
+  });
+
+  it('on Production, where Look around reads the real market, shows and prices the holdings kept here', async () => {
+    saveLocalHoldings(OWN);
+    render(<PortfolioView data={visitor} />);
+    await screen.findAllByText('BHP.AX');
+    expect(screen.queryByText('No holdings yet.')).toBeNull();
+    await waitFor(() => expect(lookups.map((lookup) => lookup.symbol)).toContain('BHP.AX'));
+    await act(async () => lookups.forEach(({ answer }) => answer({ valid: true, price: 77.3, currency: 'AUD' })));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Portfolio total' }).textContent).toContain('A$773'));
+  });
+
+  it('on Production, a visitor with nothing kept here is told so, and a holding kept next appears at once', async () => {
+    render(<PortfolioView data={visitor} />);
+    expect(await screen.findByText('No holdings yet.')).toBeTruthy();
+    expect(lookups).toEqual([]);
+    await act(async () => {
+      saveLocalHoldings(OWN);
+    });
+    expect((await screen.findAllByText('BHP.AX')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('No holdings yet.')).toBeNull();
   });
 
   it('asks for no price while the sample book is the one shown', async () => {

@@ -20,6 +20,14 @@ function query(table: string) {
   return chain;
 }
 
+/** The request's cookies; `outside` is a caller with no request, such as a nightly job. */
+const jar = vi.hoisted(() => ({ cookies: {} as Record<string, string>, outside: false }));
+vi.mock('next/headers', () => ({
+  cookies: async () => {
+    if (jar.outside) throw new Error('called outside a request scope');
+    return { get: (name: string) => (name in jar.cookies ? { value: jar.cookies[name] } : undefined) };
+  },
+}));
 const createSupabaseServerClient = vi.fn();
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
 vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: { score: number }[]) =>
@@ -44,6 +52,8 @@ const position = {
 
 beforeEach(() => {
   recomputed.score = null;
+  jar.cookies = {};
+  jar.outside = false;
   for (const key of Object.keys(tables)) delete tables[key];
   userResult = { data: { user: { id: 'u1' } }, error: null };
   createSupabaseServerClient.mockReset().mockResolvedValue({
@@ -51,6 +61,32 @@ beforeEach(() => {
     from: (table: string) => query(table),
   });
   lookupMarketQuote.mockReset().mockResolvedValue({ valid: false, price: null, currency: null });
+});
+
+describe('who is reading, in live mode', () => {
+  const nobody = { data: { user: null }, error: null };
+
+  it('marks a visitor on Look around, whose market figures are real and whose portfolio is empty', async () => {
+    userResult = nobody;
+    jar.cookies = { lyra_demo: '1' };
+    const data = await getDashboardData();
+    expect(data).toMatchObject({ lookAround: true, generatedFrom: 'supabase', mode: 'supabase', portfolio: [] });
+    expect(data.unavailable).toBeUndefined();
+  });
+
+  it('does not mark an account whose browser still has the cookie from an earlier look around', async () => {
+    jar.cookies = { lyra_demo: '1' };
+    expect((await getDashboardData()).lookAround).toBeUndefined();
+  });
+
+  it('does not mark a reader with no account who is not on Look around, nor a job with no request', async () => {
+    userResult = nobody;
+    expect((await getDashboardData()).lookAround).toBeUndefined();
+    jar.outside = true;
+    const job = await getDashboardData();
+    expect(job.lookAround).toBeUndefined();
+    expect(job.unavailable).toBeUndefined();
+  });
 });
 
 function expectUnavailable(data: Awaited<ReturnType<typeof getDashboardData>>) {

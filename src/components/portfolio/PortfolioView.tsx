@@ -125,7 +125,9 @@ const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id 
  */
 export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false }: { data: DashboardData; firstView?: boolean; showDividends?: boolean; simple?: boolean }) {
   const router = useRouter();
-  const demo = data.generatedFrom !== 'supabase';
+  // Nobody's account: sample figures, or a visitor on Look around, whose market figures are real. What such a
+  // reader holds is kept on this device.
+  const demo = data.generatedFrom !== 'supabase' || data.lookAround === true;
   // Prefer the explicit mode (audit V2) over re-deriving Solo from isSupabaseConfigured(): 'solo'
   // and 'supabase' are authoritative. Only the demo fallback (a no-keys or configured-but-erroring
   // deploy) still consults isSupabaseConfigured(), preserving existing behavior for that case.
@@ -136,9 +138,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const [pending, setPending] = useState<PortfolioHolding | null>(null);
   const pendingRef = useRef<{ holding: PortfolioHolding; timer: ReturnType<typeof setTimeout> } | null>(null);
   const holdings = useMemo(() => (pending ? book.filter((h) => !sameHolding(h, pending)) : book), [book, pending]);
-  // Solo's book lives in this browser, so there is nothing to show until it has been read.
+  // Solo's book lives in this browser, and so does a visitor's on Look around: nothing to show until it has been read.
   const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
-  const [bookRead, setBookRead] = useState(!soloMode);
+  const [bookRead, setBookRead] = useState(!soloMode && !data.lookAround);
   // On a tour with nothing kept on this device yet, the holdings drawn are the sample book, not the visitor's.
   const [sampleBook, setSampleBook] = useState(false);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
