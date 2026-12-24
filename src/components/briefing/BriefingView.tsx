@@ -17,6 +17,7 @@ import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 import { panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+import { STORY_TOP_ROOM } from './story-top-room';
 export { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 
 /** A company Lyra follows, as the reader's list names it. */
@@ -328,10 +329,10 @@ function ItemRow({ item, companies, nested, open, arrived, onToggle }: {
   const row = useRef<HTMLLIElement>(null);
   // Again if the row moves group as the reader's own names load, since that draws it anew.
   useEffect(() => {
-    if (arrived) row.current?.scrollIntoView?.({ block: 'center' });
+    if (arrived) row.current?.scrollIntoView?.({ block: 'start' });
   }, [arrived]);
   return (
-    <li ref={row} className={nested ? 'border-b border-line last:border-b-0' : 'terminal-panel rounded-panel px-4'}>
+    <li ref={row} className={`${STORY_TOP_ROOM} ${nested ? 'border-b border-line last:border-b-0' : 'terminal-panel rounded-panel px-4'}`}>
       <div className="flex items-center gap-3">
         {first ? (
           // A 44px tap round a 36px logo: the 8px over comes out of the gap, so its words line up with a tile's.

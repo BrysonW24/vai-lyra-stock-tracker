@@ -77,6 +77,18 @@ describe('a briefing headline opens its own story', () => {
     expect(within(evening.closest('li')!).getByText('What happened at company 2.', { exact: false })).toBeTruthy();
   });
 
+  it.each([444, 500])('lands the top of a story %ipx tall clear of the top bar on the shortest phone', async (tall) => {
+    // Where a browser puts the top of it on a 553px screen. tests/e2e/briefing-story-top.e2e.ts measures the bar.
+    const tops: number[] = [];
+    Element.prototype.scrollIntoView = function (this: Element, how) {
+      const room = Number(this.className.match(/scroll-mt-\[calc\((\d+)px/)?.[1] ?? 0);
+      tops.push((how as ScrollIntoViewOptions).block === 'start' ? room : (553 - tall) / 2);
+    };
+    const href = hrefOf(<BriefingPreview briefing={tonight} book={{ mode: 'none' }} />, 'Company 2 opened a new plant');
+    await follow(href, [tonight]);
+    expect(tops.at(-1)).toBeGreaterThan(65);
+  });
+
   it('says so when the story is no longer held, and opens nothing in its place', async () => {
     await follow('/briefing?story=2026-11-01.gone', [tonight]);
     expect(screen.getByText('That story is not in these briefings.')).toBeTruthy();
