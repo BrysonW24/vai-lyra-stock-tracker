@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, Gauge, KeyRound, Loader2, Newspaper, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, KeyRound, Loader2, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { SwitchRow, TextField } from '@/components/ScreenKitForms';
@@ -43,6 +43,9 @@ import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
+import { forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
+import { starterQuestions } from '@/components/chat/starters';
+import type { CardAsk } from '@/lib/launcher-events';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade' | 'set_level';
@@ -134,7 +137,7 @@ interface AnswerRow {
 }
 
 /** The Do and Go steps the chat route built by code for an answer. */
-interface CodeNext {
+export interface CodeNext {
   doStep?: { type: 'add_watchlist'; symbol: string; label: string };
   goStep?: { label: string; href: string };
 }
@@ -145,7 +148,7 @@ interface CodeNext {
  * replies included, so there is nothing for the tag to mark.
  */
 
-interface ChatMessage {
+export interface ChatMessage {
   commandGuide?: boolean;
   rows?: AnswerRow[];
   research?: CompanyResearch[];
@@ -197,6 +200,8 @@ interface AiRuntimeStatus {
   // Whether a session exists (the signed-in status shape). With the fields above it is what
   // whoAnswers() needs to say, before anything is sent, who will answer this reader.
   authenticated?: boolean;
+  // Whether a signed-in reader watches anything. Absent when it could not be read.
+  watches?: boolean;
 }
 
 const ACTION_LABEL: Record<ProposedAction['type'], string> = {
@@ -209,8 +214,8 @@ const ACTION_LABEL: Record<ProposedAction['type'], string> = {
 interface ChatWidgetProps {
   open: boolean;
   onClose: () => void;
-  /** A question to start from, put in the box for the reader to send or change: nothing is sent for them. */
-  question?: string;
+  /** The question of the card that opened Ask. It is asked once: the same card again shows the answer already given. */
+  ask?: CardAsk;
   /** This page's own figures are among what Ask answers from (the economy pages), so the source line names them. */
   pageFigures?: boolean;
 }
@@ -250,6 +255,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
       'What are the top signals right now?',
       'Which signals improved the most this scan?',
       'Are any prime setups forming?',
+      'What does the score mean?',
     ],
   },
   {
@@ -281,7 +287,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  * calm "connect a model" state rather than a dead box. Lyra phrases; it never invents a
  * number and never gives advice - that guardrail lives server-side.
  */
-export function ChatWidget({ open, onClose, question, pageFigures = false }: ChatWidgetProps) {
+export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidgetProps) {
   const [ai, setAi] = useState<AiSettings | null>(null);
   const pathname = usePathname();
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
@@ -316,17 +322,33 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
   // their own key or with "Include my book" on). Earlier turns travel with every question, so a
   // conversation that carried the book is never continued by a request that withholds it.
   const bookInChat = useRef(false);
+  /** The card whose question opened this conversation, named under the title until a new chat. */
+  const [card, setCard] = useState<CardAsk | null>(null);
+  /** The tap already dealt with, so a redraw never asks its question again. */
+  const answeredTap = useRef<CardAsk | null>(null);
+  /** Which conversation an answer belongs to: one that comes back after another has started is not drawn in it. */
+  const chatNo = useRef(0);
 
-  const newChat = () => {
+  /** Clears the conversation. What the reader is typing is left alone. */
+  const startOver = () => {
+    chatNo.current += 1;
     setMessages([]);
     setOpenAsked(null);
     setSuggestions([]);
     setCodeNext({});
     setNextLink(null);
-    setInput('');
     setStatus('idle');
     setErrorReason(null);
+    setCard(null);
+    setAnsweredWithFigures(null);
     bookInChat.current = false;
+  };
+
+  const newChat = () => {
+    // The reader's way to ask a card's question afresh.
+    if (card) forgetCardChat(card);
+    startOver();
+    setInput('');
   };
 
   const toggleSave = (q: string) => setSaved(toggleSavedPrompt(q));
@@ -361,14 +383,6 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     };
   }, [open]);
 
-  // A screen that opened the chat with a question ("Ask Lyra about inflation") starts an empty box with it. What the
-  // reader typed is never replaced, and a question left as it was goes when the chat closes.
-  useEffect(() => {
-    if (!open || !question) return;
-    setInput((draft) => (draft.trim() ? draft : question));
-    return () => setInput((draft) => (draft === question ? '' : draft));
-  }, [open, question]);
-
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, status]);
@@ -400,7 +414,8 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
   const figuresAvailable = runtime != null && !hasOwnKey && answerer === 'none';
   const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
-  const categories = bookWithheld || visitor ? BOOK_FREE_CATEGORIES : CATEGORIES;
+  const bookless = bookWithheld || visitor;
+  const categories = bookless ? BOOK_FREE_CATEGORIES : CATEGORIES;
   const chooseShareBook = (value: boolean) => {
     setShareBook(value);
     saveShareBook(value);
@@ -410,11 +425,16 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
   };
 
   const connected = ai != null && (hasOwnKey || runtime != null);
+  const signedIn = runtime?.authenticated === true;
+  /** Who answers, and whether anyone is signed in: a card's question waits for both, its own key or not. */
+  const known = ai != null && runtime != null;
+  const refusedForDay = status === 'error' && errorReason === 'budget';
 
-  /** Sends a question. A retry keeps whatever the reader has typed in the box meanwhile. */
-  const send = async (text: string, base: ChatMessage[] = messages, keepDraft = false) => {
+  /** Sends a question. A retry keeps whatever the reader has typed in the box meanwhile, and so does a card's question, `from`. */
+  const send = async (text: string, base: ChatMessage[] = messages, keepDraft = false, from?: CardAsk) => {
     const trimmed = text.trim();
-    if (!trimmed || status === 'sending' || !ai || !connected) return;
+    // A card's question starts a conversation of its own, so an answer another one waits for does not hold it.
+    if (!trimmed || (status === 'sending' && !from) || !ai || !connected) return;
     // Without a key of their own, who answers - and so what may be sent - is only known once the
     // status call has come back. Nothing goes out before the sheet can say where it is going.
     if (checkingRuntime) return;
@@ -422,6 +442,9 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     // earlier turns (and the answers that quoted the book) would go with it. Start afresh instead.
     const prior = bookWithheld && bookInChat.current ? [] : base;
     bookInChat.current = soloMode && !bookWithheld ? true : prior.length === 0 ? false : bookInChat.current;
+    const chat = chatNo.current;
+    const asker = from ?? card;
+    const carried = bookInChat.current;
     const feedback = feedbackAsked(trimmed, [...prior].reverse().find((m) => m.role === 'user')?.content);
     const next: ChatMessage[] = [...prior, { role: 'user', content: trimmed, feedbackTurn: Boolean(feedback) }];
     setMessages(next);
@@ -437,6 +460,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     if (feedback) {
       const repo = (await readChannel())?.publicRepo ?? null;
       const ready = repo !== null && feedback.message !== '' && feedback.message.length <= MOST_FEEDBACK;
+      if (chatNo.current !== chat) return;
       const content = (repo === null ? FEEDBACK_ELSEWHERE : ready ? FEEDBACK_OFFER : feedback.message ? FEEDBACK_TOO_LONG : FEEDBACK_WHAT).join('\n');
       setMessages((m) => [...m, { role: 'assistant', content, feedbackTurn: true, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined }]);
       setStatus('idle');
@@ -501,9 +525,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         const typed = action?.type === 'log_trade'
           ? { qty: action.typedShares ? typedForm(action.typedShares) : undefined, price: action.typedPrice ? typedForm(action.typedPrice) : undefined }
           : {};
-        setMessages((m) => [
-          ...m,
-          {
+        const answer: ChatMessage = {
             role: 'assistant',
             content: watched ? `${watched} is already on your watchlist.` : (data.text as string),
             commandGuide: data.guide === 'telegram',
@@ -518,26 +540,75 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             figuresOnly: data.figuresOnly === true,
             // The sheet said the hosted model would answer; it could not, and the free one did.
             freeStandIn: data.answeredBy === 'free_pool' && !usingFree && data.figuresOnly !== true,
-          },
-        ]);
-        // A figures-only reply is the engine's alone.
-        if (data.pageFigures !== undefined || data.figuresOnly) setAnsweredWithFigures(data.pageFigures === true);
-        setSuggestions(Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : []);
-        setCodeNext({
+        };
+        const asks = Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : [];
+        const steps: CodeNext = {
           ...(data.doStep?.type === 'add_watchlist' ? { doStep: data.doStep } : {}),
           ...(data.goStep?.href?.startsWith('/tickers/') ? { goStep: data.goStep } : {}),
-        });
-        setNextLink(data.link && data.link.href.startsWith('/') ? data.link : null);
+        };
+        const page = data.link && data.link.href.startsWith('/') ? data.link : null;
+        // Kept here as well as below: the page may have changed while Lyra answered, and that sheet is gone.
+        if (asker) keepCardChat(asker, signedIn, { messages: [...next, answer], suggestions: asks, codeNext: steps, nextLink: page, failed: null, bookInChat: carried });
+        if (chatNo.current !== chat) return;
+        setMessages((m) => [...m, answer]);
+        // A figures-only reply is the engine's alone.
+        if (data.pageFigures !== undefined || data.figuresOnly) setAnsweredWithFigures(data.pageFigures === true);
+        setSuggestions(asks);
+        setCodeNext(steps);
+        setNextLink(page);
         setStatus('idle');
       } else {
+        if (chatNo.current !== chat) return;
         setErrorReason(normaliseAiFailureReason(data.reason));
         setStatus('error');
       }
     } catch {
+      if (chatNo.current !== chat) return;
       setErrorReason('provider_unavailable');
       setStatus('error');
     }
   };
+
+  /** A card's question: the answer already given to it today, or the question asked now, in a conversation of its own. */
+  const askFromCard = (asked: CardAsk) => {
+    const before = keptCardChat(asked, signedIn);
+    startOver();
+    setCard(asked);
+    if (!before) {
+      void send(asked.question, [], true, asked);
+      return;
+    }
+    // A change that was being saved when the page changed: what became of it is not known here, so no card says it is waiting.
+    setMessages(before.messages.map((m) => (m.actionStatus === 'running' ? { ...m, actionStatus: 'dismissed' } : m)));
+    setSuggestions(before.suggestions);
+    setCodeNext(before.codeNext);
+    setNextLink(before.nextLink);
+    setStatus(before.failed ? 'error' : 'idle');
+    setErrorReason(before.failed);
+    bookInChat.current = before.bookInChat;
+  };
+
+  // One tap on a card asks once, as soon as it is known who answers. No list of what it depends on: `answeredTap` is the guard.
+  useEffect(() => {
+    if (!open || !ask || answeredTap.current === ask || !known) return;
+    answeredTap.current = ask;
+    // This card's conversation is still on the sheet. A question refused for the day got no answer, so it may be asked again.
+    if (sameAsk(ask, card) && messages.length > 0 && !(refusedForDay && messages.length === 1)) return;
+    askFromCard(ask);
+  });
+
+  // The conversation a card started, as it stands now, for the next time its question is tapped (see card-answers).
+  useEffect(() => {
+    if (!card || !known || messages.length === 0) return;
+    if (refusedForDay && messages.length === 1) {
+      forgetCardChat(card);
+      return;
+    }
+    // Still reading: kept as a question with no answer yet, so that tapping it again on another page does not ask twice.
+    // A follow-up refused for the day is left out: the refusal is over tomorrow, and the answers before it stand.
+    const failed = status === 'idle' || refusedForDay ? null : (errorReason ?? 'provider_unavailable');
+    keepCardChat(card, signedIn, { messages: refusedForDay ? messages.slice(0, -1) : messages, suggestions, codeNext, nextLink, failed, bookInChat: bookInChat.current });
+  }, [card, known, messages, suggestions, codeNext, nextLink, status, errorReason, refusedForDay, signedIn]);
 
   /** Confirm-to-act: the user explicitly approved, so deterministic code performs the reversible action. */
   const runAction = async (i: number) => {
@@ -687,7 +758,12 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     </Link>
   );
 
-  const empty = messages.length === 0;
+  // A card's question shows at once, being read, while Ask finds out who answers. One already answered shows its answer.
+  const opening = ask && !known && !(sameAsk(ask, card) && messages.length > 0) ? ask : null;
+  const shown: ChatMessage[] = opening ? [{ role: 'user', content: opening.question }] : messages;
+  const reading = opening !== null || status === 'sending';
+  const onCard = opening ?? card;
+  const empty = shown.length === 0;
   // The source line names the book whenever it goes with the question: a signed-in reader's account
   // book, or a no-account reader's own book (with their own key, or with Include my book on).
   const bookGoes = runtime?.authenticated === true || (soloMode && !bookWithheld);
@@ -701,14 +777,17 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       <span>{answersFrom}</span>. Research, not advice.
     </>
   );
-  // Three to start with; the rest of the questions, and the saved ones, sit in the How it works fold.
-  const starters = [
-    { q: 'What does the score mean?', icon: Gauge, group: 'desk' as const },
-    { q: 'Which names are strongest today?', icon: TrendingUp, group: 'discover' as const },
-    bookWithheld || visitor
-      ? { q: 'What moved the market today?', icon: Newspaper, group: 'research' as const }
-      : { q: 'What changed on my watchlist?', icon: Star, group: 'practice' as const },
-  ];
+  // Three to start with; the rest of the questions, and the saved ones, sit in the How it works fold. An account
+  // whose watchlist could not be read is still offered that question: "nothing watched" is never assumed.
+  const starters = starterQuestions(
+    bookless
+      ? { watches: false }
+      : soloMode
+        ? { watches: loadLocalWatchlist().length > 0 }
+        : { watches: runtime?.watches !== false },
+  );
+  // Under the title: the card a question came from, else what Ask can be asked about, once that is known.
+  const under = onCard ? `From ${onCard.card}` : runtime == null ? null : `About any name or ${bookless ? 'the market' : 'your portfolio'}`;
   const topics = categories
     .map((c) => ({ label: c.label, questions: c.questions.filter((q) => !starters.some((s) => s.q === q)) }))
     .filter((c) => c.questions.length > 0);
@@ -754,7 +833,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
 
   // The shared daily allowance is spent. Free-pool readers never reach this: the chat route answers
   // them with the engine's own figures instead. Both allowances come back at 00:00 UTC.
-  const limitReached = status === 'error' && errorReason === 'budget';
+  const limitReached = refusedForDay;
   const zone = deviceTimezone();
   const backAt = nextUtcMidnightClock(new Date(), zone);
   // The question that failed stays on screen; Try again sends it once more without a second copy,
@@ -766,7 +845,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
   };
 
   // While Lyra answers, and once the allowance is spent, the box is dimmed and cannot send.
-  const resting = status === 'sending' || limitReached;
+  const resting = reading || limitReached;
   const composer = (
     <div
       className={`flex gap-[8px] rounded-panel border bg-panel p-[6px] pl-[16px] transition-opacity ${
@@ -794,13 +873,13 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       <button
         type="button"
         onClick={() => send(input)}
-        disabled={!input.trim() || status === 'sending' || checkingRuntime || limitReached}
+        disabled={!input.trim() || reading || checkingRuntime || limitReached}
         aria-label="Send"
         className={`grid h-11 w-11 shrink-0 place-items-center rounded-cell transition disabled:cursor-not-allowed ${resting ? 'disabled:opacity-50' : ''} ${
           openCard < 0 ? 'bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105' : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
         }`}
       >
-        {status === 'sending' ? <Loader2 size={ICON.body} className="animate-spin" /> : <ArrowUp size={ICON.body} />}
+        {reading ? <Loader2 size={ICON.body} className="animate-spin" /> : <ArrowUp size={ICON.body} />}
       </button>
     </div>
   );
@@ -1055,7 +1134,10 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         {/* Header */}
         <div className="flex items-center gap-[12px] px-[16px] py-[12px]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
           <BrandLogo size={32} />
-          <p className="min-w-0 flex-1 text-title font-bold tracking-tight text-ink">Ask Lyra</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-title font-bold tracking-tight text-ink">Ask Lyra</p>
+            {under && <p className="text-sub text-ink-3">{under}</p>}
+          </div>
           <button
             ref={closeBtnRef}
             type="button"
@@ -1068,7 +1150,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         </div>
 
         {/* Body */}
-        {!connected ? (
+        {!connected && !opening && !(ask && messages.length > 0) ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full border border-pending/25 bg-blue-tint text-pending">
               {checkingRuntime ? <Loader2 size={22} className="animate-spin" /> : <KeyRound size={22} />}
@@ -1123,7 +1205,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                 </div>
               )}
 
-              {messages.map((m, i) =>
+              {shown.map((m, i) =>
                 m.role === 'user' ? (
                   <div key={i} className="space-y-2">
                     {/* The question alone, as ask.html draws it. A tap opens what the reader can do with it: save it, or start again. */}
@@ -1193,15 +1275,16 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                 ),
               )}
 
-              {status === 'sending' && (
+              {reading && (
                 <div role="status" className={`${panelClass} space-y-2.5 p-4`}>
-                  <p className="text-base text-ink-2">Reading today&apos;s scan</p>
+                  {/* A follow-up can be about anything, so only the card's own question says what is being read. */}
+                  <p className="text-base text-ink-2">{onCard?.about && shown.length === 1 ? `Reading what is on record for ${onCard.about}` : "Reading today's scan"}</p>
                   {['w-11/12', 'w-4/5', 'w-1/2'].map((w) => (
                     <span key={w} aria-hidden className={`block h-3 rounded-full bg-well motion-safe:animate-pulse ${w}`} />
                   ))}
                 </div>
               )}
-              {status === 'error' &&
+              {status === 'error' && !opening &&
                 (limitReached ? (
                   <div className="space-y-3">
                     <Notice
@@ -1222,12 +1305,12 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                   <div className="space-y-3">
                     <Notice
                       kind="trouble"
-                      headline="No answer this time"
+                      headline="Lyra could not answer just now."
                       lines={[
-                        errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null
-                          ? 'Lyra could not reach its answer service.'
-                          : aiFailureMessage(errorReason),
-                        ...(errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null ? ['Your question is kept above.'] : []),
+                        // Only what the reader can act on, such as a key that was refused.
+                        ...(errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null ? [] : [aiFailureMessage(errorReason)]),
+                        'Your question is kept.',
+                        'Nothing was changed.',
                       ]}
                     />
                     {lastQuestion && (

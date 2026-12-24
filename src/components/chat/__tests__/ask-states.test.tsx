@@ -79,8 +79,8 @@ describe('when an answer fails', () => {
   it('keeps the question, says so, and Try again asks it once more without a second copy', async () => {
     const asked = boot([{ ok: false, reason: 'provider_unavailable' }, { ok: true, text: 'Three names lead.' }]);
     await ask('Which names are strongest today?');
-    expect(await screen.findByText('No answer this time')).toBeTruthy();
-    expect(screen.getByText('Lyra could not reach its answer service.')).toBeTruthy();
+    expect(await screen.findByText('Lyra could not answer just now.')).toBeTruthy();
+    expect(screen.getByText('Your question is kept.')).toBeTruthy();
     expect(screen.getAllByText('Which names are strongest today?')).toHaveLength(1);
     const again = screen.getByText('Try again', { selector: 'button' });
     expect(again.className).toContain('w-full');
@@ -93,7 +93,7 @@ describe('when an answer fails', () => {
   it('keeps a question typed meanwhile when Try again is pressed', async () => {
     boot([{ ok: false, reason: 'provider_unavailable' }, { ok: true, text: 'Three names lead.' }]);
     await ask('Which names are strongest today?');
-    await screen.findByText('No answer this time');
+    await screen.findByText('Lyra could not answer just now.');
     const box = screen.getByLabelText<HTMLTextAreaElement>('Message to Lyra');
     fireEvent.change(box, { target: { value: 'And NVDA?' } });
     fireEvent.click(screen.getByText('Try again', { selector: 'button' }));
@@ -252,7 +252,7 @@ describe('the empty screen', () => {
     boot([], { authenticated: false, store: { 'lyra.savedPrompts.v1': JSON.stringify(['Which signals improved the most this scan?']) } });
     render(<ChatWidget open onClose={() => {}} />);
     const signIn = await screen.findByText('Sign in to ask about your own holdings.', { exact: false });
-    const starters = screen.getByText('What does the score mean?').closest('ul')!;
+    const starters = screen.getByText('What moved the market today?').closest('ul')!;
     const more = screen.getByText('More questions').closest('details')!;
     expect(starters.nextElementSibling).toBe(signIn);
     expect(signIn.nextElementSibling).toBeNull();
@@ -341,7 +341,7 @@ describe('the empty screen', () => {
     render(<ChatWidget open onClose={() => {}} />);
     const row = await screen.findByText('Include my book');
     expect(screen.getByText('Off: your book stays on this device.')).toBeTruthy();
-    const starters = screen.getByText('What does the score mean?').closest('ul')!;
+    const starters = screen.getByText('What moved the market today?').closest('ul')!;
     expect(starters.nextElementSibling?.contains(row)).toBe(true);
   });
 });
