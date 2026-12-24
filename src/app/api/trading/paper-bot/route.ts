@@ -8,7 +8,7 @@ import { guardAiRoute } from '@/lib/api/ai-guard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
 import { buildPaperOrderIntent } from '@/lib/trading/order-intent-builder';
-import { signClaim, verifyClaim, type IntentClaim, type IntentStage } from '@/lib/trading/intent-signing';
+import { claimFor, signClaim, verifyClaim } from '@/lib/trading/intent-signing';
 import { alertOwner, SIGN_IN_UNREAD } from '@/lib/trading/paper-account-repo';
 
 interface PaperBotRequest {
@@ -26,11 +26,6 @@ interface PaperBotRequest {
 function proposalFailure(error: string | undefined, symbol: string): string {
   if (error === 'unknown_symbol') return `Lyra has no scan for ${symbol.toUpperCase()} yet, so there is nothing to assess.`;
   return error ?? 'error';
-}
-
-/** Build the signed claim for an intent at a given stage, bound to the caller and the tour flag. */
-function claimFor(intent: OrderIntent, owner: string, stage: IntentStage, tour: boolean): IntentClaim {
-  return { id: intent.id, symbol: intent.symbol, side: intent.side, quantity: intent.quantity, owner, stage, tour };
 }
 
 async function dispatchPaperBotNotification(params: {

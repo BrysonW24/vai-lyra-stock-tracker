@@ -7,15 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 
 type Row = Record<string, unknown>;
-type Failure = { code?: string; lost?: boolean };
+type Failure = { code?: string; lost?: boolean; after?: number };
 const db = vi.hoisted(() => ({
   user: 'reader-a' as string | null,
   signInError: null as { name: string; status?: number } | null,
   /** The next answers to "who is signed in", used once each, before `user` and `signInError`. */
   nextSignIns: [] as Array<{ user: string | null; error: { name: string; status?: number } | null }>,
   tables: {} as Record<string, Array<Record<string, unknown>>>,
-  /** Failures by "table.action", used once each. `lost`: the write lands and only its answer is lost. */
-  fail: {} as Record<string, { code?: string; lost?: boolean }>,
+  /** Failures by "table.action", used once each. `lost`: the write lands and only its answer is lost. `after`: how many go through first. */
+  fail: {} as Record<string, { code?: string; lost?: boolean; after?: number }>,
   nextId: 1,
   /** How the one-step save answers. By default it is not there, as before migration 134. */
   saveStep: null as null | ((args: Record<string, unknown>) => { data: unknown; error: { code?: string } | null }),
@@ -29,11 +29,16 @@ function table(name: string) {
   let one = false;
   const matches = () => rows().filter((row) => tests.every((test) => test(row)));
   const run = async () => {
-    const failure: Failure | undefined = db.fail[`${name}.${action}`];
-    delete db.fail[`${name}.${action}`];
+    const next: Failure | undefined = db.fail[`${name}.${action}`];
+    const failure = next?.after ? undefined : next;
+    if (next?.after) next.after -= 1;
+    else delete db.fail[`${name}.${action}`];
     if (failure && !failure.lost) return { data: null, error: { code: failure.code } };
     let result: Row[] = [];
     if (action === 'select') result = matches();
+    if (action === 'insert' && payload.some((row) => row.id !== undefined && rows().some((held) => held.id === row.id))) {
+      return { data: null, error: { code: '23505' } };
+    }
     if (action === 'insert') {
       result = payload.map((row) => ({ id: `row-${db.nextId++}`, ...row }));
       rows().push(...result);
@@ -116,6 +121,7 @@ const order = (quantity = 1) => ({
 });
 const trades = () => db.tables.paper_trades ?? [];
 const position = () => (db.tables.paper_positions ?? []).find((row) => row.symbol === NAME);
+const SECRETS = ['PAPER_BOT_INTENT_SECRET', 'SUPABASE_SERVICE_ROLE_KEY', 'NOTIFICATION_DISPATCH_SECRET', 'AUTH_SECRET', 'NEXTAUTH_SECRET'];
 let owner = '';
 let count = 0;
 const flags = () => listFlags(owner, 20).filter((flag) => flag.kind === 'fill');
@@ -123,6 +129,8 @@ const flags = () => listFlags(owner, 20).filter((flag) => flag.kind === 'fill');
 beforeEach(() => {
   Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: {}, fail: {} });
   owner = `reader-${count++}`;
+  for (const name of SECRETS) vi.stubEnv(name, '');
+  vi.stubEnv('PAPER_BOT_INTENT_SECRET', 'practice-test-secret');
 });
 
 describe('a pretend buy by a signed-in reader', () => {
@@ -145,11 +153,32 @@ describe('a pretend buy by a signed-in reader', () => {
   it('keeps one trade when the same order is sent twice, and one for each reader who sends it', async () => {
     const same = order(2);
     await executeBotRun(same, owner);
-    expect((await executeBotRun(same, owner)).status).toBe('paper_executed');
+    expect(await executeBotRun(same, owner)).toEqual({ status: 'error', saved: 'already_filled', error: 'This order was filled before, so nothing more was bought.' });
     expect(trades()).toHaveLength(1);
+    expect(flags()).toHaveLength(1);
     db.user = 'reader-b';
     await executeBotRun(same, owner);
     expect(trades().map((row) => row.user_id)).toEqual(['reader-a', 'reader-b']);
+  });
+
+  it('keeps one trade when the same order is sent twice at once', async () => {
+    const same = order(2);
+    const runs = await Promise.all([executeBotRun(same, owner), executeBotRun(same, owner)]);
+    expect(runs.map((run) => run.saved ?? run.status)).toEqual(['paper_executed', 'already_filled']);
+    expect(trades()).toHaveLength(1);
+    expect(position()).toMatchObject({ quantity: 2 });
+  });
+
+  it('can be tried again when nothing was kept, and not when that is unknown', async () => {
+    const same = order(2);
+    db.fail['paper_trades.insert'] = { code: '42501' };
+    expect((await executeBotRun(same, owner)).saved).toBe('not_saved');
+    expect((await executeBotRun(same, owner)).status).toBe('paper_executed');
+    const lost = order(3);
+    db.fail['paper_trades.insert'] = { lost: true };
+    expect((await executeBotRun(lost, owner)).saved).toBe('unsure');
+    expect((await executeBotRun(lost, owner)).saved).toBe('unsure');
+    expect(trades().map((row) => row.quantity)).toEqual([2, 3]);
   });
 
   it.each([
@@ -226,10 +255,43 @@ describe('closing a pretend position', () => {
     expect(flags()).toHaveLength(1); // the buy only
   });
 
-  it('says it cannot tell when only part of the sale was kept', async () => {
+  it('says it cannot tell when only part of the sale was kept, and closing again gives the profit that was saved', async () => {
     await executeBotRun(order(2), owner);
+    await executeBotRun(order(3), owner);
     db.fail['paper_positions.delete'] = { code: '42501' };
     expect((await runClose(NAME, owner)).error).toBe('Check your practice account before you try again, because Lyra cannot tell if this sale was saved in full.');
+    const saved = trades().reduce((sum, row) => sum + Number(row.realised_pnl), 0);
+    expect(saved).not.toBe(0);
+    trades().forEach((row) => (row.exit_price = 123.45)); // sold at an earlier price than today's
+    const again = await runClose(NAME, owner);
+    expect(again).toMatchObject({ status: 'closed', fill: { fillPrice: 123.45, quantity: 5 } });
+    expect(again.realisedPnl).toBeCloseTo(saved, 2);
+    expect(position()).toBeUndefined();
+    expect((db.tables.paper_orders ?? []).filter((row) => row.side === 'sell').map((row) => row.quantity)).toEqual([5]);
+  });
+
+  it('counts the part already sold when the sale stopped between two buys', async () => {
+    await executeBotRun(order(2), owner);
+    await executeBotRun(order(3), owner);
+    db.fail['paper_trades.update'] = { code: '42501', after: 1 };
+    expect((await runClose(NAME, owner)).error).toBe('Check your practice account before you try again, because Lyra cannot tell if this sale was saved in full.');
+    expect(trades().map((row) => Boolean(row.exit_time))).toEqual([true, false]);
+    const first = { ...trades()[0] };
+    const again = await runClose(NAME, owner);
+    expect(again).toMatchObject({ status: 'closed', fill: { quantity: 5 } });
+    expect(trades()[0]).toEqual(first);
+    expect(again.realisedPnl).toBeCloseTo(trades().reduce((sum, row) => sum + Number(row.realised_pnl), 0), 2);
+    expect((db.tables.paper_orders ?? []).filter((row) => row.side === 'sell').map((row) => row.quantity)).toEqual([5]);
+    expect(position()).toBeUndefined();
+  });
+
+  it('leaves an older, finished sale out of a later one', async () => {
+    await executeBotRun(order(2), owner);
+    await runClose(NAME, owner);
+    await executeBotRun(order(3), owner);
+    const last = await runClose(NAME, owner);
+    expect(last).toMatchObject({ status: 'closed', fill: { quantity: 3 } });
+    expect(last.realisedPnl).toBeCloseTo(Number(trades()[1]!.realised_pnl), 2);
   });
 });
 
@@ -296,6 +358,61 @@ describe('a practice account that cannot be read', () => {
     expect(await executeBotRun(order(), owner)).toMatchObject({ status: 'error', saved: 'not_saved' });
     expect(db.tables.paper_accounts ?? []).toEqual([]);
     expect(trades()).toEqual([]);
+  });
+
+  it('is opened once when two reads arrive together, and its trades stay in view', async () => {
+    const [one, two] = await Promise.all([getPaperAccountSummaryAuthAware(), executeBotRun(order(2), owner)]);
+    expect([one?.dataSource, two.status]).toEqual(['persisted', 'paper_executed']);
+    expect(db.tables.paper_accounts).toHaveLength(1);
+    expect((await getPaperAccountSummaryAuthAware())?.positions).toMatchObject([{ symbol: NAME, quantity: 2 }]);
+  });
+
+  it('has an id nobody can work out without the server secret', async () => {
+    const opened = async () => {
+      db.tables = {};
+      await getPaperAccountSummaryAuthAware();
+      return db.tables.paper_accounts![0]!.id;
+    };
+    const id = await opened();
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await opened()).toBe(id);
+    vi.stubEnv('PAPER_BOT_INTENT_SECRET', 'another-secret');
+    expect(await opened()).not.toBe(id);
+  });
+
+  it('is the same account, trades and all, after the server secret changes or goes', async () => {
+    await executeBotRun(order(2), owner);
+    const before = structuredClone(db.tables.paper_accounts);
+    for (const secret of ['another-secret', '']) {
+      vi.stubEnv('PAPER_BOT_INTENT_SECRET', secret);
+      expect((await getPaperAccountSummaryAuthAware())?.positions).toMatchObject([{ symbol: NAME, quantity: 2 }]);
+      expect(db.tables.paper_accounts).toEqual(before);
+    }
+    vi.stubEnv('PAPER_BOT_INTENT_SECRET', 'another-secret');
+    expect((await executeBotRun(order(1), owner)).status).toBe('paper_executed');
+    expect(db.tables.paper_accounts).toEqual(before);
+    expect(position()).toMatchObject({ quantity: 3 });
+  });
+
+  it('is opened with an id the database picks when the server has no secret, and the buy is kept', async () => {
+    await getPaperAccountSummaryAuthAware();
+    const signedId = db.tables.paper_accounts![0]!.id;
+    db.tables = {};
+    vi.stubEnv('PAPER_BOT_INTENT_SECRET', '');
+    expect((await executeBotRun(order(2), owner)).status).toBe('paper_executed');
+    expect(db.tables.paper_accounts).toHaveLength(1);
+    expect(db.tables.paper_accounts![0]!.id).toBeTruthy();
+    expect(db.tables.paper_accounts![0]!.id).not.toBe(signedId);
+    expect((await getPaperAccountSummaryAuthAware())?.positions).toMatchObject([{ symbol: NAME, quantity: 2 }]);
+    expect(db.tables.paper_accounts).toHaveLength(1);
+  });
+
+  it('is still opened when its usual id is taken by a row that is not theirs', async () => {
+    await getPaperAccountSummaryAuthAware();
+    const id = db.tables.paper_accounts![0]!.id;
+    db.tables.paper_accounts = [{ id, user_id: 'reader-b', starting_cash: 1 }];
+    expect((await executeBotRun(order(2), owner)).status).toBe('paper_executed');
+    expect(db.tables.paper_accounts.map((row) => row.user_id)).toEqual(['reader-b', 'reader-a']);
   });
 
   it('is opened at the usual size when they have no cash on file', async () => {
