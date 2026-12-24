@@ -202,9 +202,10 @@ export function LinesChart({
 
 /**
  * One name in a chart's legend. `slot="index"` is the dashed index and `slot="own"` your own ink line in
- * `AgainstIndexChart` ("You +18.4%"); `value` is its figure, sign included ("+38%").
+ * `AgainstIndexChart` ("You +18.4%"); `value` is its figure, sign included ("+38%"). `slot="number"` is a
+ * numbered dot and what it stands for ("Its row under What is new"): pass a `number` that is on the line.
  */
-export type ChartKey = { name: string; value?: string; slot: SeriesSlot | 'index' | 'own' };
+export type ChartKey = { name: string; value?: string } & ({ slot: SeriesSlot | 'index' | 'own' } | { slot: 'number'; number: number });
 
 /**
  * The legend under a chart, as the renders' `.keys` draw it: a dot in the line's colour (ink for your own
@@ -215,17 +216,22 @@ export function ChartKeys({ keys, label }: { keys: ChartKey[]; label: string }) 
   if (keys.length === 0) return null;
   return (
     <ul aria-label={label} className="flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
-      {keys.map(({ name, value, slot }) => (
+      {keys.map((key) => {
+        const { name, value, slot } = key;
+        return (
         <li key={name} className="inline-flex min-h-[24px] items-center gap-[6px]">
-          {slot === 'index' ? (
+          {key.slot === 'number' ? (
+            <NumberDot number={key.number} />
+          ) : slot === 'index' ? (
             <span aria-hidden className="w-[16px] shrink-0 border-t-2 border-dashed border-ink-3" />
           ) : (
-            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${slot === 'own' ? 'bg-ink' : look(slot).bg}`} />
+            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${key.slot === 'own' ? 'bg-ink' : look(key.slot as SeriesSlot).bg}`} />
           )}
-          <span className={slot === 'index' ? undefined : 'font-semibold text-ink'}>{name}</span>
+          <span className={slot === 'index' || slot === 'number' ? undefined : 'font-semibold text-ink'}>{name}</span>
           {value ? <span className="tabular-nums">{value}</span> : null}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
