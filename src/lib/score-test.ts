@@ -107,9 +107,22 @@ export interface ScoreTestBand {
   horizons: ScoreTestHorizon[];
 }
 
+/** The comparison a verdict is still waiting on, and what its history can show so far. */
+export interface WaitingOn {
+  yardstick: 'scan' | 'index';
+  /** The smallest gap, in points, the history so far could show. */
+  detectablePct: number;
+  /** The day (YYYY-MM-DD) a gap of MEANINGFUL_EDGE_PCT would show. */
+  enoughFrom: string;
+}
+
 export interface ScoreTest {
   bands: ScoreTestBand[];
   passMark: PassMark;
+  /** While the mark is "too early": the comparison that cannot be told yet, the later one when both wait. */
+  waitingOn: WaitingOn | null;
+  /** The average scanned stock beat the fund over the same setups, so a lead over the fund alone is the list's. */
+  listBeatFund: boolean;
 }
 
 const timeOf = (row: ScoreTestRow): number => Date.parse(row.signal_candle_time ?? '');
@@ -200,12 +213,24 @@ function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): Ma
   };
 }
 
+/** A comparison is settled when it is clearly ahead, or when a gap worth having would have shown by now. */
+const canTell = (c: YardstickComparison) => c.verdict === 'ahead' || (c.verdict === 'no_clear_difference' && c.enoughFrom === null);
+
+/** What a "too early" mark waits on. A comparison that is already clear is never the one named. */
+function waitingOnOf(month: ScoreTestHorizon | undefined): WaitingOn | null {
+  const waiting: WaitingOn[] = [];
+  for (const yardstick of ['scan', 'index'] as const) {
+    const c = month?.[yardstick];
+    if (c && !canTell(c) && c.verdict !== 'behind' && c.enoughFrom && c.detectablePct !== null) waiting.push({ yardstick, detectablePct: c.detectablePct, enoughFrom: c.enoughFrom });
+  }
+  return waiting.sort((a, b) => b.enoughFrom.localeCompare(a.enoughFrom))[0] ?? null;
+}
+
 /** The pass mark in the header, read from Strong setups at 20 days. */
 function markOf(month: ScoreTestHorizon | undefined): PassMark {
   if (!month?.scan || !month.index) return 'too_early';
   const { scan, index, rising, falling } = month;
   if (scan.verdict === 'behind' || index.verdict === 'behind') return 'not_passed';
-  const canTell = (c: YardstickComparison) => c.verdict === 'ahead' || (c.verdict === 'no_clear_difference' && c.enoughFrom === null);
   if (!canTell(scan) || !canTell(index)) return 'too_early';
   if (scan.verdict !== 'ahead' || index.verdict !== 'ahead') return 'not_passed';
   if (!rising || !falling || rising.spells < MIN_SPELLS_EACH_WAY || falling.spells < MIN_SPELLS_EACH_WAY) return 'too_early';
@@ -224,7 +249,9 @@ export function testScore(rows: readonly ScoreTestRow[]): ScoreTest {
     }))
     .sort((a, b) => a.signalStatus.localeCompare(b.signalStatus));
   const month = bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
-  return { bands, passMark: markOf(month) };
+  const passMark = markOf(month);
+  const listBeatFund = Boolean(month?.scan && month.index && month.index.verdict === 'ahead' && month.scan.verdict !== 'ahead' && month.scan.yardstickPct > month.index.yardstickPct);
+  return { bands, passMark, waitingOn: passMark === 'too_early' ? waitingOnOf(month) : null, listBeatFund };
 }
 
 /** The result in one plain sentence, for the 20-day row the page leads with. */
