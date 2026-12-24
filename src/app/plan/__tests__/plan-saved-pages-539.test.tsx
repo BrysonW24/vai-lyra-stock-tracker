@@ -4,11 +4,13 @@
  * says why above the empty picker. /plan and /saved had no render test; these render both pages with
  * a book of sample names, of no names, and of a live one, and read what they draw.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
+import { saveLocalHoldings } from '@/lib/local-portfolio';
+import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const book = vi.hoisted(() => ({ data: null as unknown as DashboardData, constraints: null as null | Record<string, unknown> }));
@@ -77,6 +79,27 @@ describe('/plan', () => {
     fireEvent.click(screen.getByRole('button', { name: /Change ticker/ }));
     expect(screen.getByRole('button', { name: /^LIVE1/ })).toBeTruthy();
     expect(screen.queryByText('SAMP1')).toBeNull();
+  });
+});
+
+// A visitor on Look around, as Production serves one: mode 'supabase', lookAround true, an empty portfolio. What
+// they hold, their cash and their limit are kept on their device, and the plan and its check read them there.
+describe('/plan for a visitor on Look around', () => {
+  it('leads with the names kept on the device and checks a trade against the holdings kept there', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    const other = { ...live, symbol: 'LIVE2', companyName: 'Live Two', close: 20 };
+    book.data = { ...withSignals([live, other]), mode: 'supabase', lookAround: true };
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'no', portfolioCount: 1, watchlistCount: 0, capital: { cashAvailable: 9200, baseCurrency: 'USD', maxPositionSizePct: 10 } });
+    saveLocalHoldings([{ symbol: 'LIVE1', quantity: 20, averageBuyPrice: 30 }]);
+    render(await PlanPage({}));
+    expect(within(screen.getByRole('region', { name: 'Your names' })).getByRole('button', { name: /^LIVE1/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^LIVE1/ }));
+    // $9,200 cash and 20 shares at the $40 close: a $10,000 account, 8% of it in LIVE1 already.
+    const check = within(screen.getByRole('region', { name: 'Check this trade first' }));
+    expect(check.getByText('LIVE1 in your account').nextElementSibling?.textContent).toBe('8.0% to 18.0%');
+    expect(check.getByRole('img', { name: 'LIVE1 in your account: 8.0% to 18.0%, your limit 10%' })).toBeTruthy();
+    expect(screen.getByText('Over your 10% limit')).toBeTruthy();
   });
 });
 
@@ -151,7 +174,7 @@ describe('/plan account size, signed in', () => {
 });
 
 describe('/saved', () => {
-  it('shows the score now for a scored name and none for a sample one', async () => {
+  it('shows the price and score now for a scored name and none for a sample one', async () => {
     window.localStorage.setItem(
       'lyra.researchQueue.v1',
       JSON.stringify([
@@ -164,10 +187,41 @@ describe('/saved', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Saved' })).toBeTruthy();
     const liveRow = (await screen.findByRole('link', { name: 'LIVE1' })).closest('li') as HTMLElement;
     const sampleRow = screen.getByRole('link', { name: 'SAMP1' }).closest('li') as HTMLElement;
-    expect(liveRow.textContent).toContain('Score 61');
+    // The row leads with the price; the score now is in the opened row, beside that price.
+    expect(liveRow.textContent).toContain('$40.00');
+    expect(liveRow.textContent).not.toContain('Score 61');
+    const now = within(liveRow).getByText('score 61 · $40.00');
+    expect(now.closest('[hidden]')).not.toBeNull();
+    fireEvent.click(within(liveRow).getByRole('button', { name: 'LIVE1 details' }));
+    expect(now.closest('[hidden]')).toBeNull();
     expect(liveRow.textContent).toContain('score +11');
-    expect(sampleRow.textContent).not.toContain('Score 40');
+    // A sample close is not the current price: no price, no move and no score for that name.
+    expect(sampleRow.textContent).not.toContain('Score 48');
+    expect(sampleRow.textContent).not.toContain('score 48');
+    expect(sampleRow.textContent).not.toContain('$25.00');
     expect(sampleRow.textContent).toContain('score n/a');
     expect(screen.queryByText(/improved/)).toBeNull();
+  });
+
+  it('for a visitor on Look around, a stored scan row with no day change says the move was not read', async () => {
+    window.localStorage.setItem(
+      'lyra.researchQueue.v1',
+      JSON.stringify([
+        { symbol: 'LIVE1', kind: 'ticker', label: 'Live One', savedAt: '2026-12-01T00:00:00Z', savedScore: 50 },
+        { symbol: 'MOVE1', kind: 'ticker', label: 'Move One', savedAt: '2026-12-01T00:00:00Z', savedScore: 50 },
+      ]),
+    );
+    // As Production serves a visitor: mode 'supabase', an empty portfolio, scan rows as stored.
+    const stored = { ...live, priceChange1d: Number.NaN, priceDay: '2026-12-11', priceFinal: true };
+    const moved = { ...live, symbol: 'MOVE1', companyName: 'Move One', close: 52.5, priceChange1d: -1.2, priceDay: '2026-12-11', priceFinal: true };
+    book.data = { ...withSignals([stored, moved]), mode: 'supabase', lookAround: true };
+    render(await SavedPage());
+    const noMove = (await screen.findByRole('link', { name: 'LIVE1' })).closest('li') as HTMLElement;
+    expect(noMove.textContent).toContain('$40.00');
+    expect(noMove.textContent).toContain('Move not read');
+    expect(noMove.textContent).not.toMatch(/0\.0%/);
+    const fell = screen.getByRole('link', { name: 'MOVE1' }).closest('li') as HTMLElement;
+    expect(fell.textContent).toContain('$52.50');
+    expect(fell.textContent).toContain('-1.2% on Friday');
   });
 });

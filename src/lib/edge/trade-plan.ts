@@ -93,6 +93,10 @@ export interface TradePlan {
   worstCaseLossDollars: number | null;
   /** Reward-to-risk to the target (null when no target/stop). */
   rMultipleToTarget: number | null;
+  /** What is kept if the target is reached, after the cost to buy and sell. Null with no target above the entry, or no shares. */
+  gainAtTargetDollars: number | null;
+  /** The price at which a sale covers the cost to buy and sell. Null when no share fits. */
+  costsCoveredPrice: number | null;
   /** Win rate the R:R would need to break even (null when no target/stop). */
   breakEvenWinRatePct: number | null;
   cost: TradeCost;
@@ -240,6 +244,13 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     breakEvenWinRatePct = round2((stopDistancePerShare / (reward + stopDistancePerShare)) * 100);
   }
 
+  // The gain side of the same plan, and the price that pays for the round trip. Money rounds to the cent,
+  // a price under a dollar to four places, as the page prints it.
+  const aboveEntry = input.targetPrice && input.targetPrice > entryPrice ? input.targetPrice : null;
+  const gainAtTargetDollars = aboveEntry && shares > 0 ? round2(shares * (aboveEntry - entryPrice) - cost.roundTripCost) : null;
+  const coveredAt = shares > 0 ? entryPrice + cost.roundTripCost / shares : null;
+  const costsCoveredPrice = coveredAt === null ? null : coveredAt >= 1 ? round2(coveredAt) : Math.round(coveredAt * 10_000) / 10_000;
+
   // Expectancy, net of friction.
   let expectancy: Expectancy | null = null;
   let expectancyNetPct: number | null = null;
@@ -279,6 +290,8 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     themeExposurePct,
     worstCaseLossDollars,
     rMultipleToTarget,
+    gainAtTargetDollars,
+    costsCoveredPrice,
     breakEvenWinRatePct,
     cost,
     expectancy,

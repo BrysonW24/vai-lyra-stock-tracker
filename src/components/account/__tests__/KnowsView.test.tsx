@@ -42,7 +42,7 @@ describe('what Lyra knows, in Solo', () => {
     fireEvent.click(screen.getByRole('button', { name: /Setup answers/ }));
     expect(await screen.findByText('balanced')).toBeTruthy();
     // Wiping happens on the data screen, not on the account list.
-    expect(screen.getByRole('link', { name: /^Wipe this device/ }).getAttribute('href')).toBe('/account/data');
+    expect(screen.getByRole('link', { name: 'Wipe this device' }).getAttribute('href')).toBe('/account/data');
     fireEvent.click(screen.getByRole('button', { name: 'Clear my answers' }));
     expect(screen.getByText('balanced')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
@@ -60,7 +60,8 @@ describe('what Lyra knows, signed out on the account site', () => {
     const { container } = render(<KnowsView />);
     fireEvent.click(await screen.findByRole('button', { name: /Facts you told Lyra/ }));
     expect(await screen.findByText('Sign in to see the facts you told Lyra.')).toBeTruthy();
-    expect(screen.getByText('Sign in to download what your account holds, or to delete it.')).toBeTruthy();
+    // Signed out there is no account's copy to take: the button under the cards signs in.
+    expect(screen.getAllByRole('link', { name: 'Sign in' }).map((link) => link.getAttribute('href'))).toEqual(['/auth/login']);
     expect(container.textContent).not.toContain('Solo');
     expect(container.querySelector('a[href="/api/account/export"]')).toBeNull();
     expect(container.textContent).toContain('Kept on this device only.');

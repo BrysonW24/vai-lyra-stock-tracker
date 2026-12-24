@@ -50,7 +50,7 @@ export function pageGuide(path: string, solo: boolean): [label: string, facts: s
     case '/trading':
       return ['Live trading', 'Live trading is off. The example blocked order uses a made-up ticker. Safety switches are display only. There is no activation control and no broker execution. Open the Paper Bot leads to simulated practice only. Never offer to enable trading or place an order.'];
     case '/paper-bot':
-      return ['Paper Bot', 'Simulated practice with fake money. Propose a paper trade starts a draft. Review paper trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve paper fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.'];
+      return ['Paper Bot', 'Simulated practice with pretend money. Propose a paper trade starts a draft. Review paper trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve paper fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.'];
     case '/holdings':
       return ['Your holdings', [
         'Add holding records a ticker, quantity and average buy price. More opens fees, purchase date and a note. Tap a holding for its actions. Multiple lots of one ticker cannot be edited as one here. Import from a broker reads a CSV on the device. Review selected names before Save. Already held names stay unchanged unless replacement is explicitly chosen.',

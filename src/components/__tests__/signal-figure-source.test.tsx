@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignalFigureSource } from '@/components/SignalFigureSource';
-import { TickerDetail } from '@/components/TickerDetail';
+import { ScoreFiguresPanel } from '@/components/tickers/ScoreDetail';
 import { SignalTable } from '@/components/SignalTable';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { SignalRow } from '@/types/scanner';
@@ -49,9 +49,8 @@ describe('registered signal figure sources (row 521)', () => {
     sample.unmount();
   });
 
-  it('mounts all four controls beside the ticker figures and labels stored distance in bars', () => {
-    const intel = { news: [], newsSource: 'sample' as const, pageMode: 'supabase' as const };
-    const html = renderToStaticMarkup(<TickerDetail signal={stored} intel={intel} />);
+  it('mounts all four controls beside the ticker figures (More about, the figures behind the score) and labels stored distance in bars', () => {
+    const html = renderToStaticMarkup(<ScoreFiguresPanel signal={stored} mode="supabase" />);
     for (const label of ['volume ratio', '60-period low distance', 'moving averages', 'score change']) {
       expect(html).toContain(`Where ${label} comes from`);
     }

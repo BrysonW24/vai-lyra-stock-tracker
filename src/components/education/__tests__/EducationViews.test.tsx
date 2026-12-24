@@ -83,6 +83,23 @@ describe('All topics', () => {
     expect(screen.getByRole('link', { name: /^RSI/ }).getAttribute('href')).toBe('/education/topics/rsi');
   });
 
+  it('draws Show all as the last row of the list, and takes it away once every topic shows', () => {
+    render(<EducationHub />);
+    const list = () => within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('listitem');
+    expect(list().length).toBe(9);
+    expect(list()[8].textContent).toBe(`Show all ${EDUCATION_MODULES.length}`);
+    fireEvent.click(within(list()[8]).getByRole('button', { name: `Show all ${EDUCATION_MODULES.length}` }));
+    expect(list().length).toBe(EDUCATION_MODULES.length);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
+  it('has no Show all row when a category is chosen: the whole category is listed', () => {
+    render(<EducationHub />);
+    fireEvent.click(screen.getByRole('button', { name: 'Technical' }));
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('listitem').length).toBe(EDUCATION_MODULES.filter((m) => m.category === 'Technical').length);
+  });
+
   it('filters by category, with the count on All', () => {
     render(<EducationHub />);
     fireEvent.click(screen.getByRole('button', { name: 'Risk' }));
@@ -108,6 +125,13 @@ describe('One topic', () => {
     for (const name of ['Definition', 'Why it matters', 'How Lyra uses it', 'Where to see it']) expect(within(about).getByText(name)).toBeTruthy();
     expect(about.textContent).toContain(rsi.whyItMatters);
     expect(screen.getByRole('link', { name: 'Open the Radar' }).getAttribute('href')).toBe('/radar');
+  });
+
+  it('ends on the way to the Radar and the source line, with no Portfolio button', () => {
+    render(<TopicView module={getModule('rsi')!} example={null} />);
+    expect(screen.getByRole('link', { name: 'Open the Radar' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Portfolio' })).toBeNull();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/radar', '/account/how-it-works']);
   });
 
   it('shows no live example for a topic with no rule of its own, however many names are scanned', () => {
