@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-/** "Against the market" on /track-record: both yardsticks, one plain result, and nothing at all until something is measured. */
+/** The verdict on /track-record: the answer first in two or three words, both yardsticks under it, and the whole account one tap down. */
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AgainstTheMarket } from '@/components/track-record/TrackRecordView';
-import { testScore, type ScoreTestRow } from '@/lib/score-test';
+import { HowTheTestWorks, ScoreVerdictCard, STRETCHES_SHOWN, type StretchGap } from '@/components/track-record/TrackRecordView';
+import { testScore, type ScoreTest, type ScoreTestRow } from '@/lib/score-test';
 
 afterEach(cleanup);
 
@@ -20,31 +20,48 @@ const setups = (perSpell: number, spells: number, returnPct: number, held: numbe
     };
   });
 
-describe('AgainstTheMarket', () => {
-  it('shows both yardsticks with what they rest on, and a loss in plain words', () => {
-    render(<AgainstTheMarket test={testScore(setups(5, 8, -2, 1))} />);
-    const list = screen.getByRole('region', { name: 'Against the market after 20 days' });
-    expect(within(list).getByText('Average scanned stock').closest('li')?.textContent).toContain('40 setups');
-    expect(within(list).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/40 setups -\d\.\d% less costs · holding \+1\.0%/);
-    // Sentences keeps the last two words of a line together with a no-break space.
-    const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
-    expect(words).toContain('The score has not passed its market test.');
+/** The page's two pieces for one result: the card at the top, and How the test works, one tap down. */
+const show = (test: ScoreTest, today = '2026-12-24') =>
+  render(
+    <>
+      <ScoreVerdictCard test={test} />
+      <HowTheTestWorks test={test} today={today} />
+    </>,
+  );
+// Sentences keeps the last two words of a line together with a no-break space.
+const plain = (element: HTMLElement) => element.textContent?.replace(/\u00a0/g, ' ') ?? '';
+const card = () => screen.getByRole('region', { name: 'Does the score beat simply holding?' });
+const said = () => plain(screen.getByRole('status'));
+/** The verdict itself: the first thing in the card, above the picture and the rows. */
+const answer = () => plain(within(card()).getAllByRole('listitem')[0]);
+const QUESTION = 'Does the score beat simply holding?';
+
+describe('The score verdict', () => {
+  it('says a fail first and plainly, then both yardsticks with what they rest on', () => {
+    show(testScore(setups(5, 8, -2, 1)));
+    const words = plain(card());
     // The founder, 24 Dec 2026: a score that fails its test is a reading list, said before which comparison it lost.
-    expect(words).toContain('So the Strong list is a reading list, not a reason to buy.');
-    expect(words!.indexOf('reading list')).toBeLessThan(words!.indexOf('done worse than'));
-    expect(words).toContain('So far Strong setups have done worse than a Nasdaq-100 fund.');
-    expect(words).toContain('0.3% comes off for trading costs.');
+    // Two words and one sentence, and nothing more ("why so much writing", the same day).
+    expect(answer()).toBe(`${QUESTION}Not passedThe Strong list is a reading list, not a reason to buy.`);
+    expect(words.indexOf('reading list')).toBeLessThan(words.indexOf('Average scanned stock'));
+    expect(within(card()).getByText('Average scanned stock').closest('li')?.textContent).toContain('40 setups');
+    expect(within(card()).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/40 setups -\d\.\d% less costs · holding \+1\.0%/);
+    // One tap down, the same result in whole sentences, with the rules.
+    expect(said()).toContain('The score has not passed its market test.');
+    expect(said()).toContain('So far Strong setups have done worse than a Nasdaq-100 fund.');
+    expect(said()).toContain('0.3% comes off for trading costs.');
   });
 
   it('says it is too early, and when it will not be, on a short scattered history', () => {
     const rows = [...setups(15, 1, 12, 0), ...setups(15, 1, -10, 0).map((row, i) => ({ ...row, symbol: `M${i}`, signal_candle_time: new Date(START + (28 + i) * 86_400_000).toISOString() }))];
-    render(<AgainstTheMarket test={testScore(rows)} />);
-    // Sentences keeps the last two words of a line together with a no-break space.
-    const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
-    expect(words).toContain('It is too early to say whether the score passes its market test.');
-    expect(words).toContain('Until it does, the score is not shown to beat simply holding.');
-    expect(words).not.toContain('reading list');
-    expect(words).toMatch(/A gap of 1 point would show from about \d+ \w{3} \d{4}\./);
+    show(testScore(rows));
+    const words = plain(card());
+    expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy.`);
+    expect(words).not.toMatch(/Not passed|Passed so far/);
+    // When it will not be too early is one tap down, never on the first view.
+    expect(words).not.toMatch(/would show|would not show|by then/);
+    expect(said()).toContain('It is too early to say whether the score passes its market test.');
+    expect(said()).toMatch(/A gap of 1 point would (show from about \d+ \w{3} \d{4}|not show until about \w{3} \d{4})\./);
   });
 
   // The live record on 24 Dec 2026: level with the scanned list, well ahead of the fund.
@@ -57,27 +74,41 @@ describe('AgainstTheMarket', () => {
       scan_return_20d: 4.7 - gap, index_return_20d: 4.7 - [6, 2, 7, 1, 6, 2][spell],
     })),
   );
-  const said = () => screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ') ?? '';
 
   it('gives the date from the comparison still undecided, and says the lead over the fund is the list\'s', () => {
-    render(<AgainstTheMarket test={testScore(levelWithList)} today="2026-12-24" />);
-    const words = said();
-    expect(words).toContain('It is too early to say whether the score passes its market test.');
-    expect(words).toContain('Until it does, the score is not shown to beat simply holding.');
-    expect(words).not.toContain('reading list');
-    expect(words).toContain('So far there is no clear difference between Strong setups and the average stock Lyra scans.');
-    expect(words).toContain('The average scanned stock beat the fund too, so that lead comes from the list, not the score.');
-    expect(words).toMatch(/Against the average scanned stock, the history so far could only show a gap of about 1\.\d points\./);
-    // 15 Jun 2026 plus eleven four-week stretches. The fund's own date is decades on and is not shown.
-    expect(words).toContain('A gap of 1 point would show from about 19 Apr 2027.');
-    expect(words).toContain('If no clear gap shows by then, the score does not pass.');
-    expect(words.match(/would show from/g)).toHaveLength(1);
+    show(testScore(levelWithList));
+    // The first view holds no date, no gap size and no caveat: only the verdict and the two rows.
+    expect(plain(card())).not.toMatch(/Apr 2027|could only show|comes from the list|by then/);
+    // One tap down, in whole sentences. 15 Jun 2026 plus eleven four-week stretches; the fund's own date is
+    // decades on and is not shown.
+    expect(said()).toContain('It is too early to say whether the score passes its market test.');
+    expect(said()).toContain('So far there is no clear difference between Strong setups and the average stock Lyra scans.');
+    expect(said()).toContain('The average scanned stock beat the fund too, so that lead comes from the list, not the score.');
+    expect(said()).toMatch(/Against the average scanned stock, the history so far could only show a gap of about 1\.\d points\./);
+    expect(said()).toContain('A gap of 1 point would show from about 19 Apr 2027.');
+    expect(said()).toContain('If no clear gap shows by then, the score does not pass.');
+    expect(said().match(/would show from/g)).toHaveLength(1);
   });
 
   it('promises no date that has already gone', () => {
-    render(<AgainstTheMarket test={testScore(levelWithList)} today="2027-06-01" />);
-    expect(said()).not.toContain('would show from');
+    show(testScore(levelWithList), '2027-06-01');
+    expect(said()).not.toMatch(/would show from|would not show until|by then/);
     expect(said()).toContain('could only show a gap of about');
+  });
+
+  it('says a date years away by its month, not its day', () => {
+    const test = testScore(levelWithList);
+    show({ ...test, waitingOn: { ...test.waitingOn!, enoughFrom: '2032-08-02' } });
+    expect(said()).toContain('A gap of 1 point would not show until about Aug 2032.');
+    expect(said()).not.toContain('2 Aug 2032');
+  });
+
+  it('says when the score changed and the test started again', () => {
+    show({ ...testScore(levelWithList), restartedOn: '2027-02-01' });
+    expect(said()).toContain('The score changed on 1 Feb 2027, so the test started again.');
+    cleanup();
+    show({ ...testScore(levelWithList), restartedOn: null });
+    expect(said()).not.toMatch(/score changed|started again/);
   });
 
   it('says it passes, with no date and no caveat about the list, when it does', () => {
@@ -91,19 +122,21 @@ describe('AgainstTheMarket', () => {
         scan_return_20d: market, index_return_20d: market,
       };
     });
-    render(<AgainstTheMarket test={testScore(rows)} today="2026-12-24" />);
+    show(testScore(rows));
+    const words = plain(card());
+    expect(answer()).toBe(`${QUESTION}Passed so farStrong setups have beaten the average scanned stock and a Nasdaq-100 fund, after costs.`);
     expect(said()).toContain('The score passes its market test so far.');
+    expect(said()).toContain('They were ahead when the Nasdaq-100 rose and when it fell.');
     expect(said()).toContain('A pass is a record of the past, not a promise.');
-    expect(said()).not.toMatch(/would show from|comes from the list|reading list|not shown to beat/);
+    expect(words + said()).not.toMatch(/would show from|comes from the list|the list's|reading list|not shown to beat/);
   });
 
   it('shows the first counting beside this one, says when it changed, and names the score tested', () => {
     // Each stock comes back in its stretch with a 20-point win the new count leaves out.
     const back = levelWithList.map((row) => ({ ...row, return_20d: 25, signal_candle_time: new Date(Date.parse(row.signal_candle_time!) + 8 * 86_400_000).toISOString() }));
     const once = levelWithList.filter((_, i) => i % 20 < 19);
-    render(<AgainstTheMarket test={testScore([...once, ...back.filter((_, i) => i % 20 < 19)])} today="2026-12-24" />);
-    const list = screen.getByRole('region', { name: 'Against the market after 20 days' });
-    expect(within(list).getByText('Average scanned stock').closest('li')?.textContent).toMatch(/\+0\.2%/);
+    show(testScore([...once, ...back.filter((_, i) => i % 20 < 19)]));
+    expect(within(card()).getByText('Average scanned stock').closest('li')?.textContent).toMatch(/\+0\.2%/);
     expect(said()).toMatch(/As the test first counted setups, the gap was \+10\.2% against the average scanned stock and \+\d+\.\d% against the fund\./);
     expect(said()).toContain('Each stock counts once in each four-week stretch.');
     expect(said()).toContain('That changed on 24 Dec 2026, after some results had been seen.');
@@ -111,22 +144,91 @@ describe('AgainstTheMarket', () => {
     expect(said()).toContain('The score on your screens comes from daily prices.');
   });
 
+  // Lyra-comms, 24 Dec 2026: the first count may sit one tap down only if the first view says when its verdict differs.
+  it('says on the first view, in its one sentence, when the first count gave a different verdict', () => {
+    const test = testScore(levelWithList);
+    const firstPassed: ScoreTest = { ...test, firstCounting: { ...test.firstCounting!, passMark: 'passed' } as ScoreTest['firstCounting'] };
+    show(firstPassed);
+    expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy, though the score passed as the test first counted setups.`);
+    cleanup();
+    // The same verdict from both counts: nothing is added, even though a row's gap differs between them.
+    show({ ...test, firstCounting: { ...test.firstCounting!, passMark: 'too_early' } as ScoreTest['firstCounting'] });
+    expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy.`);
+  });
+
   it('describes a reply kept from before the change the way it was counted', () => {
     const { basis: _basis, startedOn: _startedOn, restartedOn: _restartedOn, firstCounting: _firstCounting, ...older } = testScore(levelWithList);
-    render(<AgainstTheMarket test={older} today="2026-12-24" />);
+    show(older);
     expect(said()).toContain('Each setup counts once, until its stock has been out of the band for 7 days.');
     expect(said()).not.toMatch(/first counted|four-week stretch/);
   });
 
   it('gives no figure on a handful of setups', () => {
-    render(<AgainstTheMarket test={testScore(setups(1, 3, 5, 0))} />);
-    expect(screen.getAllByText('3 setups, too few to read yet')).toHaveLength(2);
+    show(testScore(setups(1, 3, 5, 0)));
+    expect(within(card()).getAllByText('3 setups, too few to read yet')).toHaveLength(2);
+    expect(answer()).toContain('Too early to say');
     // Nor in the line about the first counting, which rests on the same few.
     expect(said()).not.toContain('the gap was');
   });
 
-  it('draws nothing until a setup has a yardstick', () => {
-    const { container } = render(<AgainstTheMarket test={testScore(setups(5, 8, 2, null))} />);
-    expect(container.textContent).toBe('');
+  it('claims no result and prints no figure until a setup has a yardstick', () => {
+    show(testScore(setups(5, 8, 2, null)));
+    const words = plain(card());
+    expect(answer()).toContain('Too early to say');
+    expect(within(card()).getAllByText('Not measured yet')).toHaveLength(2);
+    // No gap and no return is printed ("Nasdaq-100" is the only figure on the card).
+    expect(words).not.toMatch(/%|[+-]\d+\.\d/);
+  });
+
+  describe('the picture', () => {
+    const withStretches = (stretches: StretchGap[]): ScoreTest => {
+      const test = testScore(levelWithList);
+      return { ...test, bands: test.bands.map((band) => ({ ...band, horizons: band.horizons.map((row) => (band.signalStatus === 'strong_setup' && row.horizon === '20d' ? { ...row, stretches } : row)) })) };
+    };
+    const bars = () => within(card()).getByRole('list', { name: 'Strong setups against the average scanned stock, four weeks to a bar' });
+    const fourWeekly = (count: number, from = Date.UTC(2026, 5, 15)): StretchGap[] =>
+      Array.from({ length: count }, (_, i) => ({ from: new Date(from + i * 28 * 86_400_000).toISOString().slice(0, 10), n: 20, differencePct: i % 2 ? -0.8 : 1.2 }));
+
+    it('draws one bar for each four weeks, ahead to the right and behind to the left, each with its figure', () => {
+      show(withStretches(fourWeekly(3)));
+      const rows = within(bars()).getAllByRole('listitem');
+      expect(rows.map((row) => row.textContent)).toEqual(['15 Jun+1.2', '13 Jul-0.8', '10 Aug+1.2']);
+      expect(rows.map((row) => row.querySelector('[data-bar]')?.getAttribute('data-bar'))).toEqual(['up', 'down', 'up']);
+      expect(plain(card())).toContain('Each bar is four weeks, in points after costs.');
+      expect(plain(card())).not.toMatch(/the latest|Right is ahead/);
+    });
+
+    it('never prints a gap that rounds to nothing as a fall', () => {
+      show(withStretches([{ from: '2026-06-15', n: 20, differencePct: -0.04 }, { from: '2026-07-13', n: 20, differencePct: 0.9 }]));
+      const [level] = within(bars()).getAllByRole('listitem');
+      expect(level.textContent).toBe('15 Jun0.0');
+      expect(level.querySelector('[data-bar]')).toBeNull();
+    });
+
+    it('shows the latest year of stretches, says how many there are, and names the year once they cross one', () => {
+      show(withStretches(fourWeekly(STRETCHES_SHOWN + 2)));
+      const rows = within(bars()).getAllByRole('listitem');
+      expect(rows).toHaveLength(STRETCHES_SHOWN);
+      expect(rows[0].textContent).toContain('10 Aug 26');
+      expect(rows[rows.length - 1].textContent).toContain('14 Jun 27');
+      expect(plain(card())).toContain(`Each bar is four weeks, in points after costs, the latest ${STRETCHES_SHOWN} of ${STRETCHES_SHOWN + 2}.`);
+    });
+
+    it('shows four weeks with no Strong setup as a dated row with no bar, so a gap in time is seen', () => {
+      // The test leaves an empty stretch out of its list: 13 Jul and 10 Aug are missing here.
+      show(withStretches([{ from: '2026-06-15', n: 20, differencePct: 1.2 }, { from: '2026-09-07', n: 20, differencePct: -0.8 }]));
+      const rows = within(bars()).getAllByRole('listitem');
+      expect(rows.map((row) => row.textContent)).toEqual(['15 Jun+1.2', '13 Julnone', '10 Augnone', '7 Sep-0.8']);
+      expect(rows.map((row) => row.querySelector('[data-bar]')?.getAttribute('data-bar') ?? null)).toEqual(['up', null, null, 'down']);
+    });
+
+    it('leaves out a stretch with no setups, and draws no picture from a reply without stretches', () => {
+      show(withStretches([{ from: '2026-06-15', n: 0, differencePct: 0 }, { from: '2026-07-13', n: 20, differencePct: 0.9 }]));
+      expect(within(bars()).getAllByRole('listitem')).toHaveLength(1);
+      cleanup();
+      show(testScore(levelWithList));
+      expect(within(card()).queryByRole('list', { name: /four weeks to a bar/ })).toBeNull();
+      expect(plain(card())).not.toContain('Each bar is four weeks');
+    });
   });
 });
