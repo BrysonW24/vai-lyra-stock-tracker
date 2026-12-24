@@ -93,6 +93,10 @@ export interface TradePlan {
   worstCaseLossDollars: number | null;
   /** Reward-to-risk to the target (null when no target/stop). */
   rMultipleToTarget: number | null;
+  /** What is kept if the target is reached, after the cost to buy and sell. Null with no target above the entry, or no shares. */
+  gainAtTargetDollars: number | null;
+  /** The price at which a sale covers the cost to buy and sell. Null when no share fits. */
+  costsCoveredPrice: number | null;
   /** Win rate the R:R would need to break even (null when no target/stop). */
   breakEvenWinRatePct: number | null;
   cost: TradeCost;
@@ -240,6 +244,13 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     breakEvenWinRatePct = round2((stopDistancePerShare / (reward + stopDistancePerShare)) * 100);
   }
 
+  // The gain side of the same plan, and the price that pays for the round trip. Money rounds to the cent,
+  // a price under a dollar to four places, as the page prints it.
+  const aboveEntry = input.targetPrice && input.targetPrice > entryPrice ? input.targetPrice : null;
+  const gainAtTargetDollars = aboveEntry && shares > 0 ? round2(shares * (aboveEntry - entryPrice) - cost.roundTripCost) : null;
+  const coveredAt = shares > 0 ? entryPrice + cost.roundTripCost / shares : null;
+  const costsCoveredPrice = coveredAt === null ? null : coveredAt >= 1 ? round2(coveredAt) : Math.round(coveredAt * 10_000) / 10_000;
+
   // Expectancy, net of friction.
   let expectancy: Expectancy | null = null;
   let expectancyNetPct: number | null = null;
@@ -248,18 +259,15 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     expectancy = computeExpectancy(input.outcome);
     expectancyNetPct = round2(expectancy.expectedValuePct - cost.breakEvenMovePct);
     // A claim about the average outcome is made only from measured history, the same rule as the
-    // figure: on illustrative rates there is no negative-expectancy flag and no note.
+    // figure: on illustrative rates there is no flag about the average, or about costs against it, and no note.
     if (expectancy.edge === 'negative') {
       if (provenance === 'measured') {
         flags.push('negative-expectancy');
         notes.push('On measured history the setup has negative expectancy before costs - the average outcome loses money.');
       }
-    } else if (expectancy.edge === 'positive' && expectancyNetPct <= 0) {
+    } else if (provenance === 'measured' && expectancy.edge === 'positive' && expectancyNetPct <= 0) {
       flags.push('cost-exceeds-edge');
       notes.push('The gross edge is positive but round-trip friction wipes it out - after costs there is nothing left for this account size.');
-    }
-    if (provenance === 'illustrative') {
-      notes.push('The expectancy uses ILLUSTRATIVE base rates (no measured live history yet), not proven results - treat it as a placeholder, not evidence.');
     }
   }
 
@@ -279,6 +287,8 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     themeExposurePct,
     worstCaseLossDollars,
     rMultipleToTarget,
+    gainAtTargetDollars,
+    costsCoveredPrice,
     breakEvenWinRatePct,
     cost,
     expectancy,
@@ -301,9 +311,10 @@ export function withMeasuredExpectancyOnly(plan: TradePlan): TradePlan {
 
 /**
  * A plain-English, research-only rendering of a plan - used for the AI tool citation and the
- * copy-paste trade ticket. No advice verbs; every line is a computed fact.
+ * copy-paste trade ticket. No advice verbs; every line is a computed fact. `pastSignals` is how past
+ * signals like this one turned out, in words; it takes the place of an expectancy there is no figure for.
  */
-export function renderTradePlanText(plan: TradePlan): string {
+export function renderTradePlanText(plan: TradePlan, pastSignals?: string): string {
   const lines: string[] = [];
   lines.push(`Trade plan sketch for ${plan.symbol} (research only, not advice):`);
   lines.push(`- Entry ${plan.entryPrice}${plan.stopPrice ? `, stop ${plan.stopPrice}` : ', no stop set'}${plan.targetPrice ? `, target ${plan.targetPrice}` : ''}.`);
@@ -323,6 +334,8 @@ export function renderTradePlanText(plan: TradePlan): string {
   // printed to the clipboard reads as a precise expected return Lyra has not earned.
   if (plan.expectancy && plan.provenance === 'measured') {
     lines.push(`- Expectancy (measured): ${plan.expectancy.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
+  } else if (pastSignals) {
+    lines.push(`- ${pastSignals}.`);
   } else {
     lines.push('- Expectancy: not enough history yet.');
   }

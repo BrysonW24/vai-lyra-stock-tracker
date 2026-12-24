@@ -11,8 +11,9 @@ import { smallTargets } from './tap-sizes';
  * an error, sends the reader away to sign in, shows the crash page, or a sheet will not open. CI keeps the folder:
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>.png        the screen as it first shows
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>-full.png   its whole length
- *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything tappable under 44px, as a list,
- *                                                                          measured as a touch phone at 375
+ *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything pressable under the floor, as a list:
+ *                                                                          44px as a touch phone at 375, 24px with a
+ *                                                                          mouse at 1280
  * The tap-size list is a report for a person to read. It fails nothing.
  */
 
@@ -87,6 +88,15 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];
 
+/** A finger needs 44px. */
+const FINGER_FLOOR = 44;
+/**
+ * A mouse needs less, and at laptop width the app keeps its controls compact on purpose (header-touch-490.e2e.ts
+ * holds it to that). 24px is the smallest target WCAG 2.2 allows any pointer (2.5.8), so that is the floor there:
+ * against 44 every laptop list carried the same by-design lines, which hid anything truly small.
+ */
+const MOUSE_FLOOR = 24;
+
 /**
  * The tap-size list for one screen (see tap-sizes.ts). At phone width it is measured as a touch phone: the app
  * gives many controls their 44px floor only where the pointer is a finger, so a mouse-sized reading lists
@@ -94,13 +104,15 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
  */
 async function listSmallTargets(page: Page, name: string, width: number) {
   const phone = width < 700;
+  const floor = phone ? FINGER_FLOOR : MOUSE_FLOOR;
   const touch = phone ? await page.context().newCDPSession(page) : null;
   await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  const small = await page.evaluate(smallTargets);
+  const small = await page.evaluate(smallTargets, floor);
   await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await touch?.detach();
   mkdirSync('signed-in-pictures/tap-sizes', { recursive: true });
-  writeFileSync(`signed-in-pictures/tap-sizes/${name}.txt`, small.length ? `${small.join('\n')}\n` : 'Nothing tappable is under 44px.\n');
+  const how = phone ? 'as a touch phone' : 'with a mouse';
+  writeFileSync(`signed-in-pictures/tap-sizes/${name}.txt`, small.length ? `${small.join('\n')}\n` : `Nothing pressable is under ${floor}px, measured ${how}.\n`);
 }
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {

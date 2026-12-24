@@ -3,7 +3,7 @@
 import { Newspaper } from 'lucide-react';
 import { rowLine, rowTitle, useBookSymbols, type BriefingCompany } from '@/components/briefing/BriefingView';
 import { HeadlineRow, TextAction } from '@/components/ScreenKit';
-import type { Briefing } from '@/lib/briefing';
+import { storyHref, storyId, type Briefing } from '@/lib/briefing';
 import type { BriefingBook } from '@/lib/updates/book';
 import { LocalTime } from '@/components/LocalTime';
 import { personalise } from '@/lib/updates/personalise';
@@ -11,7 +11,7 @@ import { personalise } from '@/lib/updates/personalise';
 /**
  * The same book order as the full briefing, including Solo's device-only symbols, and the same words on
  * each row: the news in bold, then the ticker, the company and what it does. The source comes last here,
- * because these rows do not open.
+ * because these rows do not open here: each opens its own story in the full briefing.
  */
 export function BriefingPreview({ briefing, book, companies = {} }: {
   briefing: Briefing;
@@ -35,7 +35,7 @@ export function BriefingPreview({ briefing, book, companies = {} }: {
               title={rowTitle(item)}
               {...(symbol ? { symbol } : { icon: Newspaper, group: 'research' as const })}
               meta={[rowLine(item, companies), item.sources[0]?.label].filter(Boolean).join(' · ')}
-              href="/briefing"
+              href={storyHref(storyId(briefing.date, item))}
             />
           );
         })}

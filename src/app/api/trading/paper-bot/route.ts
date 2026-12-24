@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
 import { buildPaperOrderIntent } from '@/lib/trading/order-intent-builder';
 import { signClaim, verifyClaim, type IntentClaim, type IntentStage } from '@/lib/trading/intent-signing';
-import { DEMO_OWNER } from '@/lib/trading/notifications-store';
+import { alertOwner, SIGN_IN_UNREAD } from '@/lib/trading/paper-account-repo';
 
 interface PaperBotRequest {
   action: 'propose' | 'approve' | 'execute';
@@ -44,23 +44,9 @@ async function dispatchPaperBotNotification(params: {
   if (!user) return;
 
   try {
-    if (params.run.status === 'proposed' && params.run.intent) {
-      await dispatchNotificationEvent(supabase, {
-        userId: user.id,
-        type: 'paper_approval_required',
-        severity: 'high',
-        title: `${params.run.intent.symbol} paper approval required`,
-        body: `${params.run.intent.side.toUpperCase()} ${params.run.intent.quantity} ${params.run.intent.symbol} is waiting for approval.`,
-        triggerReason: 'The deterministic paper-bot risk gate passed and manual approval is required.',
-        symbol: params.run.intent.symbol,
-        relatedEntityType: 'order_intent',
-        relatedEntityId: params.run.intent.id,
-        relevanceScore: 100,
-        url: '/paper-bot',
-        dedupeKey: `paper_approval_required:${params.run.intent.id}`,
-        payload: { intent: params.run.intent, report: params.run.report },
-      });
-    } else if (params.run.status === 'blocked_by_risk' && params.run.intent) {
+    // No alert for a draft waiting for approval. The draft and its token live only in the tab that made it, so
+    // the alert opened an empty form, moments after the reader's own tap. It can come back once drafts are kept.
+    if (params.run.status === 'blocked_by_risk' && params.run.intent) {
       await dispatchNotificationEvent(supabase, {
         userId: user.id,
         type: 'risk_blocked',
@@ -113,8 +99,10 @@ export async function POST(request: NextRequest) {
     const tour = Boolean(guard.body.tour);
     // caller binds the signed capability so one user's token cannot be replayed by another.
     const caller = guard.identity;
-    // flagOwner scopes the notification feed (per signed-in user, else the shared demo bucket).
-    const flagOwner = guard.authenticated ? guard.identity : DEMO_OWNER;
+    // Scopes the notification feed to the caller.
+    const alerts = await alertOwner(guard);
+    if (alerts === 'unread') return NextResponse.json({ ok: false, reason: SIGN_IN_UNREAD });
+    const flagOwner = alerts.owner;
 
     if (action === 'propose') {
       if (tour) {
@@ -210,6 +198,8 @@ export async function POST(request: NextRequest) {
       }
 
       const run = await executeBotRun(intent, flagOwner);
+      // The account did not keep it: say so in words, with no fill to show and no message sent.
+      if (run.status === 'error') return NextResponse.json({ ok: false, reason: run.error ?? 'error' });
       await dispatchPaperBotNotification({ action: 'execute', symbol: intent.symbol, run });
       return NextResponse.json({ ok: true, ...run });
     }

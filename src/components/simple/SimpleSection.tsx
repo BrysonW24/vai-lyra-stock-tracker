@@ -27,8 +27,8 @@ export function SimpleSection({
   icon?: LucideIcon;
   /** Which Explore group the widget belongs to: it colours the icon tile, never a status. */
   group?: 'desk' | 'discover' | 'research' | 'practice' | 'learn';
-  /** A few words under the title. */
-  sub?: string;
+  /** A few words under the title. A node only for words that go when the thing they name does. */
+  sub?: ReactNode;
   /** Where the arrow goes. Omit for a block with no deeper surface. */
   href?: string;
   /** For a widget that opens something on this page (Ask): the whole header row is the button. */

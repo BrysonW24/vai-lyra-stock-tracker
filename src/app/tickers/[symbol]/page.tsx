@@ -6,6 +6,9 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
+import { WhatIsNew } from '@/components/tickers/WhatIsNew';
+import { YourPositionCard } from '@/components/tickers/YourPositionCard';
+import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
@@ -72,6 +75,11 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   }
 
   const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
+  const held = data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase());
+  // An account's holdings arrive priced, so the card can draw their figures. A browser with no database keeps
+  // its lots on the device, unpriced and with their splits unread: it keeps the plain sentence for now.
+  const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
+  const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
   return (
     <AppShell data={data}>
@@ -82,19 +90,31 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           watching={Boolean(watch)}
           series={history.series}
           accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
+          // With a position the card says what is held, and the sentence under it is left to the watch rule.
           book={
-            <YourBookOnName
-              symbol={signal.symbol}
-              mode={data.mode}
-              heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
-              watching={Boolean(watch)}
-            />
+            position ? (
+              <div className="grid gap-[12px]">
+                <YourPositionCard symbol={signal.symbol} position={position} />
+                {bookSentence}
+              </div>
+            ) : (
+              bookSentence
+            )
           }
           // A sample row has no real closes to draw, so the card is left out there.
           doing={
             data.mode !== 'demo' && signal.sample !== true ? (
               <Suspense fallback={<HowItIsDoingLoading />}>
                 <HowItIsDoing symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
+          // row is not a real name's read, and a copy with no database has nothing stored.
+          whatIsNew={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={null}>
+                <WhatIsNew symbol={signal.symbol} />
               </Suspense>
             ) : undefined
           }

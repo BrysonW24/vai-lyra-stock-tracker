@@ -57,6 +57,46 @@ describe('buildTradePlan sizing', () => {
   });
 });
 
+describe('buildTradePlan gain at the target and the price that covers costs', () => {
+  it('is what is kept at the target after the cost to buy and sell', () => {
+    // 50 shares bought at 10, sold at 13: 150 before costs.
+    const p = buildTradePlan({ ...base, targetPrice: 13 });
+    expect(p.shares).toBe(50);
+    expect(p.gainAtTargetDollars).toBe(Math.round((150 - p.cost.roundTripCost) * 100) / 100);
+    expect(p.gainAtTargetDollars).toBeLessThan(150);
+  });
+
+  it('has no gain without a target above the entry', () => {
+    expect(buildTradePlan(base).gainAtTargetDollars).toBeNull();
+    expect(buildTradePlan({ ...base, targetPrice: 10 }).gainAtTargetDollars).toBeNull();
+    expect(buildTradePlan({ ...base, targetPrice: 9.5 }).gainAtTargetDollars).toBeNull();
+  });
+
+  it('can be a loss when the target barely clears the entry', () => {
+    const p = buildTradePlan({ ...base, targetPrice: 10.01 });
+    expect(p.gainAtTargetDollars).toBeLessThan(0);
+  });
+
+  it('prices the sale that pays for the round trip, to the cent', () => {
+    const p = buildTradePlan(base);
+    expect(p.costsCoveredPrice).toBe(Math.round((10 + p.cost.roundTripCost / 50) * 100) / 100);
+    expect(p.costsCoveredPrice).toBeGreaterThan(10);
+  });
+
+  it('keeps four places for a price under a dollar', () => {
+    const p = buildTradePlan({ ...base, entryPrice: 0.5, stopPrice: 0.45 });
+    expect(p.shares).toBeGreaterThan(0);
+    expect(p.costsCoveredPrice).toBe(Math.round((0.5 + p.cost.roundTripCost / p.shares) * 10_000) / 10_000);
+  });
+
+  it('has neither when no share fits', () => {
+    const p = buildTradePlan({ ...base, entryPrice: 6000, stopPrice: 5900, targetPrice: 7000 });
+    expect(p.shares).toBe(0);
+    expect(p.gainAtTargetDollars).toBeNull();
+    expect(p.costsCoveredPrice).toBeNull();
+  });
+});
+
 describe('buildTradePlan cost + expectancy', () => {
   it('flags cost drag on a tiny cross-currency position', () => {
     const p = buildTradePlan({
@@ -94,6 +134,25 @@ describe('buildTradePlan cost + expectancy', () => {
     expect(p.expectancy?.edge).toBe('positive');
     expect(p.expectancyNetPct).not.toBeNull();
     expect(p.flags).toContain('cost-exceeds-edge');
+  });
+
+  it('raises no flag and no note of any kind from rates that were not measured', () => {
+    const thin = { symbol: 'THIN', entryPrice: 5, stopPrice: 4.5, accountSize: 300, riskPercentPerTrade: 2, crossCurrency: true, liquidity: 15 };
+    const rates = [
+      { winRatePct: 52, avgWinPct: 1.5, avgLossPct: 1.3 },
+      { winRatePct: 70, avgWinPct: 2, avgLossPct: 8 },
+      { winRatePct: 74, avgWinPct: 12.7, avgLossPct: 7.1 },
+      { winRatePct: 0, avgWinPct: 0, avgLossPct: 0 },
+    ];
+    for (const plan of [thin, base]) {
+      const without = buildTradePlan(plan);
+      for (const outcome of rates) {
+        for (const provenance of ['illustrative', undefined] as const) {
+          const p = buildTradePlan({ ...plan, outcome, provenance });
+          expect([p.flags, p.notes]).toEqual([without.flags, without.notes]);
+        }
+      }
+    }
   });
 
   it('marks concept-stage names lottery-tier', () => {
@@ -215,6 +274,12 @@ describe('expectancy leaves the engine as a figure only from measured history', 
     const text = renderTradePlanText(plan);
     expect(text).toContain(`- Expectancy (measured): ${plan.expectancy?.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
     expect(text).not.toContain('not enough history yet');
+  });
+
+  it('copies how past signals turned out where there is no measured expectancy', () => {
+    const text = renderTradePlanText(buildTradePlan(base), '4 of 6 past signals like this rose above costs after 20 trading days');
+    expect(text).toContain('- 4 of 6 past signals like this rose above costs after 20 trading days.');
+    expect(text).not.toContain('Expectancy');
   });
 
   it('hands the AI tool a plan without the number unless it was measured', () => {

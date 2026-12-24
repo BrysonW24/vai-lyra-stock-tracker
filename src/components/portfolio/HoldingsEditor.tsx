@@ -158,7 +158,8 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
 
   const fee = form.noCost || !form.fee.trim() ? 0 : toNumber(form.fee);
   const editing = screen.name === 'form' ? screen.editing : null;
-  const canSkipCost = editing ? !(editing.price > 0) : soloMode;
+  // A new holding may be saved with no cost where the book is kept on this device: Solo, and a visitor on Look around.
+  const canSkipCost = editing ? !(editing.price > 0) : soloMode || data.lookAround === true;
   const wait =
     !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol) || /\s/.test(form.symbol.trim()) ? 'Type a ticker symbol, like NVDA, to go on.'
     : !editing && lots(symbol) > 0 ? `${symbol} is already in your holdings. Go back to the list and change it there.`

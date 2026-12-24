@@ -1,1 +1,0 @@
-{"title":"Each price check asks Yahoo once, not twice","highlights":["Behind the scenes, the scan now asks the price source once for each stock instead of twice, so it makes about half as many requests. Scores and prices do not change. This is the room Lyra needs before it can cover more stocks."],"bump":"patch"}

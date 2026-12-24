@@ -1,10 +1,10 @@
 'use client';
 
-import { Action, IconTile, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, KeyRound, Trash2, UserX } from 'lucide-react';
+import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, KeyRound, Trash2 } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -22,15 +22,15 @@ import {
   saveProfile,
   withoutAiKey,
 } from '@/lib/account';
-import { DELETE_ACCOUNT_PROMPT } from '@/lib/account-delete-prompt';
+import { DELETE_ACCOUNT_ASK, DELETE_ACCOUNT_LEAVES, DELETE_ACCOUNT_LOSS } from '@/lib/account-delete-prompt';
+import { DATA_HANDLING_HREF, DATA_HANDLING_LABEL } from '@/components/account/DataHandling';
 import { KeepActivitySwitch } from '@/components/account/KeepActivitySwitch';
 import { AdvancedSettings } from '@/components/account/AdvancedSettings';
-import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
-import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
+import { ClearLocalDataSheet, DOWNLOAD_COPY_LABEL, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
-import { PageHeader, OpeningRow } from '@/components/ScreenKitForms';
+import { PageHeader, OpeningRow, Sheet, TextField } from '@/components/ScreenKitForms';
 import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
 import { OWN_KEY_ID, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
@@ -79,7 +79,8 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title
   },
   data: {
     title: 'Data and privacy',
-    subtitle: 'Lyra is research software, not a broker, and never holds your money or trades.',
+    // account-data.html: the title alone.
+    subtitle: '',
   },
   advanced: {
     title: 'Advanced',
@@ -142,11 +143,23 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const [deleteConfirmation, setDeleteConfirmation] = useState<string | null>(null);
   const [privacyNote, setPrivacyNote] = useState<string | null>(null);
   const deleteOpenerRef = useRef<HTMLButtonElement>(null);
-  const deleteInputRef = useRef<HTMLInputElement>(null);
+  const deleteFormRef = useRef<HTMLFormElement>(null);
   const deleteOpen = deleteConfirmation !== null;
+  // The sheet opens on the box to type in, not on its Close button.
   useEffect(() => {
-    if (deleteOpen) deleteInputRef.current?.focus();
+    if (deleteOpen) deleteFormRef.current?.querySelector('input')?.focus();
   }, [deleteOpen]);
+  /**
+   * Closing forgets what was typed and hands focus back to the row that opened the sheet. A delete that
+   * is under way cannot be walked away from: the sheet stays (Close, the scrim, Escape and Cancel all do
+   * nothing) until the server has answered.
+   */
+  const closeDelete = useCallback(() => {
+    if (serverDeleteBusy) return;
+    setDeleteConfirmation(null);
+    setPrivacyNote(null);
+    deleteOpenerRef.current?.focus();
+  }, [serverDeleteBusy]);
   const [clearOpen, setClearOpen] = useState(false);
   const closeClear = useCallback(() => setClearOpen(false), []);
   // Export and delete act on an account; a reader with no session has none to export or delete.
@@ -295,7 +308,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
       return;
     }
     if (!saveProfile(profile)) {
-      setProfileSaveError('Could not save on this device. Check browser storage permissions and try again.');
+      setProfileSaved(false);
+      // The notice's headline says it was not saved; this is what to do about it.
+      setProfileSaveError('Check browser storage permissions and try again.');
       return;
     }
     // Also sync to backend if Supabase is configured (non-blocking, resilient to errors).
@@ -374,15 +389,18 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
       <div className="space-y-2.5">
         {section === 'profile' && (
-        // account-profile.html: the form alone in one card, the page title above it, one primary button.
+        // account-profile.html: the form alone in one card, the page title above it, then the one primary
+        // button and the line that says where it is saved, both under the card.
+        <>
         <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
           <div className="space-y-2.5">
             <div>
-              <div className="flex flex-col items-center gap-1.5 text-center">
+              {/* The render's .who: the 56px icon, then Change icon beside it. */}
+              <div className="flex items-center gap-[12px]">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
-                <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-3xl">
+                <label className="relative grid h-[56px] w-[56px] shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-well text-[28px]">
                   <span aria-hidden>{profile.avatarEmoji || '🦎'}</span>
                   <input
                     id="acct-emoji"
@@ -467,15 +485,19 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 </select>
               </div>
             </div>
-            <div className="grid gap-1 pt-1">
-              <Action block onClick={commitProfile}>Save</Action>
-              <SavedTick show={profileSaved} />
-            </div>
-            {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
-            {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}
-            {(deviceOnly || signedIn !== null) && <SourceLine words={signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />}
           </div>
         </section>
+        {/* A save that failed, as drawn: the red notice, Try again, and a foot line that says nothing changed. */}
+        {profileSaveError && <Notice kind="trouble" headline="Not saved" lines={[profileSaveError]} />}
+        <div className="grid gap-1">
+          <Action block onClick={commitProfile}>{profileSaveError ? 'Try again' : 'Save'}</Action>
+          <SavedTick show={profileSaved} />
+        </div>
+        {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}
+        {(deviceOnly || signedIn !== null) && (
+          <SourceLine words={profileSaveError ? 'Nothing was changed.' : signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />
+        )}
+        </>
         )}
 
 
@@ -667,110 +689,79 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         )}
 
         {section === 'data' && (
+        // account-data.html: three cards, the delete of what was kept between them, one foot line.
         <>
-        <p className="px-1 text-sub text-ink-2">
-          {soloMode ? 'Your Solo book lives only in this browser.' : signedIn ? 'Your account syncs across devices.' : 'Your preferences are on this device.'}
-        </p>
         <ListCard title="Your data">
           <PlainRow name="What Lyra knows" href="/account/knows" icon={Eye} group="discover" chevron />
           <PlainRow name="Stored data" href="/data" icon={Database} group="discover" chevron />
           {soloMode && <DownloadCopyButton row />}
+          {/* Signed in, the copy is the account's: the same row name, as drawn. */}
           {isSupabaseConfigured() && signedIn && (
-            <ActRow href="/api/account/export" icon={Download} group="discover" name="Export my data" />
+            <ActRow href="/api/account/export" icon={Download} group="discover" name={DOWNLOAD_COPY_LABEL} chevron />
           )}
         </ListCard>
         {(soloMode || signedIn) && <KeepActivitySwitch />}
-        {/* Row 436: the clear is in its own card, away from "Download a copy". */}
+        {/* Row 436: the clear is in its own card, away from "Download a copy". Its warning is in the sheet it opens. */}
         <ListCard title="Remove">
           <ActRow
-            icon={Trash2}
             name={CLEAR_LOCAL_LABEL}
             second={
               soloMode
-                ? ['This browser is the only place your Solo book lives.', 'Download a copy first if you may want it back.']
+                ? 'This browser is the only place your Solo book lives'
                 : signedIn
-                  ? ['Clears what this browser keeps.', 'Your account is not touched.']
-                  : 'Only what this browser keeps is removed.'
+                  ? 'Your account is not touched'
+                  : 'Only what this browser keeps is removed'
             }
+            chevron
             onClick={() => setClearOpen(true)}
           />
           {isSupabaseConfigured() && signedIn && (
-            <ActRow
-              icon={UserX}
-              name="Review account deletion"
-              buttonRef={deleteOpenerRef}
-              expanded={deleteOpen}
-              disabled={serverDeleteBusy}
-              onClick={() => {
-                if (deleteOpen) deleteInputRef.current?.focus();
-                else setDeleteConfirmation('');
-              }}
-              after={
-                <>
-                  {deleteOpen && (
-                    <form
-                      className="space-y-3 pb-3"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void deleteServerAccount();
-                      }}
-                    >
-                      <p id="account-delete-effects" className="text-sm leading-relaxed text-ink-2">{DELETE_ACCOUNT_PROMPT}</p>
-                      <label className="block max-w-xs space-y-1">
-                        <span className="block text-sm font-medium text-ink">Type DELETE to confirm</span>
-                        <input
-                          ref={deleteInputRef}
-                          value={deleteConfirmation}
-                          onChange={(event) => setDeleteConfirmation(event.target.value)}
-                          aria-describedby="account-delete-effects"
-                          autoComplete="off"
-                          spellCheck={false}
-                          disabled={serverDeleteBusy}
-                          className="min-h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-sm text-ink"
-                        />
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          disabled={serverDeleteBusy}
-                          onClick={() => {
-                            setDeleteConfirmation(null);
-                            setPrivacyNote(null);
-                            deleteOpenerRef.current?.focus();
-                          }}
-                          className="min-h-11 rounded-cell border border-line-strong bg-panel px-3 text-xs font-medium text-ink disabled:opacity-40"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={deleteConfirmation !== 'DELETE' || serverDeleteBusy}
-                          className="min-h-11 rounded-cell border border-negative/40 bg-negative/10 px-3 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
-                        >
-                          {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                  {privacyNote && <p role="status" className="pb-3 text-sm leading-snug text-ink-2">{privacyNote}</p>}
-                </>
-              }
-            />
+            <ActRow name="Delete my account" chevron buttonRef={deleteOpenerRef} disabled={serverDeleteBusy} onClick={() => setDeleteConfirmation('')} />
           )}
         </ListCard>
+        {privacyNote && !deleteOpen && <p role="status" className="px-1 text-sm leading-snug text-ink-2">{privacyNote}</p>}
         {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
-        <div className="px-1">
-          <details className="group">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">
-              How Lyra handles your data
-            </summary>
-            <p className="pb-2 text-sub leading-relaxed text-ink-2">
-            {soloMode
-              ? `Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser. It has no account or cloud copy. ${SOLO_TRADE_SENT} Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored.`
-              : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - never sold.'}
+        <Sheet open={deleteOpen} title="Delete my account" onClose={closeDelete}>
+          <form
+            ref={deleteFormRef}
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void deleteServerAccount();
+            }}
+          >
+            {/* While the delete runs the box and both buttons are switched off: nothing typed then can count. */}
+            <fieldset disabled={serverDeleteBusy} className="min-w-0 space-y-3">
+            <Notice kind="trouble" headline={DELETE_ACCOUNT_LOSS} />
+            {/* What goes and what deleting leaves behind, whole, one sentence to a line. */}
+            <p className="text-sub text-ink-2">
+              {[DELETE_ACCOUNT_ASK, ...DELETE_ACCOUNT_LEAVES].map((line) => (
+                <span key={line} className="block">
+                  {line}
+                </span>
+              ))}
             </p>
-          </details>
-        </div>
+            <TextField
+              label="Type DELETE to confirm"
+              placeholder="DELETE"
+              value={deleteConfirmation ?? ''}
+              onChange={setDeleteConfirmation}
+              input={{ autoComplete: 'off', autoCapitalize: 'characters' }}
+            />
+            {privacyNote && <p role="status" className="text-sm leading-snug text-ink-2">{privacyNote}</p>}
+            <div className="grid gap-2">
+              <Action quiet wide type="submit" disabled={deleteConfirmation !== 'DELETE' || serverDeleteBusy}>
+                {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
+              </Action>
+              <Action quiet wide onClick={closeDelete} disabled={serverDeleteBusy}>
+                Cancel
+              </Action>
+            </div>
+            </fieldset>
+          </form>
+        </Sheet>
+        {/* Lyra-comms, 24 Dec: the foot says "Private to you." and makes no "never sold" promise. */}
+        <SourceLine words="Private to you." href={DATA_HANDLING_HREF} linkLabel={DATA_HANDLING_LABEL} />
         </>
         )}
       </div>

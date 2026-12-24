@@ -1,9 +1,0 @@
-{
-  "title": "A phone now says when the scan behind the page is old",
-  "highlights": [
-    "If the last scan finished more than two hours ago, a strip at the top of every page on a phone says how long ago and gives the time, so you know how old the scores and setups are.",
-    "If the last scan stopped early, the strip says so, and that scores may be from an earlier scan.",
-    "A laptop already showed this as a small mark in the header. Nothing shows while scans are running on time."
-  ],
-  "bump": "patch"
-}

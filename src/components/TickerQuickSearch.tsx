@@ -74,7 +74,8 @@ export function TickerQuickSearch({ daily = false }: { daily?: boolean } = {}) {
   // Never squeezed to nothing: at 768 the header left this 1px wide (row 641).
   return (
     <div className={`relative flex min-w-0 flex-1 items-center sm:min-w-[8rem] md:min-w-[10rem] lg:max-w-[380px] ${daily ? 'xl:max-w-[420px]' : ''}`}>
-      <div className={`flex w-full items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 max-sm:h-11 max-sm:gap-[8px] max-sm:rounded-control max-sm:border-0 max-sm:px-[12px] max-sm:py-0 max-sm:ring-1 max-sm:ring-inset max-sm:ring-line-strong max-sm:focus-within:ring-blue-focus [@media(pointer:coarse)]:py-0 focus-within:border-blue-focus focus-within:ring-1 focus-within:ring-blue-focus transition-all ${daily ? 'xl:h-11 xl:gap-[8px] xl:rounded-control xl:px-[12px]' : ''}`}>
+      {/* A label, so a press on the icon or the padding lands in the field: the whole box is the target. */}
+      <label className={`flex w-full cursor-text items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 max-sm:h-11 max-sm:gap-[8px] max-sm:rounded-control max-sm:border-0 max-sm:px-[12px] max-sm:py-0 max-sm:ring-1 max-sm:ring-inset max-sm:ring-line-strong max-sm:focus-within:ring-blue-focus [@media(pointer:coarse)]:py-0 focus-within:border-blue-focus focus-within:ring-1 focus-within:ring-blue-focus transition-all ${daily ? 'xl:h-11 xl:gap-[8px] xl:rounded-control xl:px-[12px]' : ''}`}>
         <Search size={16} strokeWidth={1.75} className={`shrink-0 text-ink-3 sm:size-[14px] ${daily ? 'xl:size-4' : ''}`} />
         <input
           ref={inputRef}
@@ -89,7 +90,12 @@ export function TickerQuickSearch({ daily = false }: { daily?: boolean } = {}) {
             setActiveIdx(-1);
           }}
           onFocus={() => setFocused(true)}
-          onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+          onBlur={() =>
+            // A press on the box's own padding leaves the field and comes straight back: keep the list up for that.
+            window.setTimeout(() => {
+              if (document.activeElement !== inputRef.current) setFocused(false);
+            }, 150)
+          }
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' && showSuggestions) {
               e.preventDefault();
@@ -108,7 +114,7 @@ export function TickerQuickSearch({ daily = false }: { daily?: boolean } = {}) {
           }}
           className={`min-w-0 flex-1 bg-transparent text-xs text-ink-title placeholder:text-ink-3 ${daily ? 'xl:text-body xl:placeholder:text-body' : ''} max-sm:text-body max-sm:placeholder:text-body outline-none ${TAP}`}
         />
-      </div>
+      </label>
 
       {showSuggestions && (
         <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-panel border border-line-strong bg-well shadow-[0_10px_30px_rgba(0,0,0,0.8)]">
