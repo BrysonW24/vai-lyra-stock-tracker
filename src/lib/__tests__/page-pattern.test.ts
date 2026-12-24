@@ -1,19 +1,17 @@
-import { readdirSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { countedName } from '@/lib/counted-buttons';
 import { pagePattern } from '@/lib/page-pattern';
-
-/** Every page folder that takes a name in its address, as Next.js reads it. */
-const named = readdirSync(path.resolve('src/app'), { recursive: true })
-  .map((file) => String(file).split(path.sep).filter((part) => !/^\(.*\)$/.test(part)).join('/'))
-  .filter((file) => file.endsWith('/page.tsx') && file.includes('['))
-  .map((file) => `/${file.slice(0, -'/page.tsx'.length)}`);
+import { appRoutes } from '../../../tests/e2e/routes';
 
 describe('the page an address belongs to', () => {
-  it('knows every page that takes a name, so its views are counted together', () => {
-    expect(named.length).toBeGreaterThan(8);
-    expect(named.map((page) => pagePattern(page.replace(/\[[^\]]+\]/g, 'QZXW')))).toEqual(named);
+  it('knows every page in src/app', () => {
+    const pages = appRoutes();
+    expect(pages.length).toBeGreaterThan(80);
+    const missing = pages.filter((page) => pagePattern(page.replace(/\[[^\]]+\]/g, 'QZXW')) !== page).sort();
+    expect(
+      missing,
+      `Visits to a page that isn't listed are counted as '/other'. Add this to PAGES in src/lib/page-pattern.ts: ${missing.map((page) => `'${page}'`).join(', ')}`,
+    ).toEqual([]);
   });
 
   it('keeps a written address and drops the end slash', () => {

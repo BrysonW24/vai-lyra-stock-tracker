@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { cutAddress, scrubSentryEvent } from '@/lib/sentry-scrub';
+import { cutAddress, cutWords, scrubSentryEvent } from '@/lib/sentry-scrub';
 
 describe('scrubSentryEvent', () => {
   it('removes the request body - it is where users put their own AI keys and conversations', () => {
@@ -52,6 +52,31 @@ describe('scrubSentryEvent', () => {
       contexts: { nextjs: { request_path: '/tickers/[symbol]' }, trace: { data: { 'http.response.status_code': 500 } } },
       exception: { values: [{ value: 'fetch failed: https://quotes.example/other', stacktrace: { frames: [{ filename: 'https://lyra.example/tickers/[symbol]' }, { filename: 'app:///_next/static/chunks/app/page.js' }] } }] },
       spans: [{ description: 'GET https://db.example/rest/v1/holdings', data: { 'http.request.method': 'GET' } }],
+    });
+  });
+
+  it('cuts an address wherever it sits in a message', () => {
+    for (const [words, cut] of [
+      ['[/holdings?date=QZXW]', '[/holdings'],
+      ['at:/holdings?date=QZXW', 'at:/holdings'],
+      ['x,https://a.b/tickers/QZXW', 'x,https://a.b/tickers/[symbol]'],
+      ['<https://a.b/tickers/QZXW>', '<https://a.b/tickers/[symbol]>'],
+      ['read a.b/tickers/QZXW, then localhost:3000/tickers/QZXW', 'read a.b/tickers/[symbol] then localhost:3000/tickers/[symbol]'],
+      ['failed (/api/x?ids=QZXW,QZXY)', 'failed (/api/x'],
+      ['{"url":"\\/tickers\\/QZXW"}', '{"url":"\\/tickers/[symbol]"}'],
+      ['GET /tickers/[symbol]', 'GET /tickers/[symbol]'],
+      ['and/or in src/lib/data.ts', 'and/or in src/lib/data.ts'],
+    ]) expect(cutWords(words)).toBe(cut);
+  });
+
+  it('drops a part, a tag or a context nobody listed', () => {
+    const event = scrubSentryEvent({
+      event_id: 'e1', level: 'error', tags: { runtime: 'node', holding: 'QZXW' }, fingerprint: ['QZXW'], user: { ip_address: '203.0.113.7' }, a_later_part: 'QZXW',
+      contexts: { browser: { name: 'Safari' }, state: { holding: 'QZXW' } }, exception: { values: [{ mechanism: { type: 'x', data: { from: 'QZXW' } }, stacktrace: { frames: [{ function: 'f', vars: { symbol: 'QZXW' } }] } }] },
+    });
+    expect(event).toEqual({
+      event_id: 'e1', level: 'error', tags: { runtime: 'node' }, contexts: { browser: { name: 'Safari' } },
+      exception: { values: [{ mechanism: { type: 'x' }, stacktrace: { frames: [{ function: 'f' }] } }] },
     });
   });
 

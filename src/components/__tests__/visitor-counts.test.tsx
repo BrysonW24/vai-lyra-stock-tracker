@@ -179,6 +179,7 @@ const words = (el: HTMLElement) => `${el.getAttribute('aria-label') ?? ''} ${el.
 /** What the row, the plan or the question holds, as it could be found in a report full of times and ids. */
 const PRIVATE = /QZXW|Quillon|(?<![\d.])(?:1,?234\b(?!\.)|87\.65|91\.43|108,?160)|Smelter|Should I trim/;
 
+let breaks = 0;
 /** Something breaks after the presses, with a timing named as Sentry names them, and everything it would post is read. */
 async function breakAndReport(pressed: HTMLElement) {
   const label = `button[aria-label="${words(pressed)}"]`;
@@ -189,11 +190,17 @@ async function breakAndReport(pressed: HTMLElement) {
     Sentry.startInactiveSpan({ name: `GET /api/signals/QZXW?shares=1234`, op: 'http.client', attributes: { 'http.url': '/api/signals/QZXW', 'http.query': '?shares=1234' } }).end();
   });
   Sentry.startInactiveSpan({ name: label, op: 'ui.interaction.click', experimental: { standalone: true } }).end();
-  window.onerror!('Uncaught Error: it broke', here, 1, 1, new Error('it broke'));
+  // A page's own trace, whose name goes in the envelope's header.
+  Sentry.startNewTrace(() => Sentry.startSpan({ name: here, op: 'navigation' }, () => {}));
+  // A press's own, named after the pressed element.
+  Sentry.startNewTrace(() => Sentry.startInactiveSpan({ name: label, op: 'ui.interaction.click', experimental: { standalone: true } }).end());
+  // Sentry drops an error that repeats the last one, so each has its own words.
+  const broke = `it broke ${(breaks += 1)}`;
+  window.onerror!(`Uncaught Error: ${broke}`, here, 1, 1, new Error(`${broke} [${here}]`));
   await Sentry.flush(2000);
   const all = reports.join('\n');
   // The error, the page's timing and the press's own timing all came through.
-  expect(all).toContain('it broke');
+  expect(all).toContain(broke);
   expect(all).toContain('"type":"transaction"');
   expect(all).toContain('ui.interaction.click');
   expect(all).not.toMatch(PRIVATE);
@@ -238,6 +245,8 @@ describe('a press', () => {
   ])('on %s sends nothing', async (_name, page, screenShown, ready) => {
     await open(page, screenShown, ready);
     const pressed = await pressAll();
+    // Page speeds name an element by its id, so no id may name the holding, in an opened row either.
+    expect([...document.querySelectorAll('[id]')].map((el) => el.id).filter((id) => id.includes('QZXW'))).toEqual([]);
     // The presses did reach controls that name the holding, so a label sent would show below.
     expect([...pressed].some((el) => FROM_THE_PAGE.test(words(el)))).toBe(true);
     expect(presses()).toEqual([]);

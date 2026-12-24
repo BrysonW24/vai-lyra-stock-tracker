@@ -3,7 +3,7 @@
 // fork of this public repo) Sentry stays a complete no-op, so nothing is ever sent.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 import * as Sentry from '@sentry/nextjs';
-import { scrubSentryEvent } from './src/lib/sentry-scrub';
+import { plainEnvelopes, scrubSentryEvent } from './src/lib/sentry-scrub';
 
 const dsn = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN;
 
@@ -17,6 +17,7 @@ if (dsn) {
     sendDefaultPii: false,
     // ...and keep only what is safe of everything that does go out: no request body, no address,
     // no query and two plain headers (see src/lib/sentry-scrub.ts).
+    integrations: [plainEnvelopes],
     beforeSend: (event) => scrubSentryEvent(event),
     beforeSendTransaction: (event) => scrubSentryEvent(event),
   });

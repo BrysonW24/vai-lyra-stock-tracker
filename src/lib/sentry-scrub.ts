@@ -38,8 +38,15 @@ export function cutAddress(address: string): string {
   }
 }
 
+/** The marks that end a sentence or a bracket, not the address in it. */
+const bare = (address: string) => address.replace(address.includes('[') ? /[),.;:!}]+$/ : /[)\],.;:!}]+$/, '');
+
 /** Words with every address in them cut: 'GET /api/signals/NVDA' is 'GET /api/signals/[symbol]'. */
-const cutWords = (words: string) => words.replace(/(^|[\s"'`(=])(https?:\/\/[^\s"'`)]+|\/[\w%[(][^\s"'`)]*)/g, (_all, before: string, address: string) => `${before}${cutAddress(address)}`);
+export const cutWords = (words: string) =>
+  words
+    .replace(/https?:\/\/[^\s"'`<>]+/gi, (address) => cutAddress(bare(address)))
+    // One with no https:// in front, or only the page. 'and/or' and a file's 'src/lib' are not addresses.
+    .replace(/(^|[^\w/.])((?:localhost|[\w-]+(?:\.[a-z][\w-]*)+)?(?::\d+)?)(\/[\w%[(][^\s"'`<>]*)/gi, (_all, before: string, site: string, page: string) => `${before}${site}${cutAddress(bare(page))}`);
 
 const SAFE_WORDS = new Set([
   'sentry.op', 'sentry.origin', 'sentry.source', 'sentry.transaction', 'transaction', 'http.request.method', 'http.method', 'method', 'http.route', 'type', 'next.route', 'next.span_type',
@@ -71,16 +78,29 @@ function safeNote(note: Note): Note[] {
   return note.category?.startsWith('sentry.') ? [{ ...rest, message: message && cutWords(message) }] : [];
 }
 
+/** What an event may hold. Each part with words of its own is cut further below. */
+const SAFE_PARTS = new Set([
+  'event_id', 'type', 'timestamp', 'start_timestamp', 'platform', 'level', 'environment', 'release', 'dist', 'sdk', 'debug_meta', 'measurements', 'transaction_info',
+  'sdkProcessingMetadata', 'message', 'transaction', 'request', 'breadcrumbs', 'contexts', 'tags', 'exception', 'spans',
+]);
+/** What describes the browser or the server. The two that describe a request, `trace` and `nextjs`, are cut below. */
+const SAFE_CONTEXTS = new Set(['trace', 'nextjs', 'browser', 'os', 'device', 'app', 'runtime', 'culture', 'cloud_resource']);
+const SAFE_TAGS = new Set(['turbopack', 'runtime', 'level', 'handled', 'mechanism']);
+
+/** Drop every field that isn't on the list. */
+function keep(from: object | undefined, names: Set<string>) {
+  const fields = from as Fields | undefined;
+  if (fields) for (const name of Object.keys(fields)) if (!names.has(name)) delete fields[name];
+}
+
 interface EventLike {
   message?: unknown;
-  logentry?: unknown;
   transaction?: string;
-  extra?: unknown;
-  user?: unknown;
+  tags?: object;
   request?: Fields & { headers?: Fields };
   breadcrumbs?: Note[];
   contexts?: Record<string, Fields | undefined>;
-  exception?: { values?: { value?: string; stacktrace?: { frames?: { filename?: string; abs_path?: string }[] } }[] };
+  exception?: { values?: { value?: string; mechanism?: { data?: unknown }; stacktrace?: { frames?: { filename?: string; abs_path?: string; vars?: unknown }[] } }[] };
   spans?: object[];
 }
 
@@ -89,10 +109,10 @@ const cutFile = (name: string | undefined) => (name && /^https?:/.test(name) && 
 
 export function scrubSentryEvent<T extends object>(sent: T): T {
   const event = sent as EventLike;
-  // Nothing here fills these in on purpose. A rejected promise puts the whole thing it was rejected with in `extra`.
-  delete event.extra;
-  delete event.user;
-  delete event.logentry;
+  // `extra` goes here: a rejected promise puts the whole thing it was rejected with in it. So does `user`.
+  keep(event, SAFE_PARTS);
+  keep(event.contexts, SAFE_CONTEXTS);
+  keep(event.tags, SAFE_TAGS);
   if (typeof event.message === 'string') event.message = cutWords(event.message);
   if (event.transaction) event.transaction = cutWords(event.transaction);
   if (event.request) {
@@ -106,9 +126,11 @@ export function scrubSentryEvent<T extends object>(sent: T): T {
   if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.flatMap(safeNote);
   for (const error of event.exception?.values ?? []) {
     if (error.value) error.value = cutWords(error.value);
+    delete error.mechanism?.data;
     for (const frame of error.stacktrace?.frames ?? []) {
       frame.filename = cutFile(frame.filename);
       frame.abs_path = cutFile(frame.abs_path);
+      delete frame.vars;
     }
   }
   const { trace, nextjs } = event.contexts ?? {};
@@ -117,3 +139,13 @@ export function scrubSentryEvent<T extends object>(sent: T): T {
   event.spans?.forEach(scrubSentrySpan);
   return sent;
 }
+
+/** Every report travels in an envelope whose header names the page or the pressed element, out of reach of the steps above. */
+export const plainEnvelopes = {
+  name: 'PlainEnvelopes',
+  setup(client: { on(hook: 'createDsc', change: (header: { transaction?: string }) => void): unknown }) {
+    client.on('createDsc', (header) => {
+      delete header.transaction;
+    });
+  },
+};
