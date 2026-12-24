@@ -48,20 +48,23 @@ const CLASS_TITLES: Record<string, string> = {
 /** A class added to the registry reads as it is written there until it has a title here. */
 export const classTitle = (key: string) => CLASS_TITLES[key] ?? key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
 
-/** The registry's classes in its order, each cut into the groups its tiles are drawn in. */
-export function marketsOf(charts: ChartEntry[] = CHARTS, classes: string[] = registry.classes): { key: string; title: string; groups: { title: string; charts: ChartEntry[] }[] }[] {
+/** The title that fits beside three counts on the smallest phone. */
+const CLASS_SHORT: Record<string, string> = { bonds_rates: 'Bonds', volatility_internals: 'Volatility' };
+
+/** The registry's classes in its order, each cut into the groups its tiles are drawn in. `part` is a group's name inside its own market. */
+export function marketsOf(charts: ChartEntry[] = CHARTS, classes: string[] = registry.classes): { key: string; title: string; short: string; groups: { title: string; part?: string; charts: ChartEntry[] }[] }[] {
   return classes.map((key) => {
     const own = charts.filter((chart) => chart.class === key);
     const sectors = own.filter((chart) => chart.part === 'us_sectors');
     const title = classTitle(key);
-    const groups = sectors.length ? [{ title: 'World shares', charts: own.filter((chart) => chart.part !== 'us_sectors') }, { title: 'US sectors', charts: sectors }] : [{ title, charts: own }];
-    return { key, title, groups: groups.filter((group) => group.charts.length > 0) };
+    const groups = sectors.length ? [{ title: 'World shares', part: 'World', charts: own.filter((chart) => chart.part !== 'us_sectors') }, { title: 'US sectors', part: 'US sectors', charts: sectors }] : [{ title, charts: own }];
+    return { key, title, short: CLASS_SHORT[key] ?? title, groups: groups.filter((group) => group.charts.length > 0) };
   }).filter((market) => market.groups.length > 0);
 }
 
 export const FUND_MARKETS = [
-  { key: 'US', title: 'United States' },
-  { key: 'AU', title: 'ASX' },
+  { key: 'US', title: 'United States', short: 'United States' },
+  { key: 'AU', title: 'ASX', short: 'ASX' },
 ];
 
 /** A fund goes by its ticker, without the exchange's ending. */

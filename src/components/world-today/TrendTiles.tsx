@@ -11,13 +11,13 @@ const SHAPE = { up: 'M0 9 5 1l5 8z', flat: 'M0 4h10v3H0z', down: 'M0 1l5 8 5-8z'
 const SHAPE_FILL = { up: 'fill-positive', flat: 'fill-ink-3', down: 'fill-negative' } as const;
 
 /**
- * Markets as small tiles, as daily-charts/index.html draws the wall: four across on the smallest phone, five on
+ * Markets as small tiles, as daily-charts/index.html draws the wall: three across on the smallest phone, four on
  * the rest, and with `wide` ten across on a laptop. Direction shows by shape as well as colour. Each opens the
  * chart's page. `label` names the list, `frame` what a tile's direction is of ("week trend").
  */
 export function TrendTiles({ tiles, label, frame, wide = false }: { tiles: TrendTile[]; label: string; frame?: string; wide?: boolean }) {
   return (
-    <ul aria-label={label} className={`grid grid-cols-4 gap-[4px] min-[360px]:grid-cols-5 ${wide ? 'xl:grid-cols-10' : 'xl:grid-cols-4'}`}>
+    <ul aria-label={label} className={`grid grid-cols-3 gap-[4px] min-[360px]:grid-cols-4 ${wide ? 'xl:grid-cols-10' : ''}`}>
       {tiles.map(({ id, short, name, mark, why }) => (
         <li key={id} className="min-w-0">
           <Link

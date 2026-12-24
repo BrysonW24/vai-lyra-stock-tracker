@@ -23,7 +23,10 @@ export interface Tile {
 export interface Market {
   key: string;
   title: string;
-  groups: { title: string; tiles: Tile[] }[];
+  /** The title where the full one doesn't fit. */
+  short: string;
+  /** `part` is the group's name inside a market cut in two. */
+  groups: { title: string; part?: string; tiles: Tile[] }[];
 }
 
 export interface Turn {
@@ -161,7 +164,7 @@ export function worldOf(run: Run, charts: ChartEntry[] = CHARTS, funds: FundEntr
     day: closesTo(run),
     charts: charts.length,
     funds: funds.length,
-    markets: marketsOf(charts, classes).map((market) => ({ ...market, groups: market.groups.map((group) => ({ title: group.title, tiles: group.charts.map((chart) => tile(chart, chart.short ?? chart.name)) })) })),
+    markets: marketsOf(charts, classes).map((market) => ({ ...market, groups: market.groups.map((group) => ({ title: group.title, part: group.part, tiles: group.charts.map((chart) => tile(chart, chart.short ?? chart.name)) })) })),
     fundMarkets: FUND_MARKETS.map((market) => ({ ...market, groups: [{ title: market.title, tiles: funds.filter((fund) => fund.exchange === market.key).map((fund) => tile(fund, fundTicker(fund))) }] })),
     changed: { charts: new Set(turns.map(({ chart }) => chart.id)).size, lead: first ? `${first.chart.name}: ${leadWords}` : null, groups, better: judged('better_than_usual'), worse: judged('worse_than_usual') },
     moves,

@@ -27,7 +27,10 @@ function MarketBar({ market, frame }: { market: Market; frame: Frame }) {
   return (
     <span className="grid min-w-0 flex-1 gap-[6px]">
       <span className="flex flex-wrap items-baseline justify-between gap-x-[8px] text-sub">
-        <span className="text-ink">{market.title}</span>
+        <b className="font-semibold text-ink">
+          <span className="min-[360px]:hidden">{market.short}</span>
+          <span className="hidden min-[360px]:inline">{market.title}</span>
+        </b>
         <span className="flex gap-[10px] font-semibold tabular-nums text-ink">
           <span className="text-positive"><span className="sr-only">{`${count.up} rising, `}</span><span aria-hidden>▲{count.up}</span></span>
           <span><span className="sr-only">{`${count.flat} flat, `}</span><span aria-hidden>▬{count.flat}</span></span>
@@ -43,7 +46,7 @@ function MarketBar({ market, frame }: { market: Market; frame: Frame }) {
 
 function Key() {
   return (
-    <p className="flex flex-wrap gap-x-[12px] border-t border-line px-[16px] py-[10px] text-small text-ink-3">
+    <p className="flex flex-wrap gap-x-[12px] px-[16px] py-[10px] text-small text-ink-3">
       <span className="text-positive">▲ rising</span>
       <span>▬ flat</span>
       <span className="text-negative-soft">▼ falling</span>
@@ -53,62 +56,59 @@ function Key() {
 }
 
 /**
- * The wall. On a phone each market is one bar, and pressing it opens its tiles under it. On a laptop every tile
- * shows at once, with what changed beside it. `world` says the day and the counts: nothing here is typed.
+ * The wall. On a phone each market is one bar, and pressing it opens its tiles under it, one market at a time. On a
+ * laptop every tile shows at once, with what changed beside it. The day and the counts all come from `world`.
  */
 export function WorldWall({ world }: { world: World }) {
   const [frame, setFrame] = useState<Frame>('w');
   const [book, setBook] = useState<'charts' | 'funds'>('charts');
-  const [open, setOpen] = useState<string[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
   const markets = book === 'charts' ? world.markets : world.fundMarkets;
   const frameName = FRAMES.find(({ value }) => value === frame)!.label;
   const { changed } = world;
+  const books = (charts: string, funds: string) => <Segmented label="Charts or funds" value={book} onChange={setBook} options={[{ value: 'charts', label: charts }, { value: 'funds', label: funds }]} />;
+  const frames = <Segmented label="Trend shown" value={frame} onChange={setFrame} options={FRAMES} />;
   return (
-    <div className="grid gap-[12px] xl:grid-cols-[minmax(0,734fr)_minmax(0,394fr)] xl:grid-rows-[auto_1fr] xl:gap-[16px]">
-      <div className="xl:col-start-2 xl:row-start-1">
-        <Segmented label="Charts or funds" value={book} onChange={setBook} options={[{ value: 'charts', label: `${world.charts} charts` }, { value: 'funds', label: `${world.funds} funds` }]} />
+    <div className="grid gap-[12px] xl:grid-cols-[minmax(0,734fr)_minmax(0,394fr)] xl:items-start xl:gap-[16px]">
+      <div className="grid gap-[12px] xl:hidden">
+        {books('Charts', 'Funds')}
+        {book === 'charts' ? (
+          <ListCard label="What changed">
+            <HeadlineRow href="/world/changed" title={changed.charts === 0 ? 'Nothing turned today' : `${changed.charts} ${changed.charts === 1 ? 'chart' : 'charts'} changed`} meta={changed.lead ?? undefined} />
+          </ListCard>
+        ) : null}
+        {frames}
       </div>
-      {book === 'charts' ? (
-        <>
-          <div className="xl:hidden">
-            <ListCard label="What changed">
-              <HeadlineRow href="/world/changed" title={changed.charts === 0 ? 'Nothing turned today' : `${changed.charts} ${changed.charts === 1 ? 'chart' : 'charts'} changed`} meta={changed.lead ?? undefined} />
-            </ListCard>
-          </div>
-          <div className="hidden xl:col-start-2 xl:row-start-2 xl:block">
-            <WhatChanged world={world} />
-          </div>
-        </>
-      ) : null}
-      <div className="grid content-start gap-[12px] xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:gap-[16px]">
+      <div className="grid gap-[12px] xl:gap-[16px]">
         <section aria-label={`${frameName} trend`} className="terminal-panel rounded-card">
-          <h2 className="px-[16px] pb-[8px] pt-[12px] text-body font-[650] text-ink">{`${frameName} trend`}</h2>
-          <div className="px-[16px] pb-[4px]">
-            <Segmented label="Trend shown" value={frame} onChange={setFrame} options={FRAMES} />
-          </div>
+          <div className="hidden px-[16px] pb-[8px] pt-[16px] xl:block">{frames}</div>
           {markets.map((market) => {
-            const shown = open.includes(market.key);
+            const shown = open === market.key;
             const id = `world-${market.key}`;
             return (
-              <div key={market.key} className="border-b border-line px-[16px] last:border-b-0 xl:border-b-0 xl:py-[8px]">
+              <div key={market.key} className="border-b border-line px-[16px] xl:border-b-0">
                 <button
                   type="button"
                   aria-expanded={shown}
                   aria-controls={id}
-                  onClick={() => setOpen(shown ? open.filter((key) => key !== market.key) : [...open, market.key])}
+                  onClick={() => setOpen(shown ? null : market.key)}
                   className="flex min-h-[52px] w-full items-center gap-[12px] py-[8px] text-left xl:hidden"
                 >
                   <MarketBar market={market} frame={frame} />
-                  <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition ${shown ? 'rotate-180' : ''}`} />
+                  <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition motion-reduce:transition-none ${shown ? 'rotate-180' : ''}`} />
                 </button>
-                <div className="hidden pb-[8px] xl:block">
-                  <MarketBar market={market} frame={frame} />
-                </div>
                 <div id={id} className={`${shown ? 'grid' : 'hidden'} gap-[8px] pb-[12px] xl:grid`}>
-                  {market.groups.map((group) => (
-                    <div key={group.title} className="grid gap-[6px]">
-                      {market.groups.length > 1 ? <GroupLabel>{group.title}</GroupLabel> : null}
-                      <TrendTiles wide label={group.title} frame={`${frameName.toLowerCase()} trend`} tiles={group.tiles.map((tile) => asTrend(tile, frame))} />
+                  {market.groups.map(({ title, part, tiles }) => (
+                    <div key={title} className="grid gap-[6px]">
+                      {part ? (
+                        <div className="xl:hidden">
+                          <GroupLabel>{part}</GroupLabel>
+                        </div>
+                      ) : null}
+                      <div className="hidden xl:block">
+                        <GroupLabel>{part ? `${market.title}: ${part}` : title}</GroupLabel>
+                      </div>
+                      <TrendTiles wide label={title} frame={`${frameName.toLowerCase()} trend`} tiles={tiles.map((tile) => asTrend(tile, frame))} />
                     </div>
                   ))}
                 </div>
@@ -117,9 +117,24 @@ export function WorldWall({ world }: { world: World }) {
           })}
           <Key />
         </section>
-        <ListCard label="Your stocks">
-          <HeadlineRow href="/updates" title="Today's full read" meta="Your stocks, one by one" />
-        </ListCard>
+        {book === 'charts' ? (
+          <ListCard label="Your stocks">
+            <HeadlineRow href="/updates" title="Today's full read" meta="Your stocks, one by one" />
+          </ListCard>
+        ) : null}
+      </div>
+      <div className="hidden xl:grid xl:content-start xl:gap-[16px]">
+        {books(`${world.charts} charts`, `${world.funds} funds`)}
+        {book === 'charts' ? (
+          <WhatChanged world={world} />
+        ) : (
+          <section aria-label="Funds by direction" className="terminal-panel rounded-card pb-[12px]">
+            <h2 className="px-[16px] pb-[8px] pt-[12px] text-body font-[650] text-ink">{`${frameName} trend`}</h2>
+            <div className="grid gap-[12px] px-[16px]">
+              {markets.map((market) => <MarketBar key={market.key} market={market} frame={frame} />)}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

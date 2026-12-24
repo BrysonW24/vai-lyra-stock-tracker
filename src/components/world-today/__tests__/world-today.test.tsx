@@ -18,7 +18,7 @@ describe('the wall', () => {
     render(<WorldWall world={world} />);
     const shares = () => screen.getByRole('button', { name: /^Shares/ }).textContent;
     expect(shares()).toContain('1 rising, ▲11 flat, ▬11 falling');
-    fireEvent.click(screen.getByRole('radio', { name: 'Day' }));
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Day' })[0]!);
     expect(shares()).toContain('3 rising, ▲30 flat, ▬00 falling');
     expect(countTrends(world.markets[2]!, 'w')).toEqual({ up: 0, flat: 0, down: 0, off: 1 });
   });
@@ -29,6 +29,8 @@ describe('the wall', () => {
     expect(bonds.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(bonds);
     expect(bonds.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /^Shares/ }));
+    expect(bonds.getAttribute('aria-expanded')).toBe('false');
     const tile = screen.getByRole('link', { name: 'Ten year yield, late' });
     expect(tile.getAttribute('href')).toBe('/world/D');
     expect(screen.getByRole('link', { name: 'Alpha index, week trend flat' })).toBeTruthy();
