@@ -33,7 +33,7 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
     // Safari's engine, for the few checks where it differs from Chrome's.
-    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: '**/safari.e2e.ts' },
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/ai-routes.e2e.ts'] },
   ],
   webServer: {
     command: `npx next start -p ${PORT}`,

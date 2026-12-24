@@ -151,6 +151,7 @@ const ALERT = 'src/lib/ai/alert-request.ts';
 const ENGINE = `${WORKERS}/alert_engine.py`;
 const SUMMARY = 'workers/filing_summaries/filing_summary.py';
 const NEWS = `${WORKERS}/free_evening_briefing.py`;
+const ARTICLE = `${WORKERS}/free_briefing.py`;
 const TRADES = 'src/app/api/trades/route.ts';
 const NOT_HERE_YET = (name) => ({ lacks: name });
 
@@ -192,7 +193,7 @@ const ROUTE_EVIDENCE = {
     [SUMMARY, /Fewer than MIN_LINES lines left/], ['src/app/filings/[accession]/page.tsx', /filing-summaries/],
   ],
   news: [
-    [`${FLOWS}/free-briefing.yml`, /cron: '20 9 \* \* 2-6'/], [NEWS, /feeds/], [NEWS, /pages/], [NEWS, /\bscreen/], [NEWS, /per page/], [NEWS, /repeats_an_order/],
+    [`${FLOWS}/free-briefing.yml`, /cron: '20 9 \* \* 2-6'/], [NEWS, /feeds/], [NEWS, /pages/], [ARTICLE, /screen\(/], [NEWS, /per page/], [ARTICLE, /repeats_an_order\(/],
     [NEWS, /every figure on the page/], ['src/app/api/updates/publish/route.ts', /checkBriefingItem/], ['src/app/updates/page.tsx', /readLatestBriefing\(/],
   ],
   'speaks-first': [/\/(speaks?|asks?)[-_]first/i, [SEND, /goal-ideas|goal-note/]],

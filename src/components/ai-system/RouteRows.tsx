@@ -47,7 +47,7 @@ export function RouteRows({ routes }: { routes: Route[] }) {
                 <li key={route.id} className={`relative border-line px-[16px] hover:bg-well ${at === 1 ? 'border-t max-lg:first:border-t-0' : 'border-t first:border-t-0'}`}>
                   <div className="flex min-h-[60px] items-center gap-[12px] py-[8px] lg:gap-[16px] lg:py-0">
                     <div className="grid min-w-0 flex-1 gap-[6px] lg:flex lg:items-center lg:gap-[16px]">
-                      <div className="flex items-baseline justify-between gap-[8px] lg:w-[216px] lg:shrink-0">
+                      <div className="flex items-baseline justify-between gap-[8px] lg:w-[236px] lg:shrink-0">
                         <Link href={`${ROUTES_AT}/${route.id}`} prefetch={false} className={`text-body font-semibold leading-[1.3] after:absolute after:inset-0 after:content-[''] ${quiet ? 'text-ink-2' : 'text-ink'}`}>
                           {route.name}{quiet ? <span className="sr-only">, not built yet</span> : null}
                         </Link>
@@ -78,7 +78,7 @@ export function RouteRows({ routes }: { routes: Route[] }) {
                   </div>
                   <div aria-live="polite" className="hidden lg:block">
                     {step ? (
-                      <p className="flex flex-wrap items-baseline gap-x-[8px] pb-[12px] text-sub text-ink-2 lg:pl-[232px]">
+                      <p className="flex flex-wrap items-baseline gap-x-[8px] pb-[12px] text-sub text-ink-2 lg:pl-[252px]">
                         <b className="font-semibold text-ink">{step.title}</b>
                         <span>{step.line}</span>
                         {quiet || step.coming ? <span className="text-blue-info">Not built yet</span> : null}

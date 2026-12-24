@@ -4,7 +4,7 @@
  * ecosystem-v2.html and capabilities-v2.html draw them. Counts are added up from the list, a switch that
  * is off shows as off, and a time that can't be read is said, never guessed.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
 import { CAN_DO, PARTS, allItems, countOf } from '@/lib/ai/system-map/parts';
@@ -75,7 +75,9 @@ describe('the map', () => {
       expect(wide).toContain(`/transparency/parts/${group.id}`);
       for (const item of group.items.filter((one) => one.later)) expect(wide).toContain(`/transparency/parts/${group.id}/${item.id}`);
     }
-    expect(hrefs(screen.getByRole('region', { name: 'More about the AI' }))).toEqual(['/transparency/can-do', '/transparency/built-first', '/transparency/rules']);
+    expect(hrefs(screen.getByRole('region', { name: 'More about the AI' }))).toEqual(
+      ['can-do', 'routes', 'built-first', 'rules'].map((page) => `/transparency/${page}`),
+    );
   });
 
   it('says a failing check at the top, as the rules page does', async () => {
@@ -164,5 +166,70 @@ describe('what it can do, and what comes first', () => {
     const { container } = await draw((await import('@/app/transparency/built-first/page')).default());
     const needs = allItems(CAN_DO).filter((item) => item.first);
     expect(container.querySelectorAll('a[href^="/transparency/can-do/"]')).toHaveLength(needs.length);
+    // The one thing the queue opens up is a step of a route.
+    expect(screen.getByRole('link', { name: 'Finish it later, not built yet' }).getAttribute('href')).toBe('/transparency/routes/model-fails');
+  });
+});
+
+const route = async (id: string) => draw((await import('@/app/transparency/routes/[route]/page')).default({ params: Promise.resolve({ route: id }) }));
+
+describe('the routes', () => {
+  it('lists what runs today apart from what is not built, and each row opens its route', async () => {
+    await draw((await import('@/app/transparency/routes/page')).default());
+    const links = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('link').map((a) => a.getAttribute('href'));
+    const { ROUTES } = await import('@/lib/ai/system-map/routes');
+    const at = (planned: boolean) => ROUTES.filter((one) => (one.state === 'planned') === planned).map((one) => `/transparency/routes/${one.id}`);
+    expect(ROUTES).toHaveLength(13);
+    expect(links('Running today')).toEqual(at(false));
+    expect(links('Not built yet')).toEqual(at(true));
+    // The count is added up from the list: what works today, out of what is drawn.
+    const ask = ROUTES.find((one) => one.id === 'ask')!;
+    const row = screen.getByRole('link', { name: 'A question in Ask' }).closest('li')!;
+    expect(row.textContent).toContain(`${ask.steps.filter((step) => !step.coming).length} of ${ask.steps.length} steps work`);
+  });
+
+  it('says what happens at a step when its picture is pressed, one step at a time', async () => {
+    await draw((await import('@/app/transparency/routes/page')).default());
+    const press = (name: string) => fireEvent.click(screen.getAllByRole('button', { name })[0]!);
+    press('Step 4, plain code: Can code do this alone?');
+    expect(screen.getByText('Yes: answered with no model')).toBeTruthy();
+    press('Step 7, a model: Chooses a picture, not built yet');
+    expect(screen.queryByText('Yes: answered with no model')).toBeNull();
+    expect(screen.getByText('From a short list')).toBeTruthy();
+    press('Step 7, a model: Chooses a picture, not built yet');
+    expect(screen.queryByText('From a short list')).toBeNull();
+  });
+
+  it('gives every step a line, and marks the ones not built in words as well as by look', async () => {
+    const { container } = await route('ask');
+    const { ROUTES } = await import('@/lib/ai/system-map/routes');
+    const steps = ROUTES.find((one) => one.id === 'ask')!.steps;
+    const coming = steps.filter((step) => step.coming).length;
+    for (const step of steps) expect(screen.getByText(step.line)).toBeTruthy();
+    expect(container.querySelectorAll('ol [data-quiet]')).toHaveLength(coming);
+    expect(screen.getAllByText('Not built yet')).toHaveLength(coming);
+    cleanup();
+    await route('press');
+    expect(within(screen.getByRole('region', { name: 'Today' })).getByText('Not built yet')).toBeTruthy();
+    expect(screen.getByText('This is how it would go.')).toBeTruthy();
+    await expect(route('nope')).rejects.toThrow('not found');
+  });
+
+  it('asks only the models in use, in their live order', async () => {
+    vi.stubEnv('LYRA_FREE_POOL', 'groq:openai/gpt-oss-20b,cloudflare:@cf/google/gemma-4-26b-a4b-it');
+    vi.stubEnv('GROQ_API_KEY', 'test');
+    vi.stubEnv('CLOUDFLARE_AI_TOKEN', 'test');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'test');
+    const { routesNow } = await import('@/lib/ai/system-map/now');
+    const steps = routesNow().find((one) => one.id === 'model-fails')!.steps;
+    expect(steps.filter((step) => step.kind === 'model').map((step) => step.title)).toEqual(['gpt-oss 20B', 'Gemma 4']);
+  });
+
+  it('is one tap from a part that is on it, or would change it', async () => {
+    await part('reads', 'your-press');
+    expect(screen.getByRole('link', { name: /Changes this route/ }).getAttribute('href')).toBe('/transparency/routes/press');
+    cleanup();
+    await part('speaks', 'telegram');
+    expect(screen.getByRole('link', { name: /The route it takes/ }).getAttribute('href')).toBe('/transparency/routes/telegram');
   });
 });
