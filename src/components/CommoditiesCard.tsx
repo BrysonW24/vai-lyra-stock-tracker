@@ -2,15 +2,18 @@
 
 import { useState } from 'react';
 import { Flame, Gem, Zap } from 'lucide-react';
-import { Chips, Sheet } from '@/components/ScreenKitForms';
-import { Action, HeadlineFigure, IconTile, Notice, SourceLine } from '@/components/ScreenKit';
-import { DataMark } from '@/components/phone/DataLabel';
-import { COMMODITIES } from '@/lib/commodities';
+import { Chips } from '@/components/ScreenKitForms';
+import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
+import { TryAgain } from '@/components/TryAgain';
+import { COMMODITIES, commoditySlug, type Commodity } from '@/lib/commodities';
+import { formatCurrency, formatSessionDay, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import type { CommodityPrice } from '@/lib/world/commodity-prices';
 
 /**
  * Commodities as explore-commodities.html draws it: what is tracked, chips to narrow the list, and one
- * row a material that opens to its note. Lyra has no commodity prices yet, so the render's
- * invented prices are left out: the page carries "Sample commentary. No prices yet." and no figures.
+ * row a material that leads with its price and the day's move and opens the material's own page.
+ * A price is the last recorded close of the material's future; a material Lyra records no future for
+ * shows no figure, and with none at all the page carries "Sample commentary. No prices yet.".
  */
 
 const groups = ['All', 'AI build-out', 'Metals', 'Energy'] as const;
@@ -25,19 +28,45 @@ const iconOf = (name: string) => (name === 'Uranium' ? Zap : energy.has(name) ? 
 /** The render shows five rows, then "Show all". */
 const FIRST = 5;
 
-export function CommoditiesCard() {
+/** Whole dollars from a thousand up, cents under it: "$4,512", "$58.12". */
+export const commodityPrice = (price: number) => (price >= 1000 ? formatWholeCurrency(price) : formatCurrency(price));
+const toneOf = (pct: number | null) => (pct === null || pct === 0 ? 'flat' : pct > 0 ? 'up' : 'down');
+/** The newest close among the prices shown, for the source line. */
+const newestSession = (prices: Record<string, CommodityPrice>) =>
+  Object.values(prices)
+    .map((price) => price.session)
+    .sort()
+    .pop();
+
+/** The render's third frame: one red notice, Try again, and nothing that could be out of date. */
+export function CommoditiesFailed() {
+  return (
+    <section className="space-y-[12px]">
+      <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
+      <TryAgain />
+      <SourceLine words="Prices come from Lyra's own record of each close" />
+    </section>
+  );
+}
+
+export function CommoditiesCard({ prices = {} }: { prices?: Record<string, CommodityPrice> }) {
   const [group, setGroup] = useState<(typeof groups)[number]>('All');
   const [all, setAll] = useState(false);
-  const [opened, setOpened] = useState<(typeof COMMODITIES)[number] | null>(null);
   const materials = LISTED.filter((item) => {
     if (group === 'All') return true;
     if (group === 'AI build-out') return item.ai;
     return group === 'Energy' ? energy.has(item.name) : !energy.has(item.name);
   });
   const shown = all ? materials : materials.slice(0, FIRST);
+  const priced = COMMODITIES.filter((material) => prices[material.name]).length;
+  const session = newestSession(prices);
   return (
     <section className="space-y-[12px]">
-      <Notice kind="caution" headline="Sample commentary." lines={['No prices yet.']} />
+      <Notice
+        kind="caution"
+        headline="Sample commentary."
+        lines={priced === 0 ? ['No prices yet.'] : priced < COMMODITIES.length ? [`Prices for ${priced} of ${COMMODITIES.length} so far.`] : []}
+      />
       <div className="terminal-panel rounded-panel p-[16px]">
         <HeadlineFigure label="Tracked" value={String(COMMODITIES.length)} note={`${linked} tied to the AI build-out`} />
       </div>
@@ -48,40 +77,98 @@ export function CommoditiesCard() {
         onChange={setGroup}
         options={groups.map((value) => ({ value, label: value === 'All' ? `All ${COMMODITIES.length}` : value }))}
       />
-      <ul aria-label="Materials" className="terminal-panel rounded-panel px-4">
-        {shown.map((c) => (
-          <li key={c.name} className="border-b border-line last:border-b-0">
-            <button type="button" aria-haspopup="dialog" aria-label={`${c.name} details`} onClick={() => setOpened(c)} className="flex min-h-[52px] w-full items-center gap-[12px] py-[8px] text-left">
-              {/* Research's tile colour, as on the Explore menu: a tile's colour is its group. */}
-              <IconTile icon={iconOf(c.name)} group="research" row />
-              <span className="flex min-w-0 flex-1 flex-wrap max-md:flex-wrap">
-                <span className="basis-full text-body font-semibold text-ink">{c.name}</span>
-                <span className="basis-full text-xs text-ink-3 max-md:basis-full max-md:text-xs md:truncate">{c.from}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <ListCard label="Materials">
+        {shown.map((c) => {
+          const price = prices[c.name];
+          return (
+            <PlainRow
+              key={c.name}
+              // Research's tile colour, as on the Explore menu: a tile's colour is its group.
+              icon={iconOf(c.name)}
+              group="research"
+              name={c.name}
+              second={c.from}
+              value={price ? [commodityPrice(price.price), price.dayPct === null ? '' : formatSignedPercent(price.dayPct)].filter(Boolean).join(' ') : undefined}
+              tone={price ? toneOf(price.dayPct) : 'flat'}
+              href={`/commodities/${commoditySlug(c.name)}`}
+            />
+          );
+        })}
+      </ListCard>
       {materials.length > FIRST && !all ? (
         <Action quiet wide onClick={() => setAll(true)}>
           {`Show all ${materials.length}`}
         </Action>
       ) : null}
-      <SourceLine words="Source countries are reference data" />
+      <SourceLine words={session ? `Futures prices in US dollars, at the close ${formatSessionDay(session)}. Source countries are reference data` : 'Source countries are reference data'} />
+    </section>
+  );
+}
 
-      <Sheet open={opened !== null} title={opened?.name ?? ''} onClose={() => setOpened(null)}>
-        {opened ? (
-          <div className="space-y-[12px]">
-            <p className="text-sub text-ink-3">{opened.from}</p>
-            <Notice kind="caution" headline="Sample commentary." lines={['No prices yet.']} />
-            <p className="flex items-start gap-[8px] text-body text-ink">
-              <DataMark kind="sample" />
-              <span className="min-w-0">{opened.note}</span>
-            </p>
-            {opened.ai ? <p className="text-sub text-ink-2">Tied to the AI build-out.</p> : null}
-          </div>
-        ) : null}
-      </Sheet>
+/** A scanned company on a supply-chain link that uses the material: the row leads with its price and move. */
+export interface ExposedRow {
+  symbol: string;
+  /** "Fluence Energy · Grid storage and batteries" */
+  company: string;
+  price: string;
+  /** The day's move, written out ("+1.2%"). Absent when it was not read: never "+0.0%". */
+  move?: string;
+  tone: 'up' | 'down' | 'flat';
+}
+
+/**
+ * A commodity opened, as the render's second frame: its price where Lyra records one, the line of
+ * commentary, and the scanned companies that sit on a supply-chain link using it.
+ */
+export function CommodityOpened({
+  commodity,
+  price,
+  companies,
+  scanUnread = false,
+}: {
+  commodity: Commodity;
+  price?: CommodityPrice;
+  companies: ExposedRow[];
+  /** The scan could not be read, so which companies are scanned is not known: say so, never "none". */
+  scanUnread?: boolean;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = all ? companies : companies.slice(0, FIRST);
+  return (
+    <section className="space-y-[12px]">
+      <Notice kind="caution" headline="Sample commentary." lines={[price ? 'The price is a recorded close.' : 'No price yet.']} />
+      {price ? (
+        <div className="terminal-panel rounded-panel p-[16px]">
+          <HeadlineFigure
+            label={`Price per ${price.per}`}
+            value={commodityPrice(price.price)}
+            change={price.dayPct === null ? undefined : `${formatSignedPercent(price.dayPct)} on the day`}
+            tone={toneOf(price.dayPct)}
+            note={`Futures, US dollars · At the close ${formatSessionDay(price.session)}`}
+          />
+        </div>
+      ) : null}
+      <div className="terminal-panel rounded-panel p-[16px]">
+        <p className="text-[16px] font-semibold leading-6 text-ink">{commodity.note}</p>
+        {commodity.ai ? <p className="mt-[4px] text-sub text-ink-2">Tied to the AI build-out.</p> : null}
+      </div>
+      {scanUnread ? <Notice headline="Scanned companies did not load." lines={['Try again in a minute.']} /> : null}
+      {companies.length > 0 ? (
+        <>
+          <GroupLabel>Scanned companies exposed</GroupLabel>
+          <ListCard label="Scanned companies exposed">
+            {shown.map((row) => (
+              <TickerRow key={row.symbol} symbol={row.symbol} company={row.company} value={row.price} sub={row.move} tone={row.tone} href={`/tickers/${row.symbol}`} />
+            ))}
+          </ListCard>
+          {companies.length > FIRST && !all ? (
+            <Action quiet wide onClick={() => setAll(true)}>
+              {`Show all ${companies.length}`}
+            </Action>
+          ) : null}
+        </>
+      ) : null}
+      <SourceLine words={companies.length > 0 ? "Companies come from Lyra's own supply-chain research, not from filings" : 'Source countries are reference data'} />
     </section>
   );
 }
