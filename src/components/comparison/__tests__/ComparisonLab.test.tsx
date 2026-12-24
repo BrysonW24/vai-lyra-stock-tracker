@@ -59,7 +59,7 @@ describe('Compare names', () => {
 
   it('leads the table with each name\'s price in its own currency and the day\'s move', () => {
     holds('AAA', 'BHP.AX');
-    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 123.45, priceChange1d: -1.25 }), signal('BHP.AX', 60, 50, { close: 45.1, priceChange1d: 0.8 })] }} />);
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 123.45, priceChange1d: -1.25, priceDay: '2026-06-02' }), signal('BHP.AX', 60, 50, { close: 45.1, priceChange1d: 0.8, priceDay: '2026-06-02' })] }} />);
     expect(columns()).toEqual(['BHP.AX', 'AAA']);
     expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['A$45.10', '$123.45']);
     expect(within(screen.getByRole('row', { name: /^Move on Tue 2 June/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['+0.8%', '-1.3%']);
@@ -89,6 +89,14 @@ describe('Compare names', () => {
 
     it('gives each figure its own session when they differ', () => {
       expect(moves({ priceDay: '2026-12-18', priceFinal: false }, { priceDay: '2026-12-17' })).toEqual(['Last session', '+1.0% Today', '-2.0% Thu 17 Dec']);
+    });
+
+    it('a US and an ASX stock read at one moment, with no stored day, each carry their own exchange\'s day', () => {
+      // 8:00pm UTC on Tue 2 June is 4:00pm that Tuesday in New York and 6:00am on Wednesday in Sydney.
+      const read = { priceDay: null, lastUpdated: '2026-06-02T20:00:00Z' };
+      holds('AAA', 'BHP.AX');
+      render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { ...read, priceChange1d: -1.25 }), signal('BHP.AX', 60, 50, { ...read, priceChange1d: 0.8 })] }} />);
+      expect(within(screen.getByRole('row', { name: /^Last session/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['+0.8% Wed 3 June', '-1.3% Tue 2 June']);
     });
 
     it('claims no day when none is stored, and still sorts by the move', () => {

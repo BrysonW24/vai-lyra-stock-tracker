@@ -68,7 +68,7 @@ describe('golden days', () => {
     const why = story.beats[1].facts;
     expect(why).toHaveLength(1);
     expect(why[0].text).toBe('Reported as: “Wall Street slides as Treasury yields jump” - Reuters, Thu, 10 Dec, 4:00 pm.');
-    expect(why[0].source).toEqual({ name: 'Reuters', url: 'https://example.com/a' });
+    expect(why[0].source).toEqual({ name: 'Reuters', url: 'https://example.com/a', publishedAt: '2026-12-10T05:00:00.000Z' });
     expect(story.beats[0].facts.map((f) => f.kind)).toEqual(['index_move', 'regime', 'cross_asset']);
   });
 
