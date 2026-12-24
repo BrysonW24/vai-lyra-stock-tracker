@@ -17,9 +17,11 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from workers.stock_scanner.candle_persistence import exchange_zone
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.config import Settings, load_settings
+from workers.stock_scanner.day_move import day_move, read_to_the_close
 from workers.stock_scanner.event_radar import send_event_notices
 from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
@@ -47,6 +49,8 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository
 LOGGER = get_logger("stock_scanner.digest_job")
 
 TOP_SETUPS_IN_DIGEST = 3
+# Far enough back to hold the close before a long weekend; a handful of rows per name.
+DAY_MOVE_LOOKBACK_DAYS = 7
 
 
 def _count(number: int, noun: str) -> str:
@@ -66,15 +70,67 @@ def digest_title(strong_count: int, watch_count: int, window_label: str) -> str:
     return f"No active setups {window_label}"
 
 
+def session_read(signals: list[dict[str, Any]]) -> tuple[str | None, bool]:
+    """The exchange day a digest is about, as an ISO date, and whether it was read to its close. The day is
+    the one most of its names were last read on, each on its own exchange (a US close is the day before in
+    Sydney); it closed when most of those names have the session's last bar. (None, False) with nothing to go by."""
+    days: Counter[Any] = Counter()
+    closed: Counter[Any] = Counter()
+    for row in signals:
+        try:
+            stamp = datetime.fromisoformat(str(row.get("candle_time")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        zone = exchange_zone(str(row.get("symbol") or ""))
+        day = stamp.astimezone(zone).date()
+        days[day] += 1
+        closed[day] += read_to_the_close(stamp, zone)
+    if not days:
+        return None, False
+    most = max(days.values())
+    day = max(day for day, count in days.items() if count == most)
+    return day.isoformat(), closed[day] * 2 > days[day]
+
+
+def strongest(latest_signals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The strong setups a short digest names, best score first."""
+    strong = [row for row in latest_signals if str(row.get("signal_status")) == "strong_setup"]
+    strong.sort(key=lambda row: float(row.get("signal_score") or 0), reverse=True)
+    return strong[:TOP_SETUPS_IN_DIGEST]
+
+
+def day_moves(repo: Any, timeframe: str, rows: list[dict[str, Any]], now: datetime) -> dict[str, tuple[float, Any]]:
+    """Each named setup's move on its latest exchange day, from the stored closes. A name whose closes
+    cannot be read is left out, and is then shown without a figure: one name must not cost the digest."""
+    moves: dict[str, tuple[float, Any]] = {}
+    for row in rows:
+        symbol = str(row.get("symbol") or "")
+        try:
+            found = day_move(repo.load_closes_from(symbol, timeframe, now - timedelta(days=DAY_MOVE_LOOKBACK_DAYS)), exchange_zone(symbol))
+        except Exception as exc:  # noqa: BLE001 - counted in the log; the name is still listed
+            LOGGER.error("A setup's day move could not be read: %s", type(exc).__name__)
+            continue
+        if found:
+            moves[symbol] = found
+    return moves
+
+
 def compose_digest(
     latest_signals: list[dict[str, Any]],
     alerts: list[dict[str, Any]],
     window_label: str,
+    moves: dict[str, tuple[float, Any]] | None = None,
+    whole_window: bool = False,
 ) -> tuple[str, str, dict[str, Any]]:
     """Pure composer: (title, body, payload) from engine-persisted rows.
 
     latest_signals: one most-recent signal row per symbol (symbol, signal_status,
     signal_score, signal_score_delta). alerts: stock_alerts rows in the window.
+    `whole_window` counts a name at the best it read at any time in the window (the weekly report):
+    strong on Tuesday and quiet by Friday is one of the week's strong setups. Without it a name counts
+    as it stands now. The names listed are always the ones that are setups now.
     """
     setups = [
         row
@@ -85,8 +141,9 @@ def compose_digest(
     top = setups[:TOP_SETUPS_IN_DIGEST]
 
     sent_alerts = [a for a in alerts if str(a.get("sent_status")) == "sent"]
-    strong_count = sum(1 for row in setups if str(row.get("signal_status")) == "strong_setup")
-    watch_count = len(setups) - strong_count
+    counted = [set((row.get("statuses") if whole_window else None) or [row.get("signal_status")]) for row in latest_signals]
+    strong_count = sum(1 for statuses in counted if "strong_setup" in statuses)
+    watch_count = sum(1 for statuses in counted if "watchlist_setup" in statuses and "strong_setup" not in statuses)
 
     lines: list[str] = []
     lines.append(
@@ -107,13 +164,28 @@ def compose_digest(
     lines.append("Research, not advice.")
 
     title = digest_title(strong_count, watch_count, window_label)
+    day, day_closed = session_read(latest_signals)
     payload = {
         "symbols_scored": len(latest_signals),
         "strong_setups": strong_count,
         "watchlist_setups": watch_count,
         "alerts_sent": len(sent_alerts),
+        "session_date": day,
+        "session_closed": day_closed,
         "top_setups": [
             {"symbol": row.get("symbol"), "signal_score": row.get("signal_score")} for row in top
+        ],
+        # The names the short message lists: strong setups only, each with its own day's move when known.
+        "strong_names": [
+            {
+                "symbol": row.get("symbol"),
+                **(
+                    {"day_change_pct": round(moves[str(row.get("symbol"))][0], 2), "day": moves[str(row.get("symbol"))][1].isoformat()}
+                    if moves and str(row.get("symbol")) in moves
+                    else {}
+                ),
+            }
+            for row in strongest(latest_signals)
         ],
     }
     return title, "\n".join(lines), payload
@@ -159,6 +231,13 @@ def with_weekly_performance(
         )
     lines = body.split("\n")
     lines.insert(max(len(lines) - 1, 0), line)
+    # The figures the short message is drawn from: how many were measured and what the return leaves out.
+    payload = {
+        **payload,
+        "positions_measured": performance.positions_measured,
+        "positions_skipped": performance.positions_skipped,
+        "left_out": left_out,
+    }
     if performance.performance_pct is not None:
         payload = {**payload, "performance_pct": performance.performance_pct}
     return title, "\n".join(lines), payload
@@ -215,6 +294,8 @@ def send_digests(
 
     daily_since = now - timedelta(hours=24)
     daily_signals = repo.load_latest_signals_snapshot(settings.default_timeframe, daily_since)
+    # Read once for the run: the same few names for every reader.
+    daily_moves = day_moves(repo, settings.default_timeframe, strongest(daily_signals), now)
 
     weekly_signals: list[dict[str, Any]] = []
     if is_friday:
@@ -246,10 +327,14 @@ def send_digests(
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
         # With reader guides on, a holder's morning message is their guide: one, not two.
         guided = guide_replaces_digest(getattr(repo, "client", None), user_id)
+        weekly = is_friday and _digest_enabled(prefs, "weekly_digest_enabled")
         if not _digest_enabled(prefs, "digest_enabled"):
             note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "digest_off"))
         elif guided:
             note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "guide_replaces_digest"))
+        elif weekly:
+            # One message, not two: on a Friday the weekly report stands in for the day's digest.
+            note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "weekly_replaces_digest"))
         else:
             jobs.append(("daily_digest", "today", daily_signals, daily_since))
         # weekly_digest_enabled is the REAL column (migration 024) and the same gate the JS
@@ -257,14 +342,15 @@ def send_digests(
         # to read the phantom key "weekly_report_enabled" - a column that exists in no schema -
         # so the missing key defaulted open and a user's weekly opt-out was silently ignored.
         if is_friday:
-            if _digest_enabled(prefs, "weekly_digest_enabled"):
+            if weekly:
                 jobs.append(("weekly_report", "this week", weekly_signals, now - timedelta(days=7)))
             else:
                 note("weekly_report", log_dispatch_skip(LOGGER, "weekly_report", user_id, "weekly_off"))
 
         for notification_type, window_label, signals, since in jobs:
             alerts = repo.load_alerts_since(since, user_id=user_id)
-            title, body, payload = compose_digest(signals, alerts, window_label)
+            weekly_report = notification_type == "weekly_report"
+            title, body, payload = compose_digest(signals, alerts, window_label, None if weekly_report else daily_moves, whole_window=weekly_report)
             if notification_type == "daily_digest":
                 # The instant, read per name on its exchange session; `today` is the reader's date, for display.
                 items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, now)
@@ -274,6 +360,14 @@ def send_digests(
                 scanned = {ticker.symbol for ticker in repo.load_active_tickers()} if levelled else set()
                 checked = sum(1 for symbol in levelled if symbol in scanned)
                 quiet = quiet_levels_line(checked, alerts, len(levelled) - checked)
+                # The same count for the short message, which says "not crossed" only of levels that were checked.
+                sure = sum(1 for item in items if item.target_price and item.symbol in scanned and not item.target_unchecked)
+                payload = {
+                    **payload,
+                    "levels_checked": sure,
+                    "levels_unchecked": len(levelled) - sure,
+                    "level_crossed": any(str(row.get("alert_type", "")).startswith("reader_level_") for row in alerts),
+                }
                 if resplit:
                     quiet = " ".join(filter(None, [quiet, *resplit]))
                 if quiet:

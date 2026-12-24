@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fetchAbsSeries } from '../abs';
 import { fetchRbaSeries, parseRbaSeries, withYearChange } from '../rba';
 import { periodLabel } from '../period';
-import { CONTEXT_IDS, CONTEXT_SERIES, ECONOMY_SERIES, economySeriesById } from '../series';
+import { CONTEXT_IDS, CONTEXT_SERIES, ECONOMY_SERIES, economySeriesById, publicationOf } from '../series';
 import { readEconomy } from '../read';
 import { indicator } from './fixtures';
 
@@ -102,5 +102,19 @@ describe('context tiles', () => {
     expect(read.empty).toBe(true);
     expect(read.asOf).toBe('');
     expect(CONTEXT_IDS.has('dollar')).toBe(true);
+  });
+});
+
+describe('where a series is published', () => {
+  it('names a publication for every series the page reads, so no chart is credited to a code', () => {
+    const unnamed = [...ECONOMY_SERIES, ...CONTEXT_SERIES].filter((def) => !publicationOf(def)).map((def) => def.id);
+    expect(unnamed).toEqual([]);
+  });
+
+  it('names the ABS release in words and the RBA table by its number', () => {
+    expect(publicationOf(economySeriesById('cpi')!)).toBe('Consumer Price Index');
+    expect(publicationOf(economySeriesById('unemployment')!)).toBe('Labour Force');
+    expect(publicationOf(economySeriesById('dollar')!)).toBe('statistical table F11.1');
+    expect(publicationOf(economySeriesById('cashRate')!)).toBe('statistical table F1.1');
   });
 });

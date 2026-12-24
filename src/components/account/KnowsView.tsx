@@ -24,7 +24,8 @@ const LIST_LINK: Record<string, string> = {
   'Edit alerts': 'Alerts',
   'Change or remove': 'Change',
 };
-const linkClass = 'inline-flex min-h-11 items-center text-sub font-medium text-blue-info';
+// A one-word link ("Edit", "Alerts") is narrower than a thumb, so the floor is on both sides.
+const linkClass = 'inline-flex min-h-11 min-w-11 items-center text-sub font-medium text-blue-info';
 
 /** What a row says about its section, in a few words: the rest is one tap deeper, in its sheet. */
 function summaryOf(section: KnowsSection): string {

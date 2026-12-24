@@ -64,5 +64,11 @@
     "kind": "one trade (sale contract note, PDF, the code set apart)",
     "source": "The sale note above with the share code printed out to the right of the security, which is where the import looks for it. A tab in the file is a gap on the page. Where a real note prints the code is not confirmed.",
     "verified": false
+  },
+  "commsec/eofy-summary.csv": {
+    "broker": "commsec",
+    "kind": "trades (Portfolio, Statements, end of year Transaction Summary, CSV)",
+    "source": "The eleven column names and a sale written as a negative are from one public parser and its comments (e-tang/shares-profit-loss-tax). The two lines above the columns are guesses.",
+    "verified": false
   }
 }
