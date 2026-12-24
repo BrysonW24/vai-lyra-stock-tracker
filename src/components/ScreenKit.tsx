@@ -885,10 +885,11 @@ export function TickerRow({
     );
   if (opened !== undefined || bell !== undefined) {
     // Right-aligned here as well: a figure shorter than the line under it takes its side from this block, not from its own span.
-    // On a phone the company has the full width under the head, as in the row with reasons: beside the figure and a bell
-    // it had 55px and its words broke in the middle. From 640px it is under the symbol, with the rest centred on both.
+    // The company is under the symbol, with the rest centred on both. In a row with a bell a phone gives it the full width
+    // under the head, as in the row with reasons: beside the figure and the bell it had 55px and its words broke in the middle.
     const named = Boolean(company || note);
-    const both = named ? 'sm:row-span-2' : '';
+    const beside = bell === undefined;
+    const both = !named ? '' : beside ? 'row-span-2' : 'sm:row-span-2';
     const corner = `col-start-3 row-start-1 min-w-0 justify-self-end text-right ${both}`;
     // The symbol keeps its whole width: where both do not fit, the day of the move goes to a second line.
     const columns = bell ? 'grid-cols-[auto_minmax(min-content,1fr)_minmax(0,auto)_auto]' : 'grid-cols-[auto_minmax(min-content,1fr)_minmax(0,auto)]';
@@ -899,7 +900,7 @@ export function TickerRow({
         <span className={`col-start-1 row-start-1 flex ${both}`}>
           <LogoTile symbol={symbol} name={company} />
         </span>
-        <span className={`col-start-2 row-start-1 min-w-0 ${named ? 'sm:self-end' : ''}`}>
+        <span className={`col-start-2 row-start-1 min-w-0 ${!named ? '' : beside ? 'self-end' : 'sm:self-end'}`}>
           {href ? (
             <Link
               href={href}
@@ -913,7 +914,7 @@ export function TickerRow({
           )}
         </span>
         {named ? (
-          <span data-company className={`${across} row-start-2 mt-[4px] sm:col-span-1 sm:col-start-2 sm:mt-0 sm:w-auto sm:min-w-0 sm:self-start`}>
+          <span data-company className={beside ? 'col-start-2 row-start-2 min-w-0 self-start' : `${across} row-start-2 mt-[4px] sm:col-span-1 sm:col-start-2 sm:mt-0 sm:w-auto sm:min-w-0 sm:self-start`}>
             {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
             {note}
           </span>
