@@ -8,6 +8,7 @@ import { OpeningRow } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { daysUntil, eventRiskForTicker, macroEventMeta, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent, type MarketDays } from '@/lib/calendar';
+import { scoredAtWords } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, sourceWords, type CalendarNames } from './words';
 

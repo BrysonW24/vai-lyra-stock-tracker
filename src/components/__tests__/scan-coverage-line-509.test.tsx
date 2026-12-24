@@ -22,7 +22,8 @@ it('says when the counted scan finished, in Sydney time first, and nothing when 
   expect(dated.container.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-23T22:05:00Z');
   expect(dated.container.textContent).toContain('Prices only: 1. Finished ');
   dated.unmount();
-  for (const latestRun of [{ coverage }, { finishedAt: '2026-12-23T22:05:00Z' }]) {
+  // The last is a run stored with no finish: the app copies its start time in, and that is not when it finished.
+  for (const latestRun of [{ coverage }, { finishedAt: '2026-12-23T22:05:00Z' }, { coverage, startedAt: '2026-12-23T22:05:00Z', finishedAt: '2026-12-23T22:05:00Z' }]) {
     const bare = render(<ScanCoverageLine data={{ mode: 'supabase', latestRun: latestRun as never }} />);
     expect(bare.container.textContent).not.toContain('Finished');
     bare.unmount();
