@@ -42,6 +42,7 @@ vi.mock('@/lib/updates/store', () => ({
   },
 }));
 
+import { storyId } from '@/lib/briefing';
 import { getBriefings } from '@/lib/briefing-live';
 import { GET } from '../route';
 
@@ -117,9 +118,13 @@ describe('the latest briefing for Home', () => {
     expect(Object.keys(briefing).sort()).toEqual(['count', 'date', 'generatedAt', 'items']);
     expect(briefing.count).toBe(4);
     expect(briefing.generatedAt).toBe('2026-12-17T09:40:00Z');
+    // Each names its story by the mark /briefing works out from the same stored briefing, and the two differ.
+    const [stored] = (await getBriefings(1)).briefings;
+    const [one, two] = stored.items.map((item) => storyId(stored.date, item));
+    expect(one).not.toBe(two);
     expect(briefing.items).toEqual([
-      { headline: 'One', company: '', ticker: 'NVDA', label: expect.any(String) },
-      { headline: 'Two', company: '', ticker: '', label: expect.any(String) },
+      { story: one, headline: 'One', company: '', ticker: 'NVDA', label: expect.any(String) },
+      { story: two, headline: 'Two', company: '', ticker: '', label: expect.any(String) },
     ]);
   });
 
