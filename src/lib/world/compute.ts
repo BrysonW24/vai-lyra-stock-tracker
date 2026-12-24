@@ -37,6 +37,8 @@ export interface DailyBars {
   timezone: string;
   /** The regular session the source calls current, in epoch seconds, when it said. */
   period: { start: number; end: number } | null;
+  /** Epoch seconds of the source's latest trade, when it said. Recorded closes have none. */
+  traded?: number;
 }
 
 export type MoveFlag =
@@ -65,6 +67,11 @@ export interface InstrumentMove {
   priorSession?: string;
   /** The exchange's regular session is open now, so `last` and the day's change are still moving. */
   trading: boolean;
+  /**
+   * When `last` traded (ISO), for a market with no closing bell (gold, currencies, bitcoin) whose day has not
+   * finished: the price is still moving, so the day alone would read as a close. Absent once the day is done.
+   */
+  movingAt?: string;
   /** 'points' for a yield (percentage points), 'percent' for everything else. */
   unit: 'percent' | 'points';
   change1d: number | null;
@@ -245,6 +252,9 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
   const sessionKinds: ReadonlySet<InstrumentKind> = new Set(['index', 'stock', 'fund']);
   const trading = sessionKinds.has(instrument.kind) && bars.period !== null && nowSec >= bars.period.start && nowSec < bars.period.end;
 
+  const session = days[days.length - 1]!;
+  const moving = !sessionKinds.has(instrument.kind) && bars.traded !== undefined && dayIn(nowSec, bars.timezone) <= session;
+
   const t = THRESHOLDS[instrument.kind];
   const flags: MoveFlag[] = [];
   if (change1d !== null && change1d <= -t.day) flags.push('sharp_drop');
@@ -265,9 +275,10 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
     tech: Boolean(instrument.tech),
     smallCap: Boolean(instrument.smallCap),
     last: keepLast(last),
-    session: days[days.length - 1]!,
+    session,
     priorSession: days[days.length - 2]!,
     trading,
+    ...(moving ? { movingAt: new Date(bars.traded! * 1000).toISOString() } : {}),
     unit,
     change1d,
     change5d,

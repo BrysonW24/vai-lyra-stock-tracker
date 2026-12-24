@@ -123,7 +123,7 @@ export function Tape({ name, lead, items, kind, still = 'wrap' }: {
           className={`no-scrollbar min-w-0 flex-1 items-center gap-x-[16px] overflow-x-auto py-[8px] pr-[16px] text-sub text-ink-2 ${STILL_FADE} ${paused ? 'flex' : 'hidden'} ${reduced}`}
         >
           {items.map((item) => (
-            <li key={item.key} className="flex shrink-0">
+            <li key={item.key} className={`flex shrink-0 ${wraps ? 'motion-reduce:max-w-full' : ''}`}>
               {item.draw(false)}
             </li>
           ))}

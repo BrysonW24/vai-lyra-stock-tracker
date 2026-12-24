@@ -16,6 +16,7 @@ import { runTime } from '@/lib/emerging-winner/run-time';
 import { dayLabel } from '@/lib/local-day';
 import { formatCalendarDate, formatInZone } from '@/lib/market-story/zone';
 import { sydneyDayTime } from '@/lib/models/lab-time';
+import { readClock } from '@/lib/ticker-screen';
 import { exchangeTime } from '@/lib/track-record-signals';
 
 const CHRISTMAS = '2026-12-24T13:30:00Z';
@@ -67,6 +68,8 @@ describe.each(engines)('dates with a time, as %s would print them', (_name, prin
     ['the radar', () => scannedWords(CHRISTMAS, SYDNEY), '12:30am, 25 Dec'],
     ['a shared budget count', () => sydneyTime(Date.parse(CHRISTMAS)), 'Fri, 25 Dec, 12:30 am Sydney time'],
     ['a signal at the exchange', () => exchangeTime(CHRISTMAS, 'NVDA'), 'Thu 24 Dec 08:30'],
+    ['when a price was read', () => String(readClock(SPRING, SYDNEY, new Date(CHRISTMAS))), '1 Sept, 12:05pm'],
+    ['a price read today', () => String(readClock(CHRISTMAS, SYDNEY, new Date('2026-12-24T14:15:00Z'))), '12:30am'],
     ['a calendar day', () => dayLabel('2026-09-01'), 'Tue 1 Sept'],
   ])('%s', (_what, say, words) => {
     printLike();
