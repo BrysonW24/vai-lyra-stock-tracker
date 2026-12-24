@@ -1,5 +1,6 @@
 /** Which sales of a broker file are new, which are already kept, and how kept ones are read back for the return. */
 import { describe, expect, it } from 'vitest';
+import { parseBrokerFiles, splitCsv } from '@/lib/portfolio-import/parse';
 import { isSoldLot, planSales, soldFromLots, soldLots, type FileSale, type SoldLot, type StoredLot } from '@/lib/true-return/sold-lots';
 
 const sale = (over: Partial<FileSale> = {}): FileSale => ({
@@ -151,6 +152,33 @@ describe('one purchase is never counted for two sales', () => {
     const rows = after(after([], fromFile(trades.slice(0, 3))), fromFile(trades.slice(1)));
     expect(countedTwice(rows, trades)).toEqual([]);
     expect(paid(rows)).toBe(2200);
+  });
+
+  describe('read from the files themselves, ends as the files read together from the start', () => {
+    const file = (name: string, ...lines: string[]) =>
+      ({ name, sources: [{ lines: splitCsv(['Date,Reference,Type,Code,Quantity,Unit Price,Brokerage', ...lines].join('\n')) }] });
+    const saved = (stored: StoredLot[], ...files: ReturnType<typeof file>[]) => {
+      const read = parseBrokerFiles(files, { market: 'ASX' });
+      if (!read.ok) throw new Error(read.error);
+      return after(stored, read.sales);
+    };
+    const facts = (rows: StoredLot[]) => rows.map(({ soldOn, quantity, boughtOn, cost }) => `${soldOn} ${quantity} ${boughtOn} ${cost}`).sort();
+
+    it('for two brokers, one at a time and then together', () => {
+      const a = file('a.csv', '03/02/2023,A1,B,ZZA,10,100,0', '04/03/2025,A2,S,ZZA,-10,150,0', '05/03/2025,A3,B,ZZA,1,150,0');
+      const b = file('b.csv', '05/02/2024,B1,B,ZZA,10,140,0', '04/06/2024,B2,S,ZZA,-10,145,0', '05/06/2024,B3,B,ZZA,1,145,0');
+      const rows = saved(saved(saved([], a), b), a, b);
+      expect(paid(rows)).toBe(2400);
+      expect(facts(rows)).toEqual(facts(saved([], a, b)));
+    });
+
+    it('for a file made at midday, then the whole day', () => {
+      const midday = ['03/02/2023,N1,B,ZZA,10,100,0', '03/02/2024,N2,B,ZZA,10,200,0', '04/05/2026,N3,S,ZZA,-9,250,0'];
+      const whole = file('n.csv', ...midday, '04/05/2026,N4,S,ZZA,-4,251,0');
+      const rows = saved(saved([], file('n.csv', ...midday)), whole);
+      expect(paid(rows)).toBe(1600);
+      expect(facts(rows)).toEqual(facts(saved([], whole)));
+    });
   });
 
   it('in any of 2,000 made-up histories, saved broker by broker or part by part, then whole', () => {

@@ -127,16 +127,18 @@ function usesTheSame(added: SoldLot[], sent: SoldLot[], kept: SoldLot[]): boolea
 
 /**
  * Whether the file's rows take the place of the kept ones, for every sale of one share at once. Which purchase a sale
- * used depends on the sales before it, so correcting some and not others would count one purchase twice.
+ * used depends on the sales before it, so correcting some and not others would count one purchase twice. A shorter
+ * history takes nothing over, unless its new sales would use purchases the kept rows already count.
  */
-function takesOver(sales: SoldLot[][], matches: Map<SoldLot[], StoredLot[]>): boolean {
+function takesOver(sales: SoldLot[][], matches: Map<SoldLot[], StoredLot[]>, keptSales: number): boolean {
   const known = sales.filter((sale) => matches.has(sale));
   const sent = known.flat();
   const kept = known.flatMap((sale) => matches.get(sale)!);
   if (saysMore(sent, kept)) return true;
   const added = sales.filter((sale) => !matches.has(sale)).flat();
-  if (!added.length || known.every((sale) => samePurchases(sale, matches.get(sale)!))) return false;
-  return !saysMore(kept, sent) || usesTheSame(added, sent, kept);
+  if (known.every((sale) => samePurchases(sale, matches.get(sale)!))) return false;
+  if (saysMore(kept, sent)) return usesTheSame(added, sent, kept);
+  return added.length > 0 || known.length === keptSales;
 }
 
 export interface SalesPlan {
@@ -151,11 +153,12 @@ export interface SalesPlan {
 /** What to save so that each sale counts once. `kept` is every row of these names that has not been undone. */
 export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
   const incoming = bySale(sent);
-  const waiting = new Set(bySale(kept));
+  const stored = bySale(kept);
+  const waiting = new Set(stored);
   const matches = new Map<SoldLot[], StoredLot[]>();
   /** The sale without which of the equal ones on that day it is, which depends on the files it was read with. */
   const facts = ([{ fingerprint }]: SoldLot[]) => fingerprint.slice(0, fingerprint.lastIndexOf('|'));
-  const match = (numbered: boolean, same: (sale: SoldLot, stored: SoldLot, factsAgree: boolean, close: boolean) => boolean) => {
+  const pair = (numbered: boolean, same: (sale: SoldLot, stored: SoldLot, factsAgree: boolean, close: boolean) => boolean) => {
     for (const sale of incoming) {
       if (matches.has(sale) || (sale[0].tradeNumber !== null) !== numbered) continue;
       const found = [...waiting].find((stored) => same(sale[0], stored[0], facts(sale) === facts(stored), alike(sale[0].fingerprint, stored[0].fingerprint)));
@@ -165,26 +168,26 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
     }
   };
   // Two numbers are two sales, however alike. The surest matches are taken first, so none is used up by a looser one.
-  match(true, (sale, stored) => sale.tradeNumber === stored.tradeNumber);
-  match(false, (sale, stored) => stored.tradeNumber === null && sale.fingerprint === stored.fingerprint);
-  match(true, (_sale, stored, factsAgree) => stored.tradeNumber === null && factsAgree);
-  match(false, (_sale, _stored, factsAgree) => factsAgree);
+  pair(true, (sale, stored) => sale.tradeNumber === stored.tradeNumber);
+  pair(false, (sale, stored) => stored.tradeNumber === null && sale.fingerprint === stored.fingerprint);
+  pair(true, (_sale, stored, factsAgree) => stored.tradeNumber === null && factsAgree);
+  pair(false, (_sale, _stored, factsAgree) => factsAgree);
   // Last, a file that rounds its figures: the sale it rounds is never saved beside itself.
-  match(true, (_sale, stored, _factsAgree, close) => stored.tradeNumber === null && close);
-  match(false, (_sale, _stored, _factsAgree, close) => close);
+  pair(true, (_sale, stored, _factsAgree, close) => stored.tradeNumber === null && close);
+  pair(false, (_sale, _stored, _factsAgree, close) => close);
 
   const plan: SalesPlan = { insert: [], undo: [], added: 0, already: 0 };
   const shares = new Map<string, SoldLot[][]>();
   for (const sale of incoming) shares.set(sale[0].symbol, [...(shares.get(sale[0].symbol) ?? []), sale]);
-  for (const sales of shares.values()) {
-    const replace = takesOver(sales, matches);
+  for (const [symbol, sales] of shares) {
+    const replace = takesOver(sales, matches, stored.filter(([lot]) => lot.symbol === symbol).length);
     for (const sale of sales) {
-      const stored = matches.get(sale);
-      if (stored) plan.already += 1;
+      const match = matches.get(sale);
+      if (match) plan.already += 1;
       else plan.added += 1;
-      if (stored && (!replace || samePurchases(sale, stored))) continue;
-      plan.insert.push(...sale.map((lot) => ({ ...lot, tradeNumber: lot.tradeNumber ?? stored?.[0].tradeNumber ?? null })));
-      plan.undo.push(...(stored ?? []).map(({ id }) => id));
+      if (match && (!replace || samePurchases(sale, match))) continue;
+      plan.insert.push(...sale.map((lot) => ({ ...lot, tradeNumber: lot.tradeNumber ?? match?.[0].tradeNumber ?? null })));
+      plan.undo.push(...(match ?? []).map(({ id }) => id));
     }
   }
   return plan;
