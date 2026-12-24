@@ -1,6 +1,6 @@
 /** The whole-portfolio frame: currencies are converted before adding, and only like is compared. */
 import { describe, expect, it } from 'vitest';
-import { compareWithIndex, gapWords, spread } from '@/lib/portfolio-frame';
+import { compareWithIndex, coverWords, gapWords, leftOutWords, notCompared, notComparedWords, spread } from '@/lib/portfolio-frame';
 import { parseAdjusted } from '@/lib/market/adjusted-closes';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -55,6 +55,92 @@ describe('the same money in an index', () => {
     const [row] = compareWithIndex([held({}), held({ symbol: 'AMD', purchaseDate: undefined }), held({ symbol: 'MU', purchaseDate: '2019-01-01' })], { USD: index });
     expect(row).toMatchObject({ counted: 1, skipped: 2 });
     expect(compareWithIndex([held({ purchaseDate: undefined })], { USD: index })).toEqual([]);
+  });
+});
+
+describe('what the comparison leaves out', () => {
+  const index = { dates: ['2026-01-02', '2026-01-06', '2026-12-04'], closes: [100, 105, 120] };
+  const book = [
+    held({}),
+    held({ symbol: 'AMD', purchaseDate: undefined, marketValue: 500 }),
+    held({ symbol: 'MU', purchaseDate: '2019-01-01', marketValue: 1000 }),
+    held({ symbol: 'INTC', averagePrice: 0, marketValue: 1000 }),
+    held({ symbol: 'TSLA', splitCheck: 'failed', marketValue: 1000 }),
+  ];
+
+  it('names each holding it left out with its own reason, and how much of the value it covers', () => {
+    const [row] = compareWithIndex(book, { USD: index });
+    expect(row!.leftOut).toEqual([
+      { symbol: 'AMD', reason: 'date', partly: false },
+      { symbol: 'MU', reason: 'early', partly: false },
+      { symbol: 'INTC', reason: 'cost', partly: false },
+      { symbol: 'TSLA', reason: 'split', partly: false },
+    ]);
+    // 1,500 counted of 5,000 held.
+    expect(row!.coveredPct).toBeCloseTo(30);
+    expect(row!.seriesFrom).toBe('2026-01-02');
+    // The return itself is still the counted holding's alone.
+    expect(row!.yoursPct).toBeCloseTo(50);
+  });
+
+  it('says the figure is for part of the holdings, and lists the names in one sentence', () => {
+    const [row] = compareWithIndex(book, { USD: index });
+    expect(coverWords(row!)).toBe('Part of your USD holdings (30% of their value)');
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe(
+      'Left out: AMD (no purchase date); MU (bought before the index figures start, 2 Jan 2026); INTC (no cost saved); TSLA (split not checked).',
+    );
+  });
+
+  it('says nothing more when every holding is counted', () => {
+    const [row] = compareWithIndex([held({}), held({ symbol: 'AMD' })], { USD: index });
+    expect(row).toMatchObject({ leftOut: [], skipped: 0 });
+    expect(row!.coveredPct).toBeCloseTo(100);
+    expect(coverWords(row!)).toBe('Your USD holdings');
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBeNull();
+  });
+
+  it('gives no share of the value when a holding left out has no price', () => {
+    const [row] = compareWithIndex([held({}), held({ symbol: 'AMD', marketValue: Number.NaN })], { USD: index });
+    expect(row!.leftOut).toEqual([{ symbol: 'AMD', reason: 'price', partly: false }]);
+    expect(row!.coveredPct).toBeNull();
+    expect(coverWords(row!)).toBe('Part of your USD holdings');
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: AMD (no price).');
+  });
+
+  it('says part of a share when one purchase of it is counted and another is not', () => {
+    const [row] = compareWithIndex([held({}), held({ purchaseDate: '2019-01-01', marketValue: 500 })], { USD: index });
+    expect(row).toMatchObject({ counted: 1, skipped: 1, leftOut: [{ symbol: 'NVDA', reason: 'early', partly: true }] });
+    expect(row!.coveredPct).toBeCloseTo(75);
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: part of NVDA (bought before the index figures start, 2 Jan 2026).');
+  });
+
+  it('puts names with the same reason together, and never rounds a part up to the whole', () => {
+    const undated = (symbol: string) => held({ symbol, purchaseDate: undefined, marketValue: 1 });
+    const [row] = compareWithIndex([held({}), undated('AMD'), undated('MU'), undated('INTC')], { USD: index });
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: AMD, MU and INTC (no purchase date).');
+    // 1,500 of 1,503 is 99.8%.
+    expect(coverWords(row!)).toBe('Part of your USD holdings (99% of their value)');
+    expect(coverWords({ ...row!, coveredPct: 0.4 })).toBe('Part of your USD holdings (under 1% of their value)');
+  });
+
+  it('names a currency with holdings and no comparison, and why', () => {
+    const holdings = [held({ purchaseDate: undefined }), held({ symbol: 'AMD', purchaseDate: undefined }), held({ symbol: 'BHP.AX', currency: 'AUD' })];
+    const indices = { USD: index, AUD: null };
+    const compared = compareWithIndex(holdings, indices);
+    expect(compared).toEqual([]);
+    const missing = notCompared(holdings, compared, indices);
+    expect(missing).toEqual([
+      { currency: 'USD', index: 'S&P 500', unread: false, seriesFrom: '2026-01-02', leftOut: [{ symbol: 'NVDA', reason: 'date', partly: false }, { symbol: 'AMD', reason: 'date', partly: false }] },
+      { currency: 'AUD', index: 'ASX 200', unread: true, seriesFrom: null, leftOut: [] },
+    ]);
+    expect(notComparedWords(missing[0]!)).toBe('No return against the S&P 500 for your USD holdings: none could be counted.');
+    expect(leftOutWords(missing[0]!.leftOut, missing[0]!.seriesFrom)).toBe('Left out: NVDA and AMD (no purchase date).');
+    expect(notComparedWords(missing[1]!)).toBe('The ASX 200 could not be read, so your AUD holdings are not set against it.');
+  });
+
+  it('does not name a currency that was compared, or one with no holdings', () => {
+    const compared = compareWithIndex([held({})], { USD: index });
+    expect(notCompared([held({})], compared, { USD: index })).toEqual([]);
   });
 });
 

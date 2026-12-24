@@ -210,6 +210,8 @@ describe('the day budget of scheduled messages', () => {
       await sweepNotifications(fakeSupabase(tables), NOW);
       const retry = tables.notification_deliveries.find((row) => row.status === 'failed' && String(row.idempotency_key).endsWith(':retry1'));
       expect(String(retry?.error_message)).toMatch(/^\[unknown\] /);
+      // The answer the public log counts from says the kind too.
+      expect((await sweepNotifications(fakeSupabase(failed('evt-r5b', '[refused_retry] slack 429')), NOW)).errors[0]).toMatch(/^\[unknown\] /);
     });
 
     it('releases nothing when asked for retries only', async () => {

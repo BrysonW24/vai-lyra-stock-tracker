@@ -421,7 +421,8 @@ async function deliverChat(
     // demo_logged = nothing actually sent; do not report it as delivered (false green / bad audit).
     if (result.status === 'sent') delivered.push(channelType);
     else if (result.status === 'demo_logged') suppressed.push(channelType);
-    if (result.status === 'failed') errors.push(result.errorMessage || `${channelType} failed`);
+    // With recovery on the error says its kind, so a caller and a public log can count kinds without the words.
+    if (result.status === 'failed') errors.push(recoveryOn() ? tagReason(result.failureKind ?? 'unknown', result.errorMessage || `${channelType} failed`) : result.errorMessage || `${channelType} failed`);
   }
 
   return { delivered: Array.from(new Set(delivered)), suppressed: Array.from(new Set(suppressed)), errors };

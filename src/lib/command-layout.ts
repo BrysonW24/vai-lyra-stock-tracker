@@ -186,6 +186,30 @@ export interface SavedLayout {
   hidden?: string[];
   /** Every widget that existed when this was saved, so one added later starts in its default state. */
   seen?: string[];
+  /** Set on every save since Home began with Your book (24 Dec 2026): this order is the reader's own choice, whatever it is. */
+  bookFirst?: true;
+}
+
+/**
+ * True when a saved layout is Lyra's old default and nothing else: the Markets tape ahead of Your
+ * book, every other card in Lyra's order, and the same cards off. Customise used to save the layout
+ * as it stood, so this is what a reader has who opened it and moved nothing. It is not a choice
+ * anyone made, so Home gives Lyra's order. A layout saved since Home began with Your book carries
+ * `bookFirst` and is always the reader's own, this order included; one swap away is kept too.
+ */
+export function isOldDefault(saved: SavedLayout, base: CommandLayoutState): boolean {
+  if (saved.bookFirst) return false;
+  const known = new Set(base.order);
+  const order = (saved.order ?? []).filter((id, index, all) => known.has(id) && all.indexOf(id) === index);
+  if (!order.includes('markets-tape') || !order.includes('book')) return false;
+  const had = new Set(order);
+  const lyra = base.order.filter((id) => had.has(id) && id !== 'markets-tape');
+  lyra.splice(lyra.indexOf('book'), 0, 'markets-tape');
+  if (order.join('|') !== lyra.join('|')) return false;
+  const seen = new Set(saved.seen ?? saved.order ?? []);
+  const off = new Set((saved.hidden ?? []).filter((id) => known.has(id)));
+  for (const id of base.hidden) if (!seen.has(id)) off.add(id);
+  return off.size === base.hidden.length && base.hidden.every((id) => off.has(id));
 }
 
 function expandLegacy(ids: string[] | undefined): string[] {
@@ -213,7 +237,7 @@ export function mergeOldParts(saved: SavedLayout, oldIds: readonly string[], new
   const nextHidden = (saved.hidden ?? []).filter((id) => !isOld(id) && (hasCard || id !== newId));
   if (!hasCard && shownOld.length === 0) nextHidden.push(newId);
   const nextSeen = [...seen.filter((id) => !isOld(id) && id !== newId), newId];
-  return { order: nextOrder, hidden: nextHidden, seen: nextSeen };
+  return { ...saved, order: nextOrder, hidden: nextHidden, seen: nextSeen };
 }
 
 /** The three old holdings boards, read as the one holdings card. */
@@ -238,6 +262,7 @@ export function loadCommandLayout(known: string[], australia = false): CommandLa
     if (!read) return base;
     const scored = mergeOldParts(mergeOldHoldings(read), OLD_SCORES_PARTS, SCORES_WIDGET);
     const saved = mergeOldParts(scored, OLD_GOVERNMENT_PARTS, GOVERNMENT_WIDGET);
+    if (isOldDefault(saved, base)) return base;
     const seen = new Set(saved.seen ?? saved.order ?? []);
     const hidden = new Set((saved.hidden ?? []).filter((id) => known.includes(id)));
     // A widget added since the reader last saved takes its default state, on or off.
@@ -250,7 +275,7 @@ export function loadCommandLayout(known: string[], australia = false): CommandLa
 
 export function saveCommandLayout(state: CommandLayoutState): void {
   try {
-    const saved: SavedLayout = { order: state.order, hidden: state.hidden, seen: state.order };
+    const saved: SavedLayout = { order: state.order, hidden: state.hidden, seen: state.order, bookFirst: true };
     window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify(saved));
   } catch {
     /* ignore */

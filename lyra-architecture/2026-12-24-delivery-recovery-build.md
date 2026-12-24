@@ -67,6 +67,19 @@ The 8am read of 21 Dec should show as `would read:held_may_have_arrived = 1` wit
 
 Nobody sets `DELIVERY_RECOVERY`, in the app or as a repository variable. The founder's yes turns it on, after the rehearsal passes.
 
+## Four requirements before the switch (Lyra-data's notes, built in the follow-up)
+
+| Requirement | How it is met |
+|---|---|
+| A slot claimed with no try recorded at all is told within the hour | The hourly watch reads the reads claimed in the hour and reports any with no delivery row as unknown: the firing stopped between the claim and the record, so the message may have gone |
+| A chat that refuses for good does not page every hour | It is paged on its first refusal of a Sydney day and not again that day. Nothing disconnects the friend's Telegram: that is their setting and the founder's call. The rehearsal prints how many chats ended the period in that state |
+| Public logs carry counts and kinds only | The hourly retry step and the nightly sweep print through `scripts/sweep-counts.py`: how many were released, retried and failed, by kind. Never the app's answer, a message id or a provider's words. The nightly sweep's old print of the whole answer, live until now, is gone |
+| One rule for every Python sender | `DELIVERY_RECOVERY` is passed to `daily-read.yml`, `ai-briefing.yml`, `morning-guide.yml`, `hourly-stock-scanner.yml` and the whole worker job of `nightly-maintenance.yml`, as well as `delivery-watch.yml` |
+
+## A read that never started
+
+The hourly watch knows the three Sydney slots (8am, noon on weekdays, 6pm). When a slot fell in the hour it checks and nobody claimed it, the page says `no_claim` and names the slot, for example `2026-12-24/noon`: the firing never happened, stopped before it claimed the slot, or could not put a read together. A slot name is not personal, so it stays in the log and the pager line. It is not reported when the app itself would have sent nothing at that slot's time: the watch applies the same tests as the app (exactly one Sydney reader on scheduled reads, nothing muted, Telegram on, any timed mute over, outside their quiet hours). That silence is theirs. The nightly check still covers the same case a day later.
+
 ## Not in this build
 
 - A failed scheduled read from a Python worker is still not written to `message_log`. That is the next pull request: without it the Messages screen cannot show such a failure.
