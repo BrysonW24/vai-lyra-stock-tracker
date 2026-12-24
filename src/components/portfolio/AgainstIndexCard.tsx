@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { HeadlineFigure, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { HeadlineFigure, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
 import { Segmented } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import type { ClosesRange } from '@/lib/market/daily-closes';
-import { canDrawYou, holdingsCard, youCard, type CardView } from '@/lib/portfolio-first-card';
+import { canDrawYou, firstSpan, holdingsCard, youCard, type CardView } from '@/lib/portfolio-first-card';
 import { namesBySize, rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
 import { addPurchaseDateHref } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -25,6 +25,8 @@ const SPANS: Array<{ value: LineSpan; label: string }> = [
   { value: 'Bought', label: 'Since bought' },
 ];
 const INDEX = 'S&P 500';
+/** A broker file can leave thirty holdings without a date: the sentence counts them, and the first few can be opened from here. */
+const LINKS = 3;
 
 /** The lines under a picture, one sentence to a line, and the holdings a reader can open to add what is missing. */
 function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
@@ -36,9 +38,15 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
           <Sentences plain headline={facts[0]!} lines={facts.slice(1)} />
         </p>
       ) : null}
-      {open.map((symbol) => (
-        <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
-      ))}
+      {open.length ? (
+        <div className="mt-[8px]">
+          <RowActions>
+            {open.slice(0, LINKS).map((symbol) => (
+              <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+            ))}
+          </RowActions>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -55,7 +63,7 @@ export function AgainstIndexCard({ holdings, account = false }: { holdings: Port
   const held = holdingsKey(holdings);
   const you = canDrawYou(holdings);
   const [view, setView] = useState<CardView>('you');
-  const [span, setSpan] = useState<LineSpan>('Bought');
+  const [span, setSpan] = useState<LineSpan>(() => firstSpan(holdings));
   const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null } | null>(null);
   const [closes, setCloses] = useState<Partial<Record<ClosesRange, { key: string; read: ClosesBySymbol | null }>>>({});
   const range = rangeFor(span);

@@ -1,6 +1,6 @@
 /** Portfolio's first card: what it says and draws for "You" and "By holding", over a period and since bought. */
 import { describe, expect, it } from 'vitest';
-import { canDrawYou, footDays, holdingsCard, youCard, type CardMarket } from '@/lib/portfolio-first-card';
+import { canDrawYou, firstSpan, footDays, holdingsCard, youCard, type CardMarket } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -19,6 +19,14 @@ describe('whether one figure can be given against the S&P 500', () => {
     expect(canDrawYou([held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe(false);
     expect(canDrawYou([held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe(false);
     expect(canDrawYou([])).toBe(false);
+  });
+});
+
+describe('the period the card opens on', () => {
+  it('is since bought when a holding has a purchase day, and the year when none has', () => {
+    expect(firstSpan([held({}), held({ symbol: 'AMD', purchaseDate: undefined })])).toBe('Bought');
+    // A broker's holdings file brings no dates: every holding still has a line over the year.
+    expect(firstSpan([held({ purchaseDate: undefined }), held({ symbol: 'AMD', purchaseDate: undefined })])).toBe('1Y');
   });
 });
 
@@ -185,6 +193,14 @@ describe('a line for each holding', () => {
     expect(card.keys.map((key) => key.name)).toEqual(['NVDA']);
     expect(card.facts).toEqual(['No line for AMD (no purchase date); TSLA (no price).']);
     expect(card.open).toEqual(['AMD']);
+  });
+
+  it('counts the names past the first three when many have no line for one reason', () => {
+    const names = ['AMD', 'MSFT', 'TSLA', 'AAPL', 'META'];
+    const book = [held({}), ...names.map((symbol) => held({ symbol, purchaseDate: undefined }))];
+    const card = holdingsCard(book, market(index), Object.fromEntries(['NVDA', ...names].map((symbol) => [symbol, nvda])), 'Bought');
+    expect(card.facts).toEqual(['No line for AMD, MSFT, TSLA and 2 more (no purchase date).']);
+    expect(card.open).toEqual(names);
   });
 
   it('draws the lines without the index when it was not read, and says so', () => {

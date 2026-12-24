@@ -122,6 +122,24 @@ describe('a book with Australian dollar holdings', () => {
   });
 });
 
+describe('a book with no purchase dates, as a broker file brings it', () => {
+  it('opens on the year, where every holding has a line, and Since bought says what is missing', async () => {
+    const names = ['CBA.AX', 'AMD', 'NVDA', 'MSFT', 'TSLA'];
+    closes.mockResolvedValue(Object.fromEntries(names.map((symbol) => [symbol, cba])));
+    render(<AgainstIndexCard holdings={names.map((symbol) => held({ symbol, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', purchaseDate: undefined }))} />);
+    const card = theCard();
+    expect(await within(card).findByRole('img', { name: /^Each holding over the year: / })).toBeTruthy();
+    expect(radio(card, '1Y').getAttribute('aria-checked')).toBe('true');
+    expect(within(card).getByRole('list', { name: 'Holdings in the chart' }).querySelectorAll('li')).toHaveLength(6);
+
+    fireEvent.click(radio(card, 'Since bought'));
+    expect(await within(card).findByText('No line for CBA.AX, AMD, NVDA and 2 more (no purchase date).')).toBeTruthy();
+    expect(within(card).queryByRole('img')).toBeNull();
+    // The first few can be opened from the card; the sentence counts the rest.
+    expect(within(card).getAllByRole('link').map((link) => link.textContent)).toEqual(['Open CBA.AX', 'Open AMD', 'Open NVDA']);
+  });
+});
+
 describe('when the figures cannot be read', () => {
   it('says the index could not be read, draws no chart and raises no alert', async () => {
     frame.mockResolvedValue(null);

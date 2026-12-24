@@ -78,7 +78,12 @@ const weekday = (day: string) => {
 };
 /** "Wed 23 Dec" */
 const dayOfWeekWords = (day: string) => `${weekday(day)} ${parts(day)[2]} ${MONTHS[parts(day)[1] - 1]}`;
-const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+/** More names than this and the sentence gives the first three and counts the rest: a broker file can bring thirty with no date. */
+const NAMED = 4;
+const list = (names: string[]) => {
+  if (names.length > NAMED) return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+};
 
 /**
  * The gap as the card's big figure, with its tone and both percents. Worked from the two figures as printed, so
@@ -110,6 +115,15 @@ export function footDays(days: string[]): string[] {
     const named = place === 0 || parts(picked[place - 1]!)[0] !== year;
     return named ? `${MONTHS[month - 1]} ${year}` : MONTHS[month - 1]!;
   });
+}
+
+/**
+ * The period the card opens on. "Since bought" needs a purchase day, and a broker's holdings file brings none: a
+ * book with no dated holding opens on the year, where every holding has a line, and "Since bought" stays one tap
+ * away to say what is missing.
+ */
+export function firstSpan(holdings: PortfolioHolding[]): LineSpan {
+  return holdings.some((holding) => holding.purchaseDate) ? 'Bought' : '1Y';
 }
 
 /**
