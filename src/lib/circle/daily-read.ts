@@ -421,7 +421,7 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
         // it, its day) is tried once more as that lead alone, keeping only its own keys, so it is not
         // passed over for a later, shorter line of its section. Cut, it has no lead left, and a second
         // miss drops it. A line with no lead is dropped at once: the next may be shorter.
-        if (long.lead && long.html !== long.lead) section.lines[taken[i]!] = { ...long, html: long.lead, keys: long.own ?? [], lead: undefined };
+        if (long.lead && long.html !== long.lead) section.lines[taken[i]!] = { ...long, html: long.lead, keys: long.own ?? [], lead: undefined, points: undefined };
         else section.lines.splice(taken[i]!, 1);
       }
     });
@@ -455,7 +455,10 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
   }
   // Every line is in its place, so a line that points to a story can say which way.
   const placed = shown();
-  const aim = (l: Line): Line => (l.points && placed.findIndex((o) => !o.points && sameStory(o, l)) < placed.indexOf(l) ? { ...l, html: `${l.lead}: news above` } : l);
+  const aim = (l: Line): Line => {
+    const told = l.points ? placed.findIndex((o) => !o.points && sameStory(o, l)) : -1;
+    return told >= 0 && told < placed.indexOf(l) ? { ...l, html: `${l.lead}: news above` } : l;
+  };
   opening.splice(0, opening.length, ...opening.map(aim));
   for (const section of lines) section.lines = section.lines.map(aim);
   return { html: compose(taken), keys: placed.flatMap((l) => l.keys) };
