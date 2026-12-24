@@ -163,9 +163,10 @@ describe('the morning read', () => {
   });
 
   it('keeps room for the rest of the names the reader holds or watches', () => {
-    const own = visibleText(html).split('Your names\n')[1]!;
-    expect(own).toContain('Brightwater Cloud reports on Wed, 23 Dec');
-    expect(own).toContain('Norvale Robotics is 2.2% above your level of US$41.00');
+    const own = (words: string) => words.split('Your names\n')[1]!;
+    expect(own(visibleText(html))).toContain('Brightwater Cloud reports on Wed, 23 Dec');
+    // On a morning this full a level on a watched name gives way to the companies above it. With less to say, it is there.
+    expect(own(text(MON, { ...monday(), govContracts: null, smallCaps: null, largeCaps: null }))).toContain('Norvale Robotics is 2.2% above your level of US$41.00');
   });
 
   it('says a thing once: a story beside a move is not repeated under New today', () => {
