@@ -37,9 +37,11 @@ interface TickerDetailProps {
   accountLevel?: number;
   /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
   doing?: ReactNode;
+  /** The "What is new" card (ticker-v3.html), read by the page; it draws nothing when the name has no dated item. */
+  whatIsNew?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing, whatIsNew }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const change = dayChangeLine(signal, mode);
@@ -116,6 +118,8 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           {/* ticker-v3.html: How it is doing sits just before the news. */}
           {doing}
           <TickerNews signal={signal} {...intel} />
+          {/* ticker-v3.html: What is new follows the news. */}
+          {whatIsNew}
         </div>
 
         <div data-source data-testid="ticker-source" className="min-w-0 lg:col-start-2 lg:row-start-4">
