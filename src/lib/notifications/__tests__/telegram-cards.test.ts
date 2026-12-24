@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchNotificationEvent, sweepNotifications } from '../dispatch';
 import { openKeyboard } from '../telegram-actions';
+import { telegramCard } from '../telegram-cards';
 import { buildTelegramTextForEvent } from '../telegram-templates';
 import type { NotificationEvent } from '../types';
 import { fakeSupabase, type Row } from './fake-supabase';
@@ -339,6 +340,296 @@ describe('a central-bank day', () => {
   });
 });
 
+describe('a practice order', () => {
+  const intent = { id: 'intent-1', symbol: 'ADBE', side: 'buy', quantity: 5 };
+  const practice = (type: NotificationEvent['type'], figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type,
+        severity: 'high',
+        title: 'ADBE paper approval required',
+        body: 'BUY 5 ADBE is waiting for approval.',
+        triggerReason: 'The deterministic paper-bot risk gate passed and manual approval is required.',
+        relatedEntityType: 'order_intent',
+        relatedEntityId: 'intent-1',
+        url: '/paper-bot',
+        dedupeKey: 'paper:intent-1',
+        payload: figures,
+      }),
+    );
+
+  it('waiting for the reader: says which way, how many, and that nothing happens until they approve', () => {
+    expect(practice('paper_approval_required', { intent })).toBe(
+      [
+        '<b>A practice order is waiting for you</b>',
+        '<b>Adobe</b> (ADBE) · design software',
+        '',
+        'A buy order for 5 shares, practice money only.',
+        'Nothing happens until you approve it.',
+        '<i>Practice account · Research, not advice.</i>',
+      ].join('\n'),
+    );
+    expect(practice('paper_approval_required', { intent: { ...intent, side: 'sell', quantity: 1 } })).toContain('A sell order for 1 share, practice money only.');
+  });
+
+  it('filled: says the price with its currency, to the cent', () => {
+    expect(practice('paper_fill', { intent, fill: { symbol: 'ADBE', side: 'buy', quantity: 5, fillPrice: 412.3 } })).toBe(
+      ['<b>Your practice order filled</b>', '<b>Adobe</b> (ADBE) · design software', '', '<b>Bought 5 shares at US$412.30</b>', '<i>Practice money only · Research, not advice.</i>'].join('\n'),
+    );
+    expect(practice('paper_fill', { fill: { symbol: 'ADBE', side: 'sell', quantity: 2, fillPrice: 410 } })).toContain('<b>Sold 2 shares at US$410.00</b>');
+  });
+
+  it('blocked: says a safety check failed and nothing happened, in no builder words', () => {
+    const text = practice('risk_blocked', { intent });
+    expect(text).toBe(
+      ['<b>A practice order was blocked</b>', '<b>Adobe</b> (ADBE) · design software', '', 'A safety check failed, so nothing happened.', '<i>Practice account · Research, not advice.</i>'].join('\n'),
+    );
+    expect(text).not.toMatch(/deterministic|risk engine|intent/i);
+  });
+
+  it('promises only the page it opens: the order and its checks are kept in the tab that made them', () => {
+    const orders: Array<[NotificationEvent['type'], Record<string, unknown>]> = [
+      ['paper_approval_required', { intent }],
+      ['risk_blocked', { intent }],
+      ['paper_fill', { fill: { ...intent, fillPrice: 412.3 } }],
+    ];
+    for (const [type, payload] of orders) {
+      expect(telegramCard(event({ type, relatedEntityType: 'order_intent', relatedEntityId: 'intent-1', dedupeKey: 'paper:intent-1', payload }))!.button).toEqual({ label: 'Open practice account', path: '/paper-bot' });
+    }
+  });
+
+  it('keeps the older message when the order did not come with the event', () => {
+    for (const figures of [{}, { intent: { symbol: 'ADBE', side: 'buy' } }, { intent: { ...intent, side: 'hold' } }, { intent: { ...intent, quantity: 0 } }]) {
+      expect(practice('paper_approval_required', figures)).toContain('ADBE paper approval required');
+    }
+    expect(practice('paper_fill', { fill: { symbol: 'ADBE', side: 'buy', quantity: 5 } })).toContain('ADBE paper approval required');
+  });
+});
+
+describe('a review of the reader\'s own holdings', () => {
+  const review = (type: NotificationEvent['type'], figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type,
+        title: 'November 2026 review: portfolio +6.1%',
+        body: 'Portfolio return: +6.1% across 4 measured positions.\nBest: ADBE +12.4%. Toughest: TXN -3.0%.',
+        triggerReason: 'Scheduled monthly review',
+        relatedEntityType: undefined,
+        relatedEntityId: undefined,
+        url: '/portfolio',
+        dedupeKey: 'monthly_review:u1:2026-11',
+        payload: figures,
+      }),
+    );
+  const month = { period: '2026-11', period_label: 'November 2026', performance_pct: 6.1, positions_measured: 4, best: { symbol: 'ADBE', pct: 12.4 }, worst: { symbol: 'TXN', pct: -3 } };
+
+  it('a month reads as the approved message: the return, the best and the hardest name, how many were measured', () => {
+    expect(review('monthly_review', month)).toBe(
+      [
+        '<b>November: your shares rose 6.1%</b>',
+        '',
+        '🔺 <b>Adobe</b> (ADBE, design software) +12.4% · best',
+        '🔻 <b>Texas Instruments</b> (TXN, chips) -3.0% · hardest',
+        '<i>4 shares measured · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('a quarter and a year lead with their own words', () => {
+    expect(review('quarterly_review', { ...month, period_label: 'Q4 2026', performance_pct: 9.8 }).split('\n')[0]).toBe('<b>Last 3 months: up 9.8%</b>');
+    expect(review('yearly_review', { ...month, period_label: '2026', performance_pct: 18.3 }).split('\n')[0]).toBe('<b>Your 2026: up 18.3%</b>');
+  });
+
+  it('says a fall and a flat period as plainly as a rise', () => {
+    expect(review('monthly_review', { ...month, performance_pct: -2.14 }).split('\n')[0]).toBe('<b>November: your shares fell 2.1%</b>');
+    expect(review('monthly_review', { ...month, performance_pct: 0.02 }).split('\n')[0]).toBe('<b>November: your shares were flat</b>');
+    expect(review('yearly_review', { ...month, period_label: '2026', performance_pct: -4 }).split('\n')[0]).toBe('<b>Your 2026: down 4.0%</b>');
+  });
+
+  it('names one holding without calling it best, and counts it as one share', () => {
+    const text = review('monthly_review', { ...month, positions_measured: 1, worst: null });
+    expect(text).toContain('\n🔺 <b>Adobe</b> (ADBE, design software) +12.4%\n<i>1 share measured · Research, not advice.</i>');
+  });
+
+  it('says what the return leaves out, so the figure is never read as the whole book', () => {
+    const text = review('monthly_review', { ...month, positions_skipped: 2, left_out: '1 position left out - no cost saved' });
+    expect(text).toContain('· hardest\n2 left out with no stored prices.\n1 position left out - no cost saved.\n<i>4 shares measured');
+  });
+
+  it('uses the words stored with the event for a name the app ships none for', () => {
+    const text = review('monthly_review', { ...month, best: { symbol: 'QQZZ', pct: 5 }, ticker_words: { QQZZ: { name: 'Quartz Co', what: 'mining' } } });
+    expect(text).toContain('🔺 <b>Quartz Co</b> (QQZZ, mining) +5.0% · best');
+    expect(review('monthly_review', { ...month, best: { symbol: 'QQZZ', pct: 5 } })).toContain('🔺 <b>QQZZ</b> +5.0% · best');
+  });
+
+  it('keeps the older message when there is no return to show', () => {
+    for (const figures of [{ period_label: 'November 2026', positions_measured: 0 }, { period_label: 'November 2026', performance_pct: 6.1 }, { performance_pct: 6.1, positions_measured: 4 }]) {
+      expect(review('monthly_review', figures)).toContain('November 2026 review: portfolio +6.1%');
+    }
+  });
+});
+
+describe('the daily digest', () => {
+  const digest = (figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type: 'daily_digest',
+        title: '2 strong setups and 5 to watch today',
+        body: 'Scanner today: 38 symbols scored, 2 strong setups, 5 watchlist setups, 0 alerts sent.\nTop setups: ADBE 78/100 (+9), SWKS 74/100.',
+        triggerReason: 'Scheduled daily digest for Tuesday 15 December',
+        relatedEntityType: undefined,
+        relatedEntityId: undefined,
+        url: '/radar',
+        dedupeKey: 'daily_digest:u1:2026-12-15',
+        payload: figures,
+      }),
+    );
+  const day = {
+    strong_setups: 2,
+    watchlist_setups: 5,
+    alerts_sent: 0,
+    session_date: '2026-12-14',
+    session_closed: true,
+    strong_names: [
+      { symbol: 'ADBE', day_change_pct: 3.41, day: '2026-12-14' },
+      { symbol: 'TXN', day_change_pct: 1.1, day: '2026-12-14' },
+    ],
+  };
+
+  it('reads as the approved message: how many are turning up, each by name with its day, how many are forming', () => {
+    expect(digest(day)).toBe(
+      [
+        '<b>2 names look like they are turning up</b>',
+        '',
+        '🔺 <b>Adobe</b> (ADBE, design software) +3.4%',
+        '🔺 <b>Texas Instruments</b> (TXN, chips) +1.1%',
+        '5 more are forming.',
+        '<i>Mon 14 Dec close · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('says one name, a fall on the day, and the names it has no room for', () => {
+    const one = digest({ ...day, strong_setups: 1, watchlist_setups: 1, strong_names: [{ symbol: 'ADBE', day_change_pct: -0.62, day: '2026-12-14' }] });
+    expect(one.split('\n').slice(0, 4)).toEqual(['<b>1 name looks like it is turning up</b>', '', '🔻 <b>Adobe</b> (ADBE, design software) -0.6%', '1 more is forming.']);
+    expect(digest({ ...day, strong_setups: 6 })).toContain('+1.1%\n4 more like these, and 5 more are forming.\n<i>');
+    expect(digest({ ...day, strong_setups: 6, watchlist_setups: 0 })).toContain('+1.1%\n4 more like these.\n<i>');
+    expect(digest({ ...day, watchlist_setups: 0 })).toContain('+1.1%\n<i>Mon 14 Dec close');
+  });
+
+  it('lists a name without a figure when its day move is not known, and never invents one', () => {
+    const text = digest({ ...day, strong_names: [{ symbol: 'ADBE' }, { symbol: 'TXN', day_change_pct: 1.1, day: '2026-12-14' }] });
+    expect(text).toContain('\n<b>Adobe</b> (ADBE, design software)\n🔺 <b>Texas Instruments</b>');
+  });
+
+  it('a name that last closed on another day says its own day', () => {
+    const text = digest({ ...day, strong_names: [{ symbol: 'ADBE', day_change_pct: 3.4, day: '2026-12-14' }, { symbol: 'BHP.AX', day_change_pct: 0.9, day: '2026-12-15' }] });
+    expect(text).toContain('+3.4%\n');
+    expect(text).toMatch(/\(BHP\.AX[^)]*\) \+0\.9% · Tue 15 Dec\n/);
+  });
+
+  it('a day with no strong setup is a quiet day, said in the approved words', () => {
+    expect(digest({ strong_setups: 0, watchlist_setups: 0, alerts_sent: 0, session_date: '2026-12-14', session_closed: true, levels_checked: 2, levels_unchecked: 0, level_crossed: false })).toBe(
+      ['<b>A quiet day: nothing new for you</b>', '', 'None of your names crossed a level.', '<i>Mon 14 Dec close · Research, not advice.</i>'].join('\n'),
+    );
+  });
+
+  it('a quiet day never says "not crossed" of a level that was crossed or could not be checked', () => {
+    const quiet = { strong_setups: 0, watchlist_setups: 0, alerts_sent: 0, session_date: '2026-12-14', session_closed: true };
+    expect(digest({ ...quiet, levels_checked: 2, level_crossed: true })).not.toContain('crossed a level');
+    expect(digest({ ...quiet, levels_checked: 0, levels_unchecked: 2 })).toContain('\n\n2 of your levels could not be checked.\n<i>');
+    expect(digest({ ...quiet, levels_checked: 0, levels_unchecked: 2 })).not.toContain('None of your names');
+    expect(digest(quiet)).toBe('<b>A quiet day: nothing new for you</b>\n\n<i>Mon 14 Dec close · Research, not advice.</i>');
+  });
+
+  it('a quiet day still says what is forming, and does not say "nothing new" to a reader who had alerts', () => {
+    const text = digest({ strong_setups: 0, watchlist_setups: 3, alerts_sent: 2, session_date: '2026-12-14', session_closed: true, levels_checked: 1, level_crossed: false });
+    expect(text.split('\n')).toEqual([
+      '<b>A quiet day: no new setups</b>',
+      '',
+      '3 names are forming.',
+      'None of your names crossed a level.',
+      'You had 2 alerts in the last day.',
+      '<i>Mon 14 Dec close · Research, not advice.</i>',
+    ]);
+  });
+
+  it('says close only of a day that was read to its last hour', () => {
+    for (const figures of [{ ...day, session_closed: false }, { ...day, session_closed: undefined }]) {
+      const text = digest(figures);
+      expect(text).toContain('<i>Readings of Mon 14 Dec · Research, not advice.</i>');
+      expect(text).not.toContain('close');
+    }
+  });
+
+  it('keeps the older message when the day it covers is not stored', () => {
+    expect(digest({ strong_setups: 2, watchlist_setups: 5 })).toContain('2 strong setups and 5 to watch today');
+  });
+});
+
+describe('the weekly report', () => {
+  const weekly = (figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type: 'weekly_report',
+        title: '3 strong setups and 5 to watch this week',
+        body: 'Scanner this week: 38 symbols scored, 3 strong setups, 5 watchlist setups, 2 alerts sent.\nPortfolio this week: +5.4% across 4 measured positions.',
+        triggerReason: 'Scheduled weekly report for Saturday 12 December',
+        relatedEntityType: undefined,
+        relatedEntityId: undefined,
+        url: '/radar',
+        dedupeKey: 'weekly_report:u1:2026-12-12',
+        payload: figures,
+      }),
+    );
+  const week = { strong_setups: 3, watchlist_setups: 5, session_date: '2026-12-11', performance_pct: 5.4, positions_measured: 4, positions_skipped: 0, left_out: '' };
+
+  it('reads as the approved message: the return, across how many shares, the setups, the week it covers', () => {
+    expect(weekly(week)).toBe(
+      [
+        '<b>Your week: up 5.4%</b>',
+        '',
+        '🔺 <b>+5.4%</b> across your 4 shares',
+        '3 names looked like they were turning up.',
+        '<i>Week to Fri 11 Dec · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('says a fall, a flat week, one share and one or no setups in their own words', () => {
+    expect(weekly({ ...week, performance_pct: -2.14, positions_measured: 1, strong_setups: 1 }).split('\n').slice(0, 4)).toEqual([
+      '<b>Your week: down 2.1%</b>',
+      '',
+      '🔻 <b>-2.1%</b> on your 1 share',
+      '1 name looked like it was turning up.',
+    ]);
+    expect(weekly({ ...week, performance_pct: 0.04, strong_setups: 0 }).split('\n').slice(0, 4)).toEqual([
+      '<b>Your week: flat</b>',
+      '',
+      '<b>0.0%</b> across your 4 shares',
+      'No names looked like they were turning up.',
+    ]);
+  });
+
+  it('says what the return leaves out', () => {
+    const text = weekly({ ...week, positions_skipped: 1, left_out: '2 positions left out - no cost saved' });
+    expect(text).toContain('turning up.\n1 left out with no stored prices.\n2 positions left out - no cost saved.\n<i>Week to');
+  });
+
+  it('with no return to show, the week is the setups alone', () => {
+    const none = { strong_setups: 3, session_date: '2026-12-11' };
+    expect(weekly(none)).toBe('<b>3 names looked like they were turning up this week</b>\n\n<i>Week to Fri 11 Dec · Research, not advice.</i>');
+    expect(weekly({ ...none, strong_setups: 0 }).split('\n')[0]).toBe('<b>A quiet week: no names were turning up</b>');
+    expect(weekly({ ...none, positions_measured: 0, left_out: '2 positions left out - no cost saved' })).toContain('\n\nNo return to show, 2 positions left out - no cost saved.\n<i>');
+  });
+
+  it('keeps the older message when the week it covers is not stored', () => {
+    for (const figures of [{ strong_setups: 3 }, { strong_setups: 3, session_date: '2026-13-45' }, { session_date: '2026-12-11' }]) {
+      expect(weekly(figures)).toContain('3 strong setups and 5 to watch this week');
+    }
+  });
+});
+
 describe('the company line', () => {
   it('uses the words stored with the event before the ones that ship with the app', () => {
     const text = watched({ current_move_pct: 11.2, ticker_name: 'Micron', ticker_what: 'computer memory' });
@@ -438,6 +729,70 @@ describe('sent through the dispatcher', () => {
     expect(String(stored.title)).toContain('TXN: your level');
     expect(stored.body).toBe(crossed.body);
     expect((stored.payload as Row).ticker_name).toBe('Texas Instruments');
+  });
+
+  it('sends a review with Why?, Mute a name and Less like this beside the button that opens the portfolio', async () => {
+    const data = tables();
+    await dispatchNotificationEvent(fakeSupabase(data), {
+      userId: 'u1',
+      type: 'monthly_review',
+      title: 'November 2026 review: portfolio +6.1%',
+      body: 'Portfolio return: +6.1% across 4 measured positions.',
+      url: '/portfolio',
+      relevanceScore: 100,
+      performancePct: 6.1,
+      payload: { period: '2026-11', period_label: 'November 2026', performance_pct: 6.1, positions_measured: 4, best: { symbol: 'ADBE', pct: 12.4 }, worst: { symbol: 'TXN', pct: -3 } },
+      dedupeKey: 'monthly_review:u1:2026-11',
+    });
+    const [message] = sent();
+    expect(message!.text.split('\n')[0]).toBe('<b>November: your shares rose 6.1%</b>');
+    const labels = message!.reply_markup!.inline_keyboard.flat().map((button) => button.text);
+    expect(labels).toEqual(['Why?', 'Mute a name', 'Less like this', 'See your portfolio']);
+    expect(message!.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/portfolio\?nid=.+&ch=telegram$/);
+    // The best and the hardest name are put into words once, when the event is stored.
+    expect((data.notification_events[0]!.payload as Row).ticker_words).toEqual({ ADBE: { name: 'Adobe', what: 'design software' }, TXN: { name: 'Texas Instruments', what: 'chips' } });
+  });
+
+  it('sends the daily digest with its named setups put into words and a button to all the setups', async () => {
+    const data = tables();
+    await dispatchNotificationEvent(fakeSupabase(data), {
+      userId: 'u1',
+      type: 'daily_digest',
+      title: '1 strong setup today',
+      body: 'Scanner today: 38 symbols scored.',
+      url: '/radar',
+      relevanceScore: 100,
+      payload: { strong_setups: 1, watchlist_setups: 0, alerts_sent: 0, session_date: '2026-12-14', session_closed: true, strong_names: [{ symbol: 'ADBE', day_change_pct: 3.4, day: '2026-12-14' }] },
+      dedupeKey: 'daily_digest:u1:2026-12-15',
+    });
+    const [message] = sent();
+    expect(message!.text.split('\n').slice(0, 3)).toEqual(['<b>1 name looks like it is turning up</b>', '', '🔺 <b>Adobe</b> (ADBE, design software) +3.4%']);
+    expect(message!.reply_markup!.inline_keyboard.flat().map((button) => button.text)).toEqual(['Why?', 'Mute a name', 'Less like this', 'See all setups']);
+    expect((data.notification_events[0]!.payload as Row).ticker_words).toEqual({ ADBE: { name: 'Adobe', what: 'design software' } });
+  });
+
+  it('sends the weekly report with a button to the portfolio when there is a return, and to the setups when there is none', async () => {
+    const send = async (payload: Record<string, unknown>, day: string) => {
+      const data = tables();
+      await dispatchNotificationEvent(fakeSupabase(data), {
+        userId: 'u1',
+        type: 'weekly_report',
+        title: '3 strong setups this week',
+        body: 'Scanner this week: 38 symbols scored.',
+        url: '/radar',
+        relevanceScore: 100,
+        payload,
+        dedupeKey: `weekly_report:u1:${day}`,
+      });
+      return sent().at(-1)!;
+    };
+    const measured = await send({ strong_setups: 3, session_date: '2026-12-11', performance_pct: 5.4, positions_measured: 4 }, '2026-12-12');
+    expect(measured.text.split('\n')[0]).toBe('<b>Your week: up 5.4%</b>');
+    expect(measured.reply_markup!.inline_keyboard.flat().map((button) => button.text)).toEqual(['Why?', 'Mute a name', 'Less like this', 'See your portfolio']);
+    expect(measured.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/portfolio\?/);
+    const setupsOnly = await send({ strong_setups: 3, session_date: '2026-12-18' }, '2026-12-19');
+    expect(setupsOnly.reply_markup!.inline_keyboard.flat().at(-1)).toMatchObject({ text: 'See all setups' });
+    expect(setupsOnly.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/radar\?/);
   });
 
   it('writes the way in as text when the app has no https address for a button', async () => {
