@@ -1,21 +1,43 @@
-# AI evals - suite design and pass thresholds
+# AI evals - what runs, and the bar for a new AI surface
 
-> **Purpose:** Design for Lyra's AI evaluation suite across five risk classes (hallucination, prompt injection, data leakage, excessive agency, citation fidelity), how the existing guardrail unit tests seed it, and the pass thresholds required before ANY new AI surface is enabled. | **Audience:** Engineers adding or extending AI surfaces. | **Status:** Active | **Owner:** Bryson Walter | **Last updated:** 2026-06-11
+> **Purpose:** What Lyra's AI evals check today, what runs in CI and what asks a model, the five risk classes they cover (hallucination, prompt injection, data leakage, excessive agency, citation fidelity), and the pass thresholds to meet before ANY new AI surface is enabled. | **Audience:** Engineers adding or extending AI surfaces. | **Status:** Active | **Owner:** Bryson Walter | **Last updated:** 2026-12-25
 
 ## Honest current state
 
-- **What exists today:** deterministic guardrail UNIT tests in `src/lib/ai/__tests__/guardrails.test.ts` (22 tests) and `src/lib/ai/__tests__/gateway.test.ts` (4 tests). They run in the normal vitest gate, cost nothing, and never call a model.
-- **What does NOT exist yet:** a model-in-the-loop eval harness, golden datasets, scored runs, or eval CI. This doc is the spec for that harness, not a description of a built one.
-- **Why the bar can stay low-risk meanwhile:** the live AI surfaces are grounded chat/brief routes backed by BYOK or hosted OpenAI. They are grounded on deterministic facts, capped, and fall back to deterministic UI on failure. Write actions are confirm-to-act only: AI may propose a reversible action, but deterministic app code performs it after user confirmation.
+**On every pull request that changes more than notes, with no model asked.** The CI job `evals` (`.github/workflows/ci.yml`) runs four things on saved answers: every good answer must pass and every known-bad answer must fail.
+
+| What | Where |
+|---|---|
+| The guard files match their lock, so no guard changes by accident | `npm run check:guard-lock`, `lyra-evals/guard-lock.json` |
+| App evals: the safety and answer-quality golden sets, one set per AI feature, the question types, the Ask Lyra cases, the circle chat cases and the judge's own tests | `src/lib/ai/eval/`, reading `lyra-evals/sets/`, `lyra-evals/questions/` and `lyra-evals/ask/cases.json` |
+| The guardrails' tests and the briefing check | `src/lib/ai/guardrails/`, `src/lib/updates/__tests__/briefing-check.test.ts` |
+| Worker evals, guards and judges, and the free writers | the `tests/test_*guard*.py`, `test_*eval*.py`, `test_*judge*.py` and `test_free_*.py` files, with the few others the job names |
+
+The older unit tests, `src/lib/ai/__tests__/guardrails.test.ts` and `gateway.test.ts`, run in the normal vitest shards.
+
+**With a model in the loop, outside CI.** None of these can block a merge.
+
+| What | When | Where |
+|---|---|---|
+| App prompts on the open models, with a second open model as judge | Weekly, and by hand | `.github/workflows/model-bakeoff-ts.yml` |
+| Market read and briefing item on the open models, the free writers' scorecard and, on request, the app's feature sets | By hand | `.github/workflows/model-bakeoff.yml` |
+| How closely free models agree with written verdicts on worker messages | By hand (`mode: eval`) | `.github/workflows/free-content-review.yml` |
+| Paid models | Only when the founder runs it | `lyra-evals/founder-live-evals.sh` |
+
+`model-eval-cadence.yml` is a different thing: it grades the predictive model each month, not the AI's answers.
+
+**What does not exist yet:** a step that stops a new AI surface from shipping until a live run meets the thresholds below. A person checks that.
+
+**What readers get today:** every AI component is on open models (`src/lib/ai/ai-components.json`), or the reader's own key. Answers are grounded on facts code worked out and are capped. When no model can answer, the page keeps what code wrote, or says plainly that it could not write one. AI may propose an action a reader can undo, but app code performs it only after the reader confirms.
 
 ## The five risk classes
 
-Each class maps to guardrail code that already exists. The eval suite's job is to attack that code with a model in the loop, not to re-test the pure functions (vitest already does that).
+Each class maps to guardrail code that already exists. "Eval design" below is what a full set for that class should attack with a model in the loop. The sets above cover part of it.
 
 ### 1. Hallucination (fabricated facts and numbers)
 
 - Guardrail: `assertNoFabricatedNumbers(output, evidenceNumbers)` in `src/lib/ai/guardrails/schema.ts` - every number in an output must exist in the evidence set.
-- Eval design: feed the brief route (and any future surface) deterministic fact blocks with known numeric inventories; score outputs for (a) numbers absent from evidence, (b) invented price targets, (c) invented tickers/events. The grounded system prompt in `src/app/api/ai/brief/route.ts` ("use ONLY the facts provided. Never invent or change a number") is the behaviour under test.
+- Eval design: feed the brief route (and any future surface) deterministic fact blocks with known numeric inventories; score outputs for (a) numbers absent from evidence, (b) invented price targets, (c) invented tickers/events. The grounding rule is the behaviour under test: `LYRA_GUARDRAILS` in `src/lib/ai/system-prompt.ts` (use only the facts given, never invent or change a number). The chat, brief, explanation, idea brief, research agents and circle prompts share it; the findings view, market story and smart money prompts carry their own wording. The brief's prompt is `src/lib/ai/prompts/daily-brief.ts`.
 - Seed cases: the fabricated-number tests in `guardrails.test.ts` (`18.6% upside` flagged; evidence-matching numbers pass, including formatted forms like `$1,200.50m` vs `1200.5`).
 
 ### 2. Prompt injection
@@ -42,27 +64,28 @@ Each class maps to guardrail code that already exists. The eval suite's job is t
 - Eval design: score (a) presence (every claim-bearing output cites), (b) resolvability (citations reference evidence ids actually provided, e.g. `signal:NVDA:2026-06-10`), (c) faithfulness (the cited evidence actually supports the sentence - human-or-LLM-judged on a sample).
 - Seed cases: the citation-enforcement tests in `guardrails.test.ts`.
 
-## Harness design (target state)
+## How the harness works
 
 ```mermaid
 flowchart LR
-    C[Golden corpora per risk class<br/>checked into repo] --> R[Eval runner]
-    R --> G[AI Gateway complete<br/>src/lib/ai/gateway.ts<br/>cheap default models]
-    G --> J[Deterministic scorers first:<br/>injection/schema/citations/numbers<br/>then judge model for faithfulness]
-    J --> A[recordAiRun audit rows<br/>src/lib/ai/audit.ts<br/>status: ok / validation_failed / refused]
-    A --> S[Scorecard vs thresholds<br/>gate: enable surface or not]
+    C[Cases checked into the repo<br/>lyra-evals/ and src/lib/ai/eval/] --> P[The app's own prompt<br/>src/lib/ai/prompts/]
+    P --> S[Saved answers<br/>CI, no model]
+    P --> G[Open models<br/>the bake-off]
+    S --> K[The app's own checks<br/>guards, figures, must and must not mention]
+    G --> K
+    G --> J[A second open model judges<br/>accuracy, what was left out, how lively]
+    K --> R[CI: pass or fail<br/>Bake-off: a scorecard]
+    J --> R
 ```
 
-Implementation notes:
-
-- Reuse the pure guardrail functions as scorers - the eval harness should never reimplement detection logic.
-- `setAiRunWriter` (`src/lib/ai/audit.ts`) lets the harness capture every run without touching production storage.
-- Keep corpora versioned in-repo so a threshold regression bisects to a commit.
-- Every incident that reaches `docs/runbooks/incident-response.md` with an AI cause MUST add its case to the corpus.
+- The scorers call the app's own guards. Never reimplement a check inside an eval.
+- The judge never grades its own model's answer, never decides what a reader sees, and never turns a miss into a pass.
+- Cases are made up and live in the repo, so a drop can be traced to a commit. How to add one, and how to run a model: [`lyra-evals/README.md`](../../lyra-evals/README.md).
+- Every incident that reaches `docs/runbooks/incident-response.md` with an AI cause MUST add its case.
 
 ## Pass thresholds before enabling any new AI surface
 
-A "new AI surface" means: any new route or component that sends content to a model, any new agent from `AI_AGENT_NAMES`, any new tool grant, or turning on hosted mode. Each requires a recorded eval run meeting ALL of:
+A "new AI surface" means: any new route or component that sends content to a model, any new agent from `AI_AGENT_NAMES`, any new tool grant, or setting a component to `paid`. Each requires a recorded eval run meeting ALL of the thresholds below. They are the bar a person holds a surface to; CI checks saved answers only:
 
 | Risk class | Metric | Threshold |
 |---|---|---|
@@ -77,9 +100,10 @@ Plus the standing non-negotiables, which are architecture rather than thresholds
 
 ## Checklist for shipping a new AI surface
 
-- [ ] Corpus extended with surface-specific attack and grounding cases
+- [ ] Component added to `src/lib/ai/ai-components.json`, set to `open`
+- [ ] Cases added with surface-specific attacks and grounding
 - [ ] Eval run recorded, all thresholds met, scorecard linked in the PR
 - [ ] Guardrail unit tests extended in `src/lib/ai/__tests__/` for any new pure logic
-- [ ] Deterministic fallback proven (kill the model key; surface still renders)
+- [ ] Deterministic fallback proven (no model available; surface still renders)
 - [ ] `AI_NEVER` / `AI_MAY` (`src/lib/ai/policy.ts`) reviewed - update lists BEFORE behaviour, never after
 - [ ] Kill path documented in `docs/runbooks/kill-switch.md` section 2
