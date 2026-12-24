@@ -34,7 +34,7 @@ describe('the alert preview (V4-072)', () => {
   it('reads as a real strong-setup alert, not "score crossed 80"', async () => {
     vi.stubGlobal('fetch', signedOut);
     render(<PushNotificationSetup />);
-    await screen.findByRole('status');
+    fireEvent.click(await screen.findByRole('button', { name: 'How alerts work' }));
     fireEvent.click(screen.getByText('Preview a sample alert'));
     const preview = screen.getByText('Sample alert').parentElement as HTMLElement;
     const text = preview.textContent ?? '';

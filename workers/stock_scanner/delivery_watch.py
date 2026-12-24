@@ -25,6 +25,8 @@ name, an account id or a chat id.
       never happened, stopped before it claimed the slot, or could not put a read together. It is not
       reported when the app itself would have sent nothing at that slot's time (nobody on scheduled
       reads, a mute, Telegram off, the reader's quiet hours): that silence is theirs.
+      Two readers on scheduled reads is different: the app refuses to choose between them and sends to
+      nobody. That is a fault, reported as `two_readers` at the first slot it costs each Sydney day.
 
   python -m workers.stock_scanner.delivery_watch --rehearsal --days 14
       Replays that many days through the recovery rule and prints what it would have done. Sends
@@ -249,12 +251,28 @@ def owed(slots: Iterable[str], prefs: list[dict[str, Any]]) -> list[str]:
     return [slot for slot in slots if reads_wanted(prefs, slot_time(slot))]
 
 
-def summary(items: list[Undelivered], slots: list[str], no_claim: int = 0) -> str:
+def first_missed_today(slots: Iterable[str], claimed_keys: set[str]) -> list[str]:
+    """Of the unclaimed slots, those that are the first miss of their Sydney day: every earlier slot
+    that day was claimed. `claimed_keys` are the slots (`2026-12-24/morning`) claimed that day. This is
+    what makes a standing fault page once a day and not at every slot."""
+    out: list[str] = []
+    for slot in slots:
+        day, name = slot.split("/", 1)
+        names = [n for _, n in READ_SLOTS]
+        earlier = [f"{day}/{n}" for n in names[: names.index(name)] if not (n == "noon" and datetime.fromisoformat(day).weekday() >= 5)]
+        if all(key in claimed_keys for key in earlier):
+            out.append(slot)
+    return out
+
+
+def summary(items: list[Undelivered], slots: list[str], no_claim: int = 0, two_readers: int = 0) -> str:
     """One line for the pager: counts by kind and which read slots. No account, chat or message."""
     counts = Counter(item.kind for item in items)
     parts = [f"{kind}={counts.get(kind, 0)}" for kind in KINDS]
     if no_claim:
         parts.append(f"no_claim={no_claim}")
+    if two_readers:
+        parts.append(f"two_readers={two_readers}")
     return f"not delivered: {' '.join(parts)} slots={','.join(sorted(slots)) or 'none'}"
 
 
@@ -328,13 +346,20 @@ def run_hourly(client: Any, now: datetime) -> int:
     failed = [item for item in undelivered(rows) if start <= item.first_failed < end]
     items = worth_a_page(failed, rows, start) + untried
     due = due_slots(start, end)
-    missing = owed(unclaimed(due, claimed), _prefs(client)) if due else []
-    if not items and not missing:
+    prefs = _prefs(client) if due else []
+    missing = owed(unclaimed(due, claimed), prefs)
+    # Two readers on scheduled reads: the app refuses to choose and sends to nobody. A fault, not a
+    # reader's choice, so it is paged as its own kind, at the first slot it costs that Sydney day.
+    doubled: list[str] = []
+    if len(prefs) > 1 and (open_slots := unclaimed(due, claimed)):
+        today = {slot_of(event.get("dedupe_key")) for event in _reads(client, day, start)}
+        doubled = first_missed_today(open_slots, {key for key in today if key})
+    if not items and not missing and not doubled:
         LOGGER.info("delivery watch: nothing new to report for the hour (%d repeat refusals from a blocked chat)", len(failed))
         return 0
     events = _events(client, sorted({item.event_id for item in items}))
-    slots = [slot for item in items if (slot := slot_of((events.get(item.event_id) or {}).get("dedupe_key")))] + missing
-    line = summary(items, slots, len(missing))
+    slots = [slot for item in items if (slot := slot_of((events.get(item.event_id) or {}).get("dedupe_key")))] + missing + doubled
+    line = summary(items, slots, len(missing), len(doubled))
     LOGGER.error("delivery watch: %s", line)
     output = os.environ.get("GITHUB_OUTPUT")
     if output:

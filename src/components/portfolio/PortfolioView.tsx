@@ -496,7 +496,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const counted = holdings.filter((holding) => !splitUnresolved(holding));
   if (dayBasis && counted.length > 0 && counted.every((holding) => sessionMove(holding) !== null)) {
     const dayWords = moveDayWords(counted.map(moveSource));
-    const change = bookDayChange(data, counted, ownPrices ? quotes : {}, dayBasis);
+    const change = bookDayChange({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, counted, ownPrices ? quotes : {}, dayBasis);
     if (change) {
       const sign = change.money < 0 ? '-' : '+';
       headline.push({
