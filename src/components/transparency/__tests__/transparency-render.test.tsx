@@ -12,6 +12,8 @@ import type { ReactNode } from 'react';
 import { AI_AGENT_NAMES, AI_AGENTS_NOT_WIRED, AI_MAY, AI_NEVER, ALL_AI_TOOLS, FORBIDDEN_TOOLS, WIRED_AI_AGENT_NAMES } from '@/lib/ai/policy';
 import { buildAiSystemCard } from '@/lib/ai/system-card';
 import { helperName, mayLines, measuresOf, neverGivenWords, neverLines, toolWords, two } from '@/components/transparency/cardWords';
+import { writtenDay } from '@/lib/local-day';
+import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
 
@@ -119,7 +121,9 @@ describe('/transparency/measures', () => {
     expect(rows[2]?.[2]).toMatch(/^\d\.\d{2}$/);
     expect(rows[2]).toHaveLength(3);
     expect(rows[4]).toEqual(['Stays inside the facts', 'Passing']);
-    expect(rows[5]?.[1]).toBe('0.5 is a coin toss, 1 is perfect');
+    // Not run as the page opened: its figure was stored when the model was trained, so it says when.
+    expect(rows[5]?.[1]).toBe(`0.5 is a coin toss, 1 is perfect · measured when trained, ${writtenDay(RECOVERY_MODEL_META.trainedAt)}`);
+    expect(rows[5]?.[1]).toMatch(/, \d{1,2} [A-Z][a-z]{2,3} 20\d\d$/);
     expect(rows[5]?.[2]).toMatch(/^\d\.\d{2}$/);
     // Back to the card's front from an inner page (ruling 21 Dec).
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');

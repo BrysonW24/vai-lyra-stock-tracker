@@ -181,10 +181,11 @@ export const MOVE_NOT_READ = 'Move not read';
 
 /**
  * What a saved row leads with: the latest price and the day's move, "+1.2% today" while the session is
- * open and "-0.4% on Friday" once it has closed. A name with no usable price gives a dash.
+ * open and "-0.4% on Friday" once it has closed. A price that is not usable (none, zero, not a number)
+ * is left out: the row then leads with the move alone, and never with a lone dash or "$0.00".
  */
-function rowHead(symbol: string, cur: CurrentSnapshot): { price: string; move: { text: string; tone: 'up' | 'down' | 'flat' } } {
-  const price = Number.isFinite(cur.close) && cur.close > 0 ? formatCurrency(cur.close, tradeCurrency(symbol)) : '-';
+function rowHead(symbol: string, cur: CurrentSnapshot): { price: string | undefined; move: { text: string; tone: 'up' | 'down' | 'flat' } } {
+  const price = Number.isFinite(cur.close) && cur.close > 0 ? formatCurrency(cur.close, tradeCurrency(symbol)) : undefined;
   const pct = cur.dayChangePct;
   if (typeof pct !== 'number' || !Number.isFinite(pct)) return { price, move: { text: MOVE_NOT_READ, tone: 'flat' } };
   const day = moveDayWords([{ symbol, priceDay: cur.priceDay, priceFinal: cur.priceFinal, lastUpdated: cur.closeAt }]);
