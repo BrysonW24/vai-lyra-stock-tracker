@@ -124,7 +124,7 @@ export function VisualShowcase() {
         return (
           <div className="grid gap-3">
             <LinesChart
-              label="Example: three names over six months against an index. EXA up 38%, EXB up 3%, EXC down 9%, the index up 11%."
+              label="Example: three names over six months against an index, with EXA up 38%, EXB up 3%, EXC down 9% and the index up 11%"
               days={['Jul', 'Sep', 'Nov', 'Dec']}
               index={[0, 2, 3, 5, 6, 8, 9, 11]}
               lines={[
