@@ -65,7 +65,11 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
       <Notice
         kind="caution"
         headline="Sample commentary."
-        lines={priced === 0 ? ['No prices yet.'] : priced < COMMODITIES.length ? [`Prices for ${priced} of ${COMMODITIES.length} so far.`] : []}
+        lines={[
+          ...(priced === 0 ? ['No prices yet.'] : priced < COMMODITIES.length ? [`Prices for ${priced} of ${COMMODITIES.length} so far.`] : []),
+          // Each sentence is its own part, so each takes its own line.
+          ...(session ? [`Futures prices are in US dollars, at the close ${formatSessionDay(session)}.`] : []),
+        ]}
       />
       <div className="terminal-panel rounded-panel p-[16px]">
         <HeadlineFigure label="Tracked" value={String(COMMODITIES.length)} note={`${linked} tied to the AI build-out`} />
@@ -100,7 +104,8 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
           {`Show all ${materials.length}`}
         </Action>
       ) : null}
-      <SourceLine words={session ? `Futures prices in US dollars, at the close ${formatSessionDay(session)}. Source countries are reference data` : 'Source countries are reference data'} />
+      {/* The render's own last line. The day of the prices is said once, in the notice above the list. */}
+      <SourceLine words="Source countries are reference data" />
     </section>
   );
 }
@@ -158,7 +163,7 @@ export function CommodityOpened({
           <GroupLabel>Scanned companies exposed</GroupLabel>
           <ListCard label="Scanned companies exposed">
             {shown.map((row) => (
-              <TickerRow key={row.symbol} symbol={row.symbol} company={row.company} value={row.price} sub={row.move} tone={row.tone} href={`/tickers/${row.symbol}`} />
+              <TickerRow key={row.symbol} symbol={row.symbol} company={row.company} value={row.price} sub={row.move} tone={row.tone} href={`/tickers/${row.symbol}`} prefetch={false} />
             ))}
           </ListCard>
           {companies.length > FIRST && !all ? (
