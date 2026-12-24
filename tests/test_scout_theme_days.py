@@ -11,13 +11,13 @@ import pytest
 
 from workers.scout import main as scout
 from workers.scout import theme_days as td
-from workers.scout.attach import LABEL_RULE
 from workers.scout.providers import ScoutItem
 from workers.scout.sources import load_sources
 
 NASA, CISA, ROBOHUB = "rss-nasa-news-releases", "rss-cisa-advisories", "rss-robohub"
 NOW = datetime(2026, 12, 24, 22, 5, tzinfo=timezone.utc)
 ROOT = Path(__file__).parents[1]
+LISTS = td.lists_version()
 
 
 def item(source: str, published: str | None, title: str = "A story") -> ScoutItem:
@@ -79,7 +79,7 @@ class _Query:
             for row in rows:
                 old = next((r for r in held if all(r[k] == row[k] for k in keys)), None)
                 if old is None:
-                    held.append({"stories": None, "themes": {}, "rule": None, "recounted": False, **row})
+                    held.append({"stories": None, "themes": {}, "lists": None, "recounted": False, **row})
                 elif not keep:
                     old.update(row)
             return SimpleNamespace(data=[])
@@ -120,13 +120,13 @@ def test_a_daytime_run_marks_a_feed_read_and_does_not_count_or_undo_a_count():
     items = [item(NASA, "2026-12-24T10:00:00+00:00")]
     assert td.record(client, items, NOW, count=False, held_days=90) == 1
     assert client.day("2026-12-24", NASA)["stories"] is None  # read, not counted yet: not a zero
-    client.day("2026-12-24", NASA).update(stories=4, rule=LABEL_RULE)
+    client.day("2026-12-24", NASA).update(stories=4, lists=LISTS)
     td.record(client, items, NOW, count=False, held_days=90)
     assert client.day("2026-12-24", NASA)["stories"] == 4
 
 
 def test_the_nightly_run_counts_the_week_by_theme_and_leaves_an_unread_day_missing():
-    done = {"stories": 1, "themes": {}, "rule": LABEL_RULE, "recounted": False}
+    done = {"stories": 1, "themes": {}, "lists": LISTS, "recounted": False}
     client = _Client(
         stories=[
             stored(NASA, "2026-12-22", "2026-12-24", "NASA awards launch services contract for lunar lander"),
@@ -136,7 +136,7 @@ def test_the_nightly_run_counts_the_week_by_theme_and_leaves_an_unread_day_missi
         days=[
             {"day": "2026-12-10", "source_id": NASA, "newest_on": "2026-12-10", **done},
             {"day": "2026-12-22", "source_id": NASA, "newest_on": "2026-12-22", **done, "stories": 0},
-            {"day": "2026-12-23", "source_id": NASA, "newest_on": "2026-12-22", **done, "stories": None, "rule": None},
+            {"day": "2026-12-23", "source_id": NASA, "newest_on": "2026-12-22", **done, "stories": None, "lists": None},
         ],
     )
     items = [item(NASA, "2026-12-24T09:00:00+00:00"), item(CISA, "2026-12-23T09:00:00+00:00")]
@@ -145,7 +145,7 @@ def test_the_nightly_run_counts_the_week_by_theme_and_leaves_an_unread_day_missi
     assert late["stories"] == 1 and late["themes"] == {"space-economy": 1}  # it arrived two days late
     assert client.day("2026-12-23", NASA)["stories"] == 0  # read, and quiet
     assert client.day("2026-12-24", NASA) == {"day": "2026-12-24", "source_id": NASA, "newest_on": "2026-12-24",
-                                              "stories": 1, "themes": {}, "rule": LABEL_RULE, "recounted": False}
+                                              "stories": 1, "themes": {}, "lists": LISTS, "recounted": False}
     assert client.day("2026-12-23", CISA) is None  # missing, though a story from that day turned up
     assert client.day("2026-12-24", CISA)["stories"] == 0
     assert client.day("2026-12-10", NASA)["stories"] == 1  # past the week: left as it was
@@ -163,14 +163,25 @@ def test_the_first_count_goes_back_over_every_stored_story_and_only_days_proved_
     }
 
 
-def test_a_new_label_rule_recounts_what_is_stored_and_keeps_which_days_were_really_read():
+def test_changed_lists_recount_what_is_stored_and_keeps_which_days_were_really_read():
     client = _Client(
         stories=[stored(NASA, "2026-12-01", "2026-12-01")],
-        days=[{"day": "2026-12-01", "source_id": NASA, "newest_on": "2026-12-01", "stories": 9, "themes": {}, "rule": LABEL_RULE - 1, "recounted": False}],
+        days=[{"day": "2026-12-01", "source_id": NASA, "newest_on": "2026-12-01", "stories": 9, "themes": {}, "lists": "2-before", "recounted": False}],
     )
     td.record(client, [item(NASA, "2026-12-24T09:00:00+00:00")], NOW, count=True, held_days=90)
     row = client.day("2026-12-01", NASA)
-    assert (row["stories"], row["rule"], row["recounted"]) == (1, LABEL_RULE, False)
+    assert (row["stories"], row["lists"], row["recounted"]) == (1, LISTS, False)
+
+
+def test_the_version_moves_when_any_list_does(monkeypatch):
+    seen = {LISTS, td.lists_version({("fusion-energy", "tritium")})}
+    monkeypatch.setattr(td, "ORDINARY_PHRASES", (*td.ORDINARY_PHRASES, "Navy blue"))
+    seen.add(td.lists_version())
+    monkeypatch.setattr(td, "BROAD_COMPANIES", td.BROAD_COMPANIES - {"MSFT"})
+    seen.add(td.lists_version())
+    monkeypatch.setattr(td, "build_index", lambda: {"tokamak": frozenset({"fusion-energy"})})
+    seen.add(td.lists_version())
+    assert len(seen) == 5 and all(len(version) <= 40 for version in seen)
 
 
 def test_a_table_not_applied_yet_is_said_and_any_other_fault_is_raised():
@@ -204,5 +215,5 @@ def test_the_scout_run_records_what_answered_and_a_failed_count_turns_it_red(mon
 def test_the_table_keeps_numbers_only():
     sql = (ROOT / "supabase/migrations/140_scout_theme_days.sql").read_text()
     columns = re.findall(r"^  (\w+)\s+(?:date|text|integer|jsonb|smallint|boolean)", sql, re.M)
-    assert columns == ["day", "source_id", "stories", "themes", "newest_on", "rule", "recounted"]
+    assert columns == ["day", "source_id", "stories", "themes", "newest_on", "lists", "recounted"]
     assert "enable row level security" in sql and "create policy" not in sql

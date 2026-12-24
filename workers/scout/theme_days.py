@@ -3,11 +3,14 @@ migration 140): numbers only, never a title or a link.
 
 A row means the feed was read that day. A feed that failed, or whose newest story is over a month old, gets no row,
 so it can never pass for a quiet day. Every run marks the feeds that answered; the nightly run also counts, going back
-a week because some stories arrive late. The first night under a new label rule counts every story still stored.
+a week because some stories arrive late. Each count carries the version of the word lists that made it, and the first
+night under changed lists counts every story still stored again, so a new list never looks like a change in the news.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from collections import Counter
 from collections.abc import Iterable
@@ -16,8 +19,9 @@ from typing import Any
 
 from postgrest.types import ReturnMethod
 
-from workers.scout.attach import LABEL_RULE, attach
+from workers.scout.attach import LABEL_RULE, SUMMARY_CHARS, attach, build_index, symbol_theme_map
 from workers.scout.providers import ScoutItem
+from workers.scout.theme_phrases import BROAD_COMPANIES, ORDINARY_PHRASES
 from workers.stock_scanner.supabase_repo import every_row
 
 logger = logging.getLogger(__name__)
@@ -57,6 +61,16 @@ def _utc_day(stamp: datetime | str) -> date:
     return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).date()
 
 
+def lists_version(exceptions: Iterable[tuple[str, str]] = frozenset()) -> str:
+    """The rule's number and a fingerprint of every list it reads, the company list and people's corrections included.
+    It moves by itself when any of them does, so nobody has to remember to."""
+    read = [
+        sorted((term, sorted(themes)) for term, themes in build_index().items()),
+        sorted(symbol_theme_map().items()), sorted(BROAD_COMPANIES), sorted(ORDINARY_PHRASES), SUMMARY_CHARS, sorted(exceptions),
+    ]
+    return f"{LABEL_RULE}-{hashlib.sha256(json.dumps(read).encode()).hexdigest()[:10]}"
+
+
 def newest_stories(items: Iterable[ScoutItem], today: date) -> dict[str, date]:
     """Each counted feed that answered with a dated story, and the day of its newest. A feed whose newest is over a
     month old has stopped, and is left out."""
@@ -88,6 +102,7 @@ def counted_rows(
 ) -> list[dict[str, Any]]:
     """The row for each feed and day in `read` ({newest_on, recounted}), with its stories counted by publication day.
     A story from a day the feed was not read is left out: that day stays missing."""
+    version = lists_version(exceptions)
     totals: Counter[tuple[str, str]] = Counter()
     themes: dict[tuple[str, str], Counter[str]] = {key: Counter() for key in read}
     for story in stories:
@@ -97,7 +112,7 @@ def counted_rows(
             themes[key].update(attach(story["title"], story.get("summary") or "", exceptions=exceptions).matched_themes)
     return [
         {"day": day, "source_id": source, "stories": totals[day, source], "themes": dict(sorted(themes[day, source].items())),
-         "rule": LABEL_RULE, **seen}
+         "lists": version, **seen}
         for (day, source), seen in sorted(read.items())
     ]
 
@@ -131,7 +146,7 @@ def record(
         return len(marks)
 
     since = (today - timedelta(days=WINDOW_DAYS - 1)).isoformat()
-    first_count = not client.table(TABLE).select("day").eq("rule", LABEL_RULE).lt("day", since).limit(1).execute().data
+    first_count = not client.table(TABLE).select("day").eq("lists", lists_version(exceptions)).lt("day", since).limit(1).execute().data
     if first_count:
         since = (today - timedelta(days=held_days - 1)).isoformat()
     stories = every_row(

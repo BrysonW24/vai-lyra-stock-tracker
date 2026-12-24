@@ -8,8 +8,9 @@
 --   stories 0       read and counted, and it published nothing: a quiet day
 -- newest_on is the feed's newest story when it was read, so a feed that answers but has stopped publishing can be seen.
 -- recounted rows were worked out afterwards from stored stories: only days the feed gave something new could be
--- proved read, so a quiet day has no row there. rule is the version of the label rule (workers/scout/attach.py):
--- never compare days counted under different rules. Days are UTC days of publication.
+-- proved read, so a quiet day has no row there. lists is the version of the word lists that counted the day: a change
+-- to them must not look like a change in the news, so never compare days with different versions. When the lists change,
+-- the next nightly run counts every story still stored again. Days are UTC days of publication.
 --
 -- Numbers only: no title, link or words of a publisher's are kept. About 20 rows a day.
 -- No policy: only the service role reads or writes until a screen needs it. Until this is applied the worker says
@@ -21,10 +22,10 @@ create table if not exists public.scout_theme_days (
   -- {"space-economy": 3, ...}: a story can be under more than one theme, or none.
   themes     jsonb not null default '{}'::jsonb check (jsonb_typeof(themes) = 'object'),
   newest_on  date not null,
-  rule       smallint,
+  lists      text check (char_length(lists) between 1 and 40),
   recounted  boolean not null default false,
   primary key (day, source_id),
-  constraint scout_theme_days_counted check ((stories is null) = (rule is null))
+  constraint scout_theme_days_counted check ((stories is null) = (lists is null))
 );
 
 alter table public.scout_theme_days enable row level security;
