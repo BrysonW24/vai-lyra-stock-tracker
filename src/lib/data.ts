@@ -943,6 +943,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
       fx,
       baseCurrency: constraints ? (constraints.baseCurrency ?? null) : undefined,
       cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,
+      maxPositionPct: constraints?.maxPositionSizePct ?? undefined,
       latestRun,
       signals: liveSignals,
       alerts,
