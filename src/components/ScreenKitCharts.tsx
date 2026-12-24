@@ -17,6 +17,7 @@
 import { Fragment, useId } from 'react';
 import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
+import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
@@ -396,7 +397,7 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
         return (
           <li key={name} className="flex min-w-0">
             {href ? (
-              <Link href={href} className={`${tileLook} transition hover:bg-well`}>
+              <Link href={href} prefetch={loadsAhead(href)} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </Link>
             ) : onOpen ? (
@@ -660,7 +661,7 @@ export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: strin
         return (
           <li key={block.name} data-theme-block={block.name} className="absolute p-[1px]" style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}>
             {block.href ? (
-              <Link href={block.href} aria-label={`${block.name} ${block.text}`} className={look}>
+              <Link href={block.href} prefetch={loadsAhead(block.href)} aria-label={`${block.name} ${block.text}`} className={look}>
                 {inside}
               </Link>
             ) : (
@@ -752,13 +753,18 @@ export type HoldingTile = {
   values?: Array<number | null>;
   slot: SeriesSlot;
   href?: string;
+  /**
+   * Opens the holding in place (a sheet), in place of a page: the tile is then a button named by its
+   * symbol, and nothing is fetched ahead of the tap. Wins over `href`.
+   */
+  onOpen?: () => void;
 };
 
 /**
  * A small chart for each holding, two across, as portfolio-v3.html draws them: the logo, the symbol with its
  * return over the span beside it, the holding's line in its own colour with a dashed start, then the price
  * and today's move. The card's second line says the span once ("lines show 1 month"). A tile with `href`
- * opens that holding. `label` names the list ("Your holdings"). A symbol given twice (held in two accounts)
+ * opens that holding's page; one with `onOpen` opens it in place. `label` names the list ("Your holdings"). A symbol given twice (held in two accounts)
  * gets two tiles.
  */
 export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: string }) {
@@ -766,7 +772,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href }, place) => {
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href, onOpen }, place) => {
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
@@ -785,7 +791,11 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
         );
         return (
           <li key={`${symbol}-${place}`} className="flex min-w-0">
-            {href ? (
+            {onOpen ? (
+              <button type="button" data-open-holding={symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
+                {inside}
+              </button>
+            ) : href ? (
               <Link href={href} prefetch={false} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </Link>

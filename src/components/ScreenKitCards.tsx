@@ -6,6 +6,7 @@ import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
+import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
@@ -358,7 +359,7 @@ export function StatusCard({
           {link && linkRow ? (
             <li className="border-t border-line first:border-t-0">
               {link.href ? (
-                <Link href={link.href} className={STATUS_ROW_LINK}>
+                <Link href={link.href} prefetch={loadsAhead(link.href)} className={STATUS_ROW_LINK}>
                   <StatusRowLabel label={link.label} />
                 </Link>
               ) : (
@@ -373,7 +374,7 @@ export function StatusCard({
       {link && !linkRow ? (
         <div className="p-[16px]">
           {link.href ? (
-            <Link href={link.href} className={STATUS_LINK}>
+            <Link href={link.href} prefetch={loadsAhead(link.href)} className={STATUS_LINK}>
               {link.label}
             </Link>
           ) : (
@@ -544,7 +545,7 @@ export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; 
         return (
           <li key={`${step.kind}-${step.label}`} className="min-w-0 max-w-full">
             {step.kind === 'go' && step.href ? (
-              <Link href={step.href} className={look}>
+              <Link href={step.href} prefetch={loadsAhead(step.href)} className={look}>
                 {inside}
               </Link>
             ) : (
