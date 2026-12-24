@@ -23,5 +23,9 @@ export default defineConfig({
     // isolation). Give headroom so import contention does not flake the suite.
     testTimeout: 20000,
     hookTimeout: 20000,
+    // lucide-react ships an ES module per icon, about 1,700 files, and every test file that reaches one icon loaded
+    // them all again: most of the suite's time went there. This bundles the library into one file, once per run.
+    // The tests still get the real icons. React stays outside the bundle (Vitest excludes it), so there is one React.
+    deps: { optimizer: { client: { enabled: true, include: ['lucide-react'] }, ssr: { enabled: true, include: ['lucide-react'] } } },
   },
 });

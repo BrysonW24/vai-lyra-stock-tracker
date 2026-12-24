@@ -124,20 +124,11 @@ jobs:
       - name: Static routes stayed static (public pages are served from the edge, not a function)
         run: npm run check:static-routes
 
-  # TEMPORARY, removed before this is READY: the whole unit suite, four ways, on the same runners.
+  # TEMPORARY, removed before this is READY: one runner, a tenth of the unit suite, each setting in turn.
   measure:
     if: github.head_ref == 'claude/ci-queue-faster'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { label: 'as now', args: '', cache: '' }
-          - { label: '4 workers', args: '--maxWorkers=4', cache: '' }
-          - { label: '4 workers, compile cache', args: '--maxWorkers=4', cache: '/tmp/node-compile-cache' }
-          - { label: '4 threads, compile cache', args: '--maxWorkers=4 --pool=threads', cache: '/tmp/node-compile-cache' }
-    name: measure (${{ matrix.label }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -145,12 +136,22 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
-      - name: Unit tests
-        env:
-          NODE_COMPILE_CACHE: ${{ matrix.cache }}
-        run: npm run test -- ${{ matrix.args }}
-      - run: du -sh /tmp/node-compile-cache 2>/dev/null || true
-        if: always()
+      - name: Each setting in turn
+        shell: bash
+        run: |
+          export TZ=UTC NO_COLOR=1
+          git show origin/main:vitest.config.ts > vitest.before.config.ts 2>/dev/null || sed '/optimizer/d' vitest.config.ts > vitest.before.config.ts
+          F=$(git ls-files | grep -E '\.test\.(ts|tsx|mjs)$' | awk 'NR%10==0')
+          echo "files $(echo "$F" | wc -l), with a page $(echo "$F" | xargs grep -lE '@vitest-environment jsdom' | wc -l)"
+          one() { echo "=== $1"; shift; "$@" $F 2>&1 | grep -E '^ *(Test Files|Tests|Duration)| FAIL ' || true; }
+          one 'warm up' npx vitest run -c vitest.before.config.ts
+          one 'before' npx vitest run -c vitest.before.config.ts
+          one 'icons in one file' npx vitest run
+          one 'icons, 4 workers' npx vitest run --maxWorkers=4
+          one 'icons, 4 workers, compile cache' env NODE_COMPILE_CACHE=/tmp/ncc npx vitest run --maxWorkers=4
+          one 'before, again' npx vitest run -c vitest.before.config.ts
+          D=$(echo "$F" | xargs grep -lE '@vitest-environment jsdom' | awk 'NR%12==0' | head -5)
+          for c in vitest.before.config.ts vitest.config.ts; do echo "=== what is loaded: $c"; npx vitest run -c $c --maxWorkers=1 --experimental.importDurations.print --experimental.importDurations.limit=12 $D 2>&1 | tail -60; done
 
   worker:
     runs-on: ubuntu-24.04
