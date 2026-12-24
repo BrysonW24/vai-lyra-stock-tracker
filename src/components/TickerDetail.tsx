@@ -16,7 +16,7 @@ import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, priceNote, priceTe
 
 /**
  * The ticker page: who, the price, the two buttons, the score with the line it is judged against, the reader's
- * book, what moves the score, news and one source line. What the page leaves off is one tap deeper, on More
+ * book, what moves the score, how it is doing, news and one source line. What the page leaves off is one tap deeper, on More
  * about (the who row opens it): the setup read with what triggered it, what is missing and the risks, and the
  * figures behind the score with their source controls (mockups/ticker-v3.html, approved 24 Dec 2026; they are
  * `SetupReadPanel` and `ScoreFiguresPanel` in tickers/ScoreDetail.tsx).
@@ -35,9 +35,11 @@ interface TickerDetailProps {
   series?: DailyPriceSeries;
   /** The account's checked watch level for the chart's dashed line (Solo reads its own in the browser). */
   accountLevel?: number;
+  /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
+  doing?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const change = dayChangeLine(signal, mode);
@@ -111,6 +113,8 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         <div data-book className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">{book}</div>
         <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-start-5" data-testid="ticker-moves-news">
           {drivers}
+          {/* ticker-v3.html: How it is doing sits just before the news. */}
+          {doing}
           <TickerNews signal={signal} {...intel} />
         </div>
 
