@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 /** The reader's own limit reaches both screens that hold a name to it: the trade check on Portfolio and Needs you on Home. */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { addLocalHolding } from '@/lib/local-portfolio';
 import { saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
-// A site with accounts: without one there is no visitor, only this device's own book.
+// A site with accounts, unless a test says Solo.
 vi.mock('@/lib/supabase/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
   isSupabaseConfigured: () => true,
@@ -17,8 +18,11 @@ vi.mock('@/lib/supabase/client', async (importOriginal) => ({
 vi.mock('@/components/portfolio/AddHoldingForm', () => ({ AddHoldingForm: () => null }));
 // One object, as the real hook keeps it: Portfolio reads its holdings again when the quotes change, so a new one on each draw never settles.
 vi.mock('@/lib/use-solo-quotes', () => {
-  const quotes = {};
-  return { useSoloQuotes: () => quotes };
+  const none = {};
+  const priced = Object.fromEntries(
+    ['NVDA', 'AMD', 'MSFT', 'AAPL', 'GOOG', 'META'].map((symbol) => [symbol, { price: symbol === 'NVDA' ? 150 : 170, currency: 'USD', asOf: '2026-12-23T21:00:00Z', splitsRead: 'ok' }]),
+  );
+  return { useSoloQuotes: (_signals: unknown, solo: boolean) => (solo ? priced : none) };
 });
 
 beforeEach(() => {
@@ -63,19 +67,25 @@ describe('the trade check on Portfolio', () => {
     expect(await checked({})).not.toMatch(/one name/);
   });
 
-  it('uses the setup answer on this device for a visitor looking around', async () => {
+  it('uses the setup answer on this device in Solo', async () => {
     answered(10);
-    expect(await checked({ mode: 'demo', generatedFrom: 'demo' })).toContain('over the 10% you chose');
+    for (const { symbol } of book) addLocalHolding({ symbol, quantity: 10, averageBuyPrice: 100 });
+    expect(await checked({ mode: 'solo', generatedFrom: 'demo', portfolio: [] })).toContain('over the 10% you chose');
   });
 });
 
-describe('Needs you on Home, for the same visitor', () => {
-  const home = () => <SimpleNeedsYou mode="demo" holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />;
+describe('Needs you on Home', () => {
+  const home = (mode: 'solo' | 'supabase', maxPositionPct: number | null) =>
+    render(<SimpleNeedsYou mode={mode} maxPositionPct={maxPositionPct} holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />).container.textContent;
 
-  it('says the holding is over the same limit, and takes a new answer at once', () => {
-    const { container } = render(home());
-    expect(container.textContent).not.toContain('10% limit');
-    act(() => void answered(10));
-    expect(container.textContent).toMatch(/NVDA is 15% of your holdings, above your 10% limit\./);
+  it('holds the same holding to the number it is handed, on an account and in Solo', () => {
+    expect(home('supabase', 10)).toMatch(/NVDA is 15% of your holdings, above your 10% limit\./);
+    cleanup();
+    expect(home('solo', 10)).toMatch(/NVDA is 15% of your holdings, above your 10% limit\./);
+  });
+
+  it('says nothing about it when none was saved, whatever this device holds', () => {
+    answered(10);
+    expect(home('supabase', null)).not.toContain('10% limit');
   });
 });

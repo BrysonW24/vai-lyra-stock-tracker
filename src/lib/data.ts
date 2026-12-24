@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
 import { cached } from '@/lib/cache';
@@ -796,6 +797,21 @@ export function soloShellRow(symbol: string, companyName: string): SignalRow {
   };
 }
 
+/**
+ * A visitor on Look around: the tour's cookie and no session. A caller outside a request is not a visitor.
+ * Nor is a session that could not be read (a refused read or refresh: 429, 401, 403): that reader may have an
+ * account, and must never be shown the holdings kept on this device as if they had none.
+ */
+async function isLookingAround(userId: string | null, sessionError: { name?: string } | null | undefined): Promise<boolean> {
+  if (userId) return false;
+  if (sessionError && sessionError.name !== 'AuthSessionMissingError') return false;
+  try {
+    return (await cookies()).get('lyra_demo')?.value === '1';
+  } catch {
+    return false;
+  }
+}
+
 async function loadDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
@@ -940,6 +956,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
+      ...((await isLookingAround(userId, userError)) ? { lookAround: true as const } : {}),
       fx,
       baseCurrency: constraints ? (constraints.baseCurrency ?? null) : undefined,
       cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,
