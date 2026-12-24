@@ -1,8 +1,9 @@
 {
-  "title": "Price cross-check: the operator is told when two sources disagree",
+  "title": "Price cross-check: counts first, then the operator is told when two sources disagree",
   "highlights": [
     "Still switched off, so nothing changes for anyone yet.",
-    "When it is on and the two price sources disagree on any company, the operator gets one line: how many disagreed and which tickers. No price is ever in that line, and nothing is sent to anyone else."
+    "The check can run for a week just keeping count of how often two price sources agree, without paging anyone. The counts set the limit before any alarm is turned on.",
+    "With the alarm on, when the two sources disagree on any company the operator gets one line: how many disagreed and which tickers. No price is ever in that line, and nothing is sent to anyone else."
   ],
   "bump": "patch"
 }

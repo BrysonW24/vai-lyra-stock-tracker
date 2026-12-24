@@ -1,8 +1,0 @@
-{
-  "title": "Price cross-check: a counts-only setting",
-  "highlights": [
-    "Still switched off, so nothing changes for anyone yet.",
-    "The check can now run for a week just keeping count of how often two price sources agree, without paging anyone about a disagreement. The counts set the limit before any alarm is turned on."
-  ],
-  "bump": "patch"
-}
