@@ -23,6 +23,414 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.932.0',
+    date: '2026-12-25',
+    title: 'Figures say where they come from',
+    highlights: [
+      'Each market on Home gives its own day, so a Sydney close never looks like a New York one.',
+      'A stock with only a price says when that price is from in plain words, and Charts and Radar both call a setup on its way Forming.',
+    ],
+  },
+  {
+    version: '0.931.0',
+    date: '2026-12-25',
+    title: 'Track Record says less on its first screen',
+    highlights: [
+      'Each comparison row now shows the gap and how many setups it rests on.',
+      'What each side returned, the setups and simply holding, moved one tap down into How the test works.',
+      'The win rate line, the out-of-date line and the source note are each shorter.',
+      'The Strong setups rate, and Radar\'s note on how past results are counted, now say they count signals. One stock can signal many times, so they are not counts of separate setups.',
+    ],
+  },
+  {
+    version: '0.930.0',
+    date: '2026-12-25',
+    title: 'Why a stock is one to watch, on its own page',
+    highlights: [
+      'When Lyra lists a stock under Ones to watch, its page now says why in a few short tags, such as "Volume 2x usual". A US government contract or an insider\'s purchase comes first, with its amount.',
+      'Lyra\'s score is now one row with its number. Tap it to see the band, what the score means in words, and what moves it. Nothing was dropped.',
+      'A stock that is not one to watch shows the score row alone.',
+    ],
+  },
+  {
+    version: '0.929.4',
+    date: '2026-12-25',
+    title: 'A share split history that can\'t be read is no longer taken as no splits',
+    highlights: [
+      'When Yahoo sends no history back, Lyra leaves your price levels unchecked for that run and says so. Before, it could treat the share as one that had never split.',
+      'A holding whose share splits can\'t be read is left out of your gain, your weekly and monthly return and your goal total until they can be, and the reports say so. Before, a share that had split could show as a large fall and send an alert.',
+    ],
+  },
+  {
+    version: '0.929.3',
+    date: '2026-12-25',
+    title: 'Pretend trades add up in one currency',
+    highlights: [
+      'Australian shares in your practice account are now turned into US dollars before they are added up, with the rate and its day shown.',
+      'Each pretend trade names its own currency, such as A$40.00 or US$120.00.',
+      'If Lyra has no exchange rate for a share, it says that share is not counted.',
+    ],
+  },
+  {
+    version: '0.929.2',
+    date: '2026-12-25',
+    title: 'A pretend trade is saved once, and in one go',
+    highlights: [
+      'Tapping twice, or a dropped connection, can no longer count one pretend trade twice.',
+      'Groundwork for later: Lyra can keep why you made a pretend trade and whether it paid. No screen shows it yet.',
+    ],
+  },
+  {
+    version: '0.929.1',
+    date: '2026-12-25',
+    title: 'A typed practice order stays with the page that made it',
+    highlights: [
+      'A practice order you type and have not approved yet now stays in the page you typed it in.',
+      'A typed practice order runs out after 15 minutes.',
+      'If your practice account takes too long to read, Lyra says so instead of leaving you waiting.',
+      'Closing a practice position again after a save that half failed now counts the part that was already sold.',
+    ],
+  },
+  {
+    version: '0.929.0',
+    date: '2026-12-25',
+    title: 'Portfolio\'s chart says where its closes come from',
+    highlights: [
+      'Your holdings against the S&P 500 now names Yahoo Finance as the source of the daily closes.',
+    ],
+  },
+  {
+    version: '0.928.1',
+    date: '2026-12-25',
+    title: 'A loss at your stop now counts the full cost',
+    highlights: [
+      'Plan a trade counts the cost to buy and to sell in the loss at your stop, and sizes the trade so that loss stays inside your limit.',
+      'If not even one share fits your limit, it says what one share would lose.',
+      'Ask, the position size calculator and the trade simulation use the same sum.',
+      'On Portfolio, checking a sale shows the cost to sell and takes it off the gain or loss.',
+    ],
+  },
+  {
+    version: '0.928.0',
+    date: '2026-12-25',
+    title: 'An old day shows its date',
+    highlights: [
+      'A price move or score more than a week old now gives its date, such as Fri 11 Dec, so an old Friday never reads as the last one.',
+    ],
+  },
+  {
+    version: '0.927.0',
+    date: '2026-12-25',
+    title: 'Made-up win rates are gone from the preset strategies',
+    highlights: [
+      'The seven preset strategies no longer hold example win rates and returns. No screen was showing them, and now none can.',
+    ],
+  },
+  {
+    version: '0.926.0',
+    date: '2026-12-25',
+    title: 'Materials name where their prices come from',
+    highlights: [
+      'Commodities now names Yahoo Finance for its futures prices, and each exposed company\'s move says which day it is for.',
+    ],
+  },
+  {
+    version: '0.925.0',
+    date: '2026-12-25',
+    title: 'A goal\'s past range in today\'s money',
+    highlights: [
+      'For goals of 10 years or more, Lyra can now work the past range out in today\'s money, so it shows what the amounts would really buy. No screen shows it yet.',
+    ],
+  },
+  {
+    version: '0.924.0',
+    date: '2026-12-25',
+    title: 'A corrected insider filing replaces the first one',
+    highlights: [
+      'When an insider\'s filing is corrected to say the purchase was planned, the daily goal message will no longer count the first filing.',
+      'Nothing sends the message yet.',
+    ],
+  },
+  {
+    version: '0.923.0',
+    date: '2026-12-25',
+    title: 'Feedback checks your tickers once',
+    highlights: [
+      'Pressing Post it straight away now makes one check of the tickers you hold or watch, not two.',
+    ],
+  },
+  {
+    version: '0.922.0',
+    date: '2026-12-25',
+    title: 'Economy keeps its last figures, and the Calendar shows the ABS dates',
+    highlights: [
+      'When the ABS or RBA does not answer, Australian Economy shows the last figure Lyra read. It gives the figure\'s own period, says it couldn\'t be refreshed and says when it was read.',
+      'If a newer figure was due since then, the page says so. An older figure is never described as a new move.',
+      'Calendar > Economy now lists the ABS dates Lyra already held, such as inflation on 6 Jan and jobs on 21 Jan. They still show when the rest of the calendar cannot be read.',
+      'Economy says "Nothing due in the next 30 days" only when that is true.',
+    ],
+  },
+  {
+    version: '0.921.0',
+    date: '2026-12-25',
+    title: 'Figures say where they come from',
+    highlights: [
+      'Scores on Calendar and Smart Money now give the close they count to, and Radar and Small Caps say where their figures come from.',
+    ],
+  },
+  {
+    version: '0.920.4',
+    date: '2026-12-25',
+    title: 'Getting ready to compare a stock with its sector',
+    highlights: [
+      'Lyra can now set a stock\'s price beside its own sector\'s, day by day, to tell whether it is leading or lagging. Nothing on your screens changes yet: the chart comes later.',
+    ],
+  },
+  {
+    version: '0.920.3',
+    date: '2026-12-25',
+    title: 'Getting ready to show what each company is worth',
+    highlights: [
+      'After each US trading day, Lyra will now work out what a share costs for each $1 of a company\'s yearly profit, and what the whole company is worth, from its own official reports. When the reports do not agree, it says so and gives no figure. Nothing on your screens changes yet.',
+    ],
+  },
+  {
+    version: '0.920.2',
+    date: '2026-12-25',
+    title: 'Ask keeps more true answers about your watchlist',
+    highlights: [
+      'An answer that offers to add a name and also mentions the scan or the top signals now stays as it is, instead of being replaced.',
+    ],
+  },
+  {
+    version: '0.920.1',
+    date: '2026-12-25',
+    title: 'Ask is stricter about what is on your watchlist',
+    highlights: [
+      'An answer that offers to add a name and then says it is already on your watchlist is now corrected in more wordings. If the name really is there, the answer stays as it is.',
+    ],
+  },
+  {
+    version: '0.920.0',
+    date: '2026-12-25',
+    title: 'Track Record says when two score bands are too close to tell apart',
+    highlights: [
+      'The Track Record read now compares the highest and lowest score bands by the likely range of the difference between them.',
+      'It can say stronger flags paid more often, paid less often, or that there is no clear difference yet.',
+      'One flag can never decide the answer, and every count still shows.',
+    ],
+  },
+  {
+    version: '0.919.0',
+    date: '2026-12-25',
+    title: 'Facts on the Paper Bot now say where they come from',
+    highlights: [
+      'The facts under How it works on the Paper Bot now name the page they were checked against, with a link you can open. Facts with no source are no longer shown there.',
+      'A fact stays put while you are on it, so its link does not change as you go to press it.',
+    ],
+  },
+  {
+    version: '0.918.0',
+    date: '2026-12-25',
+    title: 'The sums behind a goal\'s past range',
+    highlights: [
+      'Lyra can now work out how a goal like yours would have gone over every stretch of US market history since 1926, the worst as plainly as the best. No screen shows it yet.',
+    ],
+  },
+  {
+    version: '0.917.0',
+    date: '2026-12-25',
+    title: 'Lyra can choose the company for the daily goal message',
+    highlights: [
+      'It looks for something new: insiders buying their own company\'s shares, or a strong setup at the last close.',
+      'Nothing sends the message yet.',
+    ],
+  },
+  {
+    version: '0.916.0',
+    date: '2026-12-25',
+    title: 'Three figures that were fixed in the code now say what Lyra knows',
+    highlights: [
+      'What-if tests set your win rate beside "near 50%", a number written in the code. It now shows the figure from How past signals did, or says there is none yet, or that it could not be read.',
+      'Every finding\'s evidence said "fresh", however old it was. It now goes by the evidence\'s own time: fresh for a day, recent for a week, then stale. With no time stored it says the date is not known.',
+      'On a theme\'s page, a company Lyra had not scored showed a Momentum of 50. It now says "Not measured".',
+    ],
+  },
+  {
+    version: '0.915.0',
+    date: '2026-12-25',
+    title: 'Compare names says which day a move is from, and the market story tells reading a date from the date itself',
+    highlights: [
+      'Compare names headed every move "Today", even on a weekend. It now names the session, such as "Move on Fri 18 Dec", and says Today only while that session is open. When the names are from different days, each move carries its own.',
+      'In the market story, an event still to come showed its own future date as the time Lyra read it. It now shows when the date was read, or nothing when that was not stored.',
+      'A quoted headline now says when it was published, not that Lyra read it then. Where several sources agree, each shows its own read time.',
+    ],
+  },
+  {
+    version: '0.914.0',
+    date: '2026-12-25',
+    title: 'The daily goal message is written, and is not sent yet',
+    highlights: [
+      'Lyra can now write one short message a day about your goal: where you stand, one company worth a look, and what could go wrong with it.',
+      'Nothing sends it yet.',
+    ],
+  },
+  {
+    version: '0.913.0',
+    date: '2026-12-25',
+    title: 'Past setups are counted one stock at a time',
+    highlights: [
+      'In the signal drawer, Plan a trade and Ask, a stock now counts once in four weeks, not once for every hour it stayed a setup.',
+      'The counts get smaller and mean what they say: "4 of 6 separate setups".',
+      'A stock that is not a setup now says so, instead of "none yet".',
+    ],
+  },
+  {
+    version: '0.912.0',
+    date: '2026-12-25',
+    title: 'Three figures now name the right source and day',
+    highlights: [
+      'A new listing\'s last close is credited to Yahoo Finance, not Finnhub.',
+      'A small company\'s price momentum gives the day of its scan, not June 2026.',
+      'The recovery signal\'s test score says the day it was measured, not that it ran just now.',
+    ],
+  },
+  {
+    version: '0.911.0',
+    date: '2026-12-25',
+    title: 'Watchlist says where its readings come from',
+    highlights: [
+      'An opened Watchlist row now names Yahoo Finance and the last day counted under its RSI, MACD and volume.',
+    ],
+  },
+  {
+    version: '0.910.0',
+    date: '2026-12-25',
+    title: 'Figures say where they come from',
+    highlights: [
+      'Trades and Check a trade first now name the source and day of the exchange rate, and whose closes your 30 and 90 day results use.',
+    ],
+  },
+  {
+    version: '0.909.0',
+    date: '2026-12-25',
+    title: 'What is new on a stock\'s page',
+    highlights: [
+      'A US stock\'s page now lists what is new for it, newest first: an insider buying shares on the open market, and a US government contract.',
+      'Each row shows the day and, where the source gives one, the amount. A contract\'s amount is the money committed so far. Tap a row to open the filing or the award on its source\'s own site.',
+      'Insiders are named by role only, such as an officer or a director. A stock with nothing new shows no list.',
+    ],
+  },
+  {
+    version: '0.908.0',
+    date: '2026-12-25',
+    title: 'Figures say where they come from',
+    highlights: [
+      'A stock\'s More page now says where its earnings date and score come from, and when a research summary was written.',
+    ],
+  },
+  {
+    version: '0.907.0',
+    date: '2026-12-25',
+    title: 'How it is doing says where its closes come from',
+    highlights: [
+      'The card on a stock\'s page names Yahoo Finance and the last day its figures run to.',
+    ],
+  },
+  {
+    version: '0.906.0',
+    date: '2026-12-25',
+    title: 'Saved leaves a price out when it has none to show',
+    highlights: [
+      'A saved name whose price cannot be used no longer shows a lone dash where the price goes. The row leads with the day\'s move, or says the move was not read.',
+    ],
+  },
+  {
+    version: '0.905.0',
+    date: '2026-12-25',
+    title: 'Price against other names says where it comes from',
+    highlights: [
+      'On a stock\'s More page, the price beside other names now gives its source and the day the figures were stored.',
+    ],
+  },
+  {
+    version: '0.904.2',
+    date: '2026-12-25',
+    title: 'A pretend trade says so if it was not saved',
+    highlights: [
+      'If Lyra cannot save a pretend buy or sale to your practice account, it now tells you. Before, it could say "Paper filled" when nothing was kept.',
+      'Buying the same company twice in one day now counts both buys.',
+    ],
+  },
+  {
+    version: '0.904.1',
+    date: '2026-12-25',
+    title: 'A practice account that can\'t be read says so',
+    highlights: [
+      'If Lyra cannot read your practice account, it now says so and tries again.',
+      'Closing a pretend position now shows the profit or loss from your own saved trades.',
+      'If Lyra cannot check your sign-in, Paper Bot says so and does nothing.',
+    ],
+  },
+  {
+    version: '0.904.0',
+    date: '2026-12-25',
+    title: 'Past results are always real, or Lyra says there are none',
+    highlights: [
+      'The signal drawer, Plan a trade and Ask now show how many past signals like this one really rose, at any size: "4 of 6 rose".',
+      'The made-up win rates that stood in when history was short are gone, and no warning can come from one.',
+      'When past results cannot be read, Lyra says so. It never shows that as none.',
+    ],
+  },
+  {
+    version: '0.903.0',
+    date: '2026-12-25',
+    title: 'Home says where its figures come from',
+    highlights: [
+      'A line under the Markets and Australia tapes gives the source and when it was read, and an old read shows its day.',
+      'Dates on Coming up, Events and Countdown name the calendar they came from and when it was read.',
+      'Government money shows when USAspending was read, and the Australian dollar now opens Yahoo Finance, where the figure comes from.',
+    ],
+  },
+  {
+    version: '0.902.1',
+    date: '2026-12-25',
+    title: 'Groundwork for knowing when your shares go backwards',
+    highlights: [
+      'Nothing changes on any screen or in any message yet.',
+      'This is the rule behind a colour on your goal: amber after more than a month going backwards, red after three months, and none otherwise.',
+    ],
+  },
+  {
+    version: '0.902.0',
+    date: '2026-12-25',
+    title: 'Delete my account stays open while the delete runs',
+    highlights: [
+      'While your account is being deleted the sheet can no longer be closed, and the box to type DELETE in is switched off until the server has answered.',
+      'If the delete fails, the sheet says so and you can try again or close it.',
+    ],
+  },
+  {
+    version: '0.901.2',
+    date: '2026-12-25',
+    title: 'Groundwork for setting a goal',
+    highlights: [
+      'Nothing changes on any screen or in any message yet.',
+      'This is the groundwork for a goal of your own: a figure or a yearly growth rate, with a date if you want one.',
+      'The step that asks for it and the Home card that shows it come later.',
+    ],
+  },
+  {
+    version: '0.901.1',
+    date: '2026-12-25',
+    title: 'Groundwork for your own monthly amount',
+    highlights: [
+      'Nothing changes on any screen or in any message yet.',
+      'This is the groundwork for an amount you choose to add each month, on a day you choose.',
+      'Lyra will ask once whether you added it and keep your answers in a history only you can see and can delete.',
+    ],
+  },
+  {
     version: '0.901.0',
     date: '2026-12-25',
     title: 'Track Record can now count past flags by their score',
