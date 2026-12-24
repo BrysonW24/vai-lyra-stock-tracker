@@ -38,12 +38,14 @@ function cashWords(preview: CashPreview, side: 'buy' | 'sell'): string {
 export interface LoggedTrade {
   id: string;
   message: string;
-  /** Said under the message, each on its own line. */
+  /** Said under the message, each on its own line, before the way to undo it. */
   lines?: string[];
 }
 
-export function LoggedWords({ trade }: { trade: LoggedTrade }) {
-  return trade.lines ? <Sentences plain headline={trade.message} lines={trade.lines} /> : trade.message;
+/** `listed`: the trade is in the list under these words, so its Undo is there to point at. */
+export function LoggedWords({ trade, listed = true }: { trade: LoggedTrade; listed?: boolean }) {
+  if (!trade.lines) return trade.message;
+  return <Sentences plain headline={trade.message} lines={listed ? [...trade.lines, 'Undo it from the list below.'] : trade.lines} />;
 }
 
 /**
@@ -146,7 +148,7 @@ export function LogTradeForm({
     }
     const result: LoggedTrade = {
       id: log.id,
-      ...(account ? { lines: ['No order was placed.', 'Undo it from the list below.'] } : {}),
+      ...(account ? { lines: ['No order was placed.'] } : {}),
       message: account
         ? `Saved to your trade log: ${sh} ${sym} you bought at ${moneyNamed(pr, log.currency)}.`
         : `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${moneyNamed(pr, log.currency)}.${notice ? ` ${notice}` : ''} Undo it from the list below.`,
@@ -218,7 +220,9 @@ export function LogTradeForm({
             <br />
             It is a record only, so no order is placed with a broker.
             <br />
-            A sale can&apos;t be logged here yet, so change the holding instead.
+            A new holding is dated today, not the day you bought it.
+            <br />
+            To set the day you bought it, or to record a sale, change the holding.
           </p>
           <TextAction href="/holdings" label="Change a holding" />
         </div>

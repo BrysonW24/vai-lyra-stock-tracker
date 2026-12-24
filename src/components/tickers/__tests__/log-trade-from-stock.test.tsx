@@ -11,6 +11,8 @@ import type { DashboardData } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const book = vi.hoisted(() => ({ data: null as unknown as DashboardData }));
+const zone = vi.hoisted(() => ({ device: 'UTC' }));
+vi.mock('@/lib/timezone', async (original) => ({ ...(await original<object>()), deviceTimezone: () => zone.device }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => book.data }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
@@ -28,6 +30,7 @@ const served = (extra: Partial<DashboardData>): DashboardData => ({ ...demoDashb
 type Reply = { status: number; body: unknown };
 let logs: unknown[];
 let save: () => Reply | 'lost';
+let list: () => Reply | 'lost';
 const sent = () => vi.mocked(fetch).mock.calls.filter(([url, init]) => url === '/api/trades' && init?.method === 'POST').map(([, init]) => JSON.parse(String(init?.body)));
 
 beforeEach(() => {
@@ -36,11 +39,12 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
   logs = [];
+  zone.device = 'UTC';
   save = () => ({ status: 200, body: { ok: true, data: { id: 'log-9', currency: 'USD' } } });
+  list = () => ({ status: 200, body: { ok: true, logs } });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url !== '/api/trades') return Response.json({ ok: true, reasons: [] });
-    if (init?.method !== 'POST') return Response.json({ ok: true, logs });
-    const reply = save();
+    const reply = init?.method === 'POST' ? save() : list();
     if (reply === 'lost') throw new TypeError('Failed to fetch');
     return Response.json(reply.body, { status: reply.status });
   }));
@@ -93,6 +97,33 @@ describe('Log a trade on a stock page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Undo trade' }));
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url, init]) => [url, JSON.parse(String(init?.body))])).toEqual([['/api/trades', { id: 'log-9' }]]));
+  });
+
+  it.each<[string, Reply | 'lost']>([
+    ['fails', { status: 400, body: { ok: false, error: 'read failed', logs: [] } }],
+    ['is lost', 'lost'],
+    ['finds the reader signed out', { status: 401, body: { ok: false, error: 'Sign in to view your trade log.', logs: [] } }],
+  ])('still says the trade was saved when the list\'s next read %s', async (_, reply) => {
+    save = () => {
+      list = () => reply;
+      return { status: 200, body: { ok: true, data: { id: 'log-9', currency: 'USD' } } };
+    };
+    await follow();
+    await fillAndLog();
+    const said = (await screen.findByText(/^Saved to your trade log: 3 KESTR you bought at/)).closest('[role="status"]')!;
+    expect(said.textContent).toContain('No order was placed.');
+    // There is no list to undo it from.
+    expect(said.textContent).not.toContain('Undo');
+  });
+
+  it('saves the reader\'s own today, not the database\'s, and says so', async () => {
+    // 8:30am on Fri 18 Dec in Sydney is still 9:30pm on Thu 17 Dec in UTC.
+    vi.useFakeTimers({ now: new Date('2026-12-17T21:30:00Z'), toFake: ['Date'] });
+    zone.device = 'Australia/Sydney';
+    await follow();
+    const form = await fillAndLog();
+    expect(form.textContent).toContain('A new holding is dated today, not the day you bought it.');
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ tradedOn: '2026-12-18', timezone: 'Australia/Sydney' })]));
   });
 
   it('saves once on a double tap', async () => {

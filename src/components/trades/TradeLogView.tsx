@@ -128,6 +128,8 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
   const [logs, setLogs] = useState<TradeLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  // The last read of the list did not come back, so a trade just saved cannot be looked for in it.
+  const [unread, setUnread] = useState(false);
   const [demo, setDemo] = useState(false);
   const [reversed, setReversed] = useState<(Pick<TradeLog, 'id' | 'symbol'> & { note?: string }) | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -152,17 +154,21 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
       if (res.status === 401) {
         // Audit V4-043: signed out is not an error - say what the page holds and how to get in.
         setSignedOut(true);
+        setUnread(true);
         setLogs([]);
         return;
       }
       if (!res.ok || !data.ok) {
         setError(data.error || 'Could not load your trade log.');
+        setUnread(true);
         setLogs([]);
         return;
       }
+      setUnread(false);
       setLogs((data.logs as TradeLog[]) ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load your trade log.');
+      setUnread(true);
       setLogs([]);
     }
   }, [solo]);
@@ -231,9 +237,16 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
 
   if (logs === null) return <p role="status" className="text-sub text-ink-3">Loading your trade log...</p>;
 
+  // A saved trade is said while the list holds it, and when the list cannot be read: silence there invites a second entry.
+  const listed = logs.some(({ id, status }) => id === logged?.id && status === 'applied');
+  const saved = logged && logged.id !== reversed?.id && (listed || unread)
+    ? <p role="status" className="text-sub text-positive"><LoggedWords trade={logged} listed={listed} /></p>
+    : null;
+
   if (signedOut) {
     return (
       <section className="terminal-panel space-y-3 rounded-panel p-4 text-sub text-ink-2">
+        {saved}
         <p>Sign in to see your trade log. Your recorded trades appear here, newest first, with an undo.</p>
         <Action href="/auth/login">Sign in</Action>
       </section>
@@ -241,7 +254,6 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
   }
 
   const pending = logs.find(({ id, status }) => id === undoId && status === 'applied');
-  const showLogged = logged && logs.some(({ id, status }) => id === logged.id && status === 'applied');
   // Quiet while the sheet is open: Log trade is then the one gradient on the screen.
   const add = (
     <Action wide quiet={logging} onClick={() => setLogging(true)}>
@@ -256,7 +268,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
   return (
     <div className="space-y-3">
       {error && <p role="alert" className="rounded-panel bg-negative-tint p-3 text-sub text-negative-soft">{error}</p>}
-      {showLogged && <p role="status" className="text-sub text-positive"><LoggedWords trade={logged} /></p>}
+      {saved}
       {reversed && (
         <p key={reversed.id} role="status" className="text-sub text-positive">
           <span className="block">Trade undone for {reversed.symbol}.</span>

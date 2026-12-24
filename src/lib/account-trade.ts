@@ -1,3 +1,4 @@
+import { localDayIso } from '@/lib/local-day';
 import { tradeCurrency } from '@/lib/symbols';
 import { deviceTimezone } from '@/lib/timezone';
 
@@ -14,18 +15,20 @@ const UNCONFIRMED = 'Lyra could not confirm this was logged, so check your trade
 
 /**
  * Log a buy to the signed-in reader's own trade log, with the shares and price they typed. It is the save chat makes
- * (POST /api/trades), so the holding, the saved cash and Undo all follow the same path. It never throws.
+ * (POST /api/trades), so the holding, the saved cash and Undo all follow the same path. The day sent is the reader's own
+ * today: left out, the database takes its UTC day, which is yesterday on a Sydney morning. It never throws.
  */
 export async function logAccountBuy({ symbol, shares, price }: { symbol: string; shares: number; price: number }): Promise<
   { ok: true; log: { id: string; currency: string } } | AccountRefusal
 > {
+  const timezone = deviceTimezone();
   let status: number;
   let reply: { ok?: boolean; error?: string; code?: string; data?: { id?: string; currency?: string } };
   try {
     const response = await fetch('/api/trades', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ side: 'buy', symbol, notional: shares * price, shares, price, timezone: deviceTimezone(), source: 'form' }),
+      body: JSON.stringify({ side: 'buy', symbol, notional: shares * price, shares, price, tradedOn: localDayIso(new Date(), timezone), timezone, source: 'form' }),
     });
     status = response.status;
     reply = await response.json();
