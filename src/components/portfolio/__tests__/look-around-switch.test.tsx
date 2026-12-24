@@ -10,7 +10,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PortfolioView } from '@/components/portfolio/PortfolioView';
+import { PortfolioView, UNDO_MS } from '@/components/portfolio/PortfolioView';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding, saveLocalHoldings } from '@/lib/local-portfolio';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -56,6 +56,8 @@ const chosen = () => screen.getAllByRole('radio').find((radio) => radio.getAttri
 const gradients = () => [...document.querySelectorAll('a, button')].filter((el) => el.className.includes('lyra-brand-gradient')).map((el) => el.textContent);
 /** The amber tag beside the title, which is not the switch's own word. */
 const sampleTag = () => screen.queryAllByText('Sample').filter((el) => el.getAttribute('role') !== 'radio');
+/** Rows on screen that name a share. The plans card stays in the page with the `hidden` attribute, so it is left out. */
+const rowsNaming = (symbol: string) => screen.queryAllByText(symbol).filter((el) => !el.closest('[hidden]'));
 const noSwitch = () => expect(screen.queryByRole('radiogroup', { name: 'Holdings shown' })).toBeNull();
 
 beforeEach(() => {
@@ -63,6 +65,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, account: false, owner: null, plans: [] })));
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -181,6 +184,40 @@ describe('Look around on Portfolio', () => {
     expect(screen.queryByText('NVDA')).toBeNull();
     expect(sampleTag()).toHaveLength(0);
     expect(loadLocalHoldings()).toEqual([]);
+  });
+
+  it('a removal started on Mine still finishes after a switch to Sample, and the sample keeps its own row of that share', async () => {
+    // The visitor keeps NVDA, which the sample holds too.
+    saveLocalHoldings([{ symbol: 'NVDA', quantity: 3, averageBuyPrice: 90, purchaseDate: '2026-11-03' }]);
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    await waitFor(() => expect(chosen()).toBe('Mine'));
+    await waitFor(() => expect(screen.getAllByLabelText('Remove NVDA').length).toBeGreaterThan(0));
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getAllByLabelText('Remove NVDA')[0]);
+    expect(screen.getByRole('status').textContent).toContain('Removed NVDA.');
+    expect(rowsNaming('NVDA')).toHaveLength(0);
+    // Still kept: the removal waits for the time to undo it.
+    expect(loadLocalHoldings().map((held) => held.symbol)).toEqual(['NVDA']);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Sample' }));
+    });
+    expect(sampleTag()).toHaveLength(1);
+    // The sample's NVDA is on screen while the visitor's own removal is still waiting.
+    expect(rowsNaming('NVDA').length).toBeGreaterThan(0);
+
+    await act(async () => {
+      vi.advanceTimersByTime(UNDO_MS + 100);
+    });
+    vi.useRealTimers();
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([]));
+    expect(chosen()).toBe('Sample');
+    expect(rowsNaming('NVDA').length).toBeGreaterThan(0);
+    // Back on Mine it is gone, and nothing puts it back.
+    fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
+    expect(await screen.findByText('Nothing of yours here yet')).toBeTruthy();
+    expect(rowsNaming('NVDA')).toHaveLength(0);
   });
 
   it('is not drawn for an account, on Solo, or on a page that was handed no sample', async () => {
