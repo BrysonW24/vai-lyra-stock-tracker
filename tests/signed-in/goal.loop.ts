@@ -54,7 +54,10 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }) => {
   await test.step('set a goal, and it is still there on the next visit', async () => {
     await page.goto('/?goal=1');
     const goal = page.locator('#goal');
-    await goal.getByLabel('Your goal amount').fill('50000');
+    const amount = goal.getByLabel('Your goal amount');
+    // Typed before the app has started on the page, the amount is wiped and Save asks for one (run 51686578103).
+    await expect.poll(() => amount.evaluate((box) => Object.keys(box).some((key) => key.startsWith('__reactProps')))).toBe(true);
+    await amount.fill('50000');
     await goal.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(goal.getByText(/^Towards .*50,000$/)).toBeVisible();
     // Home keeps this card under Customise until a reader adds it, so the next visit opens it
