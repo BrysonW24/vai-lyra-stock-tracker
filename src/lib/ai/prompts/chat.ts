@@ -154,6 +154,9 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
       cleaned = cleaned.replace(am[0], '').trim();
     }
   }
+  // An ACTION line that was not read above (actions are off, or it is malformed) is never shown to the reader.
+  // Capitals only, so "the next action: read the filing || wait" and "transaction: BUY || 5" are left alone.
+  cleaned = cleaned.replace(/\s*(?<![A-Za-z])[-*`[>"' ]*ACTION[*`"' ]*(?::|\|\|)(?:(?!\**\s*FOLLOW)[^\n])*/g, '').trim();
 
   let answer = cleaned;
   let suggestions: string[] = [];

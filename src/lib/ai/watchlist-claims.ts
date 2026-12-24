@@ -42,17 +42,42 @@ const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
 const LIST = String.raw`(?:to|on|onto) (?:your|the) watch ?list`;
 const NAME = String.raw`(?:(?!\b(?:is|are|was|were|has|have|and|now|already)\b)[^,;:.!?]|\.(?=[A-Z])){1,40}?`;
 const OFFER = new RegExp([
-  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?(?: offer to)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
-  String.raw`\b(?:I (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to) propose adding ${NAME} ${LIST}\b`,
+  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?(?: (?:offer|propose) to)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
+  String.raw`\b(?:I (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to) (?:propose|suggest) adding ${NAME} ${LIST}\b`,
   // A promise is an offer only when it waits on the reader.
   String.raw`\b(?:I['\u2019]ll|I will) (?:add|put|save) ${NAME} ${LIST}\b(?= (?:once|when|after|if) you\b)`,
+  // "Happy to add it" is an offer only when it waits on the reader too: "Happy to add NVDA to your watchlist, done." is not.
+  String.raw`\bhappy to (?:add|put|save) ${NAME} ${LIST}\b(?= if you\b)`,
   String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
 ].join('|'), 'gi');
+
+/** What is still to come, or why: "once you have signed in", "tap Confirm and it is saved", "so you can see how it is placed". "You asked if" is not. */
+const WAITS = /\b(?:once|when|after|until|unless|(?<!asked )if|so (?:that )?you (?:can|could|will|may))\b[^,;]*|\b(?:tap|press|confirm)\b[^,;]*/gi;
+/** Lyra, or the name, said to have done it: a finished act with its own subject, never a bare "has already" or "saved". */
+const FINISHED = String.raw`(?:done|complete|completed|added|saved|put|placed|sorted|set|successful|tracked|there|in place|on (?:it|there|(?:your|the) (?:watch ?)?list))\b`;
+const HAPPENED = new RegExp([
+  String.raw`\bI (?:(?:already|just|now) )*(?:did|added|saved|put|placed|went ahead)\b`,
+  String.raw`\bI(?:['\u2019]ve| have)(?: (?:already|just|now))*(?: ${FINISHED}|\s*(?:[,;:.!?]|$))`,
+  String.raw`\b(?:it|that|which|this)(?:['\u2019]s| is| was| has)(?: (?:now|already|all|just|been|being))* ${FINISHED}`,
+  String.raw`\b(?:it|that|which|this) has(?: (?:now|already|been))*\s*(?:[,;:.!?]|$)`,
+  String.raw`[,;:\-]\s*(?:all )?done\s*[.!]?\s*$`,
+  // Said of what the reader will find: "it now appears there", "you will see it there now", "consider it so".
+  String.raw`\b(?:it|that|which|this) (?:(?:now|already) )?(?:appears|shows|sits)(?: up)? (?:there|on (?:it|your|the))\b`,
+  String.raw`\byou (?:will|can|should) (?:now see it|see it there now)\b`,
+  String.raw`\bconsider (?:it|that) (?:so|done|added|sorted)\b`,
+].join('|'), 'i');
+
+/** The sentence with a real offer taken out. An offer whose other words say it happened stays in, as a claim to check. */
+function withoutOffer(sentence: string): string {
+  const rest = sentence.replace(OFFER, ' ');
+  return rest !== sentence && HAPPENED.test(rest.replace(WAITS, ' ')) ? sentence : rest;
+}
 
 /**
  * Replace each sentence that puts a name on the watchlist when it is not there. Returns the text and the names found.
  * The scan's own status "watchlist setup" is not a claim about the reader's list and is left alone, and
- * neither is an offer to add a name: replacing it left "Your watchlist is empty." above the confirm card.
+ * neither is an offer to add a name: replacing it left "Your watchlist is empty." above the confirm card. An offer
+ * that goes on to say it is done ("..., so I did") is a claim, and is corrected.
  */
 export function guardWatchlistClaims(text: string, system: string): { text: string; wrong: string[] } {
   const { present, symbols } = watchlistFromGrounding(system);
@@ -64,7 +89,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence) => {
-    const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ').replace(OFFER, ' ');
+    const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '));
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])
