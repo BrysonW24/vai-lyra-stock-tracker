@@ -1,0 +1,8 @@
+{
+  "title": "Paste and Run command no longer do nothing",
+  "highlights": [
+    "Paste beside your AI key now says when the clipboard is empty or your browser refused, and that you can type the key instead.",
+    "Run command in the practice account stays off until you have typed something.",
+    "The lesson walkthrough now tells a screen reader which slide you are on."
+  ]
+}

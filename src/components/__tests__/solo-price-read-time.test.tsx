@@ -61,10 +61,11 @@ describe('Solo ticker page', () => {
     expect(html).not.toMatch(/last scan|previous hourly scan|two scans/i);
   });
 
-  it('on an account, a row that kept the hourly scan says last scan and previous hourly scan', () => {
-    // The recompute failed, so the row is the worker's stored 1h scan and its time is the scan time.
+  it('on an account, a row that kept the hourly scan says it is the last price read, and previous hourly scan', () => {
+    // The recompute failed, so the row is the worker's stored 1h scan. The price says so in the words of
+    // ticker-v3.html (frame 6), which replaced "Last scan 2 hours ago".
     const html = whole(read, 'supabase');
-    expect(html).toContain('Last scan');
+    expect(html).toContain('At the last price Lyra read, ');
     expect(html).toContain('previous hourly scan');
     expect(html).not.toMatch(/Price read|previous trading day/);
   });

@@ -1,0 +1,7 @@
+{
+  "title": "A share Lyra couldn't look up is no longer taken as American",
+  "highlights": [
+    "In Plan a trade, if you type a ticker like CBA and its price can't be read, Lyra now says it can't tell the currency and counts no currency cost. It used to treat it as a US share."
+  ],
+  "bump": "patch"
+}
