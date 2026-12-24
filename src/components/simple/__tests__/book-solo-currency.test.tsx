@@ -36,7 +36,7 @@ describe('Your book in Solo, in two currencies', () => {
     const { container } = render(<SimpleBook data={data} />);
     await waitFor(() => expect(container.textContent).toContain('A$3,700'));
     expect(container.textContent).toContain('+A$300');
-    expect(container.textContent).toMatch(/2 of 3 holdings · no price move for CBA\.AX/);
+    expect(container.textContent).toMatch(/2 of 3 holdings · no move read for CBA\.AX/);
   });
 
   it("counts the whole book's move in it too", async () => {
