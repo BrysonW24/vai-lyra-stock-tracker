@@ -19,8 +19,16 @@ import type { LocalHolding } from '@/lib/local-portfolio';
 import { sameHolding, type LocalTradeLog } from '@/lib/local-trades';
 import { tradeCurrency } from '@/lib/symbols';
 
+/** Which sale it was. Only a sale read from a broker's file has these; the device's own log keeps an id for each. */
+export interface SaleIdentity {
+  /** The broker's own number for the whole sale, "broker:number". Only from a file that gives one, by a broker Lyra knows. */
+  tradeNumber?: string;
+  /** Which sale it is (`saleFingerprints`). The pieces of one sale share it. */
+  fingerprint?: string;
+}
+
 /** Shares bought on one day and sold on one day. */
-export interface SoldParcel {
+export interface SoldParcel extends SaleIdentity {
   symbol: string;
   /** What it was bought and sold in: USD, AUD, or another code. */
   currency: string;
@@ -52,15 +60,18 @@ export interface SoldTax {
  * by the day of the sale, `date` it shows them with no
  * purchase day, `cost` with no price paid, `edited` the holding was changed after the sale,
  * so its cost no longer says what was paid for the shares kept, `checking` splits are still being read, `split` they could not be read,
- * or the share count cannot be told across one.
+ * or the share count cannot be told across one, `day` the record does not say when the sale was.
  */
-export type SoldLeftOutReason = 'record' | 'date' | 'cost' | 'edited' | 'checking' | 'split';
+export type SoldLeftOutReason = 'record' | 'date' | 'cost' | 'edited' | 'checking' | 'split' | 'day';
 
-export interface SoldLeftOut {
+export interface SoldLeftOut extends SaleIdentity {
   symbol: string;
   currency: string;
-  soldOn: string;
+  /** Null only with the reason `day`. */
+  soldOn: string | null;
   shares: number;
+  /** What they brought in, less their part of the sale fee, where a broker's file says. */
+  worth?: number;
   reason: SoldLeftOutReason;
 }
 
