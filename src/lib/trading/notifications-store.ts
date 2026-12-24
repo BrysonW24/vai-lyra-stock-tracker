@@ -13,8 +13,7 @@
  */
 import { deliverFlag } from './notify-delivery';
 
-/** The bucket for every not-signed-in caller. A configured deploy blocks the feed for signed-out
- * visitors, and true demo mode is single-user, so one shared demo bucket leaks nothing. */
+/** The bucket on a site with no accounts. Where there are accounts, a visitor has no feed (alertOwner). */
 export const DEMO_OWNER = 'demo';
 
 export type FlagKind = 'approval_pending' | 'fill' | 'position_move' | 'risk_blocked' | 'info';
@@ -57,11 +56,12 @@ function feedFor(owner: string): Flag[] {
   return feed;
 }
 
-/** Raise a flag for one owner: store it (capped), then fan out to any configured channel. */
+/** Raise a flag for one owner: store it (capped), then fan out to any configured channel. No owner, no flag. */
 export function recordFlag(
-  owner: string,
+  owner: string | null,
   input: { kind: FlagKind; message: string; symbol?: string; severity?: FlagSeverity },
-): Flag {
+): Flag | null {
+  if (owner === null) return null;
   seq += 1;
   const flag: Flag = {
     id: `flag-${seq}`,

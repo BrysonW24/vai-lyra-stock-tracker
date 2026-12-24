@@ -3,6 +3,7 @@
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatNumber } from '@/lib/format';
 import { HomeTape, type TapeEntry } from '@/components/HomeTape';
+import { readLine, useReaderZone } from '@/components/useReadClock';
 
 export interface MarketContextStripProps {
   data: MarketContextSnapshot;
@@ -18,9 +19,10 @@ function figure(key: string, name: string, value: number | null | undefined, mov
  * ASX 200 and gold, each with its move since the previous close. Every figure opens its source.
  * The VIX, the 10-year yield, oil and bitcoin are on World markets in Updates, which the tape's
  * name opens. A snapshot taken before the Nasdaq 100 was read shows the Composite, named "Nasdaq".
- * With nothing to show, the tape is left out.
+ * A line under it says where the figures came from and when. With nothing to show, the tape is left out.
  */
 export function MarketContextStrip({ data }: MarketContextStripProps) {
+  const zone = useReaderZone();
   const nasdaq =
     typeof data.ndxPrice === 'number'
       ? figure('ndx', 'Nasdaq 100', data.ndxPrice, data.ndxChangePct, 'https://finance.yahoo.com/quote/%5ENDX/')
@@ -34,5 +36,5 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
   ].filter((entry): entry is TapeEntry => entry !== null);
 
   if (data.source === 'unavailable' || entries.length === 0) return null;
-  return <HomeTape name="Markets" href="/updates" entries={entries} sample={data.source === 'sample'} />;
+  return <HomeTape name="Markets" href="/updates" entries={entries} sample={data.source === 'sample'} read={data.source === 'live' ? readLine('Yahoo Finance', data.capturedAt, zone) : null} />;
 }

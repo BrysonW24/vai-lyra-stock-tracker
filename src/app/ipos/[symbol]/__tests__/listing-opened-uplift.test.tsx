@@ -130,7 +130,8 @@ describe('/ipos/[symbol]', () => {
   it('shows the stored close with its own day and currency, and no invented return', async () => {
     signals.push(close()); tickers.push({ symbol: 'ZZZ', exchange: 'NASDAQ' });
     await open({ ...live, symbol: 'ZZZ', exchange: 'NASDAQ' });
-    expect(screen.getByText(/^Last close, /)).toBeTruthy();
+    // The close is Yahoo's: the page's own source line is for the listing.
+    expect(screen.getByText(/^Last close, .+ · Yahoo Finance$/)).toBeTruthy();
     expect(screen.getByText('US$12.50')).toBeTruthy();
     expect(screen.queryByText('Since listing')).toBeNull();
     reset();

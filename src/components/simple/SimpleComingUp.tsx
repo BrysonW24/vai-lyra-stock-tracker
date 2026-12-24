@@ -9,6 +9,7 @@ import type { DashboardData } from '@/types/scanner';
 import { newYorkDay } from '@/lib/live-signals';
 import { Notice, TickerRow } from '@/components/ScreenKit';
 import { companyLine } from '@/lib/home-words';
+import { CalendarRead } from '@/components/calendar/CalendarRead';
 import { DataMark } from '@/components/phone/DataLabel';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 
@@ -90,6 +91,7 @@ export function SimpleComingUp({ data, events, source, unavailable = false }: {
       chip={!data.unavailable && source === 'sample' && data.mode === 'demo' && Boolean(names?.length) ? <DataMark kind="sample" /> : undefined}
     >
       {data.unavailable ? <Notice kind="trouble" headline="Your dates did not load." /> : nextDates.length > 0 ? (
+        <>
         <ul aria-label="Upcoming dates for your names">
           {nextDates.map((event) => {
             const symbol = event.ticker;
@@ -99,6 +101,8 @@ export function SimpleComingUp({ data, events, source, unavailable = false }: {
             return <TickerRow key={event.id} symbol={symbol} company={companyLine(data, symbol, company)} value={date} sub={kind[0].toUpperCase() + kind.slice(1)} />;
           })}
         </ul>
+        <CalendarRead events={nextDates} />
+        </>
       ) : null}
     </SimpleSection>
   );

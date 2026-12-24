@@ -1,0 +1,8 @@
+{
+  "title": "A pretend trade says so if it was not saved",
+  "highlights": [
+    "If Lyra cannot save a pretend buy or sale to your practice account, it now tells you. Before, it could say \"Paper filled\" when nothing was kept.",
+    "Buying the same company twice in one day now counts both buys."
+  ],
+  "bump": "patch"
+}
