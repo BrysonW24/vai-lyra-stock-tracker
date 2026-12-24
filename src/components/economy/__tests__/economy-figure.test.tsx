@@ -38,7 +38,7 @@ it('draws the chart in a card from 3 years, then the parts and the next figures'
   // The credit keeps its last two words together, with a no-break space.
   expect(container.querySelector('figcaption')?.textContent).toMatch(/^Lyra's chart from ABS\sdata\./);
   // It names the publication and the period as frame 3 writes them, not the agency's code for the series.
-  expect(container.querySelector('figcaption')?.textContent?.replace(/\u00a0/g, ' ')).toContain('Source: ABS, Monthly CPI Indicator, Sep 2026.');
+  expect(container.querySelector('figcaption')?.textContent?.replace(/\u00a0/g, ' ')).toContain('Source: ABS, Consumer Price Index, Sep 2026.');
   expect(container.querySelector('figcaption')?.textContent).not.toContain('3.10001');
   // The card as frame 3 draws it: the chart, the ranges under it, the credit. The page is headed with the
   // figure's name, so the card does not repeat it, and the chosen range says how far back the line goes.

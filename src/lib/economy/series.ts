@@ -281,11 +281,15 @@ export function economySeriesById(id: string): EconomySeriesDef | undefined {
   return ECONOMY_SERIES.find((s) => s.id === id) ?? CONTEXT_SERIES.find((s) => s.id === id);
 }
 
-/** The ABS's own name for each release Lyra reads, in the short form explore-economy.html credits a chart with ("Monthly CPI Indicator"). */
+/**
+ * The ABS's own name for each release Lyra reads, in the short form explore-economy.html credits a
+ * chart with. The drawing's sample says "Monthly CPI Indicator"; the ABS ended that release in 2025,
+ * and the monthly figures Lyra reads are published as "Consumer Price Index, Australia".
+ */
 const ABS_PUBLICATION: Record<string, string> = {
   ANA_AGG: 'National Accounts',
   ANA_EXP: 'National Accounts',
-  CPI: 'Monthly CPI Indicator',
+  CPI: 'Consumer Price Index',
   LF: 'Labour Force',
   LF_UNDER: 'Labour Force',
   WPI: 'Wage Price Index',

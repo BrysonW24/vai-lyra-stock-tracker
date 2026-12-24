@@ -34,7 +34,7 @@ export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
    * it, the credit. The measure is named only when the chart draws another one than the figure above it
    * (a year's growth is drawn quarter by quarter), and the two end readings only when no range says how
    * far back the chart goes. Every reading stays one tap down, in View readings. The credit names the
-   * publication, as drawn ("Source: ABS, Monthly CPI Indicator, Oct 2026."); the series key is one tap
+   * publication, as drawn ("Source: ABS, Consumer Price Index, Oct 2026."); the series key is one tap
    * down, under What this measures.
    */
   opened?: boolean;

@@ -112,7 +112,7 @@ describe('where a series is published', () => {
   });
 
   it('names the ABS release in words and the RBA table by its number', () => {
-    expect(publicationOf(economySeriesById('cpi')!)).toBe('Monthly CPI Indicator');
+    expect(publicationOf(economySeriesById('cpi')!)).toBe('Consumer Price Index');
     expect(publicationOf(economySeriesById('unemployment')!)).toBe('Labour Force');
     expect(publicationOf(economySeriesById('dollar')!)).toBe('statistical table F11.1');
     expect(publicationOf(economySeriesById('cashRate')!)).toBe('statistical table F1.1');
