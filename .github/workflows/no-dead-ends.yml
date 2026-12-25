@@ -8,9 +8,11 @@ name: No Dead Ends
 # app with a made-up database (tests/signed-in/stand-in.mjs). No real account, no secret, nothing to send with and
 # no paid AI. What it will not press is one list, tests/walk/rules.ts, and the report prints every match.
 #
-# It is started by hand for now, and follows the code that is live (tests/walk/live.mjs). It becomes nightly once the
-# faults it found are mended. It gates nothing: a pull request that edits the walk runs it, as its own proof.
+# Every night it follows the code that is live (tests/walk/live.mjs), and a red night pages the operator. It gates
+# nothing: a pull request that edits the walk runs it on its own code, as its proof.
 on:
+  schedule:
+    - cron: '10 16 * * *'   # 3:10am Sydney (2:10am in winter), after the evening's deploy
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -96,3 +98,18 @@ jobs:
             walk-report/pages
           if-no-files-found: warn
           retention-days: 14
+
+  notify:
+    needs: [which, walk]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: "Lyra's nightly walk for dead ends is RED"
+          detail: "${{ needs.which.outputs.walked || 'The live version could not be found.' }} The run's page names each dead end and the path to it, or shows the step that failed."
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
