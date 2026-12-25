@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Compass, GraduationCap, Network, type LucideIcon } from 'lucide-react';
-import { Action, HeadlineFigure, ListCard, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { Compass, GraduationCap, Network, Play, type LucideIcon } from 'lucide-react';
+import { Action, HeadlineFigure, ListCard, Notice, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { LocalTime } from '@/components/LocalTime';
+import { LessonsLine, useProgressUnread } from '@/components/education/LessonsLine';
+import { SKELETON } from '@/components/phone/Figure';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { LessonCard, LessonJourney, WeekDots } from '@/components/ScreenKitCards';
 import { ChipLinks, ConfirmSheet } from '@/components/ScreenKitForms';
@@ -164,37 +167,63 @@ export function TrackLessons({ track, topics = [] }: { track: Track; topics?: { 
 const LEVEL_WORDS: Record<string, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', professional: 'Advanced' };
 
 /**
- * Your progress (learn-progress.html): lessons learned, this week, each track, the next lesson and
- * the level. Encouraging, never nagging: no streak count, no missed-day warning, no comparison with
+ * Your progress (learn-progress-v3.html): lessons learned and their line, this week, the next lesson, each
+ * track and the level. Encouraging, never nagging: no streak count, no missed-day warning, no comparison with
  * anyone. Kept on this device, and the page says so.
  */
 export function ProgressScreen() {
   const progress = useLearnProgress();
   const [level, setLevel] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
+  const unread = useProgressUnread();
   useEffect(() => setLevel(LEVEL_WORDS[loadOnboardingSummary()?.experienceLevel ?? ''] ?? 'Beginner'), []);
-  if (!progress) return <p className="text-sub text-ink-3">Reading your progress on this device...</p>;
+  if (!progress) {
+    return (
+      <div className="grid gap-[12px]">
+        <p role="status" className="sr-only">Reading your progress on this device</p>
+        {[['h-[12px] w-2/5', 'h-[38px] w-1/2', 'h-[44px] w-3/5', 'h-[112px]'], ['h-[20px] w-[30%]', 'h-[34px]'], ['h-[20px] w-[30%]', 'h-[52px]']].map((bars, card) => (
+          <div key={card} aria-hidden className="terminal-panel grid gap-[12px] rounded-panel p-[16px]">
+            {bars.map((bar) => (
+              <span key={bar} data-skeleton className={`block ${SKELETON} ${bar}`} />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const levelCard = (
+    <ListCard label="Level">
+      {/* The level choice: the three levels and each one's topics, on their own page. */}
+      <PlainRow name="Level" value={level ?? ''} href="/education/path" chevron tall />
+    </ListCard>
+  );
+  if (unread) {
+    return (
+      <div className="grid gap-[12px]">
+        <Notice
+          kind="caution"
+          headline="Your progress could not be read just now"
+          lines={['Every lesson still opens.']}
+          facts={[<span key="tried">Tried <LocalTime iso={unread} /></span>]}
+        />
+        <form action="/education/progress" method="get">
+          <Action quiet wide type="submit">Try again</Action>
+        </form>
+        {levelCard}
+      </div>
+    );
+  }
   const learned = lessonsLearned(progress);
   const week = thisWeek(progress);
   const today = localDay(new Date());
   const next = nextLesson(progress);
   return (
-    <div className="space-y-[12px]">
-      {/* One card, as drawn: the figure, then this week under its own title, then (with nothing done
-          yet) the one button. The week keeps its own name for a screen reader. */}
-      <section aria-label="Learned so far" className="terminal-panel rounded-panel">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px] xl:grid-cols-2 xl:items-start">
+      <section aria-label="Learned so far" className="terminal-panel rounded-panel xl:row-span-2">
         <div className="p-[16px]">
           <HeadlineFigure label="Learned so far" value={String(learned)} unit={learned === 1 ? 'lesson' : 'lessons'} note={learned === 0 ? 'Three minutes is enough to start.' : 'Nicely done, and keep it easy.'} />
         </div>
-        <section aria-labelledby="learn-this-week">
-          <h2 id="learn-this-week" className="px-[16px] pb-[8px] text-body font-[650] text-ink">
-            This week
-          </h2>
-          {/* The kit's week: a dot for each day with a finished lesson, today marked, read as words. */}
-          <div className="px-[16px] pb-[14px]">
-            <WeekDots days={week.map((d) => ({ day: d.day, learned: d.learned, today: d.date === today }))} />
-          </div>
-        </section>
+        <LessonsLine progress={progress} />
         {learned === 0 && next ? (
           <div className="px-[16px] pb-[16px]">
             <Action wide href={lessonHref(next.track.id, next.n)}>
@@ -203,19 +232,34 @@ export function ProgressScreen() {
           </div>
         ) : null}
       </section>
-      {/* Learn's own Tracks card: each track's tile, its bar and Done, so the two pages never disagree. */}
-      <TracksCard />
+      <section aria-label="This week" className="terminal-panel rounded-panel xl:col-start-2">
+        <h2 className="px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">This week</h2>
+        {/* The kit's week: a dot for each day with a finished lesson, today marked, read as words. */}
+        <div className="px-[16px] pb-[12px] pt-[4px]">
+          <WeekDots days={week.map((d) => ({ day: d.day, learned: d.learned, today: d.date === today }))} />
+        </div>
+      </section>
       {/* Next is drawn only once something is done; before that the button above is the way in. */}
       {learned > 0 && next ? (
-        <ListCard title="Next">
-          <PlainRow name={next.track.lessons[next.n - 1]!.title} second={`${next.track.title} · ${next.track.lessons[next.n - 1]!.minutes} minutes`} href={lessonHref(next.track.id, next.n)} chevron tall />
-        </ListCard>
+        <div className="xl:col-start-2">
+          <ListCard title="Next">
+            <PlainRow icon={Play} group="learn" name={next.track.lessons[next.n - 1]!.title} second={`${next.track.title} · ${next.track.lessons[next.n - 1]!.minutes} minutes`} href={lessonHref(next.track.id, next.n)} chevron />
+          </ListCard>
+        </div>
       ) : null}
-      <ListCard label="Level">
-        {/* The level choice (learn-progress.html's Level row): the three levels and each one's topics, on their own page. */}
-        <PlainRow name="Level" value={level ?? ''} href="/education/path" chevron tall />
-      </ListCard>
-      <p className="text-xs text-ink-3">Your progress is kept on this device only.</p>
+      <section aria-label="Tracks" className="terminal-panel rounded-panel xl:col-start-1">
+        <h2 className="px-[16px] pt-[12px] text-body font-[650] text-ink">Tracks</h2>
+        <p className="px-[16px] pb-[4px] text-small text-ink-3">Lessons done in each</p>
+        <ul className="px-[16px]">
+          {TRACKS.map((track) => {
+            const done = doneInTrack(progress, track);
+            const all = track.lessons.length;
+            return <PlainRow key={track.id} name={track.title} value={`${done} of ${all}`} progress={all ? done / all : 0} href={trackHref(track.id)} />;
+          })}
+        </ul>
+      </section>
+      <div className="xl:col-start-2">{levelCard}</div>
+      <p className="text-xs text-ink-3 xl:col-span-2">Your progress is kept on this device only.</p>
       {learned > 0 ? (
         <>
           <Action quiet wide onClick={() => setClearing(true)}>
