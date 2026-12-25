@@ -15,12 +15,11 @@
  * here says that all is quiet: see `quiet`.
  */
 import { anniversaryOf, CGT_APPROACH_WINDOW_DAYS, cgtStatusFor } from '@/lib/cgt';
-import { formatCurrency } from '@/lib/format';
+import { formatListingPrice } from '@/lib/format';
 import { dayInWords, DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import { convert, currencyOf, isPriced, onePerName, shareRateDay, sharesOfAll, uniqueNames } from '@/lib/portfolio-totals';
 import { priceAsOf } from '@/lib/price-as-of';
 import { oneNameLimit } from '@/lib/size-limit';
-import { tradeCurrency } from '@/lib/symbols';
 import { buildNeedsYou, everyReached, priceDay, type ReachedFact, type TodayInput } from '@/lib/today';
 import { clockIn } from '@/lib/timezone';
 import type { HandOver } from '@/lib/hand-over';
@@ -195,7 +194,7 @@ function reachedRows(input: NextInput, sizes: boolean): NextRow[] {
   return [
     // The furthest past its line first.
     ...of('level', (a, b) => a.value / (a.line ?? 1) - b.value / (b.line ?? 1)).map((fact): NextRow => {
-      const money = (value: number) => formatCurrency(value, tradeCurrency(fact.symbol));
+      const money = (value: number) => formatListingPrice(value, fact.symbol);
       return {
         key: `level:${fact.symbol}:${fact.line}`,
         kind: 'look',

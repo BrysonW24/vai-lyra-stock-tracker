@@ -314,7 +314,7 @@ describe('the idea', () => {
     expect(within(idea).getByText('Volume 2.1x usual')).toBeTruthy();
     expect(within(idea).getByText('Near its 60-day low')).toBeTruthy();
     expect(plain(idea)).toContain("Lyra's scan showed, Mon 28 Sep · Tried from the stock page");
-    expect(plain(idea)).toContain('Bought Mon 28 Sep10 shares at US$170.00');
+    expect(plain(idea)).toContain('10 shares at US$170.00Bought Mon 28 Sep');
   });
 
   it('says honestly that no reason was kept on an older trade, and still where it was tried from', () => {

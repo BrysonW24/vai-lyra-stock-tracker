@@ -45,8 +45,8 @@ describe("the word after a day's move", () => {
   });
 
   it('the ticker page puts that word after its move', () => {
-    expect(dayChangeLine(row({ priceDay: '2026-12-18', priceFinal: true }), 'supabase').text).toBe('+$3.44 (+2.5%) on Friday');
-    expect(dayChangeLine(row({ priceDay: '2026-12-21', priceFinal: false }), 'supabase').text).toBe('+$3.44 (+2.5%) today');
+    expect(dayChangeLine(row({ priceDay: '2026-12-18', priceFinal: true }), 'supabase').text).toBe('+US$3.44 (+2.5%) on Friday');
+    expect(dayChangeLine(row({ priceDay: '2026-12-21', priceFinal: false }), 'supabase').text).toBe('+US$3.44 (+2.5%) today');
   });
 });
 

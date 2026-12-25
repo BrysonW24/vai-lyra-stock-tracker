@@ -6,7 +6,7 @@ import { Sentences } from '@/components/Sentences';
 import { TryAgain } from '@/components/TryAgain';
 import { SKELETON } from '@/components/phone/Figure';
 import { dayMove } from '@/lib/day-move';
-import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 import { MONTHS_NOT_LOADED } from '@/lib/goal-monthly';
 import { barScale, dayWords, marketLine, sameSpan, unansweredName, unreadWords, type Added, type GoalWhy, type PathNow, type SharesMoved } from '@/lib/goal-why';
 import { dayOfMove, moveWithDay } from '@/lib/home-words';
@@ -97,7 +97,7 @@ export function todayRows(holdings: readonly PortfolioHolding[], signals: readon
     holdings.map((holding) => {
       const move = dayMove(holding.symbol, { signal: signals.find((signal) => signal.symbol === holding.symbol), holding });
       const placed = move ? moveWithDay(formatSignedPercent(move.pct), dayOfMove(move.day)) : null;
-      return [holding.symbol, { price: formatCurrency(holding.currentPrice, currencyOf(holding)), move: placed?.text ?? 'Move not read', tone: move && placed?.known ? (move.pct > 0 ? 'up' : move.pct < 0 ? 'down' : 'flat') : 'flat' } satisfies TodayRow];
+      return [holding.symbol, { price: formatSharePrice(holding.currentPrice, currencyOf(holding)), move: placed?.text ?? 'Move not read', tone: move && placed?.known ? (move.pct > 0 ? 'up' : move.pct < 0 ? 'down' : 'flat') : 'flat' } satisfies TodayRow];
     }),
   );
 }
