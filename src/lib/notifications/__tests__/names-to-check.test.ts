@@ -79,8 +79,9 @@ describe('a name that needs checking', () => {
         chat_id: '1',
         text: [
           'Lyra: a company name needs checking.',
-          'KSTL: Lyra calls it "Kestrel Launch". The price source now calls it "Harbor Mining Limited".',
-          'Lyra gives no new score until the saved name is right. It has renamed nothing.',
+          'KSTL: Lyra calls it "Kestrel Launch", but the price source now calls it "Harbor Mining Limited".',
+          'Lyra gives no new score until the saved name is right.',
+          'It has renamed nothing.',
           'Each ticker is sent once.',
         ].join('\n'),
       },

@@ -32,7 +32,7 @@ export type NamesCheck = 'off' | 'unknown' | 'none' | 'already_told' | 'told' | 
 export function nameLine(symbol: string, reason: unknown): string | null {
   if (typeof reason !== 'string') return null;
   const company = /^the provider calls it "(.+?)", we call it "(.+?)"?$/.exec(reason);
-  if (company) return `${symbol}: Lyra calls it "${company[2]}". The price source now calls it "${company[1]}".`;
+  if (company) return `${symbol}: Lyra calls it "${company[2]}", but the price source now calls it "${company[1]}".`;
   const fund = /^the symbol now trades as a fund \((.+?)\)?$/.exec(reason);
   return fund ? `${symbol}: the price source now gives a fund, "${fund[1]}".` : null;
 }
@@ -80,7 +80,8 @@ export async function checkNamesStillMatch(client: SupabaseLike, nowMs: number):
     const text = [
       due.length === 1 ? 'Lyra: a company name needs checking.' : `Lyra: ${due.length} company names need checking.`,
       ...due.map((symbol) => held.get(symbol)!),
-      'Lyra gives no new score until the saved name is right. It has renamed nothing.',
+      'Lyra gives no new score until the saved name is right.',
+      'It has renamed nothing.',
       'Each ticker is sent once.',
     ].join('\n');
     if (!(await takeSending(client, nowMs, NAMES_SENDING_ROW)) || !(await sendOwnerAlert(text))) return 'not_sent';
