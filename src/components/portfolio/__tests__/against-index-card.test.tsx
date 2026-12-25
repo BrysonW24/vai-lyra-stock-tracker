@@ -203,7 +203,7 @@ describe('a book with no purchase dates, as a broker file brings it', () => {
 
 describe('holdings that are not the reader\'s own', () => {
   it('takes its names from the page: the region, the figure and the switch', async () => {
-    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together' };
+    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together', bought: 'Since each was bought', held: 'the sample holdings', buyDay: 'the day it was bought' };
     render(<AgainstIndexCard holdings={[held({})]} labels={labels} />);
     const card = screen.getByRole('region', { name: 'Sample holdings against the S&P 500' });
     expect(await within(card).findByText('A sample against the S&P 500')).toBeTruthy();

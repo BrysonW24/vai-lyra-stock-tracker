@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SimpleThemes, SimpleThemesPending, weekWords } from '@/components/simple/SimpleThemes';
 import { HOME_WIDGETS, homeStacks } from '@/lib/command-layout';
 import { getTheme } from '@/lib/world-radar';
-import { wordsWidth } from '@/lib/tree-map';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import type { StoredSeries } from '@/lib/world/stored';
 import { rankThemes, type ThemeRanks } from '@/lib/world/theme-ranks';
@@ -28,6 +27,8 @@ function closes(leaveOut: string[] = [], usDay = '2026-12-24') {
   return stored;
 }
 const ranksOf = (...args: Parameters<typeof closes>) => rankThemes(closes(...args)) as Extract<ThemeRanks, { status: 'ok' }>;
+/** How wide each word is at 12px in Verdana, the name bold and the figure not: the widest letters a machine without Apple's font draws. */
+const WIDE = { AI: 15.9, Chips: 36.8, Robotics: 58, Cyber: 38.8, Quantum: 62, '-12.3%': 45.6, 'Not read': 52.2 } as Record<string, number>;
 const blocks = () => [...document.querySelectorAll<HTMLElement>('[data-theme-block]')];
 const text = (name: string) => within(document.querySelector<HTMLElement>(`[data-theme-block="${name}"]`)!).getByRole('link').getAttribute('aria-label');
 
@@ -42,7 +43,7 @@ describe('Themes this week on Home', () => {
     };
     expect(text('AI')).toBe(`AI ${printed('ai')}`);
     expect(text('Quantum')).toBe(`Quantum ${printed('quantum')}`);
-    expect(screen.getByText('Five sessions to Thursday')).toBeTruthy();
+    expect(screen.getByText('Week to Thursday')).toBeTruthy();
   });
 
   it('opens a theme page that exists', () => {
@@ -62,8 +63,11 @@ describe('Themes this week on Home', () => {
       expect(width, block.dataset.themeBlock).toBeGreaterThanOrEqual(44);
       expect(height, block.dataset.themeBlock).toBeGreaterThanOrEqual(44);
       // Its name, and under it the figure or "Not read", which the made-up closes behind the pictures never give. Two lines of 12px and the edges are 40 high.
-      for (const words of [block.dataset.themeBlock!, '-12.3%', 'Not read']) expect(width - 12, `${block.dataset.themeBlock}: ${words}`).toBeGreaterThanOrEqual(wordsWidth(words));
+      for (const words of [block.dataset.themeBlock!, '-12.3%', 'Not read']) expect(width - 12, `${block.dataset.themeBlock}: ${words}`).toBeGreaterThan(WIDE[words]! + 2);
     }
+    // The least width never makes a smaller theme look bigger than a larger one.
+    const areas = blocks().map((block) => parseFloat(block.style.width) * parseFloat(block.style.height));
+    expect(areas).toEqual([...areas].sort((a, b) => b - a));
     expect(screen.getByRole('list', { name: 'Themes this week' }).className).toContain('h-[288px]');
   });
 
@@ -80,9 +84,8 @@ describe('Themes this week on Home', () => {
   it('names both days while New York is a session behind, on one line of a 320 phone', () => {
     const later = new Date('2027-01-08T01:00:00Z');
     const lines = [weekWords(ranksOf(), NOW), weekWords(ranksOf([], '2026-12-23'), NOW), weekWords(ranksOf(), later), weekWords(ranksOf([], '2026-12-23'), later)];
-    expect(lines).toEqual(['Five sessions to Thursday', 'Five sessions to Wed or Thu', 'Five sessions to Thu 24 Dec', 'To Wed 23 Dec or Thu 24 Dec']);
-    // No line is longer in letters than the longest single day, which fits. The pictures measure it.
-    for (const line of lines) expect(line.length, line).toBeLessThanOrEqual('Five sessions to Wed 24 Dec'.length);
+    expect(lines).toEqual(['Week to Thursday', 'Week to Wed or Thu', 'Week to Thu 24 Dec', 'Week to 23 or 24 Dec']);
+    expect(weekWords({ status: 'ok', asOf: '2026-12-01', usAsOf: '2026-11-30', themes: [] }, NOW)).toBe('Week to 30 Nov or 1 Dec');
   });
 
   it('says so when the closes could not be read, with a way to try again and no figure', () => {

@@ -198,7 +198,7 @@ describe('your holdings against the S&P 500 over a period', () => {
   });
 
   it('takes the name of the holdings it is given', () => {
-    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together' };
+    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together', bought: 'Since each was bought', held: 'the sample holdings', buyDay: 'the day it was bought' };
     expect(youCard([held(before)], market(index), { NVDA: nvda }, null, '1W', labels).head.label).toBe('Sample holdings against the S&P 500');
     expect(youCard([held(before)], market(null), { NVDA: nvda }, null, '1W', labels).head.label).toBe('Sample holdings');
     expect(youCard([held(before)], market(on([98, 100, 110, 120])), { NVDA: on([95, 100, 130, 150]) }, null, 'Bought', labels).head.label).toBe('A sample against the S&P 500');
