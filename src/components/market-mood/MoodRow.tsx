@@ -18,7 +18,10 @@ function Edge({ children }: { children: ReactNode }) {
   );
 }
 
-/** Lines short enough never to wrap at 320. The small arc gives up its room there. */
+/**
+ * Lines short enough never to wrap at 320. The small arc gives up its room there. The word is as wide as its longest
+ * part, and the gaps round it are 6px, not the row's 12: "Very confident" would otherwise push the day past its room.
+ */
 function Words({ read }: { read?: MoodRead }) {
   const mood = read?.status === 'ok' ? read.latest : null;
   const reading = mood?.reading ?? null;
@@ -32,8 +35,8 @@ function Words({ read }: { read?: MoodRead }) {
       </span>
       {reading === null ? null : (
         <>
-          <span className="max-[359px]:hidden"><MoodArcSmall reading={reading} /></span>
-          <span className="max-w-[64px] text-right">
+          <span className="-ml-[6px] max-[359px]:hidden"><MoodArcSmall reading={reading} /></span>
+          <span className="-mx-[6px] w-min text-right">
             <span className="block text-body font-semibold tabular-nums text-ink">{reading}</span>
             <span className="block text-small leading-[1.3] text-ink-3">{moodWord(reading)}</span>
           </span>
