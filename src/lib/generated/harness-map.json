@@ -779,6 +779,8 @@
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
         "src/lib/next-rows.ts",
+        "src/lib/next-away.ts",
+        "src/lib/next-reader.ts",
         "src/lib/goal.ts",
         "src/lib/goal-input.ts",
         "src/lib/goal-backwards.ts",

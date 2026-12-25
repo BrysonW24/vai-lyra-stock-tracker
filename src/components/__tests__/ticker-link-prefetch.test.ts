@@ -60,7 +60,6 @@ const OWN: Record<string, number> = {
   'components/research/ResearchQueueView.tsx': 2,
   // Rank and list the reader's own holdings and watchlist names on Home.
   'components/simple/SimpleCheckNext.tsx': 1,
-  'components/simple/SimpleNeedsYou.tsx': 1,
   // Your holdings in depth: the reader's own book.
   'components/simple/SimpleHoldings.tsx': 1,
   'components/simple/SimpleNearLevels.tsx': 1,

@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
-import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { NextForYou } from '@/components/simple/NextForYou';
 import { addLocalHolding } from '@/lib/local-portfolio';
 import { saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -82,18 +82,18 @@ describe('the trade check on Portfolio', () => {
   });
 });
 
-describe('Needs you on Home', () => {
+describe('Next for you on Home', () => {
   const home = (mode: 'solo' | 'supabase', maxPositionPct: number | null) =>
-    render(<SimpleNeedsYou mode={mode} maxPositionPct={maxPositionPct} holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />).container.textContent;
+    render(<NextForYou place={mode === 'solo' ? 'solo' : 'account'} reader="r" away={[]} events={[]} calendarSource="live" mode={mode} maxPositionPct={maxPositionPct} holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />).container.textContent;
 
   it('holds the same holding to the number it is handed, on an account and in Solo', () => {
-    expect(home('supabase', 10)).toMatch(/NVDA is 15% of your holdings, above your 10% limit\./);
+    expect(home('supabase', 10)).toMatch(/NVDA is 15% of your portfolioAbove your limit of 10% in one name/);
     cleanup();
-    expect(home('solo', 10)).toMatch(/NVDA is 15% of your holdings, above your 10% limit\./);
+    expect(home('solo', 10)).toMatch(/NVDA is 15% of your portfolioAbove your limit of 10% in one name/);
   });
 
   it('says nothing about it when none was saved, whatever this device holds', () => {
     answered(10);
-    expect(home('supabase', null)).not.toContain('10% limit');
+    expect(home('supabase', null)).not.toContain('limit of 10%');
   });
 });

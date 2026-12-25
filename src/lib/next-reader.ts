@@ -1,0 +1,40 @@
+import 'server-only';
+import { cookies } from 'next/headers';
+import { lastTelegramFailure, readSentMessages, type MessageReader } from '@/lib/messaging/centre';
+import type { NextInput } from '@/lib/next-rows';
+import { markOf, marksIn, NEXT_AWAY_COOKIE } from '@/lib/next-away';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+export interface NextReader {
+  /** Whose rows these are, for what they put away: a mark of the account, or of this device. */
+  reader: string;
+  away: string[];
+  /** Each null when it could not be read. */
+  setupDone: boolean | null;
+  failedMessage: NonNullable<NextInput['account']>['failedMessage'];
+}
+
+/** What Next for you needs that nothing else on Home reads. A read that fails says nothing, and never "no". */
+export async function getNextReader(): Promise<NextReader> {
+  const known: NextReader = { reader: 'device', away: [], setupDone: null, failedMessage: null };
+  try {
+    known.away = marksIn((await cookies()).get(NEXT_AWAY_COOKIE)?.value);
+    const supabase = await createSupabaseServerClient();
+    const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+    if (!supabase || !user) return known;
+    known.reader = markOf('account', user.id);
+    const [setup, sent] = await Promise.all([
+      supabase.from('onboarding_progress').select('operator_profile_completed').eq('user_id', user.id).maybeSingle(),
+      readSentMessages(supabase as MessageReader, user.id).catch(() => ({ status: 'unavailable' as const })),
+    ]);
+    if (!setup.error) known.setupDone = Boolean(setup.data?.operator_profile_completed);
+    if (sent.status === 'ok') {
+      const last = lastTelegramFailure(sent.messages);
+      // One that was never confirmed may have arrived, so it is not called failed. Messages says which it is.
+      known.failedMessage = last?.outcome === 'failed' ? { id: last.id, at: last.at } : 'none';
+    }
+    return known;
+  } catch {
+    return known;
+  }
+}

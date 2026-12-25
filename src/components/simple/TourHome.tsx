@@ -1,15 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { HomeDate } from '@/components/HomeDate';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
-import { SimpleBook } from '@/components/simple/SimpleBook';
+import { NextForYou } from '@/components/simple/NextForYou';
+import { PRICE_WAIT_MS, SimpleBook } from '@/components/simple/SimpleBook';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { useTourNames } from '@/components/watchlist/useTourNames';
-import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
+import { buildLocalPortfolioHoldings, buildLocalWatchlistRows } from '@/lib/local-dashboard';
+import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
+import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import type { TourShown } from '@/lib/looking-around';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { loadOnboardingSummary } from '@/lib/onboarding-summary';
+import { isPriced } from '@/lib/portfolio-totals';
 import { SAMPLE_CURRENCY } from '@/lib/sample-book';
+import { useOneNameLimit } from '@/lib/use-one-name-limit';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useSplitHistory } from '@/lib/use-split-history';
 import type { DashboardData, PortfolioHolding, WatchlistRow } from '@/types/scanner';
 
 /**
@@ -32,6 +40,52 @@ export function TourHomeBook({ data, sample, market, start }: { data: DashboardD
   return useTourBook(start) === 'sample'
     ? <SimpleBook key="sample" data={{ ...data, portfolio: sample, baseCurrency: SAMPLE_CURRENCY }} market={market} sample />
     : <SimpleBook key="mine" data={{ ...data, mode: 'solo' }} market={market} />;
+}
+
+type NextShared = Pick<ComponentProps<typeof NextForYou>, 'reader' | 'away' | 'nowIso' | 'events' | 'calendarSource' | 'calendarUnavailable'>;
+
+/** Next for you: one step to make the sample theirs, or the facts about what they keep on this device. */
+export function TourHomeNext({ data, start, ...shared }: { data: DashboardData; start: TourShown } & NextShared) {
+  return useTourBook(start) === 'sample'
+    ? <NextForYou {...shared} place="sample" mode="supabase" holdings={[]} watchlist={[]} watchedSymbols={[]} signals={[]} />
+    : <DeviceNext data={data} {...shared} />;
+}
+
+function DeviceNext({ data, ...shared }: { data: DashboardData } & NextShared) {
+  const [kept, setKept] = useState<{ held: LocalHolding[]; watched: LocalWatchItem[]; riskComfort: string | null } | null>(null);
+  const [waited, setWaited] = useState(false);
+  const quotes = useSoloQuotes(data.signals, true);
+  const limit = useOneNameLimit(null, true);
+  const splitHistory = useSplitHistory((kept?.watched ?? []).filter((item) => item.targetBuyPrice).map((item) => item.symbol));
+  useEffect(() => {
+    const read = () => setKept({ held: loadLocalHoldings(), watched: loadLocalWatchlist(), riskComfort: loadOnboardingSummary()?.riskComfort ?? null });
+    read();
+    const timer = window.setTimeout(() => setWaited(true), PRICE_WAIT_MS);
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, read);
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, read);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, read);
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, read);
+    };
+  }, []);
+  const holdings = useMemo(() => buildLocalPortfolioHoldings(kept?.held ?? [], data.signals, quotes, { awaitSplits: true }), [kept, data.signals, quotes]);
+  const watchlist = useMemo(() => buildLocalWatchlistRows(kept?.watched ?? [], data.signals, quotes, splitHistory), [kept, data.signals, quotes, splitHistory]);
+  return (
+    <NextForYou
+      {...shared}
+      place="visitor"
+      mode="solo"
+      // No price is called missing while the first read of them is still running.
+      reading={kept === null || (!waited && holdings.some((holding) => !isPriced(holding) && !holding.retired))}
+      holdings={holdings}
+      watchlist={watchlist}
+      watchedSymbols={(kept?.watched ?? []).map((item) => item.symbol)}
+      signals={data.signals}
+      riskComfort={kept?.riskComfort ?? null}
+      maxPositionPct={limit.own ? limit.pct : null}
+    />
+  );
 }
 
 /** The names this visitor watches once there is one, and the sample names until then. */

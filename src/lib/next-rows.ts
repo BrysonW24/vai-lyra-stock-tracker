@@ -58,7 +58,9 @@ export interface NextInput extends TodayInput {
     failedMessage: { id: string; at: string } | 'none' | null;
   };
   /** The keys the reader put away with "Not now". */
-  putAway?: ReadonlySet<string>;
+  putAway?: { has: (key: string) => boolean };
+  /** What the page already says in a place of its own, by key or by the kind before its colon, so no row repeats it. They still count against `quiet`. */
+  saidElsewhere?: ReadonlySet<string>;
 }
 
 export interface NextRows {
@@ -69,6 +71,8 @@ export interface NextRows {
   putAway: number;
   /** True only when every fact here was read, in full, and none gave a row. Only then may a screen say nothing needs them. */
   quiet: boolean;
+  /** What the figures leave out, so that a limit may have been passed unseen. */
+  leftOut?: string;
   /** What was read and what could not be, in the reader's words. */
   checked: string[];
   unread: string[];
@@ -217,7 +221,7 @@ function setupRows(input: NextInput): NextRow[] {
   const { place, account } = input;
   if (place === 'sample') {
     return [
-      setup('sample', 'This is a sample portfolio', 'Nothing here is yours yet', 'Load your file', '/portfolio#add-holding'),
+      setup('sample', 'This is a sample portfolio', 'Nothing here is yours yet', 'Load your file', '/portfolio#import'),
       setup('no-account', 'No account yet', 'A free account keeps what you add', 'Create an account', '/auth/signup'),
     ];
   }
@@ -229,7 +233,7 @@ function setupRows(input: NextInput): NextRow[] {
   if (place === 'account' && account?.setupDone === false) rows.push(setup('setup', 'Your setup questions are unanswered', 'Lyra uses them to set your limits', 'Answer them', '/onboarding'));
   if (place === 'account' && account?.telegramConnected === false) rows.push(setup('telegram', 'Telegram is not connected', 'Your evening read and alerts can come to you there', 'Connect Telegram', '/telegram'));
   if (input.unavailable) return rows;
-  if (held === 0) rows.push(setup('nothing-held', 'Nothing you own is added yet', 'Portfolio is empty', 'Load your file', '/portfolio#add-holding'));
+  if (held === 0) rows.push(setup('nothing-held', 'Nothing you own is added yet', 'Portfolio is empty', 'Load your file', '/portfolio#import'));
   if (input.watchedSymbols.length === 0) rows.push(setup('nothing-watched', 'You are not watching any names yet', 'A watched name shows here when something changes', 'Add a name', '/watchlist#watch-rule'));
   // Only an account is sent alerts, and only on names Lyra scans.
   const top = place === 'account' ? largest(input) : null;
@@ -267,7 +271,8 @@ export function nextRows(input: NextInput): NextRows {
     ...setupRows(input),
   ];
 
-  const kept = all.filter((row) => !input.putAway?.has(row.key));
+  const here = all.filter((row) => !input.saidElsewhere?.has(row.key) && !input.saidElsewhere?.has(row.key.split(':')[0]!));
+  const kept = here.filter((row) => !input.putAway?.has(row.key));
   const facts: [string, boolean][] = [
     ['your holdings', !input.unavailable],
     ['your watchlist', !input.unavailable],
@@ -284,8 +289,9 @@ export function nextRows(input: NextInput): NextRows {
   return {
     rows: kept.slice(0, NEXT_ROWS),
     more: Math.max(0, kept.length - NEXT_ROWS),
-    putAway: all.length - kept.length,
+    putAway: here.length - kept.length,
     quiet: own && all.length === 0 && unread.length === 0 && !leftOut,
+    ...(leftOut ? { leftOut } : {}),
     checked: listed(true),
     unread,
     keys: all.map((row) => row.key),

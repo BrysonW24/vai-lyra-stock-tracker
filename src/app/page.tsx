@@ -5,7 +5,8 @@ import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
-import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { NextForYou } from '@/components/simple/NextForYou';
+import { getNextReader } from '@/lib/next-reader';
 import { SimpleNotLoaded } from '@/components/simple/SimpleNotLoaded';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { HomeEveningBriefing } from '@/components/simple/SimpleEveningBriefing';
@@ -44,7 +45,7 @@ import { getUserConstraints } from '@/lib/ai/user-context';
 import { cookies } from 'next/headers';
 import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
-import { TourHomeBook, TourHomeDate, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
+import { TourHomeBook, TourHomeDate, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
@@ -90,7 +91,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -108,6 +109,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getFxRatesLive().catch(() => null),
     getHomeAccount(),
     readSavedGoal(),
+    getNextReader(),
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
@@ -193,6 +195,15 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // One gradient button on Home: the first day's setup row, else Connect Telegram while it is offered.
   const gradientHolder = homeGradientHolder(setupStatus, Boolean(user) && !soloMode && account.telegramConnected === false);
 
+  const nextShared = {
+    reader: next.reader,
+    away: next.away,
+    nowIso: new Date().toISOString(),
+    events: calendar?.events ?? [],
+    calendarSource: calendar?.source ?? ('sample' as const),
+    calendarUnavailable: !calendar || Boolean(calendar.unavailable),
+  };
+
   // The order here is the DEFAULT order; the reader reorders, adds and removes in Customise.
   // First the widgets that are on before the reader has chosen, then the ones that wait there.
   const sections: CommandSectionNode[] = [
@@ -203,17 +214,21 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       node: (
         <>
           {currencyNotice}
-          <SimpleNeedsYou
-            mode={data.mode}
-            unavailable={data.unavailable}
-            holdings={data.portfolio}
-            watchlist={data.watchlist}
-            watchedSymbols={data.watchlist.map((row) => row.symbol)}
-            signals={data.signals}
-            riskComfort={constraints?.riskComfort ?? null}
-            maxPositionPct={constraints?.maxPositionSizePct ?? null}
-            nowIso={new Date().toISOString()}
-          />
+          {sampleBook ? <TourHomeNext data={data} {...nextShared} start={tour} /> : (
+            <NextForYou
+              {...nextShared}
+              place={data.mode === 'demo' ? 'sample' : user ? 'account' : 'visitor'}
+              mode={data.mode}
+              unavailable={data.unavailable}
+              holdings={data.portfolio}
+              watchlist={data.watchlist}
+              watchedSymbols={data.watchlist.map((row) => row.symbol)}
+              signals={data.signals}
+              riskComfort={constraints?.riskComfort ?? null}
+              maxPositionPct={constraints?.maxPositionSizePct ?? null}
+              account={{ telegramConnected: account.telegramConnected, setupDone: next.setupDone, failedMessage: next.failedMessage }}
+            />
+          )}
         </>
       ),
     },
@@ -301,6 +316,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             market={marketContext}
             sections={availableSections}
             reportDates={reportDates}
+            nextAway={next.away}
             asked={asked}
             {...header}
           />
