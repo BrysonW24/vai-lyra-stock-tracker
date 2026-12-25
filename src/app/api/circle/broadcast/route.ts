@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readTextCapped } from '@/lib/api/size-limit';
-import { buildContextCard } from '@/lib/ai/context-card';
 import { getBriefings } from '@/lib/briefing-live';
 import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
@@ -9,6 +8,7 @@ import { holdWithMemory } from '@/lib/circle/account-hold';
 import { durableReadClaims } from '@/lib/circle/read-claims';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { ClaimUnanswered, confirmedEmail, goalChecks } from '@/lib/circle/goal-checks';
+import { goalCard } from '@/lib/circle/goal-own-price';
 import { drawGoalPicture } from '@/lib/circle/goal-picture';
 import { readGoalIdeaRows, readStanding } from '@/lib/circle/goal-read';
 import { sendGoalMessages } from '@/lib/circle/goal-send';
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
           sendPhoto: sendTelegramPhoto,
           count: (metric) => record({ type: 'goal_message', channel: 'telegram', metric }),
           ideaRows: (ms, date) => readGoalIdeaRows(client, ms, date),
-          standing: (userId, plan, date, priceSource) => readStanding({ client, card: (id) => buildContextCard(client, id) }, userId, plan, date, priceSource),
+          standing: (userId, plan, date, priceSource) => readStanding({ client, card: (id) => goalCard(client, id) }, userId, plan, date, priceSource),
           practice: (symbol) => (readPaperBotStart({ symbol }) ? paperBotHref(symbol) : null),
           appUrl: appUrl(request),
         },

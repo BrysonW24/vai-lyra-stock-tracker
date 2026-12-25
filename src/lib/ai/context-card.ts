@@ -43,6 +43,8 @@ export interface CardHolding {
   price: number | null;
   priceCurrency: string | null;
   priceAsOf: string | null;
+  /** The price is from this account's own rows, as the shared prices have none. */
+  ownPrice?: true;
   plan: PlanStatus;
   stop: number | null;
   target: number | null;
@@ -89,6 +91,8 @@ export interface ContextCardDeps {
   retired: (symbol: string) => Promise<boolean>;
   /** Split history by symbol; a symbol that could not be read is null or absent. */
   splits: (symbols: string[], nowMs: number) => Promise<Record<string, HoldingActions | null>>;
+  /** This account's own newest price of a name the shared prices do not have. Only the goal's total asks (goal-own-price.ts). */
+  ownPrice?: (symbol: string) => Promise<{ close: number; candle_time: string } | null>;
 }
 
 async function splitsWithin(symbols: string[], nowMs: number): Promise<Record<string, HoldingActions | null>> {
@@ -204,11 +208,15 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
   const holdings: CardHolding[] = await Promise.all(
     [...lots.entries()].slice(0, MAX_HOLDINGS).map(async ([symbol, held]): Promise<CardHolding> => {
       const isListed = listed.includes(symbol);
-      const latest = !isListed
+      const shared = !isListed
         ? null
         : (await rows(client.from('stock_indicators').select('close, candle_time').eq('symbol', symbol).order('candle_time', { ascending: false }).limit(1)))?.[0];
+      const recent = (at: string | null) => at !== null && nowMs - Date.parse(at) <= PRICE_MAX_AGE_DAYS * 86_400_000;
+      const sharedPrice = recent(text(shared?.candle_time) || null) && positive(shared?.close) !== null;
+      const own = isListed && !sharedPrice && deps.ownPrice ? await deps.ownPrice(symbol).catch(() => null) : null;
+      const latest = own ?? shared;
       const asOf = text(latest?.candle_time) || null;
-      const fresh = asOf !== null && nowMs - Date.parse(asOf) <= PRICE_MAX_AGE_DAYS * 86_400_000;
+      const fresh = asOf !== null && recent(asOf);
       let price = fresh ? positive(latest?.close) : null;
 
       const read = held.map((typed) =>
@@ -251,6 +259,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
         price,
         priceCurrency,
         priceAsOf: price !== null ? asOf : null,
+        ...(own && price !== null ? { ownPrice: true as const } : {}),
         plan,
         stop,
         target,

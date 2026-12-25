@@ -148,6 +148,8 @@ export interface GoalSet {
     cashOnly?: boolean;
     /** They have saved no cash figure, so the total is of their shares alone. A saved nought is a figure. */
     noCash?: true;
+    /** With `no_figure`: how many holdings have no closing price to count. Never which. */
+    unpriced?: { holdings: number; of: number };
     /** How much of an amount goal they have, in percent, for a goal with no path to stand against. */
     progress?: number;
   }) | null;
@@ -262,6 +264,11 @@ function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
   const rate = goal.kind === 'yearly_rate';
   const aim = `${rate ? `${pct(goal.target)} a year` : money(goal.target, goal.currency)}${goal.by && isDay(goal.by) ? ` by ${new Date(at(goal.by)).toLocaleDateString('en-AU', { month: 'short', year: 'numeric', timeZone: 'UTC' })}` : ''}`;
   const s = goal.standing;
+  if (s?.status === 'no_figure' && s.unpriced && count(s.unpriced.holdings)) {
+    const { holdings, of } = s.unpriced;
+    const which = of === 1 ? 'your one holding' : holdings === of ? `any of your ${of} holdings` : `${holdings} of your ${of} holdings`;
+    return only(`Your goal: ${aim}`, `Your total could not be worked out today: Lyra found no closing price for ${which}.`);
+  }
   if (!s || s.status === 'no_figure' || !dated(s, date, PRICE_DAYS)) return only(`Your goal: ${aim}`, 'Your total could not be worked out today.');
   if (s.status === 'date_passed') return only('The date you set for your goal has passed');
 

@@ -530,7 +530,7 @@ either job), which sends to the owners only and keeps nothing. Open: switching i
 app, which writes to each person who set a goal (`account_goals`) and confirmed a Telegram chat: where they stand
 against their path, one company worth a look with its risk beside it, or plainly that there is none. A goal that is only
 an amount (`operator_profiles.goal_target_amount`) is told as how much of it they have. Sales come from the SEC filings the
-app already keeps, and nothing from Finnhub is used, so there is no results date. A weekend's message is the goal alone. A monthly amount whose day has passed is said once (`account_deposits`, then a claim).
+app already keeps, and nothing from Finnhub is used, so there is no results date. A holding the person added themselves is counted at the close in their own `portfolio_signal_overlay` rows (`goal-own-price.ts`), read by their id alone. A weekend's message is the goal alone. A monthly amount whose day has passed is said once (`account_deposits`, then a claim).
 What closes it: each message is kept in the person's history (`goal_message`, `payload.editionKeys`), so a company is
 not shown again for four weeks, and the later reads that day leave it out; a chat is claimed once a day, and a send
 that cannot have arrived is given back to the next ring; the off button is on every message and its answer carries
