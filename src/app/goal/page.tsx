@@ -16,7 +16,7 @@ import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
 import { MonthsNotLoaded, YourMonths } from '@/components/goal/YourMonths';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import { PICTURES_ROW_LINE } from '@/lib/goal-picture-cards';
@@ -38,7 +38,7 @@ export const dynamic = 'force-dynamic';
 const CARD = 'terminal-panel rounded-panel';
 
 function goalWords(goal: SavedGoal, start: RoadStart): string {
-  const money = (value: number) => formatWholeCurrency(value, goal.currency);
+  const money = (value: number) => formatWholeMoney(value, goal.currency);
   const by = goal.targetDate ? monthWords(goal.targetDate) : null;
   const target = goal.kind === 'amount' ? `${money(goal.targetValue)}${by ? ` by ${by}` : ''}` : `${formatRate(goal.targetValue)} a year${by ? ` to ${by}` : ''}`;
   return 'lines' in start ? target : `${target} · ${money(start.amount)} ${start.given ? 'when you set it' : 'now'}`;

@@ -88,7 +88,7 @@ describe('the growth an amount goal needs', () => {
     expect(read.status).toBe('needs');
     expect(read.yearlyPct).toBeCloseTo(7.1773, 3);
     expect(read).toMatchObject({ endAmount: 20000, months: 120, paidIn: 10000, fromGrowth: 10000, veryHigh: false, highLines: [] });
-    expect(read.lines).toEqual(['Reaching $20,000 by 1 Jan 2036 needs about 7.2% a year.', 'You would put in $10,000 and growth has to add $10,000.']);
+    expect(read.lines).toEqual(['Reaching US$20,000 by 1 Jan 2036 needs about 7.2% a year.', 'You would put in US$10,000 and growth has to add US$10,000.']);
   });
 
   it('counts the monthly additions as the reader\'s own money', () => {
@@ -109,7 +109,7 @@ describe('the growth an amount goal needs', () => {
     expect(read.yearlyPct).toBeCloseTo(41.4214, 3);
     expect(read.veryHigh).toBe(true);
     expect(read.highLines).toEqual(['41% a year is very high.', 'It asks your money to grow about 2 times over in 2 years.']);
-    expect(read.lines).toEqual(['Reaching $20,000 by 1 Jan 2028 needs about 41% a year.', 'You would put in $10,000 and growth has to add $10,000.', ...read.highLines]);
+    expect(read.lines).toEqual(['Reaching US$20,000 by 1 Jan 2028 needs about 41% a year.', 'You would put in US$10,000 and growth has to add US$10,000.', ...read.highLines]);
   });
 
   it('says a very high rate over a short time as a percent, not as times over', () => {
@@ -136,14 +136,14 @@ describe('an amount goal with no rate to show', () => {
   it('a target the start already meets needs no growth', () => {
     const read = readGoal(plan({ startAmount: 25000 }));
     expect(read).toMatchObject({ status: 'already_there', yearlyPct: 0, endAmount: 20000, fromGrowth: 0 });
-    expect(read.lines).toEqual(['You already have $20,000 or more.']);
+    expect(read.lines).toEqual(['You already have US$20,000 or more.']);
   });
 
   it('additions that reach the figure need no growth', () => {
     // 10,000 plus 120 additions of 100 is 22,000.
     const read = readGoal(plan({ monthlyAddition: 100 }));
     expect(read).toMatchObject({ status: 'additions_reach_it', yearlyPct: 0, endAmount: 20000, paidIn: 22000, fromGrowth: 0 });
-    expect(read.lines).toEqual(['What you add reaches $20,000 by 1 Jan 2036 with no growth at all.']);
+    expect(read.lines).toEqual(['What you add reaches US$20,000 by 1 Jan 2036 with no growth at all.']);
   });
 
   it.each(['2026-01-01', '2025-06-30'])('a date of %s has passed before the plan starts', (targetDate) => {
@@ -176,7 +176,7 @@ describe('an amount goal with no rate to show', () => {
     // A million times the start in one year.
     const read = readGoal(plan({ startAmount: 100, targetValue: 100_000_000, targetDate: '2027-01-01' }));
     expect(read).toMatchObject({ status: 'out_of_range', yearlyPct: null, endAmount: null, fromGrowth: null });
-    expect(read.lines).toEqual(['No steady yearly rate reaches $100,000,000 by 1 Jan 2027 from here.', 'A later date or a larger monthly amount would bring it into range.']);
+    expect(read.lines).toEqual(['No steady yearly rate reaches US$100,000,000 by 1 Jan 2027 from here.', 'A later date or a larger monthly amount would bring it into range.']);
   });
 
   it.each([
@@ -200,7 +200,7 @@ describe('a yearly rate goal', () => {
     expect(read).toMatchObject({ status: 'stated', yearlyPct: 10, veryHigh: false, months: 24, paidIn: 1000 });
     expect(read.endAmount).toBeCloseTo(1210, 6);
     expect(read.fromGrowth).toBeCloseTo(210, 6);
-    expect(read.lines).toEqual(['10% a year would come to about $1,210 by 1 Jan 2028, if every year matched it.', 'You would put in $1,000.']);
+    expect(read.lines).toEqual(['10% a year would come to about US$1,210 by 1 Jan 2028, if every year matched it.', 'You would put in US$1,000.']);
   });
 
   it('says a very high stated rate is very high', () => {
@@ -208,7 +208,7 @@ describe('a yearly rate goal', () => {
     expect(read.veryHigh).toBe(true);
     // 1.4 x 1.4 is 1.96.
     expect(read.highLines).toEqual(['40% a year is very high.', 'It asks your money to grow about 2 times over in 2 years.']);
-    expect(read.lines).toEqual(['40% a year would come to about $1,960 by 1 Jan 2028, if every year matched it.', 'You would put in $1,000.', ...read.highLines]);
+    expect(read.lines).toEqual(['40% a year would come to about US$1,960 by 1 Jan 2028, if every year matched it.', 'You would put in US$1,000.', ...read.highLines]);
   });
 
   it('has nothing to grow from a zero start with nothing added', () => {
@@ -290,20 +290,20 @@ describe('ahead or behind, and by how much', () => {
     expect(standing.status).toBe('ahead');
     expect(standing.expected).toBeCloseTo(14142.14, 2);
     expect(standing.difference).toBeCloseTo(857.86, 2);
-    expect(standing.lines).toEqual(['You have $15,000.', 'The path says $14,142 by now: $858 ahead.']);
+    expect(standing.lines).toEqual(['You have US$15,000.', 'The path says US$14,142 by now: US$858 ahead.']);
   });
 
   it('behind by the gap below it', () => {
     const standing = standingOn(doubling, day, 13000);
     expect(standing.status).toBe('behind');
     expect(standing.difference).toBeCloseTo(-1142.14, 2);
-    expect(standing.lines).toEqual(['You have $13,000.', 'The path says $14,142 by now: $1,142 behind.']);
+    expect(standing.lines).toEqual(['You have US$13,000.', 'The path says US$14,142 by now: US$1,142 behind.']);
   });
 
   it.each([14142, 14280, 14005])('%d is on the path, within one percent of it', (current) => {
     const standing = standingOn(doubling, day, current);
     expect(standing.status).toBe('on_path');
-    expect(standing.lines).toEqual([`You have $${current.toLocaleString('en-US')}.`, 'The path says $14,142 by now, so you are on it.']);
+    expect(standing.lines).toEqual([`You have US$${current.toLocaleString('en-US')}.`, 'The path says US$14,142 by now, so you are on it.']);
   });
 
   it.each([[14290, 'ahead'], [13995, 'behind']])('%d is just outside it: %s', (current, status) => {
@@ -312,7 +312,7 @@ describe('ahead or behind, and by how much', () => {
 
   it('a reader at or past the figure has reached it, on any day', () => {
     for (const on of ['2027-01-01', day, '2040-01-01']) {
-      expect(standingOn(doubling, on, 20500)).toMatchObject({ status: 'reached', expected: 20000, difference: 500, lines: ['You have $20,500, at or past your goal of $20,000.'] });
+      expect(standingOn(doubling, on, 20500)).toMatchObject({ status: 'reached', expected: 20000, difference: 500, lines: ['You have US$20,500, at or past your goal of US$20,000.'] });
     }
     expect(standingOn(doubling, day, 20000).status).toBe('reached');
   });
@@ -320,7 +320,7 @@ describe('ahead or behind, and by how much', () => {
   it('after the date, says how far short the reader is', () => {
     expect(standingOn(doubling, '2036-06-01', 18000)).toMatchObject({
       status: 'date_passed', expected: 20000, difference: -2000,
-      lines: ['The date you set, 1 Jan 2036, has passed.', 'You have $18,000, $2,000 short of your goal of $20,000.'],
+      lines: ['The date you set, 1 Jan 2036, has passed.', 'You have US$18,000, US$2,000 short of your goal of US$20,000.'],
     });
   });
 
@@ -330,8 +330,8 @@ describe('ahead or behind, and by how much', () => {
 
   it('a rate goal after its date is measured against what the path came to', () => {
     const rate = plan({ kind: 'yearly_rate', targetValue: 10, targetDate: '2028-01-01', startAmount: 1000 });
-    expect(standingOn(rate, '2028-03-01', 1300).lines).toEqual(['The date you set, 1 Jan 2028, has passed.', 'You have $1,300, $90 past the $1,210 the path came to.']);
-    expect(standingOn(rate, '2028-03-01', 1000).lines).toEqual(['The date you set, 1 Jan 2028, has passed.', 'You have $1,000, $210 short of the $1,210 the path came to.']);
+    expect(standingOn(rate, '2028-03-01', 1300).lines).toEqual(['The date you set, 1 Jan 2028, has passed.', 'You have US$1,300, US$90 past the US$1,210 the path came to.']);
+    expect(standingOn(rate, '2028-03-01', 1000).lines).toEqual(['The date you set, 1 Jan 2028, has passed.', 'You have US$1,000, US$210 short of the US$1,210 the path came to.']);
     // A rate goal has no figure to reach early: far above the path is ahead, not reached.
     expect(standingOn(rate, '2027-01-01', 5000).status).toBe('ahead');
   });

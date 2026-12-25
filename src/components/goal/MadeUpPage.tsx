@@ -5,7 +5,7 @@ import { SplitBar } from '@/components/ScreenKitCharts';
 import { MadeUpSwitch, YearlyFee } from '@/components/goal/MadeUpControls';
 import { MadeUpFan, RunLine } from '@/components/goal/MadeUpFan';
 import { Credit, FigureRow, NothingToDraw, WhyTwoCounts } from '@/components/goal/RoadViews';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { formatDay, formatRate } from '@/lib/goal';
 import { monthWords, roadScale, roundly } from '@/lib/goal-chart';
 import { feeWords } from '@/lib/goal-fee';
@@ -29,7 +29,7 @@ function TheRange({ range, money }: { range: ReadyRange; money: (value: number) 
         <p data-range className="mt-[2px] text-title font-bold leading-[1.1] tracking-[-0.02em] tabular-nums text-ink">{money(low)} and {money(high)}</p>
         <p className="mt-[2px] text-body text-ink-2">{count(range.markets)} made-up markets: real years in new orders</p>
         <div className="mt-[2px] text-small text-ink-3">
-          <p>{range.monthlyAmount > 0 ? `Adding ${formatWholeCurrency(range.monthlyAmount, range.currency)} a month.` : 'Adding nothing more.'}</p>
+          <p>{range.monthlyAmount > 0 ? `Adding ${formatWholeMoney(range.monthlyAmount, range.currency)} a month.` : 'Adding nothing more.'}</p>
           {range.yearlyFeePct > 0 ? <p>Your {feeWords(range.yearlyFeePct)} yearly fee is taken off.</p> : null}
           <p>{range.todaysMoney ? "In today's money." : 'Not adjusted for rising prices.'}</p>
           <p>Not a promise.</p>
@@ -48,7 +48,7 @@ function TheRange({ range, money }: { range: ReadyRange; money: (value: number) 
 function AgainstGoal({ range }: { range: ReadyRange }) {
   const { reached, markets } = range;
   const of = (value: number) => `${count(value)} of ${count(markets)}`;
-  const title = `Against your ${formatWholeCurrency(range.goalAmount, range.currency)}`;
+  const title = `Against your ${formatWholeMoney(range.goalAmount, range.currency)}`;
   return (
     <section aria-label={title} className={CARD}>
       <h2 className={TITLE}>{title}</h2>
@@ -135,7 +135,7 @@ function LeftOut({ range, names }: { range: ReadyRange; names: number }) {
 /** goal-range-of-outcomes-v3.html: made-up markets run against the goal. One column on a phone, two on a laptop. */
 export function MadeUpPage({ range, names, beside = null }: { range: Exclude<MadeUp, { status: 'unreadable' }>; /** How many companies the reader holds. */ names: number; /** Your months, where the road has them. */ beside?: ReactNode }) {
   if (range.status === 'nothing') return <><section className={CARD}><div className="px-[16px] pt-[16px]"><MadeUpSwitch view="made-up" /></div><NothingToDraw lines={range.lines} button={range.button} /></section>{beside}</>;
-  const money = (value: number) => formatWholeCurrency(roundly(value), range.currency);
+  const money = (value: number) => formatWholeMoney(roundly(value), range.currency);
   const { pricesReadOn, separate, years } = range.restsOn;
   return (
     <>

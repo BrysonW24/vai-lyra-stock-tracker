@@ -12,7 +12,7 @@ const planOf = (over: Partial<GoalDraft> = {}) => {
 
 describe('the boxes', () => {
   it('read an amount however it is written', () => {
-    expect(['250000', 'A$250,000', '$1.50', ' 1,000 ', '.5'].map(parseAmount)).toEqual([250_000, 250_000, 1.5, 1000, 0.5]);
+    expect(['250000', 'A$250,000', 'US$250,000', '$1.50', ' 1,000 ', '.5'].map(parseAmount)).toEqual([250_000, 250_000, 250_000, 1.5, 1000, 0.5]);
     expect(['', 'lots', '-5', '1.234', '1e5', '9999999999999'].map(parseAmount)).toEqual([null, null, null, null, null, null]);
   });
   it('read a month as its last day', () => {
@@ -67,7 +67,7 @@ describe('draftFrom', () => {
   it('opens on the saved goal with what they have now', () => {
     const goal = { kind: 'amount' as const, targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: TODAY, monthlyAddition: 500, additionDay: 5, currency: 'AUD' };
     expect(draftFrom({ goal, currency: 'AUD', haveNow: have, monthly: 200, figure: 1 })).toEqual({ kind: 'amount', target: 'A$250,000', by: 'Jun 2034', haveNow: 'A$91,400', addMonthly: 'A$500' });
-    expect(draftFrom({ goal, currency: 'USD', haveNow: null, monthly: 200, figure: 1 })).toMatchObject({ target: '', haveNow: '', addMonthly: '$200' });
+    expect(draftFrom({ goal, currency: 'USD', haveNow: null, monthly: 200, figure: 1 })).toMatchObject({ target: '', haveNow: '', addMonthly: 'US$200' });
     expect(draftFrom({ goal: { ...goal, kind: 'yearly_rate', targetValue: 8 }, currency: 'AUD', haveNow: have, monthly: null, figure: null }).target).toBe('8%');
   });
   it('fills what the account knows on a first goal, and leaves the rest blank', () => {

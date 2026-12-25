@@ -1,8 +1,8 @@
-import { DOT, Foot, LINE, MARK, lineOf, pct } from '@/components/goal/plot-parts';
+import { DOT, Foot, LINE, MARK, besideRoom, lineOf, pct } from '@/components/goal/plot-parts';
 import { currencyMark, monthWords, roadScale, roundly, shortAmount, yearTick } from '@/lib/goal-chart';
 import type { MadeUp } from '@/lib/goal-made-up';
 import type { MarketRun } from '@/lib/goal-outcomes';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 
 type ReadyRange = Extract<MadeUp, { status: 'ready' }>;
 
@@ -13,16 +13,16 @@ export function MadeUpFan({ range }: { range: ReadyRange }) {
   const last = points[points.length - 1]!;
   const { top, marks } = roadScale(Math.max(...points.map((point) => point.high)), goalAmount);
   const mark = currencyMark(currency);
-  const money = (value: number) => formatWholeCurrency(value, currency);
+  const money = (value: number) => formatWholeMoney(value, currency);
   const y = (value: number) => ((top - value) / top) * 100;
   const start = y(points[0]!.middle);
   const goal = y(goalAmount);
   // Beside the dot at Now when the two are at the same height, so the name never covers it.
   const beside = Math.abs(goal - start) < 14;
   const years = badRun.points.map(({ month }) => ({ at: month / months }));
-  const wide = marks.some((value) => shortAmount(value, mark).length > 6);
+  const room = besideRoom(marks.map((value) => shortAmount(value, mark)));
   return (
-    <div className={`mb-[24px] ml-[16px] lg:mb-[36px] ${wide ? 'mr-[72px]' : 'mr-[60px]'}`}>
+    <div className={`mb-[24px] ml-[16px] lg:mb-[36px] ${room}`}>
       <div data-made-up-fan className="relative h-[176px] lg:h-[280px]">
         {/* A market can pass the top of the scale. Its line stops there, so the range keeps its size. */}
         <svg

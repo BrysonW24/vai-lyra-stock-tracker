@@ -3,7 +3,7 @@ import { currencyWord } from '@/lib/money-named';
 import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import { ArrowUpRight, Target, ShieldAlert, TrendingUp, TrendingDown, Sparkles, CheckCircle2, Wallet, type LucideIcon } from 'lucide-react';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatPercent, formatSharePrice } from '@/lib/format';
 import type { GoalProgress, GoalPace } from '@/lib/goal';
 import type { PortfolioAction, ActionUrgency } from '@/lib/portfolio-actions';
 import type { Orientation, OrientationItem } from '@/lib/orientation';
@@ -86,15 +86,14 @@ interface Props {
   accountCurrency?: string | null;
 }
 
-/** "US$773.00" for US dollars, the plain formatter for the rest (A$ already names itself). */
+/** An amount with its currency's own sign: "US$773.00", "A$773.00". */
 export function namedMoney(value: number, currency: string): string {
-  const text = formatCurrency(value, currency);
-  return currency === 'USD' ? text.replace('$', 'US$') : text;
+  return formatSharePrice(value, currency);
 }
 
 export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, noTarget, isEmptyState, noHoldings = false, report = false, accountCurrency = null }: Props) {
   const otherCurrency = accountCurrency !== null && accountCurrency !== baseCurrency;
-  const cur = (n: number) => (otherCurrency ? namedMoney(n, baseCurrency) : formatCurrency(n, baseCurrency));
+  const cur = (n: number) => namedMoney(n, baseCurrency);
   const pace = PACE_META[goal.pace];
   const returnPositive = goal.totalReturnDollars >= 0;
   const lead = actions[0];

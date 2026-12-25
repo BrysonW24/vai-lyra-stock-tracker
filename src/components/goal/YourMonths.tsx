@@ -7,7 +7,7 @@ import { Action, EmptyState, Notice, PlainRow, TextAction } from '@/components/S
 import { TryAgain } from '@/components/TryAgain';
 import { ChoiceList, Sheet, TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { MAX_REASON, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
 import { monthSettledHere } from '@/components/goal/MonthlyQuestion';
 import { MONTHS_NOT_LOADED, amountSaid, answerChoices, askedMonth, canClear, clearWords, dueLine, latestMonth, monthName, nothingAsked, pathBeforeLines, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
@@ -32,7 +32,7 @@ export function YourMonths({ monthly, months: first, noGoal = false }: { monthly
   const [clearing, setClearing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const money = (amount: number, currency = monthly.currency) => formatWholeCurrency(amount, currency);
+  const money = (amount: number, currency = monthly.currency) => formatWholeMoney(amount, currency);
   const router = useRouter();
   // The month being asked about above is listed too, as not answered, before its row is kept. It is answered above, not here.
   const asked = monthly.ask && !months.some((kept) => kept.month === monthly.ask?.month) ? askedMonth(monthly.ask, monthly.today) : null;

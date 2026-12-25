@@ -1,5 +1,5 @@
 import type { Column, ColumnTone, FootWord } from '@/components/ScreenKitColumns';
-import { displaySymbol, formatWholeCurrency } from '@/lib/format';
+import { displaySymbol, formatWholeMoney } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { roundly } from '@/lib/goal-chart';
 import { worthWhen } from '@/lib/portfolio-figures';
@@ -43,7 +43,7 @@ export interface PictureCard {
   foot: string[];
 }
 
-const money = (value: number, currency: string) => formatWholeCurrency(roundly(Math.max(0, value)), currency);
+const money = (value: number, currency: string) => formatWholeMoney(roundly(Math.max(0, value)), currency);
 /** "19%", or "4.5%" under ten. */
 const part = (pct: number) => `${pct >= 9.95 ? pct.toFixed(0) : pct.toFixed(1).replace(/\.0$/, '')}%`;
 const yearNames = (years: number) => Array.from({ length: years }, (_, year) => `Year ${year + 1}`);
@@ -52,7 +52,7 @@ const footFor = (count: number): 'each' | 'ends' => (count <= 5 ? 'each' : 'ends
 /** The small print under a card worked out from the plan. */
 export function arithmeticFoot(plan: PicturePlan, more: string[] = []): string[] {
   const first = plan.example
-    ? [`An example: ${formatWholeCurrency(plan.startAmount, plan.currency)} at ${formatRate(plan.yearlyPct)} a year`]
+    ? [`An example: ${formatWholeMoney(plan.startAmount, plan.currency)} at ${formatRate(plan.yearlyPct)} a year`]
     : [`Arithmetic on your answers at ${formatRate(plan.yearlyPct)} a year, from the day you set your goal`, 'Not a forecast'];
   return [...first, ...more, ...(plan.shortened ? [`Drawn to ${MOST_YEARS} years`] : [])];
 }
@@ -98,13 +98,13 @@ export function addingCard(plan: PicturePlan): PictureCard {
     };
   }
   const ahead = money(read.ahead, plan.currency);
-  const each = `${formatWholeCurrency(plan.monthlyAmount, plan.currency)} a month`;
+  const each = `${formatWholeMoney(plan.monthlyAmount, plan.currency)} a month`;
   const end = (points: number[]) => money(points[points.length - 1]!, plan.currency);
   return {
     title: PICTURE_TITLES[1],
     label: 'All at once ends higher by',
     figure: ahead,
-    note: `The same ${formatWholeCurrency(read.added, plan.currency)}, put in on day one`,
+    note: `The same ${formatWholeMoney(read.added, plan.currency)}, put in on day one`,
     picture: { kind: 'lines', lines: [{ name: 'All at once', points: read.atOnce }, { name: each, points: read.monthly }], ends: ['Start', `Year ${plan.years}`] },
     said: [`Two lines over ${plan.years} ${plan.years === 1 ? 'year' : 'years'}.`, `All at once ends at ${end(read.atOnce)}.`, `${each} ends at ${end(read.monthly)}, lower by ${ahead}.`].join(' '),
     keys: [],
@@ -194,7 +194,7 @@ export function fallsCard(market: MarketPictures, plan: PicturePlan | null, sour
     said: `The last ${market.latest.length} years, ${market.latest[0]!.year} to ${market.lastYear}: ${market.latest.filter(({ pct }) => pct < 0).length} fell.${worst ? ` The deepest was ${worst.year}, ${signed(worst.pct)}.` : ''}`,
     keys: [],
     beside: [],
-    line: worst && plan && amount > 0 ? [`A year like ${worst.year} would take ${money((amount * -worst.pct) / 100, plan.currency)} off ${formatWholeCurrency(amount, plan.currency)}.`] : [],
+    line: worst && plan && amount > 0 ? [`A year like ${worst.year} would take ${money((amount * -worst.pct) / 100, plan.currency)} off ${formatWholeMoney(amount, plan.currency)}.`] : [],
     foot: [...source, 'Falls inside a year can run deeper'],
   };
 }

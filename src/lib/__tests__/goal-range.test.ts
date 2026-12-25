@@ -173,8 +173,8 @@ describe('rangeWords', () => {
   it("leads a short goal with plain dollars and keeps today's money one tap down", () => {
     const moves = steady(240, 1.01);
     const { lead, about } = rangeWords(plan(), 'USD', replayPlan(history(moves), plan()), replayPlan(history(moves), plan(), priced(rising(241, 1.01))));
-    expect(lead[1]).toBe('The middle one ended at $1,127.');
-    expect(about).toContain("In today's money, the worst ended at $1,000, the middle one at $1,000 and the best at $1,000.");
+    expect(lead[1]).toBe('The middle one ended at US$1,127.');
+    expect(about).toContain("In today's money, the worst ended at US$1,000, the middle one at US$1,000 and the best at US$1,000.");
     expect(about).toContain('Rising prices are measured by US consumer prices.');
     expect(about.join(' ')).not.toContain('monthly amount');
   });

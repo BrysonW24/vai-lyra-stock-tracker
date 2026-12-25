@@ -1,7 +1,7 @@
-import { DOT, Foot, LINE, MARK, lineOf, pct } from '@/components/goal/plot-parts';
+import { DOT, Foot, LINE, MARK, besideRoom, lineOf, pct } from '@/components/goal/plot-parts';
 import { currencyMark, monthWords, roadScale, roundly, shortAmount, yearTick } from '@/lib/goal-chart';
 import type { GoalRoad } from '@/lib/goal-road';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 
 type ReadyRoad = Extract<GoalRoad, { status: 'ready' }>;
 
@@ -11,17 +11,16 @@ export function RoadFan({ road, tall = false }: { road: ReadyRoad; /** 280px fro
   const last = points[points.length - 1]!;
   const { top, marks } = roadScale(Math.max(...points.map((point) => point.high)), goalAmount);
   const mark = currencyMark(currency);
-  const money = (value: number) => formatWholeCurrency(value, currency);
+  const money = (value: number) => formatWholeMoney(value, currency);
   const y = (value: number) => ((top - value) / top) * 100;
   const start = y(points[0]!.middle);
   const goal = y(goalAmount);
   // Beside the dot at Now when the two are at the same height, so the name never covers it.
   const beside = Math.abs(goal - start) < 14;
   const label = `From ${money(points[0]!.middle)} now to ${monthWords(road.endDay)}: 1 in 10 past stretches ended above ${money(roundly(last.high))}, half above ${money(roundly(last.middle))}, and 1 in 10 below ${money(roundly(last.low))}, with your goal at ${money(goalAmount)}`;
-  // The drawing's 60px holds "A$500k"; "A$1.25M" needs a little more to stay inside the card.
-  const wide = marks.some((value) => shortAmount(value, mark).length > 6);
+  const room = besideRoom(marks.map((value) => shortAmount(value, mark)));
   return (
-    <div className={`ml-[16px] ${wide ? 'mr-[72px]' : 'mr-[60px]'} ${tall ? 'mb-[24px] lg:mb-[36px]' : 'mb-[24px]'}`}>
+    <div className={`ml-[16px] ${room} ${tall ? 'mb-[24px] lg:mb-[36px]' : 'mb-[24px]'}`}>
       <div data-road-fan className={`relative h-[176px] ${tall ? 'lg:h-[280px]' : ''}`}>
         <svg role="img" aria-label={label} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
           {marks.map((value) => (

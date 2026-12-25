@@ -8,7 +8,7 @@ import { ChartKeys } from '@/components/ScreenKitCharts';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { GoalPath } from '@/components/goal/GoalPath';
 import { PICTURES_ROW_LINE, PICTURES_ROW_NAME, PICTURES_START_HREF } from '@/lib/goal-pictures-row';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { formatRate, type GoalKind, type GoalPlan, type GoalRead } from '@/lib/goal';
 import { monthWords, roundly } from '@/lib/goal-chart';
 import { pathPoints, readDraft, tidyBox, waysToLower, type GoalDraft, type LowerWay } from '@/lib/goal-setup';
@@ -21,7 +21,7 @@ const CARD = 'terminal-panel rounded-panel';
 
 /** The answer and its picture: what a figure needs, or what a rate would come to. */
 export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
-  const money = (value: number) => formatWholeCurrency(value, plan.currency);
+  const money = (value: number) => formatWholeMoney(value, plan.currency);
   const points = pathPoints({ plan, read });
   const drawn = points && plan.targetDate && read.months && (read.status === 'needs' || read.status === 'stated' || read.status === 'additions_reach_it');
   if (!drawn) {
