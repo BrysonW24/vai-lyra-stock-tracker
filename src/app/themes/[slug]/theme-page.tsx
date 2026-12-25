@@ -14,7 +14,7 @@ export function appList(slug: string): { symbol: string; name: string; what?: st
   return getThemeCompanies(slug).map(({ symbol, name, whatItDoes, nodes: on }) => ({ symbol, name, what: whatItDoes ?? nodes.find((node) => node.id === on[0])?.name }));
 }
 
-/** Only a theme with approved facts has parts, and only a part with a longer list has one. */
+/** Only a theme listed in `theme-facts/index.ts` has parts, and only a part with a longer list has one. */
 export function partParams({ all }: { all: boolean }): { slug: string; part: string }[] {
   return themesWithFacts().flatMap((slug) => PARTS.filter((part) => !all || getThemeFacts(slug)?.parts[part.id].all).map((part) => ({ slug, part: part.id })));
 }

@@ -3,18 +3,14 @@
  * theme's facts file and nothing else. `small` is the copy on a part's tile: the same figures with no words,
  * because the tile's own line says it. A colour here is a name, except red, which is money lost or harm done.
  */
-import type { CSSProperties } from 'react';
 import { ICON } from '@/components/ScreenKit';
-import type { Chart, FactFund, Slot } from '@/lib/theme-facts';
-import { BG, FILL, STROKE, TILE } from './chart-look';
+import type { Chart, FactFund, Slot, SpreadDot } from '@/lib/theme-facts';
+import { BG, FILL, HATCH, STROKE, TILE } from './chart-look';
 import { FACT_ICONS } from './fact-icons';
 import { Areas, Coins, Double, Falls, LostSold, Marks, Tally } from './ResultCharts';
+import { Changes, Counts, Guesses, Shares, SignedBars, Swing, Years } from './MarketCharts';
 import { RentedMachine } from './pictures';
 
-/** The years nobody credible draws. */
-const HATCH: CSSProperties = { backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--lyra-line-strong-rgb)) 0 1px, transparent 1px 8px)' };
-/** A figure per $100 of sales, in words the page and a screen reader share: "$31", "−$6". */
-export const perHundred = (value: number) => `${value < 0 ? '\u2212' : ''}$${Math.abs(value)}`;
 
 export function KeyDot({ slot }: { slot: Slot | 'bad' }) {
   return <span aria-hidden className={`inline-block h-[10px] w-[10px] shrink-0 rounded-full ${slot === 'bad' ? 'bg-negative' : BG[slot]}`} />;
@@ -36,6 +32,12 @@ export function FactChart({ chart, small = false }: { chart: Chart; small?: bool
     case 'lost-sold': return <LostSold chart={chart} small={small} />;
     case 'tally': return <Tally chart={chart} />;
     case 'falls': return <Falls chart={chart} small={small} />;
+    case 'shares': return <Shares chart={chart} small={small} />;
+    case 'years': return <Years chart={chart} small={small} />;
+    case 'guesses': return <Guesses chart={chart} small={small} />;
+    case 'swing': return <Swing chart={chart} small={small} />;
+    case 'changes': return <Changes chart={chart} small={small} />;
+    case 'counts': return <Counts chart={chart} />;
     case 'drawing': return <RentedMachine small={small} />;
     case 'beats': return (
       <div role="img" aria-label={chart.words} className="flex gap-[6px]">
@@ -151,37 +153,20 @@ function Forecast({ chart, small }: { chart: Extract<Chart, { kind: 'forecast' }
 
 /** Full accounts as a solid bar, the company's own figure as a dashed outline beside it: never two solid bars. */
 function Pair({ chart }: { chart: Extract<Chart, { kind: 'pair' }> }) {
-  const both = [{ ...chart.full, own: false }, { ...chart.own, own: true }];
-  const up = Math.max(0, ...both.map(({ value }) => value));
-  const down = Math.max(0, ...both.map(({ value }) => -value));
-  // 72px of the 120px is for the bars; the rest holds the figures above and below them.
-  const scale = 72 / (up + down);
-  return (
-    <ul className="grid grid-cols-2 text-center">
-      {both.map(({ name, value, own }) => (
-        <li key={name}>
-          <span className="relative block h-[120px]">
-            <span aria-hidden className="absolute inset-x-0 h-px bg-ink-3" style={{ top: `${24 + up * scale}px` }} />
-            <span aria-hidden className={`absolute left-[28%] right-[28%] ${own ? 'border-2 border-dashed border-ink-3' : value < 0 ? 'bg-negative' : 'bg-ink-3'} ${value < 0 ? 'rounded-b-[4px]' : 'rounded-t-[4px]'}`} style={{ top: `${24 + (value < 0 ? up : up - value) * scale}px`, height: `${Math.abs(value) * scale}px` }} />
-            <b className="absolute inset-x-0 text-sub tabular-nums text-ink" style={{ top: `${value < 0 ? 26 + (up - value) * scale : 24 + (up - value) * scale - 22}px` }}>{perHundred(value)}</b>
-          </span>
-          <span className="block text-small leading-tight text-ink-3">{name}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  const { full, own } = chart;
+  return <SignedBars rows={[{ ...full, look: full.value < 0 ? 'bg-negative' : 'bg-ink-3' }, { ...own, look: 'border-2 border-dashed border-ink-3' }]} />;
 }
 
 function Bubbles({ chart, small }: { chart: Extract<Chart, { kind: 'bubbles' }>; small: boolean }) {
-  const all = chart.groups.flatMap((group) => group.items.map((item) => ({ ...item, finished: group.finished })));
+  const all = chart.groups.flatMap((group) => group.items.map((item) => ({ ...item, group })));
   const most = Math.max(...all.map((item) => item.value));
   // The circle's area is the money, so its width goes by the square root.
   const wide = (value: number, largest: number) => Math.round(Math.sqrt(value / most) * largest);
-  const look = (finished: boolean) => (finished ? 'bg-series-1' : 'border-2 border-dashed border-series-2');
+  const look = ({ finished, slot }: (typeof chart.groups)[number]) => (slot ? BG[slot] : finished ? 'bg-series-1' : 'border-2 border-dashed border-series-2');
   if (small) {
     return (
       <div aria-hidden className="flex items-center gap-[3px]">
-        {all.sort((a, b) => b.value - a.value).map((item) => <span key={item.name} className={`aspect-square shrink rounded-full ${look(item.finished)}`} style={{ flexBasis: `${wide(item.value, 34)}%` }} />)}
+        {all.sort((a, b) => b.value - a.value).map((item) => <span key={item.name} className={`aspect-square shrink rounded-full ${look(item.group)}`} style={{ flexBasis: `${wide(item.value, 34)}%` }} />)}
       </div>
     );
   }
@@ -189,11 +174,11 @@ function Bubbles({ chart, small }: { chart: Extract<Chart, { kind: 'bubbles' }>;
     <div className="grid gap-[16px]">
       {chart.groups.map((group) => (
         <div key={group.name}>
-          <h3 className="mb-[6px] flex items-center gap-[8px] text-sub font-semibold text-ink-2"><span aria-hidden className={`h-[12px] w-[12px] shrink-0 rounded-full ${look(group.finished)}`} />{group.name}</h3>
+          <h3 className="mb-[6px] flex items-center gap-[8px] text-sub font-semibold text-ink-2"><span aria-hidden className={`h-[12px] w-[12px] shrink-0 rounded-full ${look(group)}`} />{group.name}</h3>
           <ul className="flex flex-wrap items-end gap-x-[14px] gap-y-[8px]">
             {group.items.map((item) => (
               <li key={item.name} style={{ width: `${Math.max(82, wide(item.value, 86))}px` }}>
-                <span aria-hidden className={`block rounded-full ${look(group.finished)}`} style={{ width: `${wide(item.value, 86)}px`, height: `${wide(item.value, 86)}px` }} />
+                <span aria-hidden className={`block rounded-full ${look(group)}`} style={{ width: `${wide(item.value, 86)}px`, height: `${wide(item.value, 86)}px` }} />
                 <b className="mt-[4px] block whitespace-nowrap text-sub tabular-nums text-ink">{item.text}</b>
                 <span className="block text-small leading-tight text-ink-2">{item.name}</span>
               </li>
@@ -214,25 +199,29 @@ function Squares({ chart, small }: { chart: Extract<Chart, { kind: 'squares' }>;
   return small ? grid : <div>{grid}<p className="mt-[12px] text-small text-ink-3">{chart.each}</p></div>;
 }
 
-export function SpreadLine({ dots, reach }: { dots: readonly { company: string; kept: number }[]; reach: number }) {
+type Dot = Pick<SpreadDot<string>, 'company' | 'kept' | 'was'>;
+/** Red is a loss, a ring is an earlier year, and the row's own colour is only given where the page talks about that row. */
+const dotLook = ({ kept, was }: Dot, slot: Slot | undefined) => (was ? `border-2 bg-panel ${kept < 0 ? 'border-negative' : 'border-ink-3'}` : kept < 0 ? 'bg-negative' : slot ? BG[slot] : 'bg-ink-3');
+
+export function SpreadLine({ dots, reach, slot }: { dots: readonly Dot[]; reach: number; slot?: Slot }) {
   return (
     <span aria-hidden className="relative mx-[7px] mt-[2px] block h-[16px]">
       <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-line" />
       <span className="absolute inset-y-0 left-1/2 w-px bg-ink-3" />
-      {dots.map(({ company, kept }) => <span key={company} data-dot={kept < 0 ? 'lost' : 'kept'} className={`absolute top-1/2 h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel ${kept < 0 ? 'bg-negative' : 'bg-ink-3'}`} style={{ left: `${50 + (kept / reach) * 50}%` }} />)}
+      {dots.map((dot) => <span key={`${dot.company}${dot.was ?? ''}`} data-dot={dot.kept < 0 ? 'lost' : 'kept'} className={`absolute top-1/2 h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel ${dotLook(dot, slot)}`} style={{ left: `${50 + (dot.kept / reach) * 50}%` }} />)}
     </span>
   );
 }
 
 /** The tile's copy of the spread: a line a kind, a dot a company, red for a loss. */
-export function SpreadSmall({ rows, reach }: { rows: readonly { name: string; dots: readonly { company: string; kept: number }[] }[]; reach: number }) {
+export function SpreadSmall({ rows, reach }: { rows: readonly { name: string; slot?: Slot; dots: readonly Dot[] }[]; reach: number }) {
   return (
     <span aria-hidden className={`relative flex flex-col justify-between py-[3px] ${TILE}`}>
       <span className="absolute inset-y-0 left-1/2 w-px bg-line-strong" />
-      {rows.map(({ name, dots }) => (
+      {rows.map(({ name, slot, dots }) => (
         <span key={name} className="relative block h-[5px]">
           <span className="absolute inset-x-0 top-1/2 h-px bg-line" />
-          {dots.map(({ company, kept }) => <span key={company} className={`absolute top-1/2 h-[5px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ${kept < 0 ? 'bg-negative' : 'bg-ink-3'}`} style={{ left: `${50 + (kept / reach) * 50}%` }} />)}
+          {dots.filter(({ was }) => !was).map((dot) => <span key={dot.company} className={`absolute top-1/2 h-[5px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ${dotLook(dot, slot)}`} style={{ left: `${50 + (dot.kept / reach) * 50}%` }} />)}
         </span>
       ))}
     </span>
@@ -256,33 +245,5 @@ export function FundsSmall({ funds }: { funds: readonly FactFund<string>[] }) {
         </span>
       ))}
     </span>
-  );
-}
-
-/** Attacks stopped at a shield, with a computer and its cloud behind it. Lyra's own drawing. */
-export function Shield({ small = false }: { small?: boolean }) {
-  const hits = [[14, 40, 6, 52], [34, 70, 7, 71], [10, 100, 5, 91], [58, 46, 5, 55], [62, 98, 6, 89]] as const;
-  return (
-    <svg viewBox="0 0 300 142" aria-hidden className={`block w-full ${small ? TILE : 'h-[180px]'}`}>
-      <g transform={small ? undefined : 'translate(0 10)'}>
-        {hits.map(([cx, cy, r, end]) => (
-          <g key={`${cx}-${cy}`}>
-            <path d={`M${cx + 9} ${cy} L104 ${end}`} className="stroke-negative" strokeWidth={1.6} strokeDasharray="3 5" strokeLinecap="round" fill="none" opacity={0.7} />
-            <circle cx={cx} cy={cy} r={r} className="fill-negative" />
-            <path d={`M${cx - r * 0.4} ${cy - r * 0.4} L${cx + r * 0.4} ${cy + r * 0.4} M${cx + r * 0.4} ${cy - r * 0.4} L${cx - r * 0.4} ${cy + r * 0.4}`} className="stroke-panel" strokeWidth={1.6} strokeLinecap="round" />
-          </g>
-        ))}
-        <path d="M142 16 L106 30 V72 C106 104 124 120 142 129 C160 120 178 104 178 72 V30 Z" className="fill-series-1" />
-        <rect x={126} y={66} width={32} height={27} rx={5} className="fill-panel" />
-        <path d="M132 66 V57 a10 10 0 0 1 20 0 V66" className="stroke-panel" strokeWidth={5} strokeLinecap="round" fill="none" />
-        <circle cx={142} cy={78} r={3.5} className="fill-series-1" />
-        <rect x={140.6} y={79} width={2.8} height={8} rx={1} className="fill-series-1" />
-        <rect x={206} y={62} width={72} height={46} rx={5} className="fill-ink" />
-        <rect x={210} y={66} width={64} height={38} rx={2} className="fill-series-3" />
-        <rect x={198} y={110} width={88} height={6} rx={3} className="fill-line-strong" />
-        {[[72, 34], [80, 48], [88, 26], [96, 42]].map(([top, width]) => <rect key={top} x={216} y={top} width={width} height={4} rx={2} className="fill-panel" opacity={0.85} />)}
-        <path d="M222 48 a11 11 0 0 1 2 -21.5 a15 15 0 0 1 28.5 3 a9.5 9.5 0 0 1 1.5 18.5 Z" className="fill-series-7" />
-      </g>
-    </svg>
   );
 }

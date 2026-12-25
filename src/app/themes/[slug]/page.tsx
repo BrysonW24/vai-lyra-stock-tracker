@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: getTheme(slug)?.name ?? 'Theme' };
 }
 
-/** A theme with an approved facts file opens on its ten parts; any other opens on Lyra's research, as before. */
+/** A theme listed in `theme-facts/index.ts` opens on its ten parts; any other opens on Lyra's research, as before. */
 export default async function ThemeDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const theme = getTheme(slug);

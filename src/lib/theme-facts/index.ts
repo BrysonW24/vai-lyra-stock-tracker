@@ -1,18 +1,20 @@
 import { cybersecurity } from './cybersecurity';
 import { quantum } from './quantum';
+import { semiconductors } from './semiconductors';
 import { PARTS, type Block, type Part, type PartId, type Said, type Source, type ThemeFacts } from './types';
 
 /**
  * The themes with a page in ten parts. The founder approved cybersecurity and quantum on 25 December 2026.
+ * Semiconductors is on the same design and is not approved by the founder. That was Lyra-comms's call.
  * A theme that is not here keeps today's page, so a new facts file changes nothing until it is added.
  */
-const APPROVED: readonly ThemeFacts[] = [cybersecurity, quantum];
+const IN_TEN_PARTS: readonly ThemeFacts[] = [cybersecurity, quantum, semiconductors];
 
 export function getThemeFacts(slug: string): ThemeFacts | undefined {
-  return APPROVED.find((facts) => facts.slug === slug);
+  return IN_TEN_PARTS.find((facts) => facts.slug === slug);
 }
 
-export const themesWithFacts = (): string[] => APPROVED.map((facts) => facts.slug);
+export const themesWithFacts = (): string[] => IN_TEN_PARTS.map((facts) => facts.slug);
 
 export function isPart(id: string): id is PartId {
   return PARTS.some((part) => part.id === id);
@@ -52,7 +54,9 @@ export function fundCount(facts: ThemeFacts): number {
 /** The block a part's tile is a small copy of: the one that shows every company, person or fund, else its first chart. Looks inside tabs too. */
 export function tileBlock(part: Part): Block | undefined {
   const blocks = flatBlocks(part.tileFromAll && part.all ? part.all.blocks : part.blocks);
-  return blocks.find((block) => ['picture', 'spread', 'companies', 'people', 'funds'].includes(block.kind)) ?? blocks.find((block) => block.kind === 'card' && block.chart);
+  const charted = blocks.find((block) => block.kind === 'card' && block.chart);
+  if (part.tileFromFirst) return charted;
+  return blocks.find((block) => ['picture', 'spread', 'companies', 'people', 'funds'].includes(block.kind)) ?? charted;
 }
 
 /** The share codes a list of blocks could open a stock page for. */
@@ -67,4 +71,4 @@ export function symbolsIn(blocks: readonly Block[]): string[] {
 export const linesOf = (words: Said): readonly string[] => (typeof words === 'string' ? [words] : words);
 
 export { PARTS };
-export type { Block, Chart, FactFund, FactIcon, FactPerson, FactRow, Part, PartId, Said, Slot, Source, ThemeFacts } from './types';
+export type { Block, Chart, FactFund, FactIcon, FactPerson, FactRow, Part, PartId, Said, Slot, Source, SpreadDot, ThemeFacts } from './types';
