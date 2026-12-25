@@ -21,6 +21,21 @@ const live = (n: number): StoredTableData[] => [
 ];
 
 describe('Stored data as tabs and rows', () => {
+  it('leads with the newest day stored, above the tables to pick from, and keeps the tables first where nothing is stored', () => {
+    configured = true;
+    const { container } = render(<StoredDataView tables={live(3)} zone="UTC" />);
+    const tabs = () => container.querySelector('[aria-label="Stored tables"]')!;
+    const figure = container.querySelector('section.terminal-panel')!;
+    expect(figure.textContent).toContain('11 Dec');
+    expect(Boolean(figure.compareDocumentPosition(tabs()) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    // The first day's rows still follow the tables.
+    expect(Boolean(tabs().compareDocumentPosition(screen.getByText('Friday 11 Dec')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    // A table with no rows has no finding: its tabs come first.
+    fireEvent.click(screen.getByRole('button', { name: 'Valuations' }));
+    expect(container.querySelector('section.terminal-panel')).toBeNull();
+    expect(Boolean(tabs().compareDocumentPosition(screen.getByText('Nothing stored here yet.')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
   it('orders day headings newest first, rounds opened rows, and says Direction in words', () => {
     configured = true;
     const tables = live(0);

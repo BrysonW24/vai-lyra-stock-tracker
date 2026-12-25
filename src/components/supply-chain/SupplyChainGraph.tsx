@@ -54,16 +54,17 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
   return (
     <div className="space-y-[12px]">
       <PageHeader title="Who supplies whom" sub={plainThemeName(theme.name)} backFallback="/" />
-      <WrittenNotice />
-      {/* All eleven themes in one row that scrolls sideways, as /themes keeps its chips. */}
-      <div className="no-scrollbar min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:whitespace-nowrap">
-        <Chips label="Choose a theme" options={themes.map((t) => ({ value: t.slug, label: themeChipLabel(t.slug, t.name) }))} value={theme.slug} onChange={pick} />
-      </div>
+      {/* The finding leads (v3 review, money screens, 5): the tightest link, then that it is written research, then the themes to pick from. */}
       {tightest.length > 0 ? (
         <div className={CARD}>
           <HeadlineFigure label={tightest.length > 1 ? 'Tightest links' : 'Tightest link'} value={String(tightest[0].node.bottleneck)} note={tightestLine(tightest)} />
         </div>
       ) : null}
+      <WrittenNotice />
+      {/* All eleven themes in one row that scrolls sideways, as /themes keeps its chips. */}
+      <div className="no-scrollbar min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:whitespace-nowrap">
+        <Chips label="Choose a theme" options={themes.map((t) => ({ value: t.slug, label: themeChipLabel(t.slug, t.name) }))} value={theme.slug} onChange={pick} />
+      </div>
       <GroupLabel>From demand down to the bottleneck</GroupLabel>
       <ListCard label="Links in this chain">
         {chain.map(({ node, tier, tightest: hot }) => (

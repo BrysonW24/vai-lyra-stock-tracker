@@ -108,8 +108,18 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
   const orderedDays = [...days].sort(([a], [b]) => b.localeCompare(a));
   const newestDay = rows.map((row) => dayOf(spec, row, zone)).filter(Boolean).sort().pop();
 
+  // The finding leads (v3 review, money screens, 5): the newest day stored, above the tables to pick from. A table
+  // with nothing to show has no finding, so its tabs stay first.
+  const lead = !allDown && !unavailable && rows.length > 0 ? (
+    <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
+      <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
+      {readAt && <p className="mt-1 text-xs text-ink-3">{/^\d{4}-\d{2}-\d{2}$/.test(readAt) ? 'The day Lyra stored it' : <>{spec.writtenWord} <LocalTime iso={readAt} /></>}</p>}
+    </section>
+  ) : null;
+
   return (
     <div className="space-y-3">
+      {lead}
       <Chips oneRow label="Stored tables" value={spec.table}
         onChange={(value) => { setTab(value as typeof tab); setShown(FIRST); setOpen(null); }}
         options={tables.map((t) => ({ value: t.spec.table, label: t.spec.title }))} />
@@ -134,10 +144,6 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
             <p className="text-sub text-ink-2"><Sentences plain headline="Nothing stored here yet." lines={['The job that fills it has not written a row.']} /></p>
           ) : (
             <>
-              <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
-                <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
-                {readAt && <p className="mt-1 text-xs text-ink-3">{/^\d{4}-\d{2}-\d{2}$/.test(readAt) ? 'The day Lyra stored it' : <>{spec.writtenWord} <LocalTime iso={readAt} /></>}</p>}
-              </section>
               {orderedDays.map(([day, dayRows]) => (
                 <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T12:00:00Z`)) : 'Undated'}>
                   {day && <GroupLabel>{DAY.format(new Date(`${day}T12:00:00Z`))}</GroupLabel>}
