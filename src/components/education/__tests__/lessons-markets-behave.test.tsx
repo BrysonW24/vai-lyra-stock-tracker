@@ -51,10 +51,10 @@ const wordsOf = (lesson: Lesson): string[] => {
 const play = (n: number) => render(<LessonPlayer trackId={TRACK} trackTitle={track.title} trackLength={track.lessons.length} n={n} lesson={getLesson(TRACK, n)!} next={null} />);
 
 describe('How markets behave, as a track', () => {
-  it('sits after Managing emotions and before Reading patterns, with its ten lessons in the drawings\' order', () => {
+  it('sits after Managing emotions and before Reading a chart, with its ten lessons in the drawings\' order', () => {
     const order = TRACKS.map((each) => each.id);
     expect(order.indexOf(TRACK)).toBe(order.indexOf('managing-emotions') + 1);
-    expect(order.indexOf(TRACK)).toBe(order.indexOf('reading-patterns') - 1);
+    expect(order.indexOf(TRACK)).toBe(order.indexOf('reading-a-chart') - 1);
     expect(track.lessons.map((lesson) => lesson.id)).toEqual(IDS);
     expect(lessonLink(TRACK, 'bear-markets-end')).toBe('/education/lesson/how-markets-behave/bear-markets-end');
   });

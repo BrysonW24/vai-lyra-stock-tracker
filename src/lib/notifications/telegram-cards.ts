@@ -9,7 +9,7 @@
  */
 import { exchangeOf } from '@/lib/market-calendar';
 import { moneyNamed } from '@/lib/money-named';
-import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
+import { SCORE_FROM_HOURLY, STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { tickerWords } from '@/lib/ticker-words';
 import { RESEARCH_SUFFIX } from './templates';
@@ -223,6 +223,7 @@ function setupCard(event: NotificationEvent, symbol: string, figures: Figures): 
     [
       ...(price === null || price <= 0 ? [] : [`${move === null || move === 0 ? '' : `${arrow(move > 0)} `}<b>${escape(money(price, symbol))}${move === null ? '' : `, ${signed(move)} on the day`}</b>`]),
       `Setup score ${Math.round(score)} out of 100${by === 0 ? '' : `, ${change! > 0 ? 'up' : 'down'} ${by}`}.`,
+      escape(SCORE_FROM_HOURLY),
       UNTESTED,
     ],
     read ? closing(figures.session_closed === true ? `${read} close` : `Reading of ${read}`) : RESEARCH,

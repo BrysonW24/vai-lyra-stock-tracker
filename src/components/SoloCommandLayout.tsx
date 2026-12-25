@@ -152,6 +152,8 @@ export function SoloCommandLayout({
     uncostedValue: book.uncostedValue,
     noReturn: book.noGain,
     returnDoubted: book.doubted,
+    // This card writes its figures in whole dollars, so its sentences do.
+    wholeMoney: true,
     currency: book.currency,
     cashAvailable,
     monthlyContribution: inBase ? (capital?.monthlyContribution ?? null) : null,

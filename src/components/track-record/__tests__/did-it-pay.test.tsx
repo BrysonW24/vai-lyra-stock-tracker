@@ -166,7 +166,31 @@ describe('the picture and its source', () => {
     expect(screen.queryByRole('img')).toBeNull();
     expect(answer()).toContain('The daily prices could not be read, so no line is drawn.');
     expect(answer()).toContain('+9.6% in 60 trading days');
-    expect(page()).toContain("Results: Lyra's nightly check of each close · Before dividends and fees");
+    // The kept figures still name their feed, and the day of the last check: 60 trading days after 28 September.
+    expect(page()).toContain('Prices: Yahoo Finance, close of Tue 22 Dec · Before dividends and fees');
+  });
+
+  it('names the feed and the day of the check that came after a sale, when no line is drawn', () => {
+    show(ready(NVDA));
+    expect(answer()).toContain("After you sold, the share went on to +4.2% by Lyra's latest check.");
+    expect(page()).toContain('Prices: Yahoo Finance, close of Tue 22 Dec · Before dividends and fees');
+  });
+
+  it('gives a sale no close it did not have: the feed is named, and the day sold stands in its own row', () => {
+    show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, {
+      return_5d: 1.1, index_return_5d: 0.4, index_exit_price: 609, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: 185.64 },
+    })));
+    expect(page()).toContain('Prices: Yahoo Finance · Before dividends and fees');
+    expect(page()).not.toContain('close of');
+    expect(page()).toContain('SoldFri 11 Dec');
+  });
+
+  it('names the feed behind the price paid before any result, and when the price of a sale is missing', () => {
+    show(ready(AAPL));
+    expect(page()).toContain('Prices: Yahoo Finance · Pretend money: nothing was bought');
+    cleanup();
+    show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: null } })));
+    expect(page()).toContain('Prices: Yahoo Finance · Pretend money: nothing was bought');
   });
 
   it("draws the share alone when the fund's result is missing, though its daily prices are there: no fund in the key, no fund line, no shading", () => {

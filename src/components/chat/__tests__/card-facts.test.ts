@@ -12,7 +12,7 @@ describe('why a name is one to watch, from what its card shows', () => {
     expect(facts.pulse).toBe('Pulse: NWR scans as a strong setup, with 2 facts on record');
     expect(facts.rows).toEqual([
       { fact: 'US Army contract, US$48m so far', source: 'Award record · 15 Dec' },
-      { fact: 'Volume 2 times its 20-day average', source: 'Daily prices · Wed 23 Dec' },
+      { fact: 'Volume 2 times its 20-day average', source: 'Yahoo Finance daily prices · Wed 23 Dec' },
     ]);
     expect(facts.asks).toEqual(["What is NWR's contract for?", 'What could go wrong with NWR?']);
     expect(facts.open).toEqual({ label: 'Open NWR', href: '/tickers/NWR' });
@@ -20,7 +20,7 @@ describe('why a name is one to watch, from what its card shows', () => {
 
   it('always says what could go wrong, up, down or flat', () => {
     const risk = (first: number, last: number) => watchFacts('NWR', [VOLUME], '2026-12-23', closes(first, last))!.risk;
-    expect(risk(100, 111)).toEqual({ fact: 'Already up 11% in 30 days', source: 'Daily closes to Wed 23 Dec' });
+    expect(risk(100, 111)).toEqual({ fact: 'Already up 11% in 30 days', source: 'Yahoo Finance daily closes to Wed 23 Dec' });
     expect(risk(100, 95.5).fact).toBe('Down 4.5% in 30 days, and it can keep falling');
     expect(risk(100, 100).fact).toBe('Flat in 30 days, which does not mean there is no risk');
   });
@@ -34,14 +34,14 @@ describe('why a name is one to watch, from what its card shows', () => {
   it('names no day it does not know, asks about no contract there is not, and holds no answer with no fact', () => {
     const facts = watchFacts('NWR', [VOLUME], null)!;
     expect(facts.pulse).toContain('with 1 fact on record');
-    expect(facts.rows[0]!.source).toBe('Daily prices');
+    expect(facts.rows[0]!.source).toBe("Lyra's scan, day not read");
     expect(facts.asks).toEqual(['What could go wrong with NWR?']);
     expect(watchFacts('NWR', [], '2026-12-23')).toBeUndefined();
   });
 
   it('gives a follow-up question every fact and source the reader was shown', () => {
     expect(factsAsText(watchFacts('NWR', [AWARD], '2026-12-23', closes(100, 111))!)).toBe(
-      'Pulse: NWR scans as a strong setup, with 1 fact on record\n- US Army contract, US$48m so far (Award record · 15 Dec)\n- What could go wrong: Already up 11% in 30 days (Daily closes to Wed 23 Dec)',
+      'Pulse: NWR scans as a strong setup, with 1 fact on record\n- US Army contract, US$48m so far (Award record · 15 Dec)\n- What could go wrong: Already up 11% in 30 days (Yahoo Finance daily closes to Wed 23 Dec)',
     );
   });
 });

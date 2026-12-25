@@ -112,12 +112,15 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
   const counted = !solo && !example && month && month.n > 0 ? month : null;
   const count = counted ? formatNumber(counted.n, 0) : '';
   const rate = !counted || counted.n < MIN_SAMPLE_FOR_CONFIDENCE || counted.winRatePct === null ? null : Math.round(counted.winRatePct);
+  // The day the record is measured to. A figure with no day to it is not shown.
+  const to = record?.kind === 'ready' ? record.to : null;
   const said = (): { second: string; value?: string } => {
     if (solo) return { second: 'Solo keeps no results.' };
     if (example) return { second: 'Past results are not shown beside example scores.' };
     if (!record || record.kind === 'loading') return { second: 'Reading the track record.' };
     if (record.kind === 'error') return { second: 'Lyra could not read the track record.', value: 'Data unavailable' };
     if (!counted) return { second: `No ${plural} have a 20-day result yet.` };
+    if (!to) return { second: 'Lyra could not read the day the track record is measured to.', value: 'Data unavailable' };
     // The render's own words. How many results stand behind the rate is one tap deeper, under How this is counted.
     // Under the minimum the count itself is said, "4 of 6 rose": a rate made of a handful would read as a result.
     return { second: 'Over 20 days · Track Record', value: rate === null ? `${formatNumber(roseCount(counted) ?? 0, 0)} of ${count} rose` : `${rate} of 100 rose` };
@@ -125,12 +128,14 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
   return (
     <ListCard title={isSetup ? 'How this setup has done' : 'How names like this have done'}>
       <PlainRow tall name={isSetup ? 'Setups like this before' : 'Names like this before'} {...said()} />
+      {/* The day the figure is measured to, on the view with it. */}
+      {counted && to ? <PlainRow tall name={`Signals to ${dateWithAge(to)}`} /> : null}
       {/* A rise rate is not a pass: the label says which it is. */}
       <li>
         <ScoreLabel />
       </li>
       <ScoreBefore signal={signal} solo={solo} />
-      {counted ? (
+      {counted && to ? (
         <OpeningRow name="How this is counted">
           <div className="space-y-[8px]">
             {rate === null ? (
@@ -145,8 +150,9 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
                 <p>A stock counts once in four weeks.</p>
               </>
             )}
+            <p>These results are for scores from hourly prices.</p>
+            {signal.scoredOn === 'daily' ? <p>The score above is from daily prices.</p> : null}
             <p>Past results for {isSetup ? 'setups' : 'names'} like this, not a forecast for {signal.symbol}.</p>
-            {rate !== null && record?.kind === 'ready' && record.to ? <p>Signals to {dateWithAge(record.to)}.</p> : null}
             <Link href="/track-record" prefetch={false} className="inline-flex min-h-11 items-center font-medium text-blue-info hover:underline">
               See the track record
             </Link>
@@ -157,10 +163,15 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
   );
 }
 
-/** When the score was read. A daily score belongs to a close, and prices may have been read long after it. */
+/**
+ * When the score was read, and the price feed where there can only have been one. A daily score is made in the app
+ * from Yahoo Finance's chart and nothing else; it belongs to a close, and prices may have been read long after it.
+ * A row kept from the stored scan names no feed: which feed that scan read is a setting the row does not carry.
+ */
 function readWords(signal: SignalRow, zone: string): string {
   const read = scannedWords(signal.lastUpdated, zone);
-  return signal.scoredOn === 'daily' && signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, Yahoo Finance prices read ${read}` : `Scanned ${read}`;
+  if (signal.scoredOn !== 'daily') return `Scanned ${read}`;
+  return signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, Yahoo Finance prices read ${read}` : `Prices from Yahoo Finance, read ${read}`;
 }
 
 /**

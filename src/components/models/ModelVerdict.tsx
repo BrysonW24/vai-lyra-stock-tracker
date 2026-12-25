@@ -69,6 +69,19 @@ function champion(verdicts: EvidenceVerdict[]): EvidenceVerdict | undefined {
   );
 }
 
+/** What the ranges on the verdict chart show. The figures are rewritten by each eval run, so words they no longer bear out are left off. */
+function rangeWords(verdicts: EvidenceVerdict[]): string[] {
+  const champions = verdicts.filter((v) => v.model === 'champion');
+  const references = verdicts.filter((v) => v.model === 'reference_scorecard');
+  const crossing = references.filter((v) => v.ci90[1] > CHANCE_LIFT);
+  return [
+    ...(champions.length > 0 && champions.every((v) => v.ci90[0] > CHANCE_LIFT) ? ["The champion's whole range is above 1.0."] : []),
+    ...(references.length === 2 && references.every((v) => v.lift < CHANCE_LIFT) && crossing.length === 1
+      ? ["The reference scorecard's two results are below it, though one range crosses the line."]
+      : []),
+  ];
+}
+
 /* --------------------------------- small UI atoms --------------------------------- */
 
 function Chip({ colour, rgb, children }: { colour: string; rgb: string; children: React.ReactNode }) {
@@ -96,13 +109,22 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
  * more (row 618: on a phone the 720-wide charts shrank to 291px and painted text at 4px). A narrow card
  * scrolls the drawing sideways inside itself; the page does not.
  */
-function ChartFrame({ width, children }: { width: number; children: React.ReactNode }) {
+function ChartFrame({ width, most, children }: { width: number; /** The widest it may grow, for a small drawing in a wide card. */ most?: number; children: React.ReactNode }) {
   return (
-    <div className="w-full overflow-x-auto" data-chart-frame>
-      <div style={{ minWidth: width }}>{children}</div>
+    <div className="[container-type:inline-size]">
+      <div className="w-full overflow-x-auto" data-chart-frame>
+        <div className="mx-auto" style={{ minWidth: width, maxWidth: most }}>{children}</div>
+      </div>
+      {/* No height at all once the card (100cqw) is as wide as the drawing, whatever that width is. */}
+      <div data-slides-under={width} className="overflow-hidden" style={{ maxHeight: `calc((${width}px - 100cqw) * 999)` }}>
+        <p className="pt-2 text-xs text-ink-3">Slide the chart sideways to see all of it.</p>
+      </div>
     </div>
   );
 }
+
+/** A figure that can land on a chart's reference line: the card's own colour round it breaks the line behind it. */
+const CLEAR = { stroke: 'var(--lyra-panel)', strokeWidth: 5, strokeLinejoin: 'round', paintOrder: 'stroke' } as const;
 
 function VerdictChart({ verdicts }: { verdicts: EvidenceVerdict[] }) {
   const rows = verdicts;
@@ -144,7 +166,7 @@ function VerdictChart({ verdicts }: { verdicts: EvidenceVerdict[] }) {
               <line x1={X(v.ci90[0])} y1={cy - 5} x2={X(v.ci90[0])} y2={cy + 5} style={{ stroke: col }} strokeWidth={1.5} opacity={0.6} />
               <line x1={X(v.ci90[1])} y1={cy - 5} x2={X(v.ci90[1])} y2={cy + 5} style={{ stroke: col }} strokeWidth={1.5} opacity={0.6} />
               <circle cx={X(v.lift)} cy={cy} r={6} style={{ fill: col, stroke: 'var(--lyra-panel)' }} strokeWidth={2} />
-              <text x={X(v.ci90[1]) + 10} y={cy + 4} fontSize={12} fontWeight={600} style={{ fill: col }}>{fmtLift(v.lift)}</text>
+              <text x={X(v.ci90[1]) + 10} y={cy + 4} fontSize={12} fontWeight={600} style={{ ...CLEAR, fill: col }}>{fmtLift(v.lift)}</text>
             </g>
           );
         })}
@@ -167,9 +189,9 @@ function PrecisionBars({ verdicts }: { verdicts: EvidenceVerdict[] }) {
   const bars = raw.filter((b): b is Bar => b !== null);
   const base = ch?.baseRate ?? null;
   if (!bars.length) return null;
-  const W = 340;
-  const H = 210;
-  const padT = 16;
+  const W = 240;
+  const H = 218;
+  const padT = 24;
   const padB = 30;
   const ymax = Math.max(0.3, ...bars.map((b) => b.v), base ?? 0) * 1.1;
   const plotH = H - padT - padB;
@@ -177,12 +199,14 @@ function PrecisionBars({ verdicts }: { verdicts: EvidenceVerdict[] }) {
   const gap = W / bars.length;
   const bw = gap * 0.42;
   return (
-    <ChartFrame width={W}>
+    <ChartFrame width={W} most={400}>
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Holdout top-pick doubler share by model against the random base rate">
         {base != null ? (
           <>
             <line x1={0} y1={Y(base)} x2={W} y2={Y(base)} style={{ stroke: C.nul }} strokeWidth={1.5} strokeDasharray="4 3" />
-            <text x={W - 4} y={Y(base) - 6} textAnchor="end" fontSize={12} style={{ fill: C.nul }}>{`random ${fmtPct(base)}`}</text>
+            {/* Named at the top, clear of every bar's own figure: a bar can end right at this line. */}
+            <line x1={0} y1={7} x2={18} y2={7} style={{ stroke: C.nul }} strokeWidth={1.5} strokeDasharray="4 3" />
+            <text x={24} y={11} fontSize={12} style={{ fill: C.nul }}>{`random ${fmtPct(base)}`}</text>
           </>
         ) : null}
         {bars.map((b, i) => {
@@ -192,7 +216,7 @@ function PrecisionBars({ verdicts }: { verdicts: EvidenceVerdict[] }) {
             <g key={b.label}>
               <title>{`${b.label}: ${fmtPct(b.v)} doubled${base != null ? ` vs ${fmtPct(base)} random` : ''}`}</title>
               <rect x={cx - bw / 2} y={yTop} width={bw} height={padT + plotH - yTop} rx={4} style={{ fill: b.c }} />
-              <text x={cx} y={yTop - 8} textAnchor="middle" fontSize={13} fontWeight={600} style={{ fill: b.c }}>{fmtPct(b.v)}</text>
+              <text x={cx} y={yTop - 8} textAnchor="middle" fontSize={13} fontWeight={600} style={{ ...CLEAR, fill: b.c }}>{fmtPct(b.v)}</text>
               <text x={cx} y={H - 10} textAnchor="middle" fontSize={12} style={{ fill: C.ink3 }}>{b.label}</text>
             </g>
           );
@@ -204,7 +228,7 @@ function PrecisionBars({ verdicts }: { verdicts: EvidenceVerdict[] }) {
 
 function CalibrationChart({ bins }: { bins: CalibrationBin[] }) {
   if (bins.length < 2) return null;
-  const W = 340;
+  const W = 240;
   const H = 210;
   const pad = 32;
   const hi = Math.max(0.28, ...bins.map((b) => Math.max(b.predicted, b.actual))) * 1.05;
@@ -215,7 +239,7 @@ function CalibrationChart({ bins }: { bins: CalibrationBin[] }) {
   const grid = [0, 0.1, 0.2].filter((g) => g <= hi);
   const line = bins.map((b) => `${X(b.predicted)},${Y(b.actual)}`).join(' ');
   return (
-    <ChartFrame width={W}>
+    <ChartFrame width={W} most={400}>
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Reliability curve, predicted versus realised winner rate">
         {grid.map((g) => (
           <g key={`g${g}`}>
@@ -247,18 +271,18 @@ function CohortTimeline({ cohorts }: { cohorts: { dev: CohortRow[]; holdout: Coh
   if (!all.length) return null;
   const colW = 26;
   const padT = 18;
-  const padB = 44;
+  const padB = 56;
   const padL = 38;
   const padR = 12;
   const W = padL + all.length * colW + padR;
-  const H = 240;
+  const H = 252;
   const ymax = Math.max(0.5, ...all.map((r) => r.precision_at_k));
   const plotH = H - padT - padB;
   const Y = (v: number) => padT + plotH - (Math.min(v, ymax) / ymax) * plotH;
   const grid = [0, 0.2, 0.4].filter((g) => g <= ymax);
   const bx = padL + cohorts.dev.length * colW;
   return (
-    <div className="w-full overflow-x-auto">
+    <ChartFrame width={W}>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} className="block h-auto font-mono" role="img" aria-label="Per-quarter precision against the chance null, dev walk-forward then one-shot holdout">
         {grid.map((g) => (
           <g key={`g${g}`}>
@@ -289,7 +313,7 @@ function CohortTimeline({ cohorts }: { cohorts: { dev: CohortRow[]; holdout: Coh
           );
         })}
       </svg>
-    </div>
+    </ChartFrame>
   );
 }
 
@@ -473,7 +497,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
             corpus.symbols != null ? { v: nf(corpus.symbols), k: 'symbols' } : null,
             winners != null ? { v: nf(winners), k: 'winners' } : null,
             corpus.baseRate != null ? { v: fmtPct(corpus.baseRate), k: 'base rate' } : null,
-            devN != null && holdoutN != null ? { v: `${nf(devN)}/${nf(holdoutN)}`, k: 'dev / holdout' } : null,
+            devN != null && holdoutN != null ? { v: `${nf(devN)} / ${nf(holdoutN)}`, k: 'dev / holdout' } : null,
             corpus.curatedRows != null ? { v: nf(corpus.curatedRows), k: 'curated · quarantined' } : null,
           ]
             .filter((t): t is { v: string; k: string } => t !== null)
@@ -498,8 +522,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
           </div>
         </div>
         <p className="mt-2 font-mono text-xs leading-relaxed text-ink-2">
-          Right of the chance line beats random selection. The champion clears 1.0 on both splits; both reference
-          incumbents sit fully below it {'–'} their top picks contain fewer winners than random.
+          {['Right of the chance line beats random selection.', ...rangeWords(evidence.verdict)].map((line) => <span key={line} className="block">{line}</span>)}
         </p>
       </div>
 

@@ -57,7 +57,7 @@ for (const engine of [chromium, webkit]) {
       expect(await faults(page), `the list at ${width}`).toEqual(NONE);
       await shot('list');
       // The foot of the page can be brought clear of the bottom bar.
-      const foot = page.getByText('Your return does not count these sales yet.');
+      const foot = page.getByText('While you hold shares, your return on Portfolio counts these sales and names any it leaves out.');
       await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       expect(await foot.evaluate((line) => {
         const at = line.getBoundingClientRect();
@@ -65,7 +65,7 @@ for (const engine of [chromium, webkit]) {
       }), `the last line is not under the bar at ${width}`).toBe(true);
 
       await page.getByRole('button', { name: 'Remove 10 CSL.AX sold 4 May 2026' }).click();
-      await expect(page.getByRole('dialog', { name: 'Remove this sale?' })).toContainText('Your return and your holdings do not change.');
+      await expect(page.getByRole('dialog', { name: 'Remove this sale?' })).toContainText('Your return on Portfolio stops counting it.');
       expect(await faults(page), `the sheet at ${width}`).toEqual(NONE);
       await shot('sheet');
       await page.getByRole('button', { name: 'Remove sale' }).click();

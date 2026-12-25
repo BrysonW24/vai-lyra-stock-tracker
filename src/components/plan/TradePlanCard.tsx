@@ -6,7 +6,7 @@ import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/component
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { Sentences } from '@/components/Sentences';
-import { TickerLogo } from '@/components/TickerLogo';
+import { LogoTile } from '@/components/LogoTile';
 import { LocalTime } from '@/components/LocalTime';
 import { usePlanQuote } from '@/components/plan/use-plan-quote';
 import { companyLine } from '@/lib/group-names';
@@ -15,7 +15,7 @@ import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { takePlanFigures } from '@/lib/hand-over';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
-import { anniversaryOf } from '@/lib/cgt';
+import { CGT_SOURCE_LINES, anniversaryOf, cgtRuleLines } from '@/lib/cgt';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { dayWords } from '@/lib/track-record';
 import { tradeCheckHref } from '@/lib/trade-check';
@@ -472,7 +472,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     const row = (item: PlanSymbolContext) => (
       <li key={item.symbol} className="border-b border-line last:border-0">
         <button type="button" onClick={() => onPickSymbol(item.symbol)} className="flex min-h-[52px] w-full items-center gap-[12px] py-2 text-left hover:bg-well">
-          <TickerLogo symbol={item.symbol} companyName={item.name} size={36} drawn />
+          <LogoTile symbol={item.symbol} name={item.name} />
           <span className="min-w-0 flex-1 break-words">
             <b className="block text-body font-semibold">{item.symbol}</b>
             <span className="block text-xs text-ink-3">{companyLine(item.name, item.group)}</span>
@@ -625,7 +625,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             onClick={() => setChoosing(true)}
             className="terminal-panel flex min-h-[52px] w-full items-center gap-[12px] rounded-panel px-[16px] py-[12px] text-left"
           >
-            <TickerLogo symbol={symbol} companyName={ctx?.name} drawn size={36} />
+            <LogoTile symbol={symbol} name={ctx?.name} />
             {/* No min-w-0: the name is never narrower than its longest word, so it wraps between words and the
                 price column gives way first. */}
             <span className="flex-1 break-words">
@@ -757,8 +757,15 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                 </li>
                 {taxDay && (
                   <li className="border-b border-line py-[12px] last:border-b-0">
-                    <p className="mb-[6px] text-sub text-ink-2">12-month tax discount</p>
-                    <SpanDashes from="Today" to={taxDay} label={`The 12-month tax discount starts ${taxDay}`} />
+                    <p className="mb-[6px] text-sub text-ink-2">12 months held</p>
+                    <SpanDashes from="Today" to={taxDay} label={`Bought today, you reach 12 months held on ${taxDay}`} />
+                    {/* The rule changes on 1 July 2027, so no discount is promised on that date. */}
+                    <div data-cgt-rule className="mt-[6px] text-small text-ink-2">
+                      {cgtRuleLines(today!).map((line) => <p key={line}>{line}</p>)}
+                    </div>
+                    <div className="mt-[2px] text-small text-ink-3">
+                      {CGT_SOURCE_LINES.map((line) => <p key={line}>{line}</p>)}
+                    </div>
                   </li>
                 )}
               </ListCard>

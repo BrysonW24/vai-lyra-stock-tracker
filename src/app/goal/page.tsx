@@ -10,6 +10,8 @@ import { limitHref, pictureHref } from '@/components/goal/GoalPictureCard';
 import { NoAccountGoal, NoGoalYet } from '@/components/goal/NoGoal';
 import { NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
 import { RoadPage } from '@/components/goal/RoadPage';
+import { MadeUpSwitch } from '@/components/goal/MadeUpControls';
+import { MadeUpPage } from '@/components/goal/MadeUpPage';
 import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
 import { MonthsNotLoaded, YourMonths } from '@/components/goal/YourMonths';
 import { getUserConstraints } from '@/lib/ai/user-context';
@@ -23,7 +25,8 @@ import { pathNow, whyTitle } from '@/lib/goal-why';
 import { goalNow, leftOutNote, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
 import { monthlyNow, monthsKeptOnly, monthsWithoutGoal } from '@/lib/goal-monthly';
 import { readGoalMonths } from '@/lib/goal-months-read';
-import { readGoalRoad } from '@/lib/goal-road-read';
+import { readFee, withinRange } from '@/lib/goal-made-up';
+import { readGoalRoad, readMadeUp } from '@/lib/goal-road-read';
 import { localDayIso } from '@/lib/local-day';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { uniqueNames } from '@/lib/portfolio-totals';
@@ -45,6 +48,21 @@ async function Road({ goal, amount, names, firstYears, beside }: { goal: SavedGo
   return road ? <RoadPage road={road} names={names} beside={beside} /> : <><section className={CARD}><RoadFailed retry={<TryAgain />} /></section>{beside}</>;
 }
 
+async function MadeUp({ goal, amount, names, feePct, beside }: { goal: SavedGoal; amount: number; names: number; feePct: number; beside: ReactNode }) {
+  const range = await readMadeUp(goal, amount, feePct).catch(() => null);
+  if (range && range !== 'too_many' && range.status !== 'unreadable') return <MadeUpPage range={range} names={names} beside={beside} />;
+  const headline = range === 'too_many' ? 'That is a lot of looks in a short time.' : range ? 'This goal could not be read.' : undefined;
+  return (
+    <>
+      <section className={CARD}>
+        <div className="px-[16px] pt-[16px]"><MadeUpSwitch view="made-up" /></div>
+        <RoadFailed headline={headline} then={range === 'too_many' ? 'Try again in a few minutes.' : undefined} retry={<TryAgain />} />
+      </section>
+      {beside}
+    </>
+  );
+}
+
 /** Your own goal and the road to it. Personal only: signed out and in Solo there is no goal to show. */
 export default async function GoalPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, data, saved, constraints, kept] = await Promise.all([searchParams, getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null), readGoalMonths()]);
@@ -61,6 +79,8 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
   const left = saved.state === 'none' && kept ? monthsWithoutGoal(kept.months, localDayIso(new Date())) : null;
   // Where they stand on their path, for the way to the page that explains it.
   const path = goal && start && 'amount' in start && !start.given ? pathNow(goal, localDayIso(new Date()), start.amount) : null;
+  const madeUp = params?.view === 'made-up';
+  const feePct = typeof params?.fee === 'string' ? (readFee(params.fee) ?? 0) : 0;
   const months = monthly && kept ? <YourMonths monthly={monthly} months={kept.months} /> : before ? before : goal && goal.monthlyAddition > 0 && !kept ? <MonthsNotLoaded /> : null;
   return (
     <AppShell data={data}>
@@ -79,10 +99,14 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
             {'lines' in start ? (
               <><section className={CARD}><NothingToDraw lines={start.lines} {...(start.fix === 'holdings' ? { button: 'Open your holdings', href: '/holdings' } : { button: 'Change your goal' })} /></section>{months}</>
             ) : (
-              <Suspense fallback={<div role="status" className={`${CARD} p-[16px]`}><span className="sr-only">Loading the road to your goal</span><ChartOutline tall={176} /></div>}>
-                <Road goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} firstYears={params?.first === '10'} beside={months} />
+              <Suspense key={madeUp ? `made-up ${feePct}` : 'past'} fallback={<div role="status" className={`${CARD} grid gap-[16px] p-[16px]`}>{/* Kept in place while the other view is worked out. */}{madeUp || withinRange(goal.targetDate, localDayIso(new Date())) ? <MadeUpSwitch view={madeUp ? 'made-up' : 'past'} /> : null}<span className="sr-only">{madeUp ? 'Loading the range for your goal' : 'Loading the road to your goal'}</span><ChartOutline tall={176} /></div>}>
+                {madeUp
+                  ? <MadeUp goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} feePct={feePct} beside={months} />
+                  : <Road goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} firstYears={params?.first === '10'} beside={months} />}
               </Suspense>
             )}
+            {/* What they have now is in the title and starts the road, so its prices say where they are from and which close. */}
+            {now.prices && 'amount' in start && !start.given ? <p data-goal-prices className="px-[4px] text-small text-ink-3">{now.prices}</p> : null}
             {now.note ? <p className="px-[4px] text-small text-ink-3">{leftOutNote(now.note, now.uncounted)}</p> : null}
             {path ? <p className="px-[4px] text-sub"><Link href="/goal/why" className={NOTICE_LINK}>{whyTitle(path)}</Link></p> : null}
             <p className="px-[4px] text-sub"><Link href="/goal/set" className={NOTICE_LINK}>Change your goal</Link></p>

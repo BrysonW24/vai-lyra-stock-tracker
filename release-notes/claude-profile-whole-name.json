@@ -1,0 +1,5 @@
+{
+  "title": "Your whole name shows on Profile",
+  "highlights": ["Profile now gives your name its own row on a phone, with Change icon under it, so it is no longer cut short."],
+  "bump": "patch"
+}

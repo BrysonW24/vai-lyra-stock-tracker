@@ -85,6 +85,22 @@ describe('Home on a laptop', () => {
     });
   });
 
+  it("puts every card of today's Home in the column that ends level: what moved your portfolio on the left, the markets by region on the right", () => {
+    // The page's own order. With what moved it on the left the columns end about 160px apart for a reader who owns something, without it about 480px.
+    const TODAY = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'moved', 'watching', 'telegram', 'world', 'movers', 'new-this-week', 'themes-week', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    expect(stacksThenRest(TODAY, TODAY)).toEqual({
+      stacks: {
+        lead: ['book', 'needs-you'],
+        top: ['markets-tape', 'market-map'],
+        left: ['setups', 'moved', 'telegram', 'coming-up', 'alerts'],
+        right: ['watching', 'world', 'movers', 'new-this-week'],
+        bottom: ['themes-week', 'news-tape', 'au-tape'],
+      },
+      pairs: [],
+      rest: [],
+    });
+  });
+
   it('sends a widget with no side of its own to the shorter stack, and a wide one after the stacks to the foot', () => {
     expect(homeStacks(['news-tape', 'book', 'market-story', 'economy', 'daily-brief', 'unknown-board'])).toEqual({
       lead: [],

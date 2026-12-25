@@ -13,8 +13,8 @@ import { ColumnsChart } from '@/components/ScreenKitColumns';
 import { RangeBar } from '@/components/ScreenKitPlan';
 import { ProgressTrack, TrackKey } from '@/components/ScreenKitTracks';
 import { TryAgain } from '@/components/TryAgain';
-import type { LoopGoal } from '@/lib/loop/goal';
-import { LIMIT_WORDS, type TodaysIdea } from '@/lib/loop/idea';
+import type { GoalSource, LoopGoal } from '@/lib/loop/goal';
+import { LIMIT_WORDS, type LoopSource, type TodaysIdea } from '@/lib/loop/idea';
 import { CHECK_MARKS, type PaidResult, type TryingRow } from '@/lib/loop/trades';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 
@@ -24,6 +24,24 @@ const PAD = 'grid gap-[12px] px-[16px] pb-[16px]';
 /** "23 Jun": the day and month of a YYYY-MM-DD day, whatever the reader's zone. */
 export const shortDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const signedPct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(1)}%`;
+
+/** "22 Dec", or "19 to 22 Dec" when the days differ. */
+const dayRange = (from: string, to: string): string => (from === to ? shortDay(to) : `${shortDay(from)} to ${shortDay(to)}`);
+
+/** Where a card's figures come from and their day, one short line each, under the figures they are for. */
+function Sources({ lines }: { lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <ul data-loop-sources className="grid gap-[2px] text-small text-ink-3">
+      {lines.map((line) => (
+        <li key={line} className="break-words">{line}</li>
+      ))}
+    </ul>
+  );
+}
+
+const ideaSource = (each: LoopSource): string => `${each.about}: ${each.source}, ${shortDay(each.on)}${each.close ? ' close' : ''}`;
+const goalSource = (each: GoalSource): string => (each.from && each.to ? `${each.text}, ${dayRange(each.from, each.to)}` : each.text);
 
 const STEPS: Array<{ name: string; icon: LucideIcon; group: TileGroup }> = [
   { name: 'Your goal', icon: Flag, group: 'desk' },
@@ -92,6 +110,7 @@ export function LoopGoalCard({ goal }: { goal: LoopGoal }) {
           <HeadlineFigure label={goal.label} value={goal.figure} />
           <EndsLine left={`Since ${shortDay(goal.since.day)}`} right={goal.since.change} />
           {goal.bar ? <RangeBar fills={[{ name: 'What you have', share: goal.bar.have, tone: 'quiet' }]} mark={{ at: goal.bar.path, name: 'Your path' }} label={goal.says} /> : null}
+          <Sources lines={goal.sources.map(goalSource)} />
         </div>
       )}
     </section>
@@ -142,12 +161,13 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
       {trying ? (
         <div className={PAD}>
           <p className="text-body font-semibold text-ink">You are trying it</p>
+          <Sources lines={idea.sources.filter((each) => each.about === 'Price').map(ideaSource)} />
         </div>
       ) : (
         <div className={PAD}>
           {record ? (
             <>
-              <HeadlineFigure label="Setups like this" value={`${record.rose} of ${record.of} rose`} note={`In ${record.days} trading days, after costs`} />
+              <HeadlineFigure label="Setups like this" value={`${record.rose} of ${record.of} rose`} note={`In ${record.days} trading days, after ${idea.cost !== null ? `${idea.cost}% ` : ''}costs`} />
               {moves ? (
                 <ColumnsChart
                   columns={moves.map((move, i) => ({ name: `Setup ${i + 1}`, value: move, tone: 'ink' as const }))}
@@ -165,6 +185,7 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
               {[...idea.risks, ...idea.cautions].map((risk) => <Tag key={risk} kind="caution">{risk}</Tag>)}
             </p>
           ) : null}
+          <Sources lines={idea.sources.map(ideaSource)} />
           {action(idea.symbol)}
         </div>
       )}
@@ -173,6 +194,9 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
 }
 
 export type TradesState = 'ready' | 'none' | 'failed';
+
+/** Every kept check is read from Yahoo Finance closes by the nightly job (paper_idea_outcomes.py): the words the trade's own page uses. */
+const RESULT_PRICES = 'Prices: Yahoo Finance';
 
 /** The pretend trades still under way: how far each is through its 60 trading days, with a mark at its day 5 and day 20 checks, and the day of the next one. */
 export function LoopTryingCard({ state, rows }: { state: TradesState; rows: TryingRow[] }) {
@@ -218,7 +242,7 @@ export function LoopTryingCard({ state, rows }: { state: TradesState; rows: Tryi
  * money became, the share against its fund as two lines through the checks that are in, and the count ahead and
  * behind. Counts, never a rate.
  */
-export function LoopPaidCard({ state, result, counts }: { state: TradesState; result: PaidResult | null; counts: string | null }) {
+export function LoopPaidCard({ state, result, counts, countsTo = null }: { state: TradesState; result: PaidResult | null; counts: string | null; /** The day the count is counted to (`checkedTo`), as YYYY-MM-DD. */ countsTo?: string | null }) {
   if (state === 'failed') return null;
   if (!result) {
     return (
@@ -230,6 +254,8 @@ export function LoopPaidCard({ state, result, counts }: { state: TradesState; re
   const answer = result.paid === 'yes' ? 'Yes.' : result.paid === 'no' ? 'No.' : result.paid === 'level' ? 'Level.' : 'Not known.';
   const span = `${result.days} trading days`;
   const { sold } = result;
+  // The day of the last check that is in, as the trade's own page words it. After a sale with no later check it names no close.
+  const checked = result.to && (!sold || result.to > sold.on) ? result.to : null;
   return (
     <section className={CARD} data-loop-card="paid">
       <Head step={3} href="/track-record" tag={PRETEND} />
@@ -249,7 +275,8 @@ export function LoopPaidCard({ state, result, counts }: { state: TradesState; re
           label={`${result.symbol} ${signedPct(result.pct)} over ${span}${result.indexPct !== null && result.fund ? `, the ${result.fund} ${signedPct(result.indexPct)}` : ''}, as straight lines between the checks`}
         />
         <EndsLine left={`${result.symbol} ${signedPct(result.pct)}`} right={result.indexPct !== null && result.fund ? `${result.fund} ${signedPct(result.indexPct)}` : 'Fund not read'} />
-        {counts ? <KeyValueLine label="Your trades against the fund" value={counts} /> : null}
+        {counts ? <KeyValueLine label={`Your trades against the fund${countsTo ? `, to ${shortDay(countsTo)}` : ''}`} value={counts} /> : null}
+        <Sources lines={[`${RESULT_PRICES}${checked ? `, close of ${shortDay(checked)}` : ''}`, 'Before dividends and fees']} />
       </div>
     </section>
   );

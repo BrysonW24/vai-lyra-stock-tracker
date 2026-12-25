@@ -1,0 +1,6 @@
+{
+  "title": "Tests of Home\u2019s What moved card check what is drawn",
+  "highlights": [
+    "Three tests that read the stylesheet as text now check what is sent and what the early script says, and a browser test checks the card is shown or takes no room in the first drawing."
+  ]
+}

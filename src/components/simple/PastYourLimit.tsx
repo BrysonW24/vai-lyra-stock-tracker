@@ -17,6 +17,8 @@ const TITLE = 'Past your limit';
 
 /** "prices Wed 23 Dec · rate 24 Dec": how old the share is. Null when no dated price is behind it. */
 const asOf = ({ day, rate }: PastLimit) => [day ? `prices ${dayInWords(day)}` : null, rate ? `rate ${rate}` : null].filter(Boolean).join(' · ') || null;
+/** Whose exchange rate two currencies were put together at, where one was used and said whose it is. */
+const rateFrom = (flag: PastLimit | undefined) => (flag?.rateFrom ? `Exchange rate: ${flag.rateFrom}` : null);
 const holdingFact = ({ symbol, said }: PastLimit) => `${symbol} is ${said}% of your portfolio`;
 const pointsWords = (points: string) => `${points} ${points === '1' ? 'point' : 'points'}`;
 
@@ -36,6 +38,7 @@ function WhatItMeans({ flag, page, onStop, onClose }: { flag: PastLimit; page: P
   const whole = (value: number) => formatWholeCurrency(value, money?.currency);
   const ask = askPastLimit(page, symbol);
   const when = asOf(flag);
+  const from = rateFrom(flag);
   return (
     <DetailDrawer open back onClose={onClose} title={`${symbol} and your limit`} subtitle={when ? `${when[0]!.toUpperCase()}${when.slice(1)}` : undefined}>
       <section aria-label="How far past" className="terminal-panel rounded-panel px-4 pb-[8px] pt-[16px]">
@@ -54,7 +57,7 @@ function WhatItMeans({ flag, page, onStop, onClose }: { flag: PastLimit; page: P
           </ul>
         ) : null}
       </section>
-      <SourceLine lines={[{ text: 'Lyra flags this.' }, { text: 'It never trades.' }]} />
+      <SourceLine lines={[...(from ? [{ text: from }] : []), { text: 'Lyra flags this.' }, { text: 'It never trades.' }]} />
       <ListCard label="What you can change">
         <PlainRow icon={SlidersHorizontal} name="Change my limit" second={`Now ${flag.limit}%`} href={YOUR_MONEY} chevron />
         <PlainRow icon={Ban} name={`Stop flagging ${symbol}`} second="Other names are still checked" onClick={onStop} chevron />
@@ -104,6 +107,8 @@ export function PastYourLimit({ flags, away, place, mode, onNotNow, onStop, onSh
   const [shown, hidden] = [flags.filter((flag) => !isAway(flag)), flags.filter(isAway)];
   const opened = shown.find((flag) => flag.symbol === open);
   const several = shown.length > 1;
+  // One rate is behind every share here.
+  const from = rateFrom(shown[0]);
   const then = (change: () => void) => () => {
     change();
     setOpen(null);
@@ -154,6 +159,7 @@ export function PastYourLimit({ flags, away, place, mode, onNotNow, onStop, onSh
               </li>
             );
           })}
+          {from ? <li className="pt-[8px] text-xs text-ink-3">{from}</li> : null}
         </ListCard>
       ) : null}
       {hidden.length > 0 ? (

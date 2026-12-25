@@ -75,6 +75,15 @@ const COUNTING = /\/api\/(interaction|notifications\/engaged)\b|\/_vercel\//;
 /** A page the app fetches before anybody asks for it, because a link to it is on screen. */
 const aheadOfTime = (request: Request) => Boolean(request.headers()['next-router-prefetch']);
 
+/**
+ * Sent with everything the walk asks the server for itself, so each request has a connection of its own. Playwright keeps
+ * connections open to use again, and the server closes one that has been quiet for five seconds. A request sent just then
+ * is reset before the server reads it, and on the night of 26 Dec 2026 the walk blamed /portfolio for that. Every request
+ * must carry it: one that does not leaves a connection behind for the next. On a connection of its own a reset is the
+ * server's, so it is a fault, and nothing is asked twice.
+ */
+const ON_ITS_OWN = { connection: 'close' };
+
 /** Stops every write the page asks for, so nothing is ever sent, saved or deleted whatever is pressed. */
 export async function stopWrites(page: Page, writes: string[]): Promise<void> {
   await page.context().route('**/*', async (route) => {
@@ -83,9 +92,9 @@ export async function stopWrites(page: Page, writes: string[]): Promise<void> {
       if (!aheadOfTime(request)) return route.fallback();
       // The app never reads the answer it gets ahead of time for a page that is not there, so the browser keeps that
       // connection. Six such links and nothing loads any more: one broken link would stop the walk that is there to find it.
-      // When the walk's own asking fails (a kept connection the server has just closed), the browser asks for itself. An
-      // abort here was printed by the app as an error of the page, and the walk then blamed the page for it.
-      return route.fetch({ maxRetries: 2 }).then((response) => route.fulfill({ response })).catch(() => route.fallback().catch(() => undefined));
+      // When the walk's own asking fails, the browser asks for itself. An abort here was printed by the app as an error of
+      // the page, and the walk then blamed the page for it.
+      return route.fetch({ maxRetries: 2, headers: { ...request.headers(), ...ON_ITS_OWN } }).then((response) => route.fulfill({ response })).catch(() => route.fallback().catch(() => undefined));
     }
     const { pathname } = new URL(request.url());
     if (!COUNTING.test(pathname)) writes.push(`${request.method()} ${pathname}`);
@@ -143,7 +152,7 @@ async function heldUp(page: Page, since: number, url: URL): Promise<string> {
     : ask.answered ? `asked for, and the answer began after ${after(ask.answered, ask.at)} and has not ended after ${after(now, ask.at)}`
     : `asked for, and no answer after ${after(now, ask.at)}`;
   const asked = Date.now();
-  const again = await page.request.get(url.href.split('#')[0], { timeout: 30_000 }).then(() => `the same address on its own took ${after(Date.now(), asked)}`, () => 'the same address on its own did not answer');
+  const again = await page.request.get(url.href.split('#')[0], { timeout: 30_000, headers: ON_ITS_OWN }).then(() => `the same address on its own took ${after(Date.now(), asked)}`, () => 'the same address on its own did not answer');
   return `${said}; ${again}${others.length ? `; also waiting for ${others.slice(0, 4).join(', ')}` : ''}`;
 }
 
@@ -174,9 +183,9 @@ async function wrongWith(page: Page): Promise<string | null> {
 }
 
 /** What is wrong with an address asked for on its own, or null. */
-async function wrongWithAddress(page: Page, url: URL): Promise<string | null> {
+export async function wrongWithAddress(page: Page, url: URL): Promise<string | null> {
   try {
-    const answer = await page.request.get(url.href.split('#')[0], { timeout: 30_000 });
+    const answer = await page.request.get(url.href.split('#')[0], { timeout: 30_000, headers: ON_ITS_OWN });
     if (answer.status() >= 400) return `answers ${answer.status()}`;
     if ((await answer.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404')) return 'is not found';
     const landed = new URL(answer.url()).pathname;

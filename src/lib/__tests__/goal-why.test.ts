@@ -179,6 +179,10 @@ describe('the market beside them', () => {
     const series = { dates: ['2026-06-24', '2026-12-24'], closes: [8_000, 8_400] };
     expect(indexMove('ASX 200', series, goal.startDate, TODAY).pct).toBeCloseTo(5);
     expect(indexMove('ASX 200', null, goal.startDate, TODAY)).toEqual({ name: 'ASX 200', pct: null });
+    // The day its latest figure is from, and whether that day was still trading.
+    const last = series.dates.at(-1)!;
+    expect(indexMove('ASX 200', series, goal.startDate, TODAY)).toMatchObject({ day: last, open: false });
+    expect(indexMove('ASX 200', { ...series, lastDayFinished: false }, goal.startDate, TODAY)).toMatchObject({ day: last, open: true });
     expect(indexMove('ASX 200', { dates: ['2026-12-24'], closes: [8_400] }, goal.startDate, TODAY).pct).toBeNull();
   });
 

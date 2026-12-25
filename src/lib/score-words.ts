@@ -103,3 +103,9 @@ export const SCORE_UNTESTED = 'The score is not yet shown to beat the average sc
  * the night the test passes (scripts/track-record-measured.mjs), and the line is taken out of the contract that day.
  */
 export const STRONG_LIST_UNTESTED: string = scoreLabel.untested;
+
+/**
+ * Said once in every Telegram message that prints a score from the hourly scan (the founder, 26 Dec 2026). The app
+ * works the same share's score out from daily prices, so the page a message opens can show another figure.
+ */
+export const SCORE_FROM_HOURLY: string = scoreLabel.hourly;

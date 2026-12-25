@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Mail } from 'lucide-react';
 import { SUPPORT_EMAIL } from '@/app/support/rows';
 import { GitHubMark } from '@/components/GitHubMark';
-import { Action, GroupLabel, HeadlineFigure, ICON, Notice, Tag, TextAction } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, ICON, Notice, TextAction } from '@/components/ScreenKit';
 import { IssueCard } from '@/components/ScreenKitCards';
+import { PostSteps } from '@/components/feedback/PostSteps';
 import { TakenOutNotice } from '@/components/feedback/TakenOutNotice';
 import { Segmented, Sheet, TextArea, TextField } from '@/components/ScreenKitForms';
 import { readChannel, type Channel } from '@/lib/feedback/channel';
@@ -44,7 +46,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   const [wantsReply, setWantsReply] = useState(false);
   const [busy, setBusy] = useState(false);
   const [channel, setChannel] = useState<Channel>(null);
-  const [posted, setPosted] = useState<(FiledIssue & { title: string }) | null>(null);
+  const [posted, setPosted] = useState<(FiledIssue & { title: string; kind: string }) | null>(null);
   const [thanked, setThanked] = useState(false);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   /** The words changed since the trouble, so what would be posted is shown again. */
@@ -52,6 +54,8 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   const asked = useRef<Promise<Channel> | null>(null);
   const answerRef = useRef<HTMLDivElement>(null);
   const why = useId();
+  /** The list is the page behind the sheet, so the sheet does not link to it. */
+  const onYourFeedback = usePathname() === '/feedback';
 
   const askChannel = () => {
     const answer = readChannel();
@@ -150,7 +154,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       }
       if (answer.issue) {
         afterPosting(answer);
-        setPosted({ ...answer.issue, title: `${ASK[type].name}: ${firstWords(posting)}` });
+        setPosted({ ...answer.issue, kind: ASK[type].name, title: firstWords(posting) });
       } else {
         setThanked(true);
       }
@@ -189,21 +193,19 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   );
 
   return (
-    <Sheet open={open} title={posted ? 'Posted on GitHub' : 'Send feedback'} onClose={close} wide={drawn && !posted && !thanked ? 'columns' : undefined}>
+    <Sheet open={open} title={posted ? 'Posted' : 'Send feedback'} onClose={close} wide={drawn && !posted && !thanked ? 'columns' : undefined}>
       {posted ? (
         <div ref={answerRef} tabIndex={-1} className="grid gap-[12px] outline-none">
-          <div className="flex items-center gap-[12px]">
-            <GitHubMark size={44} className="shrink-0 text-ink" />
-            <div className="min-w-0 flex-1">
-              <HeadlineFigure value={`#${posted.number}`} />
-            </div>
-            <Tag kind="good">Open</Tag>
-          </div>
-          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{posted.title}</p>
-          <Action wide external href={posted.url}>
+          {/* feedback-v3.html, 3b: what it is, its number, its words, and where it stands. */}
+          <HeadlineFigure label={posted.kind} value={`#${posted.number}`} note={<span className="[overflow-wrap:anywhere]">{posted.title}</span>} />
+          <PostSteps steps={['Posted', 'Open now', 'Closed']} done={2} />
+          <Action wide onClick={close}>
+            Done
+          </Action>
+          <Action wide quiet external href={posted.url}>
             Open on GitHub <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
           </Action>
-          {yours}
+          {onYourFeedback ? null : yours}
           <p className="text-center text-xs text-ink-3">You can read it without a GitHub account.</p>
         </div>
       ) : thanked ? (

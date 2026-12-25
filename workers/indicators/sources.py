@@ -4,7 +4,8 @@ Central Bank, Japan's Ministry of Finance, the Bank of Canada, Norges Bank and t
 Research. An official source is used wherever one publishes the series daily and lets it be read.
 
 Every parser is pure and takes the text or JSON a source returned, so it can be tested on fixed input.
-Nothing here stores a candle: each run refetches ten years and computes in memory.
+Nothing here stores a candle: each run refetches ten years and computes in memory. A company read only for its
+theme's average is asked for three months, which is all that figure uses.
 """
 
 from __future__ import annotations
@@ -24,7 +25,9 @@ from workers.world_sessions.sessions import completed_sessions
 
 Series = list[tuple[str, float]]
 
-YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{}?interval=1d&range=10y"
+YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{}?interval=1d&range={}"
+HISTORY = "10y"
+RECENT = "3mo"  # the shortest range Yahoo takes that covers the 37 closes a theme's picture uses (turning.py)
 TREASURY = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
     "{year}/all?type={kind}&field_tdr_date_value={year}&_format=csv"
@@ -59,11 +62,16 @@ def get(url: str, headers: dict[str, str] = BROWSER_HEADERS) -> requests.Respons
     return response
 
 
-def yahoo_chart(symbol: str) -> dict[str, Any]:
-    result = (get(YAHOO.format(quote(symbol)), BROWSER_HEADERS).json().get("chart") or {}).get("result") or []
+def yahoo_chart(symbol: str, span: str = HISTORY) -> dict[str, Any]:
+    result = (get(YAHOO.format(quote(symbol), span), BROWSER_HEADERS).json().get("chart") or {}).get("result") or []
     if not result:
         raise ValueError("no chart in the answer")
     return result[0]
+
+
+def yahoo_recent(symbol: str) -> dict[str, Any]:
+    """The last three months only."""
+    return yahoo_chart(symbol, RECENT)
 
 
 def yahoo_series(chart: dict[str, Any], market: dict[str, str] | None, now: datetime, settle_minutes: int) -> tuple[Series, str]:
@@ -257,12 +265,15 @@ def fetch_all(
     now: datetime,
     settle_minutes: int,
     *,
+    recent: Iterable[str] = (),
     chart: Callable[[str], dict[str, Any]] = yahoo_chart,
+    recent_chart: Callable[[str], dict[str, Any]] = yahoo_recent,
     text: Callable[[str], str] = lambda url: get(url, PLAIN_HEADERS).content.decode("utf-8-sig", errors="replace"),
     pause: Callable[[float], None] = clock.sleep,
 ) -> tuple[dict[str, Series], dict[str, str]]:
     """Every raw series one run needs, keyed by Yahoo symbol, "treasury:<column>", "treasury_real:<column>",
-    "rba:<series id>" or an official source's "<source>:<series>", and what could not be read and why. One failure never costs the others."""
+    "rba:<series id>" or an official source's "<source>:<series>", and what could not be read and why. One failure never costs the others.
+    `recent` names are read for three months only, and one already read in full is not asked for again."""
     from workers.indicators.registry import all_markets, yahoo_symbols  # registry imports nothing from here
 
     got: dict[str, Series] = {}
@@ -270,10 +281,12 @@ def fetch_all(
     markets = all_markets(registry, contract)
     exchange_of = {c["series"]: c.get("exchange") for c in registry["charts"] if c["source"] == "yahoo"}
     exchange_of.update({e["series"]: e["exchange"] for e in registry.get("etfs", [])})
-    for symbol in yahoo_symbols(registry) + sorted(set(members) - set(yahoo_symbols(registry))):
+    in_full = yahoo_symbols(registry) + sorted(set(members) - set(yahoo_symbols(registry)))
+    short = sorted(set(recent) - set(in_full))
+    for symbol, ask in [(one, chart) for one in in_full] + [(one, recent_chart) for one in short]:
         exchange = exchange_of.get(symbol, "US")
         try:
-            got[symbol], _ = yahoo_series(chart(symbol), markets.get(exchange) if exchange else None, now, settle_minutes)
+            got[symbol], _ = yahoo_series(ask(symbol), markets.get(exchange) if exchange else None, now, settle_minutes)
         except Exception as exc:  # noqa: BLE001 - one bad symbol must not cost the others
             failed[symbol] = type(exc).__name__
         pause(PACE_SECONDS)

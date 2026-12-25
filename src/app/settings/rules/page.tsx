@@ -4,6 +4,7 @@ import { HeadlineFigure, ListCard, Notice, PlainRow, SourceLine } from "@/compon
 import { ChartKeys, SplitBar } from "@/components/ScreenKitCharts";
 import { OpeningRow, PageHeader } from "@/components/ScreenKitForms";
 import { getDashboardData } from "@/lib/data";
+import { dateWords } from "@/lib/date-words";
 import { scanTimeframe, scoreTimeframe } from "@/lib/format";
 import { howItWorks } from "@/lib/how-it-works-links";
 import { SCORE_COMPONENTS } from "@/lib/score-breakdown";
@@ -11,6 +12,11 @@ import { SCORE_COMPONENTS } from "@/lib/score-breakdown";
 export const metadata = { title: "Strategy rules" };
 
 const TIMEFRAME_WORDS: Record<string, string> = { "1H": "Hourly", "1D": "Daily" };
+/** ", 25 Dec, 9:05am Sydney time": when the last scan finished. Nothing when its time was not read. */
+const scanFinished = (iso: string | undefined) => {
+  const at = iso ? dateWords(new Date(iso), "Australia/Sydney") : null;
+  return at ? `, ${at.day} ${at.month}, ${at.clock} Sydney time` : "";
+};
 const inWords = (timeframe: string) => TIMEFRAME_WORDS[timeframe] ?? timeframe;
 
 /** The five parts of the score, the largest first, as How Lyra works draws them. */
@@ -92,7 +98,7 @@ export default async function StrategyRulesPage() {
             name="Timeframe"
             icon={Clock}
             value={data.unavailable ? "Not known" : inWords(timeframe)}
-            second={onScan > 0 ? `${onScan} ${onScan === 1 ? "name shows" : "names show"} the last scan's score, ${inWords(scanTimeframe(data)).toLowerCase()}` : undefined}
+            second={onScan > 0 ? `${onScan} ${onScan === 1 ? "name shows" : "names show"} the last scan's score, ${inWords(scanTimeframe(data)).toLowerCase()}${scanFinished(data.latestRun?.finishedAt)}` : undefined}
           />
           {/* No icon: this row is drawn in the browser, and a server page cannot hand it one. */}
           <OpeningRow name="The fixed settings" chevron="right">

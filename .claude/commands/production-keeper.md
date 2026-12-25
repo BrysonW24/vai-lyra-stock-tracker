@@ -51,8 +51,8 @@ before a deploy, or any time "is the app still healthy?" needs a real answer.
 - Probe the deployed `/api/health` (Vercel and/or the Coolify box) - the running `version`
   tells you whether the last release actually shipped. See
   `docs/runbooks/coolify-deploy.md` for the self-host path.
-- Supabase free tier: confirm the project is not paused (it pauses after ~1 week idle;
-  the hourly scanner normally keeps it alive - see `COSTS.md` gotchas).
+- Supabase: confirm the project answers. It is on the Pro plan; the idle pause in the
+  `COSTS.md` gotchas is the free plan's.
 
 ## Stage 6 - Fix and ship
 

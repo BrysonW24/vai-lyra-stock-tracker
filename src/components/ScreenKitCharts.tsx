@@ -247,8 +247,11 @@ export function ChartKeys({ keys, label }: { keys: ChartKey[]; label: string }) 
   );
 }
 
-/** One bar of `MoveBars`: `value` sets its side and length, `text` is the figure as printed ("+A$410", "-1.4%"). */
-export type MoveBar = { name: string; value: number; text: string; slot?: SeriesSlot };
+/**
+ * One bar of `MoveBars`: `value` sets its side and length, `text` is the figure as printed ("+A$410", "-1.4%").
+ * `plain` draws the bar and its figure in grey, for a figure that prints as nought or cannot be vouched for.
+ */
+export type MoveBar = { name: string; value: number; text: string; slot?: SeriesSlot; plain?: boolean };
 
 /**
  * Bars that run up and down from one line, as the renders draw "What moved your portfolio today" and "Biggest
@@ -269,9 +272,9 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
   const nought = span > 0 ? (fall / span) * 100 : 0;
   return (
     <ul aria-label={label} className="grid gap-[4px] text-sub">
-      {shown.map(({ name, value, text, slot }) => {
+      {shown.map(({ name, value, text, slot, plain }) => {
         const width = span > 0 ? (Math.abs(value) / span) * 100 : 0;
-        const tone = value > 0 ? 'text-positive' : value < 0 ? 'text-negative-soft' : 'text-ink';
+        const tone = plain ? 'text-ink' : value > 0 ? 'text-positive' : value < 0 ? 'text-negative-soft' : 'text-ink';
         return (
           <li key={name} className={`grid min-h-[28px] items-center gap-[8px] ${words ? 'grid-cols-[96px_minmax(0,1fr)_auto]' : 'grid-cols-[84px_minmax(0,1fr)_auto]'}`}>
             <span className="inline-flex min-w-0 items-center gap-[6px] font-semibold text-ink">
@@ -280,8 +283,8 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
             </span>
             <span aria-hidden className="relative block h-[12px]">
               <span className="absolute bottom-[-6px] top-[-6px] w-px bg-line-strong" style={{ left: `${nought}%` }} />
-              {value > 0 ? <span data-bar="up" className="absolute inset-y-0 min-w-[2px] rounded-r-[4px] bg-positive" style={{ left: `${nought}%`, width: `${width}%` }} /> : null}
-              {value < 0 ? <span data-bar="down" className="absolute inset-y-0 min-w-[2px] rounded-l-[4px] bg-negative" style={{ right: `${100 - nought}%`, width: `${width}%` }} /> : null}
+              {value > 0 ? <span data-bar={plain ? 'plain' : 'up'} className={`absolute inset-y-0 min-w-[2px] rounded-r-[4px] ${plain ? 'bg-ink-3' : 'bg-positive'}`} style={{ left: `${nought}%`, width: `${width}%` }} /> : null}
+              {value < 0 ? <span data-bar={plain ? 'plain' : 'down'} className={`absolute inset-y-0 min-w-[2px] rounded-l-[4px] ${plain ? 'bg-ink-3' : 'bg-negative'}`} style={{ right: `${100 - nought}%`, width: `${width}%` }} /> : null}
             </span>
             <span className={`min-w-[64px] text-right font-semibold tabular-nums ${tone}`}>{text}</span>
           </li>

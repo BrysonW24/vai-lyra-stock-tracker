@@ -101,6 +101,9 @@ describe('the reader’s part of the Full read', () => {
 
   it('names each holding with its move, score and next results', () => {
     expect(said(byId(own(), 'your-names'))).toEqual(['KSTL +4.0% | Score 70 to 81 · Strong setup', 'BWCL -0.8% | Score 41 · No setup · Results Wed 23 Dec']);
+    // These scores are the hourly scan's, unlike most screens.
+    for (const id of ['your-names', 'watched', 'setups']) expect(byId(own(), id)!.foot).toEqual(expect.arrayContaining(['Scores here use hourly prices.', 'Most other screens use daily prices, so they can differ.']));
+    expect(byId(own(), 'near-lows')!.foot ?? []).toEqual([]);
   });
 
   it('says how far a watched name is from the level its reader set', () => {

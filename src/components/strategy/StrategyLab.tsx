@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { sharedCloseDay } from '@/lib/price-as-of';
 import { useSearchParams } from 'next/navigation';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { ArrowUpRight, SlidersHorizontal, Trophy } from 'lucide-react';
@@ -228,7 +229,7 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
                             {signal.symbol} <ArrowUpRight size={11} />
                           </Link>
                           {/* A sample row says so, as on Radar: the Solo banner promises samples are labelled. */}
-                          {signal.sample ? <span className="ml-2"><DataMark kind="sample" /></span> : null}
+                          {signal.sample ? <span className="ml-2"><DataMark kind="sample" /></span> : <span className="ml-2">{hourlyMark(signal)}</span>}
                         </td>
                         <td className="px-3 py-2">{scoreText(signal.score)} <span className={toneClass(signal.scoreDelta)}>{isKnown(signal.score) ? changeText(signal.scoreDelta, signal.score) : ''}</span> <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" /></td>
                         <td className="px-3 py-2">{formatNumber(signal.rsi)}</td>
@@ -259,7 +260,7 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
                     note={
                       <>
                         <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
-                        {signal.sample ? <span className="mt-1 block"><DataMark kind="sample" /></span> : null}
+                        {signal.sample ? <span className="mt-1 block"><DataMark kind="sample" /></span> : hourlyMark(signal)}
                       </>
                     }
                   />

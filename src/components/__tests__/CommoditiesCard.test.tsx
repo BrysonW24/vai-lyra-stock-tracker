@@ -142,7 +142,8 @@ describe('a commodity opened', () => {
     render(<CommodityOpened commodity={gold} price={PRICES.Gold} companies={[]} />);
     expect(screen.getByText('Price per troy ounce')).toBeTruthy();
     expect(screen.getByText('$4,545')).toBeTruthy();
-    expect(screen.getByText('+1.0% on the day')).toBeTruthy();
+    expect(screen.getByText('+1.0% since the close before')).toBeTruthy();
+    expect(screen.queryByText(/on the day/)).toBeNull();
     expect(screen.getByText(/At the close Wed 23 Dec/)).toBeTruthy();
     expect(screen.queryByText('No price yet.')).toBeNull();
     // Gold is not tied to the build-out, so the line is left out.

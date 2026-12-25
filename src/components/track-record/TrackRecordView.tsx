@@ -267,6 +267,13 @@ export function ScoreVerdictCard({ test, measuredAt, now = new Date() }: { test:
         <HeadlineFigure label="Does the score beat simply holding?" value={verdict.short} sub={verdict.say} />
         {measured ? <p className="mt-[4px] text-xs text-ink-3">{measured}</p> : null}
       </li>
+      {/* Which of the two scores was tested, beside the reading-list line: a reader's screens show the other one. */}
+      {test.basis === 'hourly' ? (
+        <li data-tested-basis className="border-b border-line py-[12px] text-xs text-ink-3">
+          <p>Tested on scores from hourly prices.</p>
+          <p>Most other screens use daily prices.</p>
+        </li>
+      ) : null}
       {progress ? <VerdictDots {...progress} /> : null}
       {month ? <StretchBars gaps={stretchesOf(month)} /> : null}
       <YardstickRow name="Average scanned stock" result={month?.scan ?? null} />
@@ -296,7 +303,7 @@ export function HowTheTestWorks({ test, today = new Date().toISOString().slice(0
           'That changed on 24 Dec 2026, after some results had been seen.',
         ]
       : [`Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`]),
-    ...(test.basis === 'hourly' ? ['The scores tested here come from hourly prices.', 'The score on your screens comes from daily prices.'] : []),
+    ...(test.basis === 'hourly' ? ['The scores tested here come from hourly prices.', 'Most other screens use daily prices.'] : []),
     `${ROUND_TRIP_COST_PCT}% comes off for trading costs.`,
     'To pass, Strong setups must beat both, in rising and in falling markets.',
   ];

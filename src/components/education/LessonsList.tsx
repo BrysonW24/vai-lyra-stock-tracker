@@ -9,7 +9,7 @@ import { useLearnProgress } from '@/components/education/LearnProgressViews';
 import { useProgressUnread } from '@/components/education/LessonsLine';
 import { LessonThumb } from '@/components/education/LessonThumb';
 import { doneInTrack, lessonKey, lessonsLearned, type LearnProgress } from '@/lib/learn-progress';
-import { LESSON_COUNT, TRACKS, lessonHref, shownNumber, type Lesson, type Track } from '@/lib/lessons';
+import { LESSON_COUNT, TRACKS, lessonHref, type Lesson, type Track } from '@/lib/lessons';
 
 const CARD = 'terminal-panel rounded-panel';
 
@@ -44,7 +44,7 @@ function LessonTile({ track, lesson, n, done }: { track: Track; lesson: Lesson; 
           <span className="break-words text-sub font-semibold text-ink">{lesson.title}</span>
         </span>
         <span className="flex min-h-[16px] items-center justify-between gap-[8px] text-small tabular-nums text-ink-3">
-          <span><span className="sr-only">Lesson </span>{shownNumber(track, n)}</span>
+          <span><span className="sr-only">Lesson </span>{n}</span>
           {done === null ? null : (
             <>
               <Mark done={done} />

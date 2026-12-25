@@ -83,7 +83,9 @@ describe('a public post from the feedback box', () => {
     press('Post it on GitHub');
     await screen.findByText('#12');
     expect(posts).toEqual([{ type: 'bug', message: `${shown}. ${rest}`, email: '', agreedPublic: true }]);
-    expect(screen.getByText(`Bug: ${shown}`)).toBeTruthy();
+    // The posted card says its kind on one line and the post's own words on the next.
+    expect(screen.getByText('Bug')).toBeTruthy();
+    expect(screen.getByText(shown)).toBeTruthy();
   });
 
   it("takes out a ticker that is on a signed-in reader's account", async () => {

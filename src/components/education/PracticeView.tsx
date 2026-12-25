@@ -71,7 +71,7 @@ const SHOWS: Record<Pattern, { right: string; instead: string }> = {
 };
 
 /** A name and a past stretch of its closes, with the prices up the side and the first and last day under it. */
-function PastChart({ symbol, company, closes, from, to }: Omit<PatternChart, 'pattern'>) {
+function PastChart({ symbol, company, closes, from, to, feed }: Omit<PatternChart, 'pattern'>) {
   const first = closes[0]!;
   const currency = tradeCurrency(symbol);
   // Whole prices only where two gridlines, at least 1% apart, cannot round to the same one.
@@ -90,6 +90,7 @@ function PastChart({ symbol, company, closes, from, to }: Omit<PatternChart, 'pa
           label={words}
           format={(change) => price(first * (1 + change / 100))}
         />
+        <p className="mt-[4px] text-xs text-ink-3">{`Hourly closes: ${feed ?? 'the feed was not kept'}`}</p>
       </div>
     </>
   );
@@ -141,10 +142,11 @@ function WhatHappened({ setup }: { setup: PastSetup }) {
               days={[day(setup.signalTime, symbol), day(after.to, symbol, true)]}
               label={`${symbol} from ${day(setup.signalTime, symbol)} to ${day(after.to, symbol, true)}: ended ${formatSignedPercent(returns.d20)}, lowest ${formatSignedPercent(Math.min(...after.points))}, highest ${formatSignedPercent(Math.max(...after.points))}.`}
             />
-            <p className="mt-[4px] text-xs text-ink-3">20 trading days, on Yahoo Finance prices</p>
           </div>
         ) : null}
         <StatTiles tiles={tiles} />
+        {/* With no line there is no end day to name, so the day it is counted from is. */}
+        <p className="text-xs text-ink-3">{`${after ? '20 trading days' : `Counted in trading days from ${day(setup.signalTime, symbol, true)}`}${setup.feed ? `, on ${setup.feed} prices` : ', and the price feed was not kept'}`}</p>
       </div>
       <ul className="border-t border-line px-[16px]">
         <PlainRow tall name="There is no right answer here." second="This is one past case, not a forecast." />
@@ -159,7 +161,7 @@ function WhatWouldYouDo({ setup, onNext }: { setup: PastSetup; onNext: (() => vo
     <>
       {/* The chart stops on the day of the choice: what came after is drawn only once one is made. */}
       <section aria-label="The setup" className={`${CARD} pt-[8px]`}>
-        <PastChart symbol={setup.symbol} company={setup.company} {...setup.before} />
+        <PastChart symbol={setup.symbol} company={setup.company} feed={setup.feed} {...setup.before} />
         <div className="grid gap-[12px] px-[16px] pb-[16px]">
           <p className="text-body font-semibold text-ink">
             {setup.symbol} scored {setup.score} on {day(setup.signalTime, setup.symbol)}.

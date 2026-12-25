@@ -8,9 +8,11 @@ import { expect, expectNoCrash, test } from '../e2e/support';
 import { AI_LOGO_STATES } from './ai-logo-states';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
+import { LEGAL_STATES } from './legal-states';
 import { LESSON_ORDERS_STATES } from './lesson-orders-states';
 import { LESSONS_LIST_STATES } from './lessons-list-states';
 import { LINE_STATES } from './line-states';
+import { RETURN_STATES } from './return-states';
 import { MODEL_LAB_STATES } from './model-lab-states';
 import { MOOD_STATES } from './mood-states';
 import { RULES_STATES } from './rules-states';
@@ -87,6 +89,16 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'watchlist', path: '/watchlist' },
+  {
+    // A watched name opened, then its More row: one main button, with Edit level and Remove one tap down.
+    name: 'watchlist-name-opened', path: '/watchlist',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^(NVDA details|Show .* for NVDA)$/ }).first().click();
+      const more = page.locator('[data-row-more] summary:visible');
+      // A name with no row of its own to edit has no More row: then the picture is of the opened name alone.
+      if (await more.count()) await more.first().click();
+    },
+  },
   { name: 'home', path: '/', darkAt320: true },
   // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
   { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
@@ -236,8 +248,12 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
   { name: 'all-six-measures', path: '/transparency/measures', user: reader('alerts-reader@example.test'), darkToo: true },
+  // Privacy, Terms and Disclaimer, folded and with a section opened.
+  ...LEGAL_STATES,
   // The marks on your line and the list under it.
   ...LINE_STATES,
+  // The one return on Portfolio, held and sold shares together.
+  ...RETURN_STATES,
   // The Model Lab, from the question to a finished run.
   ...MODEL_LAB_STATES,
   // Strategy rules, closed and open.
