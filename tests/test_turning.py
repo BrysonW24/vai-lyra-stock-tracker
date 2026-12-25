@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from workers.indicators import turning
+from workers.indicators import sources, turning
 from workers.indicators.compile import compile_day
 from workers.indicators.read_guard import NameBook, facts_from_summary
 from workers.indicators.registry import load_registry, yahoo_symbols
@@ -133,3 +133,34 @@ def test_the_days_summary_carries_both_and_the_daily_read_is_told_neither():
     without = {key: value for key, value in summary.items() if key not in ("holding_up", "themes_against_index")}
     book = NameBook(registry)
     assert facts_from_summary(summary, registry, book) == facts_from_summary(without, registry, book)
+
+
+# --- how much is asked for -----------------------------------------------------------------------------
+
+def test_a_company_read_only_for_its_theme_is_asked_for_three_months_and_no_name_twice(monkeypatch):
+    asked: list[str] = []
+
+    class Answer:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"chart": {"result": [{}]}}
+
+    monkeypatch.setattr(sources.requests, "get", lambda url, headers, timeout: (asked.append(url), Answer())[1])
+    registry = {"charts": [{"id": "I1", "source": "yahoo", "series": "^GSPC", "exchange": "US"}], "etfs": []}
+    waits: list[float] = []
+    sources.fetch_all(registry, ["AAPL"], load_contract(), datetime(2026, 12, 11, 21, 10, tzinfo=timezone.utc), 5,
+                      recent=["RKLB", "AAPL"], pause=waits.append)
+    spans = {url.partition("/chart/")[2].partition("?")[0]: url.rpartition("range=")[2] for url in asked}
+    assert spans == {"%5EGSPC": "10y", "AAPL": "10y", "RKLB": "3mo"} and len(asked) == 3
+    assert waits == [sources.PACE_SECONDS] * 3
+
+
+def test_three_months_of_a_company_give_a_theme_the_same_points_as_ten_years():
+    index = steady(600, 0.05)
+    full = {name: steady(600, step) for name, step in (("A", 0.2), ("B", 0.1), ("C", -0.03))}
+    short = {name: series[-60:] for name, series in full.items()}
+    got = turning.themes_against_index({turning.INDEX: index, **short}, {"t": [*"ABC"]}, SESSION)
+    assert len(one(got)["points"]) == 4
+    assert got == turning.themes_against_index({turning.INDEX: index, **full}, {"t": [*"ABC"]}, SESSION)

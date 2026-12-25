@@ -143,9 +143,9 @@ def run(client: Any, now: datetime, *, fetch=fetch_all, then: Callable[..., dict
     contract = load_contract()
     members = scan_list(client)
     themes = theme_companies()
-    # A theme's companies are fetched beside the scan list. They are never counted as part of it.
+    # A theme's companies are fetched beside the scan list, for three months only. They are never counted as part of it.
     also = sorted({company for companies in themes.values() for company in companies} - set(members))
-    raw, failed = fetch(registry, members + also, contract, now, SETTLE_MINUTES)
+    raw, failed = fetch(registry, members, contract, now, SETTLE_MINUTES, recent=also)
     stored = stored_latest(client, now.date())
     rows, summary = compile_day(registry, raw, members, contract, now, SETTLE_MINUTES,
                                 {chart: as_of for chart, (as_of, _) in stored.items()},
