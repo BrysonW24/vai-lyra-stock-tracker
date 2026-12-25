@@ -20,7 +20,7 @@ describe('the empty wire', () => {
   it('with an account says nothing is there yet, and wears no badge', () => {
     // Live feeds that returned nothing: the case that used to pulse Live.
     render(<LiveWire items={[]} />);
-    expect(screen.getByText('Nothing on the wire yet')).toBeTruthy();
+    expect(screen.getByText('Nothing here yet')).toBeTruthy();
     expect(screen.queryByText('Live')).toBeNull();
     expect(screen.queryByText('Sample')).toBeNull();
   });
@@ -42,7 +42,7 @@ describe('what the wire says it was read from', () => {
   it('does not call the whole wire empty when only one filter is', () => {
     render(<LiveWire items={[row]} />);
     fireEvent.click(screen.getByRole('radio', { name: 'Events' }));
-    expect(screen.getByText('Nothing of this kind on the wire.')).toBeTruthy();
-    expect(screen.queryByText('Nothing on the wire yet')).toBeNull();
+    expect(screen.getByText('Nothing of this kind yet')).toBeTruthy();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
   });
 });

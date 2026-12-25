@@ -229,7 +229,7 @@ export function GovAwardsView({
     <section className="grid min-w-0 grid-cols-1 gap-[12px]">
       <PageHeader title={title} sub={AWARDS_SUB} backHref="/" />
       <div className="terminal-panel rounded-card p-[16px]">
-        <HeadlineFigure label="Awards on record" value={String(live.length)} note="United States" />
+        <HeadlineFigure label="Awards on record" value={String(live.length)} note="United States, last two years" />
       </div>
       {sourceSilent && (
         <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">

@@ -1,0 +1,9 @@
+{
+  "title": "Home's new theme opens that theme",
+  "highlights": [
+    "When one theme is new this week, its tile on Home opens that theme's own page. Before, it opened the list of every theme.",
+    "Government awards says its count covers the last two years.",
+    "Latest news calls itself by its own name when it is empty or could not be read."
+  ],
+  "bump": "patch"
+}

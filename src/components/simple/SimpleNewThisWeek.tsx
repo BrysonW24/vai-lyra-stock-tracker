@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CalendarPlus } from 'lucide-react';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
+import { themePage } from '@/components/simple/SimpleThemes';
 import { TryAgain } from '@/components/TryAgain';
 import { dayLabel } from '@/lib/local-day';
 import { readNewThisWeek, type NewThisWeek } from '@/lib/new-this-week';
@@ -44,7 +45,8 @@ export function weekTiles({ smallCaps, contracts, themes, themesTo }: NewThisWee
   return [
     { href: '/small-caps', ...(smallCaps ? { figure: String(smallCaps.length), label: 'Small caps turning up', said: `${count(smallCaps.length, 'small company', 'small companies')} newly turning up${smallCaps.length ? `: ${smallCaps.join(', ')}` : ''}` } : missing('Small caps did not load')) },
     { href: '/awards', ...(contracts !== null ? { figure: String(contracts), label: 'Government contracts', said: `${count(contracts, 'new US government contract', 'new US government contracts')} to companies Lyra follows, among the week's largest` } : missing('Contracts did not load', 'Government contracts did not load')) },
-    { href: '/themes', ...(themes ? { figure: String(themes.length), label: themesTo ? `New themes to ${dayLabel(themesTo)}` : themes.length === 1 ? newThemeLabel(themes[0]!) : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themesTo ? `, to ${dayLabel(themesTo)}` : ''}${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
+    // One new theme opens its own page. The list of themes does not say which are new.
+    { href: themes?.length === 1 ? themePage(themes[0]!) : '/themes', ...(themes ? { figure: String(themes.length), label: themesTo ? `New themes to ${dayLabel(themesTo)}` : themes.length === 1 ? newThemeLabel(themes[0]!) : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themesTo ? `, to ${dayLabel(themesTo)}` : ''}${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
   ];
 }
 
