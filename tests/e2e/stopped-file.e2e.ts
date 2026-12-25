@@ -13,21 +13,13 @@ const visits = (page: Page) => {
 };
 const reloads = (page: Page) => page.evaluate(() => sessionStorage.getItem('lyra:chunk-reload-count'));
 
-test('leaving while a page file is still on its way opens the page that was chosen', async ({ page }) => {
-  await asReturningVisitor(page);
-  const seen = visits(page);
-  const isHeld = (url: URL) => url.searchParams.has('held');
+/** Watchlist, with one more of its files asked for and never arriving. The server still has that file. */
+async function onWatchlistWithAFileOnItsWay(page: Page) {
   let asked = 0;
-  // The file never arrives, but the server still has it. The next page takes a moment, as a real one does.
-  await page.route(isHeld, (route) => {
+  await page.route((url) => url.searchParams.has('held'), (route) => {
     if (route.request().method() === 'HEAD') return route.continue();
     asked += 1;
   });
-  await page.route((url) => url.pathname === '/portfolio', async (route) => {
-    if (route.request().isNavigationRequest()) await new Promise((done) => setTimeout(done, 700));
-    await route.continue();
-  });
-
   await page.goto('/watchlist');
   await page.evaluate(() => {
     const own = document.querySelector<HTMLScriptElement>('script[src*="/_next/static/chunks/"]')!;
@@ -36,12 +28,39 @@ test('leaving while a page file is still on its way opens the page that was chos
     document.head.append(file);
   });
   await expect.poll(() => asked).toBe(1);
+}
 
-  await page.goto('/portfolio');
+test('leaving while a page file is still on its way opens the page that was chosen, however slow it is', async ({ page }) => {
+  await asReturningVisitor(page);
+  const seen = visits(page);
+  await page.route((url) => url.pathname === '/portfolio', async (route) => {
+    if (route.request().isNavigationRequest()) await new Promise((done) => setTimeout(done, 5000));
+    await route.continue();
+  });
+  await onWatchlistWithAFileOnItsWay(page);
+
+  const visit = page.goto('/portfolio');
+  await page.waitForTimeout(4200);
+  await expect(page.locator('#lyra-updated'), 'no bar over a page that is being left').toHaveCount(0);
+  await visit;
   await page.waitForTimeout(1000);
   expect(new URL(page.url()).pathname).toBe('/portfolio');
   expect(seen).toEqual(['/watchlist', '/portfolio']);
   expect(await reloads(page)).toBeNull();
+});
+
+test('a visit that never happens leaves the page up, and it says a file did not load', async ({ page }, { project }) => {
+  test.skip(project.name !== 'safari', "only Safari's engine stops a page's files before the next page has answered");
+  await asReturningVisitor(page);
+  const seen = visits(page);
+  // "No content" keeps a reader where they are.
+  await page.route((url) => url.pathname === '/portfolio', (route) => (route.request().isNavigationRequest() ? route.fulfill({ status: 204 }) : route.continue()));
+  await onWatchlistWithAFileOnItsWay(page);
+
+  await page.goto('/portfolio').catch(() => {});
+  await expect(page.locator('#lyra-updated')).toContainText('Lyra could not load part of this page', { timeout: 30_000 });
+  expect(new URL(page.url()).pathname).toBe('/watchlist');
+  expect(seen).toEqual(['/watchlist', '/portfolio']);
 });
 
 test('a page file that has gone after a release still reloads the page once', async ({ page }) => {

@@ -20,6 +20,14 @@ export const SETTLED_MS = 30_000;
 /** How long a page waits before it says a file did not load, when the file is still on the server. A page being left is gone by then. */
 export const STILL_HERE_MS = 3_000;
 
+/**
+ * How long a page that has started to leave counts as leaving. It says nothing in that time, because the bar's Reload would
+ * cancel the visit. A visit that never happens gets the bar after it. This hangs on `beforeunload`, which an iPhone may
+ * not send: there the bar can show
+ * while the next page is slow to answer. A file that is still on the server never reloads the page, with it or without it.
+ */
+export const LEAVING_MS = 20_000;
+
 const CHUNK_MESSAGE = /Loading (CSS )?chunk [^ ]+ failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
 
 /** The address of a page file, as a failure's own words give it. */
@@ -109,9 +117,11 @@ k.style.cssText='padding:0 18px;min-height:44px;min-width:44px;border-radius:8px
 b.appendChild(t);b.appendChild(k);(d.body||d.documentElement).appendChild(b)}
 function act(){W.__lyraChunkFailed=true;if(claim())W.location.reload();else bar()}
 function told(u){try{return W.performance.getEntriesByName(u).some(function(e){return e.responseStatus>=400})}catch(e){return false}}
+function leaving(){return GOING+${LEAVING_MS}-Date.now()}
 function hit(u){if(W.navigator&&W.navigator.onLine===false)return bar();if(!u||!W.fetch)return act();
-var here=LEFT,wait=setTimeout(function(){if(LEFT===here)bar()},${STILL_HERE_MS});
-function answer(gone){if((gone||told(u))&&LEFT===here&&Date.now()-GOING>${STILL_HERE_MS}){clearTimeout(wait);act()}}
+var here=LEFT,wait=setTimeout(say,${STILL_HERE_MS});
+function say(){if(LEFT!==here)return;var more=leaving();if(more>0)wait=setTimeout(say,more);else bar()}
+function answer(gone){if((gone||told(u))&&LEFT===here&&leaving()<=0){clearTimeout(wait);act()}}
 W.fetch(u,{method:'HEAD',cache:'no-store'}).then(function(r){answer(!r.ok)},function(){answer(false)})}
 function file(r){var m=AT.exec((r.request||'')+' '+(r.message||''));return m&&m[0]}
 W.addEventListener('pagehide',function(){LEFT++});

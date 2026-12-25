@@ -33,10 +33,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: ['**/safari.e2e.ts', '**/left-early-probe.e2e.ts'] },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
     // Safari's engine, for the few checks where it differs from Chrome's: its own file, how it keeps history, the laptop bar, and page files stopped by leaving.
-    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/stopped-file.e2e.ts', '**/left-early-probe.e2e.ts'] },
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/stopped-file.e2e.ts'] },
   ],
   webServer: [
     {

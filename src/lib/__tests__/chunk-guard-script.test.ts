@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHUNK_GUARD_SCRIPT, STILL_HERE_MS } from '../chunk-reload';
+import { CHUNK_GUARD_SCRIPT, LEAVING_MS, STILL_HERE_MS } from '../chunk-reload';
 
 const reload = vi.fn();
 /** What the server says of a file: gone unless a test says otherwise. */
@@ -136,6 +136,25 @@ describe('inline chunk guard', () => {
       await fail();
       expect(reload).not.toHaveBeenCalled();
       expect(sessionStorage.getItem('lyra:chunk-reload')).toBeNull();
+    });
+
+    it('says nothing while a slow next page is on its way, whose visit its Reload would cancel', async () => {
+      window.dispatchEvent(new Event('beforeunload'));
+      await fail();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(document.getElementById('lyra-updated')).toBeNull();
+      window.dispatchEvent(new Event('pagehide'));
+      await vi.advanceTimersByTimeAsync(LEAVING_MS * 2);
+      expect(document.getElementById('lyra-updated')).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('says so in the end when the visit never happens', async () => {
+      window.dispatchEvent(new Event('beforeunload'));
+      await fail();
+      await vi.advanceTimersByTimeAsync(LEAVING_MS);
+      expect(document.getElementById('lyra-updated')?.textContent).toContain('Lyra could not load part of this page');
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it('says so, with a Reload button, once the page has plainly stayed', async () => {
