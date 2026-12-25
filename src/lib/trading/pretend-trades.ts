@@ -30,6 +30,8 @@ interface TradeRow {
   price_day?: string | null;
   /** The reason tags Lyra showed on the buy sheet, as kept with the trade. Missing on a trade saved before they were kept. */
   reasons?: unknown;
+  /** How many shares were bought. Only asked for by the one-trade read. */
+  quantity?: number | null;
   exit_time: string | null;
   exit_price: number | null;
 }
@@ -56,6 +58,8 @@ export interface IdeaRow {
   index_return_5d: number | null;
   index_return_20d: number | null;
   index_return_60d: number | null;
+  /** Where the idea was tried from. Only asked for by the one-trade read. */
+  came_from?: string | null;
   paper_trades: TradeRow | null;
 }
 
@@ -297,6 +301,33 @@ export async function readPretendTrades(client: SupabaseClient, userId: string, 
     if (rows.length === 0) return { state: 'none' };
     const trades = rows.map((row) => pretendTrade(row, now));
     return { state: 'ready', trades, counts: countPretendTrades(trades) };
+  } catch {
+    return { state: 'failed' };
+  }
+}
+
+/** The list's columns, with where the idea came from and how many shares were bought. */
+const ONE_COLUMNS = `came_from, ${COLUMNS.replace('paper_trades(', 'paper_trades(quantity, ')}`;
+
+export type PretendTradeRead =
+  /** `shares` and `cameFrom` are null when the row does not hold them. */
+  | { state: 'ready'; trade: PretendTrade; shares: number | null; cameFrom: string | null }
+  /** No such trade of theirs: another person's reads the same as one that never was. */
+  | { state: 'not_found' }
+  | { state: 'failed' };
+
+/**
+ * One idea of one signed-in person's, for its own page. `client` is that person's own client, so row-level
+ * security holds the read to their rows; the `user_id` filter says the same thing twice on purpose.
+ */
+export async function readPretendTrade(client: SupabaseClient, userId: string, id: string, now: Date): Promise<PretendTradeRead> {
+  try {
+    const { data, error } = await client.from('paper_trade_ideas').select(ONE_COLUMNS).eq('user_id', userId).eq('paper_trade_id', id).limit(1);
+    if (error) return NO_TABLE.has(error.code) ? { state: 'not_found' } : { state: 'failed' };
+    const row = (data as unknown as IdeaRow[] | null)?.[0];
+    if (!row) return { state: 'not_found' };
+    const shares = Number(row.paper_trades?.quantity);
+    return { state: 'ready', trade: pretendTrade(row, now), shares: Number.isFinite(shares) && shares > 0 ? shares : null, cameFrom: row.came_from ?? null };
   } catch {
     return { state: 'failed' };
   }

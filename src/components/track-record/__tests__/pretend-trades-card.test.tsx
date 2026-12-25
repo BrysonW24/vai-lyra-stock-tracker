@@ -104,7 +104,7 @@ describe('the ideas kept', () => {
     expect(apple).toContain('First result due 29 Dec');
     expect(apple).toContain('US$198.40Bought 21 Dec');
     expect(apple).not.toContain('%');
-    expect(lines('AAPL')).toEqual(['Bought Mon 21 DecUS$198.40', "Lyra's reasonsNo reason kept", 'After 5 daysDue 29 Dec', expect.stringMatching(/^After 20 daysDue \d+ Jan$/), expect.stringMatching(/^After 60 daysDue \d+ Mar$/)]);
+    expect(lines('AAPL')).toEqual(['Bought Mon 21 DecUS$198.40', "Lyra's reasonsNo reason kept", 'After 5 daysDue 29 Dec', expect.stringMatching(/^After 20 daysDue \d+ Jan$/), expect.stringMatching(/^After 60 daysDue \d+ Mar$/), 'Did it pay?']);
   });
 
   it('opens one to its reason, its other results, its sale and its levels', () => {
@@ -123,7 +123,10 @@ describe('the ideas kept', () => {
       'Sold Fri 11 Dec+2.0% Index +1.5%',
       'Target US$196.00Reached 18 Dec',
       'Stop US$168.00Not reached by 23 Dec',
+      'Did it pay?',
     ]);
+    // Each opened trade links to its own page, by the trade's id: no stock in the address.
+    expect(within(opened('NVDA')).getByRole('link', { name: 'Did it pay?', hidden: true }).getAttribute('href')).toBe('/track-record/trade/id-NVDA');
   });
 
   it('says nothing of a stop or target nobody has checked, and gives no reason where none was given', () => {
