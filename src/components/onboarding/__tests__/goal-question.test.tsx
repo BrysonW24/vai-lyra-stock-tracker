@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+/**
+ * The goal question in setup (goal-in-setup-b-v3.html): nothing is filled in for the reader, a currency is asked
+ * only where the account has none and one already saved is never changed, a save that failed keeps the answers, and
+ * the saved goal leads on to the next question.
+ */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+// The road has its own tests. Here it only has to be asked for the saved goal.
+vi.mock('@/components/goal/HomeRoad', () => ({
+  HomeRoad: ({ amountNow, currency }: { amountNow: number; currency: string }) => <p data-testid="road">{`${amountNow} ${currency}`}</p>,
+}));
+
+import { GoalQuestion } from '../GoalQuestion';
+
+let currency: string | null;
+let goal: object | null;
+let goalSaves: boolean;
+let readFails: boolean;
+let writes: { url: string; method: string; body: Record<string, unknown> }[];
+
+beforeEach(() => {
+  currency = 'AUD';
+  goal = null;
+  goalSaves = true;
+  readFails = false;
+  writes = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
+    if (init?.method && init.method !== 'GET') {
+      writes.push({ url, method: init.method, body: JSON.parse(String(init.body ?? '{}')) });
+      if (url === '/api/account/goal' && !goalSaves) return reply({ ok: false }, 500);
+      return reply({ ok: true });
+    }
+    if (readFails) return reply({ ok: false }, 500);
+    if (url === '/api/account') return reply({ account: { profile: { base_currency: currency } } });
+    if (url === '/api/account/goal') return reply({ ok: true, goal });
+    return reply({ ok: true, limitPct: null });
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+async function typeAGoal() {
+  await screen.findByLabelText('Target');
+  type('Target', '120000');
+  type('By', `Dec ${new Date().getFullYear() + 8}`);
+  type('Have now', '40000');
+  type('Add each month', '400');
+}
+const sentTo = (url: string) => writes.filter((write) => write.url === url);
+
+describe('the goal question in setup', () => {
+  it('opens with nothing typed for the reader, and no limit suggested', async () => {
+    render(<GoalQuestion onNext={() => {}} />);
+    for (const label of ['Target', 'By', 'Have now', 'Add each month', 'Deepest fall you would sit through']) {
+      expect(((await screen.findByLabelText(label)) as HTMLInputElement).value).toBe('');
+    }
+    expect(screen.queryByRole('group', { name: 'Your currency' })).toBeNull();
+    expect(screen.getByText('Type a target and a date to see what it needs')).toBeTruthy();
+  });
+
+  it('saves the goal and the limit, never the currency an account already has, then leads on', async () => {
+    const onNext = vi.fn();
+    render(<GoalQuestion onNext={onNext} />);
+    await typeAGoal();
+    type('Deepest fall you would sit through', '25');
+    fireEvent.click(screen.getByRole('button', { name: 'Save and go on' }));
+    expect(await screen.findByText('Goal saved')).toBeTruthy();
+    expect(sentTo('/api/account')).toHaveLength(0);
+    expect(sentTo('/api/account/goal')[0]?.body).toMatchObject({ kind: 'amount', targetValue: 120000, startAmount: 40000, monthlyAddition: 400 });
+    expect(sentTo('/api/account/fall-limit')[0]?.body).toEqual({ limitPct: 25 });
+    expect(screen.getByText('25%')).toBeTruthy();
+    // The market yardstick is asked for the goal just saved.
+    expect(screen.getByTestId('road').textContent).toBe('40000 AUD');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the limit unset when the box is blank', async () => {
+    render(<GoalQuestion onNext={() => {}} />);
+    await typeAGoal();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and go on' }));
+    expect(await screen.findByText('Goal saved')).toBeTruthy();
+    expect(sentTo('/api/account/fall-limit')).toHaveLength(0);
+    expect(screen.getByText('Not set')).toBeTruthy();
+  });
+
+  it('asks an account with no currency for one first, and saves it before the goal', async () => {
+    currency = null;
+    render(<GoalQuestion onNext={() => {}} />);
+    const choices = await screen.findByRole('group', { name: 'Your currency' });
+    expect(choices.querySelector('[aria-pressed="true"]')).toBeNull();
+    // The boxes wait for a currency: they sit in a disabled group.
+    expect(screen.getByLabelText('Target').matches(':disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'AUD' }));
+    await typeAGoal();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and go on' }));
+    expect(await screen.findByText('Goal saved')).toBeTruthy();
+    expect(writes.map((write) => write.url)).toEqual(['/api/account', '/api/account/goal']);
+    expect(sentTo('/api/account')[0]?.body).toEqual({ baseCurrency: 'AUD' });
+  });
+
+  it('says the goal was not saved and keeps the answers, then saves on Try again', async () => {
+    goalSaves = false;
+    render(<GoalQuestion onNext={() => {}} />);
+    await typeAGoal();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and go on' }));
+    const notice = await screen.findByRole('alert');
+    expect(notice.textContent).toContain('Your goal was not saved.');
+    expect(notice.textContent).toContain('Your answers are still here.');
+    expect((screen.getByLabelText('Target') as HTMLInputElement).value).not.toBe('');
+    goalSaves = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Goal saved')).toBeTruthy();
+  });
+
+  it('refuses a limit that is not a whole percent from 1 to 90, and saves nothing', async () => {
+    render(<GoalQuestion onNext={() => {}} />);
+    await typeAGoal();
+    type('Deepest fall you would sit through', '120');
+    fireEvent.click(screen.getByRole('button', { name: 'Save and go on' }));
+    expect(await screen.findByText('Enter a whole percent from 1 to 90, or leave it blank.')).toBeTruthy();
+    expect(writes).toHaveLength(0);
+  });
+
+  it('opens on a goal the account already has, with a way to change it', async () => {
+    goal = { kind: 'amount', targetValue: 120000, targetDate: '2034-12-31', startAmount: 40000, startDate: '2026-12-25', monthlyAddition: 400, currency: 'AUD', additionDay: 25 };
+    render(<GoalQuestion onNext={() => {}} />);
+    expect(await screen.findByText('Goal saved')).toBeTruthy();
+    expect(screen.getByText(/120,000 by Dec 2034$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change it' }));
+    expect(((await screen.findByLabelText('By')) as HTMLInputElement).value).toBe('Dec 2034');
+  });
+
+  it('says the account could not be read, and reads again on Try again', async () => {
+    readFails = true;
+    render(<GoalQuestion onNext={() => {}} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Your account could not be read just now.');
+    expect(screen.queryByLabelText('Target')).toBeNull();
+    readFails = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByLabelText('Target')).toBeTruthy());
+  });
+});
