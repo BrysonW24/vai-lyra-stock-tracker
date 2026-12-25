@@ -18,6 +18,7 @@
  */
 import { twinRows } from './twin-rows.mjs';
 import { createServer } from 'node:http';
+import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +48,83 @@ function userIdIn(authorization) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Joining and signing in through the app's own form (join-and-sign-in.loop.ts), as the sign-in service answers it.
+ * A new account is told to check its email. The link in that email works once, and comes back to the address the form
+ * gave, with a code. Only the browser that asked can swap the code for a session, as it alone holds what the code was
+ * asked with. A PIN signs in only the account it was set for, and only once its email is confirmed.
+ * Nobody here is real and no email is sent: a test reads the link at /sent-link. A sample reader has no PIN.
+ */
+function makeJoining() {
+  /** By email: the account, its PIN, what the code was asked with, the link's token and the code it gave. */
+  const joined = new Map();
+  const refuse = (status, error_code, msg) => [status, { code: status, error_code, msg }];
+  const matches = (asked, verifier) =>
+    Boolean(asked) && typeof verifier === 'string' && (asked === verifier || asked === createHash('sha256').update(verifier).digest('base64url'));
+  return {
+    startAgain: () => joined.clear(),
+    /** The link the email would carry, for a test to open. */
+    sentLink(origin, email) {
+      const entry = joined.get(String(email ?? '').toLowerCase());
+      if (!entry) return [404, { error: 'no link was sent to this address' }];
+      return [200, { link: `${origin}/auth/v1/verify?token=${entry.token}&type=signup&redirect_to=${encodeURIComponent(entry.redirectTo ?? '')}` }];
+    },
+    /** Answers a request to the sign-in service, or nothing when it is not one of these. `users` is the sample's list, which a new account joins. */
+    answer(users, method, url, body) {
+      const sent = method === 'POST' && body ? JSON.parse(body) : {};
+      if (method === 'POST' && url.pathname === '/auth/v1/signup') {
+        const email = String(sent.email ?? '').toLowerCase();
+        if (users.some((user) => user.email === email) && !joined.has(email)) return refuse(422, 'user_already_exists', 'User already registered');
+        const user = {
+          id: randomUUID(),
+          email,
+          aud: 'authenticated',
+          role: 'authenticated',
+          app_metadata: { provider: 'email' },
+          user_metadata: sent.data ?? {},
+          created_at: new Date().toISOString(),
+          email_confirmed_at: null,
+        };
+        const before = users.findIndex((candidate) => candidate.email === email);
+        if (before >= 0) users.splice(before, 1);
+        users.push(user);
+        joined.set(email, { user, pin: sent.password, asked: sent.code_challenge ?? null, token: randomUUID(), code: null, used: false, redirectTo: url.searchParams.get('redirect_to') });
+        return [200, user];
+      }
+      if (method === 'GET' && url.pathname === '/auth/v1/verify') {
+        const entry = [...joined.values()].find((candidate) => candidate.token === url.searchParams.get('token'));
+        if (!entry || !entry.redirectTo) return refuse(403, 'otp_expired', 'Email link is invalid or has expired');
+        const back = new URL(entry.redirectTo);
+        if (entry.used) {
+          back.searchParams.set('error', 'access_denied');
+          back.searchParams.set('error_code', 'otp_expired');
+          back.searchParams.set('error_description', 'Email link is invalid or has expired');
+        } else {
+          entry.used = true;
+          entry.user.email_confirmed_at = new Date().toISOString();
+          entry.code = randomUUID();
+          back.searchParams.set('code', entry.code);
+        }
+        return [303, undefined, { location: back.href }];
+      }
+      if (method === 'POST' && url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'pkce') {
+        const entry = [...joined.values()].find((candidate) => candidate.code && candidate.code === sent.auth_code);
+        if (!entry) return refuse(404, 'flow_state_not_found', 'invalid flow state, no valid flow state found');
+        if (!matches(entry.asked, sent.code_verifier)) return refuse(400, 'bad_code_verifier', 'code challenge does not match previously saved code verifier');
+        entry.code = null;
+        return [200, sessionFor(entry.user)];
+      }
+      if (method === 'POST' && url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+        const entry = joined.get(String(sent.email ?? '').toLowerCase());
+        if (!entry || typeof sent.password !== 'string' || entry.pin !== sent.password) return refuse(400, 'invalid_credentials', 'Invalid login credentials');
+        if (!entry.user.email_confirmed_at) return refuse(400, 'email_not_confirmed', 'Email not confirmed');
+        return [200, sessionFor(entry.user)];
+      }
+      return null;
+    },
+  };
 }
 
 /** The session the browser client and the server both read from the cookie. */
@@ -304,6 +382,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
   const note = (line) => logFile && appendFileSync(logFile, `${line}\n`);
   // The made-up shared store, for the one copy of the app that is given its address (store-stand-in.mjs).
   const store = makeStore(updatesStore());
+  const joining = makeJoining();
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host}`);
@@ -323,10 +402,18 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     }
     if (url.pathname === '/start-again') {
       data = sample();
+      joining.startAgain();
       return send(200, { startedAgain: true });
     }
+    if (url.pathname === '/sent-link' && request.method === 'GET') return send(...joining.sentLink(`http://${request.headers.host}`, url.searchParams.get('email')));
 
     if (url.pathname.startsWith('/auth/v1/')) {
+      // Joining and signing in through the form. The PIN and the address are never written to the log.
+      const joiningAnswer = joining.answer(data.users, request.method, url, body);
+      if (joiningAnswer) {
+        note(`auth ${request.method} ${url.pathname} ${url.searchParams.get('grant_type') ?? ''} -> ${joiningAnswer[0]}`);
+        return send(...joiningAnswer);
+      }
       const user = data.users.find((candidate) => candidate.id === userIdIn(request.headers.authorization));
       if (url.pathname === '/auth/v1/user' && request.method === 'GET') {
         note(`auth user ${user ? user.id : 'nobody'}`);
