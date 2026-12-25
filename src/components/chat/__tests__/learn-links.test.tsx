@@ -64,7 +64,7 @@ describe('the Learn links under an answer in Ask', () => {
     boot('RSI compares recent rises with recent falls.');
     await ask('What is RSI?');
     await screen.findByText('RSI compares recent rises with recent falls.');
-    const link = within(screen.getByRole('list', { name: 'Learn' })).getByRole('link', { name: 'Learn: RSI in plain words' });
+    const link = within(await screen.findByRole('list', { name: 'Learn' })).getByRole('link', { name: 'Learn: RSI in plain words' });
     expect(link.getAttribute('href')).toBe('/education/lesson/lyra-itself/rsi-in-plain-words');
   });
 
@@ -72,6 +72,9 @@ describe('the Learn links under an answer in Ask', () => {
     boot('HLDN scores 82 today.');
     await ask("What is HLDN's score today?");
     await screen.findByText('HLDN scores 82 today.');
+    // The links load after the answer, so give them their turn before saying there are none.
+    await import('@/components/chat/LearnLinks');
+    await new Promise((done) => setTimeout(done, 0));
     expect(screen.queryByRole('list', { name: 'Learn' })).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ describe('the words that lead from Ask to Learn', () => {
   });
 
   it('gives each term to one page, in lower case', () => {
-    const all = LEARN_TERMS.flatMap(({ terms }) => terms);
+    const all = LEARN_TERMS.flatMap(({ terms, ends = [] }) => [...terms, ...ends]);
     expect(new Set(all).size).toBe(all.length);
     for (const term of all) expect(term, term).toBe(term.toLowerCase().trim());
   });
@@ -46,6 +46,7 @@ describe('the Learn links for a question', () => {
   it('reads a hyphen as a space and allows a plural', () => {
     expect(titles('What is the 200-day moving average?')).toEqual(['Moving Averages']);
     expect(titles('Do moving averages matter?')).toEqual(['Moving Averages']);
+    expect(titles('Is it above its 200-day average?')).toEqual(['Moving Averages']);
     expect(titles('risk-reward on CNDL')).toEqual(['Risk/Reward Ratio']);
   });
 
@@ -67,6 +68,36 @@ describe('the Learn links for a question', () => {
     }
     expect(learnLinksFor(null)).toEqual([]);
     expect(learnLinksFor(undefined)).toEqual([]);
+  });
+
+  it('reads a share question only where the question ends on it', () => {
+    for (const question of ['What is a share?', 'what is a stock', 'So what are shares?', 'What are stocks.']) expect(titles(question), question).toEqual(['What a share is']);
+    for (const question of ['What are stocks doing today?', 'What is a stock split?', 'What is a share buyback?', 'What is a stock option?']) {
+      expect(learnLinksFor(question), question).toEqual([]);
+    }
+  });
+
+  it('does not take an everyday word for a lesson', () => {
+    for (const question of [
+      'What did HLDN do over the last 50 days?',
+      'How has it moved over the past 200 days?',
+      'Is CNDL near its 50-day high?',
+      'Which charts can you show me?',
+      'Are defensive weapons makers in the scan?',
+      'Does antibiotic resistance matter for this company?',
+      'How much to put in super each year?',
+    ]) {
+      expect(learnLinksFor(question), question).toEqual([]);
+    }
+  });
+
+  it('knows the long and the short name', () => {
+    expect(titles('What is earnings per share?')).toEqual(['Earnings per share growth']);
+    expect(titles('What is EPS?')).toEqual(['Earnings per share growth']);
+    expect(titles('How do I read a candlestick?')).toEqual(['Candle Closes & Timeframes']);
+    expect(titles('Which chart should I look at?')).toEqual(['Timeframes - which chart to read']);
+    expect(titles('Where is the resistance level on HLDN?')).toEqual(['Support & Resistance']);
+    expect(titles('Are defensive stocks leading?')).toEqual(['Inside the share market']);
   });
 
   it('gives none for a subject Learn has no page on yet', () => {
