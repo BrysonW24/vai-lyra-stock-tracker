@@ -80,6 +80,9 @@ function daysOf(payload: Record<string, unknown>): NonNullable<MarketContextSnap
     axjo: day(all.axjo),
     gold: day(all.gold),
     audusd: day(all.audusd),
+    vix: day(all.vix),
+    yield_10y: day(all.yield_10y),
+    oil: day(all.oil),
   };
 }
 
