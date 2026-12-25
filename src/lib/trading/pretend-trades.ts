@@ -22,12 +22,14 @@ export type ResultDays = (typeof RESULT_DAYS)[number];
 const COLUMNS =
   'paper_trade_id, symbol, bought_at, reason, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
   'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
-  'paper_trades(entry_price, price_day:signal_snapshot->>priceDay, exit_time, exit_price)';
+  'paper_trades(entry_price, price_day:signal_snapshot->>priceDay, reasons:signal_snapshot->reasons, exit_time, exit_price)';
 
 interface TradeRow {
   entry_price: number | null;
   /** The day the price paid is from. Missing on a trade saved before it was kept. */
   price_day?: string | null;
+  /** The reason tags Lyra showed on the buy sheet, as kept with the trade. Missing on a trade saved before they were kept. */
+  reasons?: unknown;
   exit_time: string | null;
   exit_price: number | null;
 }
@@ -68,11 +70,13 @@ export interface ResultStep {
   /** The day it is read, on the stock's own exchange. Null past the end of the exchange's holiday list. */
   dueOn: string | null;
   /**
-   * 'in': read. 'due': the day has not come, or came too lately for the nightly job to have saved it.
+   * 'in': read. 'due': the day has not come, or came too lately for the nightly job to have saved it (`late`).
    * 'not_read': still no figure DAYS_TO_SAVE days after it, so the page must not call it due. Not final: the
    * job tries again every night, and a figure that turns up is shown.
    */
   state: 'in' | 'due' | 'not_read';
+  /** Due, and its day has already passed: the page must not name that day as still to come. */
+  late: boolean;
   move: Move | null;
 }
 
@@ -88,6 +92,11 @@ export interface PretendTrade {
   symbol: string;
   /** Why they made it, in their own words. Null when they gave none. */
   reason: string | null;
+  /**
+   * What Lyra's scan showed on the buy sheet, as its tags read, and the day that scan's price is from. An empty list:
+   * kept, and there was nothing to show. Null: none was kept, as on every trade made before they were.
+   */
+  lyraReasons: { tags: string[]; day: string } | null;
   currency: string | null;
   /** The exchange's own day. The result days are counted from the day the price is from, which can be earlier. */
   boughtOn: string;
@@ -185,6 +194,15 @@ function level(at: unknown, reachedOn: string | null, checkedTo: string | null):
   return set === null ? null : { price: set, reachedOn, checkedTo };
 }
 
+/** The tags as the sheet showed them. Null unless a list was kept; a part of it that is not a tag is left out. */
+function tagsKept(kept: unknown): string[] | null {
+  if (!Array.isArray(kept)) return null;
+  return kept.flatMap((each) => {
+    const short = each && typeof each === 'object' ? (each as { short?: unknown }).short : null;
+    return typeof short === 'string' && short.trim() ? [short.trim().slice(0, 60)] : [];
+  });
+}
+
 /** One idea as the page shows it. Pure. */
 export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   const exchange = exchangeOf(row.symbol);
@@ -202,17 +220,20 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   const steps = RESULT_DAYS.map((days): ResultStep => {
     const pct = number(results[days][0]);
     const dueOn = tradingDayAfter(from, days, exchange);
-    if (pct !== null) return { days, dueOn, state: 'in', move: { pct, indexPct: number(results[days][1]) } };
-    return { days, dueOn, state: dueOn !== null && today > plusDays(dueOn, DAYS_TO_SAVE) ? 'not_read' : 'due', move: null };
+    if (pct !== null) return { days, dueOn, state: 'in', late: false, move: { pct, indexPct: number(results[days][1]) } };
+    const notRead = dueOn !== null && today > plusDays(dueOn, DAYS_TO_SAVE);
+    return { days, dueOn, state: notRead ? 'not_read' : 'due', late: !notRead && dueOn !== null && today > dueOn, move: null };
   });
   const last = steps.filter((step) => step.move !== null).at(-1);
 
+  const tags = tagsKept(row.paper_trades?.reasons);
   const soldAt = row.paper_trades?.exit_time ?? null;
   const soldMove = moved(boughtPrice, price(row.paper_trades?.exit_price));
   return {
     id: row.paper_trade_id,
     symbol: row.symbol,
     reason: row.reason?.trim() || null,
+    lyraReasons: tags ? { tags, day: from } : null,
     currency: row.currency,
     boughtOn,
     countedFrom: from,

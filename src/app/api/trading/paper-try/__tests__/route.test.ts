@@ -153,6 +153,18 @@ describe('two taps', () => {
     });
   });
 
+  it('keeps with the trade the reason tags the sheet showed, worked out from the scan at the buy', async () => {
+    const first = await check();
+    const shown = (first as unknown as { reasons: Array<{ short: string; long: string }> }).reasons;
+    expect(Array.isArray(shown)).toBe(true);
+    expect(await ask({ action: 'buy', ...first.order, token: first.token, idea })).toMatchObject({ ok: true });
+    // The same tags, in the trade's own snapshot beside the day its price is from: Lyra's part, not the reader's reason.
+    const kept = (db.saves[0] as { p_signal: { reasons: unknown; priceDay: string } }).p_signal;
+    expect(kept.reasons).toEqual(shown);
+    expect(kept.priceDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(db.saves[0]).toMatchObject({ p_idea: { reason: 'Sales are growing' } });
+  });
+
   it('writes the price, score and index itself, on that trade and that reader only', async () => {
     await buy();
     const wrote = db.service.filter((call) => call.action !== 'select');
