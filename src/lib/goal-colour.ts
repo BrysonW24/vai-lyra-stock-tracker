@@ -1,4 +1,4 @@
-import { addDays } from '@/lib/goal';
+import { addDays, addMonths } from '@/lib/goal';
 import { BACKWARDS_MEANING, BACKWARDS_PCT, goingBackwards, type Backwards, type HeldLot, type PriceBook } from '@/lib/goal-backwards';
 import { wholeMoneyNamed } from '@/lib/money-named';
 import { currencyOf } from '@/lib/portfolio-totals';
@@ -90,7 +90,8 @@ export const heldLots = (holdings: PortfolioHolding[]): HeldLot[] =>
     boughtOn: holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null,
   }));
 
-export type GoalColour = Backwards | { state: 'unreadable'; symbol: string; missing: 'split' | 'cost' | 'sale' };
+/** `withSold`: a share sold in the months the figure covers is counted in it, so the card must not say it is only the shares held today. */
+export type GoalColour = (Backwards & { withSold?: boolean }) | { state: 'unreadable'; symbol: string; missing: 'split' | 'cost' | 'sale' };
 
 /** The colour for a book today. A share whose split could not be read has no count to trust, so there is no colour and it is named. */
 export function goalColour(holdings: PortfolioHolding[], closes: Record<string, CloseSeries | null | undefined>, rate: (currency: string) => number | null, today: string, /** Shares sold in the past months (`colourSales`). */ sold: readonly HeldLot[] = []): GoalColour {
@@ -102,6 +103,11 @@ export function goalColour(holdings: PortfolioHolding[], closes: Record<string, 
   // A share bought during a month starts it at what was paid. With none saved, that is what is missing, not a price Lyra failed to read.
   if (result.state === 'unreadable' && result.missing === 'price' && holdings.some((holding) => counted(holding) && holding.symbol === result.symbol && !(holding.averagePrice > 0))) {
     return { state: 'unreadable', symbol: result.symbol, missing: 'cost' };
+  }
+  if (result.state === 'amber' || result.state === 'red') {
+    // Amber speaks of the past month and red of the past three: a sale since then is in the figure.
+    const since = addMonths(today, result.state === 'red' ? -3 : -1) ?? today;
+    if (sold.some((lot) => typeof lot.soldOn === 'string' && lot.soldOn > since)) return { ...result, withSold: true };
   }
   return result;
 }
@@ -142,11 +148,14 @@ export function colourNote(colour: GoalColour): ColourNote | null {
     };
   }
   const red = colour.state === 'red';
+  // Whose fall it is, in the same sentence, and true of the figure beside it.
+  const whose = colour.withSold ? 'Your shares, with what you sold,' : 'The shares you hold today';
+  const fell = Math.abs(colour.changePct).toFixed(1);
   return {
     kind: red ? 'trouble' : 'caution',
-    headline: `The shares you hold today have fallen ${Math.abs(colour.changePct).toFixed(1)}% in a month`,
+    headline: `${whose} have fallen ${fell === '0.0' ? 'less than 0.1' : fell}% in a month`,
     lines: [
-      ...(red ? [`The shares you hold today fell more than ${BACKWARDS_PCT}% for the third month in a row.`] : []),
+      ...(red ? [`${whose} fell more than ${BACKWARDS_PCT}% for the third month in a row.`] : []),
       // A share that took off less than one whole unit of its currency would read as taking off nothing.
       ...colour.reasons.filter((reason) => Math.abs(reason.change) >= 0.5).map((reason) => `${reason.symbol} took off ${wholeMoneyNamed(Math.abs(reason.change), reason.currency)}.`),
     ],

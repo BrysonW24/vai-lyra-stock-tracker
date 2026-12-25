@@ -104,7 +104,11 @@ describe('shares sold in the past months', () => {
     // Held today: one level share. On that alone there is no colour.
     expect(colour({ TST2: flat }, [kept])).toEqual({ state: 'neutral' });
     // With the sale read, the months it fell in still count, up to the day it was sold and at what it went for.
-    expect(colour({ TST2: flat, 'TST1.AX': fall }, [kept], 'lots' in sales ? sales.lots : [])).toMatchObject({ state: 'red', reasons: [{ symbol: 'TST1.AX', currency: 'AUD' }] });
+    expect(colour({ TST2: flat, 'TST1.AX': fall }, [kept], 'lots' in sales ? sales.lots : [])).toMatchObject({ state: 'red', withSold: true, reasons: [{ symbol: 'TST1.AX', currency: 'AUD' }] });
+    // A sale from before the months the figure covers is not in it.
+    const older = colour({ TST2: flat, 'TST1.AX': fallingFor(20), 'OLD.AX': flat }, [holding(), kept], [{ symbol: 'OLD.AX', currency: 'AUD', quantity: 10, boughtPrice: 100, boughtOn: '2025-01-01', soldOn: addDays(TODAY, -100)!, soldPrice: 100 }]);
+    expect(older).toMatchObject({ state: 'amber' });
+    expect(older).not.toHaveProperty('withSold');
   });
 
   it('a rising share that was sold does not turn the card red in months the reader’s shares rose', () => {
@@ -112,6 +116,7 @@ describe('shares sold in the past months', () => {
     const rising = (ago: number) => 100 + 2 * Math.max(0, 120 - ago);
     // On the share still held alone, three months of falls: red.
     expect(colour({ TST2: fallingFor(120) }, [falling])).toMatchObject({ state: 'red' });
+    expect(colour({ TST2: fallingFor(120) }, [falling])).not.toHaveProperty('withSold');
     // With the sale read, the sold share's rise counts up to the day it was sold: the reader's shares rose, so no colour.
     const sales = colourSales(sold([parcel(10, rising)]), TODAY);
     expect(colour({ TST2: fallingFor(120), 'TST1.AX': rising }, [falling], 'lots' in sales ? sales.lots : [])).toEqual({ state: 'neutral' });
@@ -159,6 +164,18 @@ describe('what the card says', () => {
       lines: ['NVDA took off US$820.', 'BHP.AX took off A$960.'],
       meaning: { label: 'What amber means', lines: [...BACKWARDS_MEANING.amber, BACKWARDS_MEANING.counted, ...SOLD_COUNTED] },
     });
+  });
+
+  it('says whose fall it is, truly: the shares held today, or with what was sold when a sale is in the figure', () => {
+    const reasons = [{ symbol: 'NVDA', currency: 'USD', change: -820 }];
+    expect(colourNote({ state: 'amber', changePct: -3.1, reasons })!.headline).toBe('The shares you hold today have fallen 3.1% in a month');
+    expect(colourNote({ state: 'amber', changePct: -3.1, reasons, withSold: true })!.headline).toBe('Your shares, with what you sold, have fallen 3.1% in a month');
+    expect(colourNote({ state: 'red', changePct: -4.6, reasons })!.lines[0]).toBe('The shares you hold today fell more than 1% for the third month in a row.');
+    const sold = colourNote({ state: 'red', changePct: -4.6, reasons, withSold: true })!;
+    expect([sold.headline, sold.lines[0]]).toEqual(['Your shares, with what you sold, have fallen 4.6% in a month', 'Your shares, with what you sold, fell more than 1% for the third month in a row.']);
+    expect(JSON.stringify(sold)).not.toContain('you hold today');
+    // A fall that rounds to nothing is never said as 0.0%.
+    expect(colourNote({ state: 'amber', changePct: -0.04, reasons })!.headline).toBe('The shares you hold today have fallen less than 0.1% in a month');
   });
 
   it('leaves out a share that took off less than one whole unit, which would read as nothing', () => {
@@ -244,6 +261,16 @@ describe('the read before Home is drawn', () => {
       return symbol === 'TST2' ? { ...got, dates: got.dates.slice(0, -40), closes: got.closes.slice(0, -40) } : got;
     };
     expect(await readGoalColour(input, { read: old as never, readSales: noSales })).toEqual({ state: 'unreadable', symbol: 'TST2', missing: 'price' });
+  });
+
+  it('through the whole read: a rising share that was sold does not make a red card', async () => {
+    // Held: AAA.AX, 100 shares, falling 0.2 a day for 120 days. Sold 3 days ago: WIN.AX, 1,000 shares, rising 0.4 a day.
+    const win = (ago: number) => 160 - 0.4 * ago;
+    const own = { holdings: [holding({ symbol: 'AAA.AX' })], fx: { usdPer: { AUD: 0.65 } } as never, baseCurrency: 'AUD', today: TODAY };
+    const read = reads({ 'AAA.AX': fallingFor(120), 'WIN.AX': win });
+    expect(await readGoalColour(own, { read, readSales: noSales })).toMatchObject({ state: 'red' });
+    const withSale = async () => sold([parcel(3, win, { symbol: 'WIN.AX', shares: 1_000, sharesToday: 1_000, cost: 100_000, worth: win(3) * 1_000 })]);
+    expect(await readGoalColour(own, { read, readSales: withSale })).toEqual({ state: 'neutral' });
   });
 
   it('waits for the day’s rate and the reader’s currency only once the closes are asked for', async () => {
