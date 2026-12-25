@@ -43,12 +43,17 @@ export function WhereItSitsCard({ sits, exchange, answer }: { sits?: CompanyFact
       {without ? <p className="break-words text-sub text-ink-2">{without}</p> : null}
       <p className="break-words text-small text-ink-3">
         {sits ? (
-          <>
+          <span className="block">
             <a href={sits.sourceUrl} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>Address from SEC</a>
-            {`, read ${writtenDay(localDayIso(new Date(sits.readAt)))}. `}
+            {`, read ${writtenDay(localDayIso(new Date(sits.readAt)))}`}
+          </span>
+        ) : null}
+        {rank ? (
+          <>
+            <span className="block">{`Size is its latest price times the shares it reported on ${writtenDay(rank.sharesOn)}`}</span>
+            <span className="block">Industry named by SEC</span>
           </>
         ) : null}
-        {rank ? `Size is its latest price times the shares it reported on ${writtenDay(rank.sharesOn)}. Industry named by SEC.` : null}
       </p>
     </CompanyCard>
   );

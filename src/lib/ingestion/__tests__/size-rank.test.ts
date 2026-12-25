@@ -81,7 +81,8 @@ describe('the read', () => {
   it('says a read that failed is unread, never a company with nothing to compare', async () => {
     expect(await readSizeRank(database({ data: null, error: { message: 'down' } }).db, 'NWR', signals, NOW)).toBe('unread');
     expect(await readSizeRank(null, 'NWR', signals, NOW)).toBe('unread');
-    stored.values.mockRejectedValue(new Error('down'));
+    // How the read of the sizes answers when it fails: no rows, and no error.
+    stored.values.mockResolvedValue({});
     expect(await readSizeRank(database({ data: industries, error: null }).db, 'NWR', signals, NOW)).toBe('unread');
   });
 

@@ -88,7 +88,8 @@ export async function readSizeRank(db: FactsDb | null, symbol: string, signals: 
       (db.from('company_facts') as Query).select('symbol,value,read_at').eq('fact', 'sits').limit(1000),
       readCompanyValues(),
     ]);
-    if (industries.error || !Array.isArray(industries.data)) return 'unread';
+    // The sizes answer a failed read with no rows at all, and once stored there is never none.
+    if (industries.error || !Array.isArray(industries.data) || Object.keys(values).length === 0) return 'unread';
     return rankBySize(symbol, signals, industries.data as IndustryRow[], values, now);
   } catch {
     return 'unread';

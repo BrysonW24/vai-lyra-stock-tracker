@@ -35,5 +35,6 @@ export function ofWords({ of, withoutSize, industry, usd }: SizeRank): string {
 /** Why there is no place, in a line, or null when there is nothing to say. */
 export function noPlaceWords(answer: RankAnswer | 'unread'): string | null {
   if (answer === 'unread') return 'Its place by size did not load.';
-  return answer && 'noSize' in answer ? `No place by size. ${NO_FIGURE_WORDS[answer.noSize]}.` : null;
+  // The reason follows a colon, so it starts small, unless it starts with a name such as SEC.
+  return answer && 'noSize' in answer ? `No place by size: ${NO_FIGURE_WORDS[answer.noSize].replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase())}.` : null;
 }

@@ -29,8 +29,9 @@ it('gives the town, the exchange, the place and the size, with the day and sourc
   await show({ facts: { sits } }, { rank });
   expect(card()).toContain('Pittsburgh, United States · Nasdaq');
   expect(card()).toContain('2nd largest of 6 companies Lyra scans in industrial machinery, worth US$9.6bn');
-  expect(card()).toContain('Address from SEC, read 21 Dec 2026.');
-  expect(card()).toContain('the shares it reported on 30 Oct 2026. Industry named by SEC.');
+  expect(card()).toContain('Address from SEC, read 21 Dec 2026');
+  expect(card()).toContain('the shares it reported on 30 Oct 2026');
+  expect(screen.getByText('Industry named by SEC')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Address from SEC' }).getAttribute('href')).toBe(SEC);
 });
 
@@ -48,12 +49,12 @@ it('says the count is only of companies with a known size when some have none', 
 
 it('shows the town alone when there is nothing to compare it with', async () => {
   await show({ facts: { sits } }, null);
-  expect(card()).toBe('Where it sitsPittsburgh, United States · NasdaqAddress from SEC, read 21 Dec 2026. ');
+  expect(card()).toBe('Where it sitsPittsburgh, United States · NasdaqAddress from SEC, read 21 Dec 2026');
   expect(screen.queryByRole('img')).toBeNull();
 });
 
 it.each([
-  [{ noSize: 'share_classes' } as const, 'No place by size. More than one kind of share, and the count for this one is not known.'],
+  [{ noSize: 'share_classes' } as const, 'No place by size: more than one kind of share, and the count for this one is not known.'],
   ['unread' as const, 'Its place by size did not load.'],
 ])('says why there is no place (%o)', async (answer, words) => {
   await show({ facts: { sits } }, answer);
