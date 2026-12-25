@@ -39,6 +39,20 @@ describe('Dividends coming on Portfolio', () => {
     expect(within(card()).getByRole('img').getAttribute('aria-label')).toMatch(/^Dividends in the next three months: EXA .*about \$10; EXB /);
   });
 
+  it('waits in the shape it will have: its sentences and a row a holding, up to the six it lists', () => {
+    request.mockReturnValue(new Promise(() => {}));
+    const rows = () => card().querySelectorAll('[data-skeleton="row"]').length;
+    const { unmount } = draw([held('EXA'), held('EXB'), held('OLD', { retired: true })]);
+    expect(rows()).toBe(2);
+    const room = [...card().querySelectorAll('p')];
+    expect(room[0]!.textContent).toContain('Amounts are before tax.');
+    // Room only: nothing is shown or read out before it is known.
+    expect(room.every((line) => line.classList.contains('invisible') && line.closest('[aria-hidden]'))).toBe(true);
+    unmount();
+    draw(['EXA', 'EXB', 'EXC', 'EXD', 'EXE', 'EXF', 'EXG', 'EXH'].map((name) => held(name)));
+    expect(rows()).toBe(6);
+  });
+
   it('says it could not read them, and never that none are due', async () => {
     request.mockResolvedValue(null);
     draw([held('EXA')]);

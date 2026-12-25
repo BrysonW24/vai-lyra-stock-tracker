@@ -1678,7 +1678,7 @@ export const TRACKS: Track[] = [
             },
             line: 'The band widens when the price gets jumpy.',
             lines: [
-              'The band sits two standard deviations each side of the 20-day average.',
+              'The usual setting puts the band two standard deviations each side of the 20-day average.',
               'That is a measure of how much the price has been moving.',
               'Here 82% of closes are inside it.',
               'A touch of the edge is not a signal: in a strong run the price can follow the edge for weeks.',
@@ -1815,7 +1815,7 @@ export const TRACKS: Track[] = [
             line: 'Oversold can stay oversold.',
             lines: [
               'RSI runs from 0 to 100.',
-              'Above 70 is called overbought, under 30 oversold.',
+              'By the usual setting, above 70 is called overbought and under 30 oversold.',
               'Both describe how hard the buying or selling has been.',
               'Here RSI was under 30 on 48 days, and the price fell another 25%, from $81 to $61.',
               'What RSI is saying shows the same at the top.',
@@ -1828,7 +1828,7 @@ export const TRACKS: Track[] = [
             on: { kind: 'sketch', ...RSI_CHECK, label: 'A made-up RSI from September to December: over 70 early on, between the lines in October, under 30 in December', caption: 'Made-up figures over three months' },
             answers: [
               { value: 'over', label: 'Early October, RSI near 95', why: 'RSI is over 70 there, which is called overbought: the buying has been hard.', spot: placeBeside(31, 5), shows: { kind: 'sketch', ...RSI_MISTAKES.over, label: 'The same RSI, with the part over 70 named as overbought', caption: 'Made-up figures over three months' } },
-              { value: 'between', label: 'Late October, RSI near 54', why: 'Between 30 and 70, RSI is neither overbought nor oversold.', spot: placeBeside(52, 46), shows: { kind: 'sketch', ...RSI_MISTAKES.between, label: 'The same RSI, with the part between 30 and 70 named', caption: 'Made-up figures over three months' } },
+              { value: 'between', label: 'Late October, RSI near 54', why: 'Between the usual lines at 30 and 70, RSI is called neither overbought nor oversold.', spot: placeBeside(52, 46), shows: { kind: 'sketch', ...RSI_MISTAKES.between, label: 'The same RSI, with the part between 30 and 70 named', caption: 'Made-up figures over three months' } },
               { value: 'under', label: 'December, RSI near 13', why: 'The selling has been hard, which is what oversold describes, and it does not say the fall is over.', spot: placeBeside(86, 87) },
             ],
             right: 'under',
@@ -1868,7 +1868,7 @@ export const TRACKS: Track[] = [
             },
             line: 'A high RSI can stay high.',
             lines: [
-              'In a strong rise, RSI can sit above 70 for weeks.',
+              'In a strong rise, RSI can sit for weeks above 70, the usual line for "bought hard".',
               'So "bought hard" does not mean "about to fall".',
               'The turn says more than the number.',
               'Read it beside the trend, never on its own.',

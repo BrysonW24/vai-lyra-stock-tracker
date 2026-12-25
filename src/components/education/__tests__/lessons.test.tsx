@@ -230,6 +230,15 @@ describe('the lessons as written', () => {
     expect(taught.filter(tellsToTrade)).toEqual([]);
   });
 
+  it('calls the lines at 30 and 70 and the width of the band usual settings, not findings of its own', () => {
+    const taught = (id: string) => lessons.flatMap(({ lesson }) => (lesson.id === id ? lesson.cards : [])).flatMap((card) => ('lines' in card ? card.lines : []));
+    const naming = (id: string, setting: RegExp) => taught(id).filter((line) => setting.test(line));
+    for (const [id, setting] of [['overbought-and-oversold', /above 70/i], ['what-rsi-is-saying', /above 70/i], ['bollinger-bands', /standard deviations/i]] as const) {
+      expect(naming(id, setting), id).toHaveLength(1);
+      expect(naming(id, setting)[0], id).toMatch(/\busual (setting|line)\b/);
+    }
+  });
+
   it('says where a real person said it, and the day it was read, on the card that quotes them', () => {
     const quoting = lessons.flatMap(({ lesson }) => lesson.cards).filter((card) => 'lines' in card && [card.line, ...card.lines].join(' ').includes('Druckenmiller'));
     expect(quoting).toHaveLength(2);
