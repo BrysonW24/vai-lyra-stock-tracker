@@ -37,6 +37,13 @@ describe('The chart', () => {
     expect((bars[1].lastElementChild as HTMLElement).style.left).toBe(`${(100 * 37) / 95}%`);
   });
 
+  it('says under a lead that the strongest flags still lost money, and says no such thing without one', () => {
+    const { rerender } = render(<StrongerFlagsCard calibration={read([...flags(92, 70, 80, { return_20d: -4, scan_return_20d: -10 }), ...flags(77, 0, 80, { return_20d: -14, scan_return_20d: -10 })])} passed={false} />);
+    expect(chart().textContent).toContain('Stronger flags beat the average more often, not proven yet.80 of the 80 flags scored 90 and over still lost money after costs.');
+    rerender(<StrongerFlagsCard calibration={read(LIVE)} passed={false} />);
+    expect(chart().textContent).not.toContain('lost money');
+  });
+
   it('draws no bar for a band with too few flags, says so, and still gives its count', () => {
     render(<StrongerFlagsCard calibration={read([...flags(92, 11, 19), ...flags(77, 45, 88)])} passed={false} />);
     const small = screen.getByRole('button', { name: /^90 and over/ });

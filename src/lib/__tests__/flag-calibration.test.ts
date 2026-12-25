@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { againstWords, beatWords, differenceRange, flagCalibration, flagsBehindBands, likelyRange, orderWords, paidWords, type FlagRow } from '../flag-calibration';
+import { againstWords, beatWords, differenceRange, flagCalibration, flagsBehindBands, likelyRange, stillLostWords, orderWords, paidWords, type FlagRow } from '../flag-calibration';
 import { testScore } from '../score-test';
 
 const NOW = new Date('2026-12-24T12:00:00Z');
@@ -266,14 +266,30 @@ describe('against the average name, as the chart draws it', () => {
 
   it('never calls a lead proven while the score has not passed its market test', () => {
     const rows = [...flags(92, 70, 80), ...flags(77, 20, 80)];
-    expect(words(rows, false)).toBe('Stronger flags paid more often, not proven yet.');
+    expect(words(rows, false)).toBe('Stronger flags beat the average more often, not proven yet.');
     const proven = { against: read(rows).against, proven: true };
-    expect(againstWords(proven, true)).toBe('Stronger flags paid more often.');
-    expect(againstWords(proven, false)).toBe('Stronger flags paid more often, not proven yet.');
+    expect(againstWords(proven, true)).toBe('Stronger flags beat the average more often.');
+    expect(againstWords(proven, false)).toBe('Stronger flags beat the average more often, not proven yet.');
+  });
+
+  it('says a lead over a falling average was still a loss, with its count', () => {
+    // The average fell 10%. `beat` flags fell only 4% and the rest fell 14%: 0 of 160 paid.
+    const falling = (score: number, beat: number, of: number, best = -4) =>
+      Array.from({ length: of }, (_, i) => flag(score, i < beat ? best : -14, { day: (i % 6) * 28, scan_return_20d: -10 }));
+    const lost = read([...falling(92, 70, 80), ...falling(77, 20, 80)]);
+    expect(lost.strong.paid).toBe(0);
+    expect(againstWords(lost, false)).toBe('Stronger flags beat the average more often, not proven yet.');
+    expect(stillLostWords(lost.against!)).toBe('80 of the 80 flags scored 90 and over still lost money after costs.');
+    // Seventy of eighty made money, and only the lower band lost.
+    expect(stillLostWords(read([...falling(92, 70, 80, 3), ...falling(77, 20, 80)]).against!)).toBeNull();
+    // Half is not most.
+    expect(read([...falling(92, 40, 80, 3), ...falling(77, 5, 80)]).against!.topLost).toBeNull();
+    // Without a lead there is nothing to temper.
+    expect(stillLostWords(read([...falling(92, 40, 80), ...falling(77, 40, 80)]).against!)).toBeNull();
   });
 
   it('says less often, level, unclear and too few, each only when the counts do', () => {
-    expect(words([...flags(92, 20, 80), ...flags(77, 60, 80)])).toBe('Stronger flags paid less often.');
+    expect(words([...flags(92, 20, 80), ...flags(77, 60, 80)])).toBe('Stronger flags beat the average less often.');
     expect(words([...flags(92, 200, 400), ...flags(82, 201, 400), ...flags(77, 199, 400)])).toBe('A higher score has not helped.');
     // Production on 25 December 2026.
     expect(words([...flags(92, 46, 96), ...flags(87, 37, 95), ...flags(82, 47, 112), ...flags(77, 126, 254)])).toBe('No clear difference between the bands yet.');

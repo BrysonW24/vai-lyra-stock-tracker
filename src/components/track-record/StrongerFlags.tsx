@@ -5,7 +5,7 @@ import { Clock } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { Sheet } from '@/components/ScreenKitForms';
 import { LogoTile } from '@/components/LogoTile';
-import { againstWords, likelyRange, type AgainstAverage, type BandCount, type FlagBand, type FlagCalibration, type MeasuredFlag, type MiddleGap } from '@/lib/flag-calibration';
+import { againstWords, likelyRange, stillLostWords, type AgainstAverage, type BandCount, type FlagBand, type FlagCalibration, type MeasuredFlag, type MiddleGap } from '@/lib/flag-calibration';
 import { roundsToNothing } from '@/lib/format';
 import { tradingCurrency } from '@/lib/fx';
 import { moneyNamed } from '@/lib/money-named';
@@ -96,6 +96,7 @@ export function StrongerFlagsCard({ calibration, passed }: { calibration: FlagCa
   // A reply kept from before the chart was drawn lacks its comparison. It is measured again within minutes.
   if (!against) return null;
   const all = strong.againstAverage;
+  const stillLost = stillLostWords(against);
   const waiting = strong.waiting === 1 ? '1 more is waiting for its 20 days' : `${withCommas(strong.waiting)} more are waiting for their 20 days`;
   return (
     <section aria-label="Did stronger flags pay?" className="terminal-panel rounded-panel">
@@ -126,7 +127,10 @@ export function StrongerFlagsCard({ calibration, passed }: { calibration: FlagCa
             ))}
           </ul>
           {bands.some((band) => enough(band.againstAverage)) ? <Keys /> : null}
-          <p className="text-sub font-semibold text-ink">{againstWords(calibration, passed)}</p>
+          <div className="grid gap-[4px]">
+            <p className="text-sub font-semibold text-ink">{againstWords(calibration, passed)}</p>
+            {stillLost ? <p className="text-sub text-ink-2">{stillLost}</p> : null}
+          </div>
         </div>
       )}
       {open ? <BandSheet key={open.label} band={open} days={calibration.days} against={against} onClose={() => setOpen(null)} /> : null}

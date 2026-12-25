@@ -380,21 +380,26 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
           )}
 
           <div className={test ? 'grid gap-[12px] xl:grid-cols-[3fr_2fr] xl:items-start xl:gap-[16px]' : 'grid gap-[12px]'}>
-            {test ? (
-              <div className="grid gap-[12px]">
-                <ScoreVerdictCard test={test} measuredAt={data.measuredAt} />
-                {calibration ? <StrongerFlagsCard calibration={calibration} passed={test.passMark === 'passed'} /> : null}
+            {test ? <ScoreVerdictCard test={test} measuredAt={data.measuredAt} /> : null}
+            {/* On a laptop the chart and its two cards are a row of their own under the verdict, side by side as drawn. */}
+            {test && calibration ? (
+              <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+                <StrongerFlagsCard calibration={calibration} passed={test.passMark === 'passed'} />
+              </div>
+            ) : null}
+            {calibration ? (
+              <div className="grid gap-[12px] empty:hidden xl:col-start-2 xl:row-start-2">
+                {/* On a phone it is one tap down, behind each bar. */}
+                {against && calibration.strong.againstAverage ? (
+                  <div className="hidden xl:block">
+                    <ByHowMuchCard against={against} title="By how much" />
+                  </div>
+                ) : null}
+                {calibration.forming?.againstAverage ? <NotYetStrongCard band={calibration.forming} /> : null}
               </div>
             ) : null}
 
-            <div className="grid gap-[12px]">
-              {/* Beside the chart on a laptop, as drawn. On a phone it is one tap down, behind each bar. */}
-              {against && calibration.strong.againstAverage ? (
-                <div className="hidden xl:block">
-                  <ByHowMuchCard against={against} title="By how much" />
-                </div>
-              ) : null}
-              {calibration?.forming?.againstAverage ? <NotYetStrongCard band={calibration.forming} /> : null}
+            <div className={`grid gap-[12px] ${test ? 'xl:col-start-2 xl:row-start-1' : ''}`}>
               <ListCard>
                 {/* The win rate, one tap down: on its own at the top it read as "it works" on a day the test
                     says that is not shown. */}
@@ -471,7 +476,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                   </OpeningRow>
                 )}
                 {calibration?.strong.againstAverage ? (
-                  <OpeningRow name="How sure is this?" icon={Gauge} group="practice" chevron="right">
+                  <OpeningRow name="How sure is this?" second="The likely range for each score band" icon={Gauge} group="practice" chevron="right">
                     <HowSureIsThis bands={calibration.bands} />
                   </OpeningRow>
                 ) : null}

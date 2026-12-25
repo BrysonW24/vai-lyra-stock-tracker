@@ -92,6 +92,8 @@ export interface AgainstAverage {
   /** How far ahead the flags that beat the average finished, and how far behind the rest. Null with too few. */
   ahead: MiddleGap | null;
   behind: MiddleGap | null;
+  /** The highest band compared, when most of its flags lost money after costs. Beating the average can still be a loss. */
+  topLost: { label: string; lost: number; measured: number } | null;
 }
 
 /** One measured Strong flag, as the list behind a band shows it. Returns are percents, before costs. */
@@ -221,12 +223,13 @@ const LEVEL_RANGE = 20;
 const LEVEL_GAP = 3;
 
 /** The chart's own comparison. The bars show how often a flag beat the average name, so its sentence is about that too. */
-function againstAverage(strongFlags: FlagRow[], bands: BandCount[]): AgainstAverage {
+function againstAverage(strongFlags: FlagRow[], bands: FlagBand[]): AgainstAverage {
   const gaps = strongFlags.map(gapOf).filter(isNumber);
   // A band too small to draw is too small to compare.
-  const drawn: Paid[] = bands.flatMap(({ againstAverage: of }) => (of && of.measured >= MIN_SAMPLE_FOR_CONFIDENCE ? [{ paid: of.beat, measured: of.measured }] : []));
+  const drawn = bands.flatMap(({ label, againstAverage: of }) => (of && of.measured >= MIN_SAMPLE_FOR_CONFIDENCE ? [{ label, paid: of.beat, measured: of.measured }] : []));
   const [top, bottom] = [drawn[0], drawn.at(-1)];
   const shares = drawn.map(({ paid, measured }) => (100 * paid) / measured);
+  const lost = strongFlags.filter((row) => gapOf(row) !== null && bandOf(row) === top?.label && row.return_20d! < ROUND_TRIP_COST_PCT).length;
   let order: BandOrder = 'cannot_tell';
   if (top && bottom && drawn.length > 1) {
     if (clearlyMore(top, bottom) && rises(drawn)) order = 'stronger_paid_more';
@@ -240,6 +243,7 @@ function againstAverage(strongFlags: FlagRow[], bands: BandCount[]): AgainstAver
       Math.max(...shares) - Math.min(...shares) < LEVEL_GAP,
     ahead: middleOf(gaps.filter((gap) => gap > 0)),
     behind: middleOf(gaps.filter((gap) => gap <= 0)),
+    topLost: top && lost > top.measured / 2 ? { label: top.label, lost, measured: top.measured } : null,
   };
 }
 
@@ -343,12 +347,19 @@ export function orderWords({ order, proven }: Pick<FlagCalibration, 'order' | 'p
 export function againstWords({ against, proven }: Pick<FlagCalibration, 'against' | 'proven'>, passed: boolean): string {
   switch (against?.order) {
     case 'stronger_paid_more':
-      return proven && passed ? 'Stronger flags paid more often.' : 'Stronger flags paid more often, not proven yet.';
+      return proven && passed ? 'Stronger flags beat the average more often.' : 'Stronger flags beat the average more often, not proven yet.';
     case 'stronger_paid_less':
-      return 'Stronger flags paid less often.';
+      return 'Stronger flags beat the average less often.';
     case 'no_clear_difference':
       return against.level ? 'A higher score has not helped.' : 'No clear difference between the bands yet.';
     default:
       return 'Too few to compare the bands.';
   }
+}
+
+/** Said under a lead, when beating the average still meant losing money for most of the strongest flags. */
+export function stillLostWords(against: AgainstAverage): string | null {
+  const top = against.topLost;
+  if (against.order !== 'stronger_paid_more' || !top) return null;
+  return `${top.lost.toLocaleString('en-US')} of the ${top.measured.toLocaleString('en-US')} flags scored ${top.label} still lost money after costs.`;
 }
