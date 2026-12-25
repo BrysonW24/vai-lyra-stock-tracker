@@ -80,7 +80,7 @@ function TrackCard({ track, progress }: { track: Track; progress: LearnProgress 
 }
 
 /**
- * Every written lesson as a tile led by its own picture, in its track (learn-lessons-list-visual-b-v3.html). Done comes
+ * Every written lesson as a tile led by its own picture, in its track (learn-lessons-list-visual-d-v3.html). Done comes
  * only from the progress this device keeps, so until it is read, and where it cannot be, the tiles carry no mark
  * and the counts say how many lessons there are and nothing about how many are done.
  */

@@ -1,23 +1,26 @@
 /**
- * Small pictures drawn for a lesson's tile (learn-lessons-list-visual-b-v3.html), for lessons whose own picture says
+ * Small pictures drawn for a lesson's tile (learn-lessons-list-visual-d-v3.html), for lessons whose own picture says
  * too much to shrink. Each is one plain shape with no words and no numbers: the tile's title says which lesson it is,
  * so a colour never has to. A lesson not listed here shows its own picture small (`LessonThumb`).
  *
  * The key is the lesson's `id` in lessons.ts. Nothing here is a figure to read: the lesson has the real picture.
  */
-export type TileInk = 'ink' | 'quiet' | 'rule' | 'one' | 'two' | 'accent' | 'positive' | 'negative' | 'panel';
+export type TileInk = 'ink' | 'quiet' | 'rule' | 'one' | 'two' | 'accent' | 'positive' | 'negative' | 'panel' | 'well';
 
 /** One mark, drawn in order. Points are "x,y x,y"; a box is its left, top, width and height. `faint` is how much of a fill shows, 0 to 1. */
 export type TilePart =
   | { line: string; ink: TileInk; thick?: number; dash?: string }
   | { area: string; ink: TileInk; faint?: number }
   | { box: [number, number, number, number]; ink: TileInk; faint?: number }
-  | { dot: [number, number]; ink: TileInk };
+  | { dot: [number, number]; ink: TileInk; /** A ring in the colour, empty inside: something waiting. */ hollow?: boolean };
 
 /** `stretch` fills the tile's width on a sheet 100 by 40. Without it the sheet is 120 by 36 and keeps its shape, for dots and squares. */
 export type TileSketch = { stretch?: boolean; parts: TilePart[] };
 
 const DASH = '4 3';
+
+/** Where nothing is made and nothing is lost. */
+const NOUGHT: TilePart = { line: '4,20 116,20', ink: 'rule', dash: '3 3' };
 
 /** Three rows of eight equal companies, one of them red. */
 const BASKET: TilePart[] = Array.from({ length: 24 }, (_, place) => ({
@@ -165,6 +168,87 @@ export const LESSON_TILES: Record<string, TileSketch> = {
       { line: '0,37 100,37', ink: 'quiet', dash: '3 3' },
       { line: '2,37 50,4', ink: 'positive', thick: 3 },
       { line: '50,4 98,23.8', ink: 'negative', thick: 3 },
+    ],
+  },
+  // The price, and two averages of it that cross.
+  'moving-averages': {
+    parts: [
+      { line: '4,24 14,28 24,21 34,25 44,17 54,20 64,12 74,15 84,8 94,11 104,5 116,7', ink: 'quiet', thick: 1.5 },
+      { line: '4,22 40,22 80,17 116,13', ink: 'two', thick: 2 },
+      { line: '4,27 40,23 80,12 116,7', ink: 'one', thick: 2 },
+      { dot: [52.5, 20.4], ink: 'ink' },
+    ],
+  },
+  // Still rising, and slower each week.
+  momentum: { parts: [{ line: '4,32 16,22 30,14 46,9 64,6.5 84,5.2 100,4.6 116,4.2', ink: 'one', thick: 2.5 }] },
+  // A band that is narrow, then wide.
+  'bollinger-bands': {
+    parts: [
+      { area: '4,14 30,14 52,13 70,9 90,5 116,3 116,33 90,31 70,27 52,23 30,22 4,22', ink: 'one', faint: 0.18 },
+      { line: '4,18 18,17 30,19 44,18 56,16 68,21 80,12 92,24 104,14 116,20', ink: 'ink', thick: 2 },
+    ],
+  },
+  // Under the lower mark, and staying there.
+  'overbought-and-oversold': {
+    parts: [
+      { line: '4,8 116,8', ink: 'quiet', dash: '3 3' },
+      { line: '4,26 116,26', ink: 'quiet', dash: '3 3' },
+      { line: '4,12 20,15 36,19 52,24 64,29 78,31 92,30 104,32 116,30', ink: 'one', thick: 2 },
+      { dot: [57, 26], ink: 'two' },
+    ],
+  },
+  // Two lines, and the gap between them.
+  'macd-in-one-picture': {
+    parts: [
+      { area: '4,28 30,22 60,13 90,7 116,4 116,20 90,21 60,23 30,26', ink: 'one', faint: 0.22 },
+      { line: '4,28 30,22 60,13 90,7 116,4', ink: 'one', thick: 2 },
+      { line: '4,28 30,26 60,23 90,21 116,20', ink: 'two', thick: 2, dash: DASH },
+    ],
+  },
+  // The price up to today, and a blank after it.
+  'what-an-indicator-cannot-tell-you': {
+    parts: [
+      { line: '4,26 16,22 28,24 40,17 52,19 64,12 72,14', ink: 'ink', thick: 2 },
+      { line: '72,3 72,33', ink: 'quiet', dash: '3 3' },
+      { box: [78, 4, 38, 28], ink: 'well' },
+      { line: '78,4 116,4 116,32 78,32 78,4', ink: 'quiet', dash: '3 3' },
+    ],
+  },
+  // One order at the price now, and one waiting at a level.
+  'order-types': {
+    parts: [
+      { line: '4,26 116,26', ink: 'one', thick: 1.5, dash: DASH },
+      { line: '4,14 22,9 40,13 58,8 76,12 90,10', ink: 'ink', thick: 2 },
+      { dot: [90, 10], ink: 'ink' },
+      { dot: [104, 26], ink: 'one', hollow: true },
+    ],
+  },
+  // A price that jumps down past its stop.
+  'stops-and-stop-limits': {
+    parts: [
+      { line: '4,18 116,18', ink: 'one', thick: 1.5, dash: DASH },
+      { line: '4,6 22,9 40,8 58,12', ink: 'ink', thick: 2 },
+      { line: '58,12 58,30', ink: 'two', thick: 2, dash: '3 3' },
+      { line: '58,30 78,28 98,31 116,29', ink: 'ink', thick: 2 },
+    ],
+  },
+  // The next three are one picture read three ways: what is made as the price rises, with a dot where it is nought.
+  'short-selling': { parts: [NOUGHT, { line: '4,4 116,34', ink: 'ink', thick: 2.5 }, { dot: [63.7, 20], ink: 'two' }] },
+  'options-a-call': { parts: [NOUGHT, { line: '4,28 58,28 116,4', ink: 'ink', thick: 2.5 }, { dot: [77.3, 20], ink: 'two' }] },
+  'options-a-put': { parts: [NOUGHT, { line: '4,4 62,28 116,28', ink: 'ink', thick: 2.5 }, { dot: [42.7, 20], ink: 'two' }] },
+  // The same fall, with your own money and with borrowed money on top.
+  'margin-loans': {
+    parts: [
+      { line: '4,6 116,14', ink: 'ink', thick: 2.5 },
+      { line: '4,6 116,32', ink: 'two', thick: 2.5 },
+      { dot: [4, 6], ink: 'ink' },
+    ],
+  },
+  // A small zigzag, and a bigger one that ends lower.
+  'leveraged-and-inverse-funds': {
+    parts: [
+      { line: '4,16 22,12 40,16 58,12 76,16 94,12 116,16', ink: 'ink', thick: 2 },
+      { line: '4,16 22,6 40,18 58,9 76,22 94,14 116,27', ink: 'two', thick: 2, dash: DASH },
     ],
   },
 };

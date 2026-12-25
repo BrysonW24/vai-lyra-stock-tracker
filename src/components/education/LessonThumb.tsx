@@ -106,17 +106,17 @@ function Drawn({ picture }: { picture: LessonPicture }) {
 
 const STROKE: Record<TileInk, string> = {
   ink: 'stroke-ink', quiet: 'stroke-ink-3', rule: 'stroke-line-strong', one: 'stroke-series-1', two: 'stroke-series-2',
-  accent: 'stroke-accent', positive: 'stroke-positive', negative: 'stroke-negative', panel: 'stroke-panel',
+  accent: 'stroke-accent', positive: 'stroke-positive', negative: 'stroke-negative', panel: 'stroke-panel', well: 'stroke-well',
 };
 const FILL: Record<TileInk, string> = {
   ink: 'fill-ink', quiet: 'fill-ink-3', rule: 'fill-line-strong', one: 'fill-series-1', two: 'fill-series-2',
-  accent: 'fill-accent', positive: 'fill-positive', negative: 'fill-negative', panel: 'fill-panel',
+  accent: 'fill-accent', positive: 'fill-positive', negative: 'fill-negative', panel: 'fill-panel', well: 'fill-well',
 };
 
 function Mark({ part }: { part: TilePart }) {
   if ('line' in part) return <polyline points={part.line} fill="none" className={STROKE[part.ink]} strokeWidth={part.thick ?? 1} strokeDasharray={part.dash} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
   if ('area' in part) return <polygon points={part.area} className={FILL[part.ink]} fillOpacity={part.faint} />;
-  if ('dot' in part) return <circle cx={part.dot[0]} cy={part.dot[1]} r={3} className={FILL[part.ink]} />;
+  if ('dot' in part) return <circle cx={part.dot[0]} cy={part.dot[1]} r={3} className={part.hollow ? `fill-panel ${STROKE[part.ink]}` : FILL[part.ink]} strokeWidth={part.hollow ? 2 : undefined} />;
   const [x, y, width, height] = part.box;
   return <rect x={x} y={y} width={width} height={height} className={FILL[part.ink]} fillOpacity={part.faint} />;
 }
@@ -124,7 +124,7 @@ function Mark({ part }: { part: TilePart }) {
 const BOX = 'block h-[36px] w-full';
 
 /**
- * A lesson's picture for its tile, small and without words (learn-lessons-list-visual-b-v3.html): the shape drawn for
+ * A lesson's picture for its tile, small and without words (learn-lessons-list-visual-d-v3.html): the shape drawn for
  * its tile where it has one, else the same picture its own page shows. It has no scale because it teaches nothing on
  * its own, and a screen reader skips it: the tile's title says what it is.
  */
