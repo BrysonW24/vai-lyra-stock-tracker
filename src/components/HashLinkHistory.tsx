@@ -12,6 +12,8 @@ import { usePathname, useSearchParams } from 'next/navigation';
  * there, adds no second entry, and jumps and moves the keyboard as it always does.
  * An entry the browser still made alone (a press before the app had started) is handed over when it appears.
  * One listener in the root layout covers every page and every # link.
+ *
+ * It also brings the reader of a copied # link to its section, when the browser could not: see `landOnSection`.
  */
 export function HashLinkHistory() {
   // The search is read in the browser only, so the pages built ahead of time stay that way.
@@ -41,6 +43,48 @@ export function adoptEntry(shown: { pathname: string; search: string }, { histor
   else location.reload();
 }
 
+/** The reader's own moves. After any of them the page is theirs, and is not moved for them. */
+const READER_MOVES = ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+/**
+ * Brings the reader of a copied # link to its section when the browser could not. Returns the way to stop.
+ *
+ * The browser looks for the section while the page loads, and stops when loading ends. A page that arrives behind
+ * the loading screen keeps its text hidden until React shows it, at the earliest 0.3 seconds after first paint.
+ * On a fast load that is after the browser has stopped looking, and the reader is left at the top of the page.
+ * So when the section is drawn, and nobody has moved the page yet, it is scrolled to as the browser would have.
+ * Only for an address that was opened: after Reload, Back or Forward the browser puts the reader where they were.
+ */
+export function landOnSection({ document, location, performance }: Pick<Window, 'document' | 'location' | 'performance'>): () => void {
+  const view = document.defaultView;
+  const [opened] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  let id = '';
+  try {
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    // An address no section can have.
+  }
+  if (!view || !id || (opened && opened.type !== 'navigate')) return () => {};
+
+  const watcher = new view.MutationObserver(() => land());
+  const stop = () => {
+    watcher.disconnect();
+    for (const move of READER_MOVES) view.removeEventListener(move, stop);
+  };
+  /** Scrolls to the section once it is drawn. A section with no box yet is still hidden, and is waited for. */
+  const land = () => {
+    if (view.scrollY > 0) return stop();
+    const section = document.getElementById(id);
+    if (!section || section.getClientRects().length === 0) return;
+    stop();
+    section.scrollIntoView();
+  };
+  watcher.observe(document.body, { childList: true, subtree: true });
+  for (const move of READER_MOVES) view.addEventListener(move, stop, { passive: true });
+  land();
+  return stop;
+}
+
 function Listener() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
@@ -48,6 +92,9 @@ function Listener() {
   useEffect(() => {
     shown.current = { pathname, search };
   }, [pathname, search]);
+
+  // Once, for the address the page was opened at. A # link pressed later is the browser's, and it finds its section.
+  useEffect(() => landOnSection(window), []);
 
   useEffect(() => {
     // The browser says popstate for a # link too, before anything else hears of it.
