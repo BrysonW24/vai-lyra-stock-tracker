@@ -1,0 +1,7 @@
+{
+  "title": "A stop or target is not called wrong while you type it",
+  "highlights": [
+    "On a pretend trade, \"Needs to be above the price.\" no longer appears on the first digit. It waits until you leave the box or the number is as long as the price, and goes as soon as the number is right."
+  ],
+  "bump": "patch"
+}
