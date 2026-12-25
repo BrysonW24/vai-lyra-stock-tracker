@@ -489,13 +489,15 @@ describe('Alerts on a browser that has not granted Push', () => {
   it('on the demo tour: a carried Push choice is kept when another switch is saved', async () => {
     configured = true;
     document.cookie = 'lyra_demo=1; path=/';
-    saveDemoCarryover({ ...createInitialOnboardingState('full_setup'), alerts: { ...DEFAULT_ALERTS, pushEnabled: true } }, '2026-12-11T00:00:00Z');
+    saveDemoCarryover({ ...createInitialOnboardingState('full_setup'), alerts: { ...DEFAULT_ALERTS, pushEnabled: true }, skipped: ['alerts', 'capital'] }, '2026-12-11T00:00:00Z');
     open('alerts');
     fireEvent.click(await screen.findByRole('switch', { name: /Macro/i }));
 
     await pressContinue();
     expect(setupWrites()).toEqual([]);
     expect(loadDemoCarryover()?.alerts).toMatchObject({ macroAlerts: true, pushEnabled: true });
+    // Answered here, so sign-up saves it and Home does not ask again. The other one still waits.
+    expect(loadDemoCarryover()?.skipped).toEqual(['capital']);
   });
 });
 

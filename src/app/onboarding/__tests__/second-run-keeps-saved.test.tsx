@@ -763,17 +763,18 @@ describe('a first run whose currency did not save, tried again', () => {
   });
 });
 
-/** Signs in after the tour: its setup is offered on the Save screen. */
+/** Signs in after the tour: joining opens on what you own, and nothing is asked again. */
 async function openTourSetup() {
   cleanup();
   document.cookie = 'lyra_demo=; path=/; max-age=0';
   document.cookie = 'lyra_onboarded=; path=/; max-age=0';
   window.history.replaceState(null, '', '/onboarding');
   render(<OnboardingPage />);
-  await screen.findByText(/Your demo setup is ready to keep/);
+  fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 }
-/** Found by its words: jsdom cannot compute this screen's safe-area padding, which a search by role asks for. */
-const saveTourSetup = async () => fireEvent.click(await screen.findByText('Save to my account'));
+/** The last screen's button, which saves everything that came along. */
+const saveTourSetup = async () => fireEvent.click(await screen.findByRole('button', { name: 'Open Home' }));
 
 describe('a tour\'s setup saved to an account that already has answers in NZD, but no finished mark', () => {
   const carry = (more: Partial<OnboardingState>) =>

@@ -70,7 +70,6 @@ import { StrategyPicker, type StrategyValue } from '@/components/onboarding/Stra
 import { SceneSlider } from '@/components/activation/SceneSlider';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
-import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
 import { addDeviceLists, clearDemoCarryover, haveFromDevice, loadDemoCarryover, saveDemoCarryover, withDeviceLists } from '@/lib/demo-carryover';
 
 /** Fire-and-forget activation beacon (closed slug set; not sent without an account, server no-ops anon). */
@@ -281,7 +280,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState | null>(null);
   const [currentStep, setCurrentStep] = useState<number>(FIRST_QUESTION);
-  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover'>('questionnaire');
+  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete'>('questionnaire');
   const [isSaving, setIsSaving] = useState(false);
   // Set when the save met an alert choice the reader already made and left it alone: the finish says so before Home.
   const [alertsKept, setAlertsKept] = useState<string | null>(null);
@@ -464,14 +463,12 @@ export default function OnboardingPage() {
       }
       setPhase('questionnaire');
     } else if (carried) {
-      // Post-signup demo carryover: the visitor built a FULL setup in the read-only demo tour.
-      // Rehydrate all of it and fast-path - skip the reveal + primer they already saw and land on
-      // a one-tap "save your demo setup to your account" confirmation, instead of replaying the
-      // whole questionnaire from scratch.
-      // Its amounts were typed beside its own currency, which they keep whatever the account holds.
+      // A setup finished on Look around, then an account (join-in-five-v3.html, "Arriving from Look around with holdings"):
+      // it opens on what you own, as every new account does, with each answer kept. Nothing is saved before the reader
+      // presses, and finishing saves all of it. Its amounts keep the currency they were typed beside.
       const setup = onAccount ? withDeviceLists(carried) : carried;
-      setState(setup.capital ? openMoneyFresh(setup) : setup);
-      setPhase('carryover');
+      setState({ ...(setup.capital ? openMoneyFresh(setup) : setup), firstQuestion: OWN_AT });
+      setCurrentStep(BEAT_STEPS.holdings);
       logActivation('demo_carryover_resumed');
     } else {
       // A visitor who kept holdings or names without running setup: they are in the lists, so finishing saves them.
@@ -526,12 +523,9 @@ export default function OnboardingPage() {
     };
   }, [onMoneyStep]);
 
-  // Checkpoint progress on every change so it's resumable; cleared on completion. The 'carryover'
-  // fast-path is deliberately NOT checkpointed - its source of truth is the demo-carryover snapshot
-  // (which drives the branch on mount), so persisting it to the resume checkpoint would be redundant
-  // and could resurrect the confirm screen after the user has moved into the questionnaire.
+  // Checkpoint progress on every change so it's resumable; cleared on completion.
   useEffect(() => {
-    if (hydrated && state && phase !== 'complete' && phase !== 'carryover') {
+    if (hydrated && state && phase !== 'complete') {
       saveOnboardingProgress({ state, currentStep, phase, savedAt: new Date().toISOString() });
     }
   }, [hydrated, state, currentStep, phase]);
@@ -879,8 +873,8 @@ export default function OnboardingPage() {
   const handleFinish = async (given?: OnboardingState, to = '/', then?: () => void) => {
     const run = given ?? onScreen;
     // The button a failed save is tried again with.
-    const onLast = run.firstQuestion === LAST_AT && phase === 'questionnaire';
-    const again = phase === 'carryover' ? 'Save to my account' : onLast ? 'Open Home' : 'Continue';
+    const onLast = run.firstQuestion === LAST_AT;
+    const again = onLast ? 'Open Home' : 'Continue';
     if (isSaving) return;
     setIsSaving(true);
     setSaveError(null);
@@ -1206,25 +1200,6 @@ export default function OnboardingPage() {
     }
   };
 
-  // Fast-path for a post-signup demo visitor: one tap saves the setup they built in the demo to
-  // their new account, no questionnaire replay. Rendered here (after handleFinish is defined)
-  // because it wires straight into it; "Review & edit" drops into the normal prefilled flow.
-  if (phase === 'carryover') {
-    return (
-      <DemoCarryoverConfirm
-        state={state}
-        saving={isSaving}
-        error={saveError}
-        onSave={() => void handleFinish()}
-        onReview={() => {
-          setState({ ...state, firstQuestion: OWN_AT });
-          setCurrentStep(BEAT_STEPS.holdings);
-          setPhase('questionnaire');
-        }}
-      />
-    );
-  }
-
   const renderStep = () => {
     switch (currentStep) {
       case 2: // Operator Profile
@@ -1411,8 +1386,10 @@ export default function OnboardingPage() {
         finish={(to, then) => {
           // The questions setup no longer asks wait on Home, under "Finish setting up". One already answered does not.
           const had = answeredBeats(state);
-          const asks: Beat[] = ['profile', 'markets', 'watchlist', 'holdings', ...(isSupabaseConfigured() ? ['alerts' as const] : [])];
-          const final = skipBeats([...asks.filter((beat) => !had.includes(beat)), 'strategy', 'capital']);
+          const asks: Beat[] = ['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital', ...(isSupabaseConfigured() ? ['alerts' as const] : [])];
+          const left = skipBeats(asks.filter((beat) => !had.includes(beat)));
+          // Skipped on an earlier run and answered since: it is saved, and not asked for again. What you own was asked just now.
+          const final = { ...left, skipped: left.skipped?.filter((beat) => beat === 'holdings' || !had.includes(beat)) };
           setState(final);
           void handleFinish(final, to, then);
         }}

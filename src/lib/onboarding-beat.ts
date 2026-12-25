@@ -9,7 +9,7 @@ import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import type { AlertPreferences, OnboardingState } from '@/lib/onboarding';
-import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure, profileAnswered, type MoneyFigure } from '@/lib/onboarding-save';
+import { capitalAnswered, classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure, profileAnswered, strategyAnswered, type MoneyFigure } from '@/lib/onboarding-save';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { saveDeviceProfile } from '@/lib/preferences/device';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -33,7 +33,7 @@ export const LAST_AT = 11;
 export const placeOf = (saved: number, account: boolean): number =>
   saved === LAST_AT || saved === OWN_AT ? saved : saved === GOAL_AT ? (account ? GOAL_AT : LAST_AT) : OWN_AT;
 
-const STEP_BEATS: Partial<Record<number, Beat>> = { 2: 'profile', 3: 'markets', 4: 'watchlist', 5: 'holdings', 8: 'alerts' };
+const STEP_BEATS: Partial<Record<number, Beat>> = { 2: 'profile', 3: 'markets', 4: 'watchlist', 5: 'holdings', 6: 'strategy', 8: 'alerts' };
 
 /**
  * The questions this run has answers to: brought from the device, or answered before setup was five screens. A part
@@ -45,6 +45,9 @@ export function answeredBeats(state: OnboardingState): Beat[] {
   if (state.capTiers?.length) beats.add('markets');
   if (state.watchlist.length) beats.add('watchlist');
   if (state.portfolio.length) beats.add('holdings');
+  if (strategyAnswered(state.strategy)) beats.add('strategy');
+  // Not by its step: the AUD that Money opens on is no answer, and must not go over the account's own currency.
+  if (capitalAnswered(state.capital)) beats.add('capital');
   return [...beats];
 }
 
@@ -232,6 +235,10 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
     } as const)[beat];
     const update: Partial<OnboardingState> = {};
     for (const field of fields) Object.assign(update, { [field]: state[field] });
+    // Answered now, so sign-up saves it and does not ask again, even where setup skipped it.
+    const step = Object.keys(STEP_BEATS).map(Number).find((number) => STEP_BEATS[number] === beat);
+    update.skipped = carried.skipped?.filter((left) => left !== beat);
+    if (step) update.completedSteps = [...new Set([...carried.completedSteps, step])];
     saveDemoCarryover({ ...carried, ...update }, new Date().toISOString());
   }
   return saved ? refused : [...refused, 'your setup summary on this device'];
