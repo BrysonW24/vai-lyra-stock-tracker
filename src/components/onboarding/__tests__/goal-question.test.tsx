@@ -206,4 +206,14 @@ describe('the goal question in setup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByLabelText('Target')).toBeTruthy());
   });
+
+  it('asks for no currency, and saves none, when only the account could not be read', async () => {
+    const answers = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+      url === '/api/account' && !init?.method ? { ok: false, status: 503, json: async () => ({ ok: false, readFailed: true }) } : answers(url, init));
+    render(<GoalQuestion onNext={() => {}} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Your account could not be read just now.');
+    expect(screen.queryByLabelText('Target')).toBeNull();
+    expect(writes).toEqual([]);
+  });
 });

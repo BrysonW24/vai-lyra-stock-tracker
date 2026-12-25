@@ -7,6 +7,7 @@ import { getThemeCompanies } from '@/lib/world-radar';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { getFundMovesRead } from '@/lib/investor-filings';
 import { fundStatusWords } from '@/lib/world-radar';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { Notice } from '@/components/ScreenKit';
 import { readSignalHistory } from '@/lib/signal-history';
 import { bookTotals } from '@/lib/portfolio-totals';
@@ -36,6 +37,8 @@ export default async function PlanPage({ searchParams }: Props) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
   const constraints = await getUserConstraints().catch(() => null);
+  // Without their cash the plan would open on the example amount, as if they had saved none.
+  if (constraints?.unread) return <AppShell data={data}><DataUnavailable what="your cash and currency" /></AppShell>;
   const companies = getThemeCompanies();
   const funds = await getFundMovesRead();
   const fundMoves = funds.moves;

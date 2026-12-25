@@ -1,5 +1,6 @@
 import 'server-only';
 import { GOAL_COLUMNS, planFromRow, type SavedGoal } from '@/lib/goal-input';
+import { nobodySignedIn } from '@/lib/auth/sign-in-check';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /**
@@ -14,9 +15,8 @@ export async function readSavedGoal(): Promise<SavedGoalRead> {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return { state: 'signed_out' };
     const { data: auth, error: authError } = await supabase.auth.getUser();
-    // A sign-in service that can't be reached is not a signed-out reader.
-    if (authError?.name === 'AuthRetryableFetchError') return { state: 'unread' };
-    if (!auth.user) return { state: 'signed_out' };
+    // A sign-in that could not be checked is not a signed-out reader.
+    if (!auth.user) return { state: nobodySignedIn(authError) ? 'signed_out' : 'unread' };
     const { data, error } = await supabase.from('account_goals').select(GOAL_COLUMNS).eq('user_id', auth.user.id).maybeSingle();
     if (error) return { state: 'unread' };
     if (!data) return { state: 'none' };

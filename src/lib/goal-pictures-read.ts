@@ -3,6 +3,7 @@ import { limitFromRow } from '@/lib/fall-limit';
 import { monthWords } from '@/lib/goal-chart';
 import { marketPictures, type MarketPictures } from '@/lib/goal-pictures';
 import { readUsMarketHistory } from '@/lib/market/us-market-history';
+import { nobodySignedIn } from '@/lib/auth/sign-in-check';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /** The last month a history holds, as YYYY-MM-01. */
@@ -32,7 +33,7 @@ export async function readFallLimit(): Promise<FallLimitRead> {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return { state: 'none' };
     const { data: session, error: sessionError } = await supabase.auth.getUser();
-    if (!session.user) return { state: sessionError?.name === 'AuthRetryableFetchError' ? 'unread' : 'none' };
+    if (!session.user) return { state: nobodySignedIn(sessionError) ? 'none' : 'unread' };
     const { data, error } = await supabase.from('account_fall_limits').select('limit_pct').eq('user_id', session.user.id).maybeSingle();
     if (error) return { state: 'unread' };
     if (!data) return { state: 'none' };
