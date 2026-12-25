@@ -61,6 +61,8 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const [tour, setTour] = useState(false);
   const [form, setForm] = useState(Boolean(start));
   const [loading, setLoading] = useState(true);
+  /** The last read of the account failed: the figures on screen are an earlier reading. */
+  const [stale, setStale] = useState(false);
   const [closeError, setCloseError] = useState('');
   const [details, setDetails] = useState(false);
   const [attempt, setAttempt] = useState(false);
@@ -92,8 +94,10 @@ export function PaperBotView({ isTour, guest = false, start }: {
     try {
       const res = await fetch('/api/trading/paper-account');
       if (res.ok) setAccount((await res.json()) as Account);
+      // A failed read keeps the last reading on screen, and the page says that is what it is.
+      setStale(!res.ok);
     } catch {
-      /* Keep the last reading. */
+      setStale(true);
     } finally {
       setLoading(false);
     }
@@ -328,7 +332,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
       {!filled && <Action block quiet onClick={exit} disabled={!!busy}>Cancel</Action>}
     </> : <>
       {closeError && <Notice kind="trouble" headline={closeError} />}
-      <PaperAccountPanel account={account} loading={loading} onPropose={() => setForm(true)} closing={closing} onClosePosition={closePosition}>
+      <PaperAccountPanel account={account} loading={loading} stale={stale} onPropose={() => setForm(true)} closing={closing} onClosePosition={closePosition}>
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
           <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
         </OpeningRow>

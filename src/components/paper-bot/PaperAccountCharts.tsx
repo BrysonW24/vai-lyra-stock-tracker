@@ -57,6 +57,8 @@ interface Position {
   currentPrice: number; marketValue: number;
   unrealisedPnl: number; unrealisedPnlPct: number;
   currency?: 'USD' | 'AUD' | null;
+  /** Lyra has no price for it now: its value, percent and profit are worked from the entry price and say nothing. */
+  priceMissing?: boolean;
 }
 
 /** A share's price in the currency it trades in; plain dollars when the account does not name one. */
@@ -172,12 +174,30 @@ function HorizBars({ bars }: { bars: { label: string; pct: number; color: string
 
 // ─── P&L per position ────────────────────────────────────────────────────────
 function PnlBars({ positions, colors, currency }: { positions: Position[]; colors: string[]; currency?: string }) {
-  const max = Math.max(...positions.map(p => Math.abs(p.unrealisedPnlPct)), 0.1);
+  const max = Math.max(...positions.filter(p => !p.priceMissing).map(p => Math.abs(p.unrealisedPnlPct)), 0.1);
   return (
     <ul className="space-y-3">
       {positions.map((p, i) => {
         const up = p.unrealisedPnl >= 0;
         const barPct = Math.min(100, (Math.abs(p.unrealisedPnlPct) / max) * 100);
+        // No price now: no percent, no profit, no bar and no "now" figure, the same as the list above says.
+        if (p.priceMissing) return (
+          <li key={p.symbol} data-no-price>
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: colors[i % colors.length] }} />
+                <TickerLogo symbol={p.symbol} size={14} />
+                <span className="font-mono text-xs font-bold text-ink-title">{p.symbol}</span>
+              </div>
+              <span className="text-xs text-ink-3">No price yet</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-panel" />
+            <div className="flex justify-between mt-0.5 tabular-nums">
+              <span className="text-xs text-ink-dim/80">entry {priceOf(p, p.avgEntryPrice)}</span>
+              <span className="text-xs text-ink-dim/80">{p.quantity} shares</span>
+            </div>
+          </li>
+        );
         return (
           <li key={p.symbol}>
             <div className="flex items-center justify-between mb-1">

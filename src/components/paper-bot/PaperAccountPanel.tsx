@@ -15,6 +15,8 @@ import type { Account } from './paper-bot-types';
 interface PaperAccountPanelProps {
   account: Account | null;
   loading?: boolean;
+  /** The last read of the account failed, so what is shown is an earlier reading. */
+  stale?: boolean;
   closing: string | null;
   onClosePosition: (symbol: string) => void;
   onPropose?: () => void;
@@ -41,7 +43,7 @@ export const cashText = (amount: number, currency?: string) => currency !== unde
 /** True once the account has an open position or a closed trade: until then the page is its empty state. */
 export const hasPaperTrades = (account: Account | null) => !!account && (account.openPositions > 0 || account.closedTrades > 0);
 
-export function PaperAccountPanel({ account, closing, loading, onClosePosition, onPropose, children }: PaperAccountPanelProps) {
+export function PaperAccountPanel({ account, closing, loading, stale, onClosePosition, onPropose, children }: PaperAccountPanelProps) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const hasTrades = hasPaperTrades(account);
   const missing = account?.positions.some(p => p.priceMissing);
@@ -68,6 +70,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
         tone={left ? 'flat' : gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
         change={hasTrades && !missing && !left ? `${signed(gain)}${pct} since you started` : undefined} />
     </div>
+    {account && stale && <p role="status" className="px-1 text-sub text-ink-3">Lyra could not read your practice account just now, so these figures are from the last reading and a trade you just made or closed may not show yet.</p>}
     {account && !hasTrades ? (
       <section className="terminal-panel rounded-panel">
         <EmptyState icon={Bot} group="practice" line="No paper trades yet." second="Propose one and approve it yourself." action={propose} />
