@@ -21,6 +21,7 @@ import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
 import { planRowWords, planStatus, planTag, type PlanRead } from '@/lib/holding-plans';
+import { holdInView } from '@/components/hold-in-view';
 import { HoldingPage, OpenHoldingButton, useOpenedHolding, usePhone, type HoldingFigure } from '@/components/portfolio/HoldingPage';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
@@ -208,6 +209,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     planOpener.current = null;
     if (opener?.isConnected) window.requestAnimationFrame(() => opener.focus());
   }
+  // How many times the holdings list was asked for: each one brings it to the top, where it stays while the cards above fill in.
+  const [listAsked, setListAsked] = useState(0);
+  useEffect(() => {
+    const list = document.querySelector<HTMLElement>('[data-holdings-list]');
+    if (listAsked === 0 || !list) return;
+    list.focus({ preventScroll: true });
+    return holdInView(list);
+  }, [listAsked]);
   // The empty book's "Import from a broker" opens the add form with the import row open.
   const [importOpen, setImportOpen] = useState(false);
   const [importSaving, setImportSaving] = useState(false);
@@ -588,11 +597,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const mapDay = mapSession ? `${dayLabel(mapSession.day)}${mapSession.open ? ', so far' : ''}` : mapMoves.length ? mapWhen : null;
   /** A holding's stock page, for the cards that open one. */
   const stockPage = (symbol: string) => `/tickers/${symbol}`;
-  function showList() {
-    const list = document.querySelector<HTMLElement>('[data-holdings-list]');
-    list?.focus({ preventScroll: true });
-    list?.scrollIntoView?.({ block: 'start' });
-  }
+  const showList = () => setListAsked((count) => count + 1);
   // The gain since you bought, one line for each figure of worth. It sits one tap in, beside what was paid.
   const gainStats = gainLines.map((t): [string, string, string] => {
     const sign = t.pnl > 0 ? '+' : '';

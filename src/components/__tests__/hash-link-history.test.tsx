@@ -191,6 +191,32 @@ describe('a copied # link whose section is shown after the browser has stopped l
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
+  it('is kept in place while the page above it grows, until the page goes', async () => {
+    let grow = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { grow = callback; }
+      observe() {}
+      unobserve() {}
+      disconnect() { grow = () => {}; }
+    });
+    try {
+      const section = arrive();
+      const page = document.createElement('main');
+      document.body.append(page);
+      stop = open('navigate');
+      section.getClientRects = () => [{}] as unknown as DOMRectList;
+      page.append(section);
+      await Promise.resolve();
+      grow();
+      expect(scrolled).toHaveBeenCalledTimes(2);
+      stop();
+      grow();
+      expect(scrolled).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('is scrolled to at once when it is already drawn and the page is still at the top', async () => {
     await show(arrive());
     stop = open('navigate');

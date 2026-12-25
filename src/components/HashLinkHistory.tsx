@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { holdInView } from '@/components/hold-in-view';
 
 /**
  * Keeps Back and Forward working after a plain # link (Skip to content, a page's contents, the Telegram guide).
@@ -52,7 +53,8 @@ const READER_MOVES = ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown']
  * The browser looks for the section while the page loads, and stops when loading ends. A page that arrives behind
  * the loading screen keeps its text hidden until React shows it, at the earliest 0.3 seconds after first paint.
  * On a fast load that is after the browser has stopped looking, and the reader is left at the top of the page.
- * So when the section is drawn, and nobody has moved the page yet, it is scrolled to as the browser would have.
+ * So when the section is drawn, and nobody has moved the page yet, it is scrolled to as the browser would have, and
+ * stays there while what is above it is still arriving.
  * Only for an address that was opened: after Reload, Back or Forward the browser puts the reader where they were.
  */
 export function landOnSection({ document, location, performance }: Pick<Window, 'document' | 'location' | 'performance'>): () => void {
@@ -66,6 +68,7 @@ export function landOnSection({ document, location, performance }: Pick<Window, 
   }
   if (!view || !id || (opened && opened.type !== 'navigate')) return () => {};
 
+  let release = () => {};
   const watcher = new view.MutationObserver(() => land());
   const stop = () => {
     watcher.disconnect();
@@ -77,12 +80,15 @@ export function landOnSection({ document, location, performance }: Pick<Window, 
     const section = document.getElementById(id);
     if (!section || section.getClientRects().length === 0) return;
     stop();
-    section.scrollIntoView();
+    release = holdInView(section);
   };
   watcher.observe(document.body, { childList: true, subtree: true });
   for (const move of READER_MOVES) view.addEventListener(move, stop, { passive: true });
   land();
-  return stop;
+  return () => {
+    stop();
+    release();
+  };
 }
 
 function Listener() {

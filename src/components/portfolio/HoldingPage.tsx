@@ -6,6 +6,7 @@
  * /portfolio with no address of its own. On a wider screen a holding still opens in place under its row.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { holdInView } from '@/components/hold-in-view';
 import { Clock, SlidersHorizontal } from 'lucide-react';
 import { HandsOver } from '@/components/HandsOver';
 import { HoldingDividends } from '@/components/portfolio/DividendsPanel';
@@ -37,6 +38,11 @@ const viewIn = (state: unknown): string | null => {
 /** Moves the page itself. A test DOM without scrolling skips it. */
 const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
 
+const onScreen = (one: HTMLElement) => {
+  const { top, bottom, height } = one.getBoundingClientRect();
+  return height > 0 && bottom > 0 && top < window.innerHeight;
+};
+
 /** Everything on the page that opens this holding, in page order. */
 const waysTo = (key: string) => [...document.querySelectorAll<HTMLElement>('[data-open-holding]')].filter((way) => way.dataset.openHolding === key);
 
@@ -49,7 +55,7 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
   const shown = useRef<string | null>(null);
   const listTop = useRef(0);
   /** The way into the opened holding that was used, and whether it was a small chart: the page can draw more ways while the holding is open. */
-  const from = useRef<{ way: HTMLElement | null; tile: boolean }>({ way: null, tile: false });
+  const from = useRef<{ way: HTMLElement | null; tile: boolean; top: number | null }>({ way: null, tile: false, top: null });
   useEffect(() => {
     // A reload opens on the list, but the entry it reloaded may still name a holding: clear it (keeping
     // Next's own state), or Back from the next one would land on the old one.
@@ -81,19 +87,24 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
     const before = shown.current;
     shown.current = openedKey;
     if (openedKey || !before) return;
-    scrollPage(listTop.current);
     const ways = waysTo(before);
     // A small chart and a list row can open the same holding, and the charts can arrive while it is open. The one used
     // takes the keyboard back, or one of its kind if it was drawn again. With no word on which it was, it is the list's.
-    const { way, tile } = from.current;
+    const { way, tile, top } = from.current;
     const inTiles = (one: HTMLElement) => one.closest('[data-holding-tiles]') !== null;
     const back = ways.find((one) => one === way) ?? (way ? ways.filter((one) => inTiles(one) === tile).pop() : undefined) ?? ways.filter((one) => !inTiles(one)).pop() ?? ways[ways.length - 1];
     back?.focus({ preventScroll: true });
+    // The cards above the list are drawn again and fill in, so the page's old place is no longer the row's: the row
+    // goes back to its own height on the screen. With no row to go by, the page's place is the nearest there is.
+    if (back && top !== null) return holdInView(back, top);
+    scrollPage(listTop.current);
   }, [openedKey]);
   const openHolding = useCallback((key: string) => {
     listTop.current = document.documentElement.scrollTop;
-    const way = waysTo(key).find((one) => one === document.activeElement) ?? null;
-    from.current = { way, tile: way?.closest('[data-holding-tiles]') != null };
+    // Safari gives a tapped button no focus, so there it is the one on the screen.
+    const ways = waysTo(key);
+    const way = ways.find((one) => one === document.activeElement) ?? ways.find(onScreen) ?? null;
+    from.current = { way, tile: way?.closest('[data-holding-tiles]') != null, top: way && onScreen(way) ? way.getBoundingClientRect().top : null };
     const state = window.history.state as Record<string, unknown> | null;
     window.history.pushState({ ...(state ?? {}), [VIEW]: key }, '', window.location.href);
     setOpenedKey(key);
