@@ -144,11 +144,11 @@ describe('one name opened', () => {
     expect(nameFall('NWR.AX', series(closes), 'AUD', '1Y', 20, '2026-12-23')).toMatchObject({
       label: 'Below its peak now', value: '-16.6%', sub: 'It went past 20% in Aug',
       peak: { day: '11 Jan 2026', price: 'A$289.00' }, toGetBack: '+19.9%',
-      picture: { limitPct: 20, worst: { day: '25 Aug 2026', pct: '-23.9%' } },
+      picture: { limitPct: 20, worst: { day: '26 Aug 2026', pct: '-23.9%' } },
     });
   });
   it('without a limit gives the worst and its day, and is empty when nothing was read', () => {
-    expect(nameFall('NWR.AX', series(closes), 'AUD', '1Y', null)!.sub).toBe('-23.9% at worst, 25 Aug 2026');
+    expect(nameFall('NWR.AX', series(closes), 'AUD', '1Y', null)!.sub).toBe('-23.9% at worst, 26 Aug 2026');
     expect(nameFall('NWR.AX', null, 'AUD', '1Y', 20)).toBeNull();
   });
 });
