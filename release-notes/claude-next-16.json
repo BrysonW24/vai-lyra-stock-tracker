@@ -1,6 +1,7 @@
 {
-  "title": "Back works while a page is still loading",
+  "title": "Pages no longer get stuck on the old screen",
   "highlights": [
-    "Press Back while the next page is still loading and you stay on the page you went back to. The late page no longer takes its place."
+    "Press Back while the next page is still loading and you stay on the page you went back to. The late page no longer takes its place.",
+    "Save a goal on Home, or open a company in Small companies, and the new screen shows. Sometimes it had arrived but the old one stayed up until you reloaded."
   ]
 }
