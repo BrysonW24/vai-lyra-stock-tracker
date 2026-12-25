@@ -230,7 +230,8 @@ export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, 
   await started(page);
   if (charted) await expect(card.getByRole('list', { name: 'Lines in the chart' }).getByRole('listitem')).toHaveText([/^Your portfolio[+-]?\d+\.\d%$/, /^S&P 500[+-]?\d+\.\d%$/]);
   else await expect(card).toContainText('Not set against the S&P 500 yet');
-  await expect(total).toContainText(/\$[\d,]+In \d+ holdings?/);
+  // This build has no exchange rate, so the Australian share is in no total, and the row says so with its count.
+  await expect(total).toContainText(charted ? /\$[\d,]+In 2 holdings/ : /\$[\d,]+In 1 of 2 holdings/);
   await expectStill(page, reader);
   expect(await top(), 'the total is where it was in the first drawing').toBe(first);
 
