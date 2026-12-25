@@ -1343,20 +1343,7 @@
     "alerts_sent": 0,
     "payload": {}
    }
-  ],
-  "paper_accounts": [
-   {
-    "id": "80000000-0000-4000-8000-0000000771e5",
-    "user_id": "00000000-0000-4000-8000-0000000771e5",
-    "name": "Practice account",
-    "starting_cash": 5000,
-    "current_cash": 5000,
-    "currency": "USD",
-    "created_at": "2026-02-01T00:00:00Z"
-   }
-  ],
-  "paper_trades": [],
-  "paper_positions": []
+  ]
  },
  "scan": {
   "only_for": [
