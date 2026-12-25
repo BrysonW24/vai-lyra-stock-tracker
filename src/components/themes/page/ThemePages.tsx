@@ -11,9 +11,9 @@ import { ICON, IconTile } from '@/components/ScreenKit';
 import { LogoTile } from '@/components/LogoTile';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { writtenDay } from '@/lib/local-day';
-import { fundCount, PARTS, sourcesOf, tileBlock, type PartId, type Source, type ThemeFacts } from '@/lib/theme-facts';
+import { fundCount, linesOf, PARTS, sourcesOf, tileBlock, type PartId, type Source, type ThemeFacts } from '@/lib/theme-facts';
 import { FACT_ICONS } from './fact-icons';
-import { Face, FactBlocks, type FactContext } from './FactBlocks';
+import { Face, FactBlocks, Lines, type FactContext } from './FactBlocks';
 import { FactChart, FundsSmall, Shield, SpreadSmall } from './FactCharts';
 
 export interface ThemePageProps {
@@ -111,7 +111,7 @@ function Opened({ facts, companies, open, children }: { facts: ThemeFacts; compa
   );
 }
 
-const Notes = ({ notes }: { notes?: readonly string[] }) => notes?.map((note) => <p key={note} className="text-small leading-relaxed text-ink-3">{note}</p>) ?? null;
+const Notes = ({ notes }: { notes?: readonly string[] }) => (notes ? <p className="text-small leading-relaxed text-ink-3"><Lines said={notes} /></p> : null);
 
 export function allLabel(label: string, companies: number): string {
   return label.replace('{n}', String(companies));
@@ -152,7 +152,7 @@ export function ThemePartAll({ facts, name, companies, opens, part: id }: ThemeP
     <Opened facts={facts} companies={companies} open={id}>
       <PageHeader title={allLabel(part.all.label, companies.length)} sub={name} backHref={`/themes/${facts.slug}/${id}`} />
       <FactBlocks blocks={blocks} context={{ slug: facts.slug, companies, opens }} />
-      <Notes notes={part.all.note ? [part.all.note] : undefined} />
+      <Notes notes={part.all.note ? linesOf(part.all.note) : undefined} />
       {sources.length > 0 ? <CameFrom credit={part.all.credit ?? part.credit} checked={facts.checked} sources={sources} /> : null}
     </Opened>
   );

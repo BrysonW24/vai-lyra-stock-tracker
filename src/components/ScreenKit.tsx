@@ -135,7 +135,7 @@ export function HeadlineFigure({
   change?: string;
   tone?: keyof typeof TONE;
   lines?: FigureLine[];
-  note?: string;
+  note?: ReactNode;
   /**
    * Words that say what the figure means, right under it: the renders' `.hero .sub`, 16px at 600 in
    * ink-2 ("0 of 7 gates met", "All 99 scored on the last scan"). Not a change, so not toned.
