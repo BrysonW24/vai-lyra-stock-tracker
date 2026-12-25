@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Every lesson as a picture, as learn-lessons-list-visual-v3.html draws it: the tracks with their counts, a tile a
+ * Every lesson as a picture, as learn-lessons-list-visual-b-v3.html draws it: the tracks with their counts, a tile a
  * lesson led by its own picture, a filled dot for done and a ring for not done, and the empty and failed screens.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -24,6 +24,7 @@ import LessonsPage from '@/app/education/tracks/(list)/page';
 import { LessonThumb } from '@/components/education/LessonThumb';
 import { LessonsList } from '@/components/education/LessonsList';
 import { LEARN_PROGRESS_KEY } from '@/lib/learn-progress';
+import { LESSON_TILES } from '@/lib/lesson-tiles';
 import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, shownNumber, type LessonPicture } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -51,7 +52,9 @@ describe('the lessons as tiles', () => {
         const lesson = track.lessons[i]!;
         expect(tile.textContent).toContain(lesson.title);
         const thumb = tile.querySelector('[data-thumb-kind]')!;
-        expect(thumb.getAttribute('data-thumb-kind')).toBe(lessonPicture(lesson)?.kind);
+        expect(thumb.getAttribute('data-thumb-kind')).toBe(LESSON_TILES[lesson.id] ? 'tile' : lessonPicture(lesson)?.kind);
+        // Never an empty box: a lesson whose picture is too busy to shrink has a shape drawn for its tile.
+        expect(thumb.childElementCount).toBeGreaterThan(0);
         // The picture leads: the title follows it.
         expect(thumb.compareDocumentPosition(within(tile).getByText(lesson.title)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       });
@@ -152,7 +155,7 @@ describe('the lessons, not there yet', () => {
 });
 
 describe('a small picture', () => {
-  const small = (picture: LessonPicture) => render(<LessonThumb picture={picture} />).container;
+  const small = (picture: LessonPicture) => render(<LessonThumb lesson={{ id: 'made-up', cards: [{ kind: 'picture', picture, line: 'A line', lines: [], tryIt: { screen: 'radar', does: 'look' } }] }} />).container;
   const words = { label: 'A made-up picture', caption: 'Made up' };
 
   it('draws a rise as a rise and keeps its words off', () => {
@@ -201,6 +204,29 @@ describe('a small picture', () => {
     const drawn = small({ kind: 'amounts', of: 2, mark: { at: 1, name: 'A normal day' }, rows: [{ name: 'Quiet', value: 0.5, text: '0.5x' }, { name: 'Busy', value: 2, text: '2.0x', tone: 'positive' }], ...words });
     expect(drawn.querySelector('[data-thumb="mark"]')!.getAttribute('x1')).toBe('50.0');
     expect(drawn.textContent).toBe('');
+  });
+
+  it('shows the shape drawn for the tile where a lesson has one, in place of its own picture', () => {
+    const own: LessonPicture = { kind: 'amounts', of: 3, rows: [{ name: 'First', value: 1, text: '1' }, { name: 'Last', value: 3, text: '3' }], ...words };
+    const tile = render(<LessonThumb lesson={{ id: 'revenge-trades', cards: [{ kind: 'idea', label: 'Idea', line: 'A line', lines: [], picture: own }] }} />).container;
+    expect(tile.querySelectorAll('rect')).toHaveLength(0);
+    // A staircase: each step along stands higher than the one before, so its place down the tile is smaller.
+    const steps = tile.querySelector('polyline')!.getAttribute('points')!.split(' ').map((spot) => Number(spot.split(',')[1]));
+    expect([...new Set(steps)]).toEqual([...new Set(steps)].sort((a, b) => b - a));
+    expect(new Set(steps).size).toBe(3);
+  });
+
+  it('keeps every tile shape on its own sheet, with no words', () => {
+    for (const [id, tile] of Object.entries(LESSON_TILES)) {
+      const [wide, high] = tile.stretch ? [100, 40] : [120, 36];
+      const spots = tile.parts.flatMap((part): number[][] => {
+        if ('box' in part) return [[part.box[0], part.box[1]], [part.box[0] + part.box[2], part.box[1] + part.box[3]]];
+        if ('dot' in part) return [part.dot];
+        return ('line' in part ? part.line : part.area).split(' ').map((spot) => spot.split(',').map(Number));
+      });
+      expect(spots.every(([x, y]) => x! >= 0 && x! <= wide! && y! >= 0 && y! <= high!), id).toBe(true);
+      expect(render(<LessonThumb lesson={{ id, cards: [] }} />).container.textContent, id).toBe('');
+    }
   });
 
   it('draws amounts as shares of the whole', () => {

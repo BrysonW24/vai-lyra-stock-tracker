@@ -9,7 +9,7 @@ import { useLearnProgress } from '@/components/education/LearnProgressViews';
 import { useProgressUnread } from '@/components/education/LessonsLine';
 import { LessonThumb } from '@/components/education/LessonThumb';
 import { doneInTrack, lessonKey, lessonsLearned, type LearnProgress } from '@/lib/learn-progress';
-import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, shownNumber, type Lesson, type Track } from '@/lib/lessons';
+import { LESSON_COUNT, TRACKS, lessonHref, shownNumber, type Lesson, type Track } from '@/lib/lessons';
 
 const CARD = 'terminal-panel rounded-panel';
 
@@ -36,12 +36,11 @@ function DoneCard({ done }: { done: number }) {
 
 /** One lesson: its own picture small, its title, the number its own page shows and its mark. `done` is null until this device has said. */
 function LessonTile({ track, lesson, n, done }: { track: Track; lesson: Lesson; n: number; done: boolean | null }) {
-  const picture = lessonPicture(lesson);
   return (
     <li className="flex min-w-0">
       <Link href={lessonHref(track.id, n)} prefetch={false} className="grid min-h-11 w-full min-w-0 content-between gap-[6px] rounded-control border border-line p-[8px] transition hover:bg-well">
         <span className="grid min-w-0 gap-[6px]">
-          {picture ? <LessonThumb picture={picture} /> : null}
+          <LessonThumb lesson={lesson} />
           <span className="break-words text-sub font-semibold text-ink">{lesson.title}</span>
         </span>
         <span className="flex min-h-[16px] items-center justify-between gap-[8px] text-small tabular-nums text-ink-3">
@@ -81,7 +80,7 @@ function TrackCard({ track, progress }: { track: Track; progress: LearnProgress 
 }
 
 /**
- * Every written lesson as a tile led by its own picture, in its track (learn-lessons-list-visual-v3.html). Done comes
+ * Every written lesson as a tile led by its own picture, in its track (learn-lessons-list-visual-b-v3.html). Done comes
  * only from the progress this device keeps, so until it is read, and where it cannot be, the tiles carry no mark
  * and the counts say how many lessons there are and nothing about how many are done.
  */

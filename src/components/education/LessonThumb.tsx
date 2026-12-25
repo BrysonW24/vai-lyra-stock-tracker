@@ -1,4 +1,5 @@
-import type { LessonPicture } from '@/lib/lessons';
+import { LESSON_TILES, type TileInk, type TilePart } from '@/lib/lesson-tiles';
+import { lessonPicture, type Lesson, type LessonPicture } from '@/lib/lessons';
 
 /** The thumb's own box. It stretches to the tile's width, so lines keep their thickness and nothing round is drawn. */
 const WIDE = 100;
@@ -92,22 +93,54 @@ function Drawn({ picture }: { picture: LessonPicture }) {
         </>
       );
     }
+    case 'sketch':
+      // Too busy to shrink: a lesson with one has a tile of its own in lesson-tiles.ts, and a test holds it to that.
+      return null;
     default: {
-      // A kind added to the lessons needs its small drawing here: the type check stops without one.
+      // A new kind of picture needs its small drawing here: this line stops the type check until it has one.
       const missing: never = picture;
       return missing;
     }
   }
 }
 
+const STROKE: Record<TileInk, string> = {
+  ink: 'stroke-ink', quiet: 'stroke-ink-3', rule: 'stroke-line-strong', one: 'stroke-series-1', two: 'stroke-series-2',
+  accent: 'stroke-accent', positive: 'stroke-positive', negative: 'stroke-negative', panel: 'stroke-panel',
+};
+const FILL: Record<TileInk, string> = {
+  ink: 'fill-ink', quiet: 'fill-ink-3', rule: 'fill-line-strong', one: 'fill-series-1', two: 'fill-series-2',
+  accent: 'fill-accent', positive: 'fill-positive', negative: 'fill-negative', panel: 'fill-panel',
+};
+
+function Mark({ part }: { part: TilePart }) {
+  if ('line' in part) return <polyline points={part.line} fill="none" className={STROKE[part.ink]} strokeWidth={part.thick ?? 1} strokeDasharray={part.dash} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
+  if ('area' in part) return <polygon points={part.area} className={FILL[part.ink]} fillOpacity={part.faint} />;
+  if ('dot' in part) return <circle cx={part.dot[0]} cy={part.dot[1]} r={3} className={FILL[part.ink]} />;
+  const [x, y, width, height] = part.box;
+  return <rect x={x} y={y} width={width} height={height} className={FILL[part.ink]} fillOpacity={part.faint} />;
+}
+
+const BOX = 'block h-[36px] w-full';
+
 /**
- * A lesson's own picture, small and without its words, for a tile (learn-lessons-list-visual-v3.html). It reads the
- * same entry as the lesson's page, so the two always show the same shape. It has no scale because it teaches
- * nothing on its own, and a screen reader skips it: the tile's title says what it is.
+ * A lesson's picture for its tile, small and without words (learn-lessons-list-visual-b-v3.html): the shape drawn for
+ * its tile where it has one, else the same picture its own page shows. It has no scale because it teaches nothing on
+ * its own, and a screen reader skips it: the tile's title says what it is.
  */
-export function LessonThumb({ picture }: { picture: LessonPicture }) {
+export function LessonThumb({ lesson }: { lesson: Pick<Lesson, 'id' | 'cards'> }) {
+  const tile = LESSON_TILES[lesson.id];
+  if (tile) {
+    return (
+      <svg aria-hidden data-thumb-kind="tile" viewBox={tile.stretch ? `0 0 ${WIDE} ${TALL}` : '0 0 120 36'} preserveAspectRatio={tile.stretch ? 'none' : 'xMidYMid meet'} className={BOX}>
+        {tile.parts.map((part, place) => <Mark key={place} part={part} />)}
+      </svg>
+    );
+  }
+  const picture = lessonPicture(lesson);
+  if (!picture) return null;
   return (
-    <svg aria-hidden data-thumb-kind={picture.kind} viewBox={`0 0 ${WIDE} ${TALL}`} preserveAspectRatio="none" className="block h-[36px] w-full">
+    <svg aria-hidden data-thumb-kind={picture.kind} viewBox={`0 0 ${WIDE} ${TALL}`} preserveAspectRatio="none" className={BOX}>
       <Drawn picture={picture} />
     </svg>
   );
