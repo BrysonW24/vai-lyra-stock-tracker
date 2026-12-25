@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Account > Appearance, as account-appearance.html draws it (17 Dec): Theme, View and Short menu, one
- * control each. The controls moved from /settings and write exactly what they wrote there, so nobody's
+ * Account > Appearance, as account-appearance-v3.html draws it: Theme, View and Short menu, one
+ * control each, with a small picture of what each choice gives. The controls moved from /settings and write exactly what they wrote there, so nobody's
  * choice resets: `lyra-theme` in this browser, and the view and short-menu cookies. /settings keeps the
  * scan list, data and rules, with a row to Appearance first.
  */
@@ -12,9 +12,12 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppearanceSettings } from "@/components/account/AppearanceSettings";
+import { THEME_SAMPLE } from "@/components/account/PicturePair";
 import { THEME_KEY } from "@/lib/theme";
 import { SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from "@/lib/view-mode";
 import { installMemoryStorage } from "../../../../tests/setup/memory-storage";
@@ -111,6 +114,28 @@ describe("Account > Appearance", () => {
       within(theme).getByRole("button", { name }).getAttribute("aria-pressed");
     expect(pressed("Dark")).toBe("true");
     expect(pressed("Light")).toBe("false");
+  });
+
+  it("draws each theme in its own colours, the same ones the app uses", () => {
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    const tokens = readFileSync(path.join(process.cwd(), "src/styles/lyra-tokens.css"), "utf8");
+    const split = tokens.indexOf(":root[data-theme='light']");
+    const css = { dark: tokens.slice(0, split), light: tokens.slice(split) };
+    for (const theme of ["light", "dark"] as const) {
+      const picture = document.querySelector<HTMLElement>(`[data-theme-picture="${theme}"]`)!;
+      for (const name of Object.keys(THEME_SAMPLE[theme])) {
+        const value = new RegExp(`${name}: ([\\d ]+);`).exec(css[theme])?.[1];
+        expect(picture.style.getPropertyValue(name), `${theme} ${name}`).toBe(value);
+      }
+    }
+  });
+
+  it("shows the bar the switch gives: six marks, then five once it is on", () => {
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    const marks = () => document.querySelectorAll("[data-bar-picture] svg").length;
+    expect(marks()).toBe(6);
+    fireEvent.click(screen.getByRole("switch", { name: "Short menu" }));
+    expect(marks()).toBe(5);
   });
 
   it("says Short menu works in Simple view", () => {
