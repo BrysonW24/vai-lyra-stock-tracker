@@ -122,7 +122,7 @@ describe('figuresOnlyAnswer', () => {
   });
 
   it('does not take a short form, or a line typed all in capitals, for a ticker', () => {
-    for (const question of ['What does RSI mean for my book?', 'HOW IS MY BOOK DOING']) {
+    for (const question of ['What does RSI mean for my book?', 'HOW IS MY BOOK DOING', 'Should I SELL my book?', 'How was my book at 4 PM?']) {
       const answer = figuresOnlyAnswer(question, DATA, BRIEF, ['CRWD']);
       expect(answer).toContain('- CRWD: score 91');
       expect(answer).not.toContain('no live figures');

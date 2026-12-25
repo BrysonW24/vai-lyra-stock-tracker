@@ -7,6 +7,7 @@ import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
+import { flushSync } from 'react-dom';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
@@ -908,13 +909,18 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (!lastQuestion) return;
     void send(lastQuestion, messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')), true);
   };
-  /** Puts the last question back in the box, ahead of anything typed there since. */
+  /** Puts the last question back in the box, ahead of anything typed there since, and the reader in the box with it. */
   const changeQuestion = () => {
     if (!lastQuestion) return;
-    setMessages(messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')));
-    setInput((typed) => [lastQuestion, typed.trim()].filter(Boolean).join('\n'));
-    setErrorReason(null);
-    setStatus('idle');
+    // Drawn before the box is focused: a first question moves the box back to the top of the sheet. Focused inside
+    // the press, or a phone does not open its keyboard.
+    flushSync(() => {
+      setMessages(messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')));
+      setInput((typed) => [lastQuestion, typed.trim()].filter(Boolean).join('\n'));
+      setErrorReason(null);
+      setStatus('idle');
+    });
+    sheetRef.current?.querySelector('textarea')?.focus();
   };
 
   // While Lyra answers, and once the allowance is spent, the box is dimmed and cannot send.

@@ -137,6 +137,29 @@ describe('a conversation too big to send', () => {
 });
 
 describe('the box and the conversation', () => {
+  it.each([
+    ['a first question, with a mouse', ['pointer: fine'], []],
+    ['a first question, on a touch screen', [], []],
+    ['a later question, with a mouse', ['pointer: fine'], ['Which names are strongest?']],
+    ['a later question, on a touch screen', [], ['Which names are strongest?']],
+  ])('puts the reader in the box to change %s', async (_, on, before) => {
+    settings(...on);
+    boot([]);
+    await open();
+    for (const question of before) {
+      type(question);
+      await screen.findByText('Noted.');
+    }
+    const words = 'why '.repeat(9_000).trim();
+    type(words);
+    const change = await screen.findByText('Change my question', { selector: 'button' });
+    change.focus();
+    fireEvent.click(change);
+    expect(document.activeElement).toBe(box());
+    expect(box().value).toBe(words);
+    expect(screen.queryAllByText('Noted.')).toHaveLength(before.length);
+  });
+
   it('sends one question for two quick presses of Enter', async () => {
     const sent = boot([]);
     await open();

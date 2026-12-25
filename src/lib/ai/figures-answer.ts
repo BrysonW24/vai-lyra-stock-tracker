@@ -59,10 +59,11 @@ export const FIGURES_ONLY_LEADS: Record<FiguresReason, string> = {
 };
 export const FIGURES_ONLY_CLOSE = 'Ask again in a few minutes for a written answer.';
 
-/** Capitals that are not a ticker. One missing from here is only told that the scan has nothing on it. */
+/** Capitals that are not a ticker, and words written large for weight. One the scan has is still found as a name. */
 const SHORT_FORMS = new Set(
   ('ABS ADR AEDT AEST AGI AI API ASIC ASX ATH ATR AU AUD BOJ CAGR CEO CFO CGT CNY CPI CPU CTO DCF DIY EBIT ECB EMA EPS ESG ET ETF ETFS EU EUR EV FAQ FCF FED FOMC FX FY ' +
-    'GBP GDP GPU HK IPO IPOS IT JPY LLM LLMS LSE MACD ML NAV NFP NYSE NZ NZD OK OPEC PCE PDF PE PPI RBA REIT REITS ROE ROI ROIC RSI SEC SMA SMSF SPX TLDR TV UK US USA USD VIX VWAP YTD').split(' '),
+    'GBP GDP GPU HK IPO IPOS IT JPY LLM LLMS LSE MACD ML NAV NFP NYSE NZ NZD OK OPEC PCE PDF PE PPI RBA REIT REITS ROE ROI ROIC RSI SEC SMA SMSF SPX TLDR TV UK US USA USD VIX VWAP YTD ' +
+    'ALL AM AND ANY BUT BUY DO HOLD HOW IF IN IS MY NEW NO NOT NOW OF ON OR PM SELL THE TO TODAY WHAT WHEN WHICH WHY YES').split(' '),
 );
 
 /** The tickers a question has in it as a reader writes them, a made-up one included: in capitals, or after a dollar sign. */
