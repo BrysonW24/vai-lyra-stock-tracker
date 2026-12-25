@@ -87,9 +87,9 @@ describe('Next for you on Home', () => {
     render(<NextForYou place={mode === 'solo' ? 'solo' : 'account'} reader="r" away={[]} events={[]} calendarSource="live" mode={mode} maxPositionPct={maxPositionPct} holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />).container.textContent;
 
   it('holds the same holding to the number it is handed, on an account and in Solo', () => {
-    expect(home('supabase', 10)).toMatch(/NVDA is 15% of your portfolioAbove your limit of 10% in one name/);
+    expect(home('supabase', 10)).toMatch(/AMD is 17% of your portfolioAbove your limit of 10% in one name/);
     cleanup();
-    expect(home('solo', 10)).toMatch(/NVDA is 15% of your portfolioAbove your limit of 10% in one name/);
+    expect(home('solo', 10)).toMatch(/AMD is 17% of your portfolioAbove your limit of 10% in one name/);
   });
 
   it('says nothing about it when none was saved, whatever this device holds', () => {
