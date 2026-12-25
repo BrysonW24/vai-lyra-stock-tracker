@@ -7,7 +7,7 @@ import { SectorCredit } from '@/components/market/SectorCredit';
 import { HeadlineFigure, ListCard, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { formatListingPrice } from '@/lib/format';
 import type { HeatMarket, HeatName } from '@/lib/market/heat-map';
-import { missingLines, moveTogether, names as nameCount, shadeOf, sideCount, titled } from '@/lib/market/heat-words';
+import { missingLines, moveTogether, names as nameCount, rowDay, shadeOf, sideCount, titled } from '@/lib/market/heat-words';
 import { treeMap, type MapSize, type MapTile } from '@/lib/tree-map';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
 
@@ -99,7 +99,7 @@ export function SectorMap({ name, names, unsized, market }: { name: string; name
                   symbol={symbol}
                   company={company === symbol ? undefined : company}
                   value={formatListingPrice(price, symbol)}
-                  sub={move === null ? 'No price yet' : `${formatMove(move)} ${market.when}`}
+                  sub={move === null ? 'No price yet' : `${formatMove(move)} ${rowDay(market.when)}`}
                   subTone={move === null ? 'flat' : moveSide(move)}
                   href={`/tickers/${symbol}`}
                   prefetch={false}

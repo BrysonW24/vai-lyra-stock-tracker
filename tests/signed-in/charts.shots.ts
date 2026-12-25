@@ -9,7 +9,7 @@ import { reader, signIn } from './session';
  * every run. The folder:
  *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>.png        the chart
  *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>-page.png   the page it is on
- * What a picture cannot be trusted for is checked here: a tile a finger can press, no word cut, no sideways scroll.
+ * What a picture cannot be trusted for is checked here: a tile a finger can press with its words at the top, no word cut, no sideways scroll.
  */
 const WIDTHS = [320, 375, 430, 1280];
 const charts = reader('charts-reader@example.test');
@@ -53,10 +53,14 @@ function faults(floor: number) {
     if (!press || press.getClientRects().length === 0) continue;
     const { width, height } = press.getBoundingClientRect();
     const name = press.getAttribute('aria-label');
+    const words = press.querySelector('b');
+    if (words && words.getBoundingClientRect().top - press.getBoundingClientRect().top > 12) found.push(`${name} does not start at the top of its tile`);
     if (Math.min(width, height) < floor) found.push(`${name} is ${width.toFixed(1)} x ${height.toFixed(1)}`);
     for (const words of press.querySelectorAll<HTMLElement>('b, span')) if (words.scrollWidth > words.clientWidth + 1) found.push(`${name} has a word cut`);
     if (press.scrollHeight > press.clientHeight + 1) found.push(`${name} has a line cut`);
   }
+  const rows = [...document.querySelectorAll<HTMLElement>('[aria-label="Largest first"], [aria-label="Your largest names"]')].flatMap((card) => [...card.querySelectorAll<HTMLElement>('a .truncate')]);
+  for (const ticker of rows) if (ticker.scrollWidth > ticker.clientWidth) found.push(`${ticker.textContent} is cut in its row`);
   return found;
 }
 

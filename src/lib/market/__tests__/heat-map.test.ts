@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { heatMarket, groupName } from '@/lib/market/heat-map';
-import { missingLines, moveTogether, shadeOf, sideCount, titled, togetherWords } from '@/lib/market/heat-words';
+import { missingLines, moveTogether, rowDay, shadeOf, sideCount, titled, togetherWords } from '@/lib/market/heat-words';
 import type { ScanListRow } from '@/lib/market/scan-list';
 import type { SignalRow } from '@/types/scanner';
 
@@ -71,5 +71,9 @@ describe('what the map says', () => {
     expect(missingLines(moves(1, null), 40)).toEqual(['1 name has no price yet', '40 not sized: no company value']);
     expect(missingLines(moves(1), 0)).toEqual([]);
     expect([titled('Technology', 'today'), titled('The market', 'last session')]).toEqual(['Technology today', 'The market, last session']);
+  });
+
+  it('shortens the day beside a move, and leaves any other words as they are', () => {
+    expect(['on Thursday', 'on Wednesday', 'today', 'last session', 'on 16 Dec'].map(rowDay)).toEqual(['Thu', 'Wed', 'today', 'last session', 'on 16 Dec']);
   });
 });
