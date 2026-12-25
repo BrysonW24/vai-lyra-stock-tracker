@@ -1,4 +1,5 @@
 import { asReturningVisitor, expect, test } from './support';
+import { switchKeepsRoom } from './switch-room';
 
 /** Two kit pieces measured in the visual library: the heat map's edges, and the room round a switch's words. */
 
@@ -47,30 +48,4 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('a switch keeps room at both sides of every word', async ({ page }) => {
-  await asReturningVisitor(page);
-  await page.setViewportSize({ width: 320, height: 812 });
-  await page.goto('/visual-library');
-  for (const width of [320, 375, 430]) {
-    await page.setViewportSize({ width, height: 812 });
-    for (const name of ['Text size', 'Example: long names', 'Example: a long word']) {
-      const group = page.getByRole('radiogroup', { name, exact: true });
-      await expect(group).toBeVisible();
-      for (const choice of await group.getByRole('radio').all()) {
-        // Each in turn, as the chosen one is drawn bolder and so wider.
-        await choice.click();
-        const tight = await group.evaluate((node) => {
-          const whole = node.getBoundingClientRect();
-          return [...node.querySelectorAll('[role="radio"]')].flatMap((radio) => {
-            const words = document.createRange();
-            words.selectNodeContents(radio);
-            const [word, box] = [words.getBoundingClientRect(), radio.getBoundingClientRect()];
-            const room = Math.min(word.left - box.left, box.right - word.right, word.top - box.top + 4, box.bottom - word.bottom + 4);
-            return room < 5.5 || box.right > whole.right - 3.5 ? [`${radio.textContent}: ${room.toFixed(1)}px`] : [];
-          });
-        });
-        expect(tight, `${name} at ${width}`).toEqual([]);
-      }
-    }
-  }
-});
+switchKeepsRoom();
