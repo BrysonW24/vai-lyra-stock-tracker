@@ -58,7 +58,7 @@ const daysFrom = (from: string, to: string) => Math.round((Date.parse(to) - Date
 const sydneyDay = (at: string | null) => (at && !Number.isNaN(Date.parse(at)) ? new Date(at).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }) : null);
 
 /** A stored source's name as a reader knows it. */
-function sourceName(source: string | null | undefined): string | null {
+export function sourceName(source: string | null | undefined): string | null {
   const text = source?.trim();
   if (!text) return null;
   return /finnhub/i.test(text) ? 'Finnhub' : /yahoo|yfinance/i.test(text) ? 'Yahoo Finance' : text;
