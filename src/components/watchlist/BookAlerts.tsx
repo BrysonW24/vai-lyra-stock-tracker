@@ -156,6 +156,8 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   // Briefs only stops every alert about a stock, levels too, whatever mode was chosen before it (should_send_alert_to_user).
   const briefsOnly = !muteOn && delivery.briefingsOnly === true;
   const paused = muteOn || !prefs.instantAlerts;
+  // This mode drops every move of a name, held or watched (router.ts 4b). A level the reader set is still sent.
+  const importantOnly = prefs.alertMode === 'quiet';
   const telegram = !!verifiedDestination(delivery, 'telegram');
   const connected = phone.accountEnabled || telegram ||
     !!verifiedDestination(delivery, 'whatsapp') || !!verifiedDestination(delivery, 'slack');
@@ -188,15 +190,19 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const hasLevel = !!level && Number.isFinite(level) && !selected?.levelUnchecked;
   // Only what would really be sent is shaded: never an alert that is off, held back, or not sent yet.
   const nameOn = !!selected && !muted.has(selected.symbol);
-  const movesSent = nameOn && !setup && (portfolio || WATCHLIST_ALERTS_SENT) && prefs[movement] === true;
-  const sentSteps = movesSent ? (portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : selected.movementAlertPcts ?? []) : [];
+  const movesSent = nameOn && !setup && !importantOnly && (portfolio || WATCHLIST_ALERTS_SENT) && prefs[movement] === true;
+  // A holding's move comes up once and never again. While what has come up is not known, no move is promised.
+  const used = portfolio ? delivery.movesUsed && (delivery.movesUsed[selected?.symbol.toUpperCase() ?? ''] ?? []) : [];
+  const sizesSent = movesSent ? (portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : selected.movementAlertPcts ?? []) : [];
+  const sentSteps = used ? sizesSent.filter((step) => !used.includes(step)) : [];
+  const usedWords = used ? [...sizesSent].filter((step) => used.includes(step)).sort((a, b) => a - b).map((step) => `${step > 0 ? '+' : ''}${step}%`).join(', ') : '';
   const sentLevel = nameOn && hasLevel && prefs.levelAlerts !== false && (!setup || levelsOnly) ? level : null;
   const levelOf = (name: Name) => !!name.targetBuyZone && Number.isFinite(name.targetBuyZone) && !name.levelUnchecked;
   function description(name: Name) {
     if (muted.has(name.symbol)) return 'Off';
     if (levelsOnly && !levelOf(name)) return 'No level set';
     const parts: string[] = [];
-    const sizes = levelsOnly ? [] : moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
+    const sizes = levelsOnly || importantOnly ? [] : moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
     if ((portfolio || WATCHLIST_ALERTS_SENT) && prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
     // A whole-dollar level reads "$430 level", as the list is drawn; cents stay when the level has them.
     if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol)).replace(/\.00$/, '')} level`);
@@ -249,6 +255,9 @@ export function useBookAlerts({ kind, names, solo }: Book) {
               <p className="text-sm text-ink-2">Off. <TextAction label="Settings" href={settings} /></p>
             )}
             {!portfolio && !WATCHLIST_ALERTS_SENT && chips.length > 0 && <p className="text-sm text-ink-2">These are not sent yet.</p>}
+            {importantOnly && chips.length > 0 && (portfolio || WATCHLIST_ALERTS_SENT) && <p className="text-sm text-ink-2">You chose only the important ones, so these are not sent.</p>}
+            {movesSent && !used && <p className="text-sm text-ink-2">Which of these have already come up could not be read, so none is drawn.</p>}
+            {usedWords && <p className="text-sm text-ink-2"><Sentences plain headline="Each size comes up once." lines={[`Already used: ${usedWords}.`]} /></p>}
             <ul>
               {/* A switch, as drawn. Nothing is kept for one name alone (a level has no armed or fired record), so
                   the switch is the account's level alerts, said as "all names"; it is off and still while this name

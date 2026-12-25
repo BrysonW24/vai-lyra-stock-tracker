@@ -1,4 +1,5 @@
 import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -949,8 +950,9 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
         retired,
       )
     ).map((holding) => (retired.has(holding.symbol) ? { ...holding, retired: true, suggestedAction: 'No longer covered' } : holding));
+    // A price saved with the name is only used to draw its moves, so it asks for nothing until those are sent.
     const histories = await splitHistories(
-      ((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).filter((row) => (row.target_price || row.reference_price) && !retired.has(row.symbol)).map((row) => row.symbol),
+      ((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).filter((row) => (row.target_price || (WATCHLIST_ALERTS_SENT && row.reference_price)) && !retired.has(row.symbol)).map((row) => row.symbol),
     );
     const watchlist = mapWatchlist(
       (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],

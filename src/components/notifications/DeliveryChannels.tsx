@@ -19,6 +19,8 @@ export type NotificationApiState = {
   voiceFirstName?: string;
   briefingsOnly?: boolean;
   marketReads?: { on: boolean } | null;
+  /** Move sizes that have come up already, by ticker. Null or absent when that could not be read. */
+  movesUsed?: Record<string, number[]> | null;
   snoozedUntil?: string | null;
   channels?: Array<{ channel_type: Channel; destination: string | null; is_active?: boolean; is_verified?: boolean | null; verified_at?: string | null }>;
   push?: { activeSubscriptions: number; vapidPublicKey: string; configured: boolean };

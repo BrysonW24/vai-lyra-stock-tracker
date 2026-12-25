@@ -20,8 +20,8 @@ function Book({ kind, level, startPrice = 100 }: { kind: 'portfolio' | 'watchlis
   return <>{bell('NVDA')}{sheet}</>;
 }
 
-async function open(book: ReactElement, preferences: object = {}) {
-  vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: { ...on, ...preferences } }));
+async function open(book: ReactElement, preferences: object = {}, movesUsed: object | null = {}) {
+  vi.stubGlobal('fetch', async () => Response.json({ ok: true, movesUsed, preferences: { ...on, ...preferences } }));
   render(book);
   fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
 }
@@ -62,6 +62,32 @@ describe('the chart on the alerts sheet', () => {
   ])('promises nothing when %s', async (_why, preferences) => {
     await open(<Book kind="portfolio" level={97} />, preferences);
     expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(HEARS)).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('shades the level alone when only the important ones are chosen, and says the moves are not sent', async () => {
+    await open(<Book kind="portfolio" level={97} />, { alertMode: 'quiet' });
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    expect(areas()).toEqual(['below']);
+    expect(names()).toEqual(['Bought', '$97']);
+    expect(screen.getByText('You chose only the important ones, so these are not sent.')).toBeTruthy();
+  });
+
+  it('skips a move that has come up already, and shades the next one that can', async () => {
+    await open(<Book kind="portfolio" />, {}, { NVDA: [5] });
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    expect(names()).toEqual(['+10%', 'Bought', '-5%']);
+    expect(screen.getByText('Already used: +5%.')).toBeTruthy();
+  });
+
+  it('promises no move when every size has come up, or when that could not be read', async () => {
+    await open(<Book kind="portfolio" />, {}, { NVDA: [5, 10, 15, 20, -5, -10, -15, -20] });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(HEARS)).toBeNull();
+    cleanup();
+    await open(<Book kind="portfolio" />, {}, null);
+    expect(screen.getByText('Which of these have already come up could not be read, so none is drawn.')).toBeTruthy();
     expect(screen.queryByText(HEARS)).toBeNull();
     expect(asked).not.toHaveBeenCalled();
   });
