@@ -265,7 +265,7 @@ export const cybersecurity = themeFacts({
       credit: 'Company reports',
       notes: [
         'Full accounts, latest year.', 'Each dot is a company, best one named.', 'Whole companies: Cisco is 13% security.',
-        'NCC Group sells services, so it is not one of the 14.',
+        'NCC Group is its cyber business only.', 'It sells services, so it is not one of the 14.',
       ],
       blocks: [
         {

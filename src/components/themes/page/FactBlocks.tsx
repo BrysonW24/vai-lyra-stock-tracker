@@ -120,11 +120,13 @@ function PersonLine({ person, at, opens }: { person: FactPerson<string>; at: num
 /** A year's cost on each $1,000, in the fund's own currency: 0.67% is "A$6.70". */
 export const costOnAThousand = (fund: Pick<FactFund<string>, 'costPct' | 'exchange'>) => `${fund.exchange === 'ASX' ? 'A$' : 'US$'}${(fund.costPct * 10).toFixed(2)}`;
 
-function FundCard({ fund }: { fund: FactFund<string> }) {
+/** `named`: a phone has no hover, so the fund's whole name is written on the longer list, and the first screen stays as drawn. */
+function FundCard({ fund, named }: { fund: FactFund<string>; named: boolean }) {
   const lines = [['Cost', costOnAThousand(fund)], ['Companies', String(fund.companies)], [`Top 5, ${fund.holdingsOn}`, `${fund.topFivePct}%`]] as const;
   return (
-    <li className={`${CARD} rounded-card p-[10px]`} title={fund.name}>
+    <li className={`${CARD} rounded-card p-[10px]`}>
       <p className="flex items-center justify-between gap-[8px]"><b className="text-body text-ink">{fund.code}</b><Tag kind="plain">{fund.exchange}</Tag></p>
+      {named ? <p className="mt-[2px] text-small leading-[1.3] text-ink-3">{fund.name}</p> : null}
       <dl className="mt-[6px] grid gap-[6px]">
         {lines.map(([name, value]) => <div key={name} className="flex items-baseline justify-between gap-[8px]"><dt className="text-small text-ink-3">{name}</dt><dd className="text-sub font-semibold tabular-nums text-ink">{value}</dd></div>)}
       </dl>
@@ -263,7 +265,7 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
         </section>
       );
     case 'funds':
-      return <ul className="grid grid-cols-2 gap-[8px] lg:grid-cols-4">{block.funds.map((fund) => <FundCard key={`${fund.code}-${fund.exchange}`} fund={fund} />)}</ul>;
+      return <ul className="grid grid-cols-2 gap-[8px] lg:grid-cols-4">{block.funds.map((fund) => <FundCard key={`${fund.code}-${fund.exchange}`} fund={fund} named={!context.all} />)}</ul>;
     case 'notice':
       return <Notice kind={block.tone} headline={block.title} lines={block.second ? [...linesOf(block.second)] : undefined} />;
     case 'tabs':

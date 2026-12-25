@@ -124,3 +124,17 @@ describe('one part opened', () => {
     expect(getThemeFacts('cybersecurity')!.parts['what-could-go-wrong'].all!.label).toBe('Sites to follow');
   });
 });
+
+describe('what a phone can read without a hover', () => {
+  it("writes every fund's whole name on the longer list, and never only on hover", async () => {
+    const { container } = await openAll('funds');
+    // Two of the six share the code HACK, so the code alone cannot tell them apart.
+    for (const name of ['Betashares Global Cybersecurity', 'Amplify Cybersecurity', 'Global X Cybersecurity', 'First Trust Nasdaq Cybersecurity', 'iShares Cybersecurity and Tech', 'Themes Cybersecurity']) expect(screen.getByText(name)).toBeTruthy();
+    expect(container.querySelector('[title]')).toBeNull();
+  });
+
+  it("says NCC Group's figure is its cyber business, beside the line that calls the rest whole companies", async () => {
+    await openPart('where-the-money-is');
+    expect(screen.getByText('Whole companies: Cisco is 13% security.').closest('p')!.textContent).toContain('NCC Group is its cyber business only.');
+  });
+});
