@@ -64,6 +64,19 @@ describe('Home on a laptop', () => {
     expect(off.pairs[0]).toEqual(['book', 'needs-you']);
   });
 
+  it('a reader who saved the order of before 25 Dec keeps it: Ones to watch counts as theirs to place, so the columns give way to their own order', () => {
+    // What this reader gets today, written down so a change to it is seen. Their first row and tapes are as before. Ones to
+    // watch sits where they left it, which is no longer Lyra's place for it, so from that card on Home is in their order,
+    // and the two cards above it share a row in place of the two columns.
+    const ORDER = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'watching', 'telegram', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    const SAVED = ['book', 'needs-you', 'markets-tape', 'market-map', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    expect(stacksThenRest(SAVED, ORDER)).toEqual({
+      stacks: { lead: ['book', 'needs-you'], top: ['markets-tape', 'market-map'], left: [], right: [], bottom: [] },
+      pairs: [['watching', 'telegram']],
+      rest: ['setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'],
+    });
+  });
+
   it("puts every card of today's Home in the column that ends level: what moved your portfolio on the left, the markets by region on the right", () => {
     // The page's own order. With what moved it on the left the columns end about 160px apart for a reader who owns something, without it about 480px.
     const TODAY = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'moved', 'watching', 'telegram', 'world', 'movers', 'new-this-week', 'themes-week', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
@@ -77,19 +90,6 @@ describe('Home on a laptop', () => {
       },
       pairs: [],
       rest: [],
-    });
-  });
-
-  it('a reader who saved the order of before 25 Dec keeps it: Ones to watch counts as theirs to place, so the columns give way to their own order', () => {
-    // What this reader gets today, written down so a change to it is seen. Their first row and tapes are as before. Ones to
-    // watch sits where they left it, which is no longer Lyra's place for it, so from that card on Home is in their order,
-    // and the two cards above it share a row in place of the two columns.
-    const ORDER = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'watching', 'telegram', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
-    const SAVED = ['book', 'needs-you', 'markets-tape', 'market-map', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
-    expect(stacksThenRest(SAVED, ORDER)).toEqual({
-      stacks: { lead: ['book', 'needs-you'], top: ['markets-tape', 'market-map'], left: [], right: [], bottom: [] },
-      pairs: [['watching', 'telegram']],
-      rest: ['setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'],
     });
   });
 

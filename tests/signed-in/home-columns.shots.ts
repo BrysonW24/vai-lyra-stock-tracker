@@ -1,5 +1,13 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../e2e/support';
 import { reader, signIn } from './session';
+
+/**
+ * The page is sent in parts, and a card still on its way holds only a <template>. Read then, Home has cards missing. That is
+ * the likely reason a quick second visit read a phone with no Telegram card, in both engines (run 51776518047), so each
+ * reading waits for every part.
+ */
+const allSent = (page: Page) => expect(page.locator('[data-home-widgets] template')).toHaveCount(0);
 
 /**
  * Home's two columns on a laptop (lyra-draw-7's look at batch 36, 25 Dec): the left one ended at Your alerts and left
@@ -13,6 +21,7 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
   await expect(page.locator('[data-home-widgets] [data-widget="new-this-week"]')).toContainText('New this week');
+  await allSent(page);
   const PHONE = await page.evaluate(() =>
     [...document.querySelectorAll('[data-home-widgets] [data-widget]')].filter((card) => card.getBoundingClientRect().height > 0).map((card) => card.getAttribute('data-widget')),
   );
@@ -31,6 +40,7 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
   // New this week arrives after the page: measured once it has its words.
   await expect(right.locator('[data-widget="new-this-week"]')).toContainText('New this week');
 
+  await allSent(page);
   const read = () =>
     page.evaluate(() => {
       const stack = (side: string) => {
