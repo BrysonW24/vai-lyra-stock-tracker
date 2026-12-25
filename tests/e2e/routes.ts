@@ -22,6 +22,12 @@ export const DYNAMIC: Record<string, string> = {
   '/themes/[slug]': '/themes/fusion-energy',
   '/tickers/[symbol]': '/tickers/NVDA',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
+  // A part, and a thing it can do, from the written map of how the AI works.
+  '/transparency/can-do/[group]': '/transparency/can-do/answer',
+  '/transparency/can-do/[group]/[item]': '/transparency/can-do/answer/in-ask',
+  '/transparency/parts/[group]': '/transparency/parts/reads',
+  '/transparency/parts/[group]/[item]': '/transparency/parts/reads/prices-scores',
+  '/transparency/routes/[route]': '/transparency/routes/ask',
 };
 
 /** Read the page list from the app itself, so a new page is covered the day it lands. */

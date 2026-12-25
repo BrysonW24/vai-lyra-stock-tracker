@@ -1,76 +1,39 @@
 import type { Metadata } from 'next';
-import { ListCard, Notice } from '@/components/ScreenKit';
-import { OpeningRow } from '@/components/ScreenKitForms';
-import { CardPage, CardSource, LinkRow, MeasureRow, RuleRow } from '@/components/transparency/CardRows';
-import { checkedAt, failingHeadline, mayLines, measuresOf, neverLines } from '@/components/transparency/cardWords';
-import { WIRED_AI_AGENT_NAMES } from '@/lib/ai/policy';
-import { buildAiSystemCard, renderSystemCardMarkdown } from '@/lib/ai/system-card';
+import { ListCard, Notice, PlainRow } from '@/components/ScreenKit';
+import { AiMap } from '@/components/ai-system/AiMap';
+import { Frame } from '@/components/ai-system/Frame';
+import { BUILT_FIRST, CAN_DO_AT, ROUTES_AT, RULES } from '@/components/ai-system/groups';
+import { StateKey } from '@/components/ai-system/marks';
+import { checkedAt, failingHeadline, measuresOf } from '@/components/transparency/cardWords';
+import { buildAiSystemCard } from '@/lib/ai/system-card';
+import { canDoNow, partsNow } from '@/lib/ai/system-map/now';
+import { allItems, countOf } from '@/lib/ai/system-map/parts';
 
 export const metadata: Metadata = {
   title: "How Lyra's AI works",
-  description:
-    "Lyra's AI system card: what the AI may and may never do, its guardrails, what each helper can use, and checks run as the page opens.",
+  description: "A map of Lyra's AI: what it reads, the models that answer, how answers are checked, where it speaks, and what is switched off or not built yet.",
 };
 
-// Runs the eval gates (no network) so the card reflects the current state.
+// The switches and the checks are read as the page opens.
 export const dynamic = 'force-dynamic';
 
-/**
- * Public AI system card, as transparency.html draws it. The card is assembled from code as the page
- * opens, and the same data is served at /api/ai/system-card. Public by design (see middleware
- * PUBLIC_PREFIXES). The checks are run on every load, and a failing one is shown as failing, with a
- * notice at the top. The six measures and the helpers' tools are a page each; the rules in full, the
- * doctrine and the limits are in "The full text".
- */
-export default function TransparencyPage() {
-  const card = buildAiSystemCard();
-  const markdown = renderSystemCardMarkdown(card);
-  const measures = measuresOf(card.evaluations);
-  const [safety, quality] = measures;
-  const failing = measures.filter((measure) => measure.ok === false);
-
+/** The map of Lyra's AI, open to everyone. Its rules and the checks that run on every load are one tap down, and a failing check is said here too. */
+export default function AiSystemPage() {
+  const parts = partsNow();
+  const canDo = allItems(canDoNow());
+  const failing = measuresOf(buildAiSystemCard().evaluations).filter((measure) => measure.ok === false);
   return (
-    <CardPage title="How Lyra's AI works" sub="The AI system card" backHref="/">
+    <Frame title="How Lyra's AI works" sub="Everything it touches" backHref="/" beside={<StateKey items={allItems(parts)} />}>
       {failing.length > 0 ? (
-        <Notice
-          kind="trouble"
-          headline={failingHeadline(failing)}
-          lines={['Lyra shows this rather than a green tick.']}
-          facts={[`Checked ${checkedAt(new Date())}`]}
-        />
+        <Notice kind="trouble" headline={failingHeadline(failing)} lines={['Lyra shows this rather than a green tick.']} facts={[`Checked ${checkedAt(new Date())}`]} />
       ) : null}
-
-      <ListCard title="Checks, run as this page opened">
-        <MeasureRow measure={safety} brief />
-        <MeasureRow measure={quality} brief />
-        <LinkRow name="All six measures" href="/transparency/measures" />
+      <AiMap groups={parts} />
+      <ListCard label="More about the AI">
+        <PlainRow tall chevron name="What it can do" second={`${countOf(canDo).working} of ${canDo.length} work today`} href={CAN_DO_AT} />
+        <PlainRow tall chevron name="The route each job takes" second="Step by step, and where it stops" href={ROUTES_AT} />
+        <PlainRow tall chevron name="What has to be built first" second="And what each one opens up" href={BUILT_FIRST} />
+        <PlainRow tall chevron name="Rules and checks" second="What it may do, and what it never does" href={RULES} />
       </ListCard>
-
-      <ListCard title="The AI may">
-        {mayLines(card).map((line) => (
-          <RuleRow key={line} text={line} allowed />
-        ))}
-      </ListCard>
-
-      <ListCard title="The AI never">
-        {neverLines(card).map((line) => (
-          <RuleRow key={line} text={line} allowed={false} />
-        ))}
-      </ListCard>
-
-      <ListCard label="More about the card">
-        <LinkRow name="What each helper can use" second={`${WIRED_AI_AGENT_NAMES.length} helpers, each with a short list`} href="/transparency/helpers" />
-        <OpeningRow name="Guardrails" second={`${card.guardrails.guards.length} rules`} chevron="right">
-          <p className="text-xs text-ink-3">Guard set v{card.guardrails.version}</p>
-          <p className="font-mono text-xs leading-relaxed">{card.guardrails.guards.join(', ')}</p>
-        </OpeningRow>
-        <OpeningRow name="The full text" chevron="right">
-          <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink-2">{markdown}</pre>
-        </OpeningRow>
-        <LinkRow name="For machines" second="/api/ai/system-card" href="/api/ai/system-card" plain />
-      </ListCard>
-
-      <CardSource href="/support" />
-    </CardPage>
+    </Frame>
   );
 }
