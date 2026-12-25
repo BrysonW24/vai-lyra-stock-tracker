@@ -171,12 +171,12 @@ describe('the box and the conversation', () => {
     expect(document.activeElement).toBe(place());
   });
 
-  it.each([['asked for less motion', ['reduced-motion'], 'auto'], ['did not', [], 'smooth']])('moves to the newest answer as a reader who %s would want', async (_, on, behavior) => {
-    settings(...on);
+  it('moves to the newest answer without asking to slide, so the reader\'s motion setting decides', async () => {
     boot([]);
     await open();
     type('Which names are strongest?');
     await screen.findByText('Noted.');
-    expect(scrolls.at(-1)?.behavior).toBe(behavior);
+    expect(scrolls.length).toBeGreaterThan(0);
+    expect(scrolls.every((asked) => asked.behavior === undefined)).toBe(true);
   });
 });

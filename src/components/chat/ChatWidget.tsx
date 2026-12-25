@@ -417,9 +417,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   }, [open]);
 
   useEffect(() => {
-    // A smooth scroll asked for here ignores the reader's motion setting, so the setting is read.
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: still ? 'auto' : 'smooth' });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, status]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
@@ -1253,7 +1251,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           </div>
         ) : (
           <>
-            <div ref={scrollRef} tabIndex={-1} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] outline-none">
+            <div ref={scrollRef} tabIndex={-1} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] outline-none motion-safe:scroll-smooth">
               {empty && (
                 <div className="space-y-3">
                   {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}
