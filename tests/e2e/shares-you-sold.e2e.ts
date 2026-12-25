@@ -19,7 +19,7 @@ const faults = (page: Page) => page.evaluate(() => {
     return new Set([...words.getClientRects()].map((line) => Math.round(line.bottom))).size;
   };
   const area = (button: Element, side: 'width' | 'height') => Math.max(button.getBoundingClientRect()[side], parseFloat(getComputedStyle(button, '::after')[side]) || 0);
-  const screen = document.querySelector('main [data-usage="off"]')!;
+  const screen = document.querySelector('main [data-sold-shares]')!;
   return {
     sideways: Math.max(0, document.documentElement.scrollWidth - innerWidth),
     broken: [...screen.querySelectorAll('.whitespace-nowrap')].filter((figure) => lines(figure) > 1).map((figure) => figure.textContent),

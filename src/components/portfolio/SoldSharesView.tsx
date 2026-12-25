@@ -12,7 +12,7 @@ import { importsOf, type SavedImport, type SavedSale } from '@/lib/true-return/s
 
 /**
  * The sales a person's broker imports saved, and the one place to remove them (broker-sales-v3.html, part 2).
- * Nothing pressed here is counted (`data-usage="off"`), because a button's name would say what was sold.
+ * No button here may carry `data-count` (src/lib/counted-buttons.ts): what a person sold is never counted.
  */
 
 const shares = (count: number) => count.toLocaleString('en-AU', { maximumFractionDigits: 6 });
@@ -117,7 +117,7 @@ export function SoldSharesView() {
   const them = asking && asking.sales.length > 1 ? 'them' : 'it';
 
   return (
-    <div data-usage="off" className="mx-auto max-w-[960px] space-y-3 pb-28 xl:pb-6">
+    <div data-sold-shares className="mx-auto max-w-[960px] space-y-3 pb-28 xl:pb-6">
       <PageHeader backHref="/portfolio" title="Shares you sold" sub={sales.length ? `${salesCount(sales.length)} saved` : undefined} />
 
       <div ref={start} tabIndex={-1} className="outline-none empty:hidden">

@@ -157,7 +157,7 @@ describe('removing', () => {
 
 describe('the usage counts', () => {
   it('get nothing pressed on the list, in its sheet or on its row on Portfolio', async () => {
-    render(<><UsageTracker /><button type="button">Elsewhere</button><ul><SoldSharesRow /></ul><SoldSharesView /></>);
+    render(<><UsageTracker /><button type="button" data-count="ask-open">Elsewhere</button><ul><SoldSharesRow /></ul><SoldSharesView /></>);
     await settle();
     const row = screen.getByRole('link', { name: /Shares you sold/ });
     expect(row.textContent).toContain('3 sales saved from your broker files');
@@ -167,7 +167,7 @@ describe('the usage counts', () => {
     await press('Cancel');
     expect(track.mock.calls.filter(([name]) => name === 'ui_click')).toEqual([]);
     await press('Elsewhere');
-    expect(track).toHaveBeenCalledWith('ui_click', { label: 'Elsewhere', path: '/portfolio/sold' });
+    expect(track).toHaveBeenCalledWith('ui_click', { name: 'ask-open', path: '/portfolio/sold' });
   });
 });
 

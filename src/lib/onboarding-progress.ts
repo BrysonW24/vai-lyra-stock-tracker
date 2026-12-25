@@ -7,21 +7,23 @@
  */
 import type { OnboardingState } from './onboarding';
 import { SETUP_PATHS } from './onboarding';
-import { readOwn, removeOwn, writeOwn } from './device-owner';
+import { accountHere, isVisitor, readOwn, removeOwn, writeOwn } from './device-owner';
 
 const KEY = 'lyra.onboarding.progress';
 
-export type OnboardingPhase = 'reveal' | 'primer' | 'questionnaire' | 'homescreen' | 'complete';
+export type OnboardingPhase = 'brought' | 'reveal' | 'primer' | 'questionnaire' | 'homescreen' | 'complete';
 
 export interface OnboardingProgress {
   state: OnboardingState;
   currentStep: number;
   phase: OnboardingPhase;
   savedAt: string;
+  /** Begun with nobody signed in. An account it came along to checks it before it resumes. */
+  visitor?: boolean;
 }
 
 export function saveOnboardingProgress(progress: OnboardingProgress): void {
-  writeOwn(KEY, JSON.stringify(progress));
+  writeOwn(KEY, JSON.stringify(isVisitor() ? { ...progress, visitor: true } : progress));
 }
 
 /**
@@ -30,6 +32,11 @@ export function saveOnboardingProgress(progress: OnboardingProgress): void {
  * path (so a removed step - e.g. the AI step we moved out - never strands a returning user).
  */
 export function loadOnboardingProgress(): OnboardingProgress | null {
+  const saved = read();
+  return saved?.visitor && accountHere() ? null : saved;
+}
+
+function read(): OnboardingProgress | null {
   try {
     const raw = readOwn(KEY);
     if (!raw) return null;
@@ -46,4 +53,29 @@ export function loadOnboardingProgress(): OnboardingProgress | null {
 
 export function clearOnboardingProgress(): void {
   removeOwn(KEY);
+}
+
+/** True when a setup begun by a visitor came along to this account (device-owner.ts) and nobody has settled it. */
+export const broughtByVisitor = (): boolean => accountHere() !== null && Boolean(read()?.visitor);
+
+/**
+ * Settles that setup. An account with no setup of its own gets it, opening on what it has, and nothing is saved to the
+ * account before the reader says so. An account that has one, or cannot say, starts fresh.
+ */
+export async function settleBrought(): Promise<void> {
+  const id = accountHere();
+  let none = false;
+  try {
+    const response = await fetch('/api/onboarding', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
+    const body = (await response.json()) as { ok?: boolean; profile?: unknown; strategy?: unknown };
+    none = response.ok && body?.ok === true && body.profile === null && !body.strategy;
+  } catch {
+    /* not known, so it is not brought */
+  }
+  if (accountHere() !== id) return;
+  const saved = read();
+  if (!saved?.visitor) return;
+  const answered = (saved.state.firstQuestion ?? 0) > 0;
+  if (none && answered) saveOnboardingProgress({ ...saved, visitor: undefined, phase: 'brought' });
+  else clearOnboardingProgress();
 }

@@ -23,6 +23,206 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.957.1',
+    date: '2026-12-25',
+    title: 'Log a share again after an undo',
+    highlights: [
+      'If you undo a buy in Trades, you can log the same share again at the same price on the same day. Before, Lyra refused it.',
+      'The same goes for a holding you removed and want to add again.',
+    ],
+  },
+  {
+    version: '0.957.0',
+    date: '2026-12-25',
+    title: 'Two slow pages open at once',
+    highlights: [
+      'Government contracts now opens straight away, with grey bars while USAspending is read.',
+      'A section of the RBA Chart Pack opens as soon as you tap it, and its figures fill in.',
+      'If the source does not answer, both pages show the last good figures with their day, or say who did not answer.',
+    ],
+  },
+  {
+    version: '0.956.0',
+    date: '2026-12-25',
+    title: 'Signed out stays signed out',
+    highlights: [
+      'Once you press Sign out, this browser stays signed out until you sign in again.',
+      'A setup you start while looking around comes with you when you make your first account. You check it before it is saved.',
+    ],
+  },
+  {
+    version: '0.955.0',
+    date: '2026-12-25',
+    title: 'Lyra says when it could not check your sign-in',
+    highlights: [
+      'If your sign-in cannot be checked, the page says so and offers Try again.',
+      'If the sign-in service is busy when you open a page or come back to a tab, your saved sign-in is kept.',
+    ],
+  },
+  {
+    version: '0.954.4',
+    date: '2026-12-25',
+    title: 'A price that could not be read says so',
+    highlights: [
+      'When a stock\'s price can\'t be read, its page keeps the last price with the day it is from and says the price could not be read.',
+    ],
+  },
+  {
+    version: '0.954.3',
+    date: '2026-12-25',
+    title: 'A share Lyra couldn\'t look up is no longer taken as American',
+    highlights: [
+      'In Plan a trade, if you type a ticker like CBA and its price can\'t be read, Lyra now says it can\'t tell the currency and counts no currency cost. It used to treat it as a US share.',
+    ],
+  },
+  {
+    version: '0.954.2',
+    date: '2026-12-25',
+    title: 'One check tries every link and button',
+    highlights: [
+      'A new check follows every link and presses every safe button in Lyra, on a phone and a laptop, and reports any that lead nowhere.',
+    ],
+  },
+  {
+    version: '0.954.1',
+    date: '2026-12-25',
+    title: 'Update Next.js to 15.5.31',
+    highlights: [
+      'Routine upkeep: the framework Lyra runs on moves to its latest 15.5 release. Nothing on any screen changes.',
+    ],
+  },
+  {
+    version: '0.954.0',
+    date: '2026-12-25',
+    title: 'Say which day you bought',
+    highlights: [
+      'When you log a trade in your account, you can now choose the day you bought. Before, a new holding was always dated today.',
+      'If you don\'t know the day, leave it empty. Lyra says it isn\'t known, instead of guessing one.',
+      'If Lyra can\'t tell whether a trade was saved, it takes you to your trade log instead of offering to log it a second time.',
+    ],
+  },
+  {
+    version: '0.953.2',
+    date: '2026-12-25',
+    title: 'Back works again after a jump within a page',
+    highlights: [
+      'After Skip to content, or a link in the contents of Privacy, Terms or the Telegram guide, Back and Forward now show the right page. Before, the address changed but the old page stayed up.',
+    ],
+  },
+  {
+    version: '0.953.1',
+    date: '2026-12-25',
+    title: 'Contracts say what they were for',
+    highlights: [
+      'On a stock\'s page, a government contract under What is new now says what was bought as well as who bought it.',
+      'The line at the bottom of the page also names SEC and USAspending when the page shows a filing or a contract from them.',
+    ],
+  },
+  {
+    version: '0.953.0',
+    date: '2026-12-25',
+    title: 'Track Record opens without the wait',
+    highlights: [
+      'Track Record keeps its last good answer and shows it straight away, while a new one is worked out behind it. Before, the first person to open it after a quiet spell could wait 11 seconds.',
+      'By score band now says the day the figures were measured.',
+    ],
+  },
+  {
+    version: '0.952.0',
+    date: '2026-12-25',
+    title: 'Paste and Run command no longer do nothing',
+    highlights: [
+      'Paste beside your AI key now says when the clipboard is empty or your browser refused, and that you can type the key instead.',
+      'Run command in the practice account stays off until you have typed something.',
+      'The lesson walkthrough now tells a screen reader which slide you are on.',
+    ],
+  },
+  {
+    version: '0.951.0',
+    date: '2026-12-25',
+    title: 'A company\'s results join What is new',
+    highlights: [
+      'On a US stock\'s page, What is new now shows the latest results: whether sales are up or down on a year earlier, and the day the report was filed.',
+      'Press the row to open the company\'s own report. A stock whose accounts Lyra has not read shows no results row.',
+    ],
+  },
+  {
+    version: '0.950.2',
+    date: '2026-12-25',
+    title: 'Plan a trade shows a price for any name Lyra can look up',
+    highlights: [
+      'Plan a trade now shows the latest price for names outside Lyra\'s scan, such as BHP.AX, with its time and currency. Before, it said Lyra had no price, while the name\'s own page showed one.',
+      'If you keep your money in US dollars, an ASX price is turned into US dollars at the dated rate, as US prices already were for Australian dollars.',
+      'If a price couldn\'t be read just now, the plan says that. It says Lyra has no price only when there is none.',
+    ],
+  },
+  {
+    version: '0.950.1',
+    date: '2026-12-25',
+    title: 'Currency cost is counted only when a trade changes money',
+    highlights: [
+      'Plan a trade now counts the cost of changing money only when the share is priced in another currency than your account. An ASX share in an Australian dollar account no longer pays it, and in a US dollar account it now does.',
+      'When Lyra can\'t tell a share\'s currency, Plan a trade and the trade simulation say that no currency cost is counted.',
+      'The Count currency cost switch stays where you put it.',
+      'If a price couldn\'t be read, choosing the same name again now asks again.',
+    ],
+  },
+  {
+    version: '0.950.0',
+    date: '2026-12-25',
+    title: 'No more -0.0%',
+    highlights: [
+      'A small fall that rounds to nothing now reads 0.0%, not -0.0%, on Track Record and wherever Lyra prints a percent through the same formatter.',
+      'In "Every signal and what happened", a return that reads 0.0% is no longer coloured as a gain or a loss.',
+    ],
+  },
+  {
+    version: '0.949.1',
+    date: '2026-12-25',
+    title: 'No buy day is said, not guessed',
+    highlights: [
+      'Your trade log shows the day you gave for a trade. When you gave none it says so, instead of showing the day you logged it as the day you traded.',
+      'Weekly and monthly returns, and the morning read, leave out shares you saved part way through with no buy day, and say so.',
+      'Without an account, the return on shares you sold no longer uses the day you logged a purchase as the day you bought.',
+    ],
+  },
+  {
+    version: '0.949.0',
+    date: '2026-12-25',
+    title: 'The last month beside the price',
+    highlights: [
+      'A stock\'s page now shows the last month as one small line beside the price, with a dashed line where the month began.',
+      'The week, month, three month and year chart, with your own price level on it, has moved to More about, under Daily prices.',
+    ],
+  },
+  {
+    version: '0.948.0',
+    date: '2026-12-25',
+    title: 'Home has no blank half on a laptop',
+    highlights: [
+      'Add or remove a card in Customise and Home keeps its two columns on a laptop. An added card goes underneath, and a card with nothing beside it takes the whole row.',
+      'A card you move stays where you put it, and phones are unchanged.',
+      'Without an account, Your book takes the whole row when nothing needs you, instead of keeping an empty half beside it.',
+    ],
+  },
+  {
+    version: '0.947.2',
+    date: '2026-12-25',
+    title: 'Getting ready to show what a company does, who runs it and where it sits',
+    highlights: [
+      'Once it is switched on, a daily job will read the US companies Lyra scans from public records: one checked sentence on what the company does, its chief executive when two sources agree, its town and country, and a year of insider buying and selling by role. No screen shows this yet, so nothing on your screens changes.',
+    ],
+  },
+  {
+    version: '0.947.0',
+    date: '2026-12-25',
+    title: 'Commodities has a price for every material',
+    highlights: [
+      'Lithium, uranium, nickel and rare earths now show the monthly average the International Monetary Fund publishes, with its unit and its month.',
+      'Each of these says it is an average for a month, so it is not mistaken for a daily close.',
+    ],
+  },
+  {
     version: '0.946.1',
     date: '2026-12-25',
     title: 'Open a stock from its theme',

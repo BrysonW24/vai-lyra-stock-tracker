@@ -26,7 +26,6 @@ export function SoldSharesRow() {
       icon={ReceiptText}
       chevron
       href="/portfolio/sold"
-      uncounted
     />
   );
 }

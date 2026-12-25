@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { track } from '@vercel/analytics';
 import { ensureSession, recordSurfaceVisit, accrueSurfaceDwell, startNewSession } from '@/lib/usage-store';
+import { countedName } from '@/lib/counted-buttons';
+import { pagePattern } from '@/lib/page-pattern';
 import { hide, input, show, startClock, take, type ActiveClock, type Step } from '@/lib/active-time';
 
 /**
@@ -11,13 +13,13 @@ import { hide, input, show, startClock, take, type ActiveClock, type Step } from
  *
  *  1. LOCAL (private, in-app): feeds the "Your activity" page from the user's OWN browser storage -
  *     sessions, per-surface visits + dwell (the heatmap), all on-device, no server, no plan needed.
- *  2. VERCEL Web Analytics (owner-side aggregate): default pageviews are captured by <Analytics/>;
+ *  2. VERCEL Web Analytics (owner-side aggregate): page views are counted by VisitorCounts;
  *     this adds `page_time` and `ui_click` custom events (visible in the Vercel dashboard). `track()`
  *     is a safe no-op until Vercel Analytics is enabled, and custom events may require the Pro plan.
- *     Nothing pressed inside `data-usage="off"` is sent: there a label would say what a person sold.
  *
- * No PII, no content, no cookies - only the route + a visible label. Both layers are best-effort and
- * never block the app.
+ * Vercel gets the page's pattern ('/tickers/[symbol]', src/lib/page-pattern.ts) and a name from the fixed list in
+ * src/lib/counted-buttons.ts. Nothing is read off the page: no label, no text and no link. Both layers are
+ * best-effort and never block the app.
  */
 export function UsageTracker() {
   const pathname = usePathname();
@@ -33,7 +35,7 @@ export function UsageTracker() {
   const credit = (step: Step, path: string) => {
     clock.current = step.clock;
     const seconds = Math.round(step.creditMs / 1000);
-    if (seconds > 0 && seconds < 3600) track('page_time', { path, seconds });
+    if (seconds > 0 && seconds < 3600) track('page_time', { path: pagePattern(path), seconds });
     if (step.creditMs > 0) accrueSurfaceDwell(path, step.creditMs);
     if (step.newSession) startNewSession();
   };
@@ -71,18 +73,12 @@ export function UsageTracker() {
     };
   }, []);
 
-  // Delegated click tracking for buttons + links (Vercel only) - captures the visible label only.
+  // Presses on the few buttons that carry a counted name (Vercel only). Any other press sends nothing.
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      const el = target?.closest('button, a[href]') as HTMLElement | null;
-      if (!el || el.closest('[data-usage="off"]')) return;
-      const label =
-        el.getAttribute('aria-label') ||
-        (el.textContent || '').trim().slice(0, 40) ||
-        el.getAttribute('href') ||
-        el.tagName.toLowerCase();
-      track('ui_click', { label, path: currentPath.current });
+      const pressed = (event.target as Element | null)?.closest('button, a[href]');
+      const name = countedName(pressed?.getAttribute('data-count'));
+      if (name) track('ui_click', { name, path: pagePattern(currentPath.current) });
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
