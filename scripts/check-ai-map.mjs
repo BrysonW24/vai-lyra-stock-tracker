@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+/**
+ * check:ai-map - the public map of Lyra's AI (/transparency) cannot say something the code does not.
+ *
+ * The page is drawn from one list, src/lib/ai/system-map/parts.ts. This compares that list with the code,
+ * both ways:
+ *
+ *   1. on the page, not in the code -> every entry names the file that proves it and a piece of that file.
+ *   2. in the code, not on the page -> an entry that is not built, or only partly there, names what must
+ *      not be in the code yet; and every job in src/lib/ai/ai-components.json has an entry that is built.
+ *
+ * Build, switch or remove a part without changing the list and this fails: change the entry, then its
+ * line here. File names live only here, because the page is public and shows none. What can be proved by
+ * running code (the models, the guards, the words a reader sees) is in the tests beside the list.
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CAN_DO, PARTS } from '../src/lib/ai/system-map/parts.ts';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const errors = [];
+/*
+ * Proof has to be code. A comment stays behind when the code under it goes, and an import only says a thing
+ * could be used, so both are taken out before anything is looked for. Quoted text is matched first and kept, so a web address or a "#" inside it survives.
+ */
+const QUOTED = String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'`;
+const TS = new RegExp(String.raw`(${QUOTED}|${'`'}(?:\\.|[^${'`'}\\])*${'`'})|/\*[\s\S]*?\*/|(?<!\\)//[^\n]*`, 'g');
+// A triple-quoted text that opens its own line is a docstring; one that is given a name is a real text.
+const PY = new RegExp(String.raw`^[ \t]*[rf]?(?:\"{3}[\s\S]*?\"{3}|'{3}[\s\S]*?'{3})|(\"{3}[\s\S]*?\"{3}|'{3}[\s\S]*?'{3}|${QUOTED})|#[^\n]*`, 'gm');
+const IMPORT = { ts: /^import\b[^;]*;/gm, py: /^\s*(?:from \S+ )?import (?:\([^)]*\)|[^\n]*)/gm };
+const YML = /(^|\s)#[^\n]*/g;
+const codeOf = (file, text) => {
+  const comment = /\.(ts|tsx|mjs|js)$/.test(file) ? TS : /\.py$/.test(file) ? PY : /\.ya?ml$/.test(file) ? YML : null;
+  const code = comment ? text.replace(comment, (_, kept) => kept ?? '') : text;
+  return comment === TS ? code.replace(IMPORT.ts, '') : comment === PY ? code.replace(IMPORT.py, '') : code;
+};
+const read = (file) => (existsSync(join(ROOT, file)) ? codeOf(file, readFileSync(join(ROOT, file), 'utf8')) : '');
+const CHAT = 'src/app/api/ai/chat/route.ts';
+const WORKERS = 'workers/stock_scanner';
+const FLOWS = '.github/workflows';
+
+
+const tree = (dir) =>
+  readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? (/^(node_modules|__pycache__|\..*)$/.test(entry.name) ? [] : tree(`${dir}/${entry.name}`)) : [`${dir}/${entry.name}`],
+  );
+/** The page's own files are named after the parts, so they prove nothing. */
+const FILES = ['src', 'workers', 'supabase'].flatMap(tree).filter((file) => !/ai\/system-map|components\/ai-system/.test(file));
+
+/*
+ * One line an entry. `has` is in the code today: a file, and a piece of it. `lacks` must not be there yet:
+ * a piece of a file, or any file with such a name.
+ */
+const NIGHTLY = (name) => [`${FLOWS}/${name}.yml`, /^\s+- cron: /m];
+
+const PART_EVIDENCE = {
+  'prices-scores': { has: [[`${WORKERS}/main.py`, /Scanner finished/]] },
+  'your-names': { has: [['src/lib/ai/context-card.ts', /goal_target_amount/]] },
+  filings: { has: [['src/lib/ai/company-research-live.ts', /\[\.\.\.insiders\.filings\]/]] },
+  'fund-moves': { has: [[CHAT, /getFundMovesRead\(/]] },
+  news: { has: [['src/lib/world/news.ts', /export async function marketHeadlines/]] },
+  calendar: { has: [[CHAT, /readCalendarForAi\(\)/]] },
+  economy: { has: [[CHAT, /readEconomyForAi\(/]] },
+  'past-chats': { has: [[CHAT, /loadRecentChatTurns\(/]] },
+  'your-press': { has: [['src/lib/ai/company-research-live.ts', /story\.tickers\.includes\(symbol\)/]], lacks: [[CHAT, /marketHeadlines|worldNews/], /(bad|your)[-_]press/i] },
+  'past-ideas': { lacks: [/\/idea[-_](record|result|history)/i] },
+  limits: { has: [['src/lib/ai/answer.ts', /await chargeFreeCaps\(identity\)/]] },
+  'hidden-orders': { has: [[CHAT, /detectInjectionAttempt\(/]] },
+  'code-only': { has: [[CHAT, /alertRequest\(last\.content\)/], [CHAT, /addRequest\(last\.content\)/], [CHAT, /parseTradeLogIntent\(/], [CHAT, /asksForAdvice/]] },
+  'one-pick': { lacks: [/\/(todays|daily)[-_]?(idea|pick)/i] },
+  'what-if-sums': { lacks: [/\/what[-_]?if/i] },
+  'draws-charts': { has: [[CHAT, /async function answerChart/]] },
+  'small-gemma': { has: [[`${FLOWS}/free-daily-read.yml`, /local:gemma-4-e4b/]] },
+  'your-key': { has: [[CHAT, /creds\.source === 'user'/]] },
+  'six-guards': { has: [['src/lib/ai/guardrails/engine.ts', /STOCK_OPS_GUARDS/]] },
+  'source-check': { lacks: [/guardrails\/.*source/i] },
+  'second-try': { has: [['src/lib/ai/run-agent.ts', /retryNextPoolModel: true/], ['src/app/api/community/ideas/brief/route.ts', /retryNextPoolModel: true/]], lacks: [[CHAT, /retryNextPoolModel/]] },
+  ask: { has: [[CHAT, /export async function POST/]] },
+  home: { has: [['src/components/BriefAiNarration.tsx', /api\/ai\/brief/]] },
+  'stock-page': { has: [['src/components/tickers/ResearchSummary.tsx', /api\/ai\/agent/]] },
+  findings: { has: [['src/components/findings/InvestigationDrawerStack.tsx', /findings\/genui/]] },
+  'smart-money': { has: [['src/app/smart-money/page.tsx', /await fetchLiveSmartMoney\(/]] },
+  ideas: { has: [['src/components/community/ScoutProposals.tsx', /ideas\/brief/]] },
+  updates: { has: [['src/app/updates/page.tsx', /latestReadForPage\(/], ['src/app/updates/page.tsx', /readLatestBriefing\(/]] },
+  'filing-page': { has: [['src/app/filings/[accession]/page.tsx', /readFilingSummary\(accession\)/]] },
+  telegram: { has: [['src/lib/circle/converse.ts', /deps\.complete\(\{ system, prompt/], ['src/lib/circle/handle.ts', /await io\.send\(message\.chatId, privatePointer\(/]] },
+  'page-help': { has: [['src/lib/ai/prompts/page-guide.ts', /switch \(path\)/], ['src/lib/ai/prompts/page-guide.ts', /return null/]] },
+  'speaks-first': { lacks: [/\/(speaks?|asks?)[-_]first/i] },
+  'market-read': { has: [NIGHTLY('free-daily-read')] },
+  'evening-news': { has: [NIGHTLY('free-briefing')] },
+  'filing-summaries': { has: [NIGHTLY('filing-summaries')] },
+  'what-it-does': {
+    has: [NIGHTLY('company-facts'), ['workers/company_facts/main.py', /return \{"text": text, "quote": quote/]],
+    lacks: ['src/app/tickers/[symbol]/page.tsx', 'src/app/tickers/[symbol]/more/page.tsx', 'src/components/TickerDetail.tsx'].map((file) => [file, /<WhatItDoes/]),
+  },
+  'second-look': { has: [NIGHTLY('free-content-review')] },
+  'chart-read': { has: [[`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
+  'telegram-reads': { has: [NIGHTLY('account-reads')] },
+  'press-watch': { has: [['src/lib/updates/personalise.ts', /holdingsItems/], [`${WORKERS}/briefing_subscribers.py`, /def personalise/]], lacks: [/\/press[-_]?(watch|match)/i] },
+  'looks-into-it': { lacks: [/\/(looks?[-_]into|worry|worries)/i] },
+  'idea-results': { lacks: [/src\/.*\/idea[-_](outcome|result)/i] },
+  chats: { has: [[CHAT, /appendChatTurns\(/]] },
+  'telegram-chats': { has: [['src/lib/circle/store.ts', /TURNS_TTL = 7 \* 86_400/]] },
+  'your-trades': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
+  'your-alerts': { has: [['src/lib/ai/alert-request.ts', /set_level/]] },
+  'your-facts': { has: [['src/app/api/memory/route.ts', /rememberFact\(/], ['src/lib/ai/reader-interests.ts', /listFacts\(client, userId\)/]], lacks: [[CHAT, /listFacts/], ['src/lib/ai/chat-context.ts', /listFacts|person_facts/], ['src/lib/ai/context-card.ts', /listFacts|person_facts/]] },
+  'its-ideas': { lacks: [/\/(kept|its)[-_]ideas?/i] },
+  'how-sure': { lacks: [/\/how[-_]sure/i] },
+  tests: { has: [[`${FLOWS}/ci.yml`, /App eval sets and guardrails/]] },
+  'weekly-test': { has: [NIGHTLY('model-bakeoff-ts')] },
+  'usage-record': { has: [['src/lib/ai/usage.ts', /calls: 1,[\s\S]*tokens_out: /]], lacks: [['src/lib/ai/usage.ts', /\b(prompt|answer|question|text|content)\??: string/]] },
+  traces: { has: [['src/lib/ai/langfuse/index.ts', /tracer\.traceGeneration\(trace\)/], ['src/lib/ai/langfuse/__tests__/tracer.test.ts', /it\('is metadata only: a prompt and an answer handed in never leave/]], lacks: [['src/lib/ai/langfuse/shape.ts', /\b(input|output|prompt|answer|question|text|content|messages)\??: (string|unknown)/]] },
+  'owner-page': { has: [['src/app/ai-ops/page.tsx', /!isFounder\(user\.email\)\) return ownerOnlyPage\(/]] },
+  'own-record': { lacks: [/\/own[-_]record/i] },
+  'your-thumbs': { has: [['src/app/api/webhooks/telegram/route.ts', /await recordFeedback\(/]], lacks: [['src/components/chat/ChatWidget.tsx', /ThumbsUp|ThumbsDown/]] },
+};
+
+const CAN_DO_EVIDENCE = {
+  'in-ask': { has: [[CHAT, /CHAT_ANSWER/]] },
+  'many-sources': { has: [[CHAT, /readCalendarForAi\(\), readEconomyForAi\(/]] },
+  'on-telegram': { has: [['src/lib/circle/converse.ts', /deps\.complete\(\{ system, prompt/], ['src/lib/circle/handle.ts', /await io\.send\(message\.chatId, privatePointer\(/]] },
+  'its-sources': { has: [['src/components/chat/ResearchNotes.tsx', /Behind the read on/]] },
+  'one-picture': { has: [[CHAT, /async function answerChart/]] },
+  'live-charts': { lacks: [/\/(live|touch)[-_]?chart/i] },
+  'a-score': { has: [['src/components/SignalDrawer.tsx', /explain-signal/]] },
+  'one-company': { has: [['src/components/tickers/ResearchSummary.tsx', /api\/ai\/agent/]] },
+  'the-market': { has: [['src/components/market-story/MarketStoryCard.tsx', /market-story/]] },
+  'your-day': { has: [['src/components/BriefAiNarration.tsx', /api\/ai\/brief/]] },
+  'last-session': { has: [[`${WORKERS}/free_daily_read.py`, /= narrate_open\(sheet, chain\)/]] },
+  'tonights-news': { has: [[`${WORKERS}/free_evening_briefing.py`, /= write_items\(candidates/]] },
+  'a-filing': { has: [['workers/filing_summaries/guard.py', /return "quote_not_in_filing"/]] },
+  'large-investors': { has: [['src/app/smart-money/page.tsx', /await fetchLiveSmartMoney\(/]] },
+  'this-page': { has: [['src/lib/ai/prompts/page-guide.ts', /export function pageGuide/]] },
+  'charts-100': { has: [['workers/indicators/indicator_read.py', /schema_name="indicator_read"/], [`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
+  'two-names': { has: [[CHAT, /ROW_LIMIT = 3/]], lacks: [/components\/chat\/.*compar/i] },
+  'past-flags': { has: [['src/lib/score-test.ts', /scan_return/]], lacks: [[CHAT, /score-test/], ['src/lib/ai/chat-context.ts', /score-test/]] },
+  peers: { has: [['src/lib/ai/company-research.ts', /function peerLines/]] },
+  'sell-or-keep': { lacks: [/\/sell[-_]or[-_]keep/i] },
+  'by-theme': { has: [['src/lib/ai/chat-context.ts', /THEME_COMPANIES/]] },
+  'community-ideas': { has: [['src/components/community/ScoutProposals.tsx', /ideas\/brief/]] },
+  'take-a-look': { has: [['src/lib/circle/cues.ts', /cuesOn = \(\): boolean => process\.env\./]] },
+  'todays-idea': { lacks: [/\/(todays|daily)[-_]?(idea|pick)/i] },
+  'near-yours': { lacks: [/\/(near[-_]yours|similar[-_](name|compan))/i] },
+  'your-price': { has: [[`${WORKERS}/alert_engine.py`, /def reader_level_decisions/]] },
+  'big-moves': { has: [[`${WORKERS}/alert_engine.py`, /portfolio_price_move_/]] },
+  'daily-reads': { has: [NIGHTLY('account-reads'), ['src/lib/preferences/market-reads.ts', /accountReadsOn = \(\): boolean => process\.env\./]] },
+  'bad-press': { has: [['src/lib/intelligence-live.ts', /sentiment: asSentiment\(row\.sentiment\)/]], lacks: [/\/bad[-_]press/i, ['src/lib/circle/cues.ts', /\bbad\b|negative|sentiment/i]] },
+  'the-reason': { lacks: [/\/alert[-_](reason|why)/i] },
+  'a-buy': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
+  'watched-names': { has: [['src/lib/ai/add-request.ts', /export function addRequest/]] },
+  undo: { has: [['src/app/api/trades/route.ts', /rpc\('undo_trade_log'/]] },
+  'a-sale': { has: [[CHAT, /I can't log a sell yet/]] },
+  'earlier-chats': { has: [[CHAT, /loadRecentChatTurns\(/]] },
+  'told-facts': { has: [['src/lib/ai/memory.ts', /export async function rememberFact/]], lacks: [[CHAT, /listFacts/]] },
+  'your-interests': { has: [['src/lib/circle/learning.ts', /NOTICED_INTERESTS_ENABLED/]] },
+  'kept-ideas': { lacks: [/\/(kept|its)[-_]ideas?/i] },
+  'your-confidence': { lacks: [/\/(how[-_]sure|your[-_]confidence)/i] },
+  'price-alert': { has: [['src/lib/ai/alert-request.ts', /offer: \{ type: 'set_level'/], ['src/components/chat/ChatWidget.tsx', /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/]] },
+  'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /await runTradeReadiness\(/]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
+};
+
+/** Where the page shows each job a model does. */
+const JOBS = {
+  chat: 'in-ask', explain_signal: 'a-score', daily_brief: 'your-day', findings_view: 'findings', research_analyst: 'one-company',
+  trade_readiness: 'pretend-trade', scout_brief: 'community-ideas', market_story: 'the-market', smart_money: 'large-investors',
+  circle_chat: 'on-telegram', circle_note: 'daily-reads', daily_read: 'market-read', evening_briefing: 'evening-news',
+  company_sentence: 'what-it-does', content_review: 'second-look', filing_summary: 'filing-summaries', indicator_read: 'chart-read',
+};
+
+function check(name, groups, evidence) {
+  const items = groups.flatMap((group) => group.items);
+  for (const id of Object.keys(evidence)) if (!items.some((item) => item.id === id)) errors.push(`${name}: "${id}" has proof here and is not in the list`);
+  for (const item of items) {
+    const { id, state } = item;
+    const proof = evidence[id];
+    if (!proof) {
+      errors.push(`${name}: "${id}" is on the page and has no proof here`);
+      continue;
+    }
+    const { has = [], lacks = [] } = proof;
+    for (const [file, piece] of has) if (!piece.test(read(file))) errors.push(`${name}: "${id}" says it is ${state}, and ${file} no longer has ${piece}`);
+    for (const lack of lacks) {
+      const found = lack instanceof RegExp ? FILES.filter((file) => lack.test(file)) : lack[1].test(read(lack[0])) ? [lack[0]] : [];
+      if (found.length) errors.push(`${name}: "${id}" says it is ${state}, and the code now has it: ${found.join(', ')}`);
+    }
+    // Something that works, or half works, is proved. Something not built never claims to work.
+    if (state !== 'planned' && !has.length) errors.push(`${name}: "${id}" says it is ${state} and nothing proves it`);
+    if (state === 'planned' && !has.length && !lacks.length) errors.push(`${name}: "${id}" says it is not built and nothing would notice it being built`);
+    if (state === 'planned' && !item.later) errors.push(`${name}: "${id}" does not say what it would do`);
+    if (item.later && !['planned', 'partly'].includes(state)) errors.push(`${name}: "${id}" is ${state} and still says what comes later`);
+    // A state the app cannot read for itself says the day someone last looked.
+    if (state === 'off' && !/^\d{4}-\d\d-\d\d$/.test(item.seen ?? '')) errors.push(`${name}: "${id}" is off and does not say when someone last looked`);
+  }
+}
+
+check('the map', PARTS, PART_EVIDENCE);
+check('what it can do', CAN_DO, CAN_DO_EVIDENCE);
+
+const shown = [...PARTS, ...CAN_DO].flatMap((group) => group.items);
+const jobs = Object.keys(JSON.parse(read('src/lib/ai/ai-components.json')).components);
+for (const job of jobs) {
+  const item = shown.find((one) => one.id === JOBS[job]);
+  if (!item) errors.push(`jobs: a model does "${job}" and the page does not show it`);
+  else if (item.state === 'planned') errors.push(`jobs: a model does "${job}" and the page says "${item.id}" is not built`);
+}
+for (const job of Object.keys(JOBS)) if (!jobs.includes(job)) errors.push(`jobs: the page shows "${job}" and no model does it any more`);
+
+if (errors.length) {
+  console.error('check:ai-map FAILED\n');
+  for (const line of errors) console.error(`  - ${line}`);
+  console.error('\nThe page is public. Make src/lib/ai/system-map/parts.ts true, then its line in scripts/check-ai-map.mjs.');
+  process.exit(1);
+}
+console.log(`check:ai-map OK - ${shown.length} entries and ${jobs.length} jobs match the code`);

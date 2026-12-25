@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+/**
+ * "How Lyra's AI works": the map, what it can do, one part opened, and what has to be built first, as
+ * ecosystem-v2.html and capabilities-v2.html draw them. Counts are added up from the list, a switch that
+ * is off shows as off, and a time that can't be read is said, never guessed.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement, ReactNode } from 'react';
+import { CAN_DO, PARTS, allItems, countOf } from '@/lib/ai/system-map/parts';
+
+const reads = vi.hoisted(() => ({ scan: vi.fn(), market: vi.fn(), briefing: vi.fn() }));
+vi.mock('next/link', () => ({ default: ({ href, children, prefetch: _prefetch, ...props }: { href: string; children: ReactNode; prefetch?: boolean }) => <a href={href} {...props}>{children}</a> }));
+vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('not found'); }, useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children, publicPage }: { children: ReactNode; publicPage?: boolean }) => <div data-public={String(publicPage)}>{children}</div> }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ mode: 'supabase', signals: [], portfolio: [], watchlist: [], tickers: [] }) }));
+vi.mock('@/app/api/health/scanner', () => ({ readScannerHealth: reads.scan }));
+vi.mock('@/lib/updates/last-read', () => ({ latestReadForPage: reads.market }));
+vi.mock('@/lib/briefing-live', () => ({ readLatestBriefing: reads.briefing }));
+vi.mock('@/lib/updates/store', () => ({ updatesAvailable: () => true }));
+
+/** Draws a page whose own parts are async: each is awaited before the render. */
+async function settle(node: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(settle));
+  if (!node || typeof node !== 'object' || !('props' in node)) return node;
+  const element = node as ReactElement<{ children?: ReactNode }>;
+  if (typeof element.type === 'function' && element.type.constructor.name === 'AsyncFunction') {
+    return settle(await (element.type as (props: unknown) => Promise<ReactNode>)(element.props));
+  }
+  if (element.props.children === undefined) return element;
+  const { cloneElement } = await import('react');
+  const children = await settle(element.props.children);
+  return Array.isArray(children) ? cloneElement(element, {}, ...children) : cloneElement(element, {}, children);
+}
+const draw = async (page: ReactNode | Promise<ReactNode>) => render(<>{await settle(await page)}</>);
+
+beforeEach(() => {
+  vi.stubEnv('GROQ_API_KEY', 'test');
+  vi.stubEnv('CLOUDFLARE_AI_TOKEN', 'test');
+  vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'test');
+  vi.stubEnv('LYRA_FREE_POOL', '');
+  for (const name of ['ACCOUNT_READS_ENABLED', 'CUES_ENABLED', 'NOTICED_INTERESTS_ENABLED']) vi.stubEnv(name, '');
+  reads.scan.mockResolvedValue({ status: 'ok', completedAt: '2026-12-24T21:20:00Z' });
+  reads.market.mockResolvedValue({ read: { publishedAt: '2026-12-24T21:37:00Z' }, figures: null });
+  reads.briefing.mockResolvedValue({ status: 'stored', briefing: { date: '2026-12-24', items: [] } });
+});
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.resetModules(); vi.clearAllMocks(); });
+
+const map = async () => draw((await import('@/app/transparency/page')).default());
+const part = async (group: string, item: string) => draw((await import('@/app/transparency/parts/[group]/[item]/page')).default({ params: Promise.resolve({ group, item }) }));
+const can = async (group: string, item: string) => draw((await import('@/app/transparency/can-do/[group]/[item]/page')).default({ params: Promise.resolve({ group, item }) }));
+
+describe('the map', () => {
+  it('is public, has one heading, and adds its counts up from the list', async () => {
+    const { container } = await map();
+    expect(container.querySelector('[data-public="true"]')).not.toBeNull();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(["How Lyra's AI works"]);
+    const { partsNow } = await import('@/lib/ai/system-map/now');
+    const count = countOf(allItems(partsNow()));
+    const key = screen.getByRole('list', { name: 'Key' });
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      `Working ${count.working}`, `Not built yet ${count.planned}`, `Partly there ${count.partly}`, `Built, switched off ${count.off}`,
+    ]);
+    // The free models are in it, four of them ahead of Lyra's own small one and the reader's key.
+    expect(partsNow().find((group) => group.id === 'models')!.items.map((item) => item.name)).toEqual(['Gemma 4', 'Qwen 3.8', 'gpt-oss 120B', 'gpt-oss 20B', 'Small Gemma', 'Your key']);
+  });
+
+  it('gives every box and group somewhere to go, on a laptop and on a phone', async () => {
+    const { container } = await map();
+    const hrefs = (root: Element) => Array.from(root.querySelectorAll('a')).map((a) => a.getAttribute('href')!);
+    const phone = hrefs(container.querySelector('[data-map="phone"]')!);
+    expect(phone).toEqual(PARTS.map((group) => `/transparency/parts/${group.id}`));
+    const wide = hrefs(container.querySelector('[data-map="wide"]')!);
+    for (const group of PARTS) {
+      expect(wide).toContain(`/transparency/parts/${group.id}`);
+      for (const item of group.items.filter((one) => one.later)) expect(wide).toContain(`/transparency/parts/${group.id}/${item.id}`);
+    }
+    expect(hrefs(screen.getByRole('region', { name: 'More about the AI' }))).toEqual(['/transparency/can-do', '/transparency/built-first', '/transparency/rules']);
+  });
+
+  it('says a failing check at the top, as the rules page does', async () => {
+    vi.doMock('@/lib/ai/system-card', async (importOriginal) => {
+      const real = await importOriginal<typeof import('@/lib/ai/system-card')>();
+      return { ...real, buildAiSystemCard: () => { const card = real.buildAiSystemCard(); return { ...card, evaluations: { ...card.evaluations, safetyGate: { total: 10, passed: 9, ok: false } } }; } };
+    });
+    await map();
+    expect(screen.getByRole('alert').textContent).toMatch(/A\s+safety\s+check\s+is\s+failing\./);
+    vi.doUnmock('@/lib/ai/system-card');
+  });
+});
+
+describe('a switch', () => {
+  it('shows a part as off until its switch is on, then as working', async () => {
+    await part('night', 'telegram-reads');
+    expect(screen.getByRole('region', { name: 'Today' }).textContent).toContain('Built, switched off');
+    expect(screen.getByText('It is switched off, so it does nothing today.')).toBeTruthy();
+    cleanup();
+    vi.stubEnv('ACCOUNT_READS_ENABLED', '1');
+    await part('night', 'telegram-reads');
+    expect(screen.getByRole('region', { name: 'Today' }).textContent).toContain('Working');
+    expect(document.body.textContent).not.toContain('switched off');
+  });
+
+  it('shows a free model with no key as off, never as working', async () => {
+    const withKeys = (await import('@/lib/ai/system-map/now')).modelItems();
+    expect(withKeys.map((item) => item.state)).toEqual(['working', 'working', 'working', 'working']);
+    expect(withKeys[0]!.today).toContain('Asked first in the app.');
+    vi.stubEnv('CLOUDFLARE_AI_TOKEN', '');
+    const { modelItems } = await import('@/lib/ai/system-map/now');
+    expect(modelItems()[0]!.today.join(' ')).not.toContain('Asked');
+    expect(modelItems()[1]!.today).toContain('Asked first in the app.');
+    expect(modelItems().map((item) => [item.name, item.state])).toEqual([['Gemma 4', 'off'], ['Qwen 3.8', 'working'], ['gpt-oss 120B', 'working'], ['gpt-oss 20B', 'working']]);
+  });
+});
+
+describe('one part opened', () => {
+  it('says what is not built yet, and what it needs first, never that it works', async () => {
+    await can('warn', 'bad-press');
+    const today = screen.getByRole('region', { name: 'Today' });
+    expect(today.textContent).toContain('Not built yet');
+    expect(today.textContent).toContain('What it would do');
+    expect(today.textContent).not.toContain('Working');
+    expect(within(screen.getByRole('region', { name: 'Built first' })).getByText('Stories matched to names')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency/can-do/warn');
+  });
+
+  it('shows the stored times in Sydney', async () => {
+    await part('reads', 'prices-scores');
+    expect(screen.getByRole('region', { name: 'Last scan finished' }).textContent).toContain('8:20am, 25 Dec, Sydney time');
+    cleanup();
+    await part('night', 'evening-news');
+    expect(screen.getByRole('region', { name: 'Last one written' }).textContent).toContain('24 Dec 2026');
+  });
+
+  it("says it couldn't check when a stored time can't be read, whatever way it fails", async () => {
+    reads.scan.mockResolvedValue({ status: 'failed', completedAt: null });
+    reads.market.mockResolvedValue({ read: { publishedAt: '2026-12-20T21:37:00Z' }, figures: null, failed: { lastGoodAt: '2026-12-20T21:40:00Z' } });
+    reads.briefing.mockRejectedValue(new Error('down'));
+    for (const [group, item] of [['reads', 'prices-scores'], ['night', 'market-read'], ['night', 'evening-news']] as const) {
+      await part(group, item);
+      expect(screen.getByText("Couldn't check just now")).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('is not found under the wrong group, or when there is no such part', async () => {
+    await expect(part('reads', 'telegram-reads')).rejects.toThrow('not found');
+    await expect(can('warn', 'nope')).rejects.toThrow('not found');
+  });
+});
+
+describe('what it can do, and what comes first', () => {
+  it('counts what works today, and gives every one a page', async () => {
+    const { container } = await draw((await import('@/app/transparency/can-do/page')).default());
+    const { canDoNow } = await import('@/lib/ai/system-map/now');
+    const items = allItems(canDoNow());
+    expect(screen.getByRole('region', { name: 'Working today' }).textContent).toContain(`${countOf(items).working} of ${items.length}`);
+    const wide = Array.from(container.querySelectorAll('[data-can-do="wide"] a')).map((a) => a.getAttribute('href'));
+    expect(wide.sort()).toEqual(CAN_DO.flatMap((group) => group.items.map((item) => `/transparency/can-do/${group.id}/${item.id}`)).sort());
+    expect(container.querySelectorAll('[data-can-do="phone"] a')).toHaveLength(CAN_DO.length);
+  });
+
+  it('lists what each thing to build opens up', async () => {
+    const { container } = await draw((await import('@/app/transparency/built-first/page')).default());
+    const needs = allItems(CAN_DO).filter((item) => item.first);
+    expect(container.querySelectorAll('a[href^="/transparency/can-do/"]')).toHaveLength(needs.length);
+  });
+});

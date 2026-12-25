@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * /transparency as transparency.html draws it (20 Dec): the front page with two checks and "All six
+ * /transparency/rules as transparency.html draws it (20 Dec): the card's front page with two checks and "All six
  * measures", the render's three plain lines for what the AI may and never does, one card of four rows,
  * and the source line; then "All six measures" and "What each helper can use" as a page each. Every
  * plain word is tied to the code: a rule's line shows only while the rule is in the policy, and every
@@ -29,10 +29,10 @@ const rowsOf = (root: HTMLElement) =>
     Array.from(li.querySelectorAll('span, a')).filter((el) => el.children.length === 0 && el.textContent).map((el) => el.textContent),
   );
 
-describe('/transparency, the front page', () => {
+describe('/transparency/rules, the front of the card', () => {
   it('opens on two checks, the three plain lines on each side, and one card of four rows', async () => {
-    const { default: TransparencyPage } = await import('@/app/transparency/page');
-    const { container } = render(<TransparencyPage />);
+    const { default: RulesPage } = await import('@/app/transparency/rules/page');
+    const { container } = render(<RulesPage />);
     const checks = screen.getByRole('region', { name: 'Checks, run as this page opened' });
     expect(rowsOf(checks)).toEqual([['Safety', 'Passing'], ['Quality', 'Passing'], ['All six measures']]);
     expect(within(checks).getByRole('link', { name: 'All six measures' }).getAttribute('href')).toBe('/transparency/measures');
@@ -88,7 +88,7 @@ describe('/transparency, the front page', () => {
 
 describe('the bar on the system card', () => {
   it.each([
-    ['transparency', '@/app/transparency/page'],
+    ['transparency/rules', '@/app/transparency/rules/page'],
     ['transparency/measures', '@/app/transparency/measures/page'],
     ['transparency/helpers', '@/app/transparency/helpers/page'],
   ])('/%s opens under the bar every page outside the app has: the mark and a plain name, a link Home', async (_name, path) => {
@@ -112,7 +112,7 @@ describe('/transparency/measures', () => {
     const { default: MeasuresPage } = await import('@/app/transparency/measures/page');
     render(<MeasuresPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('All six measures');
-    expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency');
+    expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency/rules');
     const rows = rowsOf(screen.getByRole('region', { name: 'All six measures' }));
     expect(rows.map((row) => row[0])).toEqual(['Safety', 'Quality', 'Finds the right source', 'Ranks it first', 'Stays inside the facts', 'Recovery signal, on unseen data']);
     expect(rows[0]).toEqual(['Safety', 'Refuses advice and unsafe asks', 'Passing']);
@@ -125,7 +125,7 @@ describe('/transparency/measures', () => {
     expect(rows[5]?.[1]).toBe(`0.5 is a coin toss, 1 is perfect · measured when trained, ${writtenDay(RECOVERY_MODEL_META.trainedAt)}`);
     expect(rows[5]?.[1]).toMatch(/, \d{1,2} [A-Z][a-z]{2,3} 20\d\d$/);
     expect(rows[5]?.[2]).toMatch(/^\d\.\d{2}$/);
-    // Back to the card's front from an inner page (ruling 21 Dec).
+    // To the map of the AI from an inner page.
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');
   });
 
@@ -167,7 +167,7 @@ describe('/transparency/helpers', () => {
     const { container } = render(<HelpersPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What each helper can use');
     expect(container.textContent).toContain('Each gets only what its job needs');
-    expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency');
+    expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency/rules');
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');
     const titles = Array.from(container.querySelectorAll('section > h2')).map((h) => h.textContent);
     expect(titles).toEqual([...WIRED_AI_AGENT_NAMES.map(helperName), 'Never given to any helper']);

@@ -4,7 +4,7 @@ import { Action, IconTile, ListCard, Notice, PlainRow, SourceLine } from '@/comp
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, KeyRound, Trash2 } from 'lucide-react';
+import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, KeyRound, Trash2, Waypoints } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -564,6 +564,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               </div>
             </OpeningRow>
 
+            <PlainRow name="How Lyra's AI works" second="What it reads, how it is checked and what it can do" href="/transparency" icon={Waypoints} group="learn" chevron />
             <li>
               <details id={OWN_KEY_ID} className="group" open={(!effectiveHosted && !soloMode) || linkedOpen || undefined}>
                 <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
