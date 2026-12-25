@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+/** Adding shares to a holding kept on this device keeps its purchase day, fee and note. Both people who can do it: Solo, and a visitor on Look around. */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hoisted = vi.hoisted(() => ({ accounts: false }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => hoisted.accounts, createSupabaseBrowserClient: () => null }));
+vi.mock('@/lib/request-quote', () => ({ requestTickerLookup: async () => new Response(JSON.stringify({ valid: true })) }));
+
+import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
+import { loadLocalHoldings, saveLocalHoldings, type LocalHolding } from '@/lib/local-portfolio';
+
+const HELD: LocalHolding = { symbol: 'NVDA', quantity: 5, averageBuyPrice: 100, brokerageFee: 9.5, purchaseDate: '2025-03-03', notes: 'Long term' };
+const sent = vi.fn(async (_url: string) => new Response(JSON.stringify({ ok: false, error: 'Sign in' })));
+
+beforeEach(() => {
+  hoisted.accounts = false;
+  window.localStorage.clear();
+  sent.mockClear();
+  vi.stubGlobal('fetch', sent);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  document.cookie = 'lyra_demo=; max-age=0';
+});
+
+async function answer(held: LocalHolding, typed: Record<string, string>, choice: 'Add 3 more' | 'Replace with 3', noCost = false) {
+  saveLocalHoldings([held]);
+  const { container } = render(<AddHoldingForm />);
+  if (noCost) fireEvent.click(screen.getByRole('checkbox'));
+  for (const [name, value] of Object.entries({ symbol: 'NVDA', quantity: '3', ...typed })) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+  fireEvent.submit(container.querySelector('form')!);
+  fireEvent.click(await screen.findByText(choice));
+  await waitFor(() => expect(loadLocalHoldings()[0]!.quantity).toBe(choice === 'Add 3 more' ? held.quantity + 3 : 3));
+  return loadLocalHoldings()[0]!;
+}
+
+describe.each([['Solo', false], ['a visitor on Look around', true]])('%s adds shares to a holding', (_who, accounts) => {
+  beforeEach(() => {
+    hoisted.accounts = accounts;
+    if (accounts) document.cookie = 'lyra_demo=1';
+  });
+
+  it('and its purchase day, fee and note stay as saved', async () => {
+    const now = await answer(HELD, { averageBuyPrice: '200' }, 'Add 3 more');
+    expect(now).toEqual({ ...HELD, quantity: 8, averageBuyPrice: 137.5 });
+    // The ticker box reads its list of names; the holding itself is sent nowhere.
+    expect(sent.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/portfolio'))).toEqual([]);
+  });
+});
+
+describe('what was typed with the new shares counts too', () => {
+  it('adds the fee, keeps the first purchase day, and keeps both notes', async () => {
+    const now = await answer(HELD, { averageBuyPrice: '200', brokerageFee: '5.2', purchaseDate: '2026-06-01', notes: 'Topped up' }, 'Add 3 more');
+    expect(now).toMatchObject({ brokerageFee: 14.7, purchaseDate: '2025-03-03', notes: 'Long term; Topped up' });
+  });
+
+  it('takes the day typed when it is the earlier one', async () => {
+    const now = await answer(HELD, { averageBuyPrice: '200', purchaseDate: '2024-02-01' }, 'Add 3 more');
+    expect(now.purchaseDate).toBe('2024-02-01');
+  });
+
+  it('fills in a fee and a note the holding did not have, but not a day: the first shares have none saved', async () => {
+    const now = await answer({ symbol: 'NVDA', quantity: 5, averageBuyPrice: 100 }, { averageBuyPrice: '200', brokerageFee: '5', purchaseDate: '2026-06-01', notes: 'Topped up' }, 'Add 3 more');
+    expect(now).toEqual({ symbol: 'NVDA', quantity: 8, averageBuyPrice: 137.5, brokerageFee: 5, notes: 'Topped up' });
+  });
+
+  it('keeps the saved fee, day and note when the new shares have no cost', async () => {
+    const now = await answer(HELD, {}, 'Add 3 more', true);
+    expect(now).toEqual({ ...HELD, quantity: 8, averageBuyPrice: 0 });
+  });
+});
+
+it('Replace still puts what was typed in place of the whole record', async () => {
+  const now = await answer(HELD, { averageBuyPrice: '200' }, 'Replace with 3');
+  expect(now).toEqual({ symbol: 'NVDA', quantity: 3, averageBuyPrice: 200 });
+});

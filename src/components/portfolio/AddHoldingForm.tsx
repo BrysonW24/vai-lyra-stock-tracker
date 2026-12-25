@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { addLocalHolding, loadLocalHoldings } from '@/lib/local-portfolio';
-import { mergeLots } from '@/lib/merge-lots';
+import { addToHolding } from '@/lib/merge-lots';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Action } from '@/components/ScreenKit';
 import { compactFieldClass as FIELD, fieldLabelClass as LABEL } from '@/components/ScreenKitForms';
@@ -178,15 +178,15 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
             setStatus({ type: 'idle' });
             return;
           }
-          const lot = decision === 'add' && held ? mergeLots({ quantity: held.quantity, averageBuyPrice: held.averageBuyPrice }, { quantity: typedQuantity, averageBuyPrice: typedPrice }) : { quantity: typedQuantity, averageBuyPrice: typedPrice };
-          const saved = addLocalHolding({
+          const typed = {
             symbol: formData.symbol,
-            quantity: lot.quantity,
-            averageBuyPrice: lot.averageBuyPrice,
+            quantity: typedQuantity,
+            averageBuyPrice: typedPrice,
             brokerageFee: Number.isFinite(feeInput) && feeInput > 0 ? feeInput : undefined,
             purchaseDate: formData.purchaseDate || undefined,
             notes: formData.notes || undefined,
-          });
+          };
+          const saved = addLocalHolding(decision === 'add' && held ? addToHolding(held, typed) : typed);
           if (!saved) {
             setStatus({
               type: 'error',
