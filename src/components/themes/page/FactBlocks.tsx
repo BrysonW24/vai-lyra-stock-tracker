@@ -4,7 +4,7 @@
  */
 import { Fragment, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Check, ChevronRight, FileText, Link2, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight, FileText, Link2, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { loadsAhead } from '@/components/kitLink';
 import { HeadlineFigure, ICON, IconTile, Notice, Tag, type TileGroup } from '@/components/ScreenKit';
 import { LogoTile } from '@/components/LogoTile';
@@ -90,11 +90,22 @@ function ColourTile({ icon, slot }: { icon: FactIcon; slot: Slot }) {
   return <span aria-hidden className={`grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell text-panel ${BG[slot]}`}><Icon size={ICON.body} strokeWidth={ICON.stroke} /></span>;
 }
 
+/** The arrow is a different picture each way, so the colour is never the only sign, and it is read out. */
+function WayTile({ way }: { way: 'up' | 'down' }) {
+  const Icon = way === 'up' ? TrendingUp : TrendingDown;
+  return (
+    <span className={`grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell ${way === 'up' ? 'bg-positive-tint text-positive' : 'bg-negative-tint text-negative'}`}>
+      <Icon aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+      <span className="sr-only">{way === 'up' ? 'Up:' : 'Down:'}</span>
+    </span>
+  );
+}
+
 function FactRowLine({ row, group }: { row: FactRow<string>; group: TileGroup }) {
   return (
     <li className="border-b border-line last:border-b-0">
       <MaybeLink href={row.url} external>
-        {row.icon ? row.slot ? <ColourTile icon={row.icon} slot={row.slot} /> : <IconTile icon={FACT_ICONS[row.icon]} group={group} row /> : null}
+        {row.way ? <WayTile way={row.way} /> : row.icon ? row.slot ? <ColourTile icon={row.icon} slot={row.slot} /> : <IconTile icon={FACT_ICONS[row.icon]} group={group} row /> : null}
         {row.when ? (
           <span className={`grid h-[44px] w-[44px] shrink-0 content-center rounded-cell text-center text-small leading-[1.1] text-ink ${row.when.sure ? 'bg-blue-tint' : 'border-2 border-dashed border-line-strong'}`}>
             <b className="text-sub">{row.when.top}</b>
@@ -207,9 +218,11 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
       return (
         <section className={CARD}>
           {block.title ? <h2 className={TITLE}>{block.title}</h2> : null}
+          {block.figure ? <div className="px-[16px] pb-[4px] pt-[16px]"><HeadlineFigure label={block.label} value={block.figure} /></div> : null}
           <ul className={block.rows.length > 6 ? 'lg:grid lg:grid-cols-2' : ''}>
             {block.rows.map((row) => <FactRowLine key={row.title} row={row} group={block.group ?? 'desk'} />)}
           </ul>
+          {block.foot ? <p className="px-[16px] pb-[12px] pt-[4px] text-small leading-relaxed text-ink-3"><Lines said={block.foot} /></p> : null}
           {block.more ? <AllLink all={context.all} /> : null}
         </section>
       );
