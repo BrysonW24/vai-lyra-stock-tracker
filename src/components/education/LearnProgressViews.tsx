@@ -72,7 +72,7 @@ export function TodayCard() {
         </p>
       </div>
       <div className="px-[16px]">
-        {picture ? <LessonFigure picture={picture} /> : <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />}
+        {picture ? <LessonFigure picture={picture} short /> : <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />}
       </div>
       <div className="px-[16px] pb-[16px] pt-[8px]">
         <Action wide href={lessonHref(today.track.id, today.n)}>

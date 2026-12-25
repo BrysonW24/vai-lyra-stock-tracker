@@ -975,8 +975,8 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
 
 /**
  * One card of a lesson, as learn-lesson.html draws it: a small label, one big line, an optional
- * picture, then up to three short lines at 16px. A question card passes its answers as `children`
- * (`LessonAnswers`) in place of the lines.
+ * picture, then up to three short lines at 16px. Anything else goes in as `children` in place of the
+ * lines. A question's answers do not: `LessonAnswers` are boxes of their own, on the page.
  */
 export function LessonCard({
   label,

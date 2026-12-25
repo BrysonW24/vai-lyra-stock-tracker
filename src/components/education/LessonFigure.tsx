@@ -1,28 +1,50 @@
-import { LineChart } from '@/components/ScreenKitCards';
+import { RangeBar } from '@/components/ScreenKitPlan';
+import { ChartKeys, LinesChart, MoveBars, type ChartKey } from '@/components/ScreenKitCharts';
+import { PriceChart } from '@/components/ScreenKitPrice';
 import type { LessonPicture } from '@/lib/lessons';
 
-/** A lesson's made-up picture, on its card and on Learn's first card, labelled so nobody takes it for a real share. */
-export function LessonFigure({ picture }: { picture: LessonPicture }) {
-  if ('series' in picture) {
-    // A few named lines side by side, to compare which way each went at one chart's height.
+function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
+  if (picture.kind === 'line') {
+    return <PriceChart points={picture.points} marks={picture.marks} markWords={(mark) => `${picture.unit ?? ''}${mark}`} days={picture.days} label={picture.label} short={short} />;
+  }
+  if (picture.kind === 'lines') {
+    const { level } = picture;
+    const lines = picture.lines.map((line, slot) => ({ ...line, slot }));
+    const keys: ChartKey[] = lines.map(({ name, slot }) => ({ name, slot }));
+    if (level) keys.push({ name: level.name, slot: 'index' });
     return (
-      <figure role="group" aria-label={picture.label}>
-        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${picture.series.length}, minmax(0, 1fr))` }}>
-          {picture.series.map((line) => (
-            <div key={line.name} className="min-w-0">
-              <span className="block text-xs text-ink-2">{line.name}</span>
-              <LineChart values={line.values} label={`${line.name}, made up`} tone="range" />
-            </div>
-          ))}
-        </div>
-        <figcaption className="mt-[4px] text-xs text-ink-3">Made-up lines, not real markets</figcaption>
-      </figure>
+      <>
+        <LinesChart lines={lines} index={level ? lines[0]!.points.map(() => level.at) : null} days={picture.days} label={picture.label} format={picture.unit === '%' ? undefined : String} />
+        <ChartKeys keys={keys} label="Lines in the picture" />
+      </>
     );
   }
+  if (picture.kind === 'moves') {
+    return <MoveBars words label={picture.label} rows={picture.rows.map(({ name, value }) => ({ name, value, text: `${value > 0 ? '+' : ''}${value}${picture.unit ?? ''}` }))} />;
+  }
+  return (
+    <ul aria-label={picture.label} className="grid gap-[12px] text-sub text-ink-2">
+      {picture.rows.map(({ name, value, text }, place) => (
+        <li key={name} className="grid gap-[6px]">
+          <span className="flex justify-between gap-[8px]">
+            {name} <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{text}</span>
+          </span>
+          {/* The words above say the same. */}
+          <span aria-hidden className="block">
+            <RangeBar label={text} fills={[{ name, share: value / picture.of, tone: place === picture.rows.length - 1 ? 'accent' : 'quiet' }]} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A lesson's picture with its scale, and the line that says it is made up. `short` draws a price low, for Learn's first card. */
+export function LessonFigure({ picture, short = false }: { picture: LessonPicture; short?: boolean }) {
   return (
     <figure>
-      <LineChart values={picture.values} label={picture.label} level={picture.level ?? null} />
-      <figcaption className="mt-[4px] text-xs text-ink-3">Made-up shape, not a real {picture.of ?? 'share'}</figcaption>
+      <Drawn picture={picture} short={short} />
+      <figcaption className="mt-[4px] text-xs text-ink-3">{picture.caption}</figcaption>
     </figure>
   );
 }
