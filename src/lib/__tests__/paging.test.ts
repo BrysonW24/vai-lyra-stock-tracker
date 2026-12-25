@@ -49,6 +49,65 @@ describe('fetchAllRows', () => {
     expect(complete).toBe(false);
   });
 
+  describe('several pages at once', () => {
+    /** Later pages answer first, as a real database may. Counts how many are waiting together. */
+    const backwards = (rows: { id: number }[]) => {
+      const { fetchPage, seen } = pager(rows);
+      const waiting = { now: 0, most: 0 };
+      return {
+        seen,
+        waiting,
+        fetchPage: async (from: number, to: number) => {
+          waiting.most = Math.max(waiting.most, ++waiting.now);
+          for (let turn = 0; turn < 20 - from / 1000; turn++) await Promise.resolve();
+          waiting.now -= 1;
+          return fetchPage(from, to);
+        },
+      };
+    };
+
+    it.each([0, 999, 1000, 1001, 6000, 7350])('gives the same %i rows in the same order as one at a time', async (count) => {
+      const alone = await fetchAllRows(pager(table(count)).fetchPage);
+      const { fetchPage, waiting } = backwards(table(count));
+      expect(await fetchAllRows(fetchPage, { atOnce: 5 })).toEqual(alone);
+      expect(alone).toEqual({ rows: table(count), complete: true });
+      expect(waiting.most).toBeLessThanOrEqual(5);
+    });
+
+    it('reads the first page alone, then five together', async () => {
+      const short = backwards(table(400));
+      await fetchAllRows(short.fetchPage, { atOnce: 5 });
+      expect(short.seen).toEqual([[0, 999]]);
+      const long = backwards(table(7350));
+      await fetchAllRows(long.fetchPage, { atOnce: 5 });
+      expect(long.waiting.most).toBe(5);
+    });
+
+    it('is not complete when a page in the middle fails, and never keeps the rows after it', async () => {
+      const { fetchPage } = pager(table(5000));
+      const answer = await fetchAllRows(async (from, to) => (from === 2000 ? { data: null, error: { message: 'boom' } } : fetchPage(from, to)), { atOnce: 5 });
+      expect(answer).toEqual({ rows: table(2000), complete: false });
+    });
+
+    it('passes on a page that throws, unless it lies beyond the end', async () => {
+      const throwsAt = (at: number, rows: number) => {
+        const { fetchPage } = pager(table(rows));
+        return fetchAllRows(async (from, to) => {
+          if (from === at) throw new Error('connection reset');
+          return fetchPage(from, to);
+        }, { atOnce: 5 });
+      };
+      await expect(throwsAt(2000, 5000)).rejects.toThrow('connection reset');
+      expect((await throwsAt(4000, 1500)).complete).toBe(true);
+    });
+
+    it('stops at the page budget', async () => {
+      const { fetchPage, seen } = pager(table(9000));
+      expect(await fetchAllRows(fetchPage, { maxPages: 3, atOnce: 5 })).toEqual({ rows: table(3000), complete: false });
+      expect(seen).toHaveLength(3);
+    });
+  });
+
   it('handles an empty table', async () => {
     expect(await fetchAllRows(pager([]).fetchPage)).toEqual({ rows: [], complete: true });
   });
