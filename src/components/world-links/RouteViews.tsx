@@ -118,7 +118,10 @@ function Cases({ name, cases }: Pick<Route['long'], 'name' | 'cases'>) {
           </li>
         ))}
       </ul>
-      <p className="pt-[6px] text-small text-ink-3">Grey: how far it went each way. Dot: where it ended.</p>
+      <p className="pt-[6px] text-small text-ink-3">
+        <span className="block">Grey: how far it went each way</span>
+        <span className="block">Dot: where it ended</span>
+      </p>
     </section>
   );
 }

@@ -18,7 +18,7 @@ export function NotReady({ status }: { status: 'none' | 'empty' | 'failed' }) {
         icon={Waypoints}
         group="research"
         line={status === 'none' ? 'No market charts here' : 'The first sums are on their way'}
-        second={status === 'none' ? 'They need a database, which this copy of Lyra does not have.' : 'Lyra works them out each weekday.'}
+        second={status === 'none' ? 'Daily market prices are not connected here.' : 'Lyra works them out each weekday.'}
         action={<Action quiet href="/world">The world today</Action>}
       />
     </section>

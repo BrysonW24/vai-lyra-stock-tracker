@@ -54,7 +54,7 @@ describe('how they connect', () => {
   it('says 18 months is too few, and how many there are', () => {
     render(<LinksPage map={map} />);
     fireEvent.click(screen.getByRole('radio', { name: /^18\smths$/ }));
-    expect(screen.getByText('Ten years holds only 6 separate stretches of 18 months. Lyra needs 30.')).toBeTruthy();
+    expect(screen.getByText('Ten years holds only 6 separate stretches of 18 months, and Lyra needs 30.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'See month instead' }));
     expect(screen.getByText(/^Since Dec 2016/)).toBeTruthy();
   });

@@ -52,7 +52,7 @@ export function LinksPage({ map, start }: { map: Links; /** The chart a link in 
             icon={Hourglass}
             group="research"
             line="Too few to say"
-            second={`Ten years holds only ${map.long} separate stretches of 18 months. Lyra needs ${ENOUGH}.`}
+            second={`Ten years holds only ${map.long} separate stretches of 18 months, and Lyra needs ${ENOUGH}.`}
             action={<Action quiet onClick={() => setTab('month')}>See month instead</Action>}
           />
         </section>
