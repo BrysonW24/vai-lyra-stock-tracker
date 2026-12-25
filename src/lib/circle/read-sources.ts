@@ -9,6 +9,7 @@
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import type { LiveFiling } from '@/lib/sec/filings-live';
 import type { SupabaseLike } from '@/lib/subscribe-store';
+import { fetchAllRows } from '@/lib/supabase/paging';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import type { Headline } from '@/lib/world/news';
 import type { Inputs, Scan } from './briefing-edition';
@@ -29,6 +30,15 @@ export async function rows<T>(query: Answer<T>): Promise<T[]> {
   const { data, error } = await query;
   if (error || !Array.isArray(data)) throw new Error('unreadable');
   return data;
+}
+
+type Page = { order: (column: string, options?: { ascending: boolean }) => Page; range: (from: number, to: number) => PromiseLike<{ data: never[] | null; error: unknown }> };
+
+/** Every row of a query, or a throw: a list cut short must not pass for the whole one. `query` puts it in a fixed order. */
+export async function every<T>(query: () => Page, maxPages?: number): Promise<T[]> {
+  const read = await fetchAllRows<T>((from, to) => query().range(from, to) as PromiseLike<{ data: T[] | null; error: unknown }>, maxPages ? { maxPages } : {});
+  if (!read.complete) throw new Error('unreadable');
+  return read.rows;
 }
 
 /** The rows, and whether the read failed: for a list whose being empty is told to the reader. */
@@ -58,13 +68,14 @@ export async function scanAt(client: SupabaseLike, before: number): Promise<Scan
       .limit(1),
   );
   if (!bar) return [];
-  return rows<Scan>(
+  return every<Scan>(() =>
     client
       .from('stock_signals')
       .select('symbol,candle_time,signal_status,signal_score,raw_payload')
       .eq('timeframe', '1h')
       .eq('candle_time', bar.candle_time)
-      .limit(500),
+      .order('symbol')
+      .order('id'),
   );
 }
 
@@ -81,24 +92,32 @@ export async function recentScan(client: SupabaseLike, ms: number): Promise<{ sc
 
 export const scanInputs = (client: SupabaseLike, ms: number) => recentScan(client, ms).catch(() => ({ scans: [] as Scan[], prior: [] as Scan[] }));
 
-/** The companies' names and when they report. */
+type Reporting = { symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null };
+
+/** The companies' names and when they report: every one of them, or none and said to be unread. */
 export async function companyInputs(client: SupabaseLike | null, ms: number): Promise<Required<Pick<Inputs, 'companies' | 'earnings' | 'earningsUnread'>>> {
   const [companies, earnings] = await Promise.all([
-    optional<NonNullable<Inputs['companies']>[number]>(client, (db) => db.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).limit(500)),
-    listed<{ symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null }>(client, (db) =>
-      db
-        .from('company_events')
-        .select('symbol,ticker,event_date,source_name')
-        .eq('event_type', 'earnings')
-        .gte('event_date', sydneyDate(ms))
-        .lte('event_date', plusDays(ms, 14))
-        .limit(500),
-    ),
+    client
+      ? every<NonNullable<Inputs['companies']>[number]>(() => client.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).order('symbol')).catch(() => [])
+      : [],
+    // Furthest first: a read that keeps one date a company keeps the last it sees, which is then the soonest.
+    client
+      ? every<Reporting>(() =>
+          client
+            .from('company_events')
+            .select('symbol,ticker,event_date,source_name')
+            .eq('event_type', 'earnings')
+            .gte('event_date', sydneyDate(ms))
+            .lte('event_date', plusDays(ms, 14))
+            .order('event_date', { ascending: false })
+            .order('event_id'),
+        ).catch(() => null)
+      : null,
   ]);
   return {
     companies,
-    earningsUnread: earnings.unread,
-    earnings: earnings.list.flatMap((r) => {
+    earningsUnread: earnings === null,
+    earnings: (earnings ?? []).flatMap((r) => {
       const symbol = (r.symbol || r.ticker || '').toUpperCase();
       return symbol && r.event_date ? [{ symbol, date: r.event_date.slice(0, 10), source: r.source_name }] : [];
     }),

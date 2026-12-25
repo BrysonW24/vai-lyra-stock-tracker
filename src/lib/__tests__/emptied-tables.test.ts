@@ -12,7 +12,7 @@ beforeEach(() => {
   const query: Record<string, unknown> = {
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
   };
-  for (const method of ['select', 'gte', 'lte', 'order', 'limit']) query[method] = () => query;
+  for (const method of ['select', 'gte', 'lte', 'order', 'limit', 'range']) query[method] = () => query;
   createSupabaseServerClient.mockReset().mockResolvedValue({ from: () => query });
 });
 

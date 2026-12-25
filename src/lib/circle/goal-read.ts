@@ -16,11 +16,11 @@ import { againstYearEarlier } from '@/lib/sec/quarters';
 import { keptQuartersOrThrow } from '@/lib/sec/read';
 import { YARDSTICK_COLUMNS, type ScoreTestRow } from '@/lib/score-test';
 import type { SupabaseLike } from '@/lib/subscribe-store';
-import { fetchAllRows, SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
+import { SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
 import { addDays, finite, type Company, type Scan } from './briefing-edition';
 import { sourceName, type GoalIdeaRows, type InsiderRow, type QuarterSales } from './goal-ideas';
 import { isWeekend, type GoalSet } from './goal-note';
-import { recentScan, rows } from './read-sources';
+import { every, recentScan, rows } from './read-sources';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -28,15 +28,6 @@ const DAY = 24 * HOUR;
 const SPLIT_SHARE = 0.5;
 
 const orNull = <T>(work: Promise<T>): Promise<T | null> => work.catch(() => null);
-
-type Page = { order: (column: string, options?: { ascending: boolean }) => Page; range: (from: number, to: number) => PromiseLike<{ data: never[] | null; error: unknown }> };
-
-/** Every row of a query, or a throw: a list cut short must not pass for the whole one. `query` puts it in a fixed order. */
-async function every<T>(query: () => Page, maxPages?: number): Promise<T[]> {
-  const read = await fetchAllRows<T>((from, to) => query().range(from, to) as PromiseLike<{ data: T[] | null; error: unknown }>, maxPages ? { maxPages } : {});
-  if (!read.complete) throw new Error('unreadable');
-  return read.rows;
-}
 
 /** Where the scan's prices come from, as stored with them. */
 async function priceSourceOf(client: SupabaseLike): Promise<string | null> {

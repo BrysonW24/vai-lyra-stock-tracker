@@ -12,6 +12,7 @@
  */
 import largeList from '../../../content/large-us-companies.json';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
+import { fetchAllRows } from '@/lib/supabase/paging';
 import { describeMove } from '@/lib/world/compute';
 import { fetchDailyBars } from '@/lib/world/fetch';
 import { companyHeadlines, type Headline } from '@/lib/world/news';
@@ -115,18 +116,21 @@ async function inBatches<T, R>(items: readonly T[], work: (item: T) => Promise<R
 /* eslint-disable @typescript-eslint/no-explicit-any -- the Supabase client's builder types are not exported usefully */
 type Db = { from: (table: string) => any };
 
-/** Stored headlines of the last 24 hours, newest first; null when the read failed. */
+/** Every stored headline of the last 24 hours, newest first; null when any page of them could not be read. */
 async function storedHeadlines(db: Db, nowMs: number): Promise<Headline[] | null> {
   try {
-    const { data, error } = await db
-      .from('news_items')
-      .select('headline, title, source, url, published_at')
-      .gte('published_at', new Date(nowMs - DAY_MS).toISOString())
-      .lte('published_at', new Date(nowMs).toISOString())
-      .order('published_at', { ascending: false })
-      .limit(1000);
-    if (error || !data) return null;
-    return (data as any[])
+    const { rows, complete } = await fetchAllRows<any>((from, to) =>
+      db
+        .from('news_items')
+        .select('headline, title, source, url, published_at')
+        .gte('published_at', new Date(nowMs - DAY_MS).toISOString())
+        .lte('published_at', new Date(nowMs).toISOString())
+        .order('published_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+    );
+    if (!complete) return null;
+    return rows
       .map((r) => ({ headline: String(r.headline ?? r.title ?? ''), source: String(r.source ?? ''), url: String(r.url ?? ''), at: String(r.published_at) }))
       .filter((h) => h.headline && /^https?:\/\//.test(h.url));
   } catch {
