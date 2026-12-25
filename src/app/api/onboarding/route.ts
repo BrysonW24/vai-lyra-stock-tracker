@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { validTimezone } from '@/lib/timezone';
+import { holdTimeOf } from '@/lib/hold-time';
 import { DEFAULT_ALERTS, matchesOldDefaults } from '@/lib/onboarding';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from '@/lib/onboarding';
 import type { CapitalToSave } from '@/lib/onboarding-save';
@@ -19,6 +20,11 @@ interface OnboardingRequest {
   /** Every section is optional: a single setup question sends only its own, and only that is written. */
   profile?: OperatorProfile;
   completionPct?: number;
+  /**
+   * "Check your setup answers" answered "Not sure yet", which names no time frame: the saved one, pre-picked for this
+   * person, is emptied in the same write as the answer. Only sent from that screen, and ignored beside any other answer.
+   */
+  timeframeNotSure?: boolean;
   capital?: CapitalToSave;
   alerts?: AlertPreferences;
   /** First run asks only about name alerts and strong setups, never the detailed switches. */
@@ -115,7 +121,7 @@ export async function POST(request: NextRequest) {
           ...answered({
             experience_level: profile?.experienceLevel || undefined,
             investing_style: profile?.investingStyle || undefined,
-            preferred_timeframe: profile?.preferredTimeframe || undefined,
+            preferred_timeframe: profile?.preferredTimeframe || (body.timeframeNotSure === true && holdTimeOf(profile) === 'unsure' ? null : undefined),
             risk_comfort: profile?.riskComfort || undefined,
             primary_goal: profile?.primaryGoal || undefined,
             // Beginner-specific fields
