@@ -194,7 +194,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // The same read again: which question the card can ask depends on whether results are held for this name.
           ask={
             data.mode === 'supabase' && signal.sample !== true ? (
-              <Suspense fallback={scan.length > 0 ? <AskStockLoading /> : null}>
+              <Suspense fallback={<AskStockLoading />}>
                 <AskStock symbol={signal.symbol} mode={data.mode} reasons={scan.length > 0} />
               </Suspense>
             ) : undefined
