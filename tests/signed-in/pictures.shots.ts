@@ -8,8 +8,8 @@ import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
-import { VERDICT_STATES } from './verdict-states';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
+import { VERDICT_STATES } from './verdict-states';
 
 /**
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
