@@ -1,6 +1,6 @@
 /**
  * Made-up rows for The world today, for the stand-in database: one full weekday run over the real chart list
- * (lyra-harness/indicators.json). No figure here is real. It is a busy day on purpose: every chart with a long name
+ * (lyra-harness/indicators.json). No figure here is real. It is a busy day on purpose: every chart with a longer name
  * turned, so the pictures show whether a name fits. Two charts are late and one is stuck.
  */
 import { readFileSync } from 'node:fs';
@@ -37,7 +37,7 @@ export function worldRows(now) {
   let turns = 0;
   const rows = charts.map((chart, i) => {
     const current = !notCurrent.has(chart);
-    const long = (chart.alone ?? chart.short ?? chart.name).length > 11;
+    const long = (chart.alone ?? chart.short ?? chart.name).length > 8;
     const turn = current && long ? turns++ : null;
     const swing = (((i * 37) % 90) - 45) / 10;
     const points = chart.unit === 'points';

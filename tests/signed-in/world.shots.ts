@@ -9,7 +9,7 @@ import { reader, signIn } from './session';
  */
 const nameOf = (id: string) => CHARTS.find((chart) => chart.id === id)!.name;
 const LATE = CHARTS.find(({ kind, source }) => source === 'rba' && kind === 'yield')!.id;
-const TURNED = CHARTS.find(({ alone }) => alone === 'Singapore shares')!.id;
+const TURNED = CHARTS.find(({ short }) => short === 'Singapore')!.id;
 const SCREENS: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
   { name: 'wall', path: '/world', ready: async (page) => void (await expect(page.getByRole('radio', { name: 'Week' }).locator('visible=true').first()).toBeVisible()) },
   {
@@ -25,20 +25,29 @@ const SCREENS: { name: string; path: string; ready: (page: Page) => Promise<void
       await expect(page.locator('main [data-mark]').locator('visible=true').first()).toBeVisible();
     },
   },
-  { name: 'what-changed', path: '/world/changed', ready: async (page) => void (await expect(page.getByText('Singapore shares').locator('visible=true').first()).toBeVisible()) },
+  { name: 'what-changed', path: '/world/changed', ready: async (page) => void (await expect(page.getByText('Singapore', { exact: true }).locator('visible=true').first()).toBeVisible()) },
   { name: 'one-chart', path: `/world/${TURNED}`, ready: async (page) => void (await expect(page.getByRole('heading', { name: nameOf(TURNED) }).first()).toBeVisible()) },
   { name: 'late-chart', path: `/world/${LATE}`, ready: async (page) => void (await expect(page.getByText('Waiting on the RBA')).toBeVisible()) },
 ];
 
-/** Every name that does not fit where it is drawn, and every tile a finger could miss. */
+/**
+ * Every name that does not fit where it is drawn, and every tile a finger could miss. The first tile is then given each
+ * chart's name in turn, so all of them are tried and not only the ones that turned. The iPhone's own letters are
+ * measured in src/lib/world-today/__tests__/fit.test.ts, because this machine does not have them.
+ */
+const NAMES = [...new Set(CHARTS.flatMap(({ short, alone }) => [short!, alone ?? short!]))];
 const faults = (page: Page, touch: boolean) =>
-  page.evaluate((finger) => {
+  page.evaluate(([finger, names]) => {
     const seen = [...document.querySelectorAll<HTMLElement>('main *')].filter((el) => el.clientWidth > 1 && el.getClientRects().length > 0);
     const cut = seen.filter((el) => (getComputedStyle(el).textOverflow === 'ellipsis' || el.matches('[data-mark]')) && el.scrollWidth > el.clientWidth);
     const small = finger ? seen.filter((el) => el.matches('[data-mark]') && el.getBoundingClientRect().height < 44) : [];
     const wide = document.documentElement.scrollWidth > window.innerWidth ? ['the page scrolls sideways'] : [];
-    return [...cut.map((el) => `cut: ${el.textContent}`), ...small.map((el) => `under 44px: ${el.textContent}`), ...wide];
-  }, touch);
+    const label = seen.find((el) => el.matches('[data-mark]'))?.querySelector('span');
+    const drawn = label?.textContent;
+    const tight = label ? names.filter((name) => ((label.textContent = name), label.scrollWidth > label.clientWidth)) : [];
+    if (label) label.textContent = drawn!;
+    return [...tight.map((name) => `no room: ${name}`), ...cut.map((el) => `cut: ${el.textContent}`), ...small.map((el) => `under 44px: ${el.textContent}`), ...wide];
+  }, [touch, NAMES] as const);
 
 for (const [width, theme] of [[320, 'light'], [375, 'light'], [375, 'dark'], [430, 'light'], [1280, 'light'], [1280, 'dark']] as const) {
   test(`The world today at ${width} in ${theme}: no name is cut`, async ({ page }, info) => {

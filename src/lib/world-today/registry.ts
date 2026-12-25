@@ -15,7 +15,7 @@ export interface ChartEntry {
   kind: string;
   exchange: string | null;
   pair?: string;
-  /** The name on a tile, and the one used where charts of different groups sit together. */
+  /** The name on a tile, and the one used where charts of different groups sit together. Both are written by hand to fit the narrowest tile. */
   short?: string;
   alone?: string;
   /** Splits a class into two groups of tiles: "us_sectors". */
