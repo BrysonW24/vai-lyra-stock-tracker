@@ -110,15 +110,14 @@ type PortfolioSortKey = 'ticker' | 'qty' | 'pnl' | 'held' | 'signal';
 export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'avg', 'value', 'pnl', 'held', 'remove'];
 
 /**
- * The capital gains tax date in words a reader sees without hovering (row 419): 12 months held, or how
- * many days until it. It promises no discount: from 1 July 2027 the 50% discount is replaced for gain made
- * from that day (src/lib/cgt.ts). Date maths from the reader's own purchase date, not tax advice.
+ * The 12-month date in words a reader sees without hovering (row 419): 12 months held, or how many days
+ * until it. It states no tax rule: the rule, with the tax office page it was read from, is on the trade
+ * check and the trade plan, and in this badge's hover title (src/lib/cgt.ts). A rule on a screen carries
+ * its source or is left off it. Date maths from the reader's own purchase date, not tax advice.
  */
 export function cgtWords(cgt: { state: 'eligible' | 'approaching' | 'building'; daysToAnniversary: number }): string | null {
-  if (cgt.state === 'eligible') return 'Held over 12 months: the capital gains tax discount is replaced for gain made from 1 July 2027.';
-  if (cgt.state === 'approaching') {
-    return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}: the capital gains tax discount is replaced for gain made from 1 July 2027.`;
-  }
+  if (cgt.state === 'eligible') return 'Held over 12 months.';
+  if (cgt.state === 'approaching') return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}.`;
   return null;
 }
 
@@ -624,8 +623,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const priceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay, from)}. Gain is before tax` : priced.length > 0 ? `Gain is before tax, on prices from ${from}` : 'Gain is before tax';
   // Mine on Look around says where the holdings are kept, on a line of its own above the source line.
   // While its prices are read, or could not be, that is all the source line says: there is no price to date.
-  const keptHere = onTour && !sampleBook && !empty && !mineWaits;
-  const sourceWords = mineWaits ? 'Kept on this device, not in an account' : priceWords;
+  // When only some of Mine's prices could be read, the ones shown still say where they are from, and their day.
+  const someRead = mineUnread && priced.length > 0;
+  const keptHere = onTour && !sampleBook && !empty && (!mineWaits || someRead);
+  const sourceWords = someRead ? (closeDay ? lastCloseWords(closeDay, from) : `Prices from ${from}`) : mineWaits ? 'Kept on this device, not in an account' : priceWords;
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -838,7 +839,15 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <TickerRow
                 key={keyOf(holding)}
                 symbol={holding.symbol}
-                note={<span className="block text-xs text-ink-3">{formatShares(holding.quantity)} {holding.quantity === 1 ? 'share' : 'shares'}</span>}
+                note={
+                  <>
+                    <span className="block text-xs text-ink-3">{formatShares(holding.quantity)} {holding.quantity === 1 ? 'share' : 'shares'}</span>
+                    {/* With no one close to name under the list, each price read says its own day. */}
+                    {!closeDay && Number.isFinite(holding.currentPrice) && (
+                      <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />
+                    )}
+                  </>
+                }
                 value={Number.isFinite(holding.currentPrice) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : undefined}
                 sub={Number.isFinite(holding.currentPrice) ? undefined : 'No price right now'}
                 // A holding can be changed or taken off with no price, so one name never leaves the reader stuck here.
@@ -967,7 +976,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : stockPage(holding.symbol))}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
-          source={`Prices: Yahoo Finance${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
+          source={`Prices: ${priceSources(priced)}${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
         />
       ))}
 

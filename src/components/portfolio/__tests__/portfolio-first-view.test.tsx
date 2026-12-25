@@ -174,12 +174,14 @@ describe('the capital gains date in words', () => {
   it('spells out the date on the phone list, without a hover', () => {
     const { container } = render(<PortfolioView data={data} />);
     const phone = container.querySelector('[data-view="list"] [data-cgt-words]');
-    expect(phone?.textContent).toMatch(/^Held 12 months in \d+ days: the capital gains tax discount is replaced for gain made from 1 July 2027\.$/);
+    expect(phone?.textContent).toMatch(/^Held 12 months in \d+ days\.$/);
   });
 
   it('covers each state', () => {
-    expect(cgtWords({ state: 'eligible', daysToAnniversary: -3 })).toBe('Held over 12 months: the capital gains tax discount is replaced for gain made from 1 July 2027.');
-    expect(cgtWords({ state: 'approaching', daysToAnniversary: 1 })).toBe('Held 12 months in 1 day: the capital gains tax discount is replaced for gain made from 1 July 2027.');
+    expect(cgtWords({ state: 'eligible', daysToAnniversary: -3 })).toBe('Held over 12 months.');
+    expect(cgtWords({ state: 'approaching', daysToAnniversary: 1 })).toBe('Held 12 months in 1 day.');
     expect(cgtWords({ state: 'building', daysToAnniversary: 200 })).toBeNull();
+    // No tax rule in these words: a rule is said only where its source is shown with it.
+    expect(`${cgtWords({ state: 'eligible', daysToAnniversary: -3 })} ${cgtWords({ state: 'approaching', daysToAnniversary: 9 })}`).not.toMatch(/discount|tax|2027/);
   });
 });
