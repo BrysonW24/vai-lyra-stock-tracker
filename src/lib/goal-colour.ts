@@ -1,0 +1,114 @@
+import { BACKWARDS_MEANING, BACKWARDS_PCT, goingBackwards, type Backwards, type HeldLot, type PriceBook } from '@/lib/goal-backwards';
+import { wholeMoneyNamed } from '@/lib/money-named';
+import { currencyOf } from '@/lib/portfolio-totals';
+import type { PortfolioHolding } from '@/types/scanner';
+
+/**
+ * The colour in the goal card (goal-monthly-v3.html, frames 7 to 9): amber after more than a month of the reader's
+ * shares going backwards, red after three months of it, with the one or two shares that took the most off. The rule
+ * is goal-backwards.ts; this file gives it the shares held today and their past closes, and says the result.
+ * Being behind the path is never a colour.
+ *
+ * What is counted: the shares held today, each from the day it was bought. Shares since sold are left out, as the
+ * drawdown chart leaves them out. A share Lyra no longer covers has no price to read and is left out too.
+ */
+
+/** Daily closes for one share, oldest first, splits already taken out by the source. */
+export interface CloseSeries {
+  dates: string[];
+  closes: number[];
+}
+
+/** A close this many days before the day asked for is too old to stand for it: a long weekend is four. */
+const STALE_DAYS = 7;
+const daysApart = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/** The last close at or before a day, or null when there is none within a week of it. */
+export function closeOn(series: CloseSeries | null | undefined, day: string): number | null {
+  if (!series) return null;
+  let low = 0;
+  let high = series.dates.length - 1;
+  let at = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (series.dates[mid]! <= day) {
+      at = mid;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  if (at < 0 || daysApart(series.dates[at]!, day) > STALE_DAYS) return null;
+  const close = series.closes[at];
+  return typeof close === 'number' && Number.isFinite(close) && close > 0 ? close : null;
+}
+
+export const priceBook = (closes: Record<string, CloseSeries | null | undefined>, rate: (currency: string) => number | null): PriceBook => ({
+  priceOn: (symbol, day) => closeOn(closes[symbol], day),
+  rate,
+});
+
+/** A holding that goes into the colour: held, and still covered. */
+const counted = (holding: PortfolioHolding) => holding.quantity > 0 && !holding.retired;
+/** The shares whose closes the colour needs. */
+export const colourSymbols = (holdings: PortfolioHolding[]): string[] => [...new Set(holdings.filter(counted).map((holding) => holding.symbol))];
+
+/** The shares held today as the rule reads them. What was paid is the average price for one share. */
+export const heldLots = (holdings: PortfolioHolding[]): HeldLot[] =>
+  holdings.filter(counted).map((holding) => ({
+    symbol: holding.symbol,
+    currency: currencyOf(holding),
+    quantity: holding.quantity,
+    boughtPrice: holding.averagePrice,
+    boughtOn: holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null,
+  }));
+
+export type GoalColour = Backwards | { state: 'unreadable'; symbol: string; missing: 'split' };
+
+/** The colour for a book today. A share whose split could not be read has no count to trust, so there is no colour and it is named. */
+export function goalColour(holdings: PortfolioHolding[], closes: Record<string, CloseSeries | null | undefined>, rate: (currency: string) => number | null, today: string): GoalColour {
+  const unclear = holdings.find((holding) => counted(holding) && (holding.splitUnclear || holding.splitCheck));
+  if (unclear) return { state: 'unreadable', symbol: unclear.symbol, missing: 'split' };
+  const lots = heldLots(holdings);
+  return lots.length ? goingBackwards(lots, priceBook(closes, rate), today) : { state: 'neutral' };
+}
+
+/** What the card draws: a note, and what one tap opens. */
+export interface ColourNote {
+  /** The kit's notice kinds: amber, red, or a plain note when Lyra cannot tell. */
+  kind: 'caution' | 'trouble' | 'info';
+  headline: string;
+  lines: string[];
+  /** "What amber means", and the lines it opens, in main's own words. */
+  meaning?: { label: string; lines: string[] };
+  /** Where what is missing can be put right. */
+  link?: { label: string; href: string };
+}
+
+const MISSING = {
+  'buy date': 'has no buy date.',
+  price: 'has no price Lyra can read for the past months.',
+  'currency rate': 'is in a currency Lyra has no rate for today.',
+  split: 'has a share split Lyra could not read.',
+} as const;
+
+/** Null when the shares are not going backwards: no colour is drawn. */
+export function colourNote(colour: GoalColour): ColourNote | null {
+  if (colour.state === 'neutral') return null;
+  if (colour.state === 'unreadable') {
+    return {
+      kind: 'info',
+      headline: 'Lyra cannot tell if your shares went backwards',
+      lines: [`${colour.symbol} ${MISSING[colour.missing]}`],
+      ...(colour.missing === 'buy date' ? { link: { label: 'Add the date', href: '/holdings' } } : {}),
+    };
+  }
+  const red = colour.state === 'red';
+  return {
+    kind: red ? 'trouble' : 'caution',
+    headline: `Your shares fell ${Math.abs(colour.changePct).toFixed(1)}% in a month`,
+    lines: [
+      ...(red ? [`The third fall in a row of more than ${BACKWARDS_PCT}%.`] : []),
+      ...colour.reasons.map((reason) => `${reason.symbol} took off ${wholeMoneyNamed(Math.abs(reason.change), reason.currency)}.`),
+    ],
+    meaning: { label: red ? 'What red means' : 'What amber means', lines: [...BACKWARDS_MEANING[red ? 'red' : 'amber'], BACKWARDS_MEANING.counted] },
+  };
+}

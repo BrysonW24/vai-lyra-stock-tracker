@@ -30,6 +30,8 @@ vi.mock('@/lib/intelligence-live', () => ({ getIntelligenceLive: async () => nul
 vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => ({ id: 'reader' }), createSupabaseServiceClient: () => ({}) }));
 vi.mock('@/lib/home-account', () => ({ getHomeAccount: async () => ({ telegramConnected: false, telegramSummary: null, alerts: null }) }));
 vi.mock('@/lib/investor-filings', () => ({ getStoredFundMoves: async () => [] }));
+// The closes behind the goal card's colour are read from outside before Home is drawn; not read here.
+vi.mock('@/lib/goal-colour-read', () => ({ readGoalColour: async () => null }));
 
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 

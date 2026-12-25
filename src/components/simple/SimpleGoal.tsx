@@ -10,6 +10,7 @@ import { useGradientTaken } from '@/components/GradientTaken';
 import { useHomeCards } from '@/components/HomeCard';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { HomeRoad } from '@/components/goal/HomeRoad';
+import { GoalColourNote } from '@/components/goal/GoalColourNote';
 import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
 import { NoGoalYet } from '@/components/goal/NoGoal';
 import type { GoalCardPlan } from '@/lib/goal-now';
@@ -329,6 +330,7 @@ export function SimpleGoal({
               <p>Your account currency is {currencyWord(accountCurrency)}; this total is not converted.</p>
             </div>
           ) : null}
+          {kept?.colour && !isEmptyState ? <GoalColourNote note={kept.colour} /> : null}
           {monthly && !isEmptyState ? <MonthlyQuestion monthly={monthly} /> : null}
           {canSetTarget ? plan ? <PlanLinks plan={plan} currentTarget={currentTarget} /> : <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
           {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}
