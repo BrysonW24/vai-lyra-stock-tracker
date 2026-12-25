@@ -436,22 +436,33 @@ function readingsFrom(overlay: { explanation: Record<string, unknown> | null } |
 }
 
 /**
- * The price read just now for a name, with its day: the live read of a scanned name, or the quote of one the scan does
- * not cover. Null when neither has a price and a day.
+ * The day of the price read just now for a name: the live read of a scanned name, or the quote of one the scan does not
+ * cover. Null when neither has a price and a day.
  */
-function readNow(symbol: string, signal: SignalRow | undefined, quote: MarketQuote | undefined): { price: number; day: string } | null {
+function dayReadNow(symbol: string, signal: SignalRow | undefined, quote: MarketQuote | undefined): string | null {
   const price = signal ? (signal.sample ? null : signal.close) : quote?.price;
   const day = signal ? signal.priceDay : (quote?.sessionDate ?? listingDay(symbol, quote?.asOf));
-  return typeof price === 'number' && price > 0 && day ? { price, day } : null;
+  return typeof price === 'number' && price > 0 && day ? day : null;
 }
 
 /**
- * Whether a stored scan is from an earlier day than the price read just now. A missed scan leaves Thursday's price in
- * the overlay; beside Friday's move it read as Friday's, so the price just read is used in its place.
+ * Whether the price read just now goes in place of a stored scan's: the day's move is that read's, so its price goes
+ * beside it. Not when the scan is from a later day. Yahoo can send a finished session with no close, and the day before
+ * would then undo a hit the scan has since found: the scan's price stays, and the move keeps its own day.
  */
-function scanBehind(row: { symbol: string; candle_time: string } | null, now: { day: string } | null): boolean {
-  const day = row && listingDay(row.symbol, row.candle_time);
-  return Boolean(day && now && day < now.day);
+function replacesScan(day: string | null, row: { symbol: string; candle_time: string } | null): boolean {
+  const scanDay = row && listingDay(row.symbol, row.candle_time);
+  return day !== null && !(scanDay && scanDay > day);
+}
+
+/**
+ * The scan's state for a watched name, held to the gap on screen now: a hit whose price has moved back above the level
+ * is no longer a hit, and "approaching" is the gap alone. A hit is never added here: only the scan finds one, and sends its alert.
+ */
+function stateAtGap(state: WatchlistRow['triggerState'], gap: number): WatchlistRow['triggerState'] {
+  if (state === 'invalidated' || (state === 'triggered' && gap <= 0)) return state;
+  if (gap > 0 && gap <= APPROACHING_WITHIN_PCT) return 'approaching';
+  return state === 'missed' && gap > 15 ? state : 'not_ready';
 }
 
 function mapPortfolio(
@@ -488,8 +499,8 @@ function mapPortfolio(
 
       // No price is NaN (renders '-'), never the user's own buy price - that read as a
       // measured 0% P/L.
-      const current = readNow(position.symbol, signal, quote);
-      const scanPrice = scanBehind(overlay, current) ? null : (overlay?.current_price ?? null);
+      const readDay = dayReadNow(position.symbol, signal, quote);
+      const scanPrice = replacesScan(readDay, overlay) ? null : (overlay?.current_price ?? null);
       const measured = scanPrice ?? signal?.close ?? quote?.price ?? 0;
       const currentPrice = measured > 0 ? measured : Number.NaN;
       // Fee-inclusive, matching the worker overlay and the Solo builder - the fee-free
@@ -500,7 +511,7 @@ function mapPortfolio(
       // A lot edited after the scan that wrote its overlay (a quantity change, say) has a value the overlay
       // does not know: price x quantity until the next scan rewrites it, shared signal or not.
       const editedSince = lotRecord != null && position.updated_at != null && Date.parse(lotRecord.candle_time) < Date.parse(position.updated_at);
-      const lotOverlay = (signal || isRecent(lotRecord)) && !editedSince && !scanBehind(lotRecord, current) ? lotRecord : null;
+      const lotOverlay = (signal || isRecent(lotRecord)) && !editedSince && !replacesScan(readDay, lotRecord) ? lotRecord : null;
       const marketValue = lotOverlay?.market_value ?? currentPrice * position.quantity;
       // No cost saved: no gain, whatever the overlay worked out from a zero cost.
       const costed = position.average_buy_price > 0;
@@ -574,8 +585,8 @@ function mapWatchlist(
       // a reading on the account watchlist (2026-08-14 audit).
       const scanned = overlay != null || signal != null;
       const quote = quotes.get(item.symbol);
-      const current = readNow(item.symbol, signal, quote);
-      const repriced = overlay?.current_price != null && scanBehind(overlay, current);
+      const readDay = dayReadNow(item.symbol, signal, quote);
+      const repriced = overlay?.current_price != null && replacesScan(readDay, overlay);
       const scanPrice = repriced ? null : (overlay?.current_price ?? null);
       const quoted = scanned && !repriced ? null : (quote?.price ?? null);
       const currentPrice = scanPrice ?? signal?.close ?? quoted ?? Number.NaN;
@@ -587,13 +598,10 @@ function mapWatchlist(
       const distance = level !== null && Number.isFinite(currentPrice) ? ((currentPrice - level) / level) * 100 : Number.NaN;
       // A level changed since the scan wrote its overlay: the stored gap and state are about the old one.
       const moved = Boolean(item.target_price_set_at && overlay?.created_at && Date.parse(overlay.created_at) < Date.parse(item.target_price_set_at));
-      // The scanner's state may have been reached against the level as typed, or at an older price: hold it to both as read here.
+      // The scanner's state may have been reached against the level as typed, or at an earlier price: hold it to both as read here.
       let triggerState = scanState;
       if (unchecked) triggerState = scanState === 'invalidated' ? scanState : 'not_ready';
-      else if (reading?.state === 'converted' || ((moved || repriced) && level !== null)) {
-        if (scanState === 'triggered' && !(currentPrice <= (level as number))) triggerState = distance > 0 && distance <= APPROACHING_WITHIN_PCT ? 'approaching' : 'not_ready';
-        if (scanState === 'missed' && !(currentPrice > (level as number) * 1.15)) triggerState = 'not_ready';
-      }
+      else if (reading?.state === 'converted' || ((moved || repriced) && level !== null)) triggerState = stateAtGap(scanState, distance);
       return {
         ...(item.id ? { id: item.id } : {}),
         ...(item.movement_alert_pcts !== undefined ? { movementAlertPcts: watchMoveSteps(item) } : {}),
@@ -604,8 +612,9 @@ function mapWatchlist(
         ...(reading?.note ? { levelNote: reading.note } : {}),
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
-        dayChangePct: dayMove(item.symbol, scanned ? { signal } : { quote: quotes.get(item.symbol) })?.pct ?? null,
+        dayChangePct: dayMove(item.symbol, signal ? { signal } : { quote: scanPrice === null || readDay ? quote : undefined })?.pct ?? null,
         ...(signal && scanPrice !== null ? { moveDay: { priceDay: signal.priceDay, priceFinal: signal.priceFinal, asOf: signal.lastUpdated } } : {}),
+        ...(!signal && quote && readDay && scanPrice !== null ? { moveDay: { sessionDate: quote.sessionDate, asOf: quote.asOf } } : {}),
         distanceToTarget:
           reading?.state === 'as_set' && !moved && !repriced ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' || reading?.state === 'as_set' ? distance : Number.NaN,
         // The Setup column follows the same recomputed signal as the name page. The

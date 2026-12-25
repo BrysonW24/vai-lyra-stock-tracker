@@ -1,0 +1,8 @@
+{
+  "title": "A price and its move are from the same moment",
+  "highlights": [
+    "A holding or watched name could show a price from earlier in the day beside the day's final move, so Lyra now takes both from its newest read.",
+    "The gap to your price level follows that same price."
+  ],
+  "bump": "patch"
+}
