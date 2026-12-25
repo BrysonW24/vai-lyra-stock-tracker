@@ -199,6 +199,46 @@ describe('the same card again', () => {
   });
 });
 
+describe('an answer still on its way when the reader signs out', () => {
+  const FIRST = 'You hold 40 NWR.';
+
+  it('is never shown to the next account, once the page has gone', async () => {
+    const { reply, give } = held();
+    const first = boot([reply]);
+    const { unmount } = render(<DualLauncher />);
+    tap(WATCH);
+    await vi.waitFor(() => expect(first).toHaveLength(1));
+    forgetCardChats();
+    unmount();
+    give({ ok: true, text: FIRST });
+    await settle();
+    const second = boot();
+    render(<DualLauncher />);
+    tap(WATCH);
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(screen.queryByText(FIRST)).toBeNull();
+    expect(second).toHaveLength(1);
+  });
+
+  it('is never shown to the next account when it lands while the page is still open', async () => {
+    const { reply, give } = held();
+    const first = boot([reply]);
+    const { unmount } = render(<DualLauncher />);
+    tap(WATCH);
+    await vi.waitFor(() => expect(first).toHaveLength(1));
+    forgetCardChats();
+    give({ ok: true, text: FIRST });
+    await screen.findByText(FIRST);
+    unmount();
+    const second = boot();
+    render(<DualLauncher />);
+    tap(WATCH);
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(screen.queryByText(FIRST)).toBeNull();
+    expect(second).toHaveLength(1);
+  });
+});
+
 describe('another card', () => {
   it('starts a conversation of its own, and the first card keeps its answer', async () => {
     const asked = boot([{ ok: true, text: ANSWER }, { ok: true, text: 'KSL closed 4% higher.' }]);
