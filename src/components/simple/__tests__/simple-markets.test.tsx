@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { HEIGHT_TILES, HomeMarkets, LINES_WAIT_MS, marketTiles, sameSpan, SimpleMarkets, tileDay, type RegionLines } from '@/components/simple/SimpleMarkets';
+import { HEIGHT_TILES, HomeMarkets, LINES_WAIT_MS, marketTiles, ownDay, sameSpan, SimpleMarkets, type RegionLines } from '@/components/simple/SimpleMarkets';
 import { HOME_WIDGETS } from '@/lib/command-layout';
 import { recordedWorldCard, WORLD_CARD_INDEX_SYMBOLS, type WorldCard, type WorldCardRow } from '@/lib/world/text';
 import type { StoredSeries } from '@/lib/world/stored';
@@ -94,7 +94,8 @@ describe('Markets on Home', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(LINES_WAIT_MS); });
     expect(tiles()).toHaveLength(4);
     for (const tile of tiles()) expect(tile.querySelector('svg')).toBeNull();
-    expect(foot()).toBe('Source: Yahoo Finance');
+    // No lines drawn, so nothing is said about lines.
+    expect(foot()).toBe('Read while trading: Australia · Source: Yahoo Finance');
   });
 
   it('says it could not read, never that nothing is stored, and Try again asks again', async () => {
@@ -134,8 +135,10 @@ describe('the Markets card', () => {
 
   it('draws Australia, Asia, Europe and the United States in that order, each with its index, its move and a line', () => {
     draw();
-    expect(tiles().map((tile) => tile.textContent)).toEqual(['AustraliaEarlierASX 200-2.4%', 'AsiaNikkei 225-3.8%', 'EuropeSTOXX 600-0.6%', 'United StatesS&P 500+0.3%']);
+    expect(tiles().map((tile) => tile.textContent)).toEqual(['AustraliaASX 200-2.4%', 'AsiaNikkei 225-3.8%', 'EuropeSTOXX 600-0.6%', 'United StatesS&P 500+0.3%']);
     for (const tile of tiles()) expect(tile.querySelector('svg')).toBeTruthy();
+    // A region's name has the tile's top line to itself: more words there cut "United States" short on a phone.
+    expect(document.querySelector('[data-tile-day]')).toBeNull();
     expect(screen.getByText('+0.3%').className).toContain('text-positive');
     expect(screen.getByText('-3.8%').className).toContain('text-negative');
   });
@@ -153,7 +156,7 @@ describe('the Markets card', () => {
     expect(foot()).toBe('Source: Yahoo Finance');
     rerender(<SimpleMarkets read={{ status: 'empty' }} />);
     expect(foot()).toBe('Source: Yahoo Finance');
-    rerender(<SimpleMarkets read={{ status: 'stored', card: CARD }} lines={LINES} nowMs={NOW} />);
+    rerender(<SimpleMarkets read={{ status: 'stored', card: { ...CARD, rows: ROWS.map((row) => ({ ...row, trading: false, session: '2026-12-17' })) } }} lines={LINES} nowMs={NOW} />);
     expect(foot()).toBe('Lines show 30 closes · Source: Yahoo Finance');
     expect(document.body.textContent).not.toMatch(/Finnhub/i);
   });
@@ -161,45 +164,66 @@ describe('the Markets card', () => {
   it('says the shared close once, by its weekday for a week and by its date after that, never as today', () => {
     const { container, rerender } = draw();
     expect(screen.getByText("Thursday's close")).toBeTruthy();
-    expect(tiles()[1]?.querySelector('[data-tile-day]')).toBeNull();
+    expect(foot()).not.toContain('Asia');
     rerender(<SimpleMarkets read={{ status: 'stored', card: CARD }} lines={LINES} nowMs={Date.parse('2026-12-24T05:00:00Z')} />);
     expect(screen.getByText('Thu 17 Dec close')).toBeTruthy();
     expect(container.textContent).not.toContain("Thursday's");
     expect(container.textContent?.toLowerCase()).not.toContain('today');
   });
 
-  it('says a market is trading now only while the board is fresh', () => {
-    const australia = () => tiles()[0]?.querySelector('[data-tile-day]')?.textContent;
+  it('says a market is trading now only while the board is fresh, under the tiles', () => {
     // Read at 21:05 UTC and fresh until 21:15: four minutes later the market is trading now.
     const { rerender } = draw(ROWS, LINES, Date.parse('2026-12-17T21:09:00Z'));
-    expect(australia()).toBe('Now');
+    expect(foot()).toBe('Trading now: Australia · Lines show 30 closes · Source: Yahoo Finance');
     // Six hours later the stored board cannot say what the market is doing now.
     rerender(<SimpleMarkets read={{ status: 'stored', card: CARD }} lines={LINES} nowMs={Date.parse('2026-12-18T03:05:00Z')} />);
-    expect(australia()).toBe('Earlier');
+    expect(foot()).toBe('Read while trading: Australia · Lines show 30 closes · Source: Yahoo Finance');
   });
 
-  it('a close from another day says its own day on its tile: the weekday this week, the date once older', () => {
+  it('when every market read was trading, the second line says so only while the board is fresh', () => {
+    const rows = ROWS.slice(2).map((row) => ({ ...row, trading: true }));
+    const { container, rerender } = draw(rows, LINES, Date.parse('2026-12-17T21:09:00Z'));
+    expect(screen.getByText('Trading now')).toBeTruthy();
+    // 21:30, with the board fresh until 21:15: the header and the last line agree that it is not now.
+    rerender(<SimpleMarkets read={{ status: 'stored', card: { ...CARD, rows } }} lines={LINES} nowMs={Date.parse('2026-12-17T21:30:00Z')} />);
+    expect(container.textContent).not.toMatch(/trading now/i);
+    expect(screen.getByText('Fri 18 Dec, while trading')).toBeTruthy();
+    expect(foot()).toBe('Read while trading: Australia, United States · Lines show 30 closes · Source: Yahoo Finance');
+  });
+
+  it('a close from another day says its own day under the tiles: the weekday this week, the date once older', () => {
     const rows = [{ ...ROWS[0]!, day: 'Wed 16 Dec close', session: '2026-12-16' }, ...ROWS.slice(1)];
     const { rerender } = draw(rows);
-    expect(tiles()[1]?.querySelector('[data-tile-day]')?.textContent).toBe('Wed');
+    expect(foot()).toContain('Asia: Wed close · ');
     rerender(<SimpleMarkets read={{ status: 'stored', card: { ...CARD, rows } }} lines={LINES} nowMs={Date.parse('2026-12-30T05:00:00Z')} />);
-    expect(tiles()[1]?.querySelector('[data-tile-day]')?.textContent).toBe('16 Dec');
+    expect(foot()).toContain('Asia: 16 Dec close · ');
   });
 
   it('a move measured from an earlier close than the day before says since when, comma or not', () => {
-    expect(tileDay({ ...ROWS[0]!, since: 'Mon, 14 Dec' }, CARD.freshUntil, NOW, '2026-12-17')).toBe('since Mon');
-    expect(tileDay({ ...ROWS[0]!, since: 'Mon 14 Dec' }, CARD.freshUntil, NOW, '2026-12-17')).toBe('since Mon');
+    expect(ownDay({ ...ROWS[0]!, since: 'Mon, 14 Dec' }, NOW, '2026-12-17')).toBe('since Mon');
+    expect(ownDay({ ...ROWS[0]!, since: 'Mon 14 Dec' }, NOW, '2026-12-17')).toBe('since Mon');
   });
 
   it('recorded closes are finished sessions: none is trading, whatever the row says', () => {
     render(<SimpleMarkets read={{ status: 'recorded', card: { rows: ROWS } }} lines={LINES} nowMs={Date.parse('2026-12-17T21:09:00Z')} />);
-    expect(document.body.textContent).not.toMatch(/Now|Earlier/);
+    expect(document.body.textContent).not.toMatch(/trading/i);
+  });
+
+  it('keeps room for its last line in every state, so words about a region move nothing', () => {
+    const { rerender } = render(<SimpleMarkets read={{ status: 'loading' }} />);
+    const room = () => document.querySelector('[data-markets-foot]')?.className;
+    const kept = room();
+    expect(kept).toContain('min-h-[3lh]');
+    for (const read of [{ status: 'failed' }, { status: 'empty' }, { status: 'stored', card: CARD }] as const) {
+      rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} />);
+      expect(room()).toBe(kept);
+    }
   });
 
   it('keeps four tiles when a region has no close read, and says so on that tile with no figure', () => {
     const europe: WorldCardRow = { region: 'europe', label: 'Europe', index: null, symbol: null, change: null, tone: 'flat', trading: false, day: 'No index close read', session: null, since: null };
     draw([ROWS[0]!, europe, ROWS[3]!]);
-    expect(tiles().map((tile) => tile.textContent)).toEqual(['AustraliaEarlierASX 200-2.4%', 'AsiaNikkei 225-3.8%', 'EuropeNo close read', 'United StatesNo close read']);
+    expect(tiles().map((tile) => tile.textContent)).toEqual(['AustraliaASX 200-2.4%', 'AsiaNikkei 225-3.8%', 'EuropeNo close read', 'United StatesNo close read']);
   });
 
   it('draws every state over the same hidden tiles, which hold the height and say nothing', () => {
@@ -208,7 +232,7 @@ describe('the Markets card', () => {
     const { rerender } = render(<SimpleMarkets read={states[0]} />);
     for (const read of states) {
       rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} />);
-      expect(hidden()).toHaveLength(2);
+      expect(hidden()).toHaveLength(1);
       for (const set of hidden()) {
         expect(set.className).toContain('invisible');
         expect(set.querySelectorAll('li')).toHaveLength(4);
@@ -216,7 +240,7 @@ describe('the Markets card', () => {
         expect(set.querySelector('a, button')).toBeNull();
       }
       // The state itself is the one thing drawn over them.
-      expect(document.querySelector('[data-markets-body]')?.children).toHaveLength(3);
+      expect(document.querySelector('[data-markets-body]')?.children).toHaveLength(2);
     }
     rerender(<SimpleMarkets read={{ status: 'loading' }} />);
     expect(document.querySelectorAll('[aria-busy="true"] [data-skeleton]')).toHaveLength(4);

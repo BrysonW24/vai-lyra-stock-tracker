@@ -36,13 +36,14 @@ const TO = '/updates';
 
 /**
  * The tiles nobody sees, which hold the card's height: the index each region usually shows, the widest move a day
- * brings, a line, and (in the second set) a day at the top right. Every state is drawn over them in the same space,
- * so the card is as tall while it loads, when it fails and with its figures, and nothing under it on Home moves.
+ * brings, and a line. Every state is drawn over them in the same space, so the card is as tall while it loads, when
+ * it fails and with its figures, and nothing under it on Home moves. One case is not held: an index with a much
+ * longer name than these (Shanghai Composite, which stands in only when Tokyo, Seoul and Hong Kong are all shut)
+ * takes a second line on a phone, and the card is taller that day.
  */
 export const HEIGHT_TILES: MarketTile[] = (
   [['Australia', 'ASX 200'], ['Asia', 'Nikkei 225'], ['Europe', 'STOXX 600'], ['United States', 'S&P 500']] as const
 ).map(([name, sub]) => ({ name, sub, move: '-10.0%', tone: 'flat', values: [1, 2] }));
-const HEIGHT_TILES_DAYS = HEIGHT_TILES.map((tile) => ({ ...tile, day: 'since Mon' }));
 
 function isCard(value: unknown): value is WorldCard {
   if (!value || typeof value !== 'object') return false;
@@ -157,37 +158,41 @@ export function sameSpan(rows: readonly WorldCardRow[], lines: RegionLines): { d
 }
 
 /**
- * The words at a tile's top right, only where its figure is not a close from the day the card's second line gives:
- * "Now" for a market still trading (while the board is fresh; "Earlier" after that), "since Mon" for a move measured
- * from an earlier close than the day before, "Fri" for a close on another day this week, "4 Dec" for an older one.
+ * What sets a region's figure apart from a close on the day the card's second line gives, for the card's last line:
+ * "since Mon" for a move measured from an earlier close than the day before, "Fri close" for a close on another day
+ * this week, "4 Dec close" for an older one. It is said under the tiles and never on one: a tile is too narrow on a
+ * phone to hold its region's name beside more words.
  */
-export function tileDay(row: WorldCardRow, freshUntil: string, nowMs: number, shared: string | null): string | undefined {
-  if (row.trading) return nowMs < Date.parse(freshUntil) ? 'Now' : 'Earlier';
+export function ownDay(row: WorldCardRow, nowMs: number, shared: string | null): string | undefined {
   if (row.since) return `since ${row.since.replace(/,/g, '').split(' ')[0]}`;
   if (!row.session || row.session === shared) return undefined;
   const words = dayLabel(row.session);
-  return withinTheWeek(row.session, new Date(nowMs)) ? words.split(' ')[0] : words.replace(/^\S+ /, '');
+  return `${withinTheWeek(row.session, new Date(nowMs)) ? words.split(' ')[0] : words.replace(/^\S+ /, '')} close`;
 }
 
 /** The four tiles, always four: a region with no close read says so in place of its index, with no figure. */
-export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, freshUntil: string, nowMs: number): { tiles: MarketTile[]; shared: string | null; words: string | null } {
+export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, freshUntil: string, nowMs: number): { tiles: MarketTile[]; shared: string | null; words: string | null; days: string[] } {
   const known = rows.filter((row) => row.index !== null && row.change !== null);
   const shared = sharedCloseDay(known);
   const { drawn, words } = sameSpan(known, lines);
+  // Markets still trading are named together, and as trading now only while the board is fresh.
+  const open = REGIONS.flatMap((region) => known.filter((row) => row.region === region && row.trading).map((row) => row.label));
+  const days: string[] = open.length ? [`${nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Read while trading'}: ${open.join(', ')}`] : [];
   const tiles = REGIONS.map((region): MarketTile => {
     const row = known.find((entry) => entry.region === region);
     if (!row) return { name: REGION_LABEL[region], sub: 'No close read', move: '', tone: 'flat', href: TO };
+    const own = row.trading ? undefined : ownDay(row, nowMs, shared);
+    if (own) days.push(`${row.label}: ${own}`);
     return {
       name: row.label,
       sub: row.index!,
-      day: tileDay(row, freshUntil, nowMs, shared),
       move: row.change!,
       tone: row.tone,
       values: row.symbol ? drawn.get(row.symbol) : undefined,
       href: TO,
     };
   });
-  return { tiles, shared, words };
+  return { tiles, shared, words, days };
 }
 
 /**
@@ -195,8 +200,9 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
  * the one index that stands for it, its latest move, and its last 30 closes as a small line. A tile opens Updates,
  * which has the rest of every region.
  *
- * The second line says the day the moves are from, once. A tile from another day, or a market still trading, says so
- * on the tile. The last line says what the small lines cover and where the closes come from.
+ * The second line says the day the moves are from, once. The last line names any region whose figure is from another
+ * day or from a market still trading, then says what the small lines cover and where the closes come from. Room for
+ * it is kept in every state.
  *
  * The card is one height in every state, at every width: see `HEIGHT_TILES`.
  */
@@ -205,17 +211,20 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
   const stored = read.status === 'stored' || read.status === 'recorded';
   // Recorded closes are finished sessions, so none of them can be trading.
   const rows = !stored ? [] : read.status === 'stored' ? read.card.rows : read.card.rows.map((row) => ({ ...row, trading: false }));
-  const { tiles, shared, words } = marketTiles(rows, lines, read.status === 'stored' ? read.card.freshUntil : '', now);
+  const freshUntil = read.status === 'stored' ? read.card.freshUntil : '';
+  const { tiles, shared, words, days } = marketTiles(rows, lines, freshUntil, now);
+  const trading = rows.filter((row) => row.trading && row.session).map((row) => row.session!).sort().at(-1);
   const sub = read.status === 'loading' ? 'Reading the closes'
     : read.status === 'failed' ? 'Not read just now'
       : read.status === 'empty' ? 'No closes read yet'
         : shared ? closeDayWords(shared, now)
-          : rows.some((row) => row.trading) ? 'Trading now' : undefined;
+          // No finished close among them: every figure is from a market that was trading when the board was read.
+          : !trading ? undefined
+            : now < Date.parse(freshUntil) ? 'Trading now' : `${dayLabel(trading)}, while trading`;
   return (
     <SimpleSection title="Markets" icon={Globe} group="discover" sub={sub} href={TO} linkLabel="Open Updates">
       <div data-markets-body className="grid py-[4px] [&>*]:col-start-1 [&>*]:row-start-1">
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES} label="" /></div>
-        <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES_DAYS} label="" /></div>
         {read.status === 'loading' ? (
           <div aria-busy="true" className="grid grid-cols-2 grid-rows-2 gap-[8px]">
             {REGIONS.map((region) => <span key={region} aria-hidden data-skeleton className={`block ${SKELETON}`} />)}
@@ -234,7 +243,7 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
           <MarketTiles tiles={tiles} label="Markets by region" />
         )}
       </div>
-      <p data-markets-foot className="min-h-[2lh] pb-[4px] pt-[4px] text-small text-ink-3">{stored && words ? `${words} · ${SOURCE}` : SOURCE}</p>
+      <p data-markets-foot className="min-h-[3lh] pb-[4px] pt-[4px] text-small text-ink-3 min-[400px]:min-h-[2lh]">{[...days, stored ? words : null, SOURCE].filter(Boolean).join(' · ')}</p>
     </SimpleSection>
   );
 }

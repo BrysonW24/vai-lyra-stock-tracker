@@ -35,6 +35,10 @@ const STATES: Array<[string, MarketsRead, RegionLines]> = [
     ROWS[2]!,
     { ...ROWS[3]!, trading: true, session: '2026-12-17', day: 'Thu 17 Dec session' },
   ]), LINES],
+  // A long last line: two markets read while trading (the board is no longer fresh) and one close from another day.
+  ['long-last-line', { status: 'stored', card: { asOf: '2026-12-17T04:55:00Z', freshUntil: '2026-12-17T04:56:00Z', rows: [
+    { ...ROWS[0]!, session: '2026-12-15', day: 'Tue 15 Dec close' }, { ...ROWS[1]!, trading: true }, { ...ROWS[2]!, trading: true }, ROWS[3]!,
+  ] } }, LINES],
   ['stand-ins', card([
     row('asia', 'Asia', 'Hang Seng', '^HSI', '-1.2%'),
     row('europe', 'Europe', 'DAX', '^GDAXI', '+0.3%'),
