@@ -322,6 +322,57 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.980.3  2026-12-25  The stock page can say who runs a company, and who is buying and selling
+0.980.2  2026-12-25  The stock page can say what a company does
+0.980.1  2026-12-25  What is new says what a contract bought, and shows results by itself
+0.980.0  2026-12-25  The world today
+0.979.0  2026-12-25  See what moved your day, step by step
+0.978.0  2026-12-25  A shorter broker import that offers shares you have sold
+0.977.1  2026-12-25  Setup says what is true when you look around with no account
+0.977.0  2026-12-25  See and remove the sales your broker files saved
+0.976.3  2026-12-25  Lyra checks if a pretend trade's stop or target was reached
+0.976.2  2026-12-25  Plan a trade says to choose a company first
+0.976.1  2026-12-25  Purchase date and trade check links open tidier pages
+0.976.0  2026-12-25  Broker import saves what you have sold
+0.975.1  2026-12-25  An insider sale with its price in a footnote is no longer missed
+0.975.0  2026-12-25  The daily goal message is built, and switched off
+0.974.0  2026-12-25  The market story dates each figure by its own day
+0.973.0  2026-12-25  Dates on Portfolio, Home and Radar are the figures' own
+0.972.0  2026-12-25  Three answers on a company's page
+0.971.3  2026-12-25  What is wrong with a stop or target stays in view
+0.971.2  2026-12-25  Groundwork for how far you are below your peak
+0.971.1  2026-12-25  No "could not load" bar when you only left a page
+0.971.0  2026-12-25  Scout stories sit under the right theme
+0.970.3  2026-12-25  Lyra starts keeping count of how often each theme is in the news
+0.970.2  2026-12-25  A stock's page says when you hold it, with or without an account
+0.970.1  2026-12-25  What you type on a slow phone stays
+0.970.0  2026-12-25  Try a plan with pretend money, in two taps
+0.969.4  2026-12-25  Back in Themes returns to the company you had open
+0.969.3  2026-12-25  Saves have a size limit
+0.969.2  2026-12-25  One size limit for the remaining saves
+0.969.1  2026-12-25  The Price level box reads in full on a small phone
+0.969.0  2026-12-25  See how your pretend trades did
+0.968.0  2026-12-25  Pretend trades stay out of AI
+0.967.0  2026-12-25  Try any stock with pretend money, from its own page
+0.966.7  2026-12-25  See how big a pretend trade is
+0.966.6  2026-12-25  A company's name stays whole on small phones
+0.966.5  2026-12-25  The practice price names its day
+0.966.4  2026-12-25  Practice trades now pay to change money, as real ones do
+0.966.3  2026-12-25  Trade log amounts and names read whole on a phone
+0.966.2  2026-12-25  Holding names and alerts read right on a phone
+0.966.1  2026-12-25  Small fixes on a phone, and model slides open full size
+0.966.0  2026-12-25  Lists that read whole on a phone
+0.965.1  2026-12-25  Sign out reaches your other open tabs
+0.965.0  2026-12-25  News on the price line
+0.964.0  2026-12-25  Pages no longer get stuck on the old screen
+0.963.0  2026-12-25  When a stock you hold is bought or renamed
+0.962.3  2026-12-25  Leaving a page early opens the page you chose
+0.962.2  2026-12-25  A data source that stays shut is reported
+0.962.1  2026-12-25  One closed data source no longer costs the day's read of the markets
+0.962.0  2026-12-25  How a company makes money
+0.961.1  2026-12-25  No blank half on Home when you take a card off
+0.961.0  2026-12-25  Keep your goal on Home
+0.960.8  2026-12-25  How the markets connect, worked out each weekday
 0.960.7  2026-12-25  The laptop bar on smaller laptop windows
 0.960.6  2026-12-25  The sign-out address opens a page
 0.960.5  2026-12-25  Figures line up on the right
@@ -1680,7 +1731,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1357 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1408 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -1,7 +1,0 @@
-{
-  "title": "Back in Themes returns to the company you had open",
-  "highlights": [
-    "Open a company in a theme, look at its stock page, then go back: the company is still open, with the full list if you had asked for it. Before, it had closed again."
-  ],
-  "bump": "patch"
-}

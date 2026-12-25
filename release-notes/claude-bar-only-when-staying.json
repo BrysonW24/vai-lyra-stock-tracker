@@ -1,7 +1,0 @@
-{
-  "title": "No \"could not load\" bar when you only left a page",
-  "highlights": [
-    "On a slow connection, leaving a page could show a bar saying part of it did not load. It now waits to see whether you have left."
-  ],
-  "bump": "patch"
-}
