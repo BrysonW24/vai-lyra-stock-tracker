@@ -27,6 +27,9 @@ describe('the goal card with a plan', () => {
   it('has no switch without a date', () => {
     card({ ...saved, year: null });
     expect(screen.queryByRole('radiogroup')).toBeNull();
+    cleanup();
+    card({ ...saved, year: null, noDate: true });
+    expect(screen.getByRole('link', { name: 'Add a date to see the road to it' }).getAttribute('href')).toBe('/goal/set');
   });
   it('names a goal that is a rate', () => {
     card({ ...saved, rate: '8% a year' }, null);

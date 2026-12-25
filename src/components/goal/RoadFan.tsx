@@ -1,33 +1,11 @@
-import { currencyMark, halfTick, monthWords, pathScale, roadScale, roundly, shortAmount, yearTick } from '@/lib/goal-chart';
+import { DOT, Foot, LINE, MARK, lineOf, pct } from '@/components/goal/plot-parts';
+import { currencyMark, monthWords, roadScale, roundly, shortAmount, yearTick } from '@/lib/goal-chart';
 import type { GoalRoad } from '@/lib/goal-road';
-import type { PathPoint } from '@/lib/goal-setup';
 import { formatWholeCurrency } from '@/lib/format';
-
-/**
- * The two goal pictures. `RoadFan` is chart-goal-fan-v3.html's: how wide past stretches spread, never one line
- * to expect. `GoalPath` is goal-setup-v3.html's: arithmetic on the reader's own four answers, no history in it.
- */
 
 type ReadyRoad = Extract<GoalRoad, { status: 'ready' }>;
 
-const LINE = { fill: 'none', strokeLinejoin: 'round', strokeLinecap: 'round', vectorEffect: 'non-scaling-stroke' } as const;
-const DOT = 'absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel';
-const FOOT = 'absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3';
-const MARK = 'absolute left-full -translate-y-1/2 whitespace-nowrap pl-[10px] text-small tabular-nums text-ink-3';
-
-const pct = (value: number) => `${value.toFixed(1)}%`;
-const lineOf = (points: { at: number }[], y: (i: number) => number) => points.map((point, i) => `${i ? 'L' : 'M'}${(point.at * 100).toFixed(1)} ${y(i).toFixed(1)}`).join(' ');
-
-function Foot({ start, middle, endDay }: { start: string; middle: { at: number; text: string }; endDay: string }) {
-  return (
-    <>
-      <span aria-hidden className={`${FOOT} left-0`}>{start}</span>
-      <span aria-hidden className={`${FOOT} -translate-x-1/2`} style={{ left: pct(middle.at * 100) }}>{middle.text}</span>
-      <span aria-hidden className={`${FOOT} left-full -translate-x-full`}>{monthWords(endDay)}</span>
-    </>
-  );
-}
-
+/** chart-goal-fan-v3.html's picture: how wide past stretches spread, never one line to expect. */
 export function RoadFan({ road, tall = false }: { road: ReadyRoad; /** 280px from the laptop up, as frame 4. */ tall?: boolean }) {
   const { points, goalAmount, currency } = road;
   const last = points[points.length - 1]!;
@@ -64,32 +42,6 @@ export function RoadFan({ road, tall = false }: { road: ReadyRoad; /** 280px fro
           <span key={i} aria-hidden className={`${DOT} bg-series-1`} style={{ left: '100%', top: pct(y(value)) }} />
         ))}
         <Foot start="Now" middle={yearTick(road.startDay, road.months)} endDay={road.endDay} />
-      </div>
-    </div>
-  );
-}
-
-export function GoalPath({ points, startDay, endDay, months, currency }: { points: PathPoint[]; startDay: string; endDay: string; months: number; currency: string }) {
-  const last = points[points.length - 1]!;
-  const { top, marks } = pathScale(Math.max(...points.map((point) => Math.max(point.path, point.paidIn))));
-  const y = (value: number) => ((top - value) / top) * 100;
-  const money = (value: number) => formatWholeCurrency(value, currency);
-  return (
-    <div className="mb-[24px] ml-[16px] mr-[48px]">
-      <div data-goal-path className="relative h-[176px]">
-        <svg role="img" aria-label={`From ${money(points[0]!.path)} in ${monthWords(startDay)} to ${money(last.path)} in ${monthWords(endDay)}. You put in ${money(last.paidIn)} of it.`} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
-          {marks.map((value) => (
-            <line key={value} x1="0" x2="100" y1={y(value).toFixed(1)} y2={y(value).toFixed(1)} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          ))}
-          <path d={`${lineOf(points, (i) => y(points[i]!.path))} ${[...points].reverse().map((point) => `L${(point.at * 100).toFixed(1)} ${y(point.paidIn).toFixed(1)}`).join(' ')} Z`} className="fill-positive" fillOpacity={0.16} />
-          <path d={lineOf(points, (i) => y(points[i]!.path))} {...LINE} className="stroke-ink-3" strokeWidth={1.5} strokeDasharray="6 4" />
-          <path d={lineOf(points, (i) => y(points[i]!.paidIn))} {...LINE} className="stroke-ink" strokeWidth={2} />
-        </svg>
-        {marks.map((value) => (
-          <span key={value} aria-hidden className={MARK} style={{ top: pct(y(value)) }}>{shortAmount(value)}</span>
-        ))}
-        <span aria-hidden className={`${DOT} bg-ink`} style={{ left: '100%', top: pct(y(last.path)) }} />
-        <Foot start={monthWords(startDay)} middle={halfTick(startDay, months)} endDay={endDay} />
       </div>
     </div>
   );

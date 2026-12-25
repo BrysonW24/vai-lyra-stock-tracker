@@ -9,7 +9,8 @@ vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: R
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => at.data }));
 vi.mock('@/lib/market-context-live', () => ({ getFxRatesLive: async () => null }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => at.money }));
-vi.mock('@/lib/goal-road-read', () => ({ readSavedGoal: async () => at.saved, readGoalRoad: async () => null }));
+vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
+vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: async () => null }));
 const { default: GoalPage } = await import('../page');
 const { default: SetGoalPage } = await import('../set/page');
 

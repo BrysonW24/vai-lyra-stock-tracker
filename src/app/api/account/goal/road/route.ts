@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { MAX_GOAL_AMOUNT } from '@/lib/goal-input';
-import { readGoalRoad, readSavedGoal } from '@/lib/goal-road-read';
+import { readGoalRoad } from '@/lib/goal-road-read';
+import { readSavedGoal } from '@/lib/goal-saved';
 
 export const dynamic = 'force-dynamic';
 

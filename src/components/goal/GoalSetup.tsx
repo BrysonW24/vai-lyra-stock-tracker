@@ -6,12 +6,14 @@ import { Flag } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow, RowActions, SourceLine, TextAction } from '@/components/ScreenKit';
 import { ChartKeys } from '@/components/ScreenKitCharts';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
-import { GoalPath } from '@/components/goal/GoalPlots';
+import { GoalPath } from '@/components/goal/GoalPath';
 import { formatWholeCurrency } from '@/lib/format';
 import { formatRate, type GoalKind, type GoalPlan, type GoalRead } from '@/lib/goal';
 import { monthWords, roundly } from '@/lib/goal-chart';
 import { pathPoints, readDraft, tidyBox, waysToLower, type GoalDraft, type LowerWay } from '@/lib/goal-setup';
 
+/** Where saving and clearing both land: the goal's card on Home, open. */
+const HOME_CARD = '/?goal=1#goal';
 type Box = 'target' | 'by' | 'haveNow' | 'addMonthly';
 const BOXES: Box[] = ['target', 'by', 'haveNow', 'addMonthly'];
 const CARD = 'terminal-panel rounded-panel';
@@ -115,8 +117,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved }: { in
     // The reader's own calendar day, as the route asks.
     const startDate = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
     const { kind, targetValue, targetDate, startAmount, monthlyAddition } = plan.plan;
-    // A first goal lands on Home, where its card can be kept; a changed one goes back to its page.
-    void send({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, targetValue, targetDate, startAmount, startDate, monthlyAddition, additionDay: additionDay ?? day.getDate() }) }, saved ? '/goal' : '/?goal=1#goal');
+    void send({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, targetValue, targetDate, startAmount, startDate, monthlyAddition, additionDay: additionDay ?? day.getDate() }) }, HOME_CARD);
   };
 
   return (
@@ -156,7 +157,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved }: { in
           </div>
         </div>
         <Action type="submit" wide disabled={busy}>{busy ? 'Saving' : failed ? 'Try again' : 'Save goal'}</Action>
-        {saved ? <RowActions><TextAction label="Clear goal" disabled={busy} onClick={() => void send({ method: 'DELETE' }, '/goal')} /></RowActions> : null}
+        {saved ? <RowActions><TextAction label="Clear goal" disabled={busy} onClick={() => void send({ method: 'DELETE' }, HOME_CARD)} /></RowActions> : null}
         <SourceLine words="The path is arithmetic, not a forecast · Lyra never moves money · Research, not advice" />
       </form>
     </div>

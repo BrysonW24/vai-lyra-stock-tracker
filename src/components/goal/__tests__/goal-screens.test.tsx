@@ -44,6 +44,15 @@ describe('Your goal', () => {
     expect(text()).toContain('close to 2 tries');
     expect(screen.getByRole('link', { name: /See the first 10 years/ }).getAttribute('href')).toBe('/goal?first=10');
   });
+  it('says what to add when there is no date or no monthly amount, with one button to it', () => {
+    render(<RoadPage road={road({ targetDate: null })} names={4} />);
+    expect(text()).toContain('Add a date to see the road to it.');
+    expect(screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Add a date', '/goal/set']]);
+    cleanup();
+    render(<RoadPage road={road({ monthlyAddition: 0 })} names={4} />);
+    expect(screen.getAllByRole('img').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Add a monthly amount' })[0]!.getAttribute('href')).toBe('/goal/set');
+  });
   it('gives no count for the first ten years of a longer goal', () => {
     render(<RoadPage road={road({ targetDate: '2070-12-31' }, true)} names={4} />);
     expect(text()).toContain('The first 10 years');
@@ -129,7 +138,7 @@ describe('Set a goal', () => {
     show({ ...blank, target: '250,000' }, true);
     answer.mockResolvedValue({ json: async () => ({ ok: true }) });
     fireEvent.click(screen.getByRole('button', { name: 'Clear goal' }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/goal'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/?goal=1#goal'));
     expect(answer.mock.calls[0]![1]).toEqual({ method: 'DELETE' });
   });
 });

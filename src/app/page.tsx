@@ -31,7 +31,7 @@ import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayo
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress, formatRate, pathLines, standingOn } from '@/lib/goal';
-import { readSavedGoal } from '@/lib/goal-road-read';
+import { readSavedGoal } from '@/lib/goal-saved';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
@@ -157,6 +157,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const goalPlan = savedGoal.state === 'none' && data.mode === 'supabase' ? { state: 'none' as const } : ownPlan ? {
     state: 'saved' as const,
     year: planAmount !== null && ownPlan.targetDate ? ownPlan.targetDate.slice(0, 4) : null,
+    noDate: ownPlan.targetDate === null,
     amountNow: planAmount ?? 0,
     rate: ownPlan.kind === 'yearly_rate' ? `${formatRate(ownPlan.targetValue)} a year` : null,
     standing: planAmount !== null && !cockpitEmpty ? pathLines(standingOn(ownPlan, localDayIso(new Date()), planAmount)) : [],

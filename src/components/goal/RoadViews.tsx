@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ListCard, NOTICE_LINK, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
-import { RoadFan } from '@/components/goal/GoalPlots';
+import { RoadFan } from '@/components/goal/RoadFan';
 import { monthWords, roundly } from '@/lib/goal-chart';
 import { HISTORY_CREDIT, PRICES_CREDIT } from '@/lib/goal-range';
 import { FIRST_YEARS, lengthWords, type GoalRoad } from '@/lib/goal-road';
@@ -13,6 +12,7 @@ import { formatWholeCurrency } from '@/lib/format';
 type ReadyRoad = Extract<GoalRoad, { status: 'ready' }>;
 export type DrawnRoad = Extract<GoalRoad, { status: 'ready' | 'too_few' }>;
 
+const ADD_MONTHLY = 'Add a monthly amount';
 const count = (value: number) => value.toLocaleString('en-US');
 const some = (value: number, one: string, many: string) => `${count(value)} ${value === 1 ? one : many}`;
 const addingWords = (road: DrawnRoad) => (road.monthlyAmount > 0 ? `adding ${formatWholeCurrency(road.monthlyAmount, road.currency)} a month` : 'adding nothing more');
@@ -68,7 +68,7 @@ export function EndedRows({ road }: { road: ReadyRoad }) {
 export function AddingMore({ road }: { road: ReadyRoad }) {
   if (road.firstYears || road.adding.length < 2) return null;
   return (
-    <ListCard title="Adding more each month">
+    <ListCard title="Adding more each month" actions={road.monthlyAmount > 0 ? undefined : <Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action>}>
       {road.adding.map(({ monthlyAmount, reached }, i) => (
         <FigureRow key={monthlyAmount} name={monthlyAmount > 0 ? `${formatWholeCurrency(monthlyAmount, road.currency)} a month` : 'Nothing added'} second={i === 0 ? 'Now' : undefined} value={`${count(reached)} of ${count(road.stretches)}`} />
       ))}
@@ -141,36 +141,21 @@ export function RoadFailed({ retry }: { retry: ReactNode }) {
   );
 }
 
-export function NoGoalYet({ line = 'Set a goal to see the road to it', button = 'Set a goal', href = '/goal/set', quiet = false }: { line?: string; button?: string; href?: string; /** Another button on the page already holds the gradient. */ quiet?: boolean }) {
-  return <EmptyState icon={Plus} line={line} action={<Action href={href} quiet={quiet}>{button}</Action>} />;
-}
-
-/** A goal belongs to an account: Solo keeps none, and the sample is nobody's. */
-export function NoAccountGoal({ solo }: { solo: boolean }) {
-  return (
-    <section className="terminal-panel rounded-panel">
-      {solo ? <NoGoalYet line="Solo keeps no goal." button="Back to Home" href="/" quiet /> : <NoGoalYet line="Sign in to set a goal" button="Sign in" href="/auth/login" />}
-    </section>
-  );
-}
-
 /** Why there is no road, with the way to change the goal. */
-export function NothingToDraw({ lines }: { lines: string[] }) {
+export function NothingToDraw({ lines, button }: { lines: string[]; /** The one thing that would let it be drawn. */ button: string }) {
   return (
-    <div data-road-nothing className="grid gap-[4px] p-[16px]">
-      <p className="text-body font-semibold text-ink">{lines[0]}</p>
-      {lines.slice(1).map((line) => <p key={line} className="text-sub text-ink-2">{line}</p>)}
-      <p className="text-sub"><Link href="/goal/set" className={NOTICE_LINK}>Change your goal</Link></p>
+    <div data-road-nothing>
+      <EmptyState icon={Plus} line={lines[0]!} second={lines[1]} action={<Action quiet href="/goal/set">{button}</Action>} />
     </div>
   );
 }
 
-/** The count and its picture, as Home's card and the laptop page show them together. */
 export function RoadPicture({ road, tall }: { road: ReadyRoad; tall?: boolean }) {
   return (
     <>
       <RoadLead road={road} />
       <RoadFan road={road} tall={tall} />
+      {road.monthlyAmount > 0 ? null : <div className="px-[16px] pb-[8px]"><Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action></div>}
     </>
   );
 }

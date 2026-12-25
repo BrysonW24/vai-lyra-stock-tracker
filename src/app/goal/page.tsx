@@ -6,7 +6,8 @@ import { DataUnavailable } from '@/components/DataUnavailable';
 import { NOTICE_LINK } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { TryAgain } from '@/components/TryAgain';
-import { NoAccountGoal, NoGoalYet, NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
+import { NoAccountGoal, NoGoalYet } from '@/components/goal/NoGoal';
+import { NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
 import { RoadPage } from '@/components/goal/RoadPage';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
@@ -16,7 +17,8 @@ import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
 import { goalNow, roadStart, type RoadStart } from '@/lib/goal-now';
-import { readGoalRoad, readSavedGoal } from '@/lib/goal-road-read';
+import { readGoalRoad } from '@/lib/goal-road-read';
+import { readSavedGoal } from '@/lib/goal-saved';
 
 export const metadata = { title: 'Your goal' };
 export const dynamic = 'force-dynamic';
@@ -54,7 +56,7 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
         ) : (
           <>
             {'lines' in start ? (
-              <section className={CARD}><NothingToDraw lines={start.lines} /></section>
+              <section className={CARD}><NothingToDraw lines={start.lines} button="Change your goal" /></section>
             ) : (
               <Suspense fallback={<div role="status" className={`${CARD} p-[16px]`}><span className="sr-only">Loading the road to your goal</span><ChartOutline tall={176} /></div>}>
                 <Road goal={goal} amount={start.amount} names={data.portfolio.length} firstYears={params?.first === '10'} />

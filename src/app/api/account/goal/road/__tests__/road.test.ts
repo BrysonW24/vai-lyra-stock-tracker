@@ -3,7 +3,8 @@ import { NextRequest } from 'next/server';
 
 const readSavedGoal = vi.fn();
 const readGoalRoad = vi.fn();
-vi.mock('@/lib/goal-road-read', () => ({ readSavedGoal: () => readSavedGoal(), readGoalRoad: (...sent: unknown[]) => readGoalRoad(...sent) }));
+vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: () => readSavedGoal() }));
+vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: (...sent: unknown[]) => readGoalRoad(...sent) }));
 const { POST } = await import('../route');
 
 const goal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 1, startDate: '2026-12-01', monthlyAddition: 500, additionDay: 1, currency: 'AUD' };
@@ -11,13 +12,13 @@ const post = (body: unknown) => POST(new NextRequest('http://localhost/api/accou
 
 beforeEach(() => {
   readSavedGoal.mockReset().mockResolvedValue({ state: 'saved', goal });
-  readGoalRoad.mockReset().mockResolvedValue({ status: 'nothing', lines: ['x'] });
+  readGoalRoad.mockReset().mockResolvedValue({ status: 'nothing', lines: ['x'], button: 'y' });
 });
 
 describe('POST /api/account/goal/road', () => {
   it("answers with the road to the saved goal, whatever the browser's own idea of it", async () => {
     const res = await post({ amountNow: 91_400, currency: 'AUD' });
-    expect(await res.json()).toEqual({ ok: true, road: { status: 'nothing', lines: ['x'] } });
+    expect(await res.json()).toEqual({ ok: true, road: { status: 'nothing', lines: ['x'], button: 'y' } });
     expect(readGoalRoad).toHaveBeenCalledWith(goal, 91_400);
     expect((await post({ amountNow: 1, currency: 'AUD', targetValue: 5 })).status).toBe(400);
   });

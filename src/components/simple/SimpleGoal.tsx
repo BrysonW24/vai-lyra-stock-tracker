@@ -10,7 +10,7 @@ import { useGradientTaken } from '@/components/GradientTaken';
 import { useHomeCards } from '@/components/HomeCard';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { HomeRoad } from '@/components/goal/HomeRoad';
-import { NoGoalYet } from '@/components/goal/RoadViews';
+import { NoGoalYet } from '@/components/goal/NoGoal';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
 import { useGoalTarget } from '@/components/GoalTargetEditor';
@@ -170,6 +170,8 @@ export type GoalCardPlan =
       state: 'saved';
       /** The year of its date, for "To 2034". Null when it has none, or when the book is in another currency: no road is offered. */
       year: string | null;
+      /** It has no date yet, which is the one thing its road needs. */
+      noDate?: boolean;
       /** Where the road starts: what they have now. */
       amountNow: number;
       /** The goal in a few words when it is a rate, not a figure: "8% a year". */
@@ -186,7 +188,7 @@ function PlanLinks({ plan, currentTarget }: { plan: GoalCardPlan; currentTarget:
     <div className="grid gap-[12px] pt-[4px]">
       <ShowOnHome />
       <RowActions>
-        <TextAction label={plan.state === 'none' ? 'Add a date to see the road to it' : 'Change goal'} href="/goal/set" />
+        <TextAction label={plan.state === 'none' || plan.noDate ? 'Add a date to see the road to it' : 'Change goal'} href="/goal/set" />
       </RowActions>
     </div>
   );

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
-import { NothingToDraw, NoGoalYet, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
+import { NoGoalYet } from '@/components/goal/NoGoal';
+import { NothingToDraw, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
 import type { GoalRoad } from '@/lib/goal-road';
 
 /** Home's goal card on its second half: the road to the saved goal, read when the reader switches to it. */
@@ -55,8 +56,8 @@ export function HomeRoad({ amountNow, currency }: { amountNow: number; currency:
       />
     );
   }
-  if (road.status === 'nothing') return <NothingToDraw lines={road.lines} />;
-  if (road.status === 'too_few') return <NoGoalYet line="Your goal is too far away to draw a range" button="See what there is" href="/goal" />;
+  if (road.status === 'nothing') return <NothingToDraw lines={road.lines} button={road.button} />;
+  if (road.status === 'too_few') return <NoGoalYet line="Your goal is too far away to draw a range" button="See what there is" href="/goal" quiet />;
   return (
     <>
       <RoadPicture road={road} />

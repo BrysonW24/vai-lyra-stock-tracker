@@ -57,7 +57,9 @@ export type GoalRoad =
     } & RoadFacts)
   | ({ status: 'too_few'; months: number; /** Stretches of FIRST_YEARS years. */ firstStretches: number } & RoadFacts)
   /** Nothing to draw, and why, one sentence a line. */
-  | { status: 'nothing'; lines: string[] };
+  | { status: 'nothing'; lines: string[]; /** The words of the one button that would put it right. */ button: string };
+
+const CHANGE = 'Change your goal';
 
 /** Two figures, so an amount to try reads as one a person would choose: 1.6 times 350 is 560. */
 function tidy(value: number): number {
@@ -94,14 +96,14 @@ export function goalRoad(
   history: MarketHistory,
   prices: PriceHistory | null,
 ): GoalRoad {
-  const nothing = (...lines: string[]): GoalRoad => ({ status: 'nothing', lines });
-  if (plan.targetDate === null) return nothing('Add a date to see the road to it.');
+  const nothing = (button: string, ...lines: string[]): GoalRoad => ({ status: 'nothing', lines, button });
+  if (plan.targetDate === null) return nothing('Add a date', 'Add a date to see the road to it.');
   const goalAmount = readGoal(plan).endAmount ?? (plan.kind === 'amount' ? plan.targetValue : null);
   const away = Math.round(monthsBetween(today, plan.targetDate));
-  if (goalAmount === null) return nothing('This goal could not be read.');
-  if (away <= 0) return nothing(`The date you set, ${formatDay(plan.targetDate)}, has passed.`, 'Choose a later one to see the road to it.');
-  if (away < 12) return nothing('Your goal is less than a year away.', 'The road is only drawn for a year or more.');
-  if (amountNow <= 0 && plan.monthlyAddition <= 0) return nothing('With nothing saved and nothing added each month, there is no road to draw.');
+  if (goalAmount === null) return nothing(CHANGE, 'This goal could not be read.');
+  if (away <= 0) return nothing('Choose a later date', `The date you set, ${formatDay(plan.targetDate)}, has passed.`, 'Choose a later one to see the road to it.');
+  if (away < 12) return nothing(CHANGE, 'Your goal is less than a year away.', 'The road is only drawn for a year or more.');
+  if (amountNow <= 0 && plan.monthlyAddition <= 0) return nothing('Add a monthly amount', 'With nothing saved and nothing added each month, there is no road to draw.');
 
   const whole = away <= LONGEST_RANGE_YEARS * 12;
   const facts = { goalAmount, monthlyAmount: plan.monthlyAddition, currency: plan.currency, startDay: today, endDay: plan.targetDate };
@@ -116,7 +118,7 @@ export function goalRoad(
   const real = prices && reachedWith(history, run, goalAmount, prices) ? prices : null;
   const main = (long && real) || undefined;
   const spread = spreadPlan(history, run, goalAmount, main);
-  if (spread.status !== 'ready') return nothing('The road could not be worked out.');
+  if (spread.status !== 'ready') return nothing(CHANGE, 'The road could not be worked out.');
   const { points, ...counted } = spread;
   const others = !whole ? [] : amountsToTry(plan.monthlyAddition, goalAmount - amountNow, months).slice(1);
   return {
