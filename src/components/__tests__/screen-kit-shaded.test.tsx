@@ -59,10 +59,12 @@ describe('PayoffChart', () => {
     }
   });
 
-  it('finds room for a sold call in two lines, and leaves out the end price its strike would meet', () => {
+  it('finds room for a sold call under nought, and leaves out the end price its strike would meet', () => {
     const { container } = render(<PayoffChart label="A call sold on a share you own" points={[{ price: 30, result: -17 }, { price: 50, result: 3, says: 'Strike US$50' }, { price: 60, result: 3 }]} format={(at) => `US$${at}`} result={result} />);
     const words = one(container, '[data-shaded-word="even"]');
-    expect([...words.children].map((row) => row.textContent)).toEqual(['Break even,', 'US$47']);
+    expect(words.textContent).toBe('Break even, US$47');
+    // It wraps in the room it has: held to one line, a wider face ran off the side of the card.
+    expect(words.className).not.toContain('whitespace-nowrap');
     // Under nought and past the crossing, where the line is over it.
     expect(top(words)).toBeGreaterThan(top(one(container, '[data-even]')));
     expect(words.style.left).not.toBe('');

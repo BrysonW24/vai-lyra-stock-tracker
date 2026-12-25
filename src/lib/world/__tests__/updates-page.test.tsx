@@ -9,13 +9,15 @@ const fixtures = vi.hoisted(() => ({
   read: { kind: 'market_read', session: '2026-11-17', factsHash: 'abc', publishedAt: '2026-11-17T22:00:00.000Z', figures: [], prose: null, proseNote: null, writer: null },
 }));
 
+const store = vi.hoisted(() => ({ away: false }));
+
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => children }));
 // The lists Production always returns (src/lib/data.ts), empty: the page reads the scan's names for Your names,
 // so an answer with no `signals` list is not one the page can be given.
 vi.mock('@/lib/data', () => ({
   getDashboardData: async () => ({ generatedFrom: 'demo', mode: 'demo', signals: [], alerts: [], tickers: [], portfolio: [], watchlist: [], signalChanges: [], scoreHistory: [] }),
 }));
-vi.mock('@/lib/updates/store', () => ({ updatesAvailable: () => true, loadLatestRead: async () => fixtures.read, loadFacts: async () => null }));
+vi.mock('@/lib/updates/store', () => ({ updatesAvailable: () => true, loadLatestRead: async () => { if (store.away) throw new Error('store away'); return fixtures.read; }, loadFacts: async () => null }));
 const briefingRead = vi.hoisted(() => ({ status: 'empty' as 'empty' | 'failed' }));
 vi.mock('@/lib/briefing-live', () => ({ readLatestBriefing: async () => ({ status: briefingRead.status }) }));
 vi.mock('@/lib/world/fetch', () => ({ getWorldSnapshot: () => new Promise(() => undefined) }));
@@ -25,6 +27,7 @@ import { PlainRow } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
 import { MarketReadView } from '@/components/updates/MarketReadView';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
+import { forgetLastReadForTests } from '@/lib/updates/last-read';
 
 /** Every element in a rendered tree that `match` accepts. */
 function findAll(node: ReactNode, match: (element: ReactElement) => boolean, out: ReactElement[] = []): ReactElement[] {
@@ -70,5 +73,31 @@ describe('the Updates page', () => {
     const empty = await rows();
     expect(seconds(empty)).toContain('None published yet');
     expect(tryAgain(empty)).toHaveLength(0);
+  });
+
+  it('offers one Try again, not two, when the read and the briefing both failed', async () => {
+    const view = async () => findAll((await UpdatesPage()) as ReactElement, (element) => element.type === MarketReadView)[0]!.props as { read: unknown; failed?: unknown; children: ReactElement };
+    const buttons = (rows: ReactElement) => findAll(rows, (element) => element.type === TryAgain);
+    const said = (rows: ReactElement) => findAll(rows, (element) => element.type === PlainRow).map((row) => (row.props as { second?: string }).second);
+    briefingRead.status = 'failed';
+    try {
+      // This server loads the read, then the store goes away: the read keeps its last figures and its own Try again.
+      await view();
+      store.away = true;
+      const kept = await view();
+      expect(kept.read).toBe(fixtures.read);
+      expect(kept.failed).toBeTruthy();
+      expect(said(kept.children)).toContain('Could not load just now');
+      expect(buttons(kept.children)).toHaveLength(0);
+      // With no read to keep there is no button above, so the briefing's row keeps the one.
+      forgetLastReadForTests();
+      const none = await view();
+      expect(none.read).toBeNull();
+      expect(buttons(none.children)).toHaveLength(1);
+    } finally {
+      store.away = false;
+      briefingRead.status = 'empty';
+      forgetLastReadForTests();
+    }
   });
 });

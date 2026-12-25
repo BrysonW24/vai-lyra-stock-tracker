@@ -9,7 +9,8 @@ export const TWIN_STATES = [
   {
     name: 'how-you-trade-trades', path: '/twin', user: reader('bolder-reader@example.test'), darkToo: true,
     open: async (page: Page) => {
-      await page.getByText('14 practice trades behind this').click();
+      // The row, not its name: on a touch screen the row's own press area lies over the name (globals.css).
+      await page.locator('summary').filter({ hasText: '14 practice trades behind this' }).click();
       await expect(page.getByText('Show the other 4')).toBeVisible();
       await phoneFit(page, page.getByRole('region', { name: 'What you said, and what you do' }));
     },

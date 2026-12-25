@@ -18,7 +18,8 @@ export const RULES_STATES = [
   {
     ...base, name: 'strategy-rules-settings',
     open: async (page: Page) => {
-      await reads(page).getByText('The fixed settings').click();
+      // The row, not its name: on a touch screen the row's own press area lies over the name (globals.css).
+      await reads(page).locator('summary').filter({ hasText: 'The fixed settings' }).click();
       await expect(reads(page).getByText('12 / 26 / 9')).toBeVisible();
       await phoneFit(page, reads(page));
     },

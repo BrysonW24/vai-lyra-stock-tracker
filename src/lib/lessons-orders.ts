@@ -254,7 +254,7 @@ const LESSONS: Lesson[] = [
             { box: [56.8, 82, 70.2, 22], fill: 'negative' },
             { box: [127, 82, 117, 22], fill: 'quiet' },
             { says: 'Yours: down 60%', at: [10, 122], tone: 'negative' },
-            { says: 'Loan, owed in full', at: [244, 122], lean: 'end' },
+            { says: 'Loan, owed in full', at: [244, 122], lean: 'end', look: 'quiet' },
           ],
           note: ['Blue is your own money.', 'Red is lost.', 'Grey is the loan.'],
           label: 'The same 30% fall with and without a loan: $10,000 of your own is down 30%, and with another $10,000 borrowed your own money is down 60% while the loan is owed in full',
