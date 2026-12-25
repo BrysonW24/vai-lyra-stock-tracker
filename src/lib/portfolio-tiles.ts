@@ -33,17 +33,21 @@ const shortDay = (day: string) => dayOfWeekWords(day).split(' ').slice(1).join('
 function over(span: LineSpan, lines: HoldingLine[]): string {
   const ends = [...new Set(lines.map((line) => line.to))].sort();
   if (ends.length === 0) return `${OVER[span]}.`;
-  if (ends.length === 1) return `${OVER[span]}, to ${dayOfWeekWords(ends[0]!)}${lines.every((line) => line.lastDayOpen) ? ' so far' : ''}.`;
-  return `${OVER[span]}, to ${shortDay(ends[0]!)} or ${shortDay(ends[ends.length - 1]!)}, each holding's last close.`;
+  const open = lines.filter((line) => line.lastDayOpen).length;
+  if (ends.length === 1) return `${OVER[span]}, to ${dayOfWeekWords(ends[0]!)}${open === 0 ? '' : open === lines.length ? ' so far' : ', some still trading'}.`;
+  // A day still trading has a price, not yet a close.
+  const each = `each holding's last ${open > 0 ? 'price' : 'close'}`;
+  const [first, last] = [shortDay(ends[0]!), shortDay(ends[ends.length - 1]!)];
+  return `${OVER[span]}, ${ends.length === 2 ? `to ${first} or ${last}` : `to between ${first} and ${last}`}, ${each}.`;
 }
 
 /**
  * The line under a tile's price. A tile is about 15 letters wide on a small phone, so the words are short:
- * the move with its day; a move or a price with no day says so in the same words; and with no move the price still gets its day.
+ * the move with its day (an older day is its date alone, "14 Dec"); a move or a price with no day says so in the same words; and with no move the price still gets its day.
  */
 function dayLine(move: number | null, when: string, priced: { day: string; open: boolean } | null): string {
   // A percent with no day is a figure nobody can place, and both do not fit, so the tile says which is missing.
-  if (move !== null) return when === 'last session' ? 'Day not known' : `${signedPct(move)} ${when.replace(/^on (\w{3})\w*$/, 'on $1')}`;
+  if (move !== null) return when === 'last session' ? 'Day not known' : `${signedPct(move)} ${when.replace(/^on (\w{3})\w*$/, 'on $1').replace(/^on (?:\w+ )?(\d{1,2} \w{3})$/, '$1')}`;
   if (!priced) return 'Day not known';
   return priced.open ? 'Price today' : `Price ${shortDay(priced.day)}`;
 }

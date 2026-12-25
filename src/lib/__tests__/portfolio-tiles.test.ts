@@ -139,4 +139,26 @@ describe('a tile for each holding', () => {
     expect(short.tiles[0]!.values).toBeUndefined();
     expect(short.words).toEqual(['Over 1 week, to Wed 23 Dec.']);
   });
+
+  it('never calls a day still trading a close, and names every last day truly', () => {
+    const cba = series([['2026-12-15', 100], ['2026-12-16', 101], ['2026-12-17', 102], ['2026-12-18', 103], ['2026-12-21', 104], ['2026-12-22', 105], ['2026-12-24', 106]]);
+    const two = { holdings: [held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })], order: ['NVDA', 'CBA.AX'] };
+    // Sydney is trading on the 24th while New York closed on the 23rd.
+    const open = { ...cba, lastDayFinished: false };
+    expect(card({ ...two, closes: { NVDA: nvda, 'CBA.AX': open } }).words[0]).toBe("Over 1 week, to 23 Dec or 24 Dec, each holding's last price.");
+    // Three holdings whose last days are the 22nd, 23rd and 24th.
+    const halted = series([['2026-12-15', 50], ['2026-12-16', 51], ['2026-12-17', 52], ['2026-12-18', 53], ['2026-12-21', 54], ['2026-12-22', 55]]);
+    const three = card({ holdings: [...two.holdings, held({ symbol: 'AMD' })], order: ['NVDA', 'CBA.AX', 'AMD'], closes: { NVDA: nvda, 'CBA.AX': cba, AMD: halted } });
+    expect(three.words[0]).toBe("Over 1 week, to between 22 Dec and 24 Dec, each holding's last close.");
+    // One day, with one of the two still trading on it.
+    const sameDay = card({ ...two, closes: { NVDA: { ...nvda, lastDayFinished: false }, 'CBA.AX': series(nvda.dates.map((day, place) => [day, 100 + place] as [string, number])) } });
+    expect(sameDay.words[0]).toBe('Over 1 week, to Wed 23 Dec, some still trading.');
+    expect(card({ closes: { NVDA: { ...nvda, lastDayFinished: false } } }).words[0]).toBe('Over 1 week, to Wed 23 Dec so far.');
+  });
+
+  it('fits a move from more than a week ago, which has a date for its day', () => {
+    const old = card({ moveOf: () => -12.3, whenOf: () => 'on Mon 14 Dec' }).tiles[0]!.day!;
+    expect(old).toBe('-12.3% 14 Dec');
+    expect(old.length).toBeLessThanOrEqual(15);
+  });
 });
