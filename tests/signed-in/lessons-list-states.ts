@@ -11,7 +11,7 @@ const finished = (...lessons: string[]) => async (page: Page) => {
 /** The lessons as tiles (learn-lessons-list-visual-d-v3.html): the drawing's five done, none done, and a device that gives no progress. Drawn in dark at 320 too. */
 const each = { path: '/education/tracks', user: reader('alerts-reader@example.test'), darkToo: true };
 export const LESSONS_LIST_STATES = [
-  { name: 'lessons-list', ...each, before: finished('managing-emotions/1', 'managing-emotions/2', 'managing-emotions/3', 'managing-emotions/4', 'reading-patterns/1') },
+  { name: 'lessons-list', ...each, before: finished('managing-emotions/1', 'managing-emotions/2', 'managing-emotions/3', 'managing-emotions/4', 'reading-a-chart/1') },
   { name: 'lessons-list-nothing-done', ...each },
   { name: 'lessons-list-progress-lost', ...each, before: async (page: Page) => page.addInitScript(([key]) => window.localStorage.setItem(key!, '{not json'), [KEY]) },
 ];

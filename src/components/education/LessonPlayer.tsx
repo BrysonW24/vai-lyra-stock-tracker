@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Landmark, Radar, ReceiptText, Shapes, Star, type LucideIcon } from 'lucide-react';
+import { Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Landmark, Radar, ReceiptText, Shapes, Star, Trophy, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/ScreenKit';
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
 import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
 import { LessonFigure } from '@/components/education/LessonFigure';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
-import { TRY_SCREENS, getTrack, lessonHref, shownNumber, trackHref, type Lesson, type LessonCardData, type TryScreen } from '@/lib/lessons';
+import { TRY_SCREENS, getTrack, lessonHref, lessonPlace, trackHref, type Lesson, type LessonCardData, type TryScreen } from '@/lib/lessons';
 import { doneInTrack, lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
 
 const BIG = 'text-title font-bold leading-[1.25] tracking-[-0.01em] text-ink';
@@ -48,6 +48,7 @@ const TRY_ICON: Record<TryScreen, LucideIcon> = {
   dividends: Calculator,
   cybersecurity: Shapes,
   economy: Landmark,
+  'track-record': Trophy,
 };
 
 /** A whole lesson on one card (learn-lesson-visuals-1-9-b-v3.html): its picture, what it shows, what it cannot say, and a screen to try it on. */
@@ -71,7 +72,7 @@ function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture'
           {card.lines.map((text) => <p key={text} className="mt-[8px] text-body text-ink-2">{text}</p>)}
         </div>
         <ul className="border-t border-line px-[16px]">
-          <PlainRow tall name="Try it" second={`${screen.name}: ${tryIt.does}`} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
+          <PlainRow tall name="Try it" second={tryIt.does ? `${screen.name}: ${tryIt.does}` : screen.name} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
         </ul>
       </section>
       <p className="text-xs text-ink-3">{picture.caption}</p>
@@ -125,7 +126,7 @@ export function LessonPlayer({
     toTop();
   };
 
-  const sub = !card ? 'Lesson done' : card.kind === 'question' ? 'Check yourself' : card.kind === 'picture' ? `Lesson ${shownNumber(getTrack(trackId), n)} · ${trackTitle}` : at === 0 ? `${trackTitle} · lesson ${n}` : card.label;
+  const sub = !card ? 'Lesson done' : card.kind === 'question' ? 'Check yourself' : at === 0 ? lessonPlace({ title: trackTitle, length: trackLength }, n) : card.kind === 'picture' ? trackTitle : card.label;
   return (
     <div className="grid gap-[12px]">
       {at === 0 ? <PageHeader title={lesson.title} sub={sub} backHref={trackHref(trackId)} /> : <PageHeader title={lesson.title} sub={sub} onBack={() => go(at - 1)} />}
