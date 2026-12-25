@@ -349,8 +349,9 @@ export function percentFromStart(prices: Array<number | null>): Array<number | n
 export function oneScale(lines: Array<Array<number | null> | undefined>): LineRange | null {
   const drawn = lines.map((line) => (line ?? []).filter(finite)).filter((line) => line.length > 1);
   if (drawn.length < 2) return null;
-  const low = Math.min(0, ...drawn.flat());
-  const high = Math.max(0, ...drawn.flat());
+  // Folded, not spread: five years of closes for every holding can be more arguments than a browser takes.
+  const low = drawn.flat().reduce((least, value) => Math.min(least, value), 0);
+  const high = drawn.flat().reduce((most, value) => Math.max(most, value), 0);
   if (low === high) return null;
   const step = STEPS.find((size) => (high - low) / size <= 4) ?? 10 ** Math.ceil(Math.log10((high - low) / 4));
   // Adding nought turns the -0 that rounding up leaves into 0.
