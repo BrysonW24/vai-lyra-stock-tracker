@@ -7,7 +7,7 @@ import { SKELETON } from '@/components/phone/Figure';
 const CARD = 'terminal-panel grid gap-[12px] rounded-panel p-[16px]';
 
 /**
- * The lessons while the page is fetched (learn-lessons-list-visual-b-v3.html): the name, over grey outlines in the list's
+ * The lessons while the page is fetched (learn-lessons-list-visual-d-v3.html): the name, over grey outlines in the list's
  * own shape, so nothing jumps. The page draws the app's header, so this keeps only its height and the logo, as
  * src/app/loading.tsx does.
  */

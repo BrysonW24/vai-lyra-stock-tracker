@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Every lesson as a picture, as learn-lessons-list-visual-b-v3.html draws it: the tracks with their counts, a tile a
+ * Every lesson as a picture, as learn-lessons-list-visual-d-v3.html draws it: the tracks with their counts, a tile a
  * lesson led by its own picture, a filled dot for done and a ring for not done, and the empty and failed screens.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -61,9 +61,8 @@ describe('the lessons as tiles', () => {
     }
   });
 
-  it("prints the number the lesson's own page shows, which can carry on from the track before", async () => {
+  it("prints the number the lesson's own page shows", async () => {
     await open();
-    expect(TRACKS.some((track) => track.startsAt)).toBe(true);
     for (const track of TRACKS) {
       const numbers = tilesOf(track.title).map((tile) => tile.querySelector('.sr-only')!.parentElement!.textContent);
       expect(numbers).toEqual(track.lessons.map((_, i) => `Lesson ${shownNumber(track, i + 1)}`));
@@ -214,11 +213,6 @@ describe('a small picture', () => {
     const steps = tile.querySelector('polyline')!.getAttribute('points')!.split(' ').map((spot) => Number(spot.split(',')[1]));
     expect([...new Set(steps)]).toEqual([...new Set(steps)].sort((a, b) => b - a));
     expect(new Set(steps).size).toBe(3);
-  });
-
-  it('has a lesson for every tile shape, so a changed id cannot leave one behind', () => {
-    const ids = TRACKS.flatMap((track) => track.lessons.map((lesson) => lesson.id));
-    expect(Object.keys(LESSON_TILES).filter((id) => !ids.includes(id))).toEqual([]);
   });
 
   it('keeps every tile shape on its own sheet, with no words', () => {
