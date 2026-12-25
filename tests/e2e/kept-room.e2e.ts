@@ -7,7 +7,7 @@ for (const width of [320, 375, 430]) {
     await asReturningVisitor(page);
     await page.goto('/visual-library');
     const card = page.locator('section', { has: page.getByRole('heading', { name: 'A card that waits on a read, at one height' }) });
-    await expect(card.locator('[data-kept-room]')).toHaveCount(4);
+    await expect(card.locator('[data-kept-room]')).toHaveCount(6);
     await expect(card.getByText('Example: reading the prices')).toBeVisible();
     const found = await card.evaluate((frame) =>
       [...frame.querySelectorAll('[data-kept-room]')].map((room) => ({
@@ -16,10 +16,13 @@ for (const width of [320, 375, 430]) {
         seen: getComputedStyle(room.querySelector('[data-room-shape]')!).visibility,
       })),
     );
-    expect(new Set(found.map((room) => room.height)).size).toBe(1);
+    expect(new Set(found.slice(0, 4).map((room) => room.height)).size).toBe(1);
+    // An answer that is the shape itself, links and margins and all, takes the shape's own height.
+    expect(found[5]!.height).toBe(found[4]!.height);
+    expect(found[4]!.height).toBeGreaterThan(found[0]!.height);
     expect(found[0]!.height).toBeGreaterThan(80);
     // The grey block fills what the line of words leaves.
     expect(found[0]!.grey!).toBeGreaterThan(40);
-    expect(found.map((room) => room.seen)).toEqual(['hidden', 'hidden', 'hidden', 'hidden']);
+    expect(found.map((room) => room.seen)).toEqual(Array(6).fill('hidden'));
   });
 }

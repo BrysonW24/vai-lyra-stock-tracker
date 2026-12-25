@@ -1153,7 +1153,8 @@ export function FactorCard({
  * While `reading` has words, they are shown on one line ("Reading the month's prices") over a grey block that fills
  * the rest of the room: a grey block alone reads as a fault. Then `children` is the answer, whichever it is: the
  * figures, "nothing to say", or that the read failed. An answer fuller than `shape` is never cut: the room grows,
- * which is the jump this piece is for, so `shape` has to be the fullest one.
+ * which is the jump this piece is for, so `shape` has to be the fullest one. A shape of one line grows too, while it
+ * reads: the words and the grey block need 26px.
  *
  * Decide before the first drawing whether the card is there at all. A card that waits and then goes away moves the
  * page as much as one that arrives late, so with nothing to say it says that.
@@ -1162,7 +1163,8 @@ export function KeptRoom({ shape, reading, children }: { shape: ReactNode; readi
   return (
     <div data-kept-room={reading ? 'reading' : 'read'} aria-busy={reading ? true : undefined} className="grid grid-cols-[minmax(0,1fr)]">
       <div aria-hidden data-room-shape className="invisible col-start-1 row-start-1">{shape}</div>
-      <div className="col-start-1 row-start-1 flex min-w-0 flex-col">
+      {/* A plain block for the answer, as the shape is: in a flex column links stack and margins add up, so one answer had two heights. */}
+      <div data-room-state className={`col-start-1 row-start-1 min-w-0 ${reading ? 'flex flex-col' : ''}`}>
         {reading ? (
           <>
             <p className="text-small text-ink-2">{reading}</p>
