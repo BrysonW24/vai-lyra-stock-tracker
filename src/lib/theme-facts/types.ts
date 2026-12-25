@@ -50,6 +50,8 @@ export interface FactRow<K extends string> {
   title: string;
   second?: Said;
   icon?: FactIcon;
+  /** Money that went up or down: an arrow in its own colour before the name, in place of an icon. */
+  way?: 'up' | 'down';
   /** A day tile before the name. Not `sure`: expected by then, so its edge is dashed. */
   when?: { top: string; bottom: string; sure: boolean };
   value?: string;
@@ -82,7 +84,8 @@ export type Block<K extends string = string> =
   | { kind: 'ways' }
   | { kind: 'sentence'; text: Said; from: From<K> }
   | { kind: 'card'; title?: string; label?: string; figure?: string; note?: Said; chart?: Chart; line?: Said; foot?: Said; more?: true; from: From<K> }
-  | { kind: 'rows'; title?: string; group?: 'desk' | 'research' | 'practice' | 'learn'; rows: readonly FactRow<K>[]; more?: true }
+  /** `label` and `figure`: the rows' own headline, in place of a title. */
+  | { kind: 'rows'; title?: string; label?: string; figure?: string; foot?: Said; group?: 'desk' | 'research' | 'practice' | 'learn'; rows: readonly FactRow<K>[]; more?: true }
   | { kind: 'spans'; spans: readonly { label: string; value: string; note: string; found: boolean }[]; from: From<K> }
   | {
       kind: 'spread';

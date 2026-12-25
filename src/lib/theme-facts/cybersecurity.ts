@@ -368,19 +368,19 @@ export const cybersecurity = themeFacts({
               ],
             },
             {
-              kind: 'rows', title: 'Counted by Pinpoint Search Group, a recruiting firm', rows: [
-                { title: '2025', second: 'Only rounds with a public size', value: 'US$13.97B', from: ['pinpoint-2025'] },
-                { title: '2026, to September', second: 'No official total exists', value: 'US$12.7B', from: ['pinpoint-2026'] },
+              kind: 'rows', title: 'Counted by Pinpoint Search Group, a recruiting firm', foot: ['Only rounds with a public size.', 'No official total exists.'], rows: [
+                { title: '2025', value: 'US$13.97B', from: ['pinpoint-2025'] },
+                { title: '2026, to September', value: 'US$12.7B', from: ['pinpoint-2026'] },
               ],
             },
           ] },
           { name: 'Governments', blocks: [
             {
-              kind: 'rows', title: 'Government money: 2 up, 2 down', rows: [
-                { title: 'Australia', second: 'More, over four years', icon: 'landmark', value: 'A$89.3M', valueNote: 'on top of A$586M', from: ['australia-money'] },
-                { title: 'United Kingdom', second: 'Extra in Budget 2026', icon: 'landmark', value: '£194M', from: ['uk-money'] },
-                { title: 'United States', second: 'A request, not a law', icon: 'landmark', value: 'US$2.49B', valueNote: 'was US$2.87B', from: ['us-money'] },
-                { title: 'European Union', second: '2025 to 2027', icon: 'landmark', value: '€355M', valueNote: 'was €390M', from: ['eu-money'] },
+              kind: 'rows', label: 'Government money', figure: '2 up, 2 down', rows: [
+                { title: 'Australia', second: 'More, over four years', way: 'up', value: 'A$89.3M', valueNote: 'on top of A$586M', from: ['australia-money'] },
+                { title: 'United Kingdom', second: 'Extra in Budget 2026', way: 'up', value: '£194M', from: ['uk-money'] },
+                { title: 'United States', second: 'A request, not a law', way: 'down', value: 'US$2.49B', valueNote: 'was US$2.87B', from: ['us-money'] },
+                { title: 'European Union', second: '2025 to 2027', way: 'down', value: '€355M', valueNote: 'was €390M', from: ['eu-money'] },
               ],
             },
             { kind: 'notice', tone: 'info', title: 'These are not one total', second: 'They cover different years and different things.', from: ['australia-money', 'uk-money', 'us-money', 'eu-money'] },
