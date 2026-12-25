@@ -82,6 +82,10 @@ export async function keptQuarters(symbol: string): Promise<CompanyQuarters | nu
 const ASKED_KEY = (symbol: string) => `sec:quarters:asked:v1:${symbol}`;
 const ASK_AGAIN_SECONDS = 3_600;
 
+/** SEC refused a company's read a moment ago, so a list of holdings asks it nothing until this lapses. */
+const REFUSED_KEY = 'sec:refused:v1';
+const REFUSED_SECONDS = 600;
+
 /** True when a company's kept quarters are missing or a day old. */
 export const quartersAreDue = (kept: CompanyQuarters | null, nowMs = Date.now()): boolean => !kept || nowMs - Date.parse(kept.readAt) >= FRESH_MS;
 
@@ -264,12 +268,15 @@ async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fet
   const kept = money ? await cacheGet<CompanyQuarters>(QUARTERS_KEY(ticker)) : null;
   if (known && nowMs - Date.parse(known.readAt) < FRESH_MS && (!money || !known.figures || (kept?.years && kept.profit))) return { row: rowOf(known), kept };
 
-  const get = (url: string) =>
-    fetchImpl(url, {
+  const get = async (url: string) => {
+    const res = await fetchImpl(url, {
       headers: { 'User-Agent': env.SEC_USER_AGENT ?? DEFAULT_USER_AGENT, Accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    if (res.status === 403 || res.status === 429) throw new Refused(`SEC ${res.status}`);
+    return res;
+  };
   try {
     // Every US ticker's company number, shared with the insider and filing reads.
     const ciks = await secCikMap(get);
@@ -291,7 +298,8 @@ async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fet
     }
     await cacheSet(COMPANY_KEY(ticker), reading, KEEP_SECONDS);
     return { row: rowOf(reading), kept: now };
-  } catch {
+  } catch (error) {
+    if (error instanceof Refused) await cacheSet(REFUSED_KEY, new Date(nowMs).toISOString(), REFUSED_SECONDS);
     // The last reading, under its own date, beats none.
     return { row: known ? rowOf(known) : { symbol: asked, name, state: 'failed' }, kept };
   }
@@ -319,12 +327,12 @@ export async function keptCompanies(symbols: ReadonlyArray<string>): Promise<Rec
 /** Companies one view of a list may read, one after another. The next view reads the next few. */
 const LIST_READS = 4;
 
-/** Reads the first few of these names that are not kept, or are a day old. For after a page has answered. */
+/** Reads the first few of these names that are not kept, or are a day old. For after a page has answered. A refusal ends it. */
 export async function refreshCompanies(symbols: ReadonlyArray<string>, { nowMs = Date.now(), fetchImpl = fetch }: CompanyReadOptions = {}): Promise<void> {
   const kept = await keptCompanies(symbols);
   let read = 0;
   for (const symbol of symbols) {
-    if (read >= LIST_READS) return;
+    if (read >= LIST_READS || (await cacheGet<string>(REFUSED_KEY))) return;
     const reading = kept[symbol];
     const ticker = secTicker(symbol);
     if (!ticker || reading === null || (reading && nowMs - Date.parse(reading.readAt) < FRESH_MS)) continue;

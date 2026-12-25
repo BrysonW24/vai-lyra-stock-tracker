@@ -6,6 +6,9 @@ import { rateLimitShared } from '@/lib/ratelimit';
 import { isRetired } from '@/lib/retired-symbols';
 import { keptCompanies, refreshCompanies } from '@/lib/sec/read';
 
+/** The read after the answer may meet four slow companies in a row. */
+export const maxDuration = 60;
+
 /**
  * The yearly health checks by ticker: `POST { symbols: ["NVDA", "CBA.AX"] }`. Public company accounts only. Symbols
  * travel in the body, not the address, and nothing else is read from the request. It answers from what Lyra has kept,

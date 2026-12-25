@@ -39,6 +39,27 @@ describe('the accounts kept for a list of holdings', () => {
     expect(files(fetchImpl)).toBe(6);
   });
 
+  it('stops at the first refusal, and the next view asks nothing until the pause is over', async () => {
+    for (const status of [403, 429]) {
+      store.clear();
+      const fetchImpl = sec(status);
+      await refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+      expect(files(fetchImpl)).toBe(1);
+      const asked = fetchImpl.mock.calls.length;
+      await refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+      expect(fetchImpl.mock.calls.length).toBe(asked);
+      store.delete('sec:refused:v1');
+      await refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+      expect(files(fetchImpl)).toBe(2);
+    }
+  });
+
+  it('stops when the list of companies itself is refused', async () => {
+    const fetchImpl = vi.fn(async () => new Response('', { status: 403 }));
+    await refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('does not ask again on every view when SEC does not answer', async () => {
     const fetchImpl = sec(503);
     await refreshCompanies(['AAA'], { nowMs: NOW, fetchImpl });
