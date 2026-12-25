@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
 
     if (selling && typed) {
       // A sale always carries its day: the reader's own today when none was typed, never the database's UTC date.
-      if (body.dayUnknown === true) return NextResponse.json({ ok: false, error: 'A sale needs its day, so nothing was logged. Leave the day out if you sold today.' }, { status: 400 });
+      if (body.dayUnknown === true) return NextResponse.json({ ok: false, error: 'A sale needs its day, so nothing was logged: leave the day out if you sold today.' }, { status: 400 });
       const day = tradedOn ?? (validTimezone(body.timezone) ? localDayIso(new Date(), body.timezone) : new Date().toISOString().slice(0, 10));
       return await logSale(supabase, user.id, { symbol, shares: round6(typed.shares), price: round4(typed.price), fee: round4(fee), tradedOn: day, currency, quotePrice: quote.price, source: body.source, rawText: body.rawText });
     }
@@ -235,7 +235,7 @@ async function splitInTheWay(supabase: SupabaseServerClient, symbol: string, sal
   const found = holdingSplit({ purchaseDate: lot.purchase_date, averagePrice: Number(lot.average_buy_price ?? 0) }, history, today, quotePrice);
   const since = found && found.state !== 'after' ? found.splits.at(-1) : history.splits.filter((each) => each.date <= today && each.date > saleDay).at(-1);
   if (!since) return null;
-  return `${symbol} had a ${since.label} share split on ${longDate(since.date)}, and Lyra can't yet take a sale off shares counted from before a split, so nothing was logged. Change the holding in Portfolio.`;
+  return `${symbol} had a ${since.label} share split on ${longDate(since.date)}, and Lyra can't yet take a sale off shares counted from before a split, so nothing was logged: change the holding in Portfolio.`;
 }
 
 /** A sale the reader says they made (migration 149): shares off the holding, the money into cash, one log row. */
@@ -260,7 +260,7 @@ async function logSale(
   if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
   // The database has no such function yet: nothing ran, so nothing was saved.
   if (error && (error.code === 'PGRST202' || error.code === '42883')) {
-    return NextResponse.json({ ok: false, code: 'sale_not_ready', error: "Lyra can't log a sale yet, so nothing was saved. You can change or remove the holding in Portfolio." }, { status: 400 });
+    return NextResponse.json({ ok: false, code: 'sale_not_ready', error: "Lyra can't log a sale yet, so nothing was saved: you can change or remove the holding in Portfolio." }, { status: 400 });
   }
   if (error) return NextResponse.json({ ok: false, error: saveRefused(error, 'trades.sell', 'Lyra could not log this sale, so nothing was saved and your holding and cash are as they were.') }, { status: 400 });
 
