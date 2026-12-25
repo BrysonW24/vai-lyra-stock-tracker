@@ -141,6 +141,8 @@ function moneyPast(input: NextInput, symbol: string, share: number, limit: numbe
   const [total, held] = [sum(worth), sum(worth.filter((row) => row.symbol === symbol))];
   if (!(total > 0) || Math.abs((held / total) * 100 - share) > 0.5) return null;
   const [heldWhole, limitWhole] = [Math.round(held), Math.round((total * limit) / 100)];
+  // Nothing to say in whole money: the points are said instead.
+  if (heldWhole - limitWhole < 1) return null;
   // Taken from the two whole figures beside it, so the three add up.
   return { held: heldWhole, limit: limitWhole, past: heldWhole - limitWhole, total: Math.round(total), currency };
 }
@@ -170,7 +172,9 @@ export function pastLimit(input: NextInput): PastLimit[] {
         key: `limit:${symbol}:${limit.pct}:${said}`,
         stopKey: `limit:${symbol}`,
       };
-    });
+    })
+    // A share past the limit by less than two decimals show is said as the limit itself, so it is not flagged.
+    .filter(({ said }) => Number(said) > limit.pct);
 }
 
 /** `sizes`: whether a holding past the size limit is a row here. On Home it is a card of its own. */

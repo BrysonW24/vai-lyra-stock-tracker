@@ -325,6 +325,15 @@ describe('past the reader\'s own limit, for Home\'s card', () => {
     expect(at(25)).toEqual([]);
   });
 
+  it('does not flag a share so little past that it is said as the limit itself', () => {
+    expect(past({ holdings: [holding('CBA.AX', 20.004), ...BOOK.slice(0, 4)] })).toEqual([]);
+  });
+
+  it('gives points alone where the gap is less than one whole unit of money', () => {
+    const holdings = [holding('CBA.AX', 24, { marketValue: 1.2 }), ...['BHP.AX', 'WES.AX', 'CSL.AX', 'NAB.AX'].map((symbol) => holding(symbol, 19, { marketValue: 0.95 }))];
+    expect(past({ holdings })).toMatchObject([{ symbol: 'CBA.AX', points: '4', money: null }]);
+  });
+
   it('is the same fact until the share as said, or the limit, is another', () => {
     const key = (weight: number, maxPositionPct = 20) => past({ maxPositionPct, holdings: [holding('CBA.AX', weight), ...BOOK.slice(0, 4)] })[0]?.key;
     expect(key(38.3)).toBe(key(38));
