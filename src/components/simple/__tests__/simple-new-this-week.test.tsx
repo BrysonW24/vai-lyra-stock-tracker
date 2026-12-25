@@ -3,7 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { newThemeLabel, SimpleNewThisWeek, themeInWords } from '@/components/simple/SimpleNewThisWeek';
-import { WORLD_THEMES } from '@/lib/world/instruments';
+import { shortThemeLabel, WORLD_THEME_SHORT, WORLD_THEMES } from '@/lib/world/instruments';
 
 afterEach(cleanup);
 const tiles = () => screen.getAllByRole('link').map((link) => [link.querySelector('b')?.textContent, link.querySelector('[data-week-label]')?.textContent, link.getAttribute('href')]);
@@ -53,6 +53,10 @@ it('names every theme Lyra has today on its tile, in words the tile can hold', (
   expect(newThemeLabel('Quantum')).toBe('New theme: quantum');
   expect(newThemeLabel('AI chain: power and cooling')).toBe('New theme: AI power');
   expect(newThemeLabel('Cybersecurity')).toBe('New theme: cyber');
+  // Its shorter name is kept beside the themes' full names, and only a real theme has one.
+  expect(Object.keys(WORLD_THEME_SHORT).filter((theme) => !WORLD_THEMES[theme])).toEqual([]);
+  expect(shortThemeLabel('Cybersecurity')).toBe('Cyber');
+  expect(shortThemeLabel('Quantum')).toBe('Quantum');
 });
 
 it('leaves a later theme with a word too long for the tile to the figure, and still says it', () => {

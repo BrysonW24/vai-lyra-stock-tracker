@@ -5,6 +5,7 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { dayLabel } from '@/lib/local-day';
 import { readNewThisWeek, type NewThisWeek } from '@/lib/new-this-week';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { shortThemeLabel } from '@/lib/world/instruments';
 import type { DashboardData } from '@/types/scanner';
 
 /**
@@ -22,17 +23,15 @@ export function themeInWords(label: string): string {
 /** The longest word a tile a third of a phone wide is known to hold. */
 const WIDEST_WORD = 'Government'.length;
 
-/** A theme whose name has a word too long for the tile, by the shorter name the tile gives it. Said whole to a screen reader. */
-const SHORT_ON_TILE: Readonly<Record<string, string>> = { Cybersecurity: 'cyber' };
-
 /**
- * The one new theme as the tile names it: "New theme: quantum", "New theme: cyber". Every theme Lyra has is named
- * (a test holds that). A later theme with a longer word than the tile holds, and no shorter name here, is left to the
+ * The one new theme as the tile names it: "New theme: quantum", "New theme: cyber". A theme with a shorter name
+ * (WORLD_THEME_SHORT) is written by it, in the same case as the others. Every theme Lyra has is named (a test holds
+ * that). A later theme with a longer word than the tile holds, and no shorter name, is left to the
  * figure and "New theme": a word that long would run out of a tile a third of a phone wide, and the type is not made
  * smaller, cut with dots or broken to fit. A screen reader still hears it, and the tile opens it.
  */
 export function newThemeLabel(theme: string): string {
-  const name = SHORT_ON_TILE[theme] ?? themeInWords(theme).replace(/ and .*/, '');
+  const name = themeInWords(shortThemeLabel(theme)).replace(/ and .*/, '');
   return name.split(/\s+/).some((word) => word.length > WIDEST_WORD) ? 'New theme' : `New theme: ${name}`;
 }
 
