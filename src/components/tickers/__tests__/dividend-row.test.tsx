@@ -74,10 +74,10 @@ describe('the Dividend row', () => {
     expect(dividendRow(null, price(), NOW)).toEqual({ second: 'Not read just now' });
   });
 
-  it('prints no amount that is not in US dollars, or has no currency', () => {
-    for (const currency of ['CAD', null]) {
+  it('prints no amount in another money, and never calls an unnamed one foreign', () => {
+    for (const [currency, words] of [['CAD', 'amount not in US dollars'], [null, 'currency not known']] as const) {
       const row = dividendRow(read(QUARTERS, { currency }), price(), NOW);
-      expect(row.second).toBe('Ex-date 13 Nov 2026, amount not in US dollars');
+      expect(row.second).toBe(`Ex-date 13 Nov 2026, ${words}`);
       expect(row.yearly).toBeUndefined();
     }
   });
@@ -124,6 +124,20 @@ describe('on the stock page', () => {
     mocks.retired.mockResolvedValue(false);
     mocks.actions.mockRejectedValue(new Error('down'));
     expect((await show()).textContent).toContain('Not read just now');
+  });
+
+  it('shows the accounts without waiting on a slow dividend read', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.actions.mockReturnValue(new Promise(() => {}));
+      const card = MoneyOnPage({ symbol: 'NWR', price: price() });
+      await vi.advanceTimersByTimeAsync(1_500);
+      const text = render(await card).container.textContent;
+      expect(text).toContain('Not read just now');
+      expect(text).toContain('Health checks');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks nothing for an ASX company, which has no such card', async () => {

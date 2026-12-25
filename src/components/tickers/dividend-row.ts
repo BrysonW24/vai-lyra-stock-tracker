@@ -45,7 +45,8 @@ export function dividendRow(read: CorporateActions | null, price: PagePrice | nu
   const newest = upcoming[0] ?? recent[0];
   if (!newest) return { second: 'None in the last 12 months', source: `${from}.` };
   // The card is in US dollars, so an amount in any other money, or in none named, is not printed as if it were.
-  if (read.currency !== 'USD') return { second: `Ex-date ${writtenDay(newest.exDate)}, amount not in US dollars`, source: `${from}.` };
+  // No money named is not the same as another money: Yahoo's own currency lookup can fail for a US company.
+  if (read.currency !== 'USD') return { second: `Ex-date ${writtenDay(newest.exDate)}, ${read.currency ? 'amount not in US dollars' : 'currency not known'}`, source: `${from}.` };
   const said = `${paidWords(newest.amount)} a share, ex-date ${writtenDay(newest.exDate)}`;
   const most = Math.max(newest.amount, ...recent.map((dividend) => dividend.amount));
   // Yahoo restates old amounts after a split, so a hair's difference is rounding and not a cut.
@@ -59,11 +60,19 @@ export function dividendRow(read: CorporateActions | null, price: PagePrice | nu
   return { second, yearly: `${share < 0.05 ? Number(share.toPrecision(1)) : share.toFixed(1)}%`, source: `${from}. The percent is the last 12 months of them over the price at ${at}.` };
 }
 
+/** How long the card's own figures may wait for this one row. Stored dividends answer well inside it. */
+const WAIT_MS = 1_500;
+
 /** A retired ticker may now be another company's, so its dividends are never asked for. */
 export async function readDividendRow(price: PagePrice): Promise<DividendRow> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), WAIT_MS); });
+  const read = async () => ((await isRetired(price.symbol)) ? null : readActions(price.symbol));
   try {
-    return dividendRow((await isRetired(price.symbol)) ? null : await readActions(price.symbol), price);
+    return dividendRow(await Promise.race([read(), late]), price);
   } catch {
     return NOT_READ;
+  } finally {
+    clearTimeout(timer);
   }
 }
