@@ -106,6 +106,7 @@ function levelWords(level: Level, soldOn: string | null, now: Date): string {
 function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines: PaidLines; fund: string | null; move: Move; now: Date }) {
   const soldAt = trade.sold ? lines.days.indexOf(trade.sold.on) : -1;
   const pins: ChartPin[] = soldAt > 0 && trade.sold ? [{ at: soldAt, kind: 'sell', title: `Sold ${dayOf(trade.sold.on, now, true)}` }] : [];
+  // The fund is drawn only when its result is known: a line and a shaded gap with no figure would take a side the page cannot.
   const fundPct = lines.fund && fund ? move.indexPct : null;
   const keys: ChartKey[] = [
     { name: trade.symbol, value: moveWords(move.pct).text, slot: 'own' },
@@ -122,7 +123,7 @@ function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines
     .join(', ');
   return (
     <div>
-      <AgainstIndexChart own={lines.share} index={lines.fund} days={[first, end]} label={label} pins={pins} />
+      <AgainstIndexChart own={lines.share} index={fundPct !== null ? lines.fund : null} days={[first, end]} label={label} pins={pins} />
       <div className="mt-[8px] space-y-[4px]">
         <ChartKeys keys={keys} label="Lines in the chart" />
         <PinKeys kinds={pins.length ? ['sell'] : []} label="Marks on the line" />

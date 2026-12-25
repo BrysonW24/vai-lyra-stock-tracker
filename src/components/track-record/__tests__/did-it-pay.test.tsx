@@ -157,6 +157,20 @@ describe('the picture and its source', () => {
     expect(page()).toContain("Results: Lyra's nightly check of each close · Before dividends and fees");
   });
 
+  it("draws the share alone when the fund's result is missing, though its daily prices are there: no fund in the key, no fund line, no shading", () => {
+    // The fund's price was kept at the buy, so its line can be drawn, but the nightly check could not read its 20-day result.
+    const noFundResult = row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: null });
+    const { container } = show(ready(noFundResult, { lines: LINES, noLines: null }));
+    expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +4.2%' })).toBeTruthy();
+    expect(plain(screen.getByRole('list', { name: 'Lines in the chart' }))).toBe('NVDA+4.2%');
+    expect(container.querySelector('[data-line="index"]')).toBeNull();
+    expect(container.querySelector('[data-wash]')).toBeNull();
+    // With the result there, the same lines draw the fund: this test would see it.
+    cleanup();
+    const drawn = show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: 3.1 }), { lines: LINES, noLines: null }));
+    expect(drawn.container.querySelector('[data-line="index"]')).not.toBeNull();
+  });
+
   it('says a share split is why no line is drawn, and still gives the kept result', () => {
     show(ready(TXN, { noLines: 'split' }));
     expect(screen.queryByRole('img')).toBeNull();
