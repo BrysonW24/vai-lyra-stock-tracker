@@ -107,13 +107,17 @@ describe("Home's goal card with a saved goal", () => {
   it('says how far ahead of the path they are', async () => {
     const said = await cardText();
     expect(said).toContain('Towards A$250,000');
-    expect(said).toMatch(/A\$[\d,]+ ahead/);
+    // As a bar against the path, with the sentence it replaces kept for a screen reader, and the way to why.
+    expect(screen.getByRole('img', { name: /The path says A\$[\d,]+ by now: A\$[\d,]+ ahead\./ }).querySelector('[data-range-mark]')).toBeTruthy();
+    expect(said).not.toContain('The path says');
+    expect(screen.getByRole('link', { name: /Why you are ahead/ }).getAttribute('href')).toBe('/goal/why');
   });
   it.each([[null], [{ baseCurrency: null, cashAvailable: 86_400, goalTargetAmount: 250_000 }]])('with settings that were not read (%j), draws no standing and never says there is no goal', async (money) => {
     at.money = money;
     const said = await cardText();
     expect(said).toContain('Goal saved');
     expect(said).not.toMatch(/ahead|behind|No goal set|To 2034/);
+    expect(document.querySelector('[data-goal-path]')).toBeNull();
   });
   it('starts the road from what they have now, in the goal\'s currency', async () => {
     await cardText();

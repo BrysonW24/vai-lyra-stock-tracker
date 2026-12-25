@@ -25,7 +25,7 @@ import { treeMap } from '@/lib/tree-map';
 import { formatMove } from '@/lib/updates/flat-band';
 import { ColumnKeys, ColumnsChart } from '@/components/ScreenKitColumns';
 import { StepBars } from '@/components/charts/StepBars';
-import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { PlanLine, RangeBar, RangeKey, SpanDashes } from '@/components/ScreenKitPlan';
 import { ProgressTrack, TrackKey, TradeBar } from '@/components/ScreenKitTracks';
 import { PixelChart } from '@/components/ScreenKitPixels';
 import { MarkedChart } from '@/components/ScreenKitMarked';
@@ -283,6 +283,8 @@ export function VisualShowcase() {
           <PlanLine label="Example: a buy at $100.00 with no stop and no target" buy={{ price: 100, text: '$100.00' }} costs={{ price: 100.4, text: 'Costs covered: $100.40' }} />
           <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$14,400.00" gain="-$1,800.00" gainIsLoss />
           <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
+          <RangeBar label="Example: 40 done, where the plan has 60" head={{ name: 'Example: since 1 Jan', figure: '40 of 60' }} fills={[{ name: 'What happened', share: 0.4, tone: 'own' }]} mark={{ at: 0.6 }} />
+          <RangeKey fill={{ name: 'Example: what happened', tone: 'own' }} mark="Example: what was expected" />
           <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
         </div>
       ))}

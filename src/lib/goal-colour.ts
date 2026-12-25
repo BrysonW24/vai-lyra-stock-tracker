@@ -27,8 +27,7 @@ export const salesSince = (today: string): string => addDays(today, -SALES_WINDO
 export type ColourSales = { lots: HeldLot[] } | { /** The share whose sale could not be counted. */ unread: string };
 
 /** The sold shares for the rule, in today's shares, or the first share whose sale in that time cannot be counted. */
-export function colourSales(sold: Pick<SoldShares, 'parcels' | 'leftOut'>, today: string): ColourSales {
-  const since = salesSince(today);
+export function colourSales(sold: Pick<SoldShares, 'parcels' | 'leftOut'>, today: string, /** Only sales after this day. */ since = salesSince(today)): ColourSales {
   // A sale with no day could be in that time: it is not known to be outside it.
   const missed = sold.leftOut.find((sale) => sale.soldOn === null || sale.soldOn > since);
   if (missed) return { unread: missed.symbol };
