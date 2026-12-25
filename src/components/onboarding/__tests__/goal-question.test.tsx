@@ -9,7 +9,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
+import { goalRoad, type GoalRoad } from '@/lib/goal-road';
 import { GoalQuestion } from '../GoalQuestion';
+
+/** A goal with nothing to draw: Home's card would offer a link here. */
+const NOTHING: GoalRoad = { status: 'nothing', lines: ['There is no range to draw for this goal.'], button: 'Change your goal' };
+/** A range that is drawn, for a goal with nothing added each month: Home's card puts a button to another page under it. */
+const DRAWN = goalRoad(
+  { plan: { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-24', monthlyAddition: 0, currency: 'AUD' }, amountNow: 91_400, today: '2026-12-25' },
+  { firstMonth: '1930-01', moves: Array.from({ length: 1163 }, (_, i) => 1.006 + 0.04 * Math.sin(i * 1.7) + 0.02 * Math.sin(i / 37)) },
+  null,
+);
 
 let currency: string | null;
 let goal: object | null;
@@ -18,6 +28,7 @@ let readFails: boolean;
 let fall: number | null;
 /** What the market history was asked for. */
 let roadAsked: Record<string, unknown>[];
+let road: GoalRoad | null;
 let writes: { url: string; method: string; body: Record<string, unknown> }[];
 
 beforeEach(() => {
@@ -27,13 +38,13 @@ beforeEach(() => {
   readFails = false;
   fall = null;
   roadAsked = [];
+  road = NOTHING;
   writes = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
     if (url === '/api/account/goal/road') {
       roadAsked.push(JSON.parse(String(init?.body ?? '{}')));
-      // A goal with nothing to draw: Home's card would offer a link here.
-      return reply({ ok: true, road: { status: 'nothing', lines: ['There is no range to draw for this goal.'], button: 'Change your goal' } });
+      return road ? reply({ ok: true, road }) : reply({ ok: false }, 500);
     }
     if (init?.method && init.method !== 'GET') {
       writes.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : {} });
@@ -156,6 +167,27 @@ describe('the goal question in setup', () => {
     expect(screen.getByText(/120,000 by Dec 2034$/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Change it' }));
     expect(((await screen.findByLabelText('By')) as HTMLInputElement).value).toBe('Dec 2034');
+  });
+
+  it('draws the market range with no way out of setup, even with nothing added each month', async () => {
+    road = DRAWN;
+    goal = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-06-24', monthlyAddition: 0, currency: 'AUD', additionDay: 25 };
+    render(<GoalQuestion onNext={() => {}} />);
+    expect(DRAWN.status).toBe('ready');
+    expect(await screen.findByText('The past replayed.')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText('Add a monthly amount')).toBeNull();
+  });
+
+  it('says the road did not load, whatever the reason, and offers Try again only', async () => {
+    road = null;
+    goal = { kind: 'amount', targetValue: 120000, targetDate: '2034-12-31', startAmount: 40000, startDate: '2026-12-25', monthlyAddition: 400, currency: 'AUD', additionDay: 25 };
+    render(<GoalQuestion onNext={() => {}} />);
+    expect(await screen.findByText('The road did not load.')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    road = NOTHING;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('There is no range to draw for this goal.')).toBeTruthy();
   });
 
   it('says the account could not be read, and reads again on Try again', async () => {

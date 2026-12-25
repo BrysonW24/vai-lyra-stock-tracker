@@ -92,6 +92,7 @@ function SetupRoad({ amountNow, currency }: { amountNow: number; currency: strin
   if (road === 'failed') {
     return (
       <RoadFailed
+        headline="The road did not load."
         retry={
           <Action
             quiet
@@ -113,7 +114,7 @@ function SetupRoad({ amountNow, currency }: { amountNow: number; currency: strin
   if (road.status === 'too_few') return <p className="px-[16px] pb-[12px] pt-[8px] text-sub text-ink-2">Your goal is too far away to draw a range.</p>;
   return (
     <>
-      <RoadPicture road={road} />
+      <RoadPicture road={road} noWayOut />
       <div className="grid gap-[4px] px-[16px] pb-[12px] pt-[8px]">
         <RoadSource road={road} />
         <RoadCredits road={road} prices={road.todaysMoney} />
