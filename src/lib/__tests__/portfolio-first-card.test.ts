@@ -1,6 +1,6 @@
 /** Portfolio's first card: what it says and draws for "You" and "By holding", over a period and since bought. */
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_LABELS, canDrawYou, firstSpan, firstView, footDays, holdingsCard, youCard, type CardMarket } from '@/lib/portfolio-first-card';
+import { SAMPLE_LABELS, canDrawYou, expectedHoldingsCard, firstSpan, firstView, footDays, holdingsCard, youCard, type CardMarket } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -30,6 +30,40 @@ describe('the view the card opens on', () => {
     // US and Australian shares have one line too, restated in Australian dollars; Australian shares alone do not.
     expect(firstView([held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('you');
     expect(firstView([held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('holdings');
+  });
+});
+
+describe('the room the lines need before the prices are read', () => {
+  const book = [
+    held({ symbol: 'CBA.AX', currency: 'AUD', quantity: 100, marketValue: 15000, averagePrice: 100, currentPrice: 150, purchaseDate: '2024-03-01', priceBarDay: '2026-12-24' }),
+    held({ symbol: 'NVDA', marketValue: 1800, averagePrice: 100, currentPrice: 180, purchaseDate: '2024-11-04', priceBarDay: '2026-12-23' }),
+  ];
+  const days = ['2024-03-01', '2024-11-04', '2025-12-19', '2026-11-20', '2026-12-16', '2026-12-23', '2026-12-24'];
+  const cba = on([100, 110, 120, 130, 140, 149, 150], days);
+  const nvda = on([90, 100, 120, 140, 160, 180], days.slice(0, 6));
+  const read = (span: 'Bought' | '1Y' | '1M' | '1W') => holdingsCard(book, market(on([100, 110, 115, 120, 125, 131], days.slice(0, 6))), { 'CBA.AX': cba, NVDA: nvda }, span, SAMPLE_LABELS);
+
+  it('is worked out from the holdings alone, in the words the card will have', () => {
+    const due = expectedHoldingsCard(book, 'Bought', SAMPLE_LABELS)!;
+    expect(due.notes).toEqual(['Since each was bought, to Thu 24 Dec.', 'Each line starts on the day it was bought.', 'The S&P 500 is measured from 1 Mar 2024, the first day drawn.']);
+    expect(due.facts).toEqual([expect.stringMatching(/^S&P 500: .*Wed 23 Dec\.$/), expect.stringMatching(/^NVDA: .*Wed 23 Dec\.$/)]);
+    expect(due.keys).toEqual([{ name: 'CBA.AX', value: '+50.0%' }, { name: 'NVDA', value: '+80.0%' }]);
+    expect(due.notes).toEqual(read('Bought').notes);
+    expect(due.facts).toEqual(read('Bought').facts);
+    expect(due.keys).toEqual(read('Bought').keys);
+  });
+
+  it('has the same lines as the read card over every period', () => {
+    for (const span of ['1Y', '1M', '1W'] as const) {
+      const [due, card] = [expectedHoldingsCard(book, span, SAMPLE_LABELS)!, read(span)];
+      expect([due.notes, due.facts, due.open], span).toEqual([card.notes, card.facts, card.open]);
+      expect(due.keys.map((key) => key.name), span).toEqual(card.keys.map((key) => key.name));
+      expect(due.chart !== null && due.indexKey !== null, span).toBe(true);
+    }
+  });
+
+  it('is not guessed when no holding has a dated price', () => {
+    expect(expectedHoldingsCard([held({ currentPrice: 150 })], 'Bought')).toBeNull();
   });
 });
 

@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { HandsOver } from '@/components/HandsOver';
 import { HeadlineFigure, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { KeptRoom } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, PinKeys, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
 import { Segmented, SpanSwitch } from '@/components/ScreenKitForms';
+import { SKELETON } from '@/components/phone/Figure';
 import { Sentences } from '@/components/Sentences';
 import { OnYourLine, type WaysIn } from '@/components/portfolio/OnYourLine';
 import { onYourLine, type OnYourLine as LineRead } from '@/lib/line-marks';
 import type { ClosesRange } from '@/lib/market/daily-closes';
-import { canChartHome, canDrawYou, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
+import { canChartHome, canDrawYou, expectedHoldingsCard, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView, type HoldingsCard } from '@/lib/portfolio-first-card';
 import { namesBySize, rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
 import { ADD_PURCHASE_DATE_HREF } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -67,6 +69,10 @@ export function Under({ facts, open = [] }: { facts: string[]; open?: string[] }
  * day's exchange rate (`inAustralianDollars`), the S&P 500 beside them, and the card names the rates' source under the
  * line. With no daily rates the one line says so and draws nothing. A book with no US dollar holding has a line for each
  * holding only.
+ *
+ * Where only the lines for each holding are drawn, as on Look around's sample, the card has its whole room while the
+ * prices are read: the lines over the switch, the chart, its names and its sentences, all as they will be. So what is
+ * under it does not move when they arrive. When they cannot be read it is as short as its one sentence, with no gap.
  */
 export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS, period, onPeriod, onOpen, hrefOf }: {
   holdings: PortfolioHolding[];
@@ -114,11 +120,14 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   // One colour a holding for the whole page, from every holding, so a picture that leaves one out keeps the rest.
   const slots = useMemo(() => seriesSlots(namesBySize(holdings, rate)), [holdings, rate]);
 
+  const read = closes[range]?.key === held ? closes[range]! : null;
+  const loading = base === null || read === null;
+  /** What the card will be, for its room alone: none of it is seen or heard. */
+  const due = useMemo(() => (loading && !you ? expectedHoldingsCard(holdings, span, labels) : null), [loading, you, holdings, span, labels]);
+
   if (holdings.length === 0) return null;
   const shown: CardView = you ? view : 'holdings';
-  const read = closes[range]?.key === held ? closes[range]! : null;
   const market = base?.market ?? null;
-  const loading = base === null || read === null;
   /** The page can be answered with nothing in it, so the answer itself is not a close. */
   const closesRead = Boolean(market?.indices.USD) || Object.values(read?.read ?? {}).some((series) => (series?.closes.length ?? 0) > 0);
 
@@ -136,13 +145,47 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
         <Sentences plain headline={notes[0]!} lines={notes.slice(1)} />
       </p>
     ) : null;
+  const keysOf = (each: HoldingsCard): ChartKey[] => [
+    ...each.keys.map((key) => ({ ...key, slot: slots.get(key.name) ?? ('other' as const) })),
+    ...(each.indexKey ? [{ ...each.indexKey, slot: 'index' as const }] : []),
+  ];
+  // The days are said over the picture; this says whose closes they are.
+  const source = <p className="mt-[8px] text-xs text-ink-3">Daily closes: Yahoo Finance</p>;
+
   let head = <h2 className={kitLabelClass}>{shown === 'you' && span === 'Bought' ? labels.since : labels.period}</h2>;
-  let body = (
+  // With no chart the read card starts at its sentences, whose own 8px gap runs into the 12px. The room keeps gaps apart.
+  let body = due ? (
+    <div className={due.chart ? 'mt-[12px]' : 'mt-[4px]'}>
+      <KeptRoom
+        reading="Reading the daily prices"
+        shape={
+          <>
+            {due.chart ? <div className="h-[200px]" /> : null}
+            <ChartKeys label="Holdings in the chart" keys={keysOf(due)} />
+            <Under facts={due.facts} open={due.open} />
+            {source}
+          </>
+        }
+      />
+    </div>
+  ) : (
     <div className="mt-[12px]">
       <ChartOutline tall={shown === 'you' ? 112 : 176} />
       <span className="sr-only">Reading the daily prices</span>
     </div>
   );
+
+  if (due) {
+    head = (
+      <>
+        {head}
+        <div aria-hidden className="relative">
+          <div className="invisible">{under(due.notes)}</div>
+          <span data-skeleton className={`absolute inset-y-[4px] left-0 block w-[180px] ${SKELETON}`} />
+        </div>
+      </>
+    );
+  }
 
   let onLine: LineRead | null = null;
   if (!loading && !market) {
@@ -178,10 +221,6 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
       </>
     );
     if (each) {
-      const keys: ChartKey[] = [
-        ...each.keys.map((key) => ({ ...key, slot: slots.get(key.name) ?? ('other' as const) })),
-        ...(each.indexKey ? [{ ...each.indexKey, slot: 'index' as const }] : []),
-      ];
       body = (
         <div className="mt-[12px]">
           {ofLines.length ? <div className="mb-[8px]">{under(ofLines)}</div> : null}
@@ -193,7 +232,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
               label={each.chart.label}
             />
           ) : null}
-          <ChartKeys label="Holdings in the chart" keys={keys} />
+          <ChartKeys label="Holdings in the chart" keys={keysOf(each)} />
           <Under facts={[...overLines, ...each.facts, ...(figure?.value ? figureRateLines : []), ...(unrated ? [NO_RATES] : [])]} open={figure?.value ? [...new Set([...each.open, ...mine!.open])] : each.open} />
         </div>
       );
@@ -225,8 +264,8 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
         {head}
         {switches}
         {body}
-        {/* The days are said over the picture; this says whose closes they are. Nothing read, nothing named. */}
-        {!loading && market && closesRead ? <p className="mt-[8px] text-xs text-ink-3">Daily closes: Yahoo Finance</p> : null}
+        {/* Nothing read, nothing named. */}
+        {!loading && market && closesRead ? source : null}
       </section>
       {onLine ? <OnYourLine read={onLine} onOpen={onOpen} hrefOf={hrefOf} /> : null}
     </>
