@@ -26,6 +26,11 @@ page at `/privacy`.
   for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
   in your account where that is switched on, and otherwise only on your device. Other users cannot read them.
   The people who run Lyra can read the ones kept in your account, to run the service.
+- **Pretend trades, if you make one:** the share, how many, the price, the fee, the time, your stop
+  and target, your reason if you type one, which screen you came from, what Lyra's reading of the
+  share was, and how it did in the weeks after. They are kept in your account until you delete it,
+  and they are in your data export. Other users cannot see them; the people who run Lyra can, to run
+  the service. Lyra does not send them to an AI model.
 - **Things you ask Lyra to remember** (optional): short notes only you can add and
   forget. Lyra stops reading each one after a year. Other users cannot see them; the people
   who run Lyra can, to run the service. They are in your data export.

@@ -1,5 +1,5 @@
 {
- "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Four readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) and missed-reader (the newest Telegram message failed). A value written @now-2h is a time that long before the run.",
+ "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Five readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) missed-reader (the newest Telegram message failed) and trying-reader (a practice account with no trades yet, and one scanned stock that only they are shown). A row with only_for is read by that reader alone. A value written @now-2h is a time that long before the run.",
  "users": [
   {
    "id": "00000000-0000-4000-8000-00000000a1e7",
@@ -78,6 +78,25 @@
    "identities": []
   },
   {
+   "id": "00000000-0000-4000-8000-0000000771e5",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "trying-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+    "identities": []
+   },
+   {
    "id": "00000000-0000-4000-8000-00000005e700",
    "aud": "authenticated",
    "role": "authenticated",
@@ -824,6 +843,120 @@
     "updated_at": "2026-04-14T00:00:00Z"
    }
   ],
+  "paper_trade_ideas": [
+   {
+    "paper_trade_id": "00000000-0000-4000-8000-0000000de001",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "AAPL",
+    "bought_at": "@now-2d",
+    "reason": null,
+    "currency": "USD",
+    "entry_price": 198.4,
+    "stop_price": null,
+    "target_price": null,
+    "index_symbol": "QQQ",
+    "index_entry_price": 600,
+    "index_exit_price": null,
+    "stop_reached_on": null,
+    "target_reached_on": null,
+    "levels_checked_to": null,
+    "return_5d": null,
+    "return_20d": null,
+    "return_60d": null,
+    "index_return_5d": null,
+    "index_return_20d": null,
+    "index_return_60d": null,
+    "paper_trades": {
+     "entry_price": 198.4,
+     "exit_time": null,
+     "exit_price": null
+    }
+   },
+   {
+    "paper_trade_id": "00000000-0000-4000-8000-0000000de002",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "MSFT",
+    "bought_at": "@now-10d",
+    "reason": null,
+    "currency": "USD",
+    "entry_price": 400,
+    "stop_price": null,
+    "target_price": null,
+    "index_symbol": "QQQ",
+    "index_entry_price": 600,
+    "index_exit_price": null,
+    "stop_reached_on": null,
+    "target_reached_on": null,
+    "levels_checked_to": null,
+    "return_5d": -2.4,
+    "return_20d": null,
+    "return_60d": null,
+    "index_return_5d": 0.6,
+    "index_return_20d": null,
+    "index_return_60d": null,
+    "paper_trades": {
+     "entry_price": 400,
+     "exit_time": null,
+     "exit_price": null
+    }
+   },
+   {
+    "paper_trade_id": "00000000-0000-4000-8000-0000000de003",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "NVDA",
+    "bought_at": "@now-33d",
+    "reason": "Data centre orders are growing",
+    "currency": "USD",
+    "entry_price": 182,
+    "stop_price": null,
+    "target_price": null,
+    "index_symbol": "QQQ",
+    "index_entry_price": 600,
+    "index_exit_price": null,
+    "stop_reached_on": null,
+    "target_reached_on": null,
+    "levels_checked_to": null,
+    "return_5d": 1.1,
+    "return_20d": 4.2,
+    "return_60d": null,
+    "index_return_5d": 0.4,
+    "index_return_20d": 3.1,
+    "index_return_60d": null,
+    "paper_trades": {
+     "entry_price": 182,
+     "exit_time": null,
+     "exit_price": null
+    }
+   },
+   {
+    "paper_trade_id": "00000000-0000-4000-8000-0000000de004",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "symbol": "CBA.AX",
+    "bought_at": "@now-34d",
+    "reason": null,
+    "currency": "AUD",
+    "entry_price": 150,
+    "stop_price": null,
+    "target_price": null,
+    "index_symbol": "STW.AX",
+    "index_entry_price": null,
+    "index_exit_price": null,
+    "stop_reached_on": null,
+    "target_reached_on": null,
+    "levels_checked_to": null,
+    "return_5d": 0.7,
+    "return_20d": 1.9,
+    "return_60d": null,
+    "index_return_5d": null,
+    "index_return_20d": null,
+    "index_return_60d": null,
+    "paper_trades": {
+     "entry_price": 150,
+     "exit_time": null,
+     "exit_price": null
+    }
+   }
+  ],
   "stock_tickers": [
    {
     "symbol": "NVDA",
@@ -831,7 +964,35 @@
     "name": "NVIDIA Corporation",
     "is_active": true,
     "exchange": "NASDAQ",
-    "currency": "USD"
+    "currency": "USD",
+    "stock_signals": [
+     {
+      "symbol": "NVDA",
+      "timeframe": "1h",
+      "candle_time": "@now-1h",
+      "signal_score": 72,
+      "signal_type": "Hourly scan",
+      "signal_status": "watchlist",
+      "previous_signal_score": 68,
+      "signal_score_delta": 4,
+      "action_state": "watch",
+      "lifecycle_state": "improving",
+      "explanation": null,
+      "raw_payload": {
+       "close": 188,
+       "rsi_14": 44,
+       "previous_rsi_14": 39,
+       "rsi_delta": 5,
+       "macd_histogram": -0.1,
+       "previous_macd_histogram": -0.3,
+       "macd_histogram_slope": 0.2,
+       "macd_state": "Improving",
+       "volume_ratio": 1.4,
+       "price_vs_sma_20": -1.2,
+       "price_vs_sma_50": -4
+      }
+     }
+    ]
    },
    {
     "symbol": "MSFT",
@@ -856,7 +1017,74 @@
     "is_active": true,
     "exchange": "ASX",
     "currency": "AUD"
+   },
+   {
+    "only_for": "00000000-0000-4000-8000-0000000771e5",
+    "symbol": "KO",
+    "company_name": "The Coca-Cola Company",
+    "name": "The Coca-Cola Company",
+    "is_active": true,
+    "exchange": "NYSE",
+    "currency": "USD",
+    "stock_signals": [
+     {
+      "symbol": "KO",
+      "timeframe": "1h",
+      "candle_time": "@now",
+      "signal_score": 62,
+      "signal_type": "Hourly scan",
+      "signal_status": "watchlist",
+      "previous_signal_score": 60,
+      "signal_score_delta": 2,
+      "action_state": "watch",
+      "lifecycle_state": "unchanged",
+      "explanation": null,
+      "raw_payload": {
+       "close": 70,
+       "rsi_14": 52,
+       "previous_rsi_14": 50,
+       "rsi_delta": 2,
+       "macd_histogram": 0.1,
+       "previous_macd_histogram": 0.05,
+       "macd_histogram_slope": 0.05,
+       "macd_state": "Bullish",
+       "volume_ratio": 1.1,
+       "price_vs_sma_20": 0.5,
+       "price_vs_sma_50": 1.0
+      }
+     }
+    ]
    }
-  ]
+  ],
+  "stock_scanner_runs": [
+   {
+    "job_name": "hourly_stock_scanner",
+    "timeframe": "1h",
+    "started_at": "@now-12m",
+    "finished_at": "@now-10m",
+    "status": "success",
+    "tickers_scanned": 4,
+    "candles_saved": 4,
+    "indicators_saved": 4,
+    "signals_created": 1,
+    "portfolio_overlays_created": 3,
+    "watchlist_overlays_created": 4,
+    "alerts_sent": 0,
+    "payload": {}
+   }
+  ],
+  "paper_accounts": [
+   {
+    "id": "80000000-0000-4000-8000-0000000771e5",
+    "user_id": "00000000-0000-4000-8000-0000000771e5",
+    "name": "Practice account",
+    "starting_cash": 5000,
+    "current_cash": 5000,
+    "currency": "USD",
+    "created_at": "2026-02-01T00:00:00Z"
+   }
+  ],
+  "paper_trades": [],
+  "paper_positions": []
  }
 }

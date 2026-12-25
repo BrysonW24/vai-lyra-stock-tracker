@@ -275,7 +275,7 @@ describe('keeping the quarters', () => {
     const fetchImpl = sec(() => company({ Revenues: SALES }, 11));
     const factsAsked = () => fetchImpl.mock.calls.filter(([url]) => /companyfacts/.test(String(url))).length;
     // An hour-old annual reading with no quarters beside it, as every company had on the day the quarters shipped.
-    store.set(`sec:company:v1:${FIRST}`, { readAt: new Date(NOW - 3_600_000).toISOString(), cik: 11, figures: null });
+    store.set(`sec:company:v1:${FIRST}`, { readAt: new Date(NOW - 3_600_000).toISOString(), cik: 11, figures: { periodEnd: '2025-12-31' } });
     await readSecCompany(FIRST, { nowMs: NOW, fetchImpl });
     expect(await keptQuarters(FIRST)).toBeNull();
 

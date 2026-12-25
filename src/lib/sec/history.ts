@@ -59,15 +59,16 @@ const pointAt = (series: Point[][], end: string): Point | undefined => {
  * total is not known. Tags are never compared across reports: a company that sold a division restates its older years, and
  * the old total is larger.
  */
-function salesByYear(facts: CompanyFacts, ends: string[]): Array<number | null> {
+function salesByYear(facts: CompanyFacts, ends: string[]): Array<Point | null> {
   const series = REVENUE.map((concept) => annual(facts, concept));
-  const byTag = ends.map((end) => {
+  const found = ends.map((end) => {
     const points = series.map((tag) => tag.find((entry) => near(entry.end, end)));
     const latest = points.reduce((filed, point) => (point && point.filed > filed ? point.filed : filed), '');
-    return points.map((point) => (point && point.filed === latest ? point.val : null));
+    return points.map((point) => (point && point.filed === latest ? point : null));
   });
+  const byTag = found.map((points) => points.map((point) => point?.val ?? null));
   const largest = (values: Array<number | null>) => values.reduce<number | null>((most, value) => (value === null ? most : most === null ? value : Math.max(most, value)), null);
-  return byTag.map((own) => {
+  return byTag.map((own, year) => {
     const total = largest(own);
     const chosen = own.indexOf(total);
     if (total === null || own.some((value, tag) => value === null && isPart(facts, REVENUE[chosen]!, REVENUE[tag]!))) return null;
@@ -76,7 +77,7 @@ function salesByYear(facts: CompanyFacts, ends: string[]): Array<number | null> 
       const all = largest(other);
       return same !== null && all !== null && all > same * SAME;
     });
-    return onlyPart ? null : total;
+    return onlyPart ? null : found[year]![chosen]!;
   });
 }
 
@@ -95,6 +96,39 @@ function totalDebt(held: (concepts: string[]) => number | null): number | null {
   return (whole ?? later! + due) + short;
 }
 
+/** The last year-ends the accounts give, oldest first, with no year missing between them. Empty without a US-dollar annual figure. */
+function yearEnds(all: Point[], maxYears: number): string[] {
+  const newest = all[0];
+  if (!newest) return [];
+  const ends = [newest.end];
+  for (const { end } of all) {
+    const gap = days(end, ends.at(-1)!);
+    if (gap > YEAR_GAP[1] || ends.length === maxYears) break;
+    if (gap >= YEAR_GAP[0]) ends.push(end);
+  }
+  return ends.reverse();
+}
+
+/** One year's total sales and the filing it was read from. `sales` is null, and there is no filing, when the total is not known. */
+export interface SalesYear {
+  /** The fiscal year's last day, YYYY-MM-DD. */
+  periodEnd: string;
+  /** US dollars. */
+  sales: number | null;
+  filing: { form: string; filed: string; accession: string | null } | null;
+}
+
+/** Total sales for each of the last years, oldest first, by the same rules as `accountsHistory`. */
+export function salesYears(facts: CompanyFacts, maxYears = HISTORY_YEARS): SalesYear[] {
+  const all = [...REVENUE, ...NET_INCOME].flatMap((concept) => annual(facts, concept)).sort((a, b) => b.end.localeCompare(a.end));
+  const ends = yearEnds(all, maxYears);
+  return salesByYear(facts, ends).map((point, i): SalesYear => ({
+    periodEnd: ends[i]!,
+    sales: point?.val ?? null,
+    filing: point ? { form: point.form, filed: point.filed, accession: point.accn ?? null } : null,
+  }));
+}
+
 /** Null when there is no US-dollar annual figure at all. How old the newest year may be is the caller's rule. */
 export function accountsHistory(facts: CompanyFacts, maxYears = HISTORY_YEARS): AccountsHistory | null {
   const read = (concepts: string[], unit = 'USD') => concepts.map((concept) => annual(facts, concept, unit)).filter((points) => points.length > 0);
@@ -104,21 +138,14 @@ export function accountsHistory(facts: CompanyFacts, maxYears = HISTORY_YEARS): 
   const newest = all[0];
   if (!newest) return null;
 
-  const ends = [newest.end];
-  for (const { end } of all) {
-    const gap = days(end, ends.at(-1)!);
-    if (gap > YEAR_GAP[1] || ends.length === maxYears) break;
-    if (gap >= YEAR_GAP[0]) ends.push(end);
-  }
-  ends.reverse();
-
+  const ends = yearEnds(all, maxYears);
   const cost = read(COST);
   const gross = read(['GrossProfit']);
   const operating = read(OPERATING_CASH);
   const spending = read(CAPEX);
   const stockPay = read(STOCK_PAY);
   const shares = read(SHARES, 'shares');
-  const totals = salesByYear(facts, ends);
+  const totals = salesByYear(facts, ends).map((point) => point?.val ?? null);
   const years = ends.map((periodEnd, i): YearFigures => {
     const valueOf = (series: Point[][]) => pointAt(series, periodEnd)?.val ?? null;
     const total = totals[i]!;
