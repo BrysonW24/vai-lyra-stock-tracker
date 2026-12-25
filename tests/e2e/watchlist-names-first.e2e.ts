@@ -36,3 +36,37 @@ for (const width of [320, 375, 430]) {
     await expect(form.getByLabel('Ticker', { exact: true })).toBeInViewport();
   });
 }
+
+/**
+ * Edit, from a name far up a long list: the form is under the list, so the page goes down to it. The price box
+ * and More both end above the bottom bar, where a finger can reach them.
+ */
+for (const width of [320, 375, 430]) {
+  test(`Edit brings the add form clear of the bottom bar at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await asReturningVisitor(page);
+    await page.addInitScript(() => {
+      const names = ['AMD', 'NVDA', 'MSFT', 'AAPL', 'GOOGL', 'AMZN', 'META', 'ADBE', 'CRM', 'ORCL'];
+      localStorage.setItem('lyra.watchlist.items', JSON.stringify(names.map((symbol, place) => ({ symbol, targetBuyPrice: 100 + place, targetSignalScore: 70 }))));
+    });
+    await page.goto('/watchlist');
+    const row = page.locator('[data-watch-list] > li', { hasText: 'AMD' }).first();
+    await row.getByRole('button', { name: 'AMD details', exact: true }).click();
+    await row.getByRole('button', { name: 'Edit watch rule for AMD' }).click();
+
+    const form = page.locator('#watch-rule');
+    const level = form.locator('input[name="targetPrice"]');
+    await expect(level).toHaveValue('100');
+    await expect(level).toBeFocused();
+    const bar = page.locator('nav[aria-label="Primary"]').filter({ visible: true }).last();
+    const more = form.locator('[aria-controls="watch-rule-more"]');
+    await expect(async () => {
+      const top = (await bar.boundingBox())!.y;
+      const box = (await level.boundingBox())!;
+      const moreBox = (await more.boundingBox())!;
+      expect(box.y + box.height, 'the price box ends above the bottom bar').toBeLessThanOrEqual(top);
+      expect(moreBox.y + moreBox.height, 'More ends above the bottom bar').toBeLessThanOrEqual(top);
+      expect(box.y, 'the price box is on the screen').toBeGreaterThanOrEqual(0);
+    }).toPass({ timeout: 4_000 });
+  });
+}
