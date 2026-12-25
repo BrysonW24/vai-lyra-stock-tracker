@@ -315,7 +315,7 @@ export function SplitBar({ parts, label }: { parts: SplitPart[]; label: string }
   );
 }
 
-const pathOf = (points: Array<number | null>, x: (position: number) => number, y: (value: number) => number) => {
+export const pathOf = (points: Array<number | null>, x: (position: number) => number, y: (value: number) => number) => {
   let open = false;
   return points
     .map((value, position) => {
