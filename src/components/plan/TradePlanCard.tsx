@@ -476,6 +476,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           )}
         </div>
         {emptyWhy && <p role="status" data-plan-empty className="rounded-panel bg-blue-tint p-3 text-sub text-ink-2">{emptyWhy}</p>}
+        {!symbol && results.length > 0 && <p className="text-sub text-ink-2">Choose a company first, then its plan opens.</p>}
         {ownResults.length > 0 && (
           <>
             <GroupLabel>Your names</GroupLabel>

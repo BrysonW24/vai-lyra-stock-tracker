@@ -61,10 +61,14 @@ describe('POST /api/portfolio/import', () => {
 
   it('says a refused holding was left as it was, and one whose answer was lost could not be confirmed', async () => {
     db.refuse = { code: '57014', message: 'canceling statement due to statement timeout', arrived: false };
-    expect((await send({ holdings: [lot] })).body.failed).toEqual([{ symbol: 'CBA.AX', reason: 'Lyra could not save this holding, so it was left as it was.' }]);
+    const refused = (await send({ holdings: [lot] })).body;
+    expect(refused.failed).toEqual([{ symbol: 'CBA.AX', reason: 'Lyra could not save this holding, so it was left as it was.' }]);
+    expect(refused.checkHoldings).toBeUndefined();
     // The save arrived and only its answer was lost.
     db.refuse = { code: '', message: 'TypeError: fetch failed', arrived: true };
-    expect((await send({ holdings: [lot] })).body.failed).toEqual([{ symbol: 'CBA.AX', reason: 'Lyra could not confirm this holding was saved, so check your portfolio before you try again.' }]);
+    const unsure = (await send({ holdings: [lot] })).body;
+    expect(unsure.failed).toEqual([{ symbol: 'CBA.AX', reason: 'Lyra could not confirm this holding was saved, so check your portfolio before you try again.' }]);
+    expect(unsure.checkHoldings).toEqual(['CBA.AX']);
     expect(active()).toHaveLength(1);
   });
 

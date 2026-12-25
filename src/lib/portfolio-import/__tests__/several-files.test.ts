@@ -24,7 +24,7 @@ describe('several broker files', () => {
     const years = [[...STAKE, BUY, JUNE], [...STAKE, SELL]];
     const result = read(files(...(order === 'oldest first' ? years : years.reverse())));
     expect(result.issues).toEqual([]);
-    expect(result.notes).toContain('The trades run from 2025-02-03 to 2025-09-01.');
+    expect(result.notes).toContain('The trades run from 3 Feb 2025 to 1 Sept 2025.');
     expect(result.rows).toEqual([
       { symbol: 'AAPL', quantity: 6, averageBuyPrice: 200, brokerageFee: 1.8, purchaseDate: '2025-02-03' },
       { symbol: 'NVDA', quantity: 5, averageBuyPrice: 100, brokerageFee: 3, purchaseDate: '2025-06-30' },
@@ -46,7 +46,7 @@ describe('several broker files', () => {
   });
 
   describe('one numbered trade listed twice in one file, figure for figure', () => {
-    const said = (where: string) => `Trade 2 is listed twice in ${where}, so it is counted once: 5 NVDA bought on 2025-06-30.`;
+    const said = (where: string) => `Trade 2 is listed twice in ${where}, so it is counted once: 5 NVDA bought on 30 June 2025.`;
     const byHand = 'If your broker put one number on two equal trades, add the second by hand.';
 
     it('counts it once and says which trade, so a second real one can be added by hand', () => {
@@ -59,7 +59,7 @@ describe('several broker files', () => {
     it('takes a sale listed twice off the buys once', () => {
       const result = read(files([...STAKE, BUY, SELL, SELL]));
       expect(result.rows[0]).toMatchObject({ symbol: 'AAPL', quantity: 6 });
-      expect(result.notes).toContain('Trade 3 is listed twice in this file, so it is counted once: 4 AAPL sold on 2025-09-01.');
+      expect(result.notes).toContain('Trade 3 is listed twice in this file, so it is counted once: 4 AAPL sold on 1 Sept 2025.');
     });
 
     it('names the file when several are chosen, and keeps the count of trades that are in more than one file', () => {

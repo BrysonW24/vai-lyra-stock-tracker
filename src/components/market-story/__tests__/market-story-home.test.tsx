@@ -13,7 +13,7 @@ afterEach(() => {
 const base: StoryPayload = {
   now: '2026-12-10T23:30:00Z',
   mode: 'supabase',
-  snapshot: { capturedAt: '2026-12-10T21:05:00Z', source: 'live', regime: 'risk_on', sp500ChangePct: 1.2, nasdaqChangePct: 1.8, dowChangePct: 0.6, vixPrice: 14, vixChangePct: -3, oilChangePct: null, yield10yChangePct: null, goldChangePct: null },
+  snapshot: { days: { sp500: '2026-12-10', nasdaq: '2026-12-10', dow: '2026-12-10' }, movingAt: {}, capturedAt: '2026-12-10T21:05:00Z', source: 'live', regime: 'risk_on', sp500ChangePct: 1.2, nasdaqChangePct: 1.8, dowChangePct: 0.6, vixPrice: 14, vixChangePct: -3, oilChangePct: null, yield10yChangePct: null, goldChangePct: null },
   signals: [],
   held: [],
   watched: [],
@@ -48,7 +48,7 @@ describe("Today's market story on Home", () => {
     await screen.findByText(/S&P 500/);
     expect(screen.getByRole('heading', { name: "Today's market story" })).toBeTruthy();
     expect(container.querySelectorAll('[data-story-line]')).toHaveLength(STORY_LINES_ON_HOME);
-    // Read at 11:30pm UTC on Thursday 10 December, after New York closed.
+    // The day is the figures' own, Thursday's close in New York.
     expect(screen.getByText('Thu 10 Dec')).toBeTruthy();
     // The line under each fact (its source, a link and when it was read) is on /story, one tap away.
     expect(container.textContent).not.toMatch(/\bRead \w{3}\b/);
@@ -65,7 +65,12 @@ describe("Today's market story on Home", () => {
       ...enough,
       now: '2026-12-11T15:00:00Z',
       previousCloseAt: '2026-12-10T21:00:00.000Z',
-      snapshot: { ...enough.snapshot!, capturedAt: '2026-12-11T14:55:00Z' },
+      snapshot: {
+        ...enough.snapshot!,
+        capturedAt: '2026-12-11T14:55:00Z',
+        days: { sp500: '2026-12-11', nasdaq: '2026-12-11', dow: '2026-12-11' },
+        movingAt: { sp500: '2026-12-11T14:54:00Z', nasdaq: '2026-12-11T14:54:00Z', dow: '2026-12-11T14:54:00Z' },
+      },
       headlines: [{ ...enough.headlines[0]!, at: '2026-12-11T14:00:00Z' }],
       signals: [{ ...enough.signals[0]!, lastUpdated: '2026-12-11T14:50:00Z' }],
     });

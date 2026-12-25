@@ -359,3 +359,24 @@ describe("Today's scan, drawn to its render", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the day over the count', () => {
+  const at = (days: Array<string | undefined>) => SIGNALS.map((signal, index) => ({ ...signal, scoredDay: days[index % days.length] }));
+
+  it('names the close the scores are from, however late the prices were read, and calls that time a read', () => {
+    const { container } = draw({ signals: at(['2026-12-11']) });
+    expect(screen.getByText('Scored at the Fri 11 Dec close')).toBeTruthy();
+    expect(screen.queryByText('Scanned today')).toBeNull();
+    expect(container.textContent).toContain('Prices: Yahoo Finance, read');
+  });
+
+  it('claims no one day when the names closed on different days', () => {
+    draw({ signals: at(['2026-12-11', '2026-12-10']) });
+    expect(screen.getByText("Scored at each name's last close")).toBeTruthy();
+  });
+
+  it('keeps the scan time where a row does not know its close', () => {
+    draw({ signals: at(['2026-12-11', undefined]), readToday: false });
+    expect(screen.getByText('Last scan')).toBeTruthy();
+  });
+});
