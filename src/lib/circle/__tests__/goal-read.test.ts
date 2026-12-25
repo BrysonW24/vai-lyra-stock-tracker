@@ -6,6 +6,7 @@ import { pathValueOn } from '@/lib/goal';
 import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supabase';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { CompanyQuarters } from '@/lib/sec/read';
+import { goalIdeas } from '../goal-ideas';
 import { closingDay, readGoalIdeaRows, readStanding } from '../goal-read';
 
 const { kept } = vi.hoisted(() => ({ kept: vi.fn() }));
@@ -156,15 +157,33 @@ describe('what a company is chosen from', () => {
       expect(await month([bar('HLSX', CLOSE_23, 118), bar('HLSX', '2026-11-19T20:30:00.000Z', 101)])).toMatchObject([{ candle_time: '2026-11-19T20:30:00.000Z', raw_payload: { close: 101 } }]);
       for (const source of ['finnhub', null, 'another']) expect(await month([bar('HLSX', CLOSE_23, 118), { ...bar('HLSX', MONTH_AGO, 106.67), source }]), String(source)).toEqual([]);
       expect(await month([bar('HLSX', CLOSE_23, 118), bar('HLSX', MONTH_AGO, 0)])).toEqual([]);
-      // With no source to name for today's prices, none is told for a month ago either.
-      expect(await month([{ ...bar('HLSX', CLOSE_23, 118), source: null }, bar('HLSX', MONTH_AGO, 106.67)])).toEqual([]);
+      // Today's prices come from a source this message does not tell, so none is told for a month ago either.
+      expect(await month([{ ...bar('HLSX', CLOSE_23, 118), source: 'finnhub' }, { ...bar('HLSX', MONTH_AGO, 106.67), source: 'finnhub' }])).toEqual([]);
     });
 
-    it('is empty when no price is stored that far back, or when the prices cannot be read and so have no source to name', async () => {
+    it('is empty when no price is stored that far back', async () => {
       expect((await readGoalIdeaRows(fakeSupabase(tables([bar('HLSX', CLOSE_22, 116)])) as unknown as SupabaseLike, at, '2026-12-24')).month).toEqual([]);
-      const whole = fakeSupabase(tables([]));
+    });
+
+    it('is unknown, never empty, when the prices or their source could not be read, so that no company is chosen without its run', async () => {
+      const good = [bar('HLSX', CLOSE_23, 118), bar('HLSX', MONTH_AGO, 106.67)];
+      const whole = fakeSupabase(tables(good));
+      // The whole table of prices is refused.
       const broken = { from: (table: string) => (table === 'stock_candles' ? refused : whole.from(table)) } as unknown as SupabaseLike;
-      expect(await readGoalIdeaRows(broken, at, '2026-12-24')).toMatchObject({ month: [], priceSource: null });
+      expect(await readGoalIdeaRows(broken, at, '2026-12-24')).toMatchObject({ month: null, priceSource: null });
+      // Only the first read of it, the one for the source, is refused: the month-old price is there to be read.
+      let asked = 0;
+      const first = { from: (table: string) => (table === 'stock_candles' && asked++ === 0 ? refused : whole.from(table)) } as unknown as SupabaseLike;
+      const read = await readGoalIdeaRows(first, at, '2026-12-24');
+      expect(asked).toBeGreaterThan(0);
+      expect(read).toMatchObject({ month: null, priceSource: null });
+      expect(goalIdeas(read)).toBeNull();
+      // The newest price has no source on it: the same.
+      expect((await readGoalIdeaRows(fakeSupabase(tables([{ ...good[0]!, source: null }, good[1]!])) as unknown as SupabaseLike, at, '2026-12-24')).month).toBeNull();
+      // Only the month-old read is refused, with the source read.
+      asked = 0;
+      const later = { from: (table: string) => (table === 'stock_candles' && asked++ > 0 ? refused : whole.from(table)) } as unknown as SupabaseLike;
+      expect(await readGoalIdeaRows(later, at, '2026-12-24')).toMatchObject({ month: null, priceSource: 'yfinance' });
     });
   });
 

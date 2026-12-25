@@ -67,10 +67,14 @@ const MONTH_SLACK_DAYS = 5;
  * already stores. A scan row that old is kept for only some names and no longer holds a price, so it cannot say how far
  * a company has run. A price from another source than the one the message names, or with none, is left out, and so is
  * every price when the nearest bar is days older than that: the run is then not told, never told from a stale price.
+ * It throws when the prices' source could not be read, so that a failed read is tried again and not told as no run.
  */
 async function monthBefore(client: SupabaseLike, last: string, symbols: string[], priceSource: string | null): Promise<Scan[]> {
+  if (!symbols.length) return [];
+  // No source at all is a failed read of the prices, which is unknown and never "no price a month ago".
+  if (priceSource === null) throw new Error('the source of the prices could not be read');
   const named = sourceName(priceSource);
-  if (!symbols.length || !named) return [];
+  if (!named) return [];
   const hourly = (columns: string) => client.from('stock_candles').select(columns).eq('timeframe', '1h').in('symbol', symbols);
   // Three hours past the same time of day, so that a clock change in between still finds that day's last bar.
   const before = Date.parse(last) - 30 * DAY + 3 * HOUR;
