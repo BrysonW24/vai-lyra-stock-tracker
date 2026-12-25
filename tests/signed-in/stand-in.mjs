@@ -8,16 +8,17 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json and world-rows.mjs, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json, world-rows.mjs and goal-rows.mjs, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
- * It keeps one kind of write, a pretend buy and Lyra's note on it, for as long as it runs: pretend-trade.shots.ts
- * buys one and then looks for it on Track Record. Every request is listed in REQUEST_LOG, so a screen that asks for a table
+ * It keeps two kinds of write for as long as it runs: a pretend buy and Lyra's note on it (pretend-trade.shots.ts
+ * buys one and then looks for it on Track Record), and a goal set, changed or cleared (goal-setup.shots.ts). Every request is listed in REQUEST_LOG, so a screen that asks for a table
  * with no sample rows can be seen.
  */
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { goalRows } from './goal-rows.mjs';
 import { worldRows } from './world-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -126,6 +127,21 @@ function savePretendBuy(tables, userId, asked) {
   return [{ saved_trade_id: trade.id, already_saved: false }];
 }
 
+/** What `save_account_goal` and `clear_account_goal` do (migration 132): the plan and the older Money goal figure change together. */
+function keepGoal(tables, userId, asked) {
+  tables.account_goals = tables.account_goals.filter((row) => row.user_id !== userId);
+  if (asked) {
+    tables.account_goals.push({
+      user_id: userId, target_kind: asked.p_kind, target_value: asked.p_target_value, target_date: asked.p_target_date, starting_amount: asked.p_starting_amount,
+      started_on: asked.p_started_on, monthly_addition: asked.p_monthly_addition, addition_day: asked.p_addition_day, currency: asked.p_currency,
+    });
+  }
+  const profile = tables.operator_profiles.find((row) => row.user_id === userId);
+  if (profile) profile.goal_target_amount = asked?.p_kind === 'amount' ? asked.p_target_value : null;
+  // Saving writes the monthly amount too; clearing leaves it.
+  if (profile && asked) profile.monthly_contribution = asked.p_monthly_addition;
+}
+
 /**
  * The made-up scan (`scan` in rows.json), opened out into the tables the app reads: each name with its newest signal, its
  * newest and older stored price, and what its filings gave. Only the readers it is for see its names.
@@ -175,6 +191,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
   });
   if (data.scan) openScan(data.tables, data.scan, started);
   Object.assign(data.tables, worldRows(started));
+  for (const [table, rows] of Object.entries(goalRows(started))) data.tables[table] = [...(data.tables[table] ?? []), ...rows];
   if (logFile) {
     mkdirSync(dirname(logFile), { recursive: true });
     writeFileSync(logFile, '');
@@ -205,6 +222,11 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
 
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.slice('/rest/v1/rpc/'.length);
+      if (name === 'save_account_goal' || name === 'clear_account_goal') {
+        note(`rpc ${name} kept`);
+        keepGoal(data.tables, reader, name === 'save_account_goal' ? JSON.parse(body) : null);
+        return send(200, null);
+      }
       if (name === 'save_paper_fill') {
         note(`rpc ${name} kept`);
         return send(200, savePretendBuy(data.tables, reader, JSON.parse(body)));

@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { standingOn } from '@/lib/goal';
+import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
 import { readWorldToday } from '@/lib/world-today/read';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
@@ -30,6 +32,18 @@ describe('the stand-in for Supabase', () => {
     expect(known.data.user).toMatchObject({ id: ALERTS, user_metadata: { onboarded: true } });
     const unknown = await as(ALERTS).auth.getUser('not-a-session');
     expect(unknown.data.user).toBeNull();
+  });
+
+  it('gives each goal reader a goal the app can read, set today, behind its path or ahead of it', async () => {
+    const readers = { on_path: '00000000-0000-4000-8000-0000000905e7', behind: '00000000-0000-4000-8000-00000009beb1', ahead: '00000000-0000-4000-8000-00000009a4ed' };
+    for (const [status, id] of Object.entries(readers)) {
+      const { data: row } = await as(id).from('account_goals').select(GOAL_COLUMNS).eq('user_id', id).maybeSingle();
+      const { data: money } = await as(id).from('operator_profiles').select('cash_available').eq('user_id', id).maybeSingle();
+      const { data: profile } = await as(id).from('profiles').select('base_currency').eq('id', id).maybeSingle();
+      expect(profile?.base_currency).toBe('AUD');
+      expect(standingOn(planFromRow(row)!, new Date().toISOString().slice(0, 10), money!.cash_available).status).toBe(status);
+    }
+    expect((await as(ALERTS).from('account_goals').select(GOAL_COLUMNS).eq('user_id', ALERTS).maybeSingle()).data).toBeNull();
   });
 
   it('names each table of sample rows once: joining two branches can name one twice, and the first list is then lost', () => {
