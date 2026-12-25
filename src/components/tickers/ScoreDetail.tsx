@@ -2,6 +2,7 @@ import { missingLine } from '@/lib/reading-words';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { ScanDeltaPanel } from '@/components/tickers/ScanDeltaPanel';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { FigureSource } from '@/components/FigureSource';
@@ -180,6 +181,7 @@ export function ScoreFiguresPanel({ signal, mode }: { signal: SignalRow; mode: T
               </div>
             </section>
           </div>
+      {score === '-' ? null : <ScoreLabel />}
     </div>
   );
 }
