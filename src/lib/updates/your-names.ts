@@ -4,7 +4,7 @@
  * ones Home and the stock page print; a name the scan does not price is counted and not listed.
  */
 import { formatSignedPercent } from '@/lib/format';
-import { moveDayWords } from '@/lib/home-words';
+import { dayOfMove, moveWithDay } from '@/lib/home-words';
 import { priceText } from '@/lib/ticker-screen';
 import { moveSide, type MoveSide } from '@/lib/updates/flat-band';
 import type { DashboardData, SignalRow } from '@/types/scanner';
@@ -31,13 +31,16 @@ export const NAMES_SHOWN = 5;
 const upper = (symbol: string): string => symbol.trim().toUpperCase();
 
 export function quoteOf(signal: SignalRow, mode: DashboardData['mode']): NameQuote {
-  const move = typeof signal.priceChange1d === 'number' && Number.isFinite(signal.priceChange1d) ? signal.priceChange1d : null;
+  // A move that was not read is NaN (scanner.ts), never a placeholder 0.
+  const read = typeof signal.priceChange1d === 'number' && Number.isFinite(signal.priceChange1d) ? signal.priceChange1d : null;
+  // One name's move is printed only with the day it is from. With no day the row says so and stays uncoloured
+  // and uncounted: "last session" would name a day nobody read.
+  const placed = read === null ? null : moveWithDay(formatSignedPercent(read), dayOfMove(signal));
   return {
     company: signal.companyName === signal.symbol ? '' : signal.companyName,
     price: priceText(signal, mode),
-    move,
-    // A move that was not read is NaN (scanner.ts), never a placeholder 0.
-    moveText: move === null ? 'Move not read' : `${formatSignedPercent(move)} ${moveDayWords([signal])}`,
+    move: placed?.known ? read : null,
+    moveText: placed ? placed.text : 'Move not read',
   };
 }
 

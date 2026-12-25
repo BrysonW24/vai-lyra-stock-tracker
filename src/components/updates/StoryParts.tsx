@@ -20,6 +20,22 @@ const dayOf = (fact: Fact): string | null => {
   return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(date) ? date.slice(0, 10) : null;
 };
 
+/**
+ * The day or days a line's sources published it, in the story's zone: "published Wed 23 Dec", or the first
+ * and last day when they differ. Empty when no source carries a published time, so nothing is claimed.
+ */
+export function publishedWords(fact: Fact, zone: string): string {
+  const days = [fact.source, ...(fact.moreSources ?? [])]
+    .map((source) => (source.publishedAt ? Date.parse(source.publishedAt) : Number.NaN))
+    .filter(Number.isFinite)
+    .map((at) => localDayIso(new Date(at), zone))
+    .sort();
+  const first = days[0];
+  const last = days.at(-1);
+  if (!first || !last) return '';
+  return first === last ? `published ${dayLabel(first)}` : `published ${dayLabel(first)} to ${dayLabel(last)}`;
+}
+
 /** Every source behind a fact, once each. */
 const sourcesOf = (fact: Fact): string[] => [...new Set([fact.source, ...(fact.moreSources ?? [])].map((source) => source.name).filter(Boolean))];
 
@@ -47,12 +63,14 @@ export function StoryPartsView({ story, today }: { story: Story; today: string }
         {agree && agree.facts.length > 0 ? (
           agree.facts.map((fact) => {
             const sources = sourcesOf(fact);
+            // A reported line says when it was published, beside who published it.
+            const published = publishedWords(fact, story.timeZone);
             return (
               <li key={fact.id} className="flex min-h-[44px] items-center gap-3 border-t border-line py-[10px] first:border-t-0">
                 <CheckDots passed={sources.length} total={sources.length} quiet />
                 <div className="min-w-0">
                   <p className="text-sub text-ink">{fact.text}</p>
-                  <p className="text-xs text-ink-3">{sources.join(', ')}</p>
+                  <p className="text-xs text-ink-3">{[sources.join(', '), published].filter(Boolean).join(' · ')}</p>
                 </div>
               </li>
             );
