@@ -37,6 +37,7 @@ const TRY_ICON: Record<TryScreen, LucideIcon> = {
   apple: ChartLine,
   nvidia: ChartLine,
   'apple-page': ChartLine,
+  'apple-events': ChartLine,
   'nvidia-page': ChartLine,
   'nvidia-more': ChartLine,
   charts: ChartLine,
