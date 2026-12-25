@@ -19,6 +19,7 @@ const PAGES = [
   '/supply-chain/[link]', '/support', '/telegram', '/terms', '/themes', '/themes/[slug]', '/tickers/[symbol]', '/tickers/[symbol]/more', '/today', '/track-record',
   '/trades', '/trading', '/transparency', '/transparency/helpers', '/transparency/measures', '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
   '/visual-library/calendar', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/watchlist', '/welcome', '/whats-new', '/wire',
+  '/world', '/world/changed', '/world/[chart]',
 ];
 
 const partsOf = (path: string) => path.split('/').filter(Boolean);

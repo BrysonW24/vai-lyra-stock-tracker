@@ -123,7 +123,8 @@ export function PageHeader({
   sample = false,
 }: {
   title: string;
-  sub?: string;
+  /** A node is for a line that says more where there is room for it. */
+  sub?: ReactNode;
   /** The page shows the sample portfolio: "Sample" beside its name. */
   sample?: boolean;
   backHref?: string;
