@@ -91,6 +91,19 @@ describe('the day a saved price was from', () => {
     expect(show({})).toMatch(/When saved(?!,)/);
   });
 
+  it('gives no score change when only one of the two scores is on daily prices', () => {
+    const day = '2026-12-15';
+    const daily = { AAA: { ...read.AAA!, scoreDay: day } };
+    expect(show({ savedScoreDay: '2026-12-11' }, daily)).toContain('score +12');
+    for (const [item, now] of [[{ savedScoreDay: '2026-12-11' }, read], [{}, daily]] as const) {
+      cleanup();
+      window.localStorage.clear();
+      const text = show(item, now);
+      expect(text).toContain('score n/a');
+      expect(text).not.toContain('score +12');
+    }
+  });
+
   it('says which close the score counts to beside a price from an open session', () => {
     expect(show({ savedPriceDay: '2026-12-11', savedPriceFinal: false, savedScoreDay: '2026-12-10' })).toContain('When saved, Fri 11 Dec sessionscore 60 (Thu 10 Dec close) · $100');
     cleanup();

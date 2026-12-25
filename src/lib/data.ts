@@ -458,6 +458,8 @@ function mapPortfolio(
       const overlay = signal || isRecent(latest) ? latest : null;
       const scanned = signal != null || overlay != null;
       const readings = signal ? null : readingsFrom(overlay);
+      // The scan's hourly score beside a signal read on daily prices: that signal's change belongs to another score.
+      const otherPrices = overlay?.signal_score != null && signal != null && !isStoredRead(signal);
       const quote = quotes.get(position.symbol);
       const action = (overlay?.action_state ?? 'hold') as ActionState;
       const riskState = (overlay?.risk_state ?? 'neutral') as PortfolioHolding['riskState'];
@@ -494,7 +496,8 @@ function mapPortfolio(
         portfolioWeight: lotOverlay?.portfolio_weight_pct ?? 0,
         signalScore: roundOrNull(overlay?.signal_score ?? signal?.score),
         ...(overlay?.signal_score != null || (signal && isKnown(signal.score) && isStoredRead(signal)) ? { hourlyScore: true as const } : {}),
-        scoreDelta: signal ? signal.scoreDelta : (readings?.scoreDelta ?? null),
+        scoreDelta: otherPrices ? null : signal ? signal.scoreDelta : (readings?.scoreDelta ?? null),
+        ...(otherPrices ? { changeLeftOut: true as const } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'no_signal') as SignalStatus,
         actionState: action,
         rsi: signal?.rsi ?? readings?.rsi ?? 0,

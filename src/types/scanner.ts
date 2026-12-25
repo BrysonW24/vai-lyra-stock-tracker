@@ -184,6 +184,8 @@ export interface PortfolioHolding {
   portfolioWeight: number;
   /** The score is the scan's own, from hourly prices, not the daily one the name's page shows. */
   hourlyScore?: true;
+  /** The only change read is a daily score's and the score is hourly, so there is none to show. Not a first scan. */
+  changeLeftOut?: true;
   /** Set instead of portfolioWeight when two currencies are held: the weight within this holding's own. */
   currencyWeight?: number;
   /** null = no score for this name (not scanned, or the engine stored none): never shown as 0. */

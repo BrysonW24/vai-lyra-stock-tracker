@@ -1132,7 +1132,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           <>
                             <td className={cell('signal')}>
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <span>{isKnown(holding.signalScore) ? <>{holding.signalScore} <span className={toneClass(holding.scoreDelta)}>{changeText(holding.scoreDelta, holding.signalScore)}</span></> : NO_SCORE_YET}</span>
+                                <span>{isKnown(holding.signalScore) ? <>{holding.signalScore}{holding.changeLeftOut ? null : <> <span className={toneClass(holding.scoreDelta)}>{changeText(holding.scoreDelta, holding.signalScore)}</span></>}</> : NO_SCORE_YET}</span>
                                 <StatusBadge status={holding.signalStatus} />
                                 {holding.hourlyScore && isKnown(holding.signalScore) ? <HourlyBarsMark /> : null}
                               </div>
