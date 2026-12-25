@@ -87,11 +87,43 @@ describe('WorldBoardView', () => {
       ['AUDUSD=X', bars([...Array.from({ length: 69 }, () => 0.65), 0.6526], 'Europe/London')],
     ]), NOW);
     render(<WorldBoardView snapshot={snapshot} />);
-    expect(screen.getByText('2 of 3 tech names down')).toBeTruthy();
+    expect(screen.getByText(`2 of 3 tech names down · ${sessionLabel(snapshot.moves.find((move) => move.symbol === 'XLK')!.session)} close`)).toBeTruthy();
     const gauges = card('Rates, currencies, commodities').querySelector('summary')!;
     expect(gauges.textContent).toContain('AUD/USD 0.6526');
     expect(gauges.textContent).toContain('+0.4%');
     expect(screen.queryByText('Macro')).toBeNull();
+  });
+
+  describe('says which day its tech count is from', () => {
+    // 1pm on Thursday 24 December in Tokyo and Seoul; New York's last close is Wednesday's.
+    const MIDDAY = Date.parse('2026-12-24T04:00:00Z');
+    const asiaHours = { start: Date.parse('2026-12-24T00:00:00Z') / 1000, end: Date.parse('2026-12-24T06:30:00Z') / 1000 };
+    const line = (names: Array<[symbol: string, day: string, zone: string, hourUtc: number, open?: typeof asiaHours]>, now: number) => {
+      const board = new Map(names.map(([symbol, day, zone, hourUtc, open]) => [symbol, { ...weekdayBars([100, 97], day, zone, hourUtc), period: open ?? null }]));
+      render(<WorldBoardView snapshot={buildWorldSnapshot(board, now)} />);
+      return screen.getByText(/tech names/).textContent;
+    };
+    const SAMSUNG = ['005930.KS', '2026-12-24', 'Asia/Seoul', 3] as const;
+    const HYNIX = ['000660.KS', '2026-12-24', 'Asia/Seoul', 3] as const;
+
+    it('names one day when every market is on it', () => {
+      const evening = Date.parse('2026-12-24T22:00:00Z');
+      expect(line([[...SAMSUNG], ['XLK', '2026-12-24', 'America/New_York', 18]], evening)).toBe(`2 of 2 tech names down · ${sessionLabel('2026-12-24')} close`);
+    });
+
+    it('gives both days when the markets are on different ones', () => {
+      expect(line([[...SAMSUNG], ['XLK', '2026-12-23', 'America/New_York', 18]], MIDDAY)).toBe(
+        `2 of 2 tech names down · each market's last close (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')})`,
+      );
+    });
+
+    it('never calls a market that is still trading a close', () => {
+      expect(line([[...SAMSUNG, asiaHours], ['XLK', '2026-12-23', 'America/New_York', 18]], MIDDAY)).toBe(
+        `2 of 2 tech names down · each market's latest day (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')}), some still trading`,
+      );
+      cleanup();
+      expect(line([[...SAMSUNG, asiaHours], [...HYNIX, asiaHours]], MIDDAY)).toBe(`2 of 2 tech names down · ${sessionLabel('2026-12-24')}, still trading`);
+    });
   });
 
   it('leaves the closed row without a line when the tech names are evenly split', () => {

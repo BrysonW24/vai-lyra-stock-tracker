@@ -1,0 +1,7 @@
+{
+  "title": "World markets says which day its count is from",
+  "highlights": [
+    "On Updates, the World markets line now gives the day behind \"23 of 30 tech names down\". When markets are on different days it gives both, and it says when some are still trading."
+  ],
+  "bump": "patch"
+}
