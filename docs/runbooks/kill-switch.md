@@ -11,16 +11,17 @@ Two facts shape everything below:
 
 ## 1. Notifications - on for each person who chose a channel
 
-This layer is on today: it sends to every account that switched a channel on, and the scheduled messages below go out each day. A new account starts with every channel off (`DEFAULT_NOTIFICATION_PREFERENCES` in `src/lib/notifications/types.ts`: `pushEnabled`, `telegramEnabled`, `whatsappEnabled` and `slackEnabled` are all `false`). The router (`src/lib/notifications/router.ts`) drops an event with `no channels` when all four are off.
+This layer is on today: it sends to every account that switched a channel on. The repository also schedules messages of its own: the morning guide (morning-guide.yml, after each US weekday session) and the daily digest (nightly-maintenance.yml, weeknights UTC). A new account starts with every channel off (`DEFAULT_NOTIFICATION_PREFERENCES` in `src/lib/notifications/types.ts`: `pushEnabled`, `telegramEnabled`, `whatsappEnabled` and `slackEnabled` are all `false`). The router (`src/lib/notifications/router.ts`) drops an event with `no channels` when all four are off.
 
 | Lever | How | Effect |
 |---|---|---|
 | Per-user preference | Settings. An account's choice is saved to `user_alert_preferences` through `/api/notifications`; a visitor's is kept on the device under `lyra.notificationPrefs.v1` (`src/lib/notifications/preferences.ts`), and clearing that only resets the device | Router returns `deliver: false` for that user |
 | Web-layer Telegram sends | Unset `TELEGRAM_BOT_TOKEN` in Vercel, redeploy | `sendTelegramMessage` (`src/lib/notifications/telegram.ts`) returns `demo_logged` no-ops |
-| Worker Telegram messages | Remove the `TELEGRAM_BOT_TOKEN` secret in GitHub Actions | `workers/stock_scanner/telegram.py` returns `skipped` and sends nothing. Do not rely on `ENABLE_TELEGRAM_ALERTS=false`: the worker reads it, but nothing acts on it. Alerts for accounts go through the app, so they need the Vercel row above |
+| Worker Telegram messages on the app's bot | Remove the `TELEGRAM_BOT_TOKEN` secret in GitHub Actions | `workers/stock_scanner/telegram.py` returns `skipped`: the scanner and the nightly job send nothing through that bot. This does NOT stop the morning guide or the job-failure alerts, which use a second bot (next row). Do not rely on `ENABLE_TELEGRAM_ALERTS=false`: the worker reads it, but nothing acts on it. Alerts for accounts go through the app, so they need the Vercel row above |
+| The second bot (ops) | Remove the `OPS_TELEGRAM_BOT_TOKEN` secret in GitHub Actions. `SUMMARY_TELEGRAM_BOT_TOKEN` is used first where it is set; the workflows fall back to the ops token | The morning guide has no bot to send with, and every workflow's job-failure alert goes quiet too, so use the morning guide's own row below unless the token itself leaked |
 | WhatsApp sends | Unset `WHATSAPP_ACCESS_TOKEN` (or `WHATSAPP_PHONE_NUMBER_ID`) in Vercel | `sendWhatsAppMessage` (`src/lib/notifications/whatsapp.ts`) resolves `demo_logged` |
 | The morning guide | Set the repository variable `ENABLE_MORNING_GUIDE` to `false` (it does not exist today, so the guide is on), or `gh workflow disable morning-guide.yml` | `workers/stock_scanner/morning_guide.py` logs that it is off and sends nothing |
-| Account reads, the goal message and the short circle reads | These are switched on the app, not at GitHub: `ACCOUNT_READS_ENABLED`, `GOAL_MESSAGE_ENABLED` and `SHORT_READS_ENABLED` in Vercel, each on only while it is `1`. Unset one and redeploy. `gh workflow disable` account-reads.yml or goal-message.yml also stops that one | The app answers `off` to every scheduled call and sends nothing. This runbook cannot see Vercel, so check there which are set |
+| Account reads, the goal message and the short circle reads | These are switched on the app, not at GitHub: `ACCOUNT_READS_ENABLED`, `GOAL_MESSAGE_ENABLED` and `SHORT_READS_ENABLED` in Vercel, each on only while it is `1`. Unset one and redeploy. `gh workflow disable` account-reads.yml or goal-message.yml also stops that one. The goal message has a second stop in the code: it is not sent while `GOAL_RULE_STANDS` (`src/lib/preferences/goal-message.ts`) is true, whatever Vercel says. It is true today, so no goal message goes out | The app answers `off` to every scheduled call and sends nothing. This runbook cannot see Vercel, so check there which are set |
 
 Verify: trigger any alert path and confirm the `DeliveryRecord.status` is `demo_logged` or the router drop reason is logged. Nothing throws - the senders never throw by contract.
 
@@ -73,7 +74,7 @@ openssl rand -hex 32      # new TELEGRAM_WEBHOOK_SECRET -> set in Vercel, redepl
 Facts that make this safe:
 
 - Unsetting `TELEGRAM_WEBHOOK_SECRET` entirely is also a valid kill: the route (`src/app/api/webhooks/telegram/route.ts`) rejects ALL inbound with 401 when the secret is unset - fail closed, never open.
-- If the BOT TOKEN itself leaked, rotate it via BotFather (`/revoke`) - the token can post to any chat the bot is in (`SECURITY.md`).
+- There are two bots: the app's (`TELEGRAM_BOT_TOKEN`, which this webhook belongs to) and the ops bot (`OPS_TELEGRAM_BOT_TOKEN`, section 1). If a BOT TOKEN itself leaked, rotate that bot's token via BotFather (`/revoke`) - the token can post to any chat the bot is in (`SECURITY.md`).
 - Re-enable later by re-running `setWebhook` with the new secret (`docs/integrations/telegram.md` section 6).
 
 Verify: `curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo"` shows an empty `url`; a POST to the route without the header returns 401.
@@ -113,6 +114,7 @@ Checked on 25 December 2026 with `gh variable list` (names only; no value was re
 | `MARKET_EVENTS_ENABLED` | world-sessions.yml: its market events step runs only while it is `1` |
 | `EW_REAL_UNIVERSE` | nightly-maintenance.yml |
 | `PRUNE_OLD_ROWS`, `PRUNE_SCORES_NEWS`, `THIN_OLD_SIGNALS` | nightly-maintenance.yml: the clean-up step changes rows only where one is `on` |
+| `APP_BASE_URL`, `LYRA_APP_URL`, `LANGFUSE_BASE_URL`, `SEC_USER_AGENT`, `USASPENDING_USER_AGENT` | Addresses and contact settings. They switch nothing off, by design |
 
 **Do not exist today, so each is at its default**
 
@@ -123,6 +125,7 @@ Checked on 25 December 2026 with `gh variable list` (names only; no value was re
 | `PRICE_CROSS_CHECK` | Off: price-cross-check.yml runs only while it is `on` or `counts` |
 | `DELIVERY_RECOVERY` | Off: the workflows pass `off`, and delivery-watch.yml's recovery job runs only while it is `on` |
 | `ENABLE_READER_GUIDE`, `ENABLE_SCHEDULED_UPDATES`, `ENABLE_DELIVERY_CANARY`, `ENABLE_GOAL_STANDING` | Off: the workflows pass `false` |
+| `ENABLE_NEWS_TAG_SNAPSHOT` | Off: daily-news.yml and nightly-maintenance.yml pass it through, and `workers/intelligence_worker/main.py` keeps the snapshot only while it is `true` |
 | `ENABLE_MORNING_GUIDE` | On: the workflows pass `true` |
 | `ENABLE_TELEGRAM_ALERTS` | The scanner is passed `true`, and nothing acts on it (section 1) |
 | `ENABLE_AI_BRIEFING`, `ENABLE_DAILY_READ`, `ENABLE_CONTENT_JUDGE` | The three paid workflows would pass `true`, but they are disabled at GitHub and their components are `open` (section 2) |
