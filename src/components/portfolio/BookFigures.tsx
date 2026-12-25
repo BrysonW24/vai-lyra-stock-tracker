@@ -2,8 +2,9 @@
 
 import { StatTiles } from '@/components/ScreenKitCards';
 import { useHoldingActions } from '@/components/portfolio/DividendsPanel';
-import { bookDividends, figureTiles, priceStampOf, worthWhen, type DayFigure } from '@/lib/portfolio-figures';
+import { bookDividends, figureTiles, worthWhen, type DayFigure } from '@/lib/portfolio-figures';
 import { convert, currencyOf, isPriced, splitUnresolved, uniqueNames, type FxRates } from '@/lib/portfolio-totals';
+import { priceStampOf } from '@/lib/price-as-of';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** The figures under the first card (portfolio-v3.html): what it is worth, the day's move, and a year of dividends. */

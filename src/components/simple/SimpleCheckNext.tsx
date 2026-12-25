@@ -11,14 +11,14 @@ import { STRONG_SCORE } from '@/lib/score-bands';
 import { isKnown } from '@/lib/score-words';
 import { reportNextActions } from '@/lib/today';
 import type { CalendarEvent } from '@/lib/calendar';
-import type { DashboardData, SignalRow, WatchlistItem } from '@/types/scanner';
+import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
 import { computeNextBestActions, type NbaHolding, type NbaProfile, type NbaSignal, type NbaWatch, type NextAction } from '@/lib/next-best-actions';
 
 /** Home shows this many. */
 const SHOWN = 3;
 
 type Scored = NbaSignal & { scoreDelta?: number | null } & Partial<Pick<SignalRow, 'scoredDay' | 'priceDay' | 'lastUpdated' | 'sample'>>;
-type Watched = NbaWatch & Partial<Pick<WatchlistItem, 'priceAsOf' | 'priceBarDay' | 'priceSessionDate' | 'priceFinal'>>;
+type Watched = NbaWatch & Partial<Pick<WatchlistRow, 'priceAsOf' | 'priceBarDay' | 'priceSessionDate' | 'priceFinal'>>;
 
 /** A session as a row names it: "Fri", "Fri 11 Dec" once it is a week old, or "Today" while it is still open. */
 const shortDay = (session: { open: boolean; day: string } | null): string | undefined =>

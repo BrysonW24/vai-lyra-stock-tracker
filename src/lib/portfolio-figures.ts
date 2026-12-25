@@ -130,10 +130,6 @@ export function dayFigure(
   };
 }
 
-/** What a holding knows about when its price is from, as `price-as-of` reads it. */
-export const priceStampOf = (holding: PortfolioHolding): PriceStamp =>
-  ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal });
-
 /**
  * When the prices behind a total are from: 'now' only while every one of them is a fresh price from a session still
  * open, else the day they share ("At the Thu 24 Dec close"). Prices from different sessions are said to be, and with
