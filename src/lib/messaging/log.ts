@@ -48,6 +48,7 @@ export const REASONS: Record<NotificationType, { cause: 'rule' | 'schedule' | 'r
   yearly_review: { cause: 'schedule', text: 'the yearly review' },
   ai_briefing: { cause: 'schedule', text: 'the evening AI briefing' },
   market_read: { cause: 'schedule', text: 'your morning and evening read' },
+  goal_message: { cause: 'schedule', text: 'your goal, once a day' },
   test_notification: { cause: 'request', text: 'you asked for a test message' },
 };
 

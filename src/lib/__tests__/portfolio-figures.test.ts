@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookDividends, dayFigure, figureTiles, yearPaid, type BookFigures } from '@/lib/portfolio-figures';
+import { bookDividends, dayFigure, figureTiles, worthWhen, yearPaid, type BookFigures } from '@/lib/portfolio-figures';
 import { convert, type FxRates } from '@/lib/portfolio-totals';
 import type { HoldingActions } from '@/lib/market/corporate-actions';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -108,13 +108,13 @@ describe('a year of dividends on the shares held now', () => {
 });
 
 describe('the tiles', () => {
-  it('prints worth now, the day and a year of dividends in the drawing’s order', () => {
+  it('prints what it is worth, the day and a year of dividends in the drawing’s order', () => {
     const drawn = tiles({
       days: [{ currency: 'AUD', money: 600, pct: 0.7, read: 3, of: 3, leftOut: [], when: 'today' }],
       dividends: [{ currency: 'AUD', money: 1240, read: 3, of: 3, leftOut: [] }],
     });
     expect(drawn.tiles).toEqual([
-      { label: 'Worth now', figure: 'A$86,400' },
+      { label: 'Worth', figure: 'A$86,400' },
       { label: 'Today', figure: '+A$600', second: '+0.7%', tone: 'up' },
       { label: 'Dividends, 12 months', figure: 'A$1,240', second: 'on shares you hold now' },
     ]);
@@ -135,7 +135,7 @@ describe('the tiles', () => {
     expect(unpriced.tiles).toEqual([]);
     expect(unpriced.notes).toEqual(['No total until a price is read.']);
     const unread = tiles({ dividends: null });
-    expect(unread.tiles.map((tile) => tile.label)).toEqual(['Worth now']);
+    expect(unread.tiles.map((tile) => tile.label)).toEqual(['Worth']);
     expect(unread.notes).toEqual(['Latest move not known.', 'Dividends could not be read just now.']);
   });
 
@@ -155,7 +155,7 @@ describe('the tiles', () => {
       worth: [{ currency: 'AUD', value: 500 }, { currency: 'USD', value: 300 }],
       days: [{ currency: 'AUD', money: 5, pct: 1, read: 1, of: 1, leftOut: [], when: 'today' }, { currency: 'USD', money: -3, pct: -1, read: 1, of: 1, leftOut: [], when: 'on Wednesday' }],
     });
-    expect(drawn.tiles.map((tile) => `${tile.label}: ${tile.figure}`)).toEqual(['Worth now, AUD: A$500', 'Worth now, USD: $300', 'Today, AUD: +A$5', 'On Wednesday, USD: -$3']);
+    expect(drawn.tiles.map((tile) => `${tile.label}: ${tile.figure}`)).toEqual(['Worth, AUD: A$500', 'Worth, USD: $300', 'Today, AUD: +A$5', 'On Wednesday, USD: -$3']);
   });
 
   it('names the holdings of a currency nothing was read for, and gives it no tile', () => {
@@ -165,7 +165,7 @@ describe('the tiles', () => {
       days: [{ currency: 'AUD', money: 5, pct: 1, read: 1, of: 1, leftOut: [], when: 'today' }, { ...none, pct: null, when: '' }],
       dividends: [{ currency: 'AUD', money: 20, read: 1, of: 1, leftOut: [] }, none],
     });
-    expect(drawn.tiles.map((tile) => tile.label)).toEqual(['Worth now, AUD', 'Worth now, USD', 'Today, AUD', 'Dividends, 12 months, AUD']);
+    expect(drawn.tiles.map((tile) => tile.label)).toEqual(['Worth, AUD', 'Worth, USD', 'Today, AUD', 'Dividends, 12 months, AUD']);
     expect(drawn.notes).toEqual(["The day's move leaves out NVDA.", 'Dividends are on the shares you hold now, without NVDA.']);
     // Nothing read at all is said as that, not as a list of every holding.
     const all = tiles({ days: [{ ...none, pct: null, when: '' }], dividends: [none] });
@@ -174,5 +174,42 @@ describe('the tiles', () => {
 
   it('says it is the share count, not the price, that is missing when that is so', () => {
     expect(tiles({ worth: [], countUnclear: true }).notes).toEqual(['No total until the share count is clear.']);
+  });
+});
+
+describe('when the worth is from', () => {
+  // Wed 23 Dec 2026, 11:00am in New York: the US session is open and Sydney's has closed.
+  const OPEN = new Date('2026-12-23T16:00:00Z');
+  const nvda = { symbol: 'NVDA', stamp: '2026-12-23T15:55:00Z', priceDay: '2026-12-23', priceFinal: false };
+  const bhp = { symbol: 'BHP.AX', sessionDate: '2026-12-23' };
+
+  it('is now only while every price is fresh and from a session still open', () => {
+    expect(worthWhen([nvda], OPEN)).toBe('now');
+    expect(worthWhen([nvda, bhp], OPEN)).toBe('Each at its latest price');
+    // Read an hour ago: the session is still open, but that is not the price now.
+    expect(worthWhen([{ ...nvda, stamp: '2026-12-23T15:00:00Z' }], OPEN)).toBe('Read at 10:00 New York');
+    // A quote brings its own time.
+    expect(worthWhen([{ symbol: 'NVDA', stamp: '2026-12-23T15:00:00Z' }], OPEN)).toBe('At 10:00 New York');
+  });
+
+  it("names the close every price shares, whenever Lyra read it", () => {
+    const read = { stamp: '2026-12-26T01:00:00Z', priceDay: '2026-12-24', priceFinal: true };
+    const saturday = new Date('2026-12-26T01:05:00Z');
+    expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'AMD', ...read }], saturday)).toBe('At the Thu 24 Dec close');
+    expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'AMD', ...read, priceDay: '2026-12-23' }], saturday)).toBe('Each at its latest price');
+    expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'BHP.AX', sessionDate: '2026-12-24' }], saturday)).toBe('At the Thu 24 Dec close');
+  });
+
+  it('claims no day for prices that carry none', () => {
+    expect(worthWhen([], OPEN)).toBeUndefined();
+    expect(worthWhen([{ symbol: 'NVDA' }], OPEN)).toBeUndefined();
+    expect(worthWhen([{ symbol: 'NVDA' }, nvda], OPEN)).toBe('Each at its latest price');
+  });
+
+  it('puts the day under the figure, and the word now only on a live one', () => {
+    const at = (when?: string) => tiles({ worth: [{ currency: 'AUD', value: 500, when }] }).tiles[0];
+    expect(at('At the Thu 24 Dec close')).toEqual({ label: 'Worth', figure: 'A$500', second: 'At the Thu 24 Dec close' });
+    expect(at('now')).toEqual({ label: 'Worth now', figure: 'A$500' });
+    expect(at()).toEqual({ label: 'Worth', figure: 'A$500' });
   });
 });

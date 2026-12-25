@@ -164,7 +164,7 @@ describe('the short bar keeps its promise', () => {
   it('shows every page under Research, with no fold', () => {
     const { menu, hrefs } = openMenu('simple', true);
     expect(within(menu).queryByRole('button', { expanded: false })).toBeNull();
-    expect(hrefs().length).toBe(6 + 31 + 2);
+    expect(hrefs().length).toBe(6 + 32 + 2);
   });
 });
 
@@ -173,7 +173,7 @@ describe('a wider screen keeps the whole map open, the same in Simple and Full',
     const { menu, pages, hrefs } = openMenu(view);
     expect(within(menu).queryByRole('button', { expanded: false })).toBeNull();
     for (const name of ['Your desk', ...GROUPS]) expect(within(menu).getByText(name)).toBeTruthy();
-    expect(hrefs().length).toBe(6 + 31 + 2);
+    expect(hrefs().length).toBe(6 + 32 + 2);
     expect(new Set(hrefs()).size).toBe(hrefs().length);
     expect(pages()[0].textContent).toContain('Home');
   });

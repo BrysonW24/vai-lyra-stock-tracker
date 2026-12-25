@@ -51,8 +51,14 @@ test('a buy with its day left empty: the holding has no day, never today', async
   await pictures(page, info, 'buy-day-empty');
   await sheet(page).getByRole('button', { name: 'Log trade' }).click();
   await expect(sheet(page).getByText('The day you bought is not known.')).toBeVisible();
-  await expect(sheet(page).getByRole('link', { name: 'Add the day' })).toHaveAttribute('href', `/holdings?date=${IDEA}`);
+  const addTheDay = sheet(page).getByRole('link', { name: 'Add the day' });
+  await expect(addTheDay).toHaveAttribute('href', '/holdings');
   await pictures(page, info, 'buy-day-empty-saved');
+  // The link opens this holding with its day to fill in, and no address names the share.
+  await addTheDay.click();
+  await expect(page.getByRole('heading', { name: `Edit ${IDEA}` })).toBeVisible();
+  await expect(page.getByLabel('Purchase date')).toHaveValue('');
+  await expect(page).toHaveURL(/\/holdings$/);
 
   const holding = await openTheHolding(page);
   await expect(holding.getByText(/^Bought /)).toHaveCount(0);

@@ -8,7 +8,7 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json and world-rows.mjs, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
  * It keeps two kinds of write for as long as it runs: a pretend buy with Lyra's note on it, and a goal's figure.
  * pretend-trade.shots.ts buys one and then looks for it on Track Record, and goal.loop.ts starts from a goal, with
@@ -19,6 +19,7 @@ import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { worldRows } from './world-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STAND_IN_PORT = 54399;
@@ -175,10 +176,14 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
   // "@now-2h" in a sample row is a time that long before the run, so "Today" and "Yesterday" stay true.
   const started = Date.now();
   const UNIT = { m: 60_000, h: 3_600_000, d: 86_400_000 };
-  const sample = () => JSON.parse(readFileSync(rowsFile, 'utf8'), (_key, value) => {
-    const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
-    return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
-  });
+  const sample = () => {
+    const rows = JSON.parse(readFileSync(rowsFile, 'utf8'), (_key, value) => {
+      const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
+      return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
+    });
+    Object.assign(rows.tables, worldRows(started));
+    return rows;
+  };
   let data = sample();
   if (logFile) {
     mkdirSync(dirname(logFile), { recursive: true });

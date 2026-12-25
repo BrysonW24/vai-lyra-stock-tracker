@@ -573,6 +573,7 @@ function mapWatchlist(
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
         dayChangePct: dayMove(item.symbol, scanned ? { signal } : { quote: quotes.get(item.symbol) })?.pct ?? null,
+        ...(scanned && signal && overlay?.current_price != null ? { moveDay: { priceDay: signal.priceDay, priceFinal: signal.priceFinal, asOf: signal.lastUpdated } } : {}),
         distanceToTarget:
           reading?.state === 'as_set' && !moved ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' || reading?.state === 'as_set' ? distance : Number.NaN,
         // The Setup column follows the same recomputed signal as the name page. The

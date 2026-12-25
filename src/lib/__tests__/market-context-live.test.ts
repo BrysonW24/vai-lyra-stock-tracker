@@ -36,7 +36,7 @@ vi.mock('@/lib/economy/snapshot', () => ({
 
 import type { EconomyIndicator } from '@/lib/economy/types';
 import { JUNE_2026 } from '@/lib/economy/__tests__/fixtures';
-import { getMarketContextLive, getMacroContextLive, macroRowsFromEconomy } from '../market-context-live';
+import { getFxRatesLive, getMarketContextLive, getMacroContextLive, macroRowsFromEconomy } from '../market-context-live';
 
 function liveRow(payload: Record<string, unknown>) {
   return { captured_at: '2026-07-17T13:00:00Z', regime: 'risk_off', payload };
@@ -237,5 +237,23 @@ describe('every change figure names its unit and period', () => {
     for (const i of snapshot.indicators) {
       if (i.change) expect(i.change, i.label).toMatch(/percentage points since|since the previous close|in the \w+ quarter \d{4}/);
     }
+  });
+});
+
+describe('getFxRatesLive', () => {
+  beforeEach(() => {
+    state.error = null;
+    state.client = true;
+  });
+
+  it("dates the rate by the rate's own day, not by when the snapshot was taken", async () => {
+    state.row = { ...liveRow({ audusd_price: 0.65, session_dates: { audusd: '2026-12-24', sp500: '2026-12-23' } }), captured_at: '2026-12-25T13:00:00Z' };
+    expect(await getFxRatesLive()).toEqual({ asOf: '24 Dec', usdPer: { AUD: 0.65 } });
+  });
+
+  it('says it was read that day when the snapshot did not keep the rate\'s day', async () => {
+    // 1pm on the 25th in London is already the 26th in Sydney, where the reader is told of it.
+    state.row = { ...liveRow({ audusd_price: 0.65, us_session_date: '2026-12-24' }), captured_at: '2026-12-25T13:00:00Z' };
+    expect((await getFxRatesLive())?.asOf).toBe('read 26 Dec');
   });
 });
