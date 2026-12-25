@@ -48,8 +48,8 @@ describe('Learn, as learn-home-v3.html draws it', () => {
     expect(within(today).getByText(`Today · ${TRACKS[0]!.lessons[0]!.minutes} minutes`)).toBeTruthy();
     expect(within(today).getByRole('heading', { level: 2 }).textContent).toBe('What a share is');
     expect(within(today).getByText('Lyra itself · lesson 1 of 6')).toBeTruthy();
-    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe("A made-up company's share price, rising unevenly over five years");
-    expect(within(today).getByText('Made-up shape, not a real share')).toBeTruthy();
+    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe("Harbour Bakery's made-up share price, rising unevenly from $8 to $12 over five years");
+    expect(within(today).getByText('A made-up company')).toBeTruthy();
     const start = within(today).getByRole('link', { name: 'Start lesson 1' });
     expect(start.getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
     expect(start.className).toContain('min-h-11');
@@ -144,8 +144,10 @@ describe('the beginner walkthrough, one tap from Home (ruling, 21 Dec)', () => {
   it('opens Your learning path there with the walkthrough open, and Back goes back the way the reader came', async () => {
     window.history.replaceState(null, '', '/education/path?track=beginner');
     render(<>{await LearningPathPage()}</>);
-    const walk = await screen.findByRole('button', { name: /Hide walkthrough/ });
-    expect(walk.getAttribute('aria-expanded')).toBe('true');
+    // The walkthrough is already showing: its own title is on the page, under the row that opens it.
+    expect(await screen.findByRole('heading', { level: 2, name: 'Learn the basics' })).toBeTruthy();
+    // As main's button said it was open, the row says so: an open details element.
+    expect(screen.getByText('Beginner walkthrough').closest('details')!.open).toBe(true);
     // The page's own Back, before its title, is a button that goes back (to Home, here), not a fixed
     // link to Your progress. The walkthrough below has a Back of its own for its steps.
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
@@ -166,16 +168,14 @@ describe('Your learning path, one tap from Your progress', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your learning path');
     expect(screen.queryByRole('heading', { level: 2, name: 'Your learning path' })).toBeNull();
     expect(screen.getAllByRole('button', { pressed: undefined }).filter((b) => b.hasAttribute('aria-pressed')).map((b) => b.textContent?.replace(' · you', ''))).toEqual(['Beginner', 'Intermediate', 'Advanced']);
-    expect(screen.getByRole('button', { name: /Start the beginner walkthrough/i })).toBeTruthy();
+    expect(screen.getByText('Beginner walkthrough').closest('details')).toBeTruthy();
   });
 
-  it('keeps Start the beginner walkthrough to one line on a phone, and 44px on touch (GAPS row 88)', async () => {
+  it('names the walkthrough in a row of its own and says how many cards it has (learn-path-v3.html)', async () => {
     render(<>{await LearningPathPage()}</>);
-    const walk = screen.getByRole('button', { name: 'Start the beginner walkthrough' });
-    // Capitals with wide letter spacing wrapped it at 320 and 375; sentence case at 12px fits.
-    expect(walk.className).not.toMatch(/(^|\s)uppercase(\s|$)/);
-    expect(walk.className).not.toMatch(/tracking-/);
-    expect(walk.className).toContain('text-xs');
-    expect(walk.className).toContain('[@media(pointer:coarse)]:min-h-11');
+    const walk = screen.getByText('Beginner walkthrough').closest('details')!;
+    expect(walk.querySelector('summary')!.textContent).toMatch(/\d+ cards/);
+    // Shut until asked for, and it says so, as main's button did with aria-expanded.
+    expect(walk.open).toBe(false);
   });
 });

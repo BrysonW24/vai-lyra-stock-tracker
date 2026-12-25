@@ -165,6 +165,12 @@ describe('RangeBar', () => {
     expect(key()).toEqual(['CBA.AX 38%', 'Your limit 20%']);
   });
 
+  it('leaves its key out when several bars share one, and still marks the limit', () => {
+    render(<RangeBar bare fills={[{ name: 'Busy day', share: 0.8, tone: 'positive' }]} mark={{ at: 0.5, name: 'A normal day' }} label="Busy day, 2.0x, over a normal day" />);
+    expect(bar().querySelector('p')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Busy day, 2.0x, over a normal day' }).querySelector('[data-range-mark]')).toBeTruthy();
+  });
+
   it('stops at the end of the track', () => {
     render(<RangeBar fills={[{ name: 'Held', share: 0.8, tone: 'quiet' }, { name: 'This trade', share: 0.6, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
     expect(fills()).toEqual([['Held', '0%', '80%'], ['This trade', '80%', '20%']]);

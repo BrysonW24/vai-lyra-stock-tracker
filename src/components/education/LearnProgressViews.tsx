@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Compass, GraduationCap, Network, Play, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, ChartLine, ClipboardList, Compass, GraduationCap, Landmark, Network, Play, Shapes, Smile, type LucideIcon } from 'lucide-react';
 import { Action, HeadlineFigure, ListCard, Notice, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { LocalTime } from '@/components/LocalTime';
 import { LessonsLine, useProgressUnread } from '@/components/education/LessonsLine';
@@ -11,7 +11,7 @@ import { LessonCard, LessonJourney, WeekDots } from '@/components/ScreenKitCards
 import { ChipLinks, ConfirmSheet } from '@/components/ScreenKitForms';
 import { LEARN_PROGRESS_CHANGED, clearLearnProgress, doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
 import { LessonFigure } from '@/components/education/LessonFigure';
-import { TRACKS, lessonHref, lessonPicture, trackHref, type Track } from '@/lib/lessons';
+import { TRACKS, lessonHref, lessonPicture, shownNumber, trackHref, type Track } from '@/lib/lessons';
 
 /**
  * This device's lesson progress, read after the page is on screen (the server cannot see it), so the
@@ -68,11 +68,12 @@ export function TodayCard() {
         <div className={kitLabelClass}>Today · {lesson.minutes} minutes</div>
         <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{lesson.title}</h2>
         <p className="mt-[2px] text-sub font-medium text-ink-2">
-          {today.track.title} · lesson {today.n} of {today.track.lessons.length}
+          {/* A track that carries on from another calls its first lesson 6, so this counts its place without the word. */}
+          {`${today.track.title} · ${today.track.startsAt ? '' : 'lesson '}${today.n} of ${today.track.lessons.length}`}
         </p>
       </div>
       <div className="px-[16px]">
-        {picture ? <LessonFigure picture={picture} /> : <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />}
+        {picture ? <LessonFigure picture={picture} short /> : <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />}
       </div>
       <div className="px-[16px] pb-[16px] pt-[8px]">
         <Action wide href={lessonHref(today.track.id, today.n)}>
@@ -87,6 +88,13 @@ export function TodayCard() {
 const TRACK_TILE: Record<string, { icon: LucideIcon; group: TileGroup }> = {
   'lyra-itself': { icon: Compass, group: 'learn' },
   'how-markets-fit-together': { icon: Network, group: 'desk' },
+  'managing-emotions': { icon: Smile, group: 'practice' },
+  'reading-patterns': { icon: ChartLine, group: 'research' },
+  'the-calendar': { icon: CalendarDays, group: 'discover' },
+  'putting-it-together': { icon: ClipboardList, group: 'practice' },
+  'what-you-can-own': { icon: Shapes, group: 'discover' },
+  'orders-and-instruments': { icon: ArrowLeftRight, group: 'desk' },
+  'dividends-and-tax': { icon: Landmark, group: 'research' },
 };
 const ANY_TRACK: { icon: LucideIcon; group: TileGroup } = { icon: GraduationCap, group: 'learn' };
 
@@ -140,7 +148,7 @@ export function TrackLessons({ track, topics = [] }: { track: Track; topics?: { 
           return (
             <PlainRow
               key={lesson.title}
-              number={index + 1}
+              number={shownNumber(track, index + 1)}
               name={lesson.title}
               second={`About ${lesson.minutes} minutes`}
               tag={finished ? { label: 'Done', kind: 'good' } : progress && index === firstOpen ? { label: 'Next', kind: 'info' } : undefined}
@@ -153,7 +161,7 @@ export function TrackLessons({ track, topics = [] }: { track: Track; topics?: { 
       <ChipLinks title="Topics in this track" items={topics} />
       {firstOpen >= 0 ? (
         <Action block href={lessonHref(track.id, firstOpen + 1)}>
-          {done === 0 ? 'Start lesson 1' : `Start lesson ${firstOpen + 1}`}
+          {`Start lesson ${shownNumber(track, firstOpen + 1)}`}
         </Action>
       ) : (
         <Action quiet wide href="/education">

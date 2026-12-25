@@ -36,6 +36,12 @@ import { goalCardPlan, leftOutNote, noneCounted } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { readGoalMonths } from '@/lib/goal-months-read';
 import { readGoalColour } from '@/lib/goal-colour-read';
+import { GOAL_CARD_TRADES_KEPT, goalIdea } from '@/lib/goal-next-idea';
+import { companyLine } from '@/lib/home-words';
+import { priceText } from '@/lib/ticker-screen';
+import { readSignalHistory } from '@/lib/signal-history';
+import { STRONG_STATUS } from '@/lib/strong-setups';
+import { GoalNextIdea } from '@/components/goal/GoalNextIdea';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
@@ -69,6 +75,7 @@ import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
 import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
 import { SimpleThemesLoader, SimpleThemesPending } from '@/components/simple/SimpleThemes';
+import { MoodRowStreamed } from '@/components/market-mood/MoodRow';
 import { HomeMarkets } from '@/components/simple/SimpleMarkets';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -104,7 +111,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const dashboard = getDashboardData();
   const goalRead = readSavedGoal();
   const money = getUserConstraints().catch(() => null);
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, account, savedGoal, next, watchReasons, goalMonths, goalColour] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, account, savedGoal, next, watchReasons, goalMonths, goalColour, setupHistory] = await Promise.all([
     dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
@@ -130,6 +137,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     Promise.all([dashboard, goalRead]).then(([read, saved]) =>
       saved.state === 'saved' && read.mode === 'supabase' && !read.unavailable ? readGoalColour({ holdings: read.portfolio, fx: read.fx ?? null, baseCurrency: money.then((own) => own?.baseCurrency ?? null), today: localDayIso(new Date()) }) : null,
     ),
+    // How past setups like the goal card's one idea turned out. Read before the page is drawn, inside Home's own wait, and only for a reader with a goal.
+    goalRead.then((saved) => (saved.state === 'saved' ? readSignalHistory([STRONG_STATUS], 1_500) : null)),
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
@@ -217,6 +226,11 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   const calmWidget = (id: string): CommandSectionNode => calm.get(id) ?? { id, node: null };
 
+  // The goal card ends on one idea to try: the first of Ones to watch, for a signed-in reader with a goal. Its results day comes only from a calendar that was really read.
+  const nextIdea = savedGoal.state === 'saved' && setupStatus.signedIn && setupHistory
+    ? goalIdea({ data, sourced: watchReasons.bySymbol, history: setupHistory[STRONG_STATUS], events: calendar && !calendar.unavailable && calendar.source === 'live' ? calendar.events : null, today: localDayIso(new Date()) })
+    : null;
+
   // One gradient button on Home: the first day's setup row, else Connect Telegram while it is offered.
   const gradientHolder = homeGradientHolder(setupStatus, Boolean(user) && !soloMode && account.telegramConnected === false);
 
@@ -232,7 +246,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // The order here is the DEFAULT order; the reader reorders, adds and removes in Customise.
   // First the widgets that are on before the reader has chosen, then the ones that wait there.
   const sections: CommandSectionNode[] = [
-    // Your own money first, then what needs you, then the market (founder, 24 Dec).
+    // Your own money first, then what needs you, then the opportunities, then the market (founder, 24 Dec; Lyra-comms, 25 Dec).
     sampleBook ? { id: 'book', node: <TourHomeBook data={data} sample={sampleBook} market={marketContext} start={tour} /> } : calmWidget('book'),
     {
       id: 'needs-you',
@@ -260,6 +274,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </>
       ),
     },
+    // The opportunities come after what needs you and ahead of the market (Lyra-comms, 25 Dec): third on a phone.
+    // On a laptop the first row is still the two cards above, the tapes run across under it, and this card heads the left stack.
+    calmWidget('setups'),
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
     // Lyra's own scan only: Solo and the sample have no company values to size it by, and before a first scan there is
     // nothing to draw. Home never waits on its read.
@@ -274,9 +291,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourNames} /> } : calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
-    calmWidget('setups'),
-    // Third on Home, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
-    { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets /> : null },
+    // Markets by region, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
+    { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets mood={<MoodRowStreamed />} /> : null },
     calmWidget('movers'),
     // Counted from Lyra's own stored reads, so only an account that has them gets the card.
     { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
@@ -289,7 +305,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },

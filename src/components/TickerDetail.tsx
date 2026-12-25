@@ -4,7 +4,7 @@ import { ChevronRight, FileCheck } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { TickerNews } from '@/components/tickers/TickerNews';
-import { LastMonthLine } from '@/components/tickers/LastMonthLine';
+import { TickerLeadChart } from '@/components/tickers/TickerLeadChart';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
@@ -53,11 +53,15 @@ interface TickerDetailProps {
   watchTags?: ReactNode;
   /** "Ask about this", the last row of Why it is one to watch; left out, the card has none. */
   ask?: ReactNode;
+  /** An account's own checked price level for this name, for the chart; on Solo the chart reads the device's. */
+  chartLevel?: number;
+  /** What the reader paid a share, when it can be said as one price (`pricePaid`). */
+  paid?: number | null;
   /** The source line with the sources of What is new's rows added; without it the line names the prices only. */
   sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, whatItDoes, whoRunsIt, whereItSits, money, doing, whatIsNew, watchTags, ask, sourceLine }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, chartLevel, paid, whatItDoes, whoRunsIt, whereItSits, money, doing, whatIsNew, watchTags, ask, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
   const unread = unreadPrice(signal, mode);
   const change = unread ? null : dayChangeLine(signal, mode);
@@ -67,7 +71,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
   const canTry = isKnown(signal.score) && markPrice(signal) > 0 && tradingCurrency(signal.symbol) !== null;
   return (
     <section className="grid gap-[12px]">
-      {/* ticker-v3.html's order on a phone: who, the price, the two buttons, the pretend trade, why it is one to watch with the score,
+      {/* ticker-v3.html's order on a phone: who, the price with its dated chart (v3 review), the two buttons, the pretend trade, why it is one to watch with the score,
           what the company does, who runs it, where it sits, how it makes money, how it is doing, news, what is new, your position, More about, the source line. That is the DOM order, so
           the keyboard and a screen reader meet it as a phone shows it. On a laptop it is two columns under the
           name: the price and the reading on the left; the buttons, your position, who runs it, where it sits, how it makes money, More about and the source line on
@@ -89,12 +93,9 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-span-2 lg:row-start-2" data-testid="ticker-quote">
           {notice ? <Notice kind="trouble" headline={notice.headline} facts={notice.facts} /> : null}
           <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
-            <div className="flex items-end justify-between gap-[12px]">
-              <div className="min-w-0">
-                <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change?.text} tone={change?.tone} note={(unread ? unread.note : priceNote(signal, mode, now)) ?? undefined} />
-              </div>
-              {unread ? null : <LastMonthLine symbol={signal.symbol} series={series} />}
-            </div>
+            <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change?.text} tone={change?.tone} note={(unread ? unread.note : priceNote(signal, mode, now)) ?? undefined} />
+            {/* The dated chart leads the page (v3 review, money screens, 2); an unread price draws no chart under it. */}
+            {unread ? null : <TickerLeadChart symbol={signal.symbol} series={series} solo={mode === 'solo'} accountLevel={chartLevel} paid={paid} />}
             {unread ? (
               <div className="mt-[16px]">
                 <Notice kind="caution" headline={unread.headline} lines={unread.lines} />
