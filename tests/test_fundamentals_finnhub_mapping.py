@@ -8,7 +8,7 @@ from workers.fundamentals_worker.fundamentals_provider import fundamentals_from_
 def test_maps_documented_fields_and_converts_market_cap_to_billions() -> None:
     row = fundamentals_from_finnhub(
         "AAPL",
-        {"name": "Apple Inc", "finnhubIndustry": "Technology", "currency": "USD", "marketCapitalization": 3_000_000.0},
+        {"name": "Apple Inc", "finnhubIndustry": "Technology", "currency": "USD", "country": "US", "marketCapitalization": 3_000_000.0},
         {"peTTM": 31.5, "psTTM": 8.2, "grossMarginTTM": 46.0, "operatingMarginTTM": 31.0,
          "revenueGrowthTTMYoy": 4.9, "epsGrowthTTMYoy": 9.1},
     )
@@ -31,12 +31,15 @@ def test_a_name_finnhub_does_not_cover_is_no_data() -> None:
 
 
 def test_nulls_and_non_numbers_do_not_become_zeros() -> None:
-    row = fundamentals_from_finnhub("X", {"currency": "USD", "marketCapitalization": 5.0}, {"peTTM": None, "grossMarginTTM": True})
+    row = fundamentals_from_finnhub("X", {"currency": "USD", "country": "US", "marketCapitalization": 5.0}, {"peTTM": None, "grossMarginTTM": True})
     assert row is not None and row.pe is None and row.gross_margin is None
 
 
-@pytest.mark.parametrize("profile", [{"currency": "TWD"}, {"currency": ""}, {"currency": None}, {}])
-def test_a_market_value_not_named_as_us_dollars_is_left_out(profile) -> None:
+@pytest.mark.parametrize("profile", [
+    {"currency": "TWD", "country": "TW"}, {"currency": "USD", "country": "TW"}, {"currency": "USD"}, {"currency": "TWD", "country": "US"},
+    {"currency": ""}, {"currency": None}, {},
+])
+def test_a_market_value_not_surely_in_us_dollars_is_left_out(profile) -> None:
     """Taiwan Semiconductor was saved as US$53,550 billion, a figure that fits Taiwan dollars."""
     row = fundamentals_from_finnhub("TSM", {**profile, "marketCapitalization": 53_550_000.0}, {"peTTM": 28.0})
     assert row is not None and row.market_cap is None and row.pe == 28.0
@@ -46,6 +49,7 @@ def test_a_market_value_not_named_as_us_dollars_is_left_out(profile) -> None:
     assert other is not None and other.market_cap is None
 
 
-def test_the_saved_source_names_the_currency() -> None:
-    assert market_cap_source("Finnhub", "TWD") == "Finnhub, market value in TWD"
-    assert market_cap_source("Finnhub", None) == "Finnhub"
+def test_the_saved_source_names_the_currency_and_country() -> None:
+    assert market_cap_source("Finnhub", "TWD", "TW") == "Finnhub, market value in TWD, country TW"
+    assert market_cap_source("Finnhub", "USD", None) == "Finnhub, market value in USD, country unknown"
+    assert market_cap_source("Finnhub", None, "US") == "Finnhub"

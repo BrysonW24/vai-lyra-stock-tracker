@@ -37,7 +37,7 @@ const ROW: FundamentalsRow = {
   forward_pe: null,
   price_to_sales: '28.4',
   ev_to_ebitda: null,
-  source_name: 'Finnhub company profile and metrics, market value in USD',
+  source_name: 'Finnhub company profile and metrics, market value in USD, country US',
   source_url: 'https://finnhub.io/docs/api/company-basic-financials',
   read_at: '2026-12-10T22:20:00Z',
 };
@@ -99,7 +99,7 @@ describe('a market cap not known to be in US dollars', () => {
   const old = { ...ROW, symbol: 'TSM', market_cap: '53550', source_name: 'Finnhub company profile and metrics' };
 
   it('is never drawn as dollars, and the panel says why and keeps the other figures', () => {
-    const html = panel(mapFundamentalsRow(old, { TSM: 'TWD' }));
+    const html = panel(mapFundamentalsRow(old, { TSM: false }));
     expect(html).not.toContain('$53.55T');
     expect(html).not.toContain('>Market cap<');
     expect(html).toContain('Market cap is left out because its currency is not certain.');

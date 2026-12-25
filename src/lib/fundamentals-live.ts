@@ -6,7 +6,7 @@
  * market cap in billions of US dollars (left out when nothing says it is in dollars), growth and margins already in percent, ratios as plain numbers.
  * Nothing here is recomputed: the screen formats what was stored.
  */
-import { checkedCap, listedCurrencies } from '@/lib/market/cap-currency';
+import { checkedCap, listedInUsd } from '@/lib/market/cap-currency';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export interface FundamentalsSource {
@@ -79,7 +79,7 @@ function safeUrl(url: string | null | undefined): string | null {
   }
 }
 
-export function mapFundamentalsRow(row: FundamentalsRow, listed: Record<string, string> = {}): TickerFundamentals | null {
+export function mapFundamentalsRow(row: FundamentalsRow, listed: Record<string, boolean> = {}): TickerFundamentals | null {
   if (!row.symbol || !row.snapshot_date) return null;
   const day = row.snapshot_date.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
@@ -120,7 +120,7 @@ export async function getTickerFundamentals(symbol: string): Promise<Fundamental
       .limit(1);
     if (error) return { status: 'unavailable' };
     const row = (data as FundamentalsRow[] | null)?.[0];
-    const fundamentals = row ? mapFundamentalsRow(row, await listedCurrencies(supabase, [row])) : null;
+    const fundamentals = row ? mapFundamentalsRow(row, await listedInUsd(supabase, [row])) : null;
     return fundamentals ? { status: 'ok', fundamentals } : { status: 'none' };
   } catch {
     return { status: 'unavailable' };
