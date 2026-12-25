@@ -5,7 +5,9 @@ import { TAP } from '@/lib/tap';
 import { ACCOUNT_BARS_NOTE } from '@/lib/format';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { AskTab } from '@/components/AskTab';
+import { ASK_PATH, rememberPage } from '@/components/chat/ask-from';
 import { DualLauncher } from '@/components/DualLauncher';
 import { RatingPrompt } from '@/components/RatingPrompt';
 import { DemoConversionCta } from '@/components/DemoConversionCta';
@@ -15,7 +17,6 @@ import {
   House,
   Megaphone,
   Pin,
-  Sparkles,
   Wand2,
   LayoutGrid,
   X,
@@ -126,6 +127,7 @@ export interface AppShellProps {
 export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false, lookingAround = null, scanAgeAtStart = null }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
+  const router = useRouter();
   const isSimple = viewMode === 'simple';
   const soloMode = !isSupabaseConfigured();
   // Boundary-aware: /paper-bot must not also light up /paper (startsWith without the '/' boundary).
@@ -329,19 +331,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <span data-rail-label className="max-w-full truncate text-xs leading-none">{item.short}</span>
               </Link>
             ))}
-            {short && (
-              <button
-                type="button"
-                data-count="ask-open"
-                onClick={() => openLauncher('chat')}
-                aria-label="Ask Lyra"
-                aria-haspopup="dialog"
-                className="group relative flex min-h-11 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-cell py-1 text-ink-2 transition hover:bg-panel"
-              >
-                <Sparkles size={18} className="text-pending opacity-75 transition group-hover:opacity-100" />
-                <span data-rail-label className="max-w-full truncate text-xs leading-none">Ask</span>
-              </button>
-            )}
+            <AskTab
+              place="rail"
+              pathname={pathname}
+              pageFigures={pageFigures}
+              look="flex min-h-11 w-16 shrink-0 flex-col items-center justify-center gap-[4px] rounded-cell py-1 transition hover:bg-panel"
+              word="max-w-full truncate text-xs leading-none"
+            />
             <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
             <button
               type="button"
@@ -367,9 +363,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           Room under the page for the fixed tab bar, so the footer's Disclaimer and Support can be
           reached at full scroll (walk 20 Dec: footer 718-812, bar from 740). The bar is its line (1)
           + 6 above + the 51px tab + max(safe area, 14) below; from there on it is gone. */}
-      <div className={`pb-[calc(58px+max(env(safe-area-inset-bottom),14px))] ${daily ? 'lg:pb-0' : 'xl:pb-0 xl:pl-[72px]'}`}>
+      <div className={`pb-[var(--lyra-bar)] [--lyra-bar:calc(58px+max(env(safe-area-inset-bottom),14px))] ${daily ? 'lg:[--lyra-bar:0px]' : 'xl:pl-[72px] xl:[--lyra-bar:0px]'}`}>
         <header
-          className="glass-chrome sticky top-0 z-20 border-b border-line"
+          // It steps aside while a phone's keyboard is up on the Ask page (ask-page-v3.html, 24): the chat sets the mark.
+          className="glass-chrome sticky top-0 z-20 border-b border-line [html[data-asking]_&]:hidden"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
@@ -390,9 +387,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     {item.short}
                   </Link>
                 ))}
-                <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" data-count="ask-open" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
-                  Ask
-                </button>
+                <AskTab place="menu" pathname={pathname} pageFigures={pageFigures} />
                 <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} data-tour="explore" data-count="explore-open" onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
                   Explore
                 </button>
@@ -596,17 +591,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <span data-bar-label={item.short} className={BAR_LABEL}>{item.short}</span>
             </Link>
           ))}
-          <button
-            type="button"
-            data-count="ask-open"
-            onClick={() => openLauncher('chat')}
-            aria-label="Ask Lyra"
-            aria-haspopup="dialog"
-            className={`${BAR_ITEM} text-ink-3 transition active:bg-panel`}
-          >
-            <Sparkles size={18} strokeWidth={1.75} />
-            <span data-bar-label="Ask" className={BAR_LABEL}>Ask</span>
-          </button>
+          <AskTab place="bar" pathname={pathname} pageFigures={pageFigures} look={`${BAR_ITEM} transition active:bg-panel`} word={BAR_LABEL} />
           <button
             type="button"
             data-tour="explore"
@@ -696,7 +681,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                   }}
                   onAsk={() => {
                     closeExplore();
-                    openLauncher('chat');
+                    // As the bars do: the page on a phone, and beside this page where there is room for both.
+                    if (pathname !== ASK_PATH && !window.matchMedia(daily ? '(max-width: 1023px)' : '(max-width: 1279px)').matches) return openLauncher('chat');
+                    rememberPage(pathname, pageFigures);
+                    router.push(ASK_PATH);
                   }}
                 />
               )}
@@ -705,7 +693,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         </div>
       )}
 
-      <DualLauncher floating={!daily} pageFigures={pageFigures} />
+      {/* No floating button: Ask is in every bar, and Feedback is in Explore, Account and Ask (ask-way-in-v3.html). */}
+      <DualLauncher floating={false} pageFigures={pageFigures} />
       <RatingPrompt />
       <SetupReconfirm />
     </div>

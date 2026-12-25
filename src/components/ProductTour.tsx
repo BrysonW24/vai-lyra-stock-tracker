@@ -17,7 +17,7 @@ type Step = { icon: LucideIcon; group: TileGroup; title: string; body: string[];
 const STEPS: Step[] = [
   { icon: House, group: 'desk', title: 'This is Home', body: ['Your names come first.'] },
   { icon: Gauge, group: 'research', title: 'Each name gets a score', body: ['From 0 to 100.', 'Higher means more signs of a recovery.'] },
-  { icon: Sparkles, group: 'learn', title: 'Ask anything', body: ['Tap Ask for a plain answer about any name.'], spot: 'button[aria-label="Ask Lyra"]' },
+  { icon: Sparkles, group: 'learn', title: 'Ask anything', body: ['Tap Ask for a plain answer about any name.'], spot: 'a[aria-label^="Ask Lyra"], button[aria-label^="Ask Lyra"]' },
 ];
 
 /** The last card where feedback becomes a GitHub issue (feedback.html, 1). Without that there is no such card. */

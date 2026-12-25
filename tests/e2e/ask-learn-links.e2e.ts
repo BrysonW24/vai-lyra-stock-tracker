@@ -32,11 +32,13 @@ for (const theme of ['light', 'dark'] as const) {
         await page.route('**/api/ai/chat', (route) => route.fulfill({ json: reply }));
 
         await page.goto('/');
-        await page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first().click();
+        await page.locator('[data-count="ask-open"]').filter({ visible: true }).first().click();
         await page.getByRole('textbox', { name: 'Message to Lyra' }).fill(question);
         await page.getByRole('button', { name: 'Send', exact: true }).click();
 
-        const sheet = page.getByRole('dialog', { name: 'Ask Lyra' });
+        // On a phone Ask is a page.
+        await expect(page).toHaveURL(/\/ask$/);
+        const sheet = page.getByRole('main');
         const link = sheet.getByRole('list', { name: 'Learn' }).getByRole('link', { name: 'Learn: RSI in plain words' });
         await expect(link).toBeVisible();
         await expect(link).toHaveAttribute('href', '/education/lesson/lyra-itself/rsi-in-plain-words');

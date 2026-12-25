@@ -4,9 +4,9 @@ import type { CompanyResearch } from '@/lib/ai/company-research';
 import { AnswerMade as AnswerMadeFold } from '@/components/chat/AnswerMade';
 import { readAnswerMade, type AnswerMade } from '@/lib/ai/answer-made';
 import { ResearchNotes } from './ResearchNotes';
-import { dayInWords } from '@/lib/local-day';
-import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
-import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
+import { dayInWords, localDayIso } from '@/lib/local-day';
+import { clockIn, deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
@@ -14,7 +14,9 @@ import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, KeyRound, Loader2, Rotat
 import { AiCompanies } from '@/components/AiCompanies';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
-import { SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { PageHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { TickerLogo } from '@/components/TickerLogo';
+import { useKeyboard } from '@/components/practice/PinnedFoot';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
@@ -49,6 +51,9 @@ import { isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
+import { ASK_PATH, rememberPage } from '@/components/chat/ask-from';
+import type { CameFrom } from '@/components/chat/came-from';
+import { forgetChat, joinChat, keepChat, keptChat, newChatId, onKeptChat, reopenChat, settleChat, type KeptChat } from '@/components/chat/kept-chat';
 import { starterQuestions } from '@/components/chat/starters';
 import { factsAsText } from '@/components/chat/card-facts';
 import type { CardAsk, CardFacts } from '@/lib/launcher-events';
@@ -250,6 +255,15 @@ interface ChatWidgetProps {
   ask?: CardAsk;
   /** This page's own figures are among what Ask answers from (the economy pages), so the source line names them. */
   pageFigures?: boolean;
+  /** Ask as a page of its own (/ask) and not a panel over one. */
+  page?: AskPageSetting;
+}
+
+export interface AskPageSetting {
+  /** The page Ask was opened from, or null. */
+  from: CameFrom | null;
+  /** Takes that page out of the question. */
+  onForgetFrom: () => void;
 }
 
 type Status = 'idle' | 'sending' | 'error';
@@ -312,6 +326,13 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
   },
 ];
 
+/** What a kept conversation says of a change that was being saved when its page went: what became of it is not known here, so no card says it is waiting. */
+const settled = (messages: ChatMessage[]): ChatMessage[] => messages.map((m) => (m.actionStatus === 'running' ? { ...m, actionStatus: 'dismissed' } : m));
+
+/** Why a kept conversation's last question got no answer. An allowance used up on another day has come back since, so that one may be tried again. */
+const stillFailed = (chat: KeptChat | null): AiFailureReason | null =>
+  chat?.failed === 'budget' && localDayIso(new Date(chat.startedAt), 'UTC') !== localDayIso(new Date(), 'UTC') ? 'provider_unavailable' : (chat?.failed ?? null);
+
 /**
  * Ask Lyra - a grounded research copilot. Reads the local AI settings (BYOK) and the
  * onboarding profile, posts the conversation to /api/ai/chat where it's joined to the
@@ -319,14 +340,17 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  * calm "connect a model" state rather than a dead box. Lyra phrases; it never invents a
  * number and never gives advice - that guardrail lives server-side.
  */
-export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidgetProps) {
+export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: ChatWidgetProps) {
+  const onPage = page !== undefined;
+  // The Ask page's conversation, where the reader left it. Memory only, so a page the server drew never has one.
+  const [left] = useState(() => (onPage ? reopenChat() : null));
   const [ai, setAi] = useState<AiSettings | null>(null);
   const pathname = usePathname();
   // A post drawn here later must still know this page was opened for an account.
   useEffect(rememberAccount, []);
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => settled(left?.messages ?? []));
   /** Actions running now, by message index: the double-tap guard (state lags a fast second tap). */
   const runningActions = useRef(new Set<number>());
   /** Undos running now, by message index: a second tap must not replace the first one's message. */
@@ -336,17 +360,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const closeFold = () => dockRef.current?.querySelectorAll('details[open]').forEach((fold) => fold.removeAttribute('open'));
   /** The question whose two choices (save it, start a new chat) are open, by message index. */
   const [openAsked, setOpenAsked] = useState<number | null>(null);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<string[]>(left?.suggestions ?? []);
   // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
-  const [codeNext, setCodeNext] = useState<CodeNext>({});
+  const [codeNext, setCodeNext] = useState<CodeNext>(left?.codeNext ?? {});
   /** A page the last answer points to (a chat reply cannot turn a path into a link). */
-  const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(null);
+  const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(left?.nextLink ?? null);
   const [saved, setSaved] = useState<string[]>([]);
   const [input, setInput] = useState('');
   /** Whether the last answer had this page's figures. The server says: its own read can miss what the page's got. */
   const [answeredWithFigures, setAnsweredWithFigures] = useState<boolean | null>(null);
-  const [status, setStatus] = useState<Status>('idle');
-  const [errorReason, setErrorReason] = useState<AiFailureReason | null>(null);
+  const [status, setStatus] = useState<Status>(left?.reading ? 'sending' : left?.failed ? 'error' : 'idle');
+  const [errorReason, setErrorReason] = useState<AiFailureReason | null>(() => stillFailed(left));
   const [shareBook, setShareBook] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -355,7 +379,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // Whether this conversation has carried the reader's device-held book (a no-account reader, with
   // their own key or with "Include my book" on). Earlier turns travel with every question, so a
   // conversation that carried the book is never continued by a request that withholds it.
-  const bookInChat = useRef(false);
+  const bookInChat = useRef(left?.bookInChat ?? false);
   /** The card whose question opened this conversation, named under the title until a new chat. */
   const [card, setCard] = useState<CardAsk | null>(null);
   /** The tap already dealt with, so a redraw never asks its question again. */
@@ -364,6 +388,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const chatNo = useRef(0);
   /** Whose conversation this is, so one begun before a sign-out is never kept for the next person (card-answers). */
   const began = useRef(cardChatReader());
+  /** This conversation among those kept, so its answer finds it after the reader has left the page (kept-chat). */
+  const chatId = useRef(left?.id ?? 0);
+  if (chatId.current === 0) chatId.current = newChatId();
+  /** An answer asked for before the reader left is still on its way, and lands in the kept chat. */
+  const awaited = useRef(left?.reading ?? false);
+  const [startedAt, setStartedAt] = useState(left?.startedAt ?? 0);
+  /** The first turn sent with a question. Any before it are another conversation's, kept on screen (kept-chat). */
+  const sendFrom = useRef(left?.sendFrom ?? 0);
+  /** Asked on the page before Lyra knew who is reading, and so who answers: it goes as soon as that is known. */
+  const [queued, setQueued] = useState<string | null>(null);
+  /** Typing on the Ask page: a phone's keyboard may cover the bottom of it. */
+  const [typing, setTyping] = useState(false);
+  const covered = useKeyboard(onPage && typing);
 
   /** Clears the conversation. What the reader is typing is left alone. */
   const startOver = () => {
@@ -379,6 +416,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     setCard(null);
     setAnsweredWithFigures(null);
     bookInChat.current = false;
+    chatId.current = newChatId();
+    awaited.current = false;
+    sendFrom.current = 0;
+    setQueued(null);
+    setStartedAt(0);
+    if (onPage) forgetChat();
   };
 
   const newChat = () => {
@@ -421,13 +464,60 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   }, [open]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages, status]);
+    if (!onPage) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [messages, status, onPage]);
+
+  // The page scrolls as any page does. A new question, and its answer, bring that question under the top bar, so the
+  // answer is read from its first line. A box being filled in or a change being saved moves nothing.
+  const turnCount = messages.length;
+  useEffect(() => {
+    if (!onPage || turnCount === 0) return;
+    [...(scrollRef.current?.querySelectorAll('[data-question]') ?? [])].pop()?.scrollIntoView?.({ block: 'start' });
+  }, [turnCount, status, onPage]);
+
+  // The Ask page's conversation as it stands, for when the reader comes back to it.
+  useEffect(() => {
+    if (!onPage || messages.length === 0 || awaited.current || runtime == null) return;
+    // Not this reader's: it is cleared below, and never kept again under their name.
+    if (chatId.current === left?.id && left.signedIn !== (runtime.authenticated === true)) return;
+    keepChat({
+      id: chatId.current, messages, suggestions, codeNext, nextLink, startedAt, bookInChat: bookInChat.current, sendFrom: sendFrom.current,
+      signedIn: runtime.authenticated === true, reading: status === 'sending', failed: status === 'error' ? (errorReason ?? 'provider_unavailable') : null,
+    }, began.current);
+  }, [onPage, messages, suggestions, codeNext, nextLink, startedAt, status, errorReason, runtime, left]);
+
+  // An answer asked for on an earlier visit to the page, drawn as it comes.
+  useEffect(() => {
+    if (!onPage) return;
+    const draw = () => {
+      const chat = keptChat();
+      if (!awaited.current || !chat || chat.id !== chatId.current || chat.reading) return;
+      awaited.current = false;
+      setMessages(chat.messages);
+      setSuggestions(chat.suggestions);
+      setCodeNext(chat.codeNext);
+      setNextLink(chat.nextLink);
+      setErrorReason(chat.failed);
+      setStatus(chat.failed ? 'error' : 'idle');
+    };
+    draw();
+    return onKeptChat(draw);
+  }, [onPage]);
+
+  // With the keyboard up on a phone the bar at the top steps aside too: the one at the bottom is behind the keyboard.
+  const keyboardUp = covered > 120;
+  useEffect(() => {
+    if (!keyboardUp) return;
+    document.documentElement.dataset.asking = '';
+    return () => {
+      delete document.documentElement.dataset.asking;
+    };
+  }, [keyboardUp]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
   // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
   // page behind stops scrolling.
-  useModalDialog({ open, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
+  useModalDialog({ open: open && !onPage, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
 
   // Ask closes itself when the page changes, so a link inside it (a kit row or button) needs no close
   // handler of its own. A tap on a link to the page already open is caught at the sheet below.
@@ -435,8 +525,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   useEffect(() => {
     const moved = lastPath.current !== pathname;
     lastPath.current = pathname;
-    if (open && moved) onClose();
-  }, [open, pathname, onClose]);
+    if (open && moved && !onPage) onClose();
+  }, [open, pathname, onClose, onPage]);
 
   // Still waiting for the /api/ai/status response (fetch in-flight). Without a key of their own
   // everyone waits for it now - no-account mode included - because it says whether the free pool is on.
@@ -471,7 +561,11 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const send = async (text: string, base: ChatMessage[] = messages, keepDraft = false, from?: CardAsk) => {
     const trimmed = text.trim();
     // A card's question starts a conversation of its own, so an answer another one waits for does not hold it.
-    if (!trimmed || (status === 'sending' && !from) || !ai || !connected) return;
+    if (!trimmed || (status === 'sending' && !from)) return;
+    if (!ai || !connected) {
+      if (onPage) setQueued(trimmed);
+      return;
+    }
     // Without a key of their own, who answers - and so what may be sent - is only known once the
     // status call has come back. Nothing goes out before the sheet can say where it is going.
     if (checkingRuntime) return;
@@ -479,13 +573,16 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     // earlier turns (and the answers that quoted the book) would go with it. Start afresh instead.
     const prior = bookWithheld && bookInChat.current ? [] : base;
     bookInChat.current = soloMode && !bookWithheld ? true : prior.length === 0 ? false : bookInChat.current;
+    if (prior.length === 0) sendFrom.current = 0;
     const chat = chatNo.current;
+    const id = chatId.current;
     const askedBy = began.current;
     const asker = from ?? card;
     const carried = bookInChat.current;
     const feedback = feedbackAsked(trimmed, [...prior].reverse().find((m) => m.role === 'user')?.content);
     const next: ChatMessage[] = [...prior, { role: 'user', content: trimmed, feedbackTurn: Boolean(feedback) }];
     setMessages(next);
+    if (prior.length === 0) setStartedAt(Date.now());
     setOpenAsked(null);
     closeFold();
     if (!keepDraft) setInput('');
@@ -498,9 +595,11 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (feedback) {
       const repo = (await readChannel())?.publicRepo ?? null;
       const ready = repo !== null && feedback.message !== '' && feedback.message.length <= MOST_FEEDBACK;
-      if (chatNo.current !== chat) return;
       const content = (repo === null ? FEEDBACK_ELSEWHERE : ready ? FEEDBACK_OFFER : feedback.message ? FEEDBACK_TOO_LONG : FEEDBACK_WHAT).join('\n');
-      setMessages((m) => [...m, { role: 'assistant', content, feedbackTurn: true, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined }]);
+      const reply: ChatMessage = { role: 'assistant', content, feedbackTurn: true, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined };
+      settleChat(id, reply);
+      if (chatNo.current !== chat) return;
+      setMessages((m) => [...m, reply]);
       setStatus('idle');
       return;
     }
@@ -525,12 +624,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       // key, an account, or has switched on "Include my book". The route applies the same rule.
       const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
       if (!figuresAvailable) bumpAiUsage();
-      const conversation = next.filter((message) => !message.feedbackTurn);
+      const conversation = next.slice(sendFrom.current).filter((message) => !message.feedbackTurn);
       const turns = tradesShared ? conversation : withoutTradeTurns(conversation, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: turns.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body: JSON.stringify({ messages: turns.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: (page ? (page.from?.path ?? '/') : pathname) ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -586,23 +685,26 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           ...(data.doStep?.type === 'add_watchlist' ? { doStep: data.doStep } : {}),
           ...(data.goStep?.href?.startsWith('/tickers/') ? { goStep: data.goStep } : {}),
         };
-        const page = data.link && data.link.href.startsWith('/') ? data.link : null;
+        const link = data.link && data.link.href.startsWith('/') ? data.link : null;
         // Kept here as well as below: the page may have changed while Lyra answered, and that sheet is gone.
-        if (asker) keepCardChat(asker, signedIn, { messages: [...next, answer], suggestions: asks, codeNext: steps, nextLink: page, failed: null, bookInChat: carried }, askedBy);
+        if (asker) keepCardChat(asker, signedIn, { messages: [...next, answer], suggestions: asks, codeNext: steps, nextLink: link, failed: null, bookInChat: carried }, askedBy);
+        settleChat(id, answer, { suggestions: asks, codeNext: steps, nextLink: link });
         if (chatNo.current !== chat) return;
         setMessages((m) => [...m, answer]);
         // A figures-only reply is the engine's alone.
         if (data.pageFigures !== undefined || data.figuresOnly) setAnsweredWithFigures(data.pageFigures === true);
         setSuggestions(asks);
         setCodeNext(steps);
-        setNextLink(page);
+        setNextLink(link);
         setStatus('idle');
       } else {
+        settleChat(id, null, { failed: normaliseAiFailureReason(data.reason) });
         if (chatNo.current !== chat) return;
         setErrorReason(normaliseAiFailureReason(data.reason));
         setStatus('error');
       }
     } catch {
+      settleChat(id, null, { failed: 'provider_unavailable' });
       if (chatNo.current !== chat) return;
       setErrorReason('provider_unavailable');
       setStatus('error');
@@ -626,8 +728,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       void send(asked.question, [], true, asked);
       return;
     }
-    // A change that was being saved when the page changed: what became of it is not known here, so no card says it is waiting.
-    setMessages(before.messages.map((m) => (m.actionStatus === 'running' ? { ...m, actionStatus: 'dismissed' } : m)));
+    setMessages(settled(before.messages));
     setSuggestions(before.suggestions);
     setCodeNext(before.codeNext);
     setNextLink(before.nextLink);
@@ -635,6 +736,24 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     setErrorReason(before.failed);
     bookInChat.current = before.bookInChat;
   };
+
+  // A kept conversation given while signed in is not for someone signed out, nor the other way round. Until Lyra knows
+  // which this reader is, nothing of it is drawn; then it is shown, or forgotten.
+  const fromBefore = left !== null && chatId.current === left.id;
+  const held = fromBefore && (runtime == null || left.signedIn !== signedIn);
+  useEffect(() => {
+    if (held && runtime != null) startOver();
+  });
+  useEffect(() => {
+    if (queued === null || !connected || held) return;
+    setQueued(null);
+    void send(queued);
+  });
+
+  // On a laptop the page opens ready to type. On a phone the keyboard would hide the questions, so it waits for a press.
+  useEffect(() => {
+    if (onPage && window.matchMedia?.('(min-width: 1024px) and (pointer: fine)').matches) sheetRef.current?.querySelector('textarea')?.focus({ preventScroll: true });
+  }, [onPage]);
 
   // One tap on a card asks once, as soon as it is known who answers. No list of what it depends on: `answeredTap` is the guard.
   useEffect(() => {
@@ -809,10 +928,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
 
   // A card's question shows at once, being read, while Ask finds out who answers. One already answered shows its answer.
   const opening = ask && !known && !(sameAsk(ask, card) && messages.length > 0) ? ask : null;
-  const shown: ChatMessage[] = opening ? [{ role: 'user', content: opening.question }] : messages;
-  const reading = opening !== null || status === 'sending';
+  const shown: ChatMessage[] = opening ? [{ role: 'user', content: opening.question }] : held ? [] : messages;
+  const reading = opening !== null || status === 'sending' || queued !== null;
   const onCard = opening ?? card;
-  const empty = shown.length === 0;
+  const empty = shown.length === 0 && !held;
   // The source line names the book whenever it goes with the question: a signed-in reader's account
   // book, or a no-account reader's own book (with their own key, or with Include my book on).
   const bookGoes = runtime?.authenticated === true || (soloMode && !bookWithheld);
@@ -898,14 +1017,18 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const composer = (
     <div
       className={`flex gap-[8px] rounded-panel border bg-panel p-[6px] pl-[16px] transition-opacity ${
-        empty ? 'min-h-[60px] items-center border-blue-focus ring-[3px] ring-blue-tint' : 'items-end border-line-strong focus-within:border-blue-focus'
+        page?.from ? 'items-end border-transparent pl-[8px]' : empty && !onPage ? 'min-h-[60px] items-center border-blue-focus ring-[3px] ring-blue-tint' : 'items-end border-line-strong focus-within:border-blue-focus'
       } ${resting ? 'opacity-[.55]' : ''}`}
     >
       <textarea
         value={input}
         onChange={(e) => setInput(e.target.value)}
         // Typing wants the room: an open fold in the dock gives it back (walk 21 Dec, a short screen).
-        onFocus={closeFold}
+        onFocus={() => {
+          closeFold();
+          setTyping(true);
+        }}
+        onBlur={() => setTyping(false)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -915,14 +1038,14 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         rows={1}
         disabled={limitReached}
         aria-label="Message to Lyra"
-        placeholder={limitReached ? `Back at ${backAt}` : empty ? 'Ask a question' : 'Ask a follow-up'}
+        placeholder={limitReached ? `Back at ${backAt}` : page?.from?.symbol ? `Ask about ${page.from.symbol}` : page?.from?.pageFigures ? 'Ask about this page' : empty ? 'Ask a question' : 'Ask a follow-up'}
         className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug text-ink outline-none placeholder:text-body placeholder:text-ink-3 disabled:cursor-not-allowed"
       />
       {/* In the gradient as ask.html, this screen's own render, draws it (ruled 21 Dec), unless a confirm card holds it. */}
       <button
         type="button"
         onClick={() => send(input)}
-        disabled={!input.trim() || reading || checkingRuntime || limitReached}
+        disabled={!input.trim() || reading || (checkingRuntime && !onPage) || limitReached}
         aria-label="Send"
         className={`grid h-11 w-11 shrink-0 place-items-center rounded-cell transition disabled:cursor-not-allowed ${resting ? 'disabled:opacity-50' : ''} ${
           openCard < 0 ? 'bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105' : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
@@ -959,9 +1082,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // ask.html draws neither the rest of the questions nor what else Lyra can do, so both sit in the fold its
   // How it works opens (walk 21 Dec): the reader's saved questions, the rest under their topics, then what
   // Lyra can do and its Telegram commands.
-  const moreQuestions = (
+  const questionLists = (
     <>
-      <GroupLabel>More questions</GroupLabel>
       {saved.length > 0 && (
         <div>
           <p className={kitLabelClass}>Saved</p>
@@ -974,6 +1096,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           <ul>{topic.questions.map(questionRow)}</ul>
         </div>
       ))}
+    </>
+  );
+  const moreQuestions = (
+    <>
+      {/* The Ask page has the questions in its own card, under the ones to start with. */}
+      {onPage ? null : (
+        <>
+          <GroupLabel>More questions</GroupLabel>
+          {questionLists}
+        </>
+      )}
       <div className="text-sm leading-relaxed text-ink-2">
         <p className={kitLabelClass}>What can I do?</p>
         <p className="mt-1">Explore signals, understand a score or check upcoming events.</p>
@@ -1166,7 +1299,23 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     return card;
   };
 
-  return (
+  /** The panel's own link to the page. The conversation goes with it, and an answer still on its way lands there. */
+  const openAsPage = (event: ReactMouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    rememberPage(pathname ?? '/', pageFigures);
+    if (messages.length === 0) return;
+    joinChat({
+      id: chatId.current, messages, suggestions, codeNext, nextLink, startedAt: startedAt || Date.now(), bookInChat: bookInChat.current, sendFrom: sendFrom.current, signedIn,
+      reading: status === 'sending', failed: status === 'error' ? (errorReason ?? 'provider_unavailable') : null,
+    }, began.current);
+  };
+
+  /** What Ask sits in: a page's column, as tall as the screen so that the box is at its foot, or the panel over a page. */
+  const frame = (inside: ReactNode) => onPage ? (
+    <div ref={sheetRef} className="mx-auto flex min-h-[calc(100dvh-88px)] w-full max-w-[720px] flex-col">
+      {inside}
+    </div>
+  ) : (
     <div className="fixed inset-0 z-50 flex justify-end bg-ground/70 backdrop-blur-sm" onClick={onClose}>
       <div
         ref={sheetRef}
@@ -1181,13 +1330,39 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           if (e.target instanceof Element && e.target.closest('a[href]')) onClose();
         }}
       >
+        {inside}
+      </div>
+    </div>
+  );
+
+  return frame(
+    <>
         {/* Header */}
+        {page ? (
+          <div className="flex items-center justify-between gap-[12px]">
+            <PageHeader
+              title="Ask Lyra"
+              // Its line is held while who is reading is being looked up, so nothing below it moves.
+              sub={page.from ? `From ${page.from.name}` : empty ? (under ?? '\u00a0') : undefined}
+              backHref={page.from?.path}
+              backPrefetch={false}
+            />
+            {!empty && (
+              <Action quiet className="shrink-0" onClick={newChat}>
+                <SquarePen size={ICON.small} /> New chat
+              </Action>
+            )}
+          </div>
+        ) : (
         <div className="flex items-center gap-[12px] px-[16px] py-[12px]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
           <BrandLogo size={32} />
           <div className="min-w-0 flex-1">
             <p className="text-title font-bold tracking-tight text-ink">Ask Lyra</p>
             {under && <p className="text-sub text-ink-3">{under}</p>}
           </div>
+          <Link href={ASK_PATH} onClick={openAsPage} className="hidden min-h-11 shrink-0 items-center gap-[6px] rounded-control border border-line-strong bg-panel px-[12px] text-sm font-semibold text-ink sm:inline-flex">
+            <ArrowUpRight aria-hidden size={ICON.small} /> Open as a page
+          </Link>
           <button
             ref={closeBtnRef}
             type="button"
@@ -1198,9 +1373,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             <X size={ICON.body} />
           </button>
         </div>
+        )}
 
         {/* Body */}
-        {!connected && !opening && !(ask && messages.length > 0) ? (
+        {!onPage && !connected && !opening && !(ask && messages.length > 0) ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full border border-pending/25 bg-blue-tint text-pending">
               {checkingRuntime ? <Loader2 size={22} className="animate-spin" /> : <KeyRound size={22} />}
@@ -1225,8 +1401,46 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] motion-safe:scroll-smooth">
-              {empty && (
+            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className={`flex-1 space-y-[12px] py-[12px] ${onPage ? '' : 'min-h-[96px] overflow-y-auto px-[16px] motion-safe:scroll-smooth'}`}>
+              {empty && page && (
+                <>
+                  <GroupLabel>Try one</GroupLabel>
+                  <div className={`${panelClass} overflow-hidden`}>
+                    <ul aria-busy={!connected}>
+                      {starters.map(({ q, icon, group }) => (
+                        <li key={q} className="border-b border-line">
+                          <button type="button" disabled={!connected} onClick={() => send(q)} className="flex min-h-[60px] w-full items-center gap-[12px] px-[16px] py-[8px] text-left transition hover:bg-blue-tint">
+                            <IconTile icon={icon} group={group} />
+                            {/* Which questions a reader is offered is known once Lyra has looked up what they hold: grey until then. */}
+                            {connected ? <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink">{q}</span> : <span className="h-3 flex-1 rounded-full bg-well motion-safe:animate-pulse"><span className="sr-only">Loading a question</span></span>}
+                            <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <details className="group px-[16px]">
+                      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                        More questions
+                        <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-90" />
+                      </summary>
+                      <div className="space-y-3 pb-[12px]">{questionLists}</div>
+                    </details>
+                  </div>
+                  {visitor && (
+                    <div className={`${panelClass} flex flex-wrap items-center justify-between gap-[8px] p-[16px]`}>
+                      <p className="min-w-0 flex-1 basis-[180px] text-sm text-ink-2">Sign in to ask about your own holdings.</p>
+                      <Action quiet href="/auth/login">Sign in</Action>
+                    </div>
+                  )}
+                  {bookChoice && <ListCard label="Your book">{bookSwitch}</ListCard>}
+                </>
+              )}
+              {fromBefore && !held && !empty && (
+                <div className="text-center text-xs text-ink-3">
+                  <Sentences plain headline={`Started ${dayInWords(localDayIso(new Date(startedAt), zone))}, ${clockIn(new Date(startedAt), zone)}.`} lines={['Kept while Lyra stays open.', 'A refresh clears it.']} />
+                </div>
+              )}
+              {empty && !page && (
                 <div className="space-y-3">
                   {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}
                   {composer}
@@ -1257,7 +1471,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
 
               {shown.map((m, i) =>
                 m.role === 'user' ? (
-                  <div key={i} className="space-y-2">
+                  <div key={i} data-question className="scroll-mt-[76px] space-y-2">
                     {/* The question alone, as ask.html draws it. A tap opens what the reader can do with it: save it, or start again. */}
                     <button
                       type="button"
@@ -1336,16 +1550,16 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 ),
               )}
 
-              {reading && (
+              {(reading || held) && !(queued && !held) && (
                 <div role="status" className={`${panelClass} space-y-2.5 p-4`}>
                   {/* A follow-up can be about anything, so only the card's own question says what is being read. */}
-                  <p className="text-base text-ink-2">{onCard?.about && shown.length === 1 ? `Reading what is on record for ${onCard.about}` : "Reading today's scan"}</p>
+                  <p className="text-base text-ink-2">{held ? 'Opening your chat' : onCard?.about && shown.length === 1 ? `Reading what is on record for ${onCard.about}` : "Reading today's scan"}</p>
                   {['w-11/12', 'w-4/5', 'w-1/2'].map((w) => (
                     <span key={w} aria-hidden className={`block h-3 rounded-full bg-well motion-safe:animate-pulse ${w}`} />
                   ))}
                 </div>
               )}
-              {status === 'error' && !opening &&
+              {status === 'error' && !opening && !held &&
                 (limitReached ? (
                   <div className="space-y-3">
                     <Notice
@@ -1382,7 +1596,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                   </div>
                 ))}
 
-              {status === 'idle' && messages.length > 0 && nextSteps.length > 0 && !levelCardLast && (
+              {status === 'idle' && !held && messages.length > 0 && nextSteps.length > 0 && !levelCardLast && (
                 <div className="space-y-2">
                   <GroupLabel>Next</GroupLabel>
                   <NextSteps steps={nextSteps} />
@@ -1393,13 +1607,32 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             {/* Dock: once a conversation starts the box sits beside the newest answer. On a short screen
                 (a phone on its side, a browser shrunk for the keyboard) the conversation keeps a floor that
                 holds the question box (96px), and the dock shrinks and scrolls instead (walk 21 Dec). */}
-            <div ref={dockRef} className={`min-h-0 space-y-2 overflow-y-auto px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}>
+            <div
+              ref={dockRef}
+              // On the page it stays above the bar at the bottom, or above a phone's keyboard, while the page scrolls behind it.
+              style={onPage ? ({ '--covered': `${covered}px` } as CSSProperties) : undefined}
+              className={onPage
+                ? 'sticky bottom-[max(var(--lyra-bar,0px),var(--covered))] z-10 -mx-[16px] space-y-2 border-t border-line bg-ground px-[16px] py-[8px] md:mx-0 md:px-0'
+                : `min-h-0 space-y-2 overflow-y-auto px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}
+            >
               {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && !empty && <ul>{bookSwitch}</ul>}
-              {!empty && composer}
+              {page?.from ? (
+                <div className="rounded-panel border border-line-strong bg-panel focus-within:border-blue-focus">
+                  {/* 44px to tap around a smaller pill. */}
+                  <button type="button" onClick={page.onForgetFrom} aria-label={`Ask without ${page.from.name}`} className="flex min-h-11 max-w-full items-center pl-[8px] pr-[8px]">
+                    <span className="inline-flex min-w-0 items-center gap-[6px] rounded-full bg-blue-tint px-[10px] py-[4px] text-sm font-semibold text-blue-info">
+                      {page.from.symbol ? <TickerLogo symbol={page.from.symbol} size={18} /> : null}
+                      <span className="truncate">{page.from.name}</span>
+                      <X aria-hidden size={ICON.small} className="shrink-0" />
+                    </span>
+                  </button>
+                  {composer}
+                </div>
+              ) : (onPage || !empty) && composer}
               {/* One line, as ask.html draws it: the source, then How it works after a space. It opens who answers, then the rest of the questions. */}
               <details className="text-xs leading-relaxed text-ink-3">
-                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <summary className={`cursor-pointer list-none ${onPage ? 'min-h-11' : ''} [&::-webkit-details-marker]:hidden`}>
                   {sourceWords} <span className={INLINE_LINK}>How it works</span>
                 </summary>
                 <div className="max-h-[40vh] space-y-3 overflow-y-auto pb-2">
@@ -1427,7 +1660,6 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             </div>
           </>
         )}
-      </div>
-    </div>
+    </>,
   );
 }
