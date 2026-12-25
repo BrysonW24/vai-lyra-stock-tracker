@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Split } from '@/lib/holding-splits';
 import { withResults } from '../paper-account-repo';
-import { buyDay, heldInLaterShares, sharesBecame, sharesBecameBySale, type SplitsOf } from '../trade-splits';
+import { buyDay, heldInLaterShares, lastOpening, sharesBecame, sharesBecameBySale, type SplitsOf } from '../trade-splits';
 
 const tenForOne = (date: string): Split => ({ date, factor: 10, label: '10-for-1' });
 const has = (...splits: Split[]): SplitsOf => () => splits;
@@ -36,6 +36,29 @@ describe('how many shares one share became', () => {
     expect(buyDay({ ...buy, price_day: '2026-12-04' })).toBe('2026-12-04');
     expect(buyDay(buy)).toBe('2026-12-07');
     expect(buyDay({ symbol: 'NVDA', quantity: 10 })).toBeNull();
+  });
+});
+
+describe('when the exchange last opened', () => {
+  const opened = (now: string, exchange: 'US' | 'ASX') => new Date(lastOpening(new Date(now), exchange)).toISOString();
+
+  it("is 9:30am in New York, summer or winter, and the session before's until then", () => {
+    expect(opened('2026-12-11T18:00:00Z', 'US')).toBe('2026-12-11T14:30:00.000Z');
+    expect(opened('2026-12-11T14:30:00Z', 'US')).toBe('2026-12-11T14:30:00.000Z');
+    expect(opened('2026-12-11T14:29:00Z', 'US')).toBe('2026-12-10T14:30:00.000Z');
+    expect(opened('2026-07-08T15:00:00Z', 'US')).toBe('2026-07-08T13:30:00.000Z');
+  });
+
+  it("is Friday's over a weekend, and the last trading day's on a holiday", () => {
+    expect(opened('2026-12-13T18:00:00Z', 'US')).toBe('2026-12-11T14:30:00.000Z');
+    expect(opened('2026-12-25T18:00:00Z', 'US')).toBe('2026-12-24T14:30:00.000Z');
+  });
+
+  it('is 10am in Sydney for the ASX, by its own day', () => {
+    // 10:30am on Monday 14 December in Sydney, and 9:30am before it opens.
+    expect(opened('2026-12-13T23:30:00Z', 'ASX')).toBe('2026-12-13T23:00:00.000Z');
+    expect(opened('2026-12-13T22:30:00Z', 'ASX')).toBe('2026-12-10T23:00:00.000Z');
+    expect(opened('2026-07-08T03:00:00Z', 'ASX')).toBe('2026-07-08T00:00:00.000Z');
   });
 });
 

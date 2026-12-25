@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseActions, readHoldingActions } from '../corporate-actions';
+import { parseActions, readActions, readHoldingActions, splitsReadSince } from '../corporate-actions';
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 const chart = {
@@ -40,5 +40,42 @@ describe('corporate actions', () => {
     expect(out.FAIL).toBeNull();
     expect(out.NVDA!.closes).toEqual({ '2023-04-28': 39, '2023-05-01': 40 });
     expect(fetchImpl.mock.calls.filter(([url]) => String(url).includes('interval=1d'))).toHaveLength(1);
+  });
+});
+
+describe('a kept list of splits', () => {
+  // Kept at 8am in New York on Monday 7 December 2026, before the opening at 9:30am that the split took effect at.
+  const EARLY = Date.parse('2026-12-07T13:00:00Z');
+  const OPENING = Date.parse('2026-12-07T14:30:00Z');
+  const LATER = Date.parse('2026-12-07T16:00:00Z');
+  const listed = (splits: Record<string, unknown>) => ({ chart: { result: [{ meta: { currency: 'USD', exchangeTimezoneName: 'America/New_York' }, events: { splits } }] } });
+  const thatDay = listed({ s: { date: OPENING / 1000, numerator: 10, denominator: 1 } });
+  const answering = (body: unknown) => vi.fn(async () => (body === 'fail' ? new Response('', { status: 500 }) : new Response(JSON.stringify(body))));
+
+  it('is asked for again when it was read before the moment asked about, and the new one is kept', async () => {
+    expect((await readActions('SPLITDAY', EARLY, answering(listed({}))))!.splits).toEqual([]);
+    const again = answering(thatDay);
+    // Any kept list will do for a caller that names no moment.
+    expect((await readActions('SPLITDAY', LATER, again))!.splits).toEqual([]);
+    expect(again).not.toHaveBeenCalled();
+    expect((await readActions('SPLITDAY', LATER, again, OPENING))!.splits).toEqual([{ date: '2026-12-07', factor: 10, label: '10-for-1' }]);
+    expect(again).toHaveBeenCalledTimes(1);
+    expect((await readActions('SPLITDAY', LATER + 60_000, again, OPENING))!.splits).toHaveLength(1);
+    expect(again).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not used in place of the one that could not be read again', async () => {
+    await readActions('SPLITFAILS', EARLY, answering(listed({})));
+    expect(await readActions('SPLITFAILS', LATER, answering('fail'), OPENING)).toBeNull();
+  });
+
+  it('counts from when the splits were read, not from the older day of the stored dividends', () => {
+    const stored = { readAt: '2026-12-04T22:00:00Z', source: 'stored' as const };
+    expect(splitsReadSince({ ...stored, splitsReadAt: '2026-12-07T15:00:00Z' }, OPENING)).toBe(true);
+    expect(splitsReadSince({ ...stored, splitsReadAt: '2026-12-07T13:00:00Z' }, OPENING)).toBe(false);
+    // Kept before that time was noted: not known, so it is asked for again.
+    expect(splitsReadSince({ readAt: '2026-12-07T15:00:00Z', source: 'stored' }, OPENING)).toBe(false);
+    expect(splitsReadSince({ readAt: '2026-12-07T15:00:00Z', source: 'live' }, OPENING)).toBe(true);
+    expect(splitsReadSince(stored, 0)).toBe(true);
   });
 });

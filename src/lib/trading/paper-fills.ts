@@ -271,7 +271,7 @@ export interface CloseRun {
 export async function runClose(symbol: string, owner: string | null): Promise<CloseRun> {
   const sym = symbol.toUpperCase();
   const data = await getDashboardData();
-  const summary = await getPaperAccountSummaryAuthAware();
+  const summary = await getPaperAccountSummaryAuthAware(sym);
   // Signed in when the request began and not now: their account was not read, which is not "no position".
   if (!summary || (summary.signedOut && owner !== null)) return { status: 'error', symbol: sym, error: 'Nothing was sold because Lyra could not read your practice account, so try again.' };
   const pos = summary.positions.find((p) => p.symbol === sym);

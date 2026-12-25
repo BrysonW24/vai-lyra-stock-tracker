@@ -135,5 +135,12 @@ describe('ASX market data', () => {
       splits: [{ date: '2025-02-01', factor: 2 }],
       closes: { '2025-01-10': 20 },
     });
+    // Kept for a day, and asked for again only by a caller that needs a list from after it was read.
+    fetcher.mockClear();
+    const later = now.getTime() + 60 * 60_000;
+    await readAsxActions('BHP.AX', later, now.getTime());
+    expect(fetcher).not.toHaveBeenCalled();
+    await readAsxActions('BHP.AX', later, later);
+    expect(fetcher).toHaveBeenCalled();
   });
 });

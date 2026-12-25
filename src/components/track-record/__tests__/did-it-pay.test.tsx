@@ -70,6 +70,12 @@ describe('the answer', () => {
     expect(page()).toContain("Lyra could not read this share's splits, so it cannot say what it paid");
     expect(page()).not.toContain('became');
     expect(page()).not.toContain('88');
+    cleanup();
+    // The splits were read, so it does not say they were not: one is on the day of the sale.
+    show(ready(split, { trade: pretendTrade(split, NOW, () => [{ date: '2026-12-11', factor: 10, label: '10-for-1' }]) }));
+    expect(page()).toContain('The share split around the day of the sale, and Lyra cannot tell which side of the split its price is from');
+    expect(page()).not.toContain("could not read this share's splits");
+    expect(page()).not.toContain('88');
   });
 
   it('draws a loss the same way, with no softer words', () => {

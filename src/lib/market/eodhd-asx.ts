@@ -188,12 +188,13 @@ export async function readAsxFundamentals(symbol: string): Promise<AsxFundamenta
   return fundamentals;
 }
 
-export async function readAsxActions(symbol: string, nowMs: number): Promise<HoldingActions | null> {
+/** `splitsFrom`, in milliseconds: an answer kept from before that moment is asked for again. */
+export async function readAsxActions(symbol: string, nowMs: number, splitsFrom = 0): Promise<HoldingActions | null> {
   if (!asxFeedEnabled() || !isAsxSymbol(symbol)) return null;
   if (process.env.EODHD_ASX_FULL_HISTORY !== 'true') return null;
   const key = `eodhd:asx:actions:v1:${symbol}`;
   const kept = await cacheGet<HoldingActions>(key);
-  if (kept) return kept;
+  if (kept && (splitsFrom <= 0 || Date.parse(kept.readAt) >= splitsFrom)) return kept;
   const from = localDayIso(new Date(nowMs - 3653 * DAY_MS));
   const today = localDayIso(new Date(nowMs));
   const [dividendRows, splitRows] = await Promise.all([

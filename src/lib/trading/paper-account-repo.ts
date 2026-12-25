@@ -654,7 +654,7 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     const saleCost = (row: { quantity: number; risk_snapshot?: unknown }, price: number) => (paysCurrencyCost(row) ? currencyCostOn(price * Number(row.quantity), sym, account.currency) : 0);
     // The splits are only read when one could be there: a day has passed between the buy's price and the sale's.
     const became = (row: SavedBuy, splitsOf: SplitsOf) => (priceDay ? buyBecame(row, priceDay, splitsOf) : soldBuyBecame(row, now, splitsOf));
-    const splitsOf = await readTradeSplits(open.some((row) => became(row, () => null) === null) ? [sym] : []);
+    const splitsOf = await readTradeSplits(open.some((row) => became(row, () => null) === null) ? [sym] : [], sym);
     const factors = allKnown(open.map((row) => became(row, splitsOf)));
     const counted = factors && inLaterShares(open, factors);
     const charged = counted?.map((row) => ({ ...row, exitCurrencyCost: saleCost(row, exitPrice) ?? 0 })) ?? null;
@@ -699,6 +699,7 @@ export async function readPersistedSummary(
   supabase: ServerClient,
   userId: string,
   account: PaperAccount,
+  selling?: string,
 ): Promise<PaperAccountSummary | null> {
   const data = await getDashboardData();
   const signalOf = (symbol: string) => data.signals.find((s) => s.symbol === symbol);
@@ -743,7 +744,7 @@ export async function readPersistedSummary(
   ].map((row) => row.symbol);
   const [rates, splitsOf] = await Promise.all([
     paperRates([...((posRows ?? []) as DbPosition[]), ...tradeRows].map((row) => row.symbol), currency),
-    readTradeSplits(askSplits),
+    readTradeSplits(askSplits, selling),
   ]);
   const heldSplitsUnread = new Set<string>();
   const positions = ((posRows ?? []) as DbPosition[]).map((p) => {
@@ -781,13 +782,13 @@ export async function readPersistedSummary(
 /**
  * The practice account to show: the reader's own when they are signed in, an empty one marked signedOut
  * when nobody is, and null when it could not be read. The session store is only for a site with no
- * accounts at all.
+ * accounts at all. `selling`: the share about to be sold, whose splits are then asked for again (trade-splits-read.ts).
  */
-export async function getPaperAccountSummaryAuthAware(): Promise<PaperAccountSummary | null> {
-  return inTime(readSummary(), null);
+export async function getPaperAccountSummaryAuthAware(selling?: string): Promise<PaperAccountSummary | null> {
+  return inTime(readSummary(selling), null);
 }
 
-async function readSummary(): Promise<PaperAccountSummary | null> {
+async function readSummary(selling?: string): Promise<PaperAccountSummary | null> {
   const hasAccounts = siteHasAccounts();
   try {
     const writer = await resolveWriter();
@@ -795,7 +796,7 @@ async function readSummary(): Promise<PaperAccountSummary | null> {
     if (writer) {
       const account = await getOrCreateAccount(writer.supabase, writer.userId);
       if (account === 'no_currency') return { ...emptyPaperAccountSummary(), needsCurrency: true };
-      return account ? await readPersistedSummary(writer.supabase, writer.userId, account) : null;
+      return account ? await readPersistedSummary(writer.supabase, writer.userId, account, selling) : null;
     }
   } catch {
     return hasAccounts ? null : getInMemorySummary();

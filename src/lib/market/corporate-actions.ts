@@ -26,6 +26,8 @@ export interface CorporateActions {
   source?: 'stored' | 'live';
   /** False when the dividends are the stored rows and the live read for splits failed. */
   splitsKnown?: boolean;
+  /** When the splits were read, where that is not `readAt`: stored dividends can be days older than the splits beside them. */
+  splitsReadAt?: string;
   provider?: string;
 }
 
@@ -73,6 +75,16 @@ export function parseActions(json: unknown, readAt: string): CorporateActions | 
     splits: splits.sort((a, b) => a.date.localeCompare(b.date)),
     readAt,
   };
+}
+
+/**
+ * Whether a kept answer's splits were read at or after a moment. An answer is kept for hours, and a split takes effect
+ * at the open, so one kept from before the open does not know that day's. From 0 any kept answer will do.
+ */
+export function splitsReadSince(kept: Pick<CorporateActions, 'readAt' | 'source' | 'splitsReadAt'>, from: number): boolean {
+  // Stored dividends kept with no time for the splits beside them: when those were read is not known.
+  const readAt = kept.splitsReadAt ?? (kept.source === 'stored' ? undefined : kept.readAt);
+  return from <= 0 || (readAt !== undefined && Date.parse(readAt) >= from);
 }
 
 async function chart(symbol: string, from: number, to: number, query: string, fetchImpl: typeof fetch): Promise<unknown> {
@@ -144,19 +156,20 @@ async function readSplits(symbol: string, nowMs: number, fetchImpl: typeof fetch
  * "none". The stored rows come first (with the day they were read); the live read is only the fall-back
  * for a name with no stored row, or a stored read more than a few days old.
  */
-export async function readActions(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<CorporateActions | null> {
+export async function readActions(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch, splitsFrom = 0): Promise<CorporateActions | null> {
   if (!isTickerSymbol(symbol)) return null;
-  if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return readAsxActions(symbol, nowMs);
+  if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return readAsxActions(symbol, nowMs, splitsFrom);
   const key = `actions:v2:${symbol}`;
   const kept = await cacheGet<CorporateActions>(key);
-  if (kept) return kept;
+  // `splitsFrom` is a moment, in milliseconds: a kept answer whose splits were read before it is asked for again.
+  if (kept && splitsReadSince(kept, splitsFrom)) return kept;
   const stored = await readStoredDividends(symbol, nowMs, fetchImpl);
   const fresh = stored !== null && nowMs - Date.parse(stored.readAt) < STORED_FRESH_DAYS * DAY_S * 1000;
   if (stored && fresh) {
     const splits = await readSplits(symbol, nowMs, fetchImpl);
     const result: CorporateActions = { ...stored, splits: splits ?? [], source: 'stored', ...(splits ? {} : { splitsKnown: false }) };
     // Only a complete answer is kept: a failed splits read must not be pinned for six hours.
-    if (splits) await cacheSet(key, result, TTL_SECONDS);
+    if (splits) await cacheSet(key, { ...result, splitsReadAt: new Date(nowMs).toISOString() }, TTL_SECONDS);
     return result;
   }
   try {
@@ -203,17 +216,18 @@ export interface HoldingActions extends CorporateActions {
 
 /**
  * Actions for each symbol over a fixed window. It is told symbols only: what a reader paid, and when,
- * is compared against these where the record already is.
+ * is compared against these where the record already is. `splitsFrom` is as in `readActions`.
  */
 export async function readHoldingActions(
   symbols: ReadonlyArray<string>,
   nowMs: number = Date.now(),
   fetchImpl: typeof fetch = fetch,
+  splitsFrom = 0,
 ): Promise<Record<string, HoldingActions | null>> {
   const entries = await Promise.all(
     [...new Set(symbols)].map(async (symbol) => {
-      if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return [symbol, await readAsxActions(symbol, nowMs)] as const;
-      const actions = await readActions(symbol, nowMs, fetchImpl);
+      if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return [symbol, await readAsxActions(symbol, nowMs, splitsFrom)] as const;
+      const actions = await readActions(symbol, nowMs, fetchImpl, splitsFrom);
       if (!actions) return [symbol, null] as const;
       const lastSplit = actions.splits.at(-1)?.date;
       return [symbol, { ...actions, closes: lastSplit ? await readCloses(symbol, lastSplit, nowMs, fetchImpl) : {} }] as const;
