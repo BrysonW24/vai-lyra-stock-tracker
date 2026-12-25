@@ -313,6 +313,11 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (url.pathname.startsWith('/rest/v1/')) {
       const table = url.pathname.slice('/rest/v1/'.length);
       const known = table in data.tables;
+      // One reader's engine runs cannot be read, so the Model Lab's failed read has a picture too.
+      if (table === 'emerging_winner_runs' && reader === data.users.find((user) => user.email === 'missed-reader@example.test')?.id) {
+        note(`read ${table} -> failed on purpose`);
+        return send(500, { code: 'XX000', details: null, hint: null, message: 'made-up failure' });
+      }
       if (request.method === 'PATCH' && table === 'paper_trade_ideas') {
         const rows = read(data.tables[table], url.searchParams);
         for (const row of rows) Object.assign(row, JSON.parse(body));
