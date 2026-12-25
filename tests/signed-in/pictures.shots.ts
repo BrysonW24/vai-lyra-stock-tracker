@@ -8,6 +8,7 @@ import { expect, expectNoCrash, test } from '../e2e/support';
 import { AI_LOGO_STATES } from './ai-logo-states';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
+import { LEGAL_STATES } from './legal-states';
 import { LESSON_ORDERS_STATES } from './lesson-orders-states';
 import { LESSONS_LIST_STATES } from './lessons-list-states';
 import { LINE_STATES } from './line-states';
@@ -247,6 +248,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
   { name: 'all-six-measures', path: '/transparency/measures', user: reader('alerts-reader@example.test'), darkToo: true },
+  // Privacy, Terms and Disclaimer, folded and with a section opened.
+  ...LEGAL_STATES,
   // The marks on your line and the list under it.
   ...LINE_STATES,
   // The one return on Portfolio, held and sold shares together.
