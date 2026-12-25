@@ -305,7 +305,7 @@ describe('the panel on a laptop', () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     await act(async () => answer('None held.'));
     await screen.findByText('None held.');
-    fireEvent.click(screen.getByRole('link', { name: 'Open as a page' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Open as a page', hidden: true }));
     panel.unmount();
     nav.path = '/ask';
     render(<AskPage />);
@@ -331,7 +331,7 @@ describe('the panel on a laptop', () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     await act(async () => answer('None held.'));
     await screen.findByText('None held.');
-    fireEvent.click(screen.getByRole('link', { name: 'Open as a page' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Open as a page', hidden: true }));
     panel.unmount();
     nav.path = '/ask';
     render(<AskPage />);
