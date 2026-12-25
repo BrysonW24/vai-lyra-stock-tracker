@@ -26,7 +26,8 @@ function aboutWords(place: NextInput['place'], rows: NextRow[], holds: boolean):
   if (rows.length === 0) return undefined;
   if (place === 'sample') return 'To make this yours';
   if (rows.every((row) => row.kind === 'setup')) return 'To finish setting up';
-  return holds ? 'Facts Lyra holds about you today' : 'From the names you watch';
+  // A pretend trade can be the only thing kept, with nothing held.
+  return holds || rows.some((row) => row.key.startsWith('test:')) ? 'Facts Lyra holds about you today' : 'From the names you watch';
 }
 
 /**

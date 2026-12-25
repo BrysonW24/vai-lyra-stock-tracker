@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent } from '@/lib/calendar';
 import { holdingRows, nextRows, pastLimit, type NextInput } from '@/lib/next-rows';
+import type { TestResult } from '@/lib/trading/test-results';
 import type { PortfolioHolding, WatchlistRow } from '@/types/scanner';
 
 const NOW = new Date('2026-12-24T03:00:00Z');
@@ -35,6 +36,7 @@ function input(over: Partial<NextInput> = {}): NextInput {
     events: [OTHER], calendarSource: 'live', maxPositionPct: 25, now: NOW, account: DONE, ...over,
   };
 }
+const test = (over: Partial<TestResult> = {}): TestResult => ({ id: 'aaaa-1', symbol: 'NWR', days: 20, day: '2026-12-22', pct: 3.1, fundPct: 1.4, fund: 'Nasdaq-100 fund', ...over });
 const said = (over: Partial<NextInput> = {}) => nextRows(input(over)).rows.map((row) => row.text);
 const first = (over: Partial<NextInput> = {}) => nextRows(input(over)).rows[0];
 const heavy = [holding('CBA.AX', 38), holding('BHP.AX', 22), holding('CSL.AX', 20), holding('WDS.AX', 20)];
@@ -364,5 +366,60 @@ describe('past the reader\'s own limit, for Home\'s card', () => {
     const watchlist = [watch('CBA.AX', 90, 110)];
     expect(nextRows(input({ holdings: drawn, watchlist, maxPositionPct: 20 }))).toMatchObject({ rows: [], quiet: false });
     expect(nextRows(input({ holdings: drawn, watchlist, maxPositionPct: null }))).toMatchObject({ rows: [], quiet: true });
+  });
+});
+
+describe("a pretend trade's result", () => {
+  const tests = (...testResults: TestResult[]) => ({ account: { ...DONE, testResults } });
+
+  it('says how far ahead of its fund it is, that the money is pretend, and opens that test', () => {
+    // 3.1 less 1.4 is 1.7.
+    expect(first(tests(test()))).toEqual({
+      key: 'test:aaaa-1:20',
+      kind: 'look',
+      text: 'Your NWR test, day 20: 1.7 points ahead of the Nasdaq-100 fund',
+      detail: 'Pretend money · test +3.1%, fund +1.4% · Tue 22 Dec',
+      date: '2026-12-22',
+      action: { label: 'Open this test', href: '/track-record/trade/aaaa-1' },
+    });
+  });
+  it('words a loss as plainly as a gain', () => {
+    expect(first(tests(test({ pct: -2.5, fundPct: 0.4 })))).toMatchObject({
+      text: 'Your NWR test, day 20: 2.9 points behind the Nasdaq-100 fund',
+      detail: 'Pretend money · test -2.5%, fund +0.4% · Tue 22 Dec',
+    });
+    // Down, and still ahead of a fund that fell further.
+    expect(first(tests(test({ pct: -1, fundPct: -3 })))?.text).toBe('Your NWR test, day 20: 2.0 points ahead of the Nasdaq-100 fund');
+  });
+  it('says level, a fund with no price, and a fund it has no name for', () => {
+    expect(first(tests(test({ pct: 1.4 })))?.text).toBe('Your NWR test, day 20: level with the Nasdaq-100 fund');
+    expect(first(tests(test({ fundPct: null })))).toMatchObject({ text: 'Your NWR test, day 20: +3.1%', detail: 'Pretend money · no price for the Nasdaq-100 fund · Tue 22 Dec' });
+    expect(first(tests(test({ fund: null })))?.text).toBe('Your NWR test, day 20: 1.7 points ahead of the index fund');
+  });
+  it('is one row for several, and a new result is a new fact', () => {
+    const two = [test({ id: 'b', symbol: 'KSL', days: 5, day: '2026-12-23' }), test()];
+    const next = nextRows(input(tests(...two)));
+    expect(next.rows).toEqual([{
+      key: 'test:b@5,aaaa-1@20',
+      kind: 'look',
+      text: '2 results are in from your pretend trades',
+      detail: 'Pretend money · KSL day 5, NWR day 20',
+      date: '2026-12-23',
+      action: { label: 'Open your tests', href: '/track-record#pretend-trades' },
+    }]);
+    expect(first(tests(...two, test({ id: 'c' }), test({ id: 'd' })))?.detail).toBe('Pretend money · KSL day 5, NWR day 20, NWR day 20 and 1 more');
+  });
+  it('comes after a line reached and before a date coming, and "Not now" puts it away', () => {
+    const over = { ...tests(test()), events: [results('BHP.AX', '2026-12-29')], watchlist: [watch('BHP.AX', 120, 110)] };
+    expect(nextRows(input(over)).rows.map((row) => row.key.split(':')[0])).toEqual(['level', 'test', 'results']);
+    expect(nextRows(input({ ...over, putAway: new Set(['test:aaaa-1:20']) })).rows.map((row) => row.key.split(':')[0])).toEqual(['level', 'results']);
+  });
+  it('is said when the holdings did not load, and never on the sample', () => {
+    expect(said({ ...tests(test()), unavailable: true })).toEqual(['Your NWR test, day 20: 1.7 points ahead of the Nasdaq-100 fund']);
+    expect(nextRows(input({ ...tests(test()), place: 'sample' })).keys.some((key) => key.startsWith('test:'))).toBe(false);
+  });
+  it('leaves a quiet day quiet when there is none, and names a read that failed', () => {
+    expect(nextRows(input(tests()))).toMatchObject({ rows: [], quiet: true, unread: [] });
+    expect(nextRows(input({ account: { ...DONE, testResults: null } }))).toMatchObject({ rows: [], quiet: false, unread: ['your pretend trades'] });
   });
 });
