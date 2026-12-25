@@ -2,13 +2,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { addDays } from '@/lib/goal';
 import { BACKWARDS_MEANING } from '@/lib/goal-backwards';
-import { closeOn, colourNote, colourSymbols, goalColour, heldLots, type CloseSeries } from '@/lib/goal-colour';
+import type { HeldLot } from '@/lib/goal-backwards';
+import { SALES_WINDOW_DAYS, SOLD_COUNTED, closeOn, colourNote, colourSales, colourSymbols, goalColour, heldLots, salesSince, type CloseSeries } from '@/lib/goal-colour';
+import type { SoldLeftOut, SoldParcel, SoldShares } from '@/lib/true-return/sold-shares';
 import { goalCardPlan } from '@/lib/goal-now';
 import type { SavedGoal } from '@/lib/goal-input';
 import type { PortfolioHolding } from '@/types/scanner';
 
 vi.mock('server-only', () => ({}));
-const { readGoalColour } = await import('@/lib/goal-colour-read');
+// The sales read is given to each test; the real one, and what it reads from, is never reached here.
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
+vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({}) }));
+vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
+const { COLOUR_WAIT_MS, readGoalColour } = await import('@/lib/goal-colour-read');
 
 const TODAY = '2027-06-30';
 /** A close for every day of the last 300, by how many days ago the day was. */
@@ -21,8 +27,13 @@ const flat = () => 100;
 const fallingFor = (days: number) => (ago: number) => 100 - 0.2 * Math.max(0, days - ago);
 const holding = (over: Partial<PortfolioHolding> = {}): PortfolioHolding => ({ symbol: 'TST1.AX', quantity: 100, averagePrice: 90, currentPrice: 100, marketValue: 10_000, currency: 'AUD', purchaseDate: '2025-01-01T00:00:00Z', ...over }) as PortfolioHolding;
 const one = (currency: string) => (currency === 'AUD' ? 1 : currency === 'USD' ? 1.5 : null);
-const colour = (prices: Record<string, (ago: number) => number>, holdings = [holding()]) =>
-  goalColour(holdings, Object.fromEntries(Object.entries(prices).map(([symbol, price]) => [symbol, series(price)])), one, TODAY);
+const colour = (prices: Record<string, (ago: number) => number>, holdings = [holding()], soldLots: HeldLot[] = []) =>
+  goalColour(holdings, Object.fromEntries(Object.entries(prices).map(([symbol, price]) => [symbol, series(price)])), one, TODAY, soldLots);
+/** Made-up shares: 100 of TST1.AX bought in 2025 and sold `ago` days ago for what it then closed at. */
+const parcel = (ago: number, price: (ago: number) => number, over: Partial<SoldParcel> = {}): SoldParcel =>
+  ({ symbol: 'TST1.AX', currency: 'AUD', shares: 100, sharesToday: 100, boughtOn: '2025-01-01', cost: 9_000, soldOn: addDays(TODAY, -ago)!, worth: price(ago) * 100, tax: {}, ...over }) as SoldParcel;
+const leftOut = (ago: number | null, over: Partial<SoldLeftOut> = {}): SoldLeftOut => ({ symbol: 'KEST.AX', currency: 'AUD', soldOn: ago === null ? null : addDays(TODAY, -ago)!, shares: 50, reason: 'record', ...over });
+const sold = (parcels: SoldParcel[] = [], left: SoldLeftOut[] = []): SoldShares => ({ parcels, leftOut: left, kept: {} });
 
 describe('the close on a day', () => {
   const weekdays: CloseSeries = { dates: ['2027-06-24', '2027-06-25', '2027-06-28'], closes: [10, 11, 12] };
@@ -72,6 +83,57 @@ describe('the colour for a book', () => {
     expect(colour({ 'TST1.AX': fallingFor(20) }, [holding({ splitUnclear: true })])).toEqual({ state: 'unreadable', symbol: 'TST1.AX', missing: 'split' });
     expect(colour({ 'TST1.AX': fallingFor(20) }, [holding({ splitCheck: 'pending' })])).toMatchObject({ state: 'unreadable', missing: 'split' });
   });
+
+  it('says no price paid is saved, not that a price could not be read, for a share bought in the past months with none', () => {
+    const recent = addDays(TODAY, -40)!;
+    expect(colour({ 'TST1.AX': fallingFor(20) }, [holding({ averagePrice: 0, purchaseDate: `${recent}T00:00:00Z` })])).toEqual({ state: 'unreadable', symbol: 'TST1.AX', missing: 'cost' });
+    // Nothing paid saved and no closes either: still true, and it is the one the reader can fix.
+    expect(colour({}, [holding({ averagePrice: 0, purchaseDate: `${recent}T00:00:00Z` })])).toMatchObject({ state: 'unreadable', missing: 'cost' });
+    // Bought long ago, what was paid is never used: the closes alone give the colour.
+    expect(colour({ 'TST1.AX': fallingFor(20) }, [holding({ averagePrice: 0 })])).toMatchObject({ state: 'amber' });
+  });
+});
+
+describe('shares sold in the past months', () => {
+  const kept = holding({ symbol: 'TST2', currency: 'USD' });
+
+  it('a share that fell for three months and was then sold keeps the card red: it does not go blank because it was sold', () => {
+    const fall = fallingFor(120);
+    const sales = colourSales(sold([parcel(10, fall)]), TODAY);
+    expect(sales).toEqual({ lots: [{ symbol: 'TST1.AX', currency: 'AUD', quantity: 100, boughtPrice: 90, boughtOn: '2025-01-01', soldOn: addDays(TODAY, -10), soldPrice: fall(10) }] });
+    // Held today: one level share. On that alone there is no colour.
+    expect(colour({ TST2: flat }, [kept])).toEqual({ state: 'neutral' });
+    // With the sale read, the months it fell in still count, up to the day it was sold and at what it went for.
+    expect(colour({ TST2: flat, 'TST1.AX': fall }, [kept], 'lots' in sales ? sales.lots : [])).toMatchObject({ state: 'red', reasons: [{ symbol: 'TST1.AX', currency: 'AUD' }] });
+  });
+
+  it('counts a sold share in today’s shares after a split since', () => {
+    // 100 shares when sold, 1,000 after a 10-for-1 since: the closes are in today’s shares, so the lot is too.
+    expect(colourSales(sold([parcel(10, () => 80, { sharesToday: 1_000 })]), TODAY)).toMatchObject({ lots: [{ quantity: 1_000, boughtPrice: 9, soldPrice: 8 }] });
+  });
+
+  it('a sale in that time that cannot be counted means no colour and no fall sentence, and names the share', () => {
+    expect(colourSales(sold([parcel(10, fallingFor(120))], [leftOut(10)]), TODAY)).toEqual({ unread: 'KEST.AX' });
+    // A sale with no day is not known to be outside that time.
+    expect(colourSales(sold([], [leftOut(null, { reason: 'day' })]), TODAY)).toEqual({ unread: 'KEST.AX' });
+    // Nothing paid, or nothing left to count: not a sale the rule can read.
+    expect(colourSales(sold([parcel(10, flat, { cost: 0 })]), TODAY)).toEqual({ unread: 'TST1.AX' });
+    expect(colourSales(sold([parcel(10, flat, { sharesToday: 0 })]), TODAY)).toEqual({ unread: 'TST1.AX' });
+    const note = colourNote({ state: 'unreadable', symbol: 'KEST.AX', missing: 'sale' })!;
+    expect(note).toEqual({ kind: 'info', headline: 'Lyra cannot tell if your shares went backwards', lines: ['KEST.AX was sold in the past months, and Lyra cannot count that sale.'] });
+    expect(JSON.stringify(note)).not.toMatch(/fell|took off/);
+  });
+
+  it('leaves out a sale from before that time, counted or not', () => {
+    expect(salesSince(TODAY)).toBe(addDays(TODAY, -SALES_WINDOW_DAYS));
+    expect(colourSales(sold([parcel(SALES_WINDOW_DAYS, flat)], [leftOut(SALES_WINDOW_DAYS + 30)]), TODAY)).toEqual({ lots: [] });
+    expect(colourSales(sold([parcel(SALES_WINDOW_DAYS - 1, flat)]), TODAY)).toMatchObject({ lots: [{ symbol: 'TST1.AX' }] });
+  });
+
+  it('names a sold share whose closes could not be read, and gives no colour', () => {
+    const sales = colourSales(sold([parcel(10, fallingFor(120))]), TODAY);
+    expect(colour({ TST2: flat }, [kept], 'lots' in sales ? sales.lots : [])).toEqual({ state: 'unreadable', symbol: 'TST1.AX', missing: 'price' });
+  });
 });
 
 describe('what the card says', () => {
@@ -85,18 +147,21 @@ describe('what the card says', () => {
       kind: 'caution',
       headline: 'Your shares fell 3.1% in a month',
       lines: ['NVDA took off US$820.', 'BHP.AX took off A$960.'],
-      meaning: { label: 'What amber means', lines: [...BACKWARDS_MEANING.amber, BACKWARDS_MEANING.counted] },
+      meaning: { label: 'What amber means', lines: [...BACKWARDS_MEANING.amber, BACKWARDS_MEANING.counted, ...SOLD_COUNTED] },
     });
   });
 
   it('red: says it is the third fall in a row, first', () => {
     const note = colourNote({ state: 'red', changePct: -4.6, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -1450 }] })!;
-    expect(note).toMatchObject({ kind: 'trouble', headline: 'Your shares fell 4.6% in a month', lines: ['The third fall in a row of more than 1%.', 'NVDA took off US$1,450.'], meaning: { label: 'What red means', lines: [...BACKWARDS_MEANING.red, BACKWARDS_MEANING.counted] } });
+    expect(note).toMatchObject({ kind: 'trouble', headline: 'Your shares fell 4.6% in a month', lines: ['The third fall in a row of more than 1%.', 'NVDA took off US$1,450.'], meaning: { label: 'What red means', lines: [...BACKWARDS_MEANING.red, BACKWARDS_MEANING.counted, ...SOLD_COUNTED] } });
   });
 
   it('cannot tell: names the share, and offers the one thing the reader can add', () => {
     expect(colourNote({ state: 'unreadable', symbol: 'BHP.AX', missing: 'buy date' })).toEqual({ kind: 'info', headline: 'Lyra cannot tell if your shares went backwards', lines: ['BHP.AX has no buy date.'], link: { label: 'Add the date', href: '/holdings' } });
-    for (const missing of ['price', 'currency rate', 'split'] as const) {
+    expect(colourNote({ state: 'unreadable', symbol: 'BHP.AX', missing: 'cost' })).toEqual({ kind: 'info', headline: 'Lyra cannot tell if your shares went backwards', lines: ['BHP.AX has no price paid saved.'], link: { label: 'Add the price', href: '/holdings' } });
+    // True when one read failed that minute, and when there is none to read.
+    expect(colourNote({ state: 'unreadable', symbol: 'BHP.AX', missing: 'price' })!.lines).toEqual(['BHP.AX has no price Lyra could read.']);
+    for (const missing of ['price', 'currency rate', 'split', 'sale'] as const) {
       const note = colourNote({ state: 'unreadable', symbol: 'BHP.AX', missing })!;
       expect(note.lines[0]).toMatch(/^BHP\.AX .+\.$/);
       expect(note).not.toHaveProperty('link');
@@ -135,26 +200,50 @@ describe('the read before Home is drawn', () => {
     return prices[symbol] ? { ...series(prices[symbol]), lastDayFinished: true } : null;
   };
   const input = { holdings: [holding(), holding({ symbol: 'TST2', currency: 'USD' })], fx: { usdPer: { AUD: 0.65 } } as never, baseCurrency: 'AUD', today: TODAY };
+  const noSales = async () => sold();
 
   it('asks for a year of closes by ticker alone, once a share, and gives the colour', async () => {
     asked.length = 0;
-    expect(await readGoalColour(input, reads({ 'TST1.AX': fallingFor(20), TST2: flat }))).toMatchObject({ state: 'amber', reasons: [{ symbol: 'TST1.AX' }] });
+    expect(await readGoalColour(input, { read: reads({ 'TST1.AX': fallingFor(20), TST2: flat }), readSales: noSales })).toMatchObject({ state: 'amber', reasons: [{ symbol: 'TST1.AX' }] });
     expect(asked).toEqual(['TST1.AX', 'TST2']);
   });
 
   it('asks for nothing with no shares held', async () => {
     asked.length = 0;
-    expect(await readGoalColour({ ...input, holdings: [] }, reads({}))).toEqual({ state: 'neutral' });
+    expect(await readGoalColour({ ...input, holdings: [] }, { read: reads({}), readSales: noSales })).toEqual({ state: 'neutral' });
     expect(asked).toEqual([]);
   });
 
   it('names the share whose closes did not come', async () => {
-    expect(await readGoalColour(input, reads({ 'TST1.AX': fallingFor(20) }))).toEqual({ state: 'unreadable', symbol: 'TST2', missing: 'price' });
+    expect(await readGoalColour(input, { read: reads({ 'TST1.AX': fallingFor(20) }), readSales: noSales })).toEqual({ state: 'unreadable', symbol: 'TST2', missing: 'price' });
   });
 
   it('gives up without a colour when the closes are slow or the read throws, so Home is not held', async () => {
     const never = () => new Promise<null>(() => {});
-    expect(await readGoalColour(input, never as never, 20)).toBeNull();
-    expect(await readGoalColour({ ...input, holdings: null as never }, reads({}))).toBeNull();
+    expect(await readGoalColour(input, { read: never as never, readSales: noSales, waitMs: 20 })).toBeNull();
+    expect(await readGoalColour(input, { read: reads({}), readSales: never as never, waitMs: 20 })).toBeNull();
+    expect(await readGoalColour({ ...input, holdings: null as never }, { read: reads({}), readSales: noSales })).toBeNull();
+    // One and a half seconds, and no longer.
+    expect(COLOUR_WAIT_MS).toBe(1_500);
+  });
+
+  it('reads the sales first: a share sold in that time is priced too, and its fall still counts', async () => {
+    asked.length = 0;
+    const fall = fallingFor(120);
+    const only = { ...input, holdings: [holding({ symbol: 'TST2', currency: 'USD' })] };
+    expect(await readGoalColour(only, { read: reads({ TST2: flat }), readSales: noSales })).toEqual({ state: 'neutral' });
+    asked.length = 0;
+    expect(await readGoalColour(only, { read: reads({ TST2: flat, 'TST1.AX': fall }), readSales: async () => sold([parcel(10, fall)]) })).toMatchObject({ state: 'red', reasons: [{ symbol: 'TST1.AX' }] });
+    expect(asked).toEqual(['TST2', 'TST1.AX']);
+  });
+
+  it('gives no colour and asks for no closes when a sale in that time cannot be counted, or the sales could not be read', async () => {
+    asked.length = 0;
+    const falling = reads({ 'TST1.AX': fallingFor(120), TST2: flat });
+    expect(await readGoalColour(input, { read: falling, readSales: async () => sold([], [leftOut(10)]) })).toEqual({ state: 'unreadable', symbol: 'KEST.AX', missing: 'sale' });
+    expect(await readGoalColour(input, { read: falling, readSales: async () => null })).toBeNull();
+    expect(asked).toEqual([]);
+    // The same book with the sale from before that time is red, as it is with no sale.
+    expect(await readGoalColour(input, { read: falling, readSales: async () => sold([], [leftOut(SALES_WINDOW_DAYS + 5)]) })).toMatchObject({ state: 'red' });
   });
 });

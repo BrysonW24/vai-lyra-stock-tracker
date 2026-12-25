@@ -235,8 +235,9 @@ export function soldFromLots(lots: ReadLot[], splits: Record<string, SplitAction
  * Every sale Lyra knows of, each counted once: those saved from broker files, and those in this device's log that no
  * file has. This is what a return or a tax figure reads, never `soldShares` and `soldFromLots` side by side: a sale
  * typed by hand and then imported is in both.
- * Nothing calls this yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with
- * whatever calls it first.
+ * The goal card's colour calls this for a signed-in reader (goal-colour-read.ts). No return or tax figure calls it
+ * yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with whatever return
+ * calls it first.
  * Where the rows cannot tell, a real sale may be left out. It is named as `twice` when a file with no trade numbers
  * was imported at noon and again after another sale of the same count or price that day, and when a typed sale is of a
  * day a file has another sale of the share. It is left out with no word when it is typed with the very day, count and

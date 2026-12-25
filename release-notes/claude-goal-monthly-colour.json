@@ -2,8 +2,9 @@
   "title": "Your goal card turns amber or red when your shares keep going backwards",
   "highlights": [
     "Amber shows after more than a month of your shares going backwards, and red after three months of it, with the one or two shares that took the most off.",
-    "One tap shows what the colour means.",
+    "Shares you sold in those months still count, up to the day you sold them, where a broker's file listed the sale.",
+    "One tap shows what the colour means and what is counted.",
     "Being behind your path never gets a colour.",
-    "When Lyra cannot tell, the card names the share and what is missing."
+    "When Lyra cannot tell, the card gives no colour and names the share and what is missing."
   ]
 }
