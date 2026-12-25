@@ -13,6 +13,7 @@ import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { edgarFilingUrl, type FilingRow } from '@/lib/investor-filings';
 import type { MarketQuote } from '@/lib/market/quote';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import { mayName } from '@/lib/small-names';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
@@ -282,6 +283,9 @@ function dataCentres(quotes: MarketQuote[]): FullRow[] {
 export function ownSections(input: OwnInputs, date: string): FullSection[] {
   const { days, session } = nameDays(input.scans, input.prior ?? []);
   const all = [...days.values()];
+  // The lists the reader did not ask for leave out a small company they do not hold or watch, as the message does.
+  const named = mayName([...(input.holdings ?? []), ...(input.watched ?? []).map((w) => w.symbol)]);
+  const listed = all.filter((d) => named(d.symbol));
   const names = new Map((input.companies ?? []).map((r) => [r.symbol, r.company_name ?? undefined]));
   const due = new Map((input.earnings ?? []).filter((e) => e.date >= date && e.date <= addDays(date, 14)).map((e) => [e.symbol, e.date]));
   const results = (symbol: string) => due.has(symbol) && `Results ${sessionLabel(due.get(symbol)!)}`;
@@ -296,12 +300,12 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
   const hourly = (symbols: string[]) => (symbols.some((symbol) => days.get(symbol)?.score != null) ? HOURLY_SCREEN_LINES : []);
   const watched = (input.watched ?? []).filter((w) => valid(w.symbol));
   const gained = (d: NameDay) => (d.score !== null && d.priorScore !== null ? d.score - d.priorScore : 0);
-  const strong = all.filter((d) => d.status === 'strong_setup' && d.priorStatus !== undefined && d.priorStatus !== 'strong_setup').sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  const firming = all.filter((d) => isSetup(d.status) && gained(d) >= 5 && !strong.includes(d)).sort((a, b) => gained(b) - gained(a));
-  const fading = all.filter((d) => isSetup(d.priorStatus) && gained(d) <= -5).sort((a, b) => gained(a) - gained(b));
-  const low = all.filter((d) => isSetup(d.status) && d.low !== null && d.low >= 0 && d.low <= 5).sort((a, b) => a.low! - b.low!);
-  const cheap = all.filter((d) => d.close !== null && d.close > 0 && d.close < 5).sort((a, b) => a.close! - b.close!);
-  const moved = all.flatMap((d) => (d.change === null ? [] : [{ symbol: d.symbol, change: d.change }])).sort((a, b) => a.change - b.change);
+  const strong = listed.filter((d) => d.status === 'strong_setup' && d.priorStatus !== undefined && d.priorStatus !== 'strong_setup').sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const firming = listed.filter((d) => isSetup(d.status) && gained(d) >= 5 && !strong.includes(d)).sort((a, b) => gained(b) - gained(a));
+  const fading = listed.filter((d) => isSetup(d.priorStatus) && gained(d) <= -5).sort((a, b) => gained(a) - gained(b));
+  const low = listed.filter((d) => isSetup(d.status) && d.low !== null && d.low >= 0 && d.low <= 5).sort((a, b) => a.low! - b.low!);
+  const cheap = listed.filter((d) => d.close !== null && d.close > 0 && d.close < 5).sort((a, b) => a.close! - b.close!);
+  const moved = listed.flatMap((d) => (d.change === null ? [] : [{ symbol: d.symbol, change: d.change }])).sort((a, b) => a.change - b.change);
   const up = moved.filter((d) => d.change > 0);
   const down = moved.filter((d) => d.change < 0);
   const sections: FullSection[] = [
@@ -342,7 +346,7 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
     },
     {
       id: 'scanned',
-      title: `The ${moved.length} names Lyra scans`,
+      title: listed.length < all.length ? `${moved.length} of the names Lyra scans` : `The ${moved.length} names Lyra scans`,
       rows:
         moved.length >= 5
           ? [

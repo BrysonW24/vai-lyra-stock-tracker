@@ -44,6 +44,7 @@ from workers.stock_scanner.review_job import (
     send_periodic_reviews,
 )
 from workers.stock_scanner.score_label import SCORE_UNTESTED
+from workers.stock_scanner.small_names import has_small, is_small, may_be_named, own_symbols
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -297,7 +298,9 @@ def send_digests(
     daily_since = now - timedelta(hours=24)
     daily_signals = repo.load_latest_signals_snapshot(settings.default_timeframe, daily_since)
     # Read once for the run: the same few names for every reader.
-    daily_moves = day_moves(repo, settings.default_timeframe, strongest(daily_signals), now)
+    # A small company is named only to a reader who holds or watches it, so its move is read as well.
+    small_strong = [row for row in daily_signals if is_small(str(row.get("symbol") or "")) and str(row.get("signal_status")) == "strong_setup"]
+    daily_moves = day_moves(repo, settings.default_timeframe, [*strongest(may_be_named(daily_signals)), *small_strong], now)
 
     weekly_signals: list[dict[str, Any]] = []
     if is_friday:
@@ -349,7 +352,9 @@ def send_digests(
             else:
                 note("weekly_report", log_dispatch_skip(LOGGER, "weekly_report", user_id, "weekly_off"))
 
+        own = own_symbols(repo, user_id) if any(has_small(signals) for _, _, signals, _ in jobs) else set()
         for notification_type, window_label, signals, since in jobs:
+            signals = may_be_named(signals, own)
             alerts = repo.load_alerts_since(since, user_id=user_id)
             weekly_report = notification_type == "weekly_report"
             title, body, payload = compose_digest(signals, alerts, window_label, None if weekly_report else daily_moves, whole_window=weekly_report)

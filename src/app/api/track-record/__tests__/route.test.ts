@@ -55,6 +55,24 @@ describe('GET /api/track-record', () => {
     resetCacheForTests();
   });
 
+  it('keeps small companies out of the main figures, counts them, and leaves the market test alone', async () => {
+    const row = (symbol: string, day: string, return_20d: number) => ({
+      symbol, signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', signal_score: 80, return_1d: null, return_5d: null, return_20d, return_60d: null,
+      scan_return_20d: 1, index_return_20d: 1, signal_candle_time: `${day}T14:30:00+00:00`,
+    });
+    const large = [row('NVDA', '2026-10-01', 4), row('MSFT', '2026-10-02', 2)];
+    const read = async (rows: unknown[]) => {
+      resetCacheForTests();
+      hoisted.client = clientWithRows(rows);
+      return (await (await GET(request())).json()) as Record<string, unknown>;
+    };
+    const without = await read(large);
+    const mixed = await read([...large, row('LUNR', '2026-10-05', 90)]);
+    for (const part of ['totalOutcomes', 'groups', 'window', 'calibration']) expect(mixed[part]).toEqual(without[part]);
+    expect([without.smallLeftOut, mixed.smallLeftOut]).toEqual([0, 1]);
+    expect(mixed.scoreTest).not.toEqual(without.scoreTest);
+  });
+
   describe('the last good answer', () => {
     interface Kept { ok: boolean; totalOutcomes: number; measuredAt: string }
     const outcomes = (count: number) => Array.from({ length: count }, (_, i) => ({

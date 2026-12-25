@@ -19,6 +19,7 @@ import { isDay, type DayClose, type Idea, type OwnName, type Reason, type Risk, 
 import { INSIDER_WINDOW_DAYS, insiderReason } from '@/lib/ingestion/sourced-reasons';
 import { closeOn, exchangeOf, tradingDaysBetween } from '@/lib/market-calendar';
 import { oncePerStretch, SCORE_CHANGED_ON, testScore, type ScoreTestRow } from '@/lib/score-test';
+import { isSmallName } from '@/lib/small-names';
 import { WIN_THRESHOLD_PCT } from '@/lib/track-record';
 
 /** A setup from an older session than this is not today's. */
@@ -101,13 +102,16 @@ export function runCloses(all: GoalIdeaRows['closes'], symbol: string, from: Day
   return mine.map(({ on, close }) => ({ on, close }));
 }
 
-/** Each strong setup's move over the next 20 trading days, in percent, counted as `strongRecord` counts them. */
+/**
+ * Each strong setup's move over the next 20 trading days, in percent, counted as `strongRecord` counts them. Small
+ * companies are left out, so theirs are never mixed into a record told about a large one.
+ */
 export function strongMoves(outcomes: ScoreTestRow[]): number[] {
   const since = SCORE_CHANGED_ON ? Date.parse(SCORE_CHANGED_ON) : -Infinity;
   const at = (row: ScoreTestRow) => Date.parse(row.signal_candle_time ?? '');
   const live = outcomes.filter((row) => row.symbol && at(row) >= since);
   const from = live.reduce((first, row) => Math.min(first, at(row)), Infinity);
-  return oncePerStretch(live.filter((row) => row.signal_status === 'strong_setup'), from).flatMap((row) => finite(row.return_20d) ?? []);
+  return oncePerStretch(live.filter((row) => row.signal_status === 'strong_setup' && !isSmallName(row.symbol)), from).flatMap((row) => finite(row.return_20d) ?? []);
 }
 
 /**
@@ -194,8 +198,9 @@ export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
   // The picture draws a bar for each one, so each one's move goes with the count.
   const record = counted && { ...counted, moves: strongMoves(rows.outcomes).sort((a, b) => a - b), cost: WIN_THRESHOLD_PCT };
 
-  // With no industry on file it may be a fund, which is not a company to look at.
-  const companies = new Map(rows.companies.flatMap((c) => (c.company_name?.trim() && c.industry?.trim() ? [[name(c.symbol), c] as const] : [])));
+  // With no industry on file it may be a fund, which is not a company to look at. A small company is never offered:
+  // the message only shows companies the reader does not hold or watch.
+  const companies = new Map(rows.companies.flatMap((c) => (!isSmallName(c.symbol) && c.company_name?.trim() && c.industry?.trim() ? [[name(c.symbol), c] as const] : [])));
   const bought = insiderBuys(rows.insiders, new Set(companies.keys()), date);
   const sold = new Map<string, QuarterSales>();
   for (const row of rows.sales) if (isDay(row.quarterTo) && row.quarterTo > (sold.get(name(row.symbol))?.quarterTo ?? '')) sold.set(name(row.symbol), row);

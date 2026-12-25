@@ -15,6 +15,7 @@ import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-tem
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { isTradingDayOn } from '@/lib/market-calendar';
+import { mayName } from '@/lib/small-names';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
@@ -403,18 +404,23 @@ export interface ComposedRead {
   keys: string[];
 }
 
-/** What a read may show this reader: nothing they muted, and no market called open once its bell has rung. */
+/**
+ * What a read may show this reader: nothing they muted, no scanned small company they do not hold or watch, and no
+ * market called open once its bell has rung.
+ */
 export function forReader(raw: Inputs, ms: number): { input: Inputs; world: WorldSnapshot | null; allowed: (symbol: string) => boolean } {
   const muted = new Set(raw.mutedSymbols ?? []);
   const topics = new Set((raw.mutedThemes ?? []).map((t) => t.toLowerCase()));
   const allowed = (symbol: string) => !muted.has(symbol) && !themeOf(symbol).some((id) => topics.has(id));
+  const named = mayName([...(raw.holdings ?? []), ...(raw.watched ?? []).map((w) => w.symbol)]);
+  const scanned = (symbol: string) => allowed(symbol) && named(symbol);
   // A market the board's copy calls open has shut once its bell has rung: its figures are then that day's.
   const world = raw.world ? { ...raw.world, moves: raw.world.moves.filter((m) => allowed(m.symbol)).map((m) => (m.trading && bellRung(m, ms) ? { ...m, trading: false } : m)) } : null;
   const input: Inputs = {
     ...raw,
     world,
-    scans: raw.scans.filter((s) => allowed(s.symbol)),
-    events: (raw.events ?? []).filter((e) => !valid(e.subject) || allowed(e.subject)),
+    scans: raw.scans.filter((s) => scanned(s.symbol)),
+    events: (raw.events ?? []).filter((e) => !valid(e.subject) || scanned(e.subject)),
     reports: raw.reports.filter((r) => allowed(r.symbol)),
     smallCaps: raw.smallCaps?.filter((m) => allowed(m.symbol)),
     largeCaps: raw.largeCaps?.filter((m) => allowed(m.symbol)),
