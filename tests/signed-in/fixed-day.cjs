@@ -44,8 +44,6 @@ function ideaBars(count) {
 const steady = (from, to) => (count) => Array.from({ length: count }, (_, i) => ({ close: Math.round((from + ((to - from) * i) / (count - 1)) * 10_000) / 10_000, volume: 1_000_000 }));
 const PRICES = {
   [IDEA]: { currency: 'USD', bars: ideaBars },
-  // The one chosen from Plan's list (plan.loop.ts).
-  KO: { currency: 'USD', bars: steady(62, 70) },
   QQQ: { currency: 'USD', bars: steady(520, 620) },
   'USDAUD=X': { currency: 'AUD', bars: steady(1.5, 1.5385) },
   'AUDUSD=X': { currency: 'USD', bars: steady(0.6667, 0.65) },
