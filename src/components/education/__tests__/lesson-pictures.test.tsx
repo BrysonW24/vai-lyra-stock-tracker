@@ -36,7 +36,7 @@ const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) 
 describe('a picture-first lesson', () => {
   it('leads with its picture, then the headline, the reading and a screen to try', () => {
     play('managing-emotions', 1);
-    const picture = screen.getByRole('img', { name: /falls from \$100 to \$60 in seven weeks/ });
+    const picture = screen.getByRole('img', { name: /falls from \$100 to \$60 by week 7/ });
     const headline = screen.getByRole('heading', { level: 2, name: 'Fear is loudest near the low.' });
     const reading = screen.getByText('Not every fall recovers, which is why an exit is chosen early.');
     const row = screen.getByRole('link', { name: /Try it/ });
@@ -50,7 +50,7 @@ describe('a picture-first lesson', () => {
   it('names the parts on the picture, and says them once to a screen reader', () => {
     const { container } = play('managing-emotions', 1);
     const labels = [...container.querySelectorAll('[data-marked-label]')];
-    expect(labels.map((label) => label.textContent)).toEqual(['Sold here, $60', 'Six weeks on, $78']);
+    expect(labels.map((label) => label.textContent)).toEqual(['Sold here, $60', 'Five weeks on, $78']);
     for (const label of labels) expect(label.getAttribute('aria-hidden')).toBe('true');
     expect(container.querySelector('[data-shade="positive"]')).toBeTruthy();
     expect(container.querySelector('[data-shape="sell"]')).toBeTruthy();

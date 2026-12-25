@@ -68,7 +68,8 @@ export function TodayCard() {
         <div className={kitLabelClass}>Today · {lesson.minutes} minutes</div>
         <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{lesson.title}</h2>
         <p className="mt-[2px] text-sub font-medium text-ink-2">
-          {today.track.title} · lesson {today.n} of {today.track.lessons.length}
+          {/* A track that carries on from another calls its first lesson 6, so this counts its place without the word. */}
+          {`${today.track.title} · ${today.track.startsAt ? '' : 'lesson '}${today.n} of ${today.track.lessons.length}`}
         </p>
       </div>
       <div className="px-[16px]">
