@@ -18,6 +18,8 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
   );
   expect(PHONE, 'the phone shows the cards this test is about').toEqual(expect.arrayContaining(['watching', 'telegram', 'setups', 'movers', 'new-this-week', 'coming-up', 'alerts']));
   expect(new Set(PHONE).size, 'no card is on the phone twice').toBe(PHONE.length);
+  // Lyra's order since 25 Dec: your own money, what needs you, then the opportunities, ahead of the market.
+  expect(PHONE.slice(0, 3), 'Ones to watch is third on a phone').toEqual(['book', 'needs-you', 'setups']);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
@@ -45,6 +47,8 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
     expect(side.ids).toEqual(PHONE.filter((id) => side.ids.includes(id)));
   }
   expect(first.left.ids).toContain('telegram');
+  // About 305px tall whatever it says, and what brings the left column down to the right one for a reader who owns something.
+  expect(first.left.ids).toContain('moved');
   // Near each other: the blank beside the longer column is less than the smallest move could close, a short card's
   // height. It was about 650px.
   const blank = Math.abs(first.left.bottom - first.right.bottom);
