@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import type { Server } from 'node:http';
+import { readWorldToday } from '@/lib/world-today/read';
+import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
 import { read, startStandIn, tokenFor } from './stand-in.mjs';
 
@@ -49,6 +51,18 @@ describe('the stand-in for Supabase', () => {
     await as(ALERTS).from('profiles').update({ display_name: 'Changed' }).eq('id', ALERTS);
     const after = await as(ALERTS).from('profiles').select('display_name').eq('id', ALERTS).maybeSingle();
     expect(after.data?.display_name).toBe('Sample Reader');
+  });
+
+  it('holds a busy day of market charts that the app reads whole', async () => {
+    const read = await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT}`, 'sample-anon-key');
+    if (read.status !== 'ok' || !read.full) throw new Error(`the charts read as ${read.status}`);
+    const states = [...daysOf(read.full).values()].map(({ state }) => state);
+    const count = (state: string) => states.filter((one) => one === state).length;
+    expect({ ok: count('ok'), late: count('late'), stuck: count('stuck'), none: count('none') }).toEqual({ ok: read.latest.summary.current, late: 2, stuck: 1, none: 0 });
+    const { changed, moves, pair } = worldOf(read.full);
+    expect(changed.charts).toBeGreaterThan(30);
+    expect(changed.groups.map(({ title }) => title)).toEqual(['Trend turned', 'Crossed an average', 'Yearly high or low']);
+    expect([moves.length > 0, pair !== null]).toEqual([true, true]);
   });
 
   it('filters, orders and limits rows', () => {

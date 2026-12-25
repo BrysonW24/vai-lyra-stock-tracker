@@ -35,19 +35,19 @@ export function WhatChanged({ world, page = false }: { world: World; /** On its 
           {parts.map((part) => (
             <div key={part.title ?? title} className="grid gap-[6px]">
               {part.title ? <GroupLabel>{part.title}</GroupLabel> : null}
-              <TrendTiles label={part.title ? `${title}, ${part.title}` : title} tiles={part.turns.map(({ dir, ...turn }) => ({ ...turn, mark: dir }))} />
+              <TrendTiles alone label={part.title ? `${title}, ${part.title}` : title} tiles={part.turns.map(({ dir, ...turn }) => ({ ...turn, mark: dir }))} />
             </div>
           ))}
         </Card>
       ))}
       {moves.length ? (
         <Card title="Biggest moves, 20 days" note="The largest in each market, over 20 trading days">
-          <MoveBars label="Biggest moves, 20 days" rows={bars(moves)} />
+          <MoveBars wholeNames label="Biggest moves, 20 days" rows={bars(moves)} />
         </Card>
       ) : null}
       {pair ? (
         <Card title="A pair that disagrees" note={pair.same ? 'They usually lean the same way' : 'They usually lean opposite ways'}>
-          <MoveBars label="A pair that disagrees" rows={bars(pair.moves)} />
+          <MoveBars wholeNames label="A pair that disagrees" rows={bars(pair.moves)} />
         </Card>
       ) : null}
     </div>

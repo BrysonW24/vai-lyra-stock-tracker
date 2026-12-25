@@ -8,7 +8,7 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json and world-rows.mjs, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
  * It never keeps a write. Every request is listed in REQUEST_LOG, so a screen that asks for a table
  * with no sample rows can be seen.
@@ -17,6 +17,7 @@ import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { worldRows } from './world-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STAND_IN_PORT = 54399;
@@ -115,6 +116,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
     return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
   });
+  Object.assign(data.tables, worldRows(started));
   if (logFile) {
     mkdirSync(dirname(logFile), { recursive: true });
     writeFileSync(logFile, '');

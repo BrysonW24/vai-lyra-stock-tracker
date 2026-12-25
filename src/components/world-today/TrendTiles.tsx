@@ -12,12 +12,13 @@ const SHAPE_FILL = { up: 'fill-positive', flat: 'fill-ink-3', down: 'fill-negati
 
 /**
  * Markets as small tiles, as daily-charts/index.html draws the wall: three across on the smallest phone, four on
- * the rest, and with `wide` ten across on a laptop. Direction shows by shape as well as colour. Each opens the
+ * the rest and ten on a laptop. Names that stand alone ("Singapore shares") are longer, so with `alone` the tiles are
+ * wider and a name that needs it goes on two lines. Direction shows by shape as well as colour. Each opens the
  * chart's page. `label` names the list, `frame` what a tile's direction is of ("week trend").
  */
-export function TrendTiles({ tiles, label, frame, wide = false }: { tiles: TrendTile[]; label: string; frame?: string; wide?: boolean }) {
+export function TrendTiles({ tiles, label, frame, alone = false }: { tiles: TrendTile[]; label: string; frame?: string; alone?: boolean }) {
   return (
-    <ul aria-label={label} className={`grid grid-cols-3 gap-[4px] min-[360px]:grid-cols-4 ${wide ? 'xl:grid-cols-10' : ''}`}>
+    <ul aria-label={label} className={`grid gap-[4px] ${alone ? 'grid-cols-[repeat(auto-fill,minmax(124px,1fr))]' : 'grid-cols-3 min-[360px]:grid-cols-4 xl:grid-cols-10'}`}>
       {tiles.map(({ id, short, name, mark, why }) => (
         <li key={id} className="min-w-0">
           <Link
@@ -28,7 +29,7 @@ export function TrendTiles({ tiles, label, frame, wide = false }: { tiles: Trend
             data-mark={mark ?? 'none'}
             className={`grid min-h-[44px] content-between rounded-[6px] px-[5px] py-[4px] text-small font-medium transition hover:opacity-80 ${mark ? `${FILL[mark]} text-ink` : 'border border-dashed border-line-strong text-ink-3'}`}
           >
-            <span className="truncate">{short}</span>
+            <span className={alone ? 'break-words' : 'truncate'}>{short}</span>
             {mark ? (
               <svg aria-hidden viewBox="0 0 10 10" className={`h-[10px] w-[10px] ${SHAPE_FILL[mark]}`}>
                 <path d={SHAPE[mark]} />
