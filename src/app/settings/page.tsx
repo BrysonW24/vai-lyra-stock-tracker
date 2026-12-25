@@ -1,6 +1,6 @@
 import { Database, Palette } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { ListCard, PlainRow } from "@/components/ScreenKit";
+import { PlainRow } from "@/components/ScreenKit";
 import { PageHeader } from "@/components/ScreenKitForms";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { getDashboardData } from "@/lib/data";
@@ -22,24 +22,11 @@ export default async function SettingsPage() {
         <SettingsPanel
           data={data}
           navigation={
-            <ListCard label="More settings">
-              <PlainRow
-                name="Appearance"
-                second="Theme, view and the short menu"
-                href="/account/appearance"
-                icon={Palette}
-                chevron
-              />
+            <>
+              <PlainRow name="Appearance" href="/account/appearance" icon={Palette} chevron />
               {/* Off the Explore menu, so it is reached from here. */}
-              <PlainRow
-                name="Stored data"
-                second="What Lyra keeps, as stored"
-                href="/data"
-                icon={Database}
-                group="research"
-                chevron
-              />
-            </ListCard>
+              <PlainRow name="Stored data" href="/data" icon={Database} chevron />
+            </>
           }
         />
       </div>

@@ -1,7 +1,7 @@
 /** The same sections, built from what this browser holds - and the erasing of them. */
 import { chosenProfileCurrency, loadAi, loadProfile } from '@/lib/account';
 import { readOwn } from '@/lib/device-owner';
-import { loadAlertPrefs } from '@/lib/alert-prefs';
+import { hasStoredAlertPrefs, loadAlertPrefs } from '@/lib/alert-prefs';
 import { loadDevicePlans } from '@/lib/holding-plans';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalTradeLogs } from '@/lib/local-trades';
@@ -31,6 +31,16 @@ export function deviceSections(): KnowsSection[] {
   const watchlist = loadLocalWatchlist();
   const alerts = loadAlertPrefs();
   const preference = saved('lyra.preferences.v1') ? loadDeviceProfile() : null;
+  const messages = messageSection(
+    {
+      quietHoursEnabled: alerts.quietHoursEnabled,
+      quietStart: alerts.quietStart,
+      quietEnd: alerts.quietEnd,
+      schedule: preference?.schedule ?? null,
+      timezone: preference?.schedule.timezone,
+    },
+    'device',
+  );
   return [
     setupSection(
       {
@@ -58,16 +68,8 @@ export function deviceSections(): KnowsSection[] {
       },
       'device',
     ),
-    messageSection(
-      {
-        quietHoursEnabled: alerts.quietHoursEnabled,
-        quietStart: alerts.quietStart,
-        quietEnd: alerts.quietEnd,
-        schedule: preference?.schedule ?? null,
-        timezone: preference?.schedule.timezone,
-      },
-      'device',
-    ),
+    // Lyra's own defaults are not a choice this reader made.
+    hasStoredAlertPrefs() || preference ? messages : { ...messages, facts: [] },
     noticedSection({ profile: preference }, 'device'),
     deviceAiSection(),
   ];
