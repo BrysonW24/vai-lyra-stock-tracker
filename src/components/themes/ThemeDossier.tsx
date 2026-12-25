@@ -6,6 +6,7 @@ import { DataUnavailable } from '@/components/DataUnavailable';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { useState } from 'react';
+import { useKeptOpen } from '@/components/themes/use-kept-open';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
@@ -35,6 +36,8 @@ import {
 
 interface ThemeDossierProps {
   theme: Theme;
+  /** Where Back goes: the theme's own page when this is its longer idea, else the theme list. */
+  backHref?: string;
   nodes: SupplyChainNode[];
   companies: ScoredCompany[];
   events: CapitalEvent[];
@@ -188,12 +191,11 @@ function quarterOf(periodEnd: string | undefined): string | null {
 /** How many companies show before Show all, as the render keeps the list short. */
 const TOP_COMPANIES = 5;
 
-export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
+export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
-  const [openCompany, setOpenCompany] = useState<string | null>(null);
-  const [allCompanies, setAllCompanies] = useState(false);
+  const [{ company: openCompany, all: allCompanies }, keepOpen] = useKeptOpen();
 
   const sortedNodes = [...nodes].sort((a, b) => a.layer - b.layer);
   const sortedEvents = [...events].sort((a, b) => b.date.localeCompare(a.date));
@@ -213,7 +215,7 @@ export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}
   return (
     <div className="min-w-0 space-y-[12px]">
       {/* The render writes the stage into the sub ("Early · 16 companies"), in the same words as the theme list. */}
-      <PageHeader title={theme.name} sub={themeStageLine(theme.maturity, companies.length)} backHref="/themes" />
+      <PageHeader title={theme.name} sub={themeStageLine(theme.maturity, companies.length)} backHref={backHref} />
       <section className="terminal-panel rounded-card p-[16px]">
         <h2 className="text-body font-semibold text-ink">The idea</h2>
         <p className="mt-1 text-sub text-ink-2">{theme.thesis}</p>
@@ -257,7 +259,7 @@ export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}
             <li key={company.symbol} className="border-b border-line last:border-b-0">
               <button
                 type="button"
-                onClick={() => setOpenCompany(open ? null : company.symbol)}
+                onClick={() => keepOpen({ company: open ? null : company.symbol })}
                 aria-expanded={open}
                 className="flex min-h-[52px] w-full items-center gap-[12px] py-[10px] text-left"
               >
@@ -301,7 +303,7 @@ export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}
           );
         })}
       </ListCard>
-      {companies.length > shownCompanies.length && <Action quiet wide onClick={() => setAllCompanies(true)}>{`Show all ${companies.length}`}</Action>}
+      {companies.length > shownCompanies.length && <Action quiet wide onClick={() => keepOpen({ all: true })}>{`Show all ${companies.length}`}</Action>}
 
       <Action quiet wide href={`/supply-chain?theme=${theme.slug}`}>See who supplies whom</Action>
 

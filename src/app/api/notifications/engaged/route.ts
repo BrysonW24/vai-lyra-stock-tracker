@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
@@ -23,12 +25,9 @@ export async function POST(request: NextRequest) {
   const rl = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'notification_engaged', capacity: 20, windowMs: 60_000 });
   if (!rl.allowed) return NextResponse.json({ ok: false }, { status: 429 });
 
-  let body: { nid?: string; ch?: string };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false }, { status: 400 });
-  }
+  const { body, tooLarge } = await readJsonCapped<{ nid?: string; ch?: string }>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return tooLargeAnswer('That is too much to send at once, so nothing was kept.');
+  if (!body) return NextResponse.json({ ok: false }, { status: 400 });
   const nid = (body.nid ?? '').trim();
   const channel = CHANNELS.has((body.ch ?? '').trim()) ? (body.ch ?? '').trim() : 'web';
   if (!/^[0-9a-f-]{36}$/i.test(nid)) return NextResponse.json({ ok: false }, { status: 400 });

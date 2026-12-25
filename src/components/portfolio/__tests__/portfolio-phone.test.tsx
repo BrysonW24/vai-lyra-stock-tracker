@@ -136,7 +136,7 @@ describe('a Solo book on first open', () => {
     expect(screen.getByText('No holdings yet.')).toBeTruthy();
     const page = document.body.textContent ?? '';
     // No zero total in any form: book money is drawn in whole dollars now.
-    for (const words of ['Total value', 'Worth now', '$0', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
+    for (const words of ['Total value', 'Worth', '$0', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
   });
 
   it('brings a selected broker holding back to the empty book with its cost and real quote', async () => {

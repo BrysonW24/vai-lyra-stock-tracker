@@ -1,3 +1,5 @@
+import { moveSession } from '@/lib/home-words';
+import { dayLabel } from '@/lib/local-day';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type { CalendarDataset } from '@/lib/calendar-live';
@@ -57,17 +59,11 @@ export function storySession(now: Date): { date: string; closed: boolean } {
   return { date: session, closed: now.getTime() >= closeOn(session).getTime() };
 }
 
-/** The session the story tells, by its New York date: "Wed 16 Dec, at the US close", or "..., US session open" while it runs. */
-export function sessionLine(now: Date): string {
-  const { closed } = storySession(now);
-  return `${storyDay(now)}, ${closed ? 'at the US close' : 'US session open'}`;
-}
-
-/** The same session by its date alone: "Fri 11 Dec". */
-export function storyDay(now: Date): string {
-  const { date } = storySession(now);
-  const [y, m, d] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d))).replace(',', '');
+/** The session the story's figures are from: "Wed 16 Dec, at the US close", or "..., US session open" while it runs. */
+export function sessionLine(session: { date: string; closed?: boolean }): string {
+  const day = dayLabel(session.date);
+  if (session.closed === undefined) return day;
+  return `${day}, ${session.closed ? 'at the US close' : 'US session open'}`;
 }
 
 /** Where the news query starts: the cutoff, less a margin for a clock that is a little off. Not a fixed number of hours. */
@@ -140,6 +136,8 @@ export function snapshotForStory(snapshot: MarketContextSnapshot): StorySnapshot
     oilChangePct: snapshot.oilChangePct,
     yield10yChangePct: snapshot.yield10yChangePct,
     goldChangePct: snapshot.goldChangePct,
+    days: snapshot.days,
+    movingAt: snapshot.movingAt,
   };
 }
 
@@ -151,7 +149,11 @@ export function signalsForStory(data: DashboardData): StorySignal[] {
     scoreDelta: s.scoreDelta,
     status: String(s.status),
     priceChange1d: s.priceChange1d,
+    move: moveSession(s),
+    scoreDay: s.scoredDay ?? null,
     lastUpdated: s.lastUpdated,
+    // A daily row's time is when Lyra read it; a stored scan's is its price's own.
+    readAt: s.scoredDay ? s.lastUpdated : null,
     dataSource: s.sample || data.mode === 'demo' ? 'sample' : 'live',
   }));
 }

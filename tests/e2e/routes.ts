@@ -20,8 +20,14 @@ export const DYNAMIC: Record<string, string> = {
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
   '/themes/[slug]': '/themes/fusion-energy',
+  // The one theme with approved facts: only it has parts, a longer list and a longer idea.
+  '/themes/[slug]/[part]': '/themes/cybersecurity/what-they-sell',
+  '/themes/[slug]/[part]/all': '/themes/cybersecurity/funds/all',
+  '/themes/[slug]/idea': '/themes/cybersecurity/idea',
   '/tickers/[symbol]': '/tickers/NVDA',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
+  // A chart of the registry: CI has no database, so the page says it has no figure.
+  '/world/[chart]': '/world/EQ01',
 };
 
 /** Read the page list from the app itself, so a new page is covered the day it lands. */
