@@ -31,6 +31,8 @@ import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 
 afterEach(() => {
   cleanup();
+  // Set by the test that moves focus into a sheet. Taken off here, so it is gone even when that test fails.
+  delete (HTMLElement.prototype as { checkVisibility?: unknown }).checkVisibility;
   nav.inv = null;
   nav.pushed = [];
   window.history.replaceState(null, '', '/findings');
@@ -263,6 +265,8 @@ describe('An opened finding as explore-findings.html draws it', () => {
   });
 
   it('lets the page scroll again, and keeps focus in the sheet, when Back shuts it under one', () => {
+    // jsdom lays nothing out, so the sheet would find no visible control to move focus to.
+    Object.defineProperty(HTMLElement.prototype, 'checkVisibility', { value: () => true, configurable: true });
     const Sheet = ({ up }: { up: boolean }) => {
       const panel = useRef<HTMLDivElement>(null);
       useModalDialog({ open: up, container: panel, onEscape: () => {} });
