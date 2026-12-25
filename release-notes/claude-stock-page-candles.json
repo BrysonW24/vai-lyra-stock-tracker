@@ -1,0 +1,9 @@
+{
+  "title": "Candles on the stock page",
+  "highlights": [
+    "How it is doing on a stock's page can now show candles: where each day opened and closed, and how far the price moved.",
+    "Press a bar for that day's prices and how many shares were traded.",
+    "The line still shows first, and Lyra remembers which one you chose."
+  ],
+  "bump": "minor"
+}

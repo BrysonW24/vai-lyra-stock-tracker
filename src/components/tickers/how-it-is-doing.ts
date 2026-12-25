@@ -13,7 +13,7 @@ export type Span = (typeof SPANS)[number];
 const MONTHS: Record<Span, number> = { '1M': 1, '3M': 3, '1Y': 12 };
 const WORDS: Record<Span, string> = { '1M': 'Past month', '3M': 'Past 3 months', '1Y': 'Past year' };
 const HEARD: Record<Span, string> = { '1M': 'over the past month', '3M': 'over the past 3 months', '1Y': 'over the past year' };
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTH_WORDS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
  * The index a stock is set beside: the ASX 200 for an Australian listing, the S&P 500 for a US one. Null for a
@@ -61,7 +61,7 @@ const whole = (value: number) => Math.round(value) || 0;
 const two = (value: number) => Math.round(value * 100) / 100 || 0;
 
 /** The finished closes only: a day still trading has a latest trade, not a close. */
-function finished(series: Closes): { dates: string[]; closes: number[] } {
+export function finished(series: Closes): { dates: string[]; closes: number[] } {
   const drop = series.lastDayFinished ? 0 : 1;
   return { dates: series.dates.slice(0, series.dates.length - drop), closes: series.closes.slice(0, series.closes.length - drop) };
 }
@@ -76,15 +76,15 @@ export function monthsBefore(day: string, months: number): string {
 }
 
 /** The place of the close on that day, or of the last one before it. -1 when the series starts later. */
-function placeAt(dates: string[], day: string): number {
+export function placeAt(dates: string[], day: string): number {
   let found = -1;
   for (let i = 0; i < dates.length && dates[i]! <= day; i += 1) found = i;
   return found;
 }
 
-function footDay(day: string, withYear: boolean, byMonth: boolean): string {
+export function footDay(day: string, withYear: boolean, byMonth: boolean): string {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  const name = MONTH_NAMES[month - 1]!;
+  const name = MONTH_WORDS[month - 1]!;
   if (byMonth) return withYear ? `${name} ${year}` : name;
   return withYear ? `${date} ${name} ${year}` : `${date} ${name}`;
 }

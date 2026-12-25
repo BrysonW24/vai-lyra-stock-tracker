@@ -12,6 +12,8 @@ import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
+// The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
+vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
 vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.read }));
 vi.mock('next/server', () => ({ after: mocks.later }));
 vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters, quartersAreDue: () => false, refreshQuarters: vi.fn() }));

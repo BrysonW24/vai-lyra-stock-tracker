@@ -1,0 +1,46 @@
+/**
+ * A theme's ten parts and its longer lists, in Chrome's engine and in Safari's, at the three phone widths they
+ * are drawn for. Each opens, stays inside the screen, and keeps its words and taps at a size that can be used.
+ */
+import { CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
+import { getThemeFacts, PARTS, themesWithFacts } from '../../src/lib/theme-facts';
+import { asReturningVisitor, expect, expectNoCrash, test } from './support';
+
+const pagesOf = (slug: string) => ['', ...PARTS.map(({ id }) => `/${id}`), ...PARTS.filter(({ id }) => getThemeFacts(slug)!.parts[id].all).map(({ id }) => `/${id}/all`)];
+
+// One page to a test, measured at each width. Going on to the next page in the same test leaves this one while its
+// files are still arriving, and Safari's engine then reports every one it cancels as an error of the page.
+for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part) => `/themes/${slug}${part}`))) {
+  test(`${route} fits a phone`, async ({ page, problems }) => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await asReturningVisitor(page);
+    const response = await page.goto(route);
+    expect(response?.status(), route).toBeLessThan(400);
+    await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
+    await expectNoCrash(page);
+    for (const width of [320, 375, 430]) {
+      await page.setViewportSize({ width, height: 812 });
+      const found = await page.evaluate(measureMobile, { textFloor: 11, tapFloor: TAP_FLOOR_PX, controlFloor: CONTROL_FLOOR_PX, bodyFloor: 14 });
+      expect.soft(found.overflow, `${route} scrolls sideways at ${width}: ${found.wide.join(' | ')}`).toBeLessThanOrEqual(0);
+      expect.soft(found.small, `${route} at ${width}: text under 11px`).toEqual([]);
+      expect.soft(found.short, `${route} at ${width}: controls drawn under 28px`).toEqual([]);
+      const pressed = await page.evaluate(measureMobile, { textFloor: 11, tapFloor: TAP_FLOOR_PX, controlFloor: CONTROL_FLOOR_PX, bodyFloor: 14, selector: 'main', includeInlineLinks: true });
+      expect(pressed.targetCount, `${route} at ${width}: nothing to press was found`).toBeGreaterThan(0);
+      const cut = await page.getByRole('radio').evaluateAll((tabs) => tabs.filter((tab) => tab.scrollWidth > tab.clientWidth).map((tab) => tab.textContent));
+      expect.soft(cut, `${route} at ${width}: a tab narrower than its word`).toEqual([]);
+      expect.soft(pressed.tapCount, `${route} at ${width}: press areas under 44px: ${pressed.tap.join(' | ')}`).toBe(0);
+    }
+    expect(problems.filter((problem) => /#418|#423|#425|hydrat|did not match|uncaught/i.test(problem))).toEqual([]);
+  });
+}
+
+test('the kinds of money open one at a time, and Next goes on to the last part', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.goto('/themes/cybersecurity/money-going-in');
+  await expect(page.getByText('Agreed, not finished')).toBeVisible();
+  await page.getByRole('radio', { name: 'Governments' }).click();
+  await expect(page.getByText('A$89.3M')).toBeVisible();
+  await expect(page.getByText('Agreed, not finished')).toBeHidden();
+  await page.getByRole('link', { name: 'Next: What could go wrong' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'What could go wrong' })).toBeVisible();
+});

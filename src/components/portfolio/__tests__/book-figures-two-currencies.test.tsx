@@ -14,6 +14,7 @@ vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
 vi.mock('@/components/portfolio/DividendsPanel', () => ({ DividendsPanel: () => null, useHoldingActions: () => read.actions }));
 
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
+import { withPortfolioWeights } from '@/lib/portfolio-totals';
 
 beforeEach(() => { installMemoryStorage(); });
 afterEach(cleanup);
@@ -49,4 +50,35 @@ it('does not say a currency is left out of the total when it has a total of its 
   const total = screen.getByRole('region', { name: 'Portfolio total' }).textContent;
   expect(total).toContain('Worth, USD');
   expect(total).not.toContain('Not in this total');
+});
+
+it("dates the map's moves as Step by step does, and calls no session open when only one market's is", () => {
+  read.actions = null;
+  const draw = (nvda: object) => {
+    const signals = [{ symbol: 'CBA.AX', priceChange1d: 1, priceDay: '2026-12-24', priceFinal: true }, { symbol: 'NVDA', priceChange1d: 2, priceDay: '2026-12-23', priceFinal: false, ...nvda }];
+    const { container } = render(<PortfolioView data={{ ...data, signals, fx: { asOf: '23 Dec', usdPer: { AUD: 0.5 } }, baseCurrency: 'AUD' } as unknown as DashboardData} firstView />);
+    return { map: container.querySelector('[data-holdings-map]')!.textContent!, page: container.textContent! };
+  };
+  const mixed = draw({});
+  expect(mixed.page).toContain('Your portfolio last session');
+  expect(mixed.map).toContain('Sized by how much you hold · last session');
+  expect(mixed.map).not.toContain('session open');
+  cleanup();
+  const same = draw({ priceDay: '2026-12-24', priceFinal: true });
+  expect(same.page).not.toContain('Your portfolio last session');
+  expect(same.map).toContain('Sized by how much you hold · Thu 24 Dec');
+  expect(same.map).toContain('Thu close');
+});
+
+it('prints the same share on the map and on the list under it, with a holding left off the map', () => {
+  read.actions = null;
+  const usd = (symbol: string, value: number, more: object = {}) => ({ ...held(symbol, 'USD', value), ...more }) as PortfolioHolding;
+  const portfolio = withPortfolioWeights([usd('NVDA', 1000), usd('AAPL', 900), usd('KO', 600, { splitCheck: 'failed' })]);
+  const { container } = render(<PortfolioView data={{ ...data, portfolio, signals: [] } as unknown as DashboardData} firstView />);
+  const map = container.querySelector('[data-holdings-map]')!.textContent!;
+  const list = container.querySelector('[data-holdings-list]')!.textContent!;
+  for (const share of [40, 36]) {
+    expect(map).toContain(`${share}% of yours`);
+    expect(list).toMatch(new RegExp(`${share}(\\.0)?%`));
+  }
 });

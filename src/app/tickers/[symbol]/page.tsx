@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
@@ -140,9 +141,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // A sample row has no real closes to draw, so the card is left out there.
           doing={
             data.mode !== 'demo' && signal.sample !== true ? (
-              <Suspense fallback={<HowItIsDoingLoading />}>
-                <HowItIsDoing symbol={signal.symbol} />
-              </Suspense>
+              <>
+                <Suspense fallback={<HowItIsDoingLoading />}>
+                  <HowItIsDoing symbol={signal.symbol} />
+                </Suspense>
+                <Suspense fallback={<AheadOrBehindLoading />}>
+                  <AheadOrBehind symbol={signal.symbol} />
+                </Suspense>
+              </>
             ) : undefined
           }
           // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample

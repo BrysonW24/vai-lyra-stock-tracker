@@ -8,16 +8,17 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json and world-rows.mjs, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json, world-rows.mjs and goal-rows.mjs, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
- * It keeps one kind of write, a pretend buy and Lyra's note on it, for as long as it runs: pretend-trade.shots.ts
- * buys one and then looks for it on Track Record. Every request is listed in REQUEST_LOG, so a screen that asks for a table
+ * It keeps two kinds of write for as long as it runs: a pretend buy and Lyra's note on it (pretend-trade.shots.ts
+ * buys one and then looks for it on Track Record), and a goal set, changed or cleared (goal-setup.shots.ts). Every request is listed in REQUEST_LOG, so a screen that asks for a table
  * with no sample rows can be seen.
  */
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { goalRows } from './goal-rows.mjs';
 import { worldRows } from './world-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -126,6 +127,53 @@ function savePretendBuy(tables, userId, asked) {
   return [{ saved_trade_id: trade.id, already_saved: false }];
 }
 
+/** What `save_account_goal` and `clear_account_goal` do (migration 132): the plan and the older Money goal figure change together. */
+function keepGoal(tables, userId, asked) {
+  tables.account_goals = tables.account_goals.filter((row) => row.user_id !== userId);
+  if (asked) {
+    tables.account_goals.push({
+      user_id: userId, target_kind: asked.p_kind, target_value: asked.p_target_value, target_date: asked.p_target_date, starting_amount: asked.p_starting_amount,
+      started_on: asked.p_started_on, monthly_addition: asked.p_monthly_addition, addition_day: asked.p_addition_day, currency: asked.p_currency,
+    });
+  }
+  const profile = tables.operator_profiles.find((row) => row.user_id === userId);
+  if (profile) profile.goal_target_amount = asked?.p_kind === 'amount' ? asked.p_target_value : null;
+  // Saving writes the monthly amount too; clearing leaves it.
+  if (profile && asked) profile.monthly_contribution = asked.p_monthly_addition;
+}
+
+/**
+ * The made-up scan (`scan` in rows.json), opened out into the tables the app reads: each name with its newest signal, its
+ * newest and older stored price, and what its filings gave. Only the readers it is for see its names.
+ */
+export function openScan(tables, scan, now) {
+  const ago = (days) => new Date(now - days * 86_400_000).toISOString();
+  // Their scan stands in place of the few names every other reader shares.
+  for (const row of tables.stock_tickers) row.not_for = [row.not_for ?? [], scan.only_for].flat();
+  for (const only_for of scan.only_for) {
+    for (const [symbol, company, price, move, threeMonths] of scan.names) {
+      tables.stock_tickers.push({
+        only_for, symbol, company_name: company, name: company, is_active: true, exchange: 'NYSE', currency: 'USD',
+        newest: [{ close: price }], older: threeMonths === null ? [] : [{ close: price / (1 + threeMonths / 100) }],
+        stock_signals: [{
+          symbol, timeframe: '1h', candle_time: ago(1 / 24), signal_score: 60, signal_type: 'Hourly scan', signal_status: 'watchlist', previous_signal_score: 58,
+          signal_score_delta: 2, action_state: 'watch', lifecycle_state: 'unchanged', explanation: null,
+          raw_payload: { close: price, ...(move === null ? {} : { price_change_1d: move }), rsi_14: 50, previous_rsi_14: 49, rsi_delta: 1, macd_histogram: 0.1, previous_macd_histogram: 0.05, macd_histogram_slope: 0.05, macd_state: 'Bullish', volume_ratio: 1 },
+        }],
+      });
+    }
+  }
+  tables.company_values = scan.names.map(([symbol, , price, , , worth, perDollar]) => {
+    const shares = (worth ?? 100) * 1e9 / price;
+    const loss = perDollar === 'loss';
+    return {
+      symbol, read_at: ago(1), price_at_read: price, cover_on: ago(40).slice(0, 10), profit_from: ago(425).slice(0, 10), profit_to: ago(60).slice(0, 10),
+      diluted_shares: shares, cover_shares: worth === null ? null : shares, no_value_reason: worth === null ? 'foreign_accounts' : null,
+      profit_usd: loss ? -1e9 : perDollar === null ? null : (price * shares) / perDollar, no_profit_reason: perDollar === null ? 'foreign_accounts' : null,
+    };
+  });
+}
+
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
@@ -141,7 +189,9 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
     return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
   });
+  if (data.scan) openScan(data.tables, data.scan, started);
   Object.assign(data.tables, worldRows(started));
+  for (const [table, rows] of Object.entries(goalRows(started))) data.tables[table] = [...(data.tables[table] ?? []), ...rows];
   if (logFile) {
     mkdirSync(dirname(logFile), { recursive: true });
     writeFileSync(logFile, '');
@@ -172,6 +222,11 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
 
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.slice('/rest/v1/rpc/'.length);
+      if (name === 'save_account_goal' || name === 'clear_account_goal') {
+        note(`rpc ${name} kept`);
+        keepGoal(data.tables, reader, name === 'save_account_goal' ? JSON.parse(body) : null);
+        return send(200, null);
+      }
       if (name === 'save_paper_fill') {
         note(`rpc ${name} kept`);
         return send(200, savePretendBuy(data.tables, reader, JSON.parse(body)));
@@ -194,7 +249,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
       }
-      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && row.not_for !== reader), url.searchParams);
+      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && ![row.not_for ?? []].flat().includes(reader)), url.searchParams);
       note(`read ${table} ${url.search} -> ${rows.length} of ${(data.tables[table] ?? []).length}${known ? '' : ' NO SAMPLE ROWS'}`);
       const range = { 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${rows.length}` };
       if ((request.headers.accept ?? '').includes('vnd.pgrst.object')) {
