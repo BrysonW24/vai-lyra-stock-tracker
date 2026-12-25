@@ -500,7 +500,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                 url="/track-record"
               />
               {/* One sentence: how it is counted is behind the link and in "How the test works". */}
-              <SourceLine words={`${calibration ? `Prices: Yahoo Finance, after ${ROUND_TRIP_COST_PCT}% costs. ` : ''}Past results do not predict the next one.`} href={howItWorks('trackRecord')} />
+              <SourceLine words={`Measured on Yahoo Finance prices${calibration ? ` after ${ROUND_TRIP_COST_PCT}% costs` : ''}, and past results do not predict the next one.`} href={howItWorks('trackRecord')} />
             </div>
           </div>
         </>

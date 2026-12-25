@@ -112,6 +112,19 @@ describe('a holding opened on a phone', () => {
     expect(screen.getByRole('heading', { name: 'Portfolio' })).toBeTruthy();
   });
 
+  it('goes back to the small chart it was opened from, not to the row that opens the same holding', async () => {
+    render(<PortfolioView data={book()} />);
+    const charts = await screen.findByRole('list', { name: 'A small chart for each holding' });
+    const tile = () => within(screen.getByRole('list', { name: 'A small chart for each holding' })).getByRole('button', { name: /NVDA/ });
+    expect(within(charts).queryByRole('link')).toBeNull();
+    tile().focus();
+    fireEvent.click(tile());
+    expect(screen.queryByRole('list', { name: 'A small chart for each holding' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Portfolio' }));
+    await waitFor(() => expect(page()).toBeNull());
+    expect(document.activeElement).toBe(tile());
+  });
+
   it('goes back to the list from the Portfolio tab, which leads to this same page', () => {
     render(
       <>

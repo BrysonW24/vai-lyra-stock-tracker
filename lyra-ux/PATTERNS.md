@@ -348,7 +348,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   full chart sits under a span switch and passes its dates as `days`; a card of small lines says
   their span once in its second line ("lines show 30 days") and gives every line the same span.
   `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
-  solid from 1%. Here green and red do mean a rise and a fall, and every piece prints the figure.
+  solid from 1%. `tall` is 288px high, for blocks that open a page: at 120 the smallest cannot be
+  pressed on a 320 phone. Here green and red do mean a rise and a fall, and every piece prints the figure.
 - Portfolio's pictures (portfolio-v3.html), same file. Marks on your line: `AgainstIndexChart pins`,
   each on the day it happened, told apart by shape and never by colour (a triangle up for a buy,
   down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);

@@ -1,6 +1,7 @@
 /** The one line under Home: where its figures are from, and which close. */
 import { describe, expect, it } from 'vitest';
-import { homeSource } from '@/components/simple/SimpleHome';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { HomeFootLink, homeSource } from '@/components/simple/SimpleHome';
 import { indexMove } from '@/components/simple/SimpleBook';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData, SignalRow } from '@/types/scanner';
@@ -40,6 +41,22 @@ describe('the line under Home', () => {
   it('names no source over samples or a failed read', () => {
     expect(homeSource(data([row({ sample: true })]), NOW)).toBeUndefined();
     expect(homeSource(data([row()], { unavailable: true }), NOW)).toBeUndefined();
+  });
+
+  it('adds the sources of the contracts and purchases Home shows, and none when it shows none', () => {
+    const words = (also?: string[]) => renderToStaticMarkup(HomeFootLink({ data: data([row()]), also })).replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' ');
+    expect(words(['Filings: SEC', 'Contracts: USAspending'])).toMatch(/close · Filings: SEC · Contracts: USAspending · Research, not advice/);
+    expect(words()).not.toMatch(/SEC|USAspending/);
+  });
+
+  it('names them only while Ones to watch is on Home', () => {
+    const markup = renderToStaticMarkup(HomeFootLink({ data: data([row()]), also: ['Contracts: USAspending'] })).replace(/\u00a0/g, ' ');
+    const [on, off] = markup.split('data-foot-without');
+    expect(on).toContain('data-foot-with="setups" class="[body:not(:has([data-widget=setups]))_&amp;]:hidden"');
+    expect(on).toContain('Contracts: USAspending');
+    expect(off).toContain('="setups" class="[body:has([data-widget=setups])_&amp;]:hidden"');
+    expect(off).not.toContain('USAspending');
+    expect(off).toContain('Prices: ');
   });
 });
 

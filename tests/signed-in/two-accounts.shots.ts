@@ -203,13 +203,22 @@ test.describe('a sign-in that comes back after Sign out', () => {
     await signIn(page, FIRST, 'sample-session');
   });
 
+  /** The welcome page can still be finishing as the sign-in comes back, so the test leaves it, then checks what it starts from. */
+  async function startFromTheOldSignIn(page: Page) {
+    await page.goto('about:blank');
+    await signIn(page, FIRST, 'sample-session');
+    expect((await page.context().cookies()).map(({ name }) => name)).toContain('sb-127-auth-token');
+  }
+
   test('opens the welcome page and is cleared', async ({ page }) => {
+    await startFromTheOldSignIn(page);
     await page.goto('/portfolio');
     await expect(page).toHaveURL(/\/welcome$/);
     expect((await page.context().cookies()).map(({ name }) => name)).not.toContain('sb-127-auth-token');
   });
 
   test('the control: without the mark Sign out leaves, it would open the page', async ({ page }) => {
+    await startFromTheOldSignIn(page);
     await page.context().clearCookies({ name: 'lyra_signed_out' });
     await page.goto('/portfolio');
     await expect(portfolio(page)).toBeVisible();

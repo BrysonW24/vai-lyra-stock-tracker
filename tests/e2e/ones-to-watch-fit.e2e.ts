@@ -73,3 +73,30 @@ test('from 640px the row is as drawn: the company under the ticker, beside the l
   expect(company!.y).toBeGreaterThanOrEqual(symbol!.y + symbol!.height - 1);
   expect(company!.x + company!.width).toBeLessThan(price!.x);
 });
+
+for (const width of [320, 1280]) {
+  test(`the foot line names SEC and USAspending only while the card is there, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 852 });
+    await asReturningVisitor(page);
+    await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
+
+    // What Customise does on Home: the card's own box leaves the page. The style reads that and nothing else.
+    await page.goto('/');
+    const card = page.locator('[data-widget="setups"]');
+    await expect(card).toHaveCount(1);
+    await page.getByRole('button', { name: 'Customise', exact: true }).click();
+    await page.getByRole('dialog').locator('[data-customise="remove:setups"]').click();
+    await expect(card).toHaveCount(0);
+
+    // The day's names may have no contract and no purchase, so the line itself is read where the names are made up.
+    await page.goto(ADDRESS);
+    const line = page.getByRole('main').getByText(/Prices:.*Research,\snot\sadvice/).filter({ visible: true });
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText(/Filings:\sSEC\s·\sContracts:\sUSAspending/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the page scrolls sideways').toBeLessThanOrEqual(width);
+
+    await card.evaluate((box) => box.remove());
+    await expect(line).toHaveCount(1);
+    await expect(line).not.toContainText(/SEC|USAspending/);
+  });
+}

@@ -266,9 +266,11 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
 
   const nowSec = nowMs / 1000;
   const sessionKinds: ReadonlySet<InstrumentKind> = new Set(['index', 'stock', 'fund']);
-  const trading = sessionKinds.has(instrument.kind) && bars.period !== null && nowSec >= bars.period.start && nowSec < bars.period.end;
-
   const session = days[days.length - 1]!;
+  // The source gives an exchange its usual hours on a holiday too. Its figure is then an earlier day's close, so it is
+  // trading only once it has a price from its own today.
+  const trading = sessionKinds.has(instrument.kind) && bars.period !== null && nowSec >= bars.period.start && nowSec < bars.period.end && session === dayIn(nowSec, bars.timezone);
+
   const hasBell = instrument.kind === 'volatility' || instrument.kind === 'rate';
   const moving = !sessionKinds.has(instrument.kind) && bars.traded !== undefined && dayIn(nowSec, bars.timezone) <= session && !(hasBell && gaugeClosed(bars, session, nowSec));
 

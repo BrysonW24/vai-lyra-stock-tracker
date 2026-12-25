@@ -34,3 +34,15 @@ export function saleFingerprints(sales: SaleFacts[]): string[] {
     return `${sale}|${nth}`;
   });
 }
+
+/** How many places a figure is written to. */
+const places = (figure: string) => figure.split('.')[1]?.length ?? 0;
+/** One figure, written to fewer places in one file than in the other. A file is taken to write two places at least. */
+export const roundsTo = (a: string, b: string) =>
+  a === b || Math.abs(Number(a) - Number(b)) <= 0.5 * 10 ** -Math.max(2, Math.min(places(a), places(b))) + 1e-9;
+/** The same day, share, count and price, give or take a file's rounding. Which of the equal ones it is does not matter. */
+export function alike(one: string, other: string): boolean {
+  const [day, symbol, side, shares, price] = one.split('|');
+  const [otherDay, otherSymbol, otherSide, otherShares, otherPrice] = other.split('|');
+  return day === otherDay && symbol === otherSymbol && side === otherSide && roundsTo(shares, otherShares) && roundsTo(price, otherPrice);
+}

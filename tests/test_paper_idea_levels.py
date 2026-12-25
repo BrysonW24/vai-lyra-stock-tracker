@@ -15,10 +15,10 @@ DAYS = [f"2026-12-{day:02d}" for day in (7, 8, 9, 10, 11, 14, 15, 16, 17, 18)]
 class Ranges:
     """Quiet days between 98 and 102, but for the ones a test names. None is a day with no bar for the share."""
 
-    def __init__(self, days=None, splits=(), fund=None):
+    def __init__(self, days=None, splits=()):
         bars = {**dict.fromkeys(DAYS, (98.0, 102.0)), **(days or {})}
         self.share = [(day, *bar) for day, bar in sorted(bars.items()) if bar]
-        self.fund, self.split_list = [(day, 499.0, 501.0) for day in (DAYS if fund is None else fund)], list(splits)
+        self.split_list = list(splits)
 
     def splits(self, symbol):
         return self.split_list
@@ -26,7 +26,7 @@ class Ranges:
     def daily_ranges(self, symbol, after):
         if symbol == "GONE":
             raise ConnectionError(symbol)
-        return self.fund if symbol in {"QQQ", "STW.AX"} else self.share
+        return self.share
 
 
 def idea(sold=None, sold_at=None, price_day=None, **over):
@@ -66,9 +66,9 @@ def test_a_day_that_could_not_be_read_ends_the_check_until_it_can():
     assert found == {"stop_reached_on": "2026-12-11", "levels_checked_to": "2026-12-17"}
 
 
-def test_no_days_for_the_fund_means_nothing_was_checked():
+def test_no_days_at_all_means_nothing_was_checked():
     with pytest.raises(ConnectionError):
-        check(idea(), fund=[])
+        check(idea(), days=dict.fromkeys(DAYS))
 
 
 def test_a_day_with_no_close_is_not_read_whatever_its_low_and_high_say(monkeypatch):
@@ -80,26 +80,18 @@ def test_a_day_with_no_close_is_not_read_whatever_its_low_and_high_say(monkeypat
     assert YahooRanges().daily_ranges("ZZZQ", "2026-12-08") == [("2026-12-08", 98.0, 102.0), ("2026-12-10", 99.0, 99.0)]
 
 
-def test_a_day_left_out_of_both_the_share_and_the_fund_is_waited_for_and_still_marks_the_stop():
-    fund = [day for day in DAYS if day != "2026-12-16"]
-    assert check(idea(), days={"2026-12-16": None}, fund=fund) == {"levels_checked_to": "2026-12-15"}
-    back = check(idea(levels_checked_to="2026-12-15"), days={"2026-12-16": (80.0, 101.0)})
-    assert back == {"stop_reached_on": "2026-12-16", "levels_checked_to": "2026-12-17"}
+def test_a_lost_day_is_never_taken_for_a_holiday_however_long_ago():
+    lost = {"2026-12-09": None}
+    for now in (NOW, datetime(2027, 3, 1, 23, 0, tzinfo=timezone.utc)):
+        assert check(idea(), now=now, days=lost) == {"levels_checked_to": "2026-12-08"}
 
 
-def test_a_day_neither_has_after_a_week_is_taken_as_a_holiday():
-    fund = [day for day in DAYS if day != "2026-12-09"]
-    late = {"days": {"2026-12-09": None}, "fund": fund}
-    assert check(idea(), now=datetime(2026, 12, 16, 23, 0, tzinfo=timezone.utc), **late) == {"levels_checked_to": "2026-12-08"}
-    assert check(idea(), now=datetime(2026, 12, 17, 23, 0, tzinfo=timezone.utc), **late)["levels_checked_to"] == "2026-12-16"
-
-
-def test_a_listed_new_york_holiday_is_not_waited_for_and_the_same_day_is_in_sydney():
-    # Christmas Day 2026 is a Friday: shut in both, and only New York's holidays are listed.
+def test_each_exchanges_own_holidays_are_passed_over():
+    # Friday the 25th is shut in both, and Monday the 28th in Sydney only: a price given for that day there is not a day's trading.
     days = {"2026-12-21": (98.0, 102.0), "2026-12-22": (98.0, 102.0), "2026-12-23": (98.0, 102.0), "2026-12-24": (98.0, 102.0), "2026-12-28": (89.0, 101.0)}
-    now, fund = datetime(2026, 12, 29, 23, 0, tzinfo=timezone.utc), [*DAYS, *days]
-    assert check(idea(), now=now, days=days, fund=fund) == {"stop_reached_on": "2026-12-28", "levels_checked_to": "2026-12-28"}
-    assert check(idea(symbol="ZZZ.AX"), now=now, days=days, fund=fund) == {"levels_checked_to": "2026-12-24"}
+    now = datetime(2026, 12, 29, 23, 0, tzinfo=timezone.utc)
+    assert check(idea(), now=now, days=days) == {"stop_reached_on": "2026-12-28", "levels_checked_to": "2026-12-28"}
+    assert check(idea(symbol="ZZZ.AX"), now=now, days=days) == {"levels_checked_to": "2026-12-24"}
 
 
 def test_a_day_already_kept_is_not_written_again():
@@ -149,7 +141,7 @@ def test_bought_and_sold_in_one_session_is_clear_only_when_neither_price_was_tou
     assert check(idea(sold=sold, sold_at="100"), days={"2026-12-07": (89.0, 101.0)}) == {}
 
 
-def test_an_australian_share_uses_sydneys_day_and_its_own_fund():
+def test_an_australian_share_uses_sydneys_day():
     # 11am on Monday the 7th in Sydney is still Sunday in New York. Friday's session in Sydney is over at NOW.
     row = idea(symbol="ZZZ.AX", bought_at="2026-12-07T00:00:00+00:00")
     found = check(row, days={"2026-12-07": (80.0, 120.0), "2026-12-18": (89.0, 101.0)})

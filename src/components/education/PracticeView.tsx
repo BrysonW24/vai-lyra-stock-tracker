@@ -126,7 +126,7 @@ function WhatWouldYouDo({ setups }: { setups: PastSetup[] }) {
           <ListCard title="What happened">
             <PlainRow name="1 day after the signal" value={move(setup.returns.d1)} tone={tone(setup.returns.d1)} />
             <PlainRow name="5 days after the signal" value={move(setup.returns.d5)} tone={tone(setup.returns.d5)} />
-            <PlainRow name="20 days after the signal" value={move(setup.returns.d20)} tone={tone(setup.returns.d20)} second={`From the signal on ${day(setup.signalTime)}, as Lyra measured it`} />
+            <PlainRow name="20 days after the signal" value={move(setup.returns.d20)} tone={tone(setup.returns.d20)} second={`From the signal on ${day(setup.signalTime)}, as Lyra measured it on Yahoo Finance prices`} />
           </ListCard>
           <Notice headline="There is no right answer here." lines={['This is one past case, not a forecast.', 'Cases come in date order, whatever happened next.']} />
         </>

@@ -57,7 +57,10 @@ export interface Move {
 export interface World {
   /** The session the figures close to. */
   day: string;
+  /** Every chart followed. */
   charts: number;
+  /** Those with an up-to-date figure in this run, which are the only ones counted. A late chart is not, nor one added since the run. */
+  read: number;
   markets: Market[];
   changed: Changed;
   moves: Move[];
@@ -142,6 +145,7 @@ export function worldOf(run: Run, charts: ChartEntry[] = CHARTS, classes?: strin
   return {
     day: closesTo(run),
     charts: charts.length,
+    read: current.length,
     markets: marketsOf(charts, classes).map((market) => ({ ...market, groups: market.groups.map((group) => ({ title: group.title, part: group.part, tiles: group.charts.map((chart) => tile(chart, chart.short ?? chart.name)) })) })),
     changed: { charts: new Set(turns.map(({ chart }) => chart.id)).size, lead: first ? `${alone(first.chart)}: ${leadWords}` : null, groups, better: judged('better_than_usual'), worse: judged('worse_than_usual') },
     moves,

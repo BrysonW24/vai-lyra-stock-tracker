@@ -54,6 +54,7 @@ import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { SimpleSetupsLines } from '@/components/simple/SimpleSetupsLines';
+import { readHomeWatchReasons } from '@/components/simple/read-watch-reasons';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
@@ -62,6 +63,8 @@ import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
+import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
+import { SimpleThemesLoader, SimpleThemesPending } from '@/components/simple/SimpleThemes';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -91,8 +94,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next] = await Promise.all([
-    getDashboardData(),
+  const dashboard = getDashboardData();
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next, watchReasons] = await Promise.all([
+    dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
     getSetupStatus(),
@@ -110,6 +114,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getHomeAccount(),
     readSavedGoal(),
     getNextReader(),
+    // The contracts and insider purchases behind Ones to watch. Read before the page is drawn, so no row grows later.
+    dashboard.then((read) => readHomeWatchReasons(read)),
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
@@ -184,8 +190,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} unavailable={!calendar || Boolean(calendar.unavailable)} />,
       // The card is drawn at once without its small lines; they join it when the 30 days of closes are read.
       setupsSlot: (
-        <Suspense fallback={<SimpleSetups data={data} />}>
-          <SimpleSetupsLines data={data} />
+        <Suspense fallback={<SimpleSetups data={data} sourced={watchReasons.bySymbol} />}>
+          <SimpleSetupsLines data={data} sourced={watchReasons.bySymbol} />
         </Suspense>
       ),
     }).map((widget) => [widget.id, widget]),
@@ -249,6 +255,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
     calmWidget('movers'),
+    // Counted from Lyra's own stored reads, so only an account that has them gets the card.
+    { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
+    // The closes are recorded in the database, so Solo and the sample have none.
+    { id: 'themes-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleThemesPending />}><SimpleThemesLoader /></Suspense> : null },
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
     // passing the raw sample feed here serialized fabricated Goldman headlines into the live
     // page payload even though the tape never drew them.
@@ -329,7 +339,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}
         {issuesOn ? <FeedbackCard /> : null}
 
-        <HomeFootLink data={data} />
+        <HomeFootLink data={data} also={watchReasons.sources} />
       </div>
     </AppShell>
   );

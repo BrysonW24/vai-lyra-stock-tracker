@@ -1,6 +1,6 @@
 import { compareWithIndex, leftOutWords, notCompared, notComparedWords, sameMoneyLines, type Comparison } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, timeWeightedLine, type ClosesBySymbol, type LeftOutOfLine, type LineSpan, type NotInLine, type PeriodSpan } from '@/lib/portfolio-lines';
-import { currencyOf } from '@/lib/portfolio-totals';
+import { currencyOf, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { FrameMarket } from '@/lib/request-portfolio-frame';
 import { dayWords } from '@/lib/track-record';
@@ -81,7 +81,8 @@ export interface CardHead {
 export interface YouCard {
   head: CardHead;
   /** Null when no line can be drawn: `facts` then says why. */
-  chart: { own: Array<number | null>; index: Array<number | null> | null; days: string[]; label: string } | null;
+  /** `days` are the few dates along its foot, and `dates` every day drawn, one for each figure. */
+  chart: { own: Array<number | null>; index: Array<number | null> | null; days: string[]; dates: string[]; label: string } | null;
   /** The index's entry in the legend. Your own figure is in the head. */
   indexKey: { name: string; value: string } | null;
   /** Sentences under the picture: how the line is measured, what was left out and why. */
@@ -128,7 +129,7 @@ const weekday = (day: string) => {
 export const dayOfWeekWords = (day: string) => `${weekday(day)} ${parts(day)[2]} ${MONTHS[parts(day)[1] - 1]}`;
 /** More names than this and the sentence gives the first three and counts the rest: a broker file can bring thirty with no date. */
 const NAMED = 4;
-const list = (names: string[]) => {
+export const nameList = (names: string[]) => {
   if (names.length > NAMED) return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 };
@@ -188,7 +189,7 @@ export function canDrawYou(holdings: PortfolioHolding[]): boolean {
   return holdings.length > 0 && holdings.every((holding) => currencyOf(holding) === 'USD');
 }
 
-const WHY: Record<NotInLine, string> = {
+export const WHY: Record<NotInLine, string> = {
   price: 'no price',
   rate: 'no exchange rate',
   closes: 'no daily prices read',
@@ -198,6 +199,7 @@ const WHY: Record<NotInLine, string> = {
   cost: 'no cost saved',
   early: 'bought before the daily prices start',
   new: 'bought too recently for a line',
+  unclear: SHARES_UNCLEAR,
 };
 
 /** "AMD (no price); part of TSLA (no purchase date)": each reason once, with the names it holds for. */
@@ -208,7 +210,7 @@ export function whyWords(rows: Array<LeftOutOfLine & { partly?: boolean }>): str
     if (group) group.names.push(symbol);
     else groups.push({ reason, partly, names: [symbol] });
   }
-  return groups.map((g) => `${g.partly ? 'part of ' : ''}${list(g.names)} (${WHY[g.reason]})`).join('; ');
+  return groups.map((g) => `${g.partly ? 'part of ' : ''}${nameList(g.names)} (${WHY[g.reason]})`).join('; ');
 }
 
 const toOpen = (rows: Array<{ symbol: string; reason: string }>) => rows.filter((row) => row.reason === 'date').map((row) => row.symbol);
@@ -262,6 +264,7 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
           own: lines.yours,
           index: lines.index,
           days: footDays(lines.days),
+          dates: lines.days,
           label: `Your return since you bought, ${signedPct(row.yoursPct)}, against the same money in the ${INDEX}, ${signedPct(row.indexPct)}`,
         }
       : null,
@@ -307,6 +310,7 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
       own: line.points,
       index: line.index?.points ?? null,
       days: footDays(line.days),
+      dates: line.days,
       label: line.index
         ? `Your holdings over the ${period}, ${signedPct(line.changePct)}, against the ${INDEX}, ${signedPct(line.index.changePct)}`
         : `Your holdings over the ${period}, ${signedPct(line.changePct)}`,
@@ -359,7 +363,7 @@ export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, c
     ...lines.filter((line) => line.late === 'listed').map((line) => `${line.symbol} starts on ${dayWords(line.from)}, the first day it has a price.`),
     lines.some((line) => line.lastDayOpen) ? 'The last day is still trading, so its point is the day so far.' : null,
     indexTo && indexTo < end ? `${INDEX}: last close ${dayOfWeekWords(indexTo)}.` : null,
-    latest ? `${list(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: last close ${dayOfWeekWords(latest)}.` : null,
+    latest ? `${nameList(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: last close ${dayOfWeekWords(latest)}.` : null,
     ...behind.filter((line) => line.to !== latest).map((line) => `${line.symbol}: last close ${dayOfWeekWords(line.to)}.`),
     noLine,
   ];

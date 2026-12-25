@@ -6,7 +6,7 @@
  * because part of it would be drawn as all of it. So is one whose share splits are not read: its size may be of the wrong
  * number of shares, which is why the page prints no weight for it either. Whatever is left out is named, with why.
  */
-import { currencyOf, isPriced, listedWeight, uniqueNames, type ListedWeight } from '@/lib/portfolio-totals';
+import { currencyOf, isPriced, listedWeight, SHARES_UNCLEAR, uniqueNames, type ListedWeight } from '@/lib/portfolio-totals';
 import type { MapItem } from '@/lib/tree-map';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -39,7 +39,7 @@ export interface HoldingsMapInput {
 }
 
 function whyNot(lots: PortfolioHolding[]): string {
-  if (lots.some((lot) => lot.splitUnclear)) return 'share count unclear after a split';
+  if (lots.some((lot) => lot.splitUnclear)) return SHARES_UNCLEAR;
   if (lots.some((lot) => !isPriced(lot))) return 'no price';
   if (lots.some((lot) => lot.splitCheck === 'failed')) return 'share splits could not be read';
   return lots.some((lot) => lot.splitCheck) ? 'checking share splits' : 'no exchange rate';

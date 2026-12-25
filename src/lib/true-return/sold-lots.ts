@@ -4,8 +4,11 @@
  * the return counts them (`true-return.ts`).
  */
 import { holdingSplit, knownSplits, type SplitActions } from '@/lib/holding-splits';
-import { saleFingerprints } from '@/lib/true-return/sale-fingerprint';
-import { soldTax, type SoldLeftOutReason, type SoldShares } from '@/lib/true-return/sold-shares';
+import type { LocalHolding } from '@/lib/local-portfolio';
+import type { LocalTradeLog } from '@/lib/local-trades';
+import { repeatedSales, type ListedSale, type Repeat } from '@/lib/true-return/one-sale-once';
+import { alike, saleFingerprints } from '@/lib/true-return/sale-fingerprint';
+import { oldestSaleFirst, saleDay, soldShares, soldTax, type SoldLeftOutReason, type SoldShares } from '@/lib/true-return/sold-shares';
 
 /** One sale in a file, and the purchases it used, oldest first. */
 export interface FileSale {
@@ -71,18 +74,6 @@ export function isSoldLot(lot: Partial<SoldLot> | null | undefined): lot is Sold
     && isFigure(lot.quantity) && lot.quantity > 0 && isDay(lot.soldOn) && isFigure(lot.proceeds)
     && (lot.boughtOn === null || (isDay(lot.boughtOn) && lot.boughtOn! <= lot.soldOn!)) && isFigure(lot.cost) && lot.cost > 0
     && (lot.tradeNumber === null || isWord(lot.tradeNumber, 120)) && isWord(lot.fingerprint, 200) && Number.isInteger(lot.piece) && lot.piece! > 0;
-}
-
-/** How many places a figure is written to. */
-const places = (figure: string) => figure.split('.')[1]?.length ?? 0;
-/** One figure, written to fewer places in one file than in the other. A file is taken to write two places at least. */
-const roundsTo = (a: string, b: string) =>
-  a === b || Math.abs(Number(a) - Number(b)) <= 0.5 * 10 ** -Math.max(2, Math.min(places(a), places(b))) + 1e-9;
-/** The same day, share, count and price, give or take a file's rounding. Which of the equal ones it is does not matter. */
-function alike(one: string, other: string): boolean {
-  const [day, symbol, side, shares, price] = one.split('|');
-  const [otherDay, otherSymbol, otherSide, otherShares, otherPrice] = other.split('|');
-  return day === otherDay && symbol === otherSymbol && side === otherSide && roundsTo(shares, otherShares) && roundsTo(price, otherPrice);
 }
 
 const costed = (lot: SoldLot) => lot.boughtOn !== null && lot.cost !== null;
@@ -193,19 +184,36 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
   return plan;
 }
 
+/** A kept row as it is read back. `savedAt` is the same for every row saved with one press of Save. */
+export type ReadLot = SoldLot & { savedAt?: string };
+
+const listedSales = (lots: ReadLot[]) =>
+  bySale(lots).map((pieces) => {
+    const [{ fingerprint, tradeNumber, savedAt = 'together' }] = pieces;
+    const first = pieces.find(({ piece }) => piece === 1);
+    return { pieces, fingerprint, tradeNumber, savedAt, from: first && costed(first) ? `${first.boughtOn} ${(first.cost! / first.quantity).toFixed(2)}` : null };
+  });
+
 /**
  * Kept sales as the return counts them, beside the account's own lots, which are saved purchase by purchase and so
  * need nothing in `kept`. `splits` and `today` are as in `soldShares`. The rows are in the shares of the day of the
  * sale, so only a split since then changes the count, unless the broker had already restated the trade.
- * Nothing calls this yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with
- * whatever calls it first.
+ * A sale saved twice counts once (`repeatedSales`), which needs `savedAt`: rows without it are taken as saved together.
  */
-export function soldFromLots(lots: SoldLot[], splits: Record<string, SplitActions | null> | null, today: string): SoldShares {
+export function soldFromLots(lots: ReadLot[], splits: Record<string, SplitActions | null> | null, today: string): SoldShares {
   const out: SoldShares = { parcels: [], leftOut: [], kept: {} };
+  const listed = listedSales(lots);
+  const repeats = repeatedSales(listed);
+  const repeatOf = new Map<ReadLot, Repeat | undefined>(listed.flatMap((sale) => sale.pieces.map((lot) => [lot, repeats.get(sale)] as const)));
   for (const lot of lots) {
+    if (repeatOf.get(lot) === 'same') continue;
     const { symbol, currency, quantity: shares, boughtOn, cost, soldOn, proceeds: worth, fingerprint } = lot;
     const identity = { fingerprint, ...(lot.tradeNumber === null ? {} : { tradeNumber: lot.tradeNumber }) };
     const leave = (reason: SoldLeftOutReason) => out.leftOut.push({ symbol, currency, soldOn, shares, worth, reason, ...identity });
+    if (repeatOf.get(lot) === 'perhaps') {
+      leave('twice');
+      continue;
+    }
     if (boughtOn === null || cost === null) {
       leave(boughtOn !== null ? 'cost' : cost !== null ? 'date' : 'record');
       continue;
@@ -219,6 +227,34 @@ export function soldFromLots(lots: SoldLot[], splits: Record<string, SplitAction
       out.parcels.push({ symbol, currency, shares, sharesToday, boughtOn, cost, soldOn, worth, tax: soldTax(boughtOn, soldOn), ...identity });
     }
   }
-  out.parcels.sort((a, b) => a.soldOn.localeCompare(b.soldOn) || a.symbol.localeCompare(b.symbol) || a.boughtOn.localeCompare(b.boughtOn));
+  out.parcels.sort(oldestSaleFirst);
   return out;
+}
+
+/**
+ * Every sale Lyra knows of, each counted once: those saved from broker files, and those in this device's log that no
+ * file has. This is what a return or a tax figure reads, never `soldShares` and `soldFromLots` side by side: a sale
+ * typed by hand and then imported is in both.
+ * Nothing calls this yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with
+ * whatever calls it first.
+ * Where the rows cannot tell, a real sale may be left out. It is named as `twice` when a file with no trade numbers
+ * was imported at noon and again after another sale of the same count or price that day, and when a typed sale is of a
+ * day a file has another sale of the share. It is left out with no word when it is typed with the very day, count and
+ * price of one in a file, made at a second broker.
+ * One case is still open: a purchase can be counted for two different sales when two brokers'
+ * files are saved together and then one of them alone. The rows do not say which broker a purchase was made at, so it
+ * cannot be told here.
+ */
+export function everySale(logs: LocalTradeLog[], holdings: LocalHolding[], lots: ReadLot[], splits: Record<string, SplitActions | null> | null, today: string, zone?: string | null): SoldShares {
+  const sells = logs.filter(({ status, side }) => status === 'applied' && side === 'sell');
+  const fingerprints = saleFingerprints(sells.map((log) => ({ symbol: log.symbol, soldOn: saleDay(log, zone), shares: Math.abs(log.quantity_delta), price: log.fill_price })));
+  const typed = sells.map((log, i) => ({ id: log.id, fingerprint: fingerprints[i], tradeNumber: null, savedAt: null, dayNotGiven: !log.traded_on }));
+  const repeats = repeatedSales<ListedSale>([...listedSales(lots), ...typed]);
+  const fromLog = soldShares(logs, holdings, splits, today, zone, new Map(typed.flatMap((sale) => (repeats.has(sale) ? [[sale.id, repeats.get(sale)!] as const] : []))));
+  const fromLots = soldFromLots(lots, splits, today);
+  return {
+    parcels: [...fromLog.parcels, ...fromLots.parcels].sort(oldestSaleFirst),
+    leftOut: [...fromLog.leftOut, ...fromLots.leftOut],
+    kept: fromLog.kept,
+  };
 }

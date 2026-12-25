@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
+import { demoDashboardData } from '@/lib/demo-data';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/link', () => ({
@@ -72,6 +73,24 @@ describe('Simulation Lab uplift', () => {
     // $200 and $100 on the price, and $11.20 to buy and sell.
     expect(target?.textContent).toBe('If it hits the target+$1893.8% of cash');
     expect(stop?.textContent).toBe('If it hits the stop-$1112.2% of cash');
+  });
+
+  it("says a price Lyra filled in is Yahoo Finance's, with its close, until the reader types over it", () => {
+    const amd = { ...demoDashboardData.signals.find((signal) => signal.symbol === 'AMD')!, sample: false, close: 50, priceDay: '2026-12-11', priceFinal: true, lastUpdated: '2026-12-11T21:30:00Z' };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T02:00:00Z'));
+    try {
+      render(<SimulationLab portfolio={[]} signals={[amd]} />);
+      type('Ticker', 'AMD');
+      type('Trade amount', '1000');
+      type('Entry price', '50');
+      const line = () => document.body.textContent?.replace(/\u00a0/g, ' ');
+      expect(line()).toContain("Worked out from what you typed and Yahoo Finance's AMD price, Fri 11 Dec close. Not a forecast.");
+      type('Entry price', '51');
+      expect(line()).toContain('Worked out from what you typed. Not a forecast.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says Example numbers only until a starting value is changed', () => {

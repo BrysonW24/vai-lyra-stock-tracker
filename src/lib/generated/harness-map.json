@@ -452,6 +452,7 @@
         "src/lib/today-here.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
+        "src/lib/new-this-week.ts",
         "src/lib/demo-data.ts",
         "src/lib/sample-book.ts",
         "src/lib/ingestion/",
@@ -546,7 +547,9 @@
         "src/lib/request-holding-closes.ts",
         "src/lib/request-portfolio-frame.ts",
         "src/lib/portfolio-first-card.ts",
+        "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
+        "src/lib/portfolio-tiles.ts",
         "src/lib/fair-value/"
       ],
       "chains": [

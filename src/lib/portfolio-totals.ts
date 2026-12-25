@@ -108,6 +108,12 @@ export const uniqueNames = (holdings: PortfolioHolding[]): string[] => [...new S
 /** A holding with no value because its share count cannot be told across a split. */
 export const splitUnresolved = (holding: PortfolioHolding): boolean => !isPriced(holding) && Boolean(holding.splitUnclear);
 
+/** The reason beside a name left out for that, the same on every card: "Left out: AMD (share count unclear after a split)". */
+export const SHARES_UNCLEAR = 'share count unclear after a split';
+
+/** Why a holding has no value: its share count cannot be told across a split, or its price was not read. */
+export const noWorth = (holding: PortfolioHolding): 'unclear' | 'price' => (splitUnresolved(holding) ? 'unclear' : 'price');
+
 /**
  * What settles an unclear share count, one line per case. Without a purchase date Lyra cannot tell
  * whether a split came before or after the purchase, and the date is what tells it. With a date and

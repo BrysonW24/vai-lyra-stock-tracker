@@ -1,0 +1,67 @@
+import Link from 'next/link';
+import { CalendarPlus } from 'lucide-react';
+import { SKELETON } from '@/components/phone/Figure';
+import { SimpleSection } from '@/components/simple/SimpleSection';
+import { dayLabel } from '@/lib/local-day';
+import { readNewThisWeek, type NewThisWeek } from '@/lib/new-this-week';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import type { DashboardData } from '@/types/scanner';
+
+/**
+ * One tile: its figure, the drawn words under it, and the whole of it in words for a screen reader. A tile is a third
+ * of a phone wide, so a long theme name is cut at its "and" on the tile and kept whole in `said`.
+ */
+interface WeekTile { href: string; figure: string; label: string; said: string }
+
+/** "AI chain: power and cooling" as it reads after "New theme:": "AI power and cooling", "quantum". */
+export function themeInWords(label: string): string {
+  const words = label.replace(/^AI chain: /, 'AI ');
+  return /^[A-Z]{2}/.test(words) ? words : words.charAt(0).toLowerCase() + words.slice(1);
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export function weekTiles({ smallCaps, contracts, themes }: NewThisWeek): WeekTile[] {
+  const missing = (label: string) => ({ figure: '-', label, said: label });
+  return [
+    { href: '/small-caps', ...(smallCaps ? { figure: String(smallCaps.length), label: 'Small caps turning up', said: `${count(smallCaps.length, 'small company', 'small companies')} newly turning up${smallCaps.length ? `: ${smallCaps.join(', ')}` : ''}` } : missing('Small caps did not load')) },
+    { href: '/awards', ...(contracts !== null ? { figure: String(contracts), label: 'Government contracts', said: `${count(contracts, 'new US government contract', 'new US government contracts')} to companies Lyra follows, among the week's largest` } : missing('Government contracts did not load')) },
+    { href: '/themes', ...(themes ? { figure: String(themes.length), label: themes.length === 1 ? `New theme: ${themeInWords(themes[0]!).replace(/ and .*/, '')}` : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
+  ];
+}
+
+const WAITING: Array<Pick<WeekTile, 'href' | 'label'>> = [
+  { href: '/small-caps', label: 'Small caps turning up' },
+  { href: '/awards', label: 'Government contracts' },
+  { href: '/themes', label: 'New themes' },
+];
+
+/**
+ * "New this week" on Home (home-v3.html, frame 1d): three counts, each opening its own page. The words under a figure
+ * keep three lines on a phone whatever they say, so nothing below the card moves when the figures arrive. Under 360 a
+ * tile is a row of its own: a third of that width is too narrow for "Government".
+ */
+export function SimpleNewThisWeek({ week }: { week?: NewThisWeek }) {
+  const tiles: Array<Pick<WeekTile, 'href' | 'label'> & Partial<WeekTile>> = week ? weekTiles(week) : WAITING;
+  return (
+    <SimpleSection title="New this week" icon={CalendarPlus} group="discover" sub={week ? `Since ${dayLabel(week.since)}` : 'The last 7 days'}>
+      <ul aria-busy={!week} data-new-this-week className="grid gap-[8px] py-[4px] min-[360px]:grid-cols-3">
+        {tiles.map(({ href, figure, label, said }) => (
+          <li key={href} className="min-w-0">
+            <Link href={href} prefetch={false} aria-label={said ?? label} className="flex h-full min-h-11 min-w-0 items-center gap-[12px] rounded-card border border-line bg-panel px-[12px] py-[8px] min-[360px]:block min-[360px]:p-[8px] min-[640px]:p-[12px]">
+              {figure === undefined ? <span aria-hidden data-skeleton className={`block h-[1lh] w-[24px] shrink-0 text-title ${SKELETON}`} /> : <b className="block min-w-[24px] shrink-0 text-title font-bold tabular-nums tracking-[-0.01em] text-ink">{figure}</b>}
+              <span data-week-label className="block text-small text-ink-3 min-[360px]:min-h-[3lh] min-[640px]:min-h-[2lh]">{label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="pb-[4px] pt-[4px] text-small text-ink-3">Scan and themes: Lyra · Contracts: USAspending</p>
+    </SimpleSection>
+  );
+}
+
+/** The card with its figures. A server piece inside Suspense, so Home never waits on its reads. */
+export async function SimpleNewThisWeekLoader({ data }: { data: DashboardData }) {
+  const db = await createSupabaseServerClient().catch(() => null);
+  return <SimpleNewThisWeek week={await readNewThisWeek(db as Parameters<typeof readNewThisWeek>[0], data)} />;
+}

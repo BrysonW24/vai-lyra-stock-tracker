@@ -8,12 +8,13 @@ import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
+import { CompanyHealthCard } from '@/components/portfolio/CompanyHealthCard';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowUpRight, Coins, PieChart, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Coins, ListChecks, PieChart, Trash2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
@@ -27,6 +28,9 @@ import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { FallCards, NameFallPage, fallKey, fallSymbol, type NameNow } from '@/components/portfolio/FallCards';
 import { BookFigures } from '@/components/portfolio/BookFigures';
+import { HoldingTilesCard } from '@/components/portfolio/HoldingTilesCard';
+import { firstSpan } from '@/lib/portfolio-first-card';
+import type { LineSpan } from '@/lib/portfolio-lines';
 import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
 import { holdingsMap } from '@/lib/portfolio-map';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
@@ -229,6 +233,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // On a phone a tapped holding opens as a page of its own; on a wider screen it opens under its row.
   const phone = usePhone();
   const { openedKey, openHolding, closeHolding } = useOpenedHolding();
+  // The charts' one period. Null until the reader picks one: the holdings can arrive after the page does.
+  const [period, setPeriod] = useState<LineSpan | null>(null);
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
   // The add form waits behind the one Add holding button; a link to #add-holding opens it, and #import opens it at the broker file.
@@ -569,6 +575,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const mapWhen = moveDayWords(mapMoves);
   const mapSession = mapWhen === 'last session' ? null : moveSession(mapMoves[0]!);
   const mapDay = mapSession ? `${dayLabel(mapSession.day)}${mapSession.open ? ', so far' : ''}` : mapMoves.length ? mapWhen : null;
+  /** A holding's stock page, for the cards that open one. */
+  const stockPage = (symbol: string) => `/tickers/${symbol}`;
   function showList() {
     const list = document.querySelector<HTMLElement>('[data-holdings-list]');
     list?.focus({ preventScroll: true });
@@ -835,7 +843,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       {bookRead && !empty && !adding && !opened && readOnly && <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} labels={SAMPLE_LABELS} />}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && !mineWaits && (
         <>
-          <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
+          <AgainstIndexCard
+            holdings={holdings}
+            account={data.mode === 'supabase'}
+            period={period ?? firstSpan(holdings)}
+            onPeriod={setPeriod}
+            onOpen={phone ? (symbol) => openHolding(keyOf(holdings.find((holding) => holding.symbol === symbol)!)) : undefined}
+            hrefOf={(symbol) => (holdings.some((holding) => holding.symbol === symbol && openState(holding) === 'scanned') ? `/tickers/${symbol}` : undefined)}
+          />
           <FallCards
             holdings={holdings}
             account={data.mode === 'supabase'}
@@ -898,6 +913,23 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </div>
       )}
 
+      {/* A small chart for each holding (portfolio-v3.html, 1c), on the first card's period. Kept in place under an opened
+          holding, so Back finds the chart it came from. */}
+      {bookRead && !empty && !adding && !sampleBook && !pricesPending && !mineWaits && (
+        <div hidden={Boolean(opened)}>
+          <HoldingTilesCard
+            holdings={holdings}
+            span={period ?? firstSpan(holdings)}
+            moveOf={sessionMove}
+            whenOf={(holding) => moveDayWords([moveSource(holding)])}
+            companyOf={(symbol) => companies.get(symbol)}
+            hrefOf={(holding) => (openState(holding) === 'scanned' ? `/tickers/${holding.symbol}` : undefined)}
+            onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
+            keyOf={keyOf}
+          />
+        </div>
+      )}
+
       {/* What moved the day, over the holdings it moved (chart-waterfall-v3.html). Real figures only, so never a sample book. */}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && !mineWaits && <DayStepsCard days={days} />}
 
@@ -909,7 +941,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           read={heldMap}
           day={mapDay}
           whenOf={(holding) => moveDayWords([moveSource(holding)])}
-          hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
+          hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : stockPage(holding.symbol))}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
           source={`Prices: Yahoo Finance${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
@@ -1239,8 +1271,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           {!opened && <Action quiet onClick={closePlan}>Done</Action>}
         </div>
       )}
+      {bookRead && !empty && !adding && !opened && !sampleBook && !mineWaits && <CompanyHealthCard holdings={holdings} hrefOf={stockPage} />}
       {bookRead && holdings.length > 0 && !adding && !opened && !mineWaits && (
-        <ul className="terminal-panel rounded-card px-4">
+        <ListCard title="Look closer">
+          <PlainRow name="Every holding as a list" second="Shares, cost and gain" icon={ListChecks} chevron onClick={showList} />
           {/* The whole-book view counts only priced holdings, so it waits for the prices too. The book's
               counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}
           {/* This and the trade check are about the reader's own holdings: look-around-v3.html has neither on the sample. */}
@@ -1265,7 +1299,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             </OpeningRow>
           )}
           {salesKept && !readOnly && <SoldSharesRow />}
-        </ul>
+        </ListCard>
       )}
       <div className="px-1" data-portfolio-source>
         {keptHere && !adding && !opened && <p className="text-xs leading-relaxed text-ink-3">Kept on this device, not in an account.</p>}

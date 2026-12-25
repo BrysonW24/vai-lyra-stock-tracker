@@ -5,7 +5,7 @@
  * rate moves a line; a rate is used only to order holdings by size and to weigh them against each other.
  */
 import type { IndexSeries } from '@/lib/portfolio-frame';
-import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
+import { currencyOf, hasCost, isPriced, noWorth } from '@/lib/portfolio-totals';
 import type { ClosesRange } from '@/lib/market/daily-closes';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -58,7 +58,7 @@ export interface HoldingLine extends ChangeLine {
  * Why a holding is not in a line. `new` is bought on or after the last day read, so there is no move to show yet.
  * `early` is bought well before the first daily price read. `checking` and `split` are a share count in doubt.
  */
-export type NotInLine = 'price' | 'rate' | 'closes' | 'date' | 'checking' | 'split' | 'cost' | 'early' | 'new';
+export type NotInLine = 'unclear' | 'price' | 'rate' | 'closes' | 'date' | 'checking' | 'split' | 'cost' | 'early' | 'new';
 export interface LeftOutOfLine {
   symbol: string;
   reason: NotInLine;
@@ -170,7 +170,7 @@ function sized(holdings: PortfolioHolding[], audPerUsd: number | null): { rows: 
   for (const holding of holdings) {
     const rate = oneCurrency ? 1 : rateOf(currencyOf(holding), audPerUsd);
     if (!isPriced(holding) || rate === null || !(holding.quantity > 0)) {
-      if (!why.has(holding.symbol)) why.set(holding.symbol, isPriced(holding) && rate === null ? 'rate' : 'price');
+      if (!why.has(holding.symbol)) why.set(holding.symbol, isPriced(holding) && rate === null ? 'rate' : noWorth(holding));
       continue;
     }
     const day = holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null;
@@ -374,7 +374,7 @@ export function timeWeightedLine<Span extends HeldSpan>(
     if (!out.some((row) => row.symbol === holding.symbol)) out.push({ symbol: holding.symbol, reason });
   };
   const known = holdings.filter((holding) => {
-    const why: NotInLine | null = !isPriced(holding) || !(holding.quantity > 0) ? 'price'
+    const why: NotInLine | null = !isPriced(holding) || !(holding.quantity > 0) ? noWorth(holding)
       : !holding.purchaseDate ? 'date'
       : holding.splitCheck ? (holding.splitCheck === 'pending' ? 'checking' : 'split')
       : null;
@@ -392,7 +392,7 @@ export function timeWeightedLine<Span extends HeldSpan>(
     else read.push({ holding, rate, series });
   }
   const nothing: TimeWeightedLine<Span> = { span, days: [], points: [], changePct: null, from: null, index: null, leftOut: out.map((row) => ({ ...row, partly: false })), lastDayOpen: false };
-  if (read.length === 0) return out.every((row) => row.reason === 'closes' || row.reason === 'price') ? null : nothing;
+  if (read.length === 0) return out.every((row) => row.reason === 'closes' || row.reason === 'price' || row.reason === 'unclear') ? null : nothing;
 
   const newest = read.map(({ series }) => lastDay(series)).reduce((latest, day) => (day > latest ? day : latest));
   const index = indexRead && indexRead.closes.length > 1 && daysApart(lastDay(indexRead), newest) <= INDEX_BEHIND_DAYS ? indexRead : null;

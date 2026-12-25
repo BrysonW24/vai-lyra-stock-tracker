@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, X } from 'lucide-react';
+import { scoredAtWords } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { Action, ListCard, PlainRow, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
@@ -125,7 +126,7 @@ export function TopicView({ module, example, sample = false }: { module: Educati
       {module.id === 'candle-closes' && <CandleCloseVisuals />}
 
       {hasLiveExample(module.id) ? (
-        <ListCard title="Live example">
+        <ListCard title="Live example" foot={example && !sample && example.scoredDay ? [`${scoredAtWords(example.scoredDay)}, on Yahoo Finance prices.`] : undefined}>
           {example ? (
             <TickerRow symbol={example.symbol} company={example.companyName} score={example.score} word href={`/tickers/${example.symbol}`} note={sample ? <Tag kind="caution">Sample</Tag> : undefined} />
           ) : (

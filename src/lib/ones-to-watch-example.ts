@@ -1,5 +1,7 @@
+import { sourcedWatchReasons } from '@/components/tickers/what-is-new';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { WatchLines } from '@/lib/watch-lines';
+import type { WatchReason } from '@/lib/watch-reasons';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 /**
@@ -34,3 +36,13 @@ export const onesToWatchExample: DashboardData = {
 export const ONES_TO_WATCH_LINES: WatchLines = Object.fromEntries(
   signals.map(({ symbol, close }) => [symbol, Array.from({ length: 21 }, (_, n) => ({ day: `2026-11-${String(n + 9).padStart(2, '0')}`, close: close * (0.9 + n / 200 + Math.sin(n) / 60) }))]),
 );
+
+/** A contract from the longest buyer name the record holds and an insider purchase, in the words the card is given. */
+const READ = { sourceUrl: 'https://www.usaspending.gov/award/EXAMPLE', readAt: '2026-12-09T12:00:00Z' };
+export const ONES_TO_WATCH_SOURCED: Record<string, WatchReason[]> = {
+  NWRX: sourcedWatchReasons([
+    { kind: 'gov_award', symbol: 'NWRX', agency: 'National Aeronautics and Space Administration', date: '2026-12-02', amountUsd: 48_000_000, ...READ },
+    { kind: 'insider_buy', symbol: 'NWRX', role: 'large owner', date: '2026-12-01', dateIs: 'traded', valueUsd: 1_000_000, ...READ },
+  ]),
+  ADBX: sourcedWatchReasons([{ kind: 'insider_buy', symbol: 'ADBX', role: 'officer', date: '2026-12-03', dateIs: 'traded', valueUsd: 330_000, ...READ }]),
+};

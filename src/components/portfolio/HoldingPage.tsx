@@ -36,6 +36,9 @@ const viewIn = (state: unknown): string | null => {
 /** Moves the page itself. A test DOM without scrolling skips it. */
 const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
 
+/** Everything on the page that opens this holding, in page order. */
+const waysTo = (key: string) => [...document.querySelectorAll<HTMLElement>('[data-open-holding]')].filter((way) => way.dataset.openHolding === key);
+
 /**
  * Which holding is open. It opens at the same address as a history entry, as Model lab's sub-pages do,
  * so Back (the row or the phone's own gesture) returns to the list instead of leaving /portfolio.
@@ -44,6 +47,8 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
   const [openedKey, setOpenedKey] = useState<string | null>(null);
   const shown = useRef<string | null>(null);
   const listTop = useRef(0);
+  /** Which of the page's ways into the opened holding was used. */
+  const from = useRef(-1);
   useEffect(() => {
     // A reload opens on the list, but the entry it reloaded may still name a holding: clear it (keeping
     // Next's own state), or Back from the next one would land on the old one.
@@ -76,10 +81,13 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
     shown.current = openedKey;
     if (openedKey || !before) return;
     scrollPage(listTop.current);
-    [...document.querySelectorAll<HTMLElement>('[data-open-holding]')].find((row) => row.dataset.openHolding === before)?.focus({ preventScroll: true });
+    const ways = waysTo(before);
+    // A tile and a list row can open the same holding. With no word on which it was, it is the list's.
+    (ways[from.current] ?? ways[ways.length - 1])?.focus({ preventScroll: true });
   }, [openedKey]);
   const openHolding = useCallback((key: string) => {
     listTop.current = document.documentElement.scrollTop;
+    from.current = waysTo(key).findIndex((way) => way === document.activeElement);
     const state = window.history.state as Record<string, unknown> | null;
     window.history.pushState({ ...(state ?? {}), [VIEW]: key }, '', window.location.href);
     setOpenedKey(key);

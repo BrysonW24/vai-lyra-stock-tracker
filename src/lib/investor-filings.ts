@@ -69,6 +69,8 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
       ...(p.share_class ? { shareClass: p.share_class } : {}),
       ...(p.weight_pct != null ? { weightPct: Math.round(p.weight_pct * 1000) / 1000 } : {}),
       ...(changePct != null ? { changePct } : {}),
+      ...(p.shares != null ? { shares: p.shares } : {}),
+      ...(p.prev_shares != null ? { sharesBefore: p.prev_shares } : {}),
       ...(beside.length ? { note: `Also reports ${beside.join(' and ')}. That is the value of the shares the options cover, not what the options cost, and it is not counted in the weight.` } : {}),
     };
   });

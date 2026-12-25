@@ -19,6 +19,7 @@ const DYNAMIC: Record<string, string> = {
   '/economy/[figure]': '/economy/cpi',
   '/small-caps/[symbol]': '/small-caps/POWL',
   '/tickers/[symbol]': '/tickers/NVDA',
+  '/tickers/[symbol]/events': '/tickers/NVDA/events',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
   // A name of the sample run: CI has no database, so the page says the model is not running here.
   '/emerging-winners/[symbol]': '/emerging-winners/QBIT',
