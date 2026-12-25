@@ -28,7 +28,8 @@ export const maxDuration = 60;
  *
  * WITH THE SHARED STORE AWAY the same answers come from the database's copy of the facts
  * (src/lib/updates/saved-facts.ts): a session computed there is saved there once, first one wins, so the
- * facts are as stable as in the store. No rewrite from the final volume is offered meanwhile. When the
+ * facts are as stable as in the store. What was worked out is held on the server for five minutes and used
+ * again until the database serves that session. No rewrite from the final volume is offered meanwhile. When the
  * store answers again and holds less than the database (facts or a read published while it was away),
  * what the database holds is put back into it, so the two never serve different facts for one session.
  */
@@ -108,8 +109,30 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** One computation at a time on this server: with the store away there is no shared lock to take. */
-let computing: ReturnType<typeof computeSessionFacts> | null = null;
+/** How long what was worked out with the store away is used again, while the database holds nothing for the session asked for. */
+const HOLD_MS = 5 * 60_000;
+/** A computation made with the store away. `until` is null while it runs: one at a time on this server, as there is no shared lock to take. */
+interface Worked {
+  session: string;
+  result: ReturnType<typeof computeSessionFacts>;
+  until: number | null;
+}
+let worked: Worked | null = null;
+
+/**
+ * A session's facts worked out with the store away: the running computation, the one just made, or a new one.
+ * Whatever came of it is held for HOLD_MS, so the next caller tries to save the same facts, with no new price reads.
+ */
+function workedOut(session: string): ReturnType<typeof computeSessionFacts> {
+  if (worked && (worked.until === null || (worked.session === session && Date.now() < worked.until))) return worked.result;
+  const run: Worked = { session, result: computeSessionFacts(), until: null };
+  const hold = () => {
+    run.until = Date.now() + HOLD_MS;
+  };
+  run.result.then(hold, hold);
+  worked = run;
+  return run.result;
+}
 
 /**
  * The newest session's facts with the shared store away, from the database. Null when the database
@@ -120,10 +143,7 @@ async function withStoreAway(session: string): Promise<NextResponse | null> {
   // "Could not say" is not "none saved": computing then would ask the price source for facts nobody can keep.
   if (facts === 'unreadable') return null;
   if (!facts) {
-    computing ??= computeSessionFacts().finally(() => {
-      computing = null;
-    });
-    const computed = await computing;
+    const computed = await workedOut(session);
     if (!computed.ok) {
       return NextResponse.json({ ok: false, reason: computed.reason, covered: computed.covered, listed: computed.listed }, { status: 503 });
     }
@@ -131,6 +151,8 @@ async function withStoreAway(session: string): Promise<NextResponse | null> {
     if (!(await saveFactsCopy(computed.facts))) return null;
     facts = await loadFactsCopy(computed.facts.session);
     if (!facts || facts === 'unreadable') return null;
+    // The database answers for this session from here on, so nothing needs holding.
+    if (facts.session === session) worked = null;
   }
   const published = (await loadSavedReadFor(facts.session)) !== null;
   return NextResponse.json({ ok: true, published, ...facts });
