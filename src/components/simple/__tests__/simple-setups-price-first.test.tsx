@@ -113,6 +113,15 @@ it('draws a small line where the closes were read, and says once what span the l
   expect(container.textContent?.match(/lines show 30 days/g)).toHaveLength(1);
 });
 
+it('draws two lines on one scale, whatever each share costs, and names its ends', () => {
+  const lines = { AAA: [day(1, 10), day(2, 12)], BBB: [day(1, 400), day(2, 408)] };
+  const { container } = render(<SimpleSetups data={account([strong('AAA'), strong('BBB', { score: 80 })])} lines={lines} />);
+  const ends = names().slice(0, 2).map((row) => Number(row!.querySelector('svg path')!.getAttribute('d')!.split(' ').at(-1)));
+  // +20% reaches the top of the scale; +2% is a tenth of the way up it.
+  expect(ends).toEqual([4, 86.8]);
+  expect(container.textContent).toContain('lines show 30 days, 0% to +20%');
+});
+
 it('says nothing about lines when none is drawn', () => {
   const none: (WatchLines | undefined)[] = [undefined, {}, { AAA: [day(1, 10), day(2, null)] }];
   for (const lines of none) {

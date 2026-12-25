@@ -7,7 +7,7 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { Action, EmptyState, Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
-import { Spark } from '@/components/ScreenKitCharts';
+import { Spark, lineRangeWords, oneScale, percentFromStart } from '@/components/ScreenKitCharts';
 import { AskAbout } from '@/components/chat/AskAbout';
 import { askOnesToWatch } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
@@ -41,6 +41,7 @@ function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat
  *
  * `lines` are the 30-day closes behind the small line in a row (`readWatchLines`, on the server). A name whose
  * closes could not be read has no line, and the second line says "lines show 30 days" only when one is drawn.
+ * Two lines or more share one scale, and it names the ends: "lines show 30 days, -10% to +30%".
  *
  * `sourced` are each name's contract and insider purchase (`readHomeWatchReasons`, on the server), drawn before the
  * reasons from its prices as on the stock page. They are read before Home is drawn, so no row changes height later.
@@ -90,10 +91,11 @@ export function SimpleSetups({ data, lines, sourced }: { data: DashboardData; li
   const shown = ones.slice(0, WATCH_SHOWN);
   const lineOf = (symbol: string) => {
     const closes = lines?.[symbol]?.map(({ close }) => close) ?? [];
-    return closes.filter((close) => close !== null).length > 1 ? closes : null;
+    return closes.filter((close) => close !== null).length > 1 ? percentFromStart(closes) : null;
   };
+  const range = oneScale(shown.map(({ signal }) => lineOf(signal.symbol) ?? undefined));
   // The small line is dropped under 360px wide (Spark), so the words that name its span go with it.
-  const span = shown.some(({ signal }) => lineOf(signal.symbol)) ? <span className="max-[359px]:hidden">{' · '}lines show 30 days</span> : null;
+  const span = shown.some(({ signal }) => lineOf(signal.symbol)) ? <span className="max-[359px]:hidden">{' · '}lines show 30 days{range ? `, ${lineRangeWords(range)}` : ''}</span> : null;
   return card(<>{count}{span}</>, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some of these are examples, not today's" />}
@@ -114,7 +116,7 @@ export function SimpleSetups({ data, lines, sourced }: { data: DashboardData; li
               href={`/tickers/${signal.symbol}`}
               prefetch={false}
               reasons={[...(sourced?.[signal.symbol] ?? []), ...reasons]}
-              spark={line ? <Spark values={line} /> : undefined}
+              spark={line ? <Spark values={line} range={range} /> : undefined}
             />
           );
         })}
