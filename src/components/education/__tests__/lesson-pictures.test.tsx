@@ -98,6 +98,17 @@ describe('a picture-first lesson', () => {
     expect(keys.map((key) => key.textContent)).toEqual(['MACD line', 'Signal line']);
   });
 
+  it('draws a basket as equal cells: half of one lost, or a fifth of every one', () => {
+    const { container } = play('what-you-can-own', 1);
+    const [one, , company, basket] = [...container.querySelectorAll('[data-sketch] rect:not([data-lost])')].map((rect) => Number(rect.getAttribute('height')));
+    expect(one).toBeCloseTo(37.7, 1);
+    const lost = [...container.querySelectorAll('[data-lost]')].map((rect) => Number(rect.getAttribute('height')));
+    expect(lost).toHaveLength(1 + 50);
+    expect(lost[0]! / company!).toBeCloseTo(0.5, 5);
+    expect(lost[50]! / basket!).toBeCloseTo(0.2, 5);
+    expect(screen.getByText('Equal money in each square. Red is lost.')).toBeTruthy();
+  });
+
   it('draws the same sketch small with no words, silent beside a title', () => {
     const picture = lessonPicture(getLesson('putting-it-together', 1)!)!;
     if (picture.kind !== 'sketch') throw new Error('lesson 17 is a sketch');
