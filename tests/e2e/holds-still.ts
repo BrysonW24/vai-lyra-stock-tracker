@@ -7,7 +7,8 @@ import { expect, expectNoCrash } from './support';
  * app's own files held back until the first drawing has been on screen, and everything that can be pressed is watched
  * on every frame from then on. Run without accounts (home-holds-still.e2e.ts) and with them (tests/signed-in), in both engines.
  *
- * With accounts, the server knows every card, so everything on a phone's screen is watched. Without them the book and the
+ * With accounts, the server knows every card, so everything on a visitor's phone screen is watched once the whole page has
+ * been sent, and the row and what is beside and above it from the first frame. Without them the book and the
  * watchlist are read in the browser and still change height as they arrive, which moves what is under them: there, the top
  * of Home as far as Your book is watched, and that the row itself is right in the first drawing. For someone signed in,
  * the Telegram card still arrives after the start, so the row, Your book, Needs you and everything above are watched.
@@ -43,7 +44,8 @@ export const READERS: Reader[] = [
   { who: 'someone whose browser keeps nothing', kept: 'blocked', row: true },
 ];
 
-interface Seen { [what: string]: { top: number; left: number } }
+/** `lower`: in a card under the row, which can be sent after the page has begun to show (the market map is). */
+interface Seen { [what: string]: { top: number; left: number; lower: boolean } }
 declare global {
   interface Window { holdsStill: { first: Seen; moved: string[]; now: () => Seen } }
 }
@@ -61,11 +63,12 @@ function watch(part: 'screen' | 'beside the row' | 'above the row') {
       // A laptop sets its lower cards in two columns once the app starts. That is not the setup row's doing, so there
       // the row, the cards beside it and everything above are watched.
       const card = thing.closest('[data-widget]')?.getAttribute('data-widget');
-      if (part !== 'screen' && card && card !== 'book' && card !== 'needs-you') continue;
+      const lower = Boolean(card) && card !== 'book' && card !== 'needs-you';
+      if (part !== 'screen' && lower) continue;
       if (part === 'above the row' && (card === 'needs-you' || thing.closest('[data-after-book]'))) continue;
       const name = `${thing.tagName.toLowerCase()} ${thing.getAttribute('href') ?? thing.getAttribute('aria-label') ?? (thing.tagName === 'SUMMARY' ? 'row' : thing.textContent)}`;
       times[name] = (times[name] ?? 0) + 1;
-      seen[`${name} #${times[name]}`] = { top: box.top + scrollY, left: box.left };
+      seen[`${name} #${times[name]}`] = { top: box.top + scrollY, left: box.left, lower };
     }
     return seen;
   };
@@ -75,11 +78,17 @@ function watch(part: 'screen' | 'beside the row' | 'above the row') {
     requestAnimationFrame(frame);
     // Nothing is on screen until the page's styles are in.
     if (!document.body || !getComputedStyle(document.documentElement).getPropertyValue('--lyra-well')) return;
+    const whole = document.documentElement.hasAttribute('data-first-drawn');
     for (const [what, at] of Object.entries(now())) {
       const was = state.first[what];
+      // Until all of the page has been sent, a lower card may still be on its way in. The row and what is beside and above it may not move at all.
+      if (at.lower && !whole) {
+        state.first[what] = at;
+        continue;
+      }
       if (!was) {
         // Once the first drawing is whole, a new thing on screen is as bad as one that moved.
-        if (at.top < innerHeight && document.documentElement.hasAttribute('data-first-drawn')) state.moved.push(`${what} arrived at ${Math.round(at.top)}`);
+        if (at.top < innerHeight && whole) state.moved.push(`${what} arrived at ${Math.round(at.top)}`);
         state.first[what] = at;
       } else if (was.top < innerHeight && (Math.abs(was.top - at.top) >= 1 || Math.abs(was.left - at.left) >= 1)) {
         state.moved.push(`${what} went from ${was.left.toFixed(1)}, ${was.top.toFixed(1)} to ${at.left.toFixed(1)}, ${at.top.toFixed(1)}`);
