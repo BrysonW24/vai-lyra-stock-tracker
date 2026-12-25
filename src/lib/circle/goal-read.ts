@@ -59,21 +59,29 @@ async function salesOf(symbols: string[]): Promise<QuarterSales[]> {
   });
 }
 
+/** A market shut for a long weekend and a holiday is four days without a bar. Older than this is not "a month before". */
+const MONTH_SLACK_DAYS = 5;
+
 /**
- * These companies' prices at the last hourly bar about 30 days before the scan's last one, from the stored prices. A scan
- * row that old is kept for only some names and no longer holds a price, so it cannot say how far a company has run.
+ * These companies' prices at the last hourly bar about 30 days before the scan's last one, from the hourly prices Lyra
+ * already stores. A scan row that old is kept for only some names and no longer holds a price, so it cannot say how far
+ * a company has run. A price from another source than the one the message names, or with none, is left out, and so is
+ * every price when the nearest bar is days older than that: the run is then not told, never told from a stale price.
  */
-async function monthBefore(client: SupabaseLike, last: string, symbols: string[]): Promise<Scan[]> {
-  if (!symbols.length) return [];
+async function monthBefore(client: SupabaseLike, last: string, symbols: string[], priceSource: string | null): Promise<Scan[]> {
+  const named = sourceName(priceSource);
+  if (!symbols.length || !named) return [];
   const hourly = (columns: string) => client.from('stock_candles').select(columns).eq('timeframe', '1h').in('symbol', symbols);
   // Three hours past the same time of day, so that a clock change in between still finds that day's last bar.
-  const before = new Date(Date.parse(last) - 30 * DAY + 3 * HOUR).toISOString();
-  const [bar] = await rows<{ candle_time: string }>(hourly('candle_time').lt('candle_time', before).order('candle_time', { ascending: false }).limit(1));
+  const before = Date.parse(last) - 30 * DAY + 3 * HOUR;
+  const [bar] = await rows<{ candle_time: string }>(
+    hourly('candle_time').lt('candle_time', new Date(before).toISOString()).gte('candle_time', new Date(before - MONTH_SLACK_DAYS * DAY).toISOString()).order('candle_time', { ascending: false }).limit(1),
+  );
   if (!bar) return [];
-  const closes = await rows<{ symbol: string; close: number | string | null }>(hourly('symbol,close').eq('candle_time', bar.candle_time).limit(1000));
-  return closes.flatMap(({ symbol, close }) => {
+  const closes = await rows<{ symbol: string; close: number | string | null; source: string | null }>(hourly('symbol,close,source').eq('candle_time', bar.candle_time).limit(1000));
+  return closes.flatMap(({ symbol, close, source }) => {
     const price = finite(close);
-    return price === null ? [] : [{ symbol, candle_time: bar.candle_time, signal_status: '', signal_score: null, raw_payload: { close: price } }];
+    return price === null || price <= 0 || sourceName(source) !== named ? [] : [{ symbol, candle_time: bar.candle_time, signal_status: '', signal_score: null, raw_payload: { close: price } }];
   });
 }
 
@@ -105,7 +113,7 @@ export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: s
   // Only a company with something new about it can be chosen, so only those are looked up.
   const fresh = new Set([...(insiders ?? []).map((row) => String(row.symbol ?? '')), ...(recent?.scans ?? []).flatMap((scan) => (scan.signal_status === 'strong_setup' ? [scan.symbol] : []))].map((symbol) => symbol.trim().toUpperCase()).filter(Boolean));
   const last = recent?.scans[0]?.candle_time;
-  const [sales, month] = await Promise.all([orNull(salesOf([...fresh])), recent ? orNull(last ? monthBefore(client, last, [...fresh]) : Promise.resolve([])) : null]);
+  const [sales, month] = await Promise.all([orNull(salesOf([...fresh])), recent ? orNull(last ? monthBefore(client, last, [...fresh], priceSource) : Promise.resolve([])) : null]);
   return {
     date,
     scans: recent?.scans ?? null,
