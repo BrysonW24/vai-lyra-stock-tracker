@@ -1,15 +1,16 @@
 /**
- * The record of a blind Ask run (lyra-evals/ask-blind-run.mjs): one line for each call made and each answer given,
- * written as it happens, so a run that stops for any reason carries on at the next question. Knows nothing of Ask.
+ * The record of a blind Ask run (lyra-evals/ask-blind-run.mjs): one line for each answer given, written as it happens, so
+ * a run that stops for any reason carries on at the next question. Calls have a record of their own, one for the whole
+ * machine, so a new folder of answers never starts the day's count again. Knows nothing of Ask.
  *
  * Read by the launcher too, which Node runs as it is: no `@/` imports here, and types only where Node can drop them.
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 
 export const RUNS = 3;
-/** What one morning may use. The free allowance is shared with readers, so the launcher takes no more than `most`. */
+/** The most one morning may use: the free allowance is shared with readers. A run may be started with less, never more. */
 export const LIMITS = { questions: 50, calls: 60 };
-export const MOST = { questions: 50, calls: 75 };
 /** One question is one call, or two when the provider refuses the first form of it. */
 const CALLS_A_QUESTION = 2;
 
@@ -32,6 +33,24 @@ export type LedgerLine =
   | { kind: 'stopped'; at: string; run: number; id: string; why: string };
 
 export type AnswerLine = Extract<LedgerLine, { kind: 'answer' }>;
+
+/** The limits a run is started with. Throws when they are not whole numbers inside LIMITS. */
+export function limitsFrom(given: { questions: string; calls: string }): { questions: number; calls: number } {
+  const limits = { questions: Number(given.questions), calls: Number(given.calls) };
+  for (const name of ['questions', 'calls'] as const) {
+    if (!Number.isInteger(limits[name]) || limits[name] < 1 || limits[name] > LIMITS[name]) throw new Error(`--${name} is a whole number from 1 to ${LIMITS[name]}.`);
+  }
+  return limits;
+}
+
+/** Reads the questions or the world. The parser's own message quotes the line it failed on, so it is never passed on. */
+export function readPrivate(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw new Error(`${basename(path)} is missing or is not valid JSON.`);
+  }
+}
 
 /** Every whole line. One cut short, by a machine that stopped while writing, is left out, and its question is asked again. */
 export function readLedger(path: string): LedgerLine[] {
@@ -87,6 +106,8 @@ export type Asked = { outcome: 'answer' | 'none'; text: string; reply: unknown }
 /** Asks until something says stop, and returns what it was. Nothing it says holds a question or an answer. */
 export async function carryOn(given: {
   ledger: string;
+  /** The machine's record of calls. */
+  calls: string;
   questions: readonly BlindQuestion[];
   limits: { questions: number; calls: number };
   now: () => Date;
@@ -98,7 +119,7 @@ export async function carryOn(given: {
     const lines = readLedger(given.ledger);
     const next = nextQuestion(lines, [...byId.keys()]);
     if (!next) return 'All three runs are whole.';
-    const why = whyStop(lines, given.now(), given.limits);
+    const why = whyStop([...lines, ...readLedger(given.calls)], given.now(), given.limits);
     if (why) return why;
     const got = await given.ask(byId.get(next.id)!, next.run);
     const at = given.now().toISOString();

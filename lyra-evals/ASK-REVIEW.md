@@ -41,9 +41,9 @@ node lyra-evals/ask-blind-run.mjs --set FOLDER --out FOLDER --env FILE --hash HA
 
 - **What it asks.** The app's own Ask route, as a signed-in reader with a made-up account, on the model the app asks first. Refusals, cards and checks are the app's own. Records the app would read from its database come from `world.json`.
 - **What it can reach.** That one free model. Every other address is refused, so it cannot touch the live app, a reader's account or a paid provider.
-- **What it saves.** Each call before it is sent and each answer as it arrives, in `ledger.jsonl`. `answers-so-far.json` is for reading early. `runs.json`, for the `prepare` command, is written when all three runs are whole. All of it stays in the `--out` folder, which may not be inside a repository. The screen shows counts and question numbers only.
+- **What it saves.** Each answer as it arrives, in `ledger.jsonl`. `answers-so-far.json` is for reading early. `runs.json`, for the `prepare` command, is written when all three runs are whole. All of it stays in the `--out` folder, which may not be inside a repository. The screen shows counts and question numbers only.
 - **What it leaves out.** A model that gives nothing in time is an empty answer, as above. The app would try its next free model there. A follow-up is sent with the question before it, and without an answer to that one.
-- **What stops it.** The day's number of questions or calls, the time, or a refusal from the provider. A question it stopped at is asked again next time.
+- **What stops it.** 50 questions or 60 calls in a day, or fewer if it is started with fewer, the time, or a refusal from the provider. A question it stopped at is asked again next time. Each call is written down before it is sent, in `~/.lyra-ask-blind-run`, one record for the whole machine, so a new `--out` folder does not start the day's count again.
 
 ## Mark each answer once
 

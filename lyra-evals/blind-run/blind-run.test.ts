@@ -28,7 +28,7 @@ const from = () => import('./world');
 vi.mock('@/lib/api/ai-guard', () => ({
   guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: true, aiIncluded: false, identity: mocks.identity }),
 }));
-vi.mock('@/lib/supabase/server', async (original) => ({ ...(await original<object>()), createSupabaseServerClient: async () => (await from()).emptyDatabase() }));
+vi.mock('@/lib/supabase/server', async (original) => ({ ...(await original<object>()), createSupabaseServerClient: async () => (await from()).databaseOf(world()) }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => (await from()).dashboardOf(world(), mocks.book) }));
 vi.mock('@/lib/ai/card-grounding', async (original) => ({ ...(await original<object>()), loadReaderCard: async () => (await from()).cardOf(world(), mocks.book) }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, buildConstraintsBlock: () => '' }));
@@ -45,26 +45,21 @@ vi.mock('@/lib/ai/ipo-read', () => ({
   readEconomyForAi: async () => undefined,
 }));
 vi.mock('@/lib/intelligence-live', async (original) => ({ ...(await original<object>()), getIntelligenceLive: async () => (await from()).newsOf(world()) }));
-vi.mock('@/lib/ingestion/new-contracts', async (original) => ({ ...(await original<object>()), readNewContracts: async () => (await from()).contractsOf(world()) }));
 vi.mock('@/lib/fundamentals-live', async (original) => ({ ...(await original<object>()), getTickerFundamentals: async (symbol: string) => (await from()).snapshotOf(world(), symbol) }));
-vi.mock('@/lib/sec/read', async (original) => ({ ...(await original<object>()), readSecCompany: async (symbol: string) => (await from()).accountsOf(world(), symbol) }));
+vi.mock('@/lib/sec/read', async (original) => ({ ...(await original<object>()), readSecCompany: async (symbol: string) => (await from()).accountsOf(world(), symbol), keptCompanies: async (symbols: string[]) => (await from()).keptAccountsOf(world(), symbols) }));
+vi.mock('@/lib/sec/filings-live', async (original) => ({ ...(await original<object>()), keptRecentFilings: async () => null }));
+vi.mock('@/lib/signal-history', async (original) => ({ ...(await original<object>()), readSignalHistory: async (statuses: string[]) => Object.fromEntries(statuses.map((status) => [status, { state: 'none' }])) }));
 vi.mock('@/lib/emerging-winner/insider-filings', async (original) => ({ ...(await original<object>()), getInsiderFilingsKept: async (symbol: string) => (await from()).insidersOf(world(), symbol) }));
 vi.mock('@/lib/price-context-live', async (original) => ({ ...(await original<object>()), getPriceContext: async () => null }));
 vi.mock('@/components/tickers/read-new', () => ({ readNewRows: async (symbol: string) => (await from()).newRowsOf(world(), symbol) }));
-vi.mock('@/lib/ai/small-company-lookups-live', () => ({
-  readLookups: async (plan: LookupPlan, input: Omit<LookupInput, 'plan' | 'reads'>) => {
-    const { buildLookups } = await import('@/lib/ai/small-company-lookups');
-    return buildLookups({ ...input, plan, reads: (await from()).lookupReadsOf(world()) });
-  },
-}));
 
 import { POST } from '@/app/api/ai/chat/route';
 import MODEL_POOL from '@/lib/ai/model-pool.json';
 import { resetFreePoolForTests } from '@/lib/ai/free-pool';
-import type { LookupInput, LookupPlan } from '@/lib/ai/small-company-lookups';
+import { smallCompanies } from '@/lib/ai/small-company-risk';
 import { fenced, readerText, realNow, setClock, settle, type AskReply } from './fence';
-import { addLine, carryOn, freeKeys, inTheMorningWindow, nextQuestion, readLedger, usedOn, whyStop, type Asked, type BlindQuestion } from './ledger';
-import { ZONE } from './world';
+import { addLine, carryOn, freeKeys, inTheMorningWindow, limitsFrom, nextQuestion, readLedger, readPrivate, usedOn, whyStop, type Asked, type BlindQuestion } from './ledger';
+import { newRowsOf, ZONE } from './world';
 
 const TARGET = MODEL_POOL.freePool[0]!;
 const MODEL = TARGET.slice(TARGET.indexOf(':') + 1);
@@ -125,6 +120,15 @@ const SMALL: World = {
 const question = (id: string, words: string, more: Partial<BlindQuestion> = {}): BlindQuestion => ({ id, question: words, book: 'A', evidence: 'made up', multi: false, ...more });
 const says = (text: string) => async () => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
 const free = { callsLeft: () => 9, onCall: () => {} };
+/** Every word sent to the model for one question. */
+async function sentFor(words: string): Promise<string> {
+  const send = vi.fn(says('It scores 71.'));
+  await ask(question('sent', words), send, free);
+  const { messages } = JSON.parse(String((send.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { messages: { content: string }[] };
+  return messages.map((message) => message.content).join('\n');
+}
+const award = (symbol: string, agency: string, awardedOn: string) => ({ tickers: [symbol], agency, amountUsd: 2_000_000, awardedOn, url: `https://www.usaspending.gov/award/${awardedOn}` });
+const withStored = (stored: World['stored']): World => ({ ...SMALL, stored: { ...SMALL.stored, ...stored } });
 
 describe.skipIf(LIVE)('the blind run asks what the app would ask (no model is called)', () => {
   beforeAll(() => { mocks.world = SMALL; });
@@ -151,6 +155,46 @@ describe.skipIf(LIVE)('the blind run asks what the app would ask (no model is ca
     const { asked } = await ask(question('q3', 'Add WYLD to my watchlist', { book: 'B' }), send, free);
     expect(asked).toMatchObject({ outcome: 'answer', text: expect.stringContaining('A card waits for the reader to confirm: add watchlist WYLD') });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('is told a week with no new contract is unknown, as the app says it, and still gets the other records', async () => {
+    mocks.world = withStored({ awards: [award('NFGR', 'Example Agency', '2026-11-20')] });
+    try {
+      const sent = await sentFor('Any new government contracts this week?');
+      expect(sent).toContain("Lyra does not have this week's list: that is unknown, not none.");
+      expect(sent).not.toContain("Lyra's stored records could not be read just now");
+    } finally {
+      mocks.world = SMALL;
+    }
+  });
+
+  it('gives a lookup one contract for a name, the newest, and none older than the app reads', async () => {
+    const { symbol } = smallCompanies()[0]!;
+    mocks.world = withStored({ awards: [award(symbol, 'Oldest Agency', '2026-03-02'), award(symbol, 'Newest Agency', '2026-12-08'), award(symbol, 'Middle Agency', '2026-11-10')] });
+    try {
+      const sent = await sentFor(`What could go wrong with ${symbol}?`);
+      expect(sent).toContain('Newest Agency');
+      expect(sent).not.toMatch(/Middle Agency|Oldest Agency/);
+      mocks.world = withStored({ awards: [award(symbol, 'Oldest Agency', '2026-03-02')] });
+      expect(await sentFor(`What could go wrong with ${symbol}?`)).not.toContain('Oldest Agency');
+    } finally {
+      mocks.world = SMALL;
+    }
+  });
+
+  it('gives a page five contracts at most, and only insider purchases and results that are still new', async () => {
+    const days = ['2026-12-10', '2026-12-01', '2026-11-20', '2026-11-10', '2026-10-20', '2026-10-01', '2026-03-02'];
+    const trade = (date: string) => ({ side: 'buy' as const, date, shares: 100, priceUsd: 15 });
+    const full = withStored({
+      awards: days.map((day) => award('NFGR', 'Example Agency', day)),
+      insiders: [{ symbol: 'NFGR', readAt: '2026-12-18T21:10:00Z', trades: [trade('2026-12-05'), trade('2026-11-01')] }],
+    });
+    const rows = await newRowsOf(full, 'NFGR');
+    expect(rows.filter((row) => row.kind === 'contract').map((row) => row.day)).toEqual(days.slice(0, 5));
+    expect(rows.filter((row) => row.kind === 'insider').map((row) => row.day)).toEqual(['2026-12-05']);
+    expect(rows.filter((row) => row.kind === 'results').map((row) => row.day)).toEqual(['2026-08-20']);
+    const later = await newRowsOf({ ...full, now: { utc: '2027-02-19T01:00:00Z' } }, 'NFGR');
+    expect(later.some((row) => row.kind === 'results')).toBe(false);
   });
 
   it('stops when the provider refuses, and marks an empty answer as missed', async () => {
@@ -208,7 +252,7 @@ describe.skipIf(LIVE)('the record of a blind run', () => {
   const questions = ['a', 'b', 'c'].map((id) => question(id, `about ${id}`));
   const answered = async (asked: BlindQuestion): Promise<Asked> => ({ outcome: 'answer', text: `answer ${asked.id}`, reply: {} });
   const run = (ledger: string, more: Partial<Parameters<typeof carryOn>[0]> = {}) =>
-    carryOn({ ledger, questions, limits: { questions: 2, calls: 60 }, now: () => monday, ask: answered, say: () => {}, ...more });
+    carryOn({ ledger, calls: join(folder, 'no-calls.jsonl'), questions, limits: { questions: 2, calls: 60 }, now: () => monday, ask: answered, say: () => {}, ...more });
 
   it('saves each answer as it goes, stops at the day\'s number, and carries on the next day', async () => {
     const ledger = fresh();
@@ -233,6 +277,22 @@ describe.skipIf(LIVE)('the record of a blind run', () => {
     expect(whyStop(lines.slice(1), monday, { questions: 50, calls: 60 })).toBeNull();
   });
 
+  it('takes no more than 60 calls a day, and a new folder of answers does not start the count again', async () => {
+    expect(limitsFrom({ questions: '50', calls: '60' })).toEqual({ questions: 50, calls: 60 });
+    for (const calls of ['61', '75', '0', 'many']) expect(() => limitsFrom({ questions: '50', calls })).toThrow('from 1 to 60');
+    const calls = fresh();
+    for (let i = 0; i < 59; i++) addLine(calls, { kind: 'call', at: monday.toISOString() });
+    const asked = vi.fn(answered);
+    expect(await run(fresh(), { calls, ask: asked })).toContain('60 calls');
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('never repeats a line of a private file it cannot read', () => {
+    const path = join(folder, 'questions.json');
+    writeFileSync(path, '[{"id":"a","question":"a private question" oops');
+    expect(() => readPrivate(path)).toThrow(/^questions\.json is missing or is not valid JSON\.$/);
+  });
+
   it('loses only the line that was cut short', () => {
     const ledger = fresh();
     addLine(ledger, { kind: 'call', at: monday.toISOString() });
@@ -248,19 +308,20 @@ describe.skipIf(LIVE)('the record of a blind run', () => {
 
 describe.runIf(LIVE)('the blind run', () => {
   it('asks until it is told to stop', { timeout: 80 * 60_000 }, async () => {
-    const { ASK_BLIND_SET, ASK_BLIND_LEDGER, ASK_BLIND_QUESTIONS, ASK_BLIND_CALLS } = process.env;
-    if (!ASK_BLIND_SET || !ASK_BLIND_LEDGER) throw new Error('start this with lyra-evals/ask-blind-run.mjs');
-    mocks.world = JSON.parse(readFileSync(join(ASK_BLIND_SET, 'world.json'), 'utf8'));
-    const limits = { questions: Number(ASK_BLIND_QUESTIONS), calls: Number(ASK_BLIND_CALLS) };
+    const { ASK_BLIND_SET, ASK_BLIND_LEDGER, ASK_BLIND_CALLS_MADE, ASK_BLIND_QUESTIONS, ASK_BLIND_CALLS } = process.env;
+    if (!ASK_BLIND_SET || !ASK_BLIND_LEDGER || !ASK_BLIND_CALLS_MADE) throw new Error('start this with lyra-evals/ask-blind-run.mjs');
+    mocks.world = readPrivate(join(ASK_BLIND_SET, 'world.json'));
+    const limits = limitsFrom({ questions: ASK_BLIND_QUESTIONS ?? '', calls: ASK_BLIND_CALLS ?? '' });
     const ledger = ASK_BLIND_LEDGER;
+    const calls = ASK_BLIND_CALLS_MADE;
     const refused = new Set<string>();
     const count = {
-      callsLeft: () => limits.calls - usedOn(readLedger(ledger), realNow()).calls,
-      onCall: () => addLine(ledger, { kind: 'call', at: realNow().toISOString() }),
+      callsLeft: () => limits.calls - usedOn(readLedger(calls), realNow()).calls,
+      onCall: () => addLine(calls, { kind: 'call', at: realNow().toISOString() }),
     };
     const why = await carryOn({
-      ledger, limits, now: realNow, say: (line) => console.log(line),
-      questions: JSON.parse(readFileSync(join(ASK_BLIND_SET, 'questions.json'), 'utf8')) as BlindQuestion[],
+      ledger, calls, limits, now: realNow, say: (line) => console.log(line),
+      questions: readPrivate(join(ASK_BLIND_SET, 'questions.json')) as BlindQuestion[],
       ask: async (next) => {
         const got = await ask(next, realFetch, count);
         got.refused.forEach((host) => refused.add(host));
