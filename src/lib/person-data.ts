@@ -50,7 +50,7 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'account_goals',
     // Migration 133 (the monthly amount), applied by hand; a missing table is skipped.
     'account_deposits',
-    // Migration 142 (the fall a reader would sit through), applied by hand; a missing table is skipped.
+    // Migration 143 (the fall a reader would sit through), applied by hand; a missing table is skipped.
     'account_fall_limits',
     // Migration 134 (why a pretend trade was made), applied by hand; a missing table is skipped.
     'paper_trade_ideas',

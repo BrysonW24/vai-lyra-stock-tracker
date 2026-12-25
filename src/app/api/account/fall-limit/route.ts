@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 export const dynamic = 'force-dynamic';
 
 /**
- * How far the signed-in reader said their holdings could fall (account_fall_limits, migration 142). GET reads it,
+ * How far the signed-in reader said their holdings could fall (account_fall_limits, migration 143). GET reads it,
  * PUT saves or changes it and DELETE removes it. Every call runs under the reader's own session, so row access holds
  * them to their own row. `unavailable` means there is nowhere to keep it yet, and never "no limit set".
  */

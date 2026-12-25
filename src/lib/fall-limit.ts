@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * How far a reader said their holdings could fall before it was more than they would sit through: whole percent, 20
- * for a fall of 20% (account_fall_limits, migration 142). Only ever their own answer. With none saved there is no
+ * for a fall of 20% (account_fall_limits, migration 143). Only ever their own answer. With none saved there is no
  * line to draw, and none is guessed from anything else they told Lyra.
  */
 export const MIN_FALL_LIMIT_PCT = 1;

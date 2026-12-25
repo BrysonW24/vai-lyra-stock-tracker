@@ -103,7 +103,7 @@ const MONITORED = [
   // What a reader said about their monthly amount (migration 133, applied by hand): at most twelve
   // ~150-byte rows a person a year, and they go with the account.
   { table: 'account_deposits', ageColumn: 'created_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the monthly question and its history (/api/account/goal/deposits); no screen reads it yet' },
-  // How deep a fall a reader said they would sit through (migration 142, applied by hand): one ~60-byte row an
+  // How deep a fall a reader said they would sit through (migration 143, applied by hand): one ~60-byte row an
   // account, and it goes with the account.
   { table: 'account_fall_limits', ageColumn: 'updated_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the reader\'s own limit (/api/account/fall-limit); no screen reads it yet' },
   // Why a pretend buy was made and whether it paid (migration 134, applied by hand): one ~300-byte row
