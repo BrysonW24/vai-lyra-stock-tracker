@@ -64,6 +64,19 @@ describe('Your goal and cash', () => {
     expect(screen.getByRole('button', { name: 'Set a goal' })).toBeTruthy();
   });
 
+
+  it('ends on the one idea Home hands it, after everything else in the card', () => {
+    render(<SimpleGoal goal={goal(null)} actions={[flag('urgent', 'Cut the loss on XYZ')]} currency="USD" bookValue={48_210} cash={0} canSetTarget next={<p data-next>One idea</p>} />);
+    const card = document.getElementById('goal')!;
+    const next = card.querySelector('[data-next]')!;
+    expect(next.textContent).toBe('One idea');
+    const flagText = screen.getByText('Flagged on your book');
+    expect(flagText.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    render(<SimpleGoal goal={goal(null)} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
+    expect(document.querySelector('[data-next]')).toBeNull();
+  });
+
   it('opened by /?goal=1, starts with the editor open, and saves the same way as before', async () => {
     const fetchMock = vi.fn(async () => ({ json: async () => ({ ok: true }) }));
     vi.stubGlobal('fetch', fetchMock);

@@ -1,5 +1,6 @@
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { CalendarEvent } from '@/lib/calendar';
+import { formatNumber } from '@/lib/format';
 import { tradingCurrency } from '@/lib/fx';
 import { markPrice } from '@/lib/mark-price';
 import type { SignalHistory } from '@/lib/outcomes';
@@ -28,7 +29,7 @@ const canTry = (signal: SignalRow) => isKnown(signal.score) && markPrice(signal)
 /** "41 of 58 rose in 20 days". Only a real count is put into words: anything else is no line at all. */
 export function ideaCount(history: SignalHistory | undefined): string | null {
   if (!history || history.state !== 'counted' || history.measured < 1) return null;
-  return `${history.rose.toLocaleString('en-US')} of ${history.measured.toLocaleString('en-US')} rose in 20 days`;
+  return `${formatNumber(history.rose, 0)} of ${formatNumber(history.measured, 0)} rose in 20 days`;
 }
 
 /** The name's next results day on or after `today` (YYYY-MM-DD), from a calendar that was really read. */
