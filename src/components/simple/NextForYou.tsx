@@ -7,7 +7,7 @@ import { NextStepRow } from '@/components/ScreenKitCards';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { handOver } from '@/lib/hand-over';
 import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
-import { putAwayBy, putAwayNow } from '@/lib/next-away';
+import { keepPutAway, putAwayBy, putAwayNow } from '@/lib/next-away';
 import { nextRows, type NextInput, type NextRow } from '@/lib/next-rows';
 import { clockIn } from '@/lib/timezone';
 
@@ -47,6 +47,7 @@ export function NextForYou({ reader, away, nowIso, reading = false, saidElsewher
   const card = useRef<HTMLDivElement>(null);
   const now = useMemo(() => new Date(nowIso), [nowIso]);
 
+  useEffect(keepPutAway, []);
   // The row that held the focus is gone, so it goes to the card: the next Tab is the first row that is left.
   useEffect(() => {
     if (removed > 0) card.current?.focus();
@@ -75,7 +76,7 @@ export function NextForYou({ reader, away, nowIso, reading = false, saidElsewher
 
   const notes = given.place === 'sample' || given.unavailable ? [] : [
     next.more > 0 ? `${next.more} more after ${rows.length === 1 ? 'this' : 'these'}.` : null,
-    rows.length === 0 && next.putAway > 0 ? next.putAway === 1 ? '1 row put away until its fact changes.' : `${next.putAway} rows put away until their facts change.` : null,
+    rows.length === 0 && next.putAway > 0 ? `${next.putAway} ${next.putAway === 1 ? 'row' : 'rows'} put away on this device.` : null,
     next.leftOut ? `${next.leftOut}.` : null,
     next.unread.length > 0 ? `Lyra could not read ${listed(next.unread)} just now.` : null,
   ].filter((note): note is string => note !== null);

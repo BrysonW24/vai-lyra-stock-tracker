@@ -57,6 +57,8 @@ export interface NextInput extends TodayInput {
     /** The newest message to Telegram, when Telegram refused it (messaging/centre lastTelegramFailure). */
     failedMessage: { id: string; at: string } | 'none' | null;
   };
+  /** An account's own limits (most in one name, comfort with risk) could not be read. Not the same as none saved: then Lyra's are used, and said to be. */
+  limitsUnread?: boolean;
   /** The keys the reader put away with "Not now". */
   putAway?: { has: (key: string) => boolean };
   /** What the page already says in a place of its own, by key or by the kind before its colon, so no row repeats it. They still count against `quiet`. */
@@ -90,7 +92,8 @@ const step = (value: number) => Math.floor(Math.abs(value) / 5) * 5;
 
 function reachedRows(input: NextInput): NextRow[] {
   const limit = oneNameLimit(input.maxPositionPct);
-  const facts = everyReached(input);
+  // A line the reader may have set, that Lyra could not read, is never replaced by Lyra's own.
+  const facts = everyReached(input).filter((fact) => !input.limitsUnread || (fact.kind !== 'loss' && fact.kind !== 'size'));
   const of = (kind: ReachedFact['kind'], sort: (a: ReachedFact, b: ReachedFact) => number) => facts.filter((fact) => fact.kind === kind).sort(sort);
   const on = (fact: ReachedFact) => (fact.day ? ` · ${dayInWords(fact.day)}` : '');
   return [
@@ -279,7 +282,7 @@ export function nextRows(input: NextInput): NextRows {
     // An install that keeps no calendar has not failed to read one: it is named in neither list.
     ...(place !== 'solo' || calendarRead(input) || input.calendarUnavailable ? [['the calendar', calendarRead(input)] as [string, boolean]] : []),
     ...(place === 'account'
-      ? ([['your messages', account?.failedMessage != null], ['your Telegram connection', account?.telegramConnected != null], ['your setup answers', account?.setupDone != null]] as [string, boolean][])
+      ? ([['your limits', !input.limitsUnread], ['your messages', account?.failedMessage != null], ['your Telegram connection', account?.telegramConnected != null], ['your setup answers', account?.setupDone != null]] as [string, boolean][])
       : []),
   ];
   const listed = (read: boolean) => (place === 'sample' ? [] : facts.filter(([, was]) => was === read).map(([name]) => name));

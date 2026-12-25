@@ -224,8 +224,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
               watchlist={data.watchlist}
               watchedSymbols={data.watchlist.map((row) => row.symbol)}
               signals={data.signals}
-              riskComfort={constraints?.riskComfort ?? null}
-              maxPositionPct={constraints?.maxPositionSizePct ?? null}
+              riskComfort={next.limits?.riskComfort ?? null}
+              maxPositionPct={next.limits?.maxPositionPct ?? null}
+              limitsUnread={Boolean(user) && next.limits === null}
               account={{ telegramConnected: account.telegramConnected, setupDone: next.setupDone, failedMessage: next.failedMessage }}
             />
           )}
@@ -316,6 +317,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             market={marketContext}
             sections={availableSections}
             reportDates={reportDates}
+            calendarUnavailable={nextShared.calendarUnavailable}
             nextAway={next.away}
             asked={asked}
             {...header}

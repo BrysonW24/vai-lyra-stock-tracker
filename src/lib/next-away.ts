@@ -22,11 +22,21 @@ export function putAwayBy(reader: string, marks: readonly string[]): { has: (key
   return { has: (key) => kept.has(markOf(reader, key)) };
 }
 
+const stored = () => marksIn(document.cookie.split('; ').find((part) => part.startsWith(`${NEXT_AWAY_COOKIE}=`))?.slice(NEXT_AWAY_COOKIE.length + 1));
+const store = (marks: string[]) => {
+  document.cookie = `${NEXT_AWAY_COOKIE}=${marks.join('.')}; path=/; samesite=lax; max-age=31536000`;
+};
+
+/** Safari keeps a cookie a page wrote for seven days at most, so each visit writes the marks again and starts the seven days over. */
+export function keepPutAway(): void {
+  const marks = stored();
+  if (marks.length > 0) store(marks);
+}
+
 /** Adds a mark to the ones kept, reading the cookie again so a second tab's are not lost. */
 export function putAwayNow(reader: string, key: string): string[] {
-  const stored = document.cookie.split('; ').find((part) => part.startsWith(`${NEXT_AWAY_COOKIE}=`))?.slice(NEXT_AWAY_COOKIE.length + 1);
   const mark = markOf(reader, key);
-  const marks = [...marksIn(stored).filter((kept) => kept !== mark), mark].slice(-KEPT);
-  document.cookie = `${NEXT_AWAY_COOKIE}=${marks.join('.')}; path=/; samesite=lax; max-age=31536000`;
+  const marks = [...stored().filter((kept) => kept !== mark), mark].slice(-KEPT);
+  store(marks);
   return marks;
 }

@@ -57,6 +57,8 @@ interface Props {
   afterBook?: ReactNode;
   /** The calendar's dates, or null when it was not read. */
   reportDates?: CalendarEvent[] | null;
+  /** The calendar was asked for and did not answer, which is not the same as an install that keeps none. */
+  calendarUnavailable?: boolean;
   /** What this device put away on Next for you, as the page's first draw read it. */
   nextAway?: string[];
   /** A widget a link asked for: see CommandLayout. */
@@ -77,6 +79,7 @@ export function SoloCommandLayout({
   afterHeader,
   afterBook,
   reportDates = null,
+  calendarUnavailable = false,
   nextAway = [],
   asked,
 }: Props) {
@@ -178,6 +181,7 @@ export function SoloCommandLayout({
       away={nextAway}
       events={reportDates ?? []}
       calendarSource={reportDates ? 'live' : 'sample'}
+      calendarUnavailable={calendarUnavailable}
       mode="solo"
       reading={needsReading}
       holdings={holdings}

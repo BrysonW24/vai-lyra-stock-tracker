@@ -41,7 +41,7 @@ describe('a quiet day', () => {
   it('is said only when every fact was read and none needs the reader', () => {
     expect(nextRows(input())).toEqual({
       rows: [], more: 0, putAway: 0, quiet: true, unread: [], keys: [],
-      checked: ['your holdings', 'your watchlist', 'the calendar', 'your messages', 'your Telegram connection', 'your setup answers'],
+      checked: ['your holdings', 'your watchlist', 'the calendar', 'your limits', 'your messages', 'your Telegram connection', 'your setup answers'],
     });
   });
 
@@ -50,6 +50,7 @@ describe('a quiet day', () => {
     ['the calendar', { calendarUnavailable: true }, ['the calendar']],
     ['a calendar with no dates in it', { events: [] }, ['the calendar']],
     ['a calendar that fell back to sample dates', { calendarSource: 'sample' as const }, ['the calendar']],
+    ['the limits', { limitsUnread: true }, ['your limits']],
     ['the messages', { account: { ...DONE, failedMessage: null } }, ['your messages']],
     ['Telegram', { account: { ...DONE, telegramConnected: null } }, ['your Telegram connection']],
     ['the setup', { account: { ...DONE, setupDone: null } }, ['your setup answers']],
@@ -209,6 +210,19 @@ describe('by whose names they are', () => {
   it('an install with no accounts is asked for nothing it cannot have, and names no calendar it does not keep', () => {
     const next = nextRows(input({ place: 'solo', mode: 'solo', account: undefined, events: [], calendarSource: 'sample' }));
     expect(next).toMatchObject({ rows: [], quiet: true, checked: ['your holdings', 'your watchlist'], unread: [] });
+  });
+
+  it('an install whose calendar was asked for and did not answer names it, and is not told all is quiet', () => {
+    const next = nextRows(input({ place: 'solo', mode: 'solo', account: undefined, events: [], calendarSource: 'sample', calendarUnavailable: true }));
+    expect(next).toMatchObject({ rows: [], quiet: false, checked: ['your holdings', 'your watchlist'], unread: ['the calendar'] });
+  });
+
+  it('limits that could not be read are not replaced by Lyra\'s own: no size row and no loss row, where none saved has both', () => {
+    const holdings = heavy.map((holding, at) => (at === 0 ? { ...holding, unrealisedPnlPercent: -60 } : holding));
+    const kinds = (over: Partial<NextInput>) => new Set(nextRows(input({ holdings, maxPositionPct: null, ...over })).keys.map((key) => key.split(':')[0]));
+    expect([...kinds({})]).toEqual(expect.arrayContaining(['loss', 'size']));
+    const unread = kinds({ limitsUnread: true });
+    expect(unread.has('loss') || unread.has('size')).toBe(false);
   });
 
   it('an account whose holdings could not be read is never told that nothing is added', () => {

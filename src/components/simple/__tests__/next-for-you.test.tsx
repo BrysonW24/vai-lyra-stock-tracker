@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import type { ComponentProps } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextForYou } from '@/components/simple/NextForYou';
 import type { CalendarEvent } from '@/lib/calendar';
 import { HOME_WIDGETS } from '@/lib/command-layout';
@@ -49,7 +49,7 @@ describe('Next for you on Home', () => {
   it('says all is quiet, what was checked and when, only when everything was read', () => {
     const { container, rerender } = render(<NextForYou {...props()} />);
     expect(screen.getByText('Nothing needs you today')).toBeTruthy();
-    expect(container.textContent).toContain('Lyra checked your holdings, your watchlist, the calendar, your messages, your Telegram connection and your setup answers at 5pm.');
+    expect(container.textContent).toContain('Lyra checked your holdings, your watchlist, the calendar, your limits, your messages, your Telegram connection and your setup answers at 5pm.');
     rerender(<NextForYou {...props({ calendarUnavailable: true })} />);
     expect(screen.queryByText('Nothing needs you today')).toBeNull();
     expect(screen.getByText('Lyra could not read the calendar just now.')).toBeTruthy();
@@ -89,8 +89,21 @@ describe('Next for you on Home', () => {
     render(<NextForYou {...props({ level: 150 })} />);
     fireEvent.click(screen.getByRole('button', { name: /^Not now/ }));
     expect(facts()).toHaveLength(0);
-    expect(screen.getByText('1 row put away until its fact changes.')).toBeTruthy();
+    expect(screen.getByText('1 row put away on this device.')).toBeTruthy();
     expect(screen.queryByText('Nothing needs you today')).toBeNull();
+  });
+
+  it('writes what was put away again at each visit, since Safari drops a page\'s own cookie after seven days', () => {
+    document.cookie = `${NEXT_AWAY_COOKIE}=abc.def; path=/`;
+    const written = vi.spyOn(document, 'cookie', 'set');
+    render(<NextForYou {...props({ away: ['abc', 'def'] })} />);
+    expect(written).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${NEXT_AWAY_COOKIE}=abc\\.def; .*max-age=31536000`)));
+    written.mockRestore();
+    // With nothing put away, no cookie is made.
+    document.cookie = `${NEXT_AWAY_COOKIE}=; path=/; max-age=0`;
+    cleanup();
+    render(<NextForYou {...props()} />);
+    expect(document.cookie).not.toContain(NEXT_AWAY_COOKIE);
   });
 
   it('leaves to the rest of Home what Home already asks for, and does not then say all is quiet', () => {
