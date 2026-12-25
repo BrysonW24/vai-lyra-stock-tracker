@@ -26,8 +26,9 @@ import { cacheGet, cacheSet, sharedStoreConfigured } from '@/lib/cache';
  * good answer in place. It used to be kept for five minutes only, so the first reader after any quiet spell waited
  * for the whole table: 11 seconds on 25 December 2026. The nightly job asks for it once the results are in.
  *
- * That answer is in the shared store, and on 26 December 2026 the store was over its limit: every reader waited for
- * all 20,663 rows. So a second copy is kept in the site's own cache, as the exchange rates are (aud-per-usd-read.ts).
+ * A second copy is kept in the site's own cache, as the exchange rates are (aud-per-usd-read.ts), so an open never
+ * waits for the whole table only because the first copy is not there. Either copy carries the moment it was measured:
+ * the page shows that day, and after two days says that nothing newer has been measured (TrackRecordView.tsx).
  *
  * `?band=85 to 89` answers with the flags behind one bar of the chart. They are kept beside the record and not in it,
  * because every signal list reads the record and only a reader who opens a bar needs them.
@@ -140,8 +141,7 @@ async function measure(supabase: Client): Promise<Measured | null> {
 }
 
 /**
- * The second copy, for when the shared store has nothing or cannot be read: the last good record at once, with the
- * moment it was measured. An old one is measured again behind the reply, and a measurement that fails or finds nothing
+ * The second copy, for when the first is not there: the last good record at once, with the moment it was measured. An old one is measured again behind the reply, and a measurement that fails or finds nothing
  * leaves it in place. Measured here only when there is no copy at all, or no cache to keep one in. The copy is read by
  * everyone, so it is measured with no one's sign-in. Null and a throw mean what they do in `measure`.
  */

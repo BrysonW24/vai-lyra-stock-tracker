@@ -1,8 +1,7 @@
 /**
- * Track Record while the shared store cannot be read. On 26 December 2026 the store was over its limit, so every open
- * measured all 20,663 rows again. The site's own cache now keeps a second copy. Here that cache is a small stand-in
- * that does what Next's does: gives an old copy at once, works the new one out behind it, and keeps the old one when
- * that fails.
+ * Track Record from its second copy, kept in the site's own cache for when the shared store gives nothing. Here that
+ * cache is a small stand-in that does what Next's does: gives an old copy at once, works the new one out behind it,
+ * and keeps the old one when that fails.
  */
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   client: null as unknown,
   publicClient: null as unknown,
-  /** The shared store: 'over its limit' misses every read and keeps nothing. 'none' is a site without one. */
-  store: 'over its limit' as 'over its limit' | 'none',
+  /** The shared store: 'silent' misses every read and keeps nothing. 'none' is a site without one. */
+  store: 'silent' as 'silent' | 'none',
   memory: new Map<string, string>(),
   copies: new Map<string, { value: string; at: number }>(),
   behind: [] as Promise<unknown>[],
@@ -27,7 +26,7 @@ vi.mock('next/server', async (importOriginal) => ({
   after: (work: () => Promise<unknown>) => void hoisted.behind.push(work()),
 }));
 vi.mock('@/lib/cache', () => ({
-  sharedStoreConfigured: () => hoisted.store === 'over its limit',
+  sharedStoreConfigured: () => hoisted.store === 'silent',
   cacheGet: async (key: string) => (hoisted.store === 'none' ? JSON.parse(hoisted.memory.get(key) ?? 'null') : null),
   cacheSet: async (key: string, value: unknown) => {
     if (hoisted.store === 'none') hoisted.memory.set(key, JSON.stringify(value));
@@ -73,14 +72,14 @@ const holding = (rows: unknown[]) => table(async (from, to) => ({ data: rows.sli
 /** The reader's own client. Nothing here may be read with it, as the copy is given to everybody. */
 const readersOwn = () => table(async () => { throw new Error("read with a reader's own sign-in"); });
 
-describe('GET /api/track-record with the shared store away', () => {
+describe('GET /api/track-record from its second copy', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-23T22:00:00Z');
     hoisted.client = readersOwn();
   });
   afterEach(() => {
-    Object.assign(hoisted, { client: null, publicClient: null, store: 'over its limit', behind: [] });
+    Object.assign(hoisted, { client: null, publicClient: null, store: 'silent', behind: [] });
     hoisted.memory.clear();
     hoisted.copies.clear();
     vi.useRealTimers();
