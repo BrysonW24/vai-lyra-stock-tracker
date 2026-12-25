@@ -92,6 +92,7 @@ interface Reply {
   doStep?: { type: string; symbol: string; label: string };
   goStep?: { label: string; href: string };
   research?: Array<{ symbol: string; lines: Array<{ title: string; detail: string; url?: string }> }>;
+  made?: { read: string[]; chose: string; filled: string; notChecked: string[] };
 }
 
 const ask = async (question: string, extra: Record<string, unknown> = {}): Promise<Reply> => {
@@ -439,6 +440,20 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(shown()).toContain('12.5 shares');
     expect(shown()).toContain('4,321');
     expect(shown()).not.toContain('has NOT shared');
+  });
+
+  it('says under the answer that a book kept private was not checked, and that a shared one was read', async () => {
+    const book = { holdings: [{ symbol: live.symbol, quantity: 12.5, averageBuyPrice: 101.25 }], watchlist: [], capital: { cashAvailable: 4321, baseCurrency: 'USD' } };
+
+    const kept = await ask('How is my book?', { soloContext: { ...book, withheld: true } });
+    expect(kept.made?.read.join(' ')).not.toMatch(/holdings|watchlist/);
+    expect(kept.made?.notChecked).toContain('Your holdings and watchlist, which you have not shared');
+
+    const shared = await ask('How is my book?', { soloContext: book });
+    expect(shared.made?.read).toContain('The holdings and watchlist kept on this device');
+    expect(shared.made?.notChecked.join(' ')).not.toMatch(/not shared/);
+    // Every answer says what it left out, in the same first two lines.
+    expect(shared.made?.notChecked[1]).toBe('The web');
   });
 
   it('leaves trade turns out of what a model is shown unless the reader chose to share', async () => {

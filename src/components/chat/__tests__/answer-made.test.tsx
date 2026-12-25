@@ -7,7 +7,10 @@ import { answerMade } from '@/lib/ai/answer-made';
 
 afterEach(cleanup);
 
-const made = answerMade({ scanned: 61, scanAge: '3 hours ago', book: 'account', research: ['NVDA'], history: false, guides: false, funds: 'failed', listings: 'read', calendar: 'read', rows: 2 });
+const made = answerMade({
+  scanned: 61, scanAge: '3 hours ago', book: { where: 'account', given: ['holdings', 'watchlist'], unread: [], withheld: false }, research: ['NVDA'], researchFailed: [],
+  trades: 'none', alerts: 'none', recalled: false, limits: false, market: false, guides: false, funds: 'failed', listings: 'read', calendar: 'read', rows: 2,
+});
 
 describe('how an answer was made', () => {
   it('carries one Not checked line on the answer itself', () => {
