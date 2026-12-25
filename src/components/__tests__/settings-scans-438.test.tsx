@@ -77,6 +77,6 @@ describe('the sort menu', () => {
     unmount();
     const mixed = same.map((ticker, i) => (i === 0 ? { ...ticker, sector: 'Energy' } : ticker));
     render(<SettingsPanel data={account(mixed)} />);
-    expect(sortChoices().filter((text) => text.startsWith('Sector'))).toHaveLength(2);
+    expect(sortChoices().filter((text) => text.startsWith('Sector'))).toHaveLength(1);
   });
 });

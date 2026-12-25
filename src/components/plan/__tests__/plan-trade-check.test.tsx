@@ -244,6 +244,17 @@ describe('the plan as one price line', () => {
     expect(planLine()?.querySelector('[data-plan-key="loss"]')).toBeNull();
   });
 
+  it('is never green at a target that costs use up', () => {
+    card();
+    pick();
+    stopAt('95');
+    targetAt('100.01');
+    // One cent a share does not cover buying and selling, so the figure at the target is a loss.
+    const target = planLine()?.querySelector('[data-plan-key="gain"]');
+    expect(target?.textContent).toMatch(/^-\$[\d,]+\.\d\d at the target$/);
+    expect(planLine()?.innerHTML).not.toContain('positive');
+  });
+
   it('marks the price that covers the cost of buying and selling, just past the buy', () => {
     card();
     pick();

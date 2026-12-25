@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Advanced as account-advanced.html draws it: Device lock as a row that opens a sheet with the same
- * PIN fields and checks, the scan list row, and a Help card with the tour and the release notes.
+ * Advanced as account-advanced-v3.html draws it: three settings as rows, Device lock opening a sheet with
+ * the same PIN checks, then help as four tiles with the tour and the release notes.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ async function page() {
 }
 
 describe('Advanced layout', () => {
-  it('lists Device lock with its state, the scan list, and the Help rows', async () => {
+  it('lists Device lock with its state, the scan list, and the four Help tiles', async () => {
     await page();
     const lock = screen.getByRole('button', { name: 'Device lock' });
     const described = (lock.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
@@ -32,7 +32,7 @@ describe('Advanced layout', () => {
     expect(described).toEqual(['Off']);
     expect(screen.getByRole('link', { name: /^Scan list/ }).getAttribute('href')).toBe('/settings');
     expect(screen.getByRole('link', { name: /^Scan list/ }).textContent).toContain('62 names');
-    // The foot line is words only, as drawn: How Lyra works is offered once, by its Help row.
+    // The foot line is words only, as drawn: How Lyra works is offered once, by its Help tile.
     expect(screen.getByText('Research only, not financial advice.').querySelector('a')).toBeNull();
     expect(screen.getAllByRole('link', { name: 'How Lyra works' }).map((link) => link.getAttribute('href'))).toEqual(['/account/how-it-works']);
     expect(screen.getByRole('link', { name: 'Strategy rules' }).getAttribute('href')).toBe('/settings/rules');
@@ -40,6 +40,7 @@ describe('Advanced layout', () => {
     expect(within(help).getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
     expect(within(help).getByRole('link', { name: new RegExp(`^What's new\\s*${APP_VERSION.replace(/\./g, '\\.')}$`) }).getAttribute('href')).toBe('/whats-new');
     expect(within(help).getByRole('link', { name: 'Take the tour' }).getAttribute('href')).toBe('/');
+    expect(within(help).getAllByRole('link')).toHaveLength(4);
   });
 
   it('keeps the PIN checks in the sheet, and turns the lock on', async () => {
@@ -67,16 +68,52 @@ describe('Advanced layout', () => {
     fireEvent.change(within(sheet).getByLabelText('Confirm PIN'), { target: { value: '1234' } });
     await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Turn on lock' })));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status').textContent).toContain('Local lock enabled.');
+    expect(screen.getByRole('status').textContent).toBe('Lock is on Lyra asks for this PIN when it opens on this device.');
     const lock = screen.getByRole('button', { name: 'Device lock' });
     expect(document.getElementById((lock.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe('On');
     // Open again: the sheet now offers the one way back, and no PIN boxes.
+    // The note about the last change goes once the sheet is opened again.
     fireEvent.click(lock);
+    expect(screen.queryByText('Lock is on')).toBeNull();
     const again = screen.getByRole('dialog', { name: 'Device lock' });
     expect(within(again).queryByLabelText('Set PIN')).toBeNull();
     await act(async () => fireEvent.click(within(again).getByRole('button', { name: 'Turn off lock' })));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.getElementById((lock.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe('Off');
+  });
+
+  it('says which PIN is wrong under the second box, and forgets both when the sheet is closed', async () => {
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
+    fireEvent.change(screen.getByLabelText('Set PIN'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Confirm PIN'), { target: { value: '12' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Turn on lock' })));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('PIN must be 4 to 6 digits.');
+    expect(screen.getByLabelText('Confirm PIN').getAttribute('aria-describedby')).toBe(alert.id);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Device lock' })).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByLabelText('Set PIN') as HTMLInputElement).value).toBe('');
+  });
+
+  it('says so when this device will not keep the PIN, keeps what was typed, and tries again', async () => {
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
+    for (const box of ['Set PIN', 'Confirm PIN']) fireEvent.change(screen.getByLabelText(box), { target: { value: '1234' } });
+    const keep = window.localStorage.setItem;
+    const refuse = () => {
+      throw new Error('storage is off');
+    };
+    Object.defineProperty(window.localStorage, 'setItem', { configurable: true, writable: true, value: refuse });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Turn on lock' })));
+    expect(screen.getByRole('alert').textContent).toBe('Not saved Check browser storage permissions and try again.');
+    expect(screen.getByText('Nothing was changed.')).toBeTruthy();
+    expect((screen.getByLabelText('Set PIN') as HTMLInputElement).value).toBe('1234');
+    Object.defineProperty(window.localStorage, 'setItem', { configurable: true, writable: true, value: keep });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Lock is on');
   });
 
   it('takes the tour the way the account menu does', async () => {

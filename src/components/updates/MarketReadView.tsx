@@ -54,7 +54,7 @@ interface MarketReadProps {
   read: PublishedRead | null | undefined;
   available: boolean;
   /** The published read could not be loaded: `read` is then the last good one, or null when none is kept. */
-  failed?: { lastGoodAt: string | null };
+  failed?: { lastGoodAt: string | null; /** `read` is the database's copy of the last published read. */ saved?: true };
   solo?: boolean;
   view?: SessionView | null;
   computedAt?: string;
@@ -84,6 +84,9 @@ export function MarketReadView({ read, available, failed, solo, view, computedAt
         <Notice headline="Working out the last session from public prices…" />
       ) : !read ? (
         <Notice kind="trouble" headline="Today's read is unavailable right now." lines={unavailable} />
+      ) : failed?.saved ? (
+        // The store did not answer and this server had loaded no read: the database's copy, said plainly.
+        <Notice kind="trouble" headline="Lyra could not check for a newer read." lines={[`This is the last saved read, from ${dayLabel(read.session)}.`]} />
       ) : failed ? (
         <Notice
           kind="trouble"
