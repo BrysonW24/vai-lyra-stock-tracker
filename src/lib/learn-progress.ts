@@ -50,6 +50,18 @@ export function loadLearnProgress(store: Storage | null = storage()): LearnProgr
   }
 }
 
+/** Whether this device's progress is out of reach: its store is blocked, or what it holds is not readable. Nothing kept yet is not that. */
+export function learnProgressUnread(store: Storage | null = storage()): boolean {
+  if (!store) return true;
+  try {
+    const raw = store.getItem(LEARN_PROGRESS_KEY);
+    if (raw) JSON.parse(raw);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /** Mark a lesson finished today. The one write: called when a lesson reaches its win card. */
 export function markLessonDone(trackId: string, n: number, now: Date = new Date(), store: Storage | null = storage()): LearnProgress {
   const progress = loadLearnProgress(store);
