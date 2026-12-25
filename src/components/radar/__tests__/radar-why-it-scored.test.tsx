@@ -443,3 +443,21 @@ describe('the day the track record is measured to', () => {
     expect(screen.queryByText(/^Signals to /)).toBeNull();
   });
 });
+
+describe('the price feed on the source line', () => {
+  const line = () => words(screen.getByRole('link', { name: 'How it works' }).closest('p'));
+
+  it('is named for a daily score even where its close could not be dated', () => {
+    render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: null }} record={null} />);
+    expect(line()).toBe('Prices from Yahoo Finance, read 9:05am, 14 Dec · How it works');
+  });
+
+  it('is not named for a row kept from the stored scan, whose feed the row does not carry', () => {
+    for (const scoredOn of [undefined, 'hourly'] as const) {
+      const view = render(<WhyItScored signal={{ ...signal, scoredOn, scoredDay: '2026-12-11' }} record={null} />);
+      expect(line()).toBe('Scanned 9:05am, 14 Dec · How it works');
+      expect(view.container.textContent).not.toMatch(/Yahoo|Stooq/);
+      view.unmount();
+    }
+  });
+});
