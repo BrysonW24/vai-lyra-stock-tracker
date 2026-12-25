@@ -3,7 +3,7 @@ import { asReturningVisitor, expect, test } from './support';
 /**
  * The phone's bottom bar at 320 (lyra-draw-7's look at batch 36, 25 Dec): on Portfolio, bold "Portfolio" touched
  * "Watchlist" with no gap, in both engines. Six items shared the bar evenly, 52px each, and the bold word is wider.
- * Below 375 each item now takes the room its own label needs. Only a browser measures a word, and the two engines
+ * Below 366 each item now takes the room its own label needs. Only a browser measures a word, and the two engines
  * measure bold differently, so both read it.
  */
 const read = (page: import('@playwright/test').Page) =>

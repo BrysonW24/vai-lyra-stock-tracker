@@ -3,7 +3,7 @@ import { asReturningVisitor, expect, test } from './support';
 /**
  * Home's Australia tape on the narrowest phone (Lyra-comms, 25 Dec). At 320 the picture showed "verage cash rate":
  * the first letter under the tape's fade and the figure out of sight behind the hold button, because two figures do
- * not fit beside the tape's name there. Below 375 the tape now stands still with each name over its figure.
+ * not fit beside the tape's name there. Below 366 the tape now stands still with each name over its figure.
  * Only a browser lays this out, and Safari's engine lays out a wrapped row its own way, so both read it.
  */
 test('at 320 the Australia tape shows each label and its figure whole, standing still', async ({ page }) => {

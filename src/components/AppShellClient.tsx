@@ -62,11 +62,11 @@ const NAV_BY_HREF = new Map(NAV_ITEMS.map((item) => [item.href, item]));
 
 /**
  * One item of the phone's bottom bar. Six share the bar evenly, which at 320 leaves each 52px: less than "Portfolio"
- * in bold, so it touched "Watchlist". Below 375 each takes the room its own label needs and they share what is left.
+ * in bold, so it touched "Watchlist". Below 366 each takes the room its own label needs and they share what is left.
  * The room kept is the label's in bold (the `after` copy, which draws nothing), so no item moves when another is chosen.
  */
-const BAR_ITEM = 'flex min-h-11 min-w-11 flex-1 max-[374px]:flex-auto flex-col items-center justify-center gap-[2px] py-[7px] text-[12px]';
-const BAR_LABEL = "whitespace-nowrap leading-[17px] tracking-tight max-[374px]:flex max-[374px]:flex-col max-[374px]:items-center max-[374px]:after:invisible max-[374px]:after:block max-[374px]:after:h-0 max-[374px]:after:overflow-hidden max-[374px]:after:font-semibold max-[374px]:after:content-[attr(data-bar-label)]";
+const BAR_ITEM = 'flex min-h-11 min-w-11 flex-1 max-[365px]:flex-auto flex-col items-center justify-center gap-[2px] py-[7px] text-[12px]';
+const BAR_LABEL = "whitespace-nowrap leading-[17px] tracking-tight max-[365px]:flex max-[365px]:flex-col max-[365px]:items-center max-[365px]:after:invisible max-[365px]:after:block max-[365px]:after:h-0 max-[365px]:after:overflow-hidden max-[365px]:after:font-semibold max-[365px]:after:content-[attr(data-bar-label)]";
 
 // The bottom bar / rail defaults, and how far the user may customise it. Home stays optional now -
 // the user owns the bar - but we keep at least one primary so the bar is never empty, and cap the

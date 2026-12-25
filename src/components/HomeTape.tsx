@@ -24,16 +24,16 @@ export interface TapeFigure {
 const MOVE_TONE = { up: 'text-positive', down: 'text-negative', flat: 'text-ink-2' } as const;
 
 /**
- * On a tape that stacks below 375 (`Tape`'s `stack`), a figure is two lines there: its name, with the sample mark
+ * On a tape that stacks below 366 (`Tape`'s `stack`), a figure is two lines there: its name, with the sample mark
  * beside it, then the figure and its move. The same two lines in every state, so the tape is one height.
  */
 const STACKED = {
-  item: 'max-[374px]:w-full max-[374px]:flex-wrap max-[374px]:content-center max-[374px]:gap-y-0',
-  name: 'max-[374px]:text-xs',
-  mark: 'inline-flex max-[374px]:order-1',
-  // Ends the first line: nothing to see, and nothing at all from 375 up.
-  turn: 'hidden max-[374px]:order-2 max-[374px]:block max-[374px]:h-0 max-[374px]:basis-full',
-  under: 'max-[374px]:order-3',
+  item: 'max-[365px]:w-full max-[365px]:flex-wrap max-[365px]:content-center max-[365px]:gap-y-0',
+  name: 'max-[365px]:text-xs',
+  mark: 'inline-flex max-[365px]:order-1',
+  // Ends the first line: nothing to see, and nothing at all from 366 up.
+  turn: 'hidden max-[365px]:order-2 max-[365px]:block max-[365px]:h-0 max-[365px]:basis-full',
+  under: 'max-[365px]:order-3',
 } as const;
 
 function Figure({ figure, stack }: { figure: TapeFigure; stack?: boolean }) {

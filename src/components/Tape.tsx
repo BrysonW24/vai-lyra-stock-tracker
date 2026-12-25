@@ -18,18 +18,20 @@ const MOVING_FADE = '[-webkit-mask-image:linear-gradient(90deg,transparent,#000_
 const STILL_FADE = '[-webkit-mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] [mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)]';
 const NO_FADE = 'motion-reduce:[-webkit-mask-image:none] motion-reduce:[mask-image:none]';
 /**
- * A tape that stacks on the narrowest phone (`stack`). Below 375 its entries cannot fit beside its name, and a
+ * A tape that stacks on the narrowest phone (`stack`). Below 366 its entries cannot fit beside its name, and a
  * moving row there starts with its first letter under the fade and its figure past the hold button. So there it
  * stands still: the name on a line of its own, the entries side by side under it, no fade and no button.
  * `!` so it also wins over the reduced-motion row, which is the same entries laid out another way.
+ * From 366 and not 375: Safari's engine leaves its scroll bar out of the width, so a 375 screen can measure under
+ * 374 and would stack, then change height when a panel hides the bar. A 360 phone stacks.
  */
 const STACK = {
-  box: 'max-[374px]:flex-wrap',
-  lead: 'max-[374px]:w-full',
-  row: 'max-[374px]:!grid max-[374px]:basis-full max-[374px]:grid-cols-2 max-[374px]:gap-x-[16px] max-[374px]:!overflow-visible max-[374px]:!py-0 max-[374px]:!pb-[8px] max-[374px]:pl-[16px] max-[374px]:![-webkit-mask-image:none] max-[374px]:![mask-image:none]',
-  entry: 'max-[374px]:min-w-0',
-  run: 'max-[374px]:!hidden',
-  hold: 'max-[374px]:!hidden',
+  box: 'max-[365px]:flex-wrap',
+  lead: 'max-[365px]:w-full',
+  row: 'max-[365px]:!grid max-[365px]:basis-full max-[365px]:grid-cols-2 max-[365px]:gap-x-[16px] max-[365px]:!overflow-visible max-[365px]:!py-0 max-[365px]:!pb-[8px] max-[365px]:pl-[16px] max-[365px]:![-webkit-mask-image:none] max-[365px]:![mask-image:none]',
+  entry: 'max-[365px]:min-w-0',
+  run: 'max-[365px]:!hidden',
+  hold: 'max-[365px]:!hidden',
 } as const;
 const STILL_FADE_REDUCED = 'motion-reduce:[-webkit-mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] motion-reduce:[mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)]';
 
@@ -101,7 +103,7 @@ export function Tape({ name, lead, items, kind, still = 'wrap', stack = false }:
   /** What the entries are, for a screen reader: "Markets figures". */
   kind: 'figures' | 'headlines' | 'facts';
   still?: 'wrap' | 'scroll';
-  /** Below 375 it stands still with its name above its entries. For a tape of figures (`still="wrap"`). */
+  /** Below 366 it stands still with its name above its entries. For a tape of figures (`still="wrap"`). */
   stack?: boolean;
 }) {
   const { paused, toggle } = useTapePause();
