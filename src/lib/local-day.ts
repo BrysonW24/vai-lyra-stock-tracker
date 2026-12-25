@@ -32,10 +32,10 @@ export function withinTheWeek(day: string, now: Date = new Date()): boolean {
   return (Date.parse(localDayIso(now)) - Date.parse(day)) / 86_400_000 < 7;
 }
 
-/** A session's day in words: "Friday" ("Fri" where there is little room) within the last week, "Fri 11 Dec" once older, so an old Friday never reads as the last one. */
-export function sessionDayWords(day: string, now: Date = new Date(), weekday: 'long' | 'short' = 'long'): string {
+/** A session's day in words: "Friday" within the last week, "Fri 11 Dec" once older, so an old Friday never reads as the last one. */
+export function sessionDayWords(day: string, now: Date = new Date()): string {
   if (!withinTheWeek(day, now)) return dayLabel(day);
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { weekday, timeZone: 'UTC' });
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
 }
 
 const WRITTEN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

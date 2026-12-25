@@ -201,6 +201,14 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   );
 }
 
+/**
+ * The share's code and each word of the company's name stay whole. Where the move does not fit beside them its day goes
+ * to a second line, and on the narrowest phones it always does, so the name has the room.
+ */
+const NAME_WHOLE = '[&_.flex-1]:min-w-min [&_.text-right]:min-w-min [&_.text-right]:shrink max-[374px]:[&_.text-right]:w-min';
+/** Breaks only before the day: "+0.4%" then "on Wednesday". "+0.4% today" stays together. */
+const breakBeforeDay = (move: string) => move.replace(/ (?!on |last )/g, '\u00a0');
+
 /** The words on the left never squeeze a figure or a day onto two lines. */
 const WHOLE_FIGURES = '[&_[data-key-value]>b]:shrink-0 [&_[data-key-value]>b]:whitespace-nowrap';
 
@@ -332,8 +340,8 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
 
   return (
     <PinnedFoot clear={{ part: troubleRef, when: trouble }} foot={<>{foot()}<Small>No real money and no real order.</Small></>}>
-      <ul className="-mt-2">
-        <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={offer.move.text} subTone={offer.move.tone} />
+      <ul className={`-mt-2 ${NAME_WHOLE}`}>
+        <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={breakBeforeDay(offer.move.text)} subTone={offer.move.tone} />
       </ul>
       <ReasonTags reasons={offer.reasons} />
       <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
