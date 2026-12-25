@@ -94,7 +94,7 @@ export const TRY_SCREENS = {
   cybersecurity: { name: 'Themes, Cybersecurity', href: '/themes/cybersecurity' },
   economy: { name: 'Australian Economy', href: '/economy' },
   portfolio: { name: 'Portfolio', href: '/portfolio' },
-  'track-record': { name: 'How past signals did', href: '/track-record' },
+  'track-record': { name: 'Track Record', href: '/track-record' },
   compound: { name: 'Calculators, Compound interest', href: '/calculators' },
   averaging: { name: 'Calculators, Dollar-cost averaging', href: '/calculators' },
   disclaimer: { name: 'Disclaimer', href: '/disclaimer' },

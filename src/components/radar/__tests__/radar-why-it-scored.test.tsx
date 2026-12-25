@@ -86,7 +86,7 @@ describe('a name opened on the radar', () => {
     expect(words(screen.getByText('Last scan').closest('li'))).toBe('Last scan82');
     expect(screen.getByRole('link', { name: 'Open NVDA' }).getAttribute('href')).toBe('/tickers/NVDA');
     expect([...document.querySelectorAll('[class*="lyra-brand-gradient"]')].map(words)).toEqual(['Open NVDA']);
-    expect(screen.getByText('See the track record').closest('a')?.getAttribute('href')).toBe('/track-record');
+    expect(screen.getByText('See the Track Record').closest('a')?.getAttribute('href')).toBe('/track-record');
   });
 
   it('claims a turn only where the reading shows one, and says when a part was not measured', () => {
