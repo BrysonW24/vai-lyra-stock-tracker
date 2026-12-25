@@ -52,26 +52,30 @@ export function BroughtSetup({ state, busy, error, onAnswer, onSkip }: {
   onAnswer: () => void;
   onSkip: () => void;
 }) {
-  const have = new Set<Beat>(answeredBeats(state));
   const about = aboutYou(state.profile);
-  // FirstAnswers does not ask someone who has never traded what they own.
-  const asked = NAMES.filter(([beat]) => beat !== 'holdings' || have.has(beat) || state.profile?.tradedBefore !== 'no');
-  const left = asked.filter(([beat]) => !have.has(beat));
-  const holdings = state.portfolio.length;
-  const names = state.watchlist.length;
   const from = state.firstQuestion ?? 0;
   const brought = new Set<Beat>(state.have ?? []);
-  const now = firstRunQuestions({ have: brought, newHere: state.profile?.tradedBefore === 'no' }).filter(({ at }) => at >= from);
+  const newHere = state.profile?.tradedBefore === 'no';
+  const now = firstRunQuestions({ have: brought, newHere }).filter(({ at }) => at >= from);
   const upTo = firstRunUnsure(from, brought);
-  const parts = left.map(([beat, name]) => ({ beat, name, asks: now.filter((question) => question.beat === beat).length }));
-  const nowParts = parts.filter(({ asks }) => asks > 0);
-  const later = parts.filter(({ asks }) => asks === 0);
+  const asks = (beat: Beat) => now.filter((question) => question.beat === beat).length;
+  // Back leaves a part marked answered and asks it again, so a part still to be asked is never one Lyra has.
+  const have = new Set<Beat>(answeredBeats(state).filter((beat) => asks(beat) === 0));
+  // FirstAnswers does not ask someone who has never traded what they own.
+  const asked = NAMES.filter(([beat]) => beat !== 'holdings' || have.has(beat) || !newHere);
+  const left = asked.filter(([beat]) => !have.has(beat));
+  // The bar counts steps and the button counts questions. Each says which (Lyra-comms, 25 Dec).
+  const step = Math.max(1, have.size);
+  const nowParts = left.filter(([beat]) => asks(beat) > 0);
+  const later = left.filter(([beat]) => asks(beat) === 0);
+  const holdings = state.portfolio.length;
+  const names = state.watchlist.length;
   return (
     <main className="min-h-[100dvh] bg-[var(--lyra-ground)] text-ink">
       <fieldset disabled={busy} className="min-w-0">
         <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col gap-[12px] px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
           <PageHeader title="Set up Lyra" sub={`${upTo ? 'Up to ' : ''}${now.length} short ${now.length === 1 ? 'question' : 'questions'} now`} />
-          <StepHeader step={have.size} of={asked.length} />
+          <StepHeader step={step} of={asked.length} says={`Step ${step} of ${asked.length}`} />
           {error}
           <ListCard title="From your look around">
             {about.length > 0 && <PlainRow tall name="About you" second={about.join(', ')} tag={have.has('profile') ? HAVE_IT : STARTED} />}
@@ -80,10 +84,10 @@ export function BroughtSetup({ state, busy, error, onAnswer, onSkip }: {
             {have.has('markets') && <PlainRow tall name="Your markets" second={state.have?.includes('markets') ? `${marketsHeld(state.portfolio.map((held) => held.symbol))}, from what you hold` : sizes(state.capTiers?.length ?? 0)} tag={HAVE_IT} />}
           </ListCard>
           <ListCard title="Still to ask">
-            {nowParts.map(({ beat, name, asks }, i) => (
-              <PlainRow key={beat} tall number={i + 1} name={name} second={upTo && beat === 'holdings' ? '1 question, unless you are new to this' : questions(asks)} />
+            {nowParts.map(([beat, name], i) => (
+              <PlainRow key={beat} tall number={i + 1} name={name} second={upTo && beat === 'holdings' ? '1 question, unless you are new to this' : questions(asks(beat))} />
             ))}
-            {later.map(({ beat, name }) => <PlainRow key={beat} tall name={name} second="Later, on Home" />)}
+            {later.map(([beat, name]) => <PlainRow key={beat} tall name={name} second="Later, on Home" />)}
           </ListCard>
           <div className="grid gap-[8px]">
             <Action wide onClick={onAnswer}>Answer {upTo ? 'up to ' : ''}{questions(now.length)}</Action>

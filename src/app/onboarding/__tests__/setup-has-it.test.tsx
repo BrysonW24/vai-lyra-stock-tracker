@@ -70,7 +70,7 @@ describe('a new account with holdings and names kept on this device', () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
     expect(page()).toContain('6 short questions now');
-    expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('3 of 7');
+    expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('Step 3 of 7');
     expect(rows('From your look around')).toEqual([
       expect.stringMatching(/^Your holdings.*4, brought from this device.*Have it$/),
       expect.stringMatching(/^Names you watch.*2, brought from this device.*Have it$/),
@@ -99,7 +99,7 @@ describe('a new account with holdings and names kept on this device', () => {
     fireEvent.click(button);
     expect(await screen.findByRole('heading', { name: /How experienced are you\?/ })).toBeTruthy();
     // Nine on an account, less company sizes, names and holdings.
-    expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('1 of 6');
+    expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 1 of 6');
     expect(barCountsTo()).toBe(said);
   });
 });

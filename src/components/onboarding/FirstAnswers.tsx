@@ -214,8 +214,9 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
   const have = new Set(state.have ?? []);
   /** A question this run leaves out: one it already has the answer to, and holdings for someone who has never traded. */
   const leftOut = (at: number, newHere: boolean) =>
-    (at === 5 && have.has('markets')) || (at === 6 && have.has('watchlist')) || (at === 7 && (have.has('holdings') || newHere));
-  const total = firstRunQuestions({ have, newHere: beginner, device }).length;
+    at < 8 && !firstRunQuestions({ have, newHere }).some((question) => question.at === at);
+  const asked = firstRunQuestions({ have, newHere: beginner, device });
+  const total = asked.length;
   const preview = first === 8 && device;
   const channels = first === 9 && !device;
   // The screen after the last question is not a question, so it is not counted a second time.
@@ -295,8 +296,8 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
   }
   const previous = () => first === 0 ? back() : move(state, first - 1, true);
   // Its number among the questions asked: one left out is not counted.
-  const count = Math.min(total, first + 1 - [5, 6, 7].filter((at) => at < first && leftOut(at, beginner)).length);
-  const says = closing ? 'Last step' : unsure ? 'Question 1' : undefined;
+  const count = Math.min(total, 1 + asked.filter(({ at }) => at < first).length);
+  const says = closing ? 'Last step' : unsure ? 'Question 1' : `Question ${count} of ${total}`;
   // The one muted line, only where onboarding.html draws it: the first question, holdings, alerts and
   // channels. An answered question shows the hint in its place.
   const hint = Boolean(picked && question);
@@ -319,7 +320,7 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
           onSkip={closing ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
         <section key={first} className="mt-[16px] space-y-[12px]">
           <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.25rem,6.1vw,1.5rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
-            {!closing && <span className="sr-only">{says ?? `Question ${count} of ${total}`} · </span>}{title}
+            {!closing && <span className="sr-only">{says} · </span>}{title}
           </h1>
           {error}
           {first === 4 && <p className="text-sub text-ink-2">This sets when Lyra flags a holding for review.</p>}

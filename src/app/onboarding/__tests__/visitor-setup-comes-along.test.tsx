@@ -90,12 +90,39 @@ it('shows the answers it has, saves nothing, and carries on where it was left', 
   expect(page()).toMatch(/About you\s*3 questions/);
   fireEvent.click(screen.getByRole('button', { name: 'Answer 7 questions' }));
   await question(/What matters most\?/);
-  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('3 of 9');
+  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 3 of 9');
   // From here it is the account's own, and a reload opens the question.
   await waitFor(() => expect(loadOnboardingProgress()?.state.profile).toMatchObject({ experienceLevel: 'advanced', investingStyle: 'swing_trader' }));
   open('new');
   await question(/What matters most\?/);
   expect(sent).toEqual([]);
+});
+
+it.each([
+  ['no Back', [], 3, '7 of 9', ['About you', 'Your markets']],
+  ['one Back, to company sizes', [/Which company sizes\?/], 4, '6 of 9', ['About you']],
+  ['two, into the questions about the reader', [/Which company sizes\?/, /How much risk\?/], 5, '5 of 9', []],
+  ['three', [/Which company sizes\?/, /How much risk\?/, /Your timeframe\?/], 6, '4 of 9', []],
+])('after %s, the rows add up to the button, and only a part not asked again says Have it', async (_, backs, asked, opensAt, had) => {
+  await begin();
+  for (const [choice, next] of [[/Manage risk/, /Your timeframe\?/], [/Weekly/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
+    fireEvent.click(screen.getByRole('radio', { name: choice }));
+    await question(next);
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await question(/What will you watch\?/);
+  for (const to of backs) {
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await question(to);
+  }
+
+  open('new');
+  const button = await screen.findByRole('button', { name: `Answer ${asked} questions` });
+  const rows = (card: string) => [...screen.getByRole('region', { name: card }).querySelectorAll('li')].map((row) => row.textContent ?? '');
+  expect(rows('Still to ask').reduce((sum, row) => sum + Number(row.match(/(\d+) questions?/)?.[1] ?? 0), 0)).toBe(asked);
+  expect(rows('From your look around').filter((row) => row.includes('Have it')).map((row) => ['About you', 'Your markets'].find((name) => row.startsWith(name)))).toEqual(had);
+  fireEvent.click(button);
+  await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe(`Question ${opensAt}`));
 });
 
 const skip = async () => {
@@ -136,10 +163,10 @@ it('does not list holdings for someone new to this, who is never asked what they
   // Four more about the reader, the markets, the names and the alerts.
   expect(page()).toContain('7 short questions now');
   // On the first of the six parts: the bar counts the part being answered.
-  expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('1 of 6');
+  expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('Step 1 of 6');
   fireEvent.click(screen.getByRole('button', { name: 'Answer 7 questions' }));
   await question(/What is your style\?/);
-  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('2 of 8');
+  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 2 of 8');
 });
 
 it('starts fresh on an account that already has a setup', async () => {
