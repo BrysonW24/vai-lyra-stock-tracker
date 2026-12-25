@@ -694,6 +694,6 @@ async function readSummary(): Promise<PaperAccountSummary | null> {
   } catch {
     return hasAccounts ? null : getInMemorySummary();
   }
-  // It says nobody is signed in, so the page can say a fill made now is not saved.
-  return hasAccounts ? { ...emptyPaperAccountSummary(), signedOut: true } : getInMemorySummary();
+  // It says nobody is signed in, so the page can say a fill made now is not saved. The pretend money is US dollars, as it is for anyone with no cash saved.
+  return hasAccounts ? { ...emptyPaperAccountSummary(), currency: 'USD', signedOut: true } : getInMemorySummary();
 }
