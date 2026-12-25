@@ -9,6 +9,7 @@ import { againstWords, likelyRange, type AgainstAverage, type BandCount, type Fl
 import { roundsToNothing } from '@/lib/format';
 import { tradingCurrency } from '@/lib/fx';
 import { moneyNamed } from '@/lib/money-named';
+import { ROUND_TRIP_COST_PCT } from '@/lib/score-test';
 import { MIN_SAMPLE_FOR_CONFIDENCE, formatPct } from '@/lib/track-record';
 
 /**
@@ -36,6 +37,16 @@ const COLOUR = { strong: 'bg-series-1', forming: 'bg-series-4' } as const;
 type Against = NonNullable<BandCount['againstAverage']>;
 const enough = (of: BandCount['againstAverage']): of is Against => of !== null && of.measured >= MIN_SAMPLE_FOR_CONFIDENCE;
 
+/** Why a band has no count. Its flags can be measured and still lack the average name to set them against. */
+const noCount = (band: BandCount): string => (band.measured ? 'Average not known yet' : 'None measured yet');
+
+/** Nothing to count at all, said as what is missing: the days, a price to measure by, or the average name. */
+function NothingToCount({ strong, days }: { strong: BandCount; days: number }) {
+  if (strong.measured) return <EmptyState icon={Clock} line="The average name is not known for these flags yet." />;
+  if (strong.waiting < strong.flags) return <EmptyState icon={Clock} line="No flag has been measured yet." />;
+  return <EmptyState icon={Clock} line={`No flag is ${days} trading days old yet.`} action={<Action href="/radar">See today&apos;s flags</Action>} />;
+}
+
 /** One band: its scores, its count, and the bar. The count is the words; the bar only draws them, so it is silent. */
 function BandRow({ band, colour }: { band: FlagBand; colour: keyof typeof COLOUR }) {
   const of = band.againstAverage;
@@ -43,7 +54,7 @@ function BandRow({ band, colour }: { band: FlagBand; colour: keyof typeof COLOUR
     <span className="grid gap-[6px] text-sub text-ink-2">
       <span className="flex justify-between gap-[8px]">
         <span>{band.label}</span>
-        <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{of ? times(of.beat, of.measured) : 'None measured yet'}</span>
+        <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{of ? times(of.beat, of.measured) : noCount(band)}</span>
       </span>
       {enough(of) ? (
         <span aria-hidden data-band-bar className="relative block h-[8px] rounded-full bg-well">
@@ -89,7 +100,7 @@ export function StrongerFlagsCard({ calibration, passed }: { calibration: FlagCa
   return (
     <section aria-label="Did stronger flags pay?" className="terminal-panel rounded-panel">
       {!all ? (
-        <EmptyState icon={Clock} line={`No flag is ${calibration.days} trading days old yet.`} action={<Action href="/radar">See today&apos;s flags</Action>} />
+        <NothingToCount strong={strong} days={calibration.days} />
       ) : (
         <div className="grid gap-[12px] p-[16px]">
           <div>
@@ -172,14 +183,15 @@ export function HowSureIsThis({ bands }: { bands: FlagBand[] }) {
     <div className="grid gap-[8px]">
       <p className="text-sub text-ink-2">The likely range for each count</p>
       <ul aria-label="The likely range for each count">
-        {bands.map(({ label, againstAverage: of }) => {
+        {bands.map((band) => {
+          const { label, againstAverage: of } = band;
           const range = enough(of) ? likelyRange(of.beat, of.measured, of.measured) : null;
           return (
             <PlainRow
               key={label}
               tall
               name={label}
-              second={of ? times(of.beat, of.measured) : 'None measured yet'}
+              second={of ? times(of.beat, of.measured) : noCount(band)}
               value={range ? `${withCommas(range.from)} to ${withCommas(range.to)}` : 'Too few yet'}
             />
           );
@@ -252,10 +264,11 @@ function BandSheet({ band, days, against, onClose }: { band: FlagBand; days: num
           <p className="text-sub text-ink-3">No flags are listed for this band.</p>
         ) : (
           <>
-            <p className="text-xs text-ink-3">The price when flagged, and its change after {days} trading days.</p>
+            <p className="text-xs text-ink-3">The price when flagged, and its change after {days} trading days before {ROUND_TRIP_COST_PCT}% costs.</p>
             <ul aria-label={`Flags scored ${band.label}`}>
-              {(all ? flags : flags.slice(0, SHOWN)).map((flag) => (
-                <FlagRow key={`${flag.symbol}-${flag.day}`} flag={flag} year={year} />
+              {(all ? flags : flags.slice(0, SHOWN)).map((flag, i) => (
+                // A name can be here twice on one day, where two four-week stretches meet.
+                <FlagRow key={`${flag.symbol}-${flag.day}-${i}`} flag={flag} year={year} />
               ))}
               {more > 0 ? <PlainRow tall name={`${withCommas(more)} more`} onClick={() => setAll(true)} chevron /> : null}
             </ul>

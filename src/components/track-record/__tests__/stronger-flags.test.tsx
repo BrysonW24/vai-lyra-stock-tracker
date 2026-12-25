@@ -54,11 +54,31 @@ describe('The chart', () => {
   });
 
   it('says when no flag is old enough, and draws nothing from a reply that lacks the comparison', () => {
-    const { rerender } = render(<StrongerFlagsCard calibration={read(flags(82, 0, 4, { return_20d: null, scan_return_20d: null }))} passed={false} />);
+    const { rerender } = render(<StrongerFlagsCard calibration={read(flags(82, 0, 4, { return_20d: null, scan_return_20d: null, signal_candle_time: '2026-12-10T14:30:00Z' }))} passed={false} />);
     expect(chart().textContent).toContain('No flag is 20 trading days old yet.');
     expect(within(chart()).getByRole('link', { name: "See today's flags" }).getAttribute('href')).toBe('/radar');
     rerender(<StrongerFlagsCard calibration={{ ...read(LIVE), against: undefined }} passed={false} />);
     expect(screen.queryByRole('region')).toBeNull();
+  });
+});
+
+describe('Flags with nothing to count them against', () => {
+  const none = (rows: FlagRow[]) => {
+    render(<StrongerFlagsCard calibration={read(rows)} passed={false} />);
+    return chart().textContent;
+  };
+
+  it('does not call measured flags too young when it is the average that is missing', () => {
+    expect(none(flags(82, 30, 60, { scan_return_20d: null }))).toBe('The average name is not known for these flags yet.');
+  });
+
+  it('does not call an old flag young when it has no price to measure by', () => {
+    const old = flags(82, 0, 3, { return_20d: null, scan_return_20d: null, signal_candle_time: '2026-08-03T14:30:00Z' });
+    expect(none(old)).toBe('No flag has been measured yet.');
+  });
+
+  it('says it of one band while the others are counted', () => {
+    expect(none([...flags(92, 30, 60), ...flags(82, 10, 30, { scan_return_20d: null })])).toContain('80 to 84Average not known yet');
   });
 });
 
@@ -77,6 +97,19 @@ describe('A band pressed', () => {
     expect(rows).toHaveLength(96);
     expect(rows.some((row) => /average \+1\.0%No price kept/.test(row.textContent ?? ''))).toBe(true);
     expect(sheet.textContent).toContain('When it beat it+4.7 pointsMiddle of 256When it did not-4.3 pointsMiddle of 301');
+  });
+
+  it('says its returns are before costs, and lists a name that is there twice on one day', async () => {
+    const twice = flagsBehindBands(LIVE)['90 and over'].slice(0, 1);
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, flags: [...twice, ...twice] })));
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<StrongerFlagsCard calibration={read(LIVE)} passed={false} />);
+    fireEvent.click(screen.getByRole('button', { name: /^90 and over/ }));
+    const list = await screen.findByRole('list', { name: 'Flags scored 90 and over' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('dialog').textContent).toContain('its change after 20 trading days before 0.3% costs.');
+    expect(complaint).not.toHaveBeenCalled();
+    complaint.mockRestore();
   });
 
   it('says when the flags did not load, and tries again', async () => {
