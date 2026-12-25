@@ -1,9 +1,0 @@
-{
-  "title": "Scout stories sit under the right theme",
-  "highlights": [
-    "On What's New, the Scout tab now files a story under a theme by whole names and phrases, such as \"nuclear reactor\" or \"Rocket Lab\", not by everyday words like plant or stock.",
-    "Expect fewer stories under each theme, and far fewer that do not belong. Fusion Energy will often have none.",
-    "The count of stories per theme starts again from the first night of the new filing, and says how many nights it covers."
-  ],
-  "bump": "minor"
-}
