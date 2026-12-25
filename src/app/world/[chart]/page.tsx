@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { LastGood } from '@/components/LastGood';
 import { Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { TryAgain } from '@/components/TryAgain';
@@ -32,11 +33,14 @@ export default async function WorldChartPage({ params }: Props) {
         <PageHeader title={facts.name} sub={failed ? 'Could not load' : facts.state === 'ok' && facts.day ? `${facts.group} · ${dayLabel(facts.day)}` : facts.group} backHref="/world" />
         {failed ? (
           <>
-            <Notice kind="trouble" headline="This chart did not load" lines={['Nothing is shown rather than something old.']} />
+            <Notice kind="trouble" headline="This chart did not load" lines={['Nothing is shown in its place.']} />
             <TryAgain />
           </>
         ) : (
-          <ChartPage facts={facts} />
+          <>
+            {read.status === 'ok' && read.old ? <LastGood headline="The newest charts did not load" day={dayLabel(facts.state === 'ok' && facts.day ? facts.day : read.latest.summary.as_of)} /> : null}
+            <ChartPage facts={facts} />
+          </>
         )}
         <SourceLine source={facts.source} />
       </div>

@@ -1,6 +1,6 @@
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { EventList } from '@/components/tickers/EventList';
+import { EventsOnPage } from '@/components/tickers/EventsOnPage';
 import { readEvents } from '@/components/tickers/read-events';
 import { getDashboardData } from '@/lib/data';
 
@@ -24,7 +24,7 @@ export default async function TickerEventsPage(props: EventsPageProps) {
       <div className="mx-auto grid max-w-2xl gap-[12px] px-3 pb-28 pt-2" data-testid="events-screen">
         {/* Back is not loaded ahead of a tap: the name may be the reader's own. */}
         <PageHeader title={`All events for ${symbol}`} sub={company} backHref={`/tickers/${encodeURIComponent(symbol)}`} backPrefetch={false} />
-        <EventList symbol={symbol} {...events} />
+        <EventsOnPage symbol={symbol} events={events} />
       </div>
     </AppShell>
   );

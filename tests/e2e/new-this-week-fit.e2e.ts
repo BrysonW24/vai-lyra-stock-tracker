@@ -12,7 +12,7 @@ for (const engine of [chromium, webkit]) {
     await asReturningVisitor(page);
     await page.goto('/visual-library/new-this-week');
     const cards = page.locator('[data-week]');
-    await expect(cards).toHaveCount(5);
+    await expect(cards).toHaveCount(6);
     // Drawn before it is measured. The page arrives behind the loading screen with its cards in the document but hidden
     // for a moment, and a hidden tile measures 0 by 0: that failed once on GitHub and passed on a second try (run 51764625411).
     await expect(cards.last().locator('[data-new-this-week] a').last()).toBeVisible();

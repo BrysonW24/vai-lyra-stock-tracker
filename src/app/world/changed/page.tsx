@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { LastGood } from '@/components/LastGood';
 import { Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { TryAgain } from '@/components/TryAgain';
@@ -21,10 +22,11 @@ export default async function WorldChangedPage() {
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
         <PageHeader title={TITLE} sub={world ? `${world.changed.charts} changed of ${world.read} charts read · to ${dayLabel(world.day)}` : read.status === 'failed' ? 'Could not load' : undefined} backHref="/world" />
+        {world && read.status === 'ok' && read.old ? <LastGood headline="The newest charts did not load" day={dayLabel(world.day)} /> : null}
         {world ? <WhatChanged world={world} page /> : null}
         {read.status === 'failed' ? (
           <>
-            <Notice kind="trouble" headline="The charts did not load" lines={['Nothing is shown rather than something old.']} />
+            <Notice kind="trouble" headline="The charts did not load" lines={['Nothing is shown in their place.']} />
             <TryAgain />
           </>
         ) : world ? null : (
