@@ -168,7 +168,8 @@ const WAY_DOWN = [0, 0.1, 0.04, 0, 0.15, 0.3, 0.42, 0.6, 0.72, 0.88, 0.95, 1];
  */
 export function madeUpFall(limitPct: number): number[] {
   const limit = Math.min(Math.max(limitPct, 0), 100);
-  return WAY_DOWN.map((part) => (part === 0 ? 0 : -limit * part));
+  // A limit of nought is a flat line of plain noughts: `-0 * part` is negative nought, which is not the same number.
+  return WAY_DOWN.map((part) => (part === 0 || limit === 0 ? 0 : -limit * part));
 }
 
 /** One name's part of everything held, in percent. */
