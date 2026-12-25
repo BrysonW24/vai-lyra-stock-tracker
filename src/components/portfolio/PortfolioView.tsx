@@ -30,6 +30,7 @@ import { BookFigures } from '@/components/portfolio/BookFigures';
 import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
 import { holdingsMap } from '@/lib/portfolio-map';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
+import { askYourDay } from '@/components/chat/card-questions';
 import { DayStepsCard } from '@/components/portfolio/DayStepsCard';
 import { dayParts } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
@@ -761,7 +762,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
 
       {/* What moved the day, over the holdings it moved (chart-waterfall-v3.html). Real figures only, so never a sample book. */}
-      {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && <DayStepsCard days={days} />}
+      {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && <DayStepsCard days={days} ask={(card, pushes) => askYourDay(data, card, pushes, (symbol) => (moves.has(symbol) ? moveDayWords([moves.get(symbol)!]) : null))} />}
 
       {/* Then the same holdings by size (chart-heat-map-v3.html), real figures only as well. */}
       {bookRead && !empty && !adding && !opened && !sampleBook && (pricesPending ? <HoldingsMapPending names={uniqueNames(holdings).length} /> : (

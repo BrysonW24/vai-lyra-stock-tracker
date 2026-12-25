@@ -49,11 +49,13 @@ interface TickerDetailProps {
   whatIsNew?: ReactNode;
   /** The tags of "Why it is one to watch" with a contract and an insider's purchase put first; without it the scan's own show. */
   watchTags?: ReactNode;
+  /** "Ask about this", the last row of Why it is one to watch; left out, the card has none. */
+  ask?: ReactNode;
   /** The source line with the sources of What is new's rows added; without it the line names the prices only. */
   sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, whatItDoes, whoRunsIt, money, doing, whatIsNew, watchTags, sourceLine }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, whatItDoes, whoRunsIt, money, doing, whatIsNew, watchTags, ask, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
   const unread = unreadPrice(signal, mode);
   const change = unread ? null : dayChangeLine(signal, mode);
@@ -105,7 +107,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         </div>
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-start-4" data-testid="ticker-reading">
           <div data-testid="ticker-score" className="min-w-0">
-            <WhyOneToWatch signal={signal} mode={mode} tags={watchTags} />
+            <WhyOneToWatch signal={signal} mode={mode} tags={watchTags} ask={ask} />
           </div>
           {whatItDoes}
           {/* The drawing puts these two in the left order on a phone and in the right column on a laptop: one copy is always hidden. */}

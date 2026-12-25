@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { AskStock, AskStockLoading } from '@/components/tickers/AskStock';
 import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
@@ -166,6 +167,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             data.mode === 'supabase' && scan.length > 0 ? (
               <Suspense fallback={<WatchTags scan={scan} />}>
                 <SourcedWatchTags symbol={signal.symbol} scan={scan} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read again: which question the card can ask depends on whether results are held for this name.
+          ask={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={scan.length > 0 ? <AskStockLoading /> : null}>
+                <AskStock symbol={signal.symbol} mode={data.mode} reasons={scan.length > 0} />
               </Suspense>
             ) : undefined
           }

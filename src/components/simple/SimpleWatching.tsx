@@ -9,6 +9,8 @@ import { DataLabel } from '@/components/phone/DataLabel';
 import { ListRow } from '@/components/phone/ListRow';
 import { Notice, TickerRow } from '@/components/ScreenKit';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
+import { AskAbout } from '@/components/chat/AskAbout';
+import { askNamesYouWatch } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine } from '@/lib/home-words';
 
@@ -96,6 +98,7 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
         })}
       </ul>
       {symbols.length > shown.length && <p className="py-1 text-xs text-ink-3">+{symbols.length - shown.length} more on your watchlist</p>}
+      <AskAbout ask={askNamesYouWatch(data)} />
     </>
   ));
 }

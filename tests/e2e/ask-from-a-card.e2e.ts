@@ -72,3 +72,52 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+/** The row on the cards themselves: Home's Ones to watch, and a card with its own padding, as What moved your day has. */
+const CARDS = [
+  { at: '/visual-library/ones-to-watch', card: 'Ones to watch', question: /^Why is \S+ on this list\?$/ },
+  { at: '/visual-library', card: 'Example day', question: /^Example: why did KSL move on Friday\?$/ },
+];
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [320, 375, 430, 1280]) {
+    for (const { at, card, question } of CARDS) {
+      test(`${card} ends with its question at ${width}, ${theme}`, async ({ page }, info) => {
+        await page.setViewportSize({ width, height: 812 });
+        await asReturningVisitor(page);
+        await page.addInitScript((dark) => {
+          localStorage.setItem('lyra.tourSeen', 'true');
+          if (dark) localStorage.setItem('lyra-theme', 'dark');
+        }, theme === 'dark');
+        await page.route('**/api/ai/status', (route) =>
+          route.fulfill({ json: { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true } }),
+        );
+        await page.route('**/api/ai/chat', (route) => route.fulfill({ json: { ok: true, text: ANSWER, suggestions: [] } }));
+        await page.goto(at);
+
+        const row = page.getByRole('main').getByRole('button', { name: /Ask about this/ }).filter({ hasText: at === '/visual-library' ? 'KSL' : 'on this list' });
+        await expect(row).toHaveCount(1);
+        await row.scrollIntoViewIfNeeded();
+        // Pressed anywhere across the card, whatever padding the card has of its own.
+        const edges = await row.evaluate((button) => {
+          const line = button.closest('ul')!.getBoundingClientRect();
+          const box = button.closest('section')!.getBoundingClientRect();
+          return { left: line.left - box.left, right: box.right - line.right, foot: box.bottom - line.bottom, height: button.getBoundingClientRect().height };
+        });
+        expect(edges.left).toBeLessThanOrEqual(1.5);
+        expect(edges.right).toBeLessThanOrEqual(1.5);
+        expect(edges.foot).toBeLessThanOrEqual(10);
+        expect(edges.height).toBeGreaterThanOrEqual(52);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the page scrolls sideways').toBeLessThanOrEqual(width);
+        await page.screenshot({ path: `import-shots/ask-row-${card.replaceAll(' ', '-').toLowerCase()}-${info.project.name}-${width}-${theme}.png` });
+
+        const before = page.url();
+        await row.click();
+        const sheet = page.getByRole('dialog', { name: 'Lyra copilot chat' });
+        await expect(sheet.getByText(`From ${card}`)).toBeVisible();
+        await expect(sheet.getByText(question)).toBeVisible();
+        await expect(sheet.getByText('A close above its 50-day line')).toBeVisible();
+        expect(page.url()).toBe(before);
+      });
+    }
+  }
+}

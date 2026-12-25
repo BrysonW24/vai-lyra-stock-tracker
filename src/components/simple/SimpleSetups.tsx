@@ -8,6 +8,8 @@ import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchli
 import { DataLabel } from '@/components/phone/DataLabel';
 import { Action, EmptyState, Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
 import { Spark } from '@/components/ScreenKitCharts';
+import { AskAbout } from '@/components/chat/AskAbout';
+import { askOnesToWatch } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { formatSignedPercent } from '@/lib/format';
 import { companyLine, moveDayWords, sharedSession } from '@/lib/home-words';
@@ -117,6 +119,7 @@ export function SimpleSetups({ data, lines }: { data: DashboardData; lines?: Wat
         })}
         <PlainRow tall chevron name="Open radar" second={`All ${scored.length} names Lyra is watching`} href="/radar" />
       </ul>
+      <AskAbout ask={askOnesToWatch(data, shown[0]?.signal.symbol)} />
     </>
   ));
 }

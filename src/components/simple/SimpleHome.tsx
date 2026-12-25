@@ -9,6 +9,8 @@ import type { DashboardData } from '@/types/scanner';
 import type { SetupStatus } from '@/lib/setup-status';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SimpleGovernment } from '@/components/simple/SimpleGovernment';
+import { AskAboutAtFoot } from '@/components/chat/AskAbout';
+import { askWhatMoved } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
@@ -140,6 +142,7 @@ export function homeWidgets({
           <div data-movers>
             <MoverPair up={movers.up.map(mover)} down={movers.down.map(mover)} />
           </div>
+          <AskAboutAtFoot ask={askWhatMoved(data)} />
         </SimpleSection>
       ),
     },
