@@ -147,8 +147,8 @@ describe('ImportHoldings', () => {
     save();
     // The file also sells WOW.AX with no purchase (#2164). Sales are not kept on a device, and the screen says so.
     await screen.findByText('Saved 2 holdings.');
-    expect(screen.getByText('Your sales of WOW.AX could not be saved.')).toBeTruthy();
-    expect(screen.getByText('Your holdings were.')).toBeTruthy();
+    expect(screen.getByText('Sales are saved only in an account.')).toBeTruthy();
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
     expect(screen.getByText(/^CBA\.AX saved with no purchase date/)).toBeTruthy();
     expect(loadLocalHoldings()).toEqual([
       { symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 },
