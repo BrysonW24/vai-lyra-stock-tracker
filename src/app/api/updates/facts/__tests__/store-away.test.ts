@@ -6,7 +6,7 @@
  * holds, so the two never serve different facts for one session.
  */
 import { NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublishedRead } from '@/lib/updates/store';
 
 type Facts = { session: string; hash: string; rows: unknown[]; listed: number; computedAt: string };
@@ -21,6 +21,9 @@ const state = vi.hoisted(() => ({
   storeFacts: new Map<string, unknown>(),
   storeReads: new Map<string, unknown>(),
   db: 'ok' as 'ok' | 'unreadable' | 'refuses',
+  /** The database can be read but keeps nothing new. */
+  readOnly: false,
+  saveCalls: 0,
   dbFacts: new Map<string, unknown>(),
   dbReads: new Map<string, unknown>(),
 }));
@@ -60,7 +63,8 @@ vi.mock('@/lib/updates/saved-facts', () => {
     loadSavedReadFor: async (session: string) => (state.db === 'ok' ? (state.dbReads.get(session) ?? null) : null),
     // First one wins, as the table does.
     saveFactsCopy: async (kept: { session: string }) => {
-      if (state.db !== 'ok') return false;
+      state.saveCalls += 1;
+      if (state.db !== 'ok' || state.readOnly) return false;
       if (!state.dbFacts.has(kept.session)) state.dbFacts.set(kept.session, kept);
       return true;
     },
@@ -76,6 +80,8 @@ beforeEach(() => {
   state.computeCalls = 0;
   state.computed = { ok: true, facts: facts('computed') };
   state.db = 'ok';
+  state.readOnly = false;
+  state.saveCalls = 0;
   for (const kept of [state.storeFacts, state.storeReads, state.dbFacts, state.dbReads]) kept.clear();
 });
 
@@ -167,5 +173,66 @@ describe('the facts once the store answers again', () => {
     expect(await (await get()).json()).toMatchObject({ ok: true, hash: 'computed' });
     expect(state.dbFacts.get(SESSION)).toMatchObject({ hash: 'computed' });
     expect(state.storeFacts.get(SESSION)).toMatchObject({ hash: 'computed' });
+  });
+});
+
+describe('what was worked out with the store away', () => {
+  // Each test starts an hour after the one before, so nothing held in one is still held in the next.
+  let clock = Date.parse('2030-01-01T00:00:00Z');
+  const pass = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000);
+  beforeEach(() => {
+    clock += 60 * 60_000;
+    vi.useFakeTimers({ toFake: ['Date'], now: clock });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('is saved again on the next ask when the first save fails, with no new computation', async () => {
+    state.readOnly = true;
+    expect((await get()).status).toBe(500);
+    pass(1);
+    expect((await get()).status).toBe(500);
+    expect([state.computeCalls, state.saveCalls]).toEqual([1, 2]);
+
+    state.readOnly = false;
+    state.computed = { ok: true, facts: facts('computed again') };
+    pass(1);
+    expect(await (await get()).json()).toMatchObject({ ok: true, session: SESSION, hash: 'computed' });
+    expect(state.computeCalls).toBe(1);
+  });
+
+  it('is worked out afresh once five minutes have passed', async () => {
+    state.readOnly = true;
+    await get();
+    pass(4);
+    await get();
+    expect(state.computeCalls).toBe(1);
+    pass(2);
+    await get();
+    expect(state.computeCalls).toBe(2);
+  });
+
+  it('gives the same answer for five minutes when too few names had a price', async () => {
+    state.computed = { ok: false, reason: 'thin', covered: 40, listed: 99 };
+    for (let ask = 0; ask < 2; ask += 1) expect(await (await get()).json()).toEqual({ ok: false, reason: 'thin', covered: 40, listed: 99 });
+    expect(state.computeCalls).toBe(1);
+    state.computed = { ok: true, facts: facts('enough names') };
+    pass(6);
+    expect(await (await get()).json()).toMatchObject({ ok: true, hash: 'enough names' });
+  });
+
+  it('is used again when the names agreed on an earlier session than the one asked for', async () => {
+    state.computed = { ok: true, facts: facts('tuesday', '2026-12-22') };
+    for (let ask = 0; ask < 2; ask += 1) expect(await (await get()).json()).toMatchObject({ ok: true, session: '2026-12-22', hash: 'tuesday' });
+    expect(state.computeCalls).toBe(1);
+  });
+
+  it('is one computation for everyone who asks while it runs', async () => {
+    let finish: (value: unknown) => void = () => {};
+    state.computed = () => new Promise((resolve) => (finish = resolve));
+    const asked = [get(), get(), get()];
+    await vi.waitFor(() => expect(state.computeCalls).toBe(1));
+    finish({ ok: true, facts: facts('for all three') });
+    for (const response of await Promise.all(asked)) expect(await response.json()).toMatchObject({ ok: true, hash: 'for all three' });
+    expect(state.computeCalls).toBe(1);
   });
 });
