@@ -115,9 +115,9 @@ export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'pla
  * from that day (src/lib/cgt.ts). Date maths from the reader's own purchase date, not tax advice.
  */
 export function cgtWords(cgt: { state: 'eligible' | 'approaching' | 'building'; daysToAnniversary: number }): string | null {
-  if (cgt.state === 'eligible') return 'Held over 12 months. The capital gains tax discount is replaced from 1 July 2027.';
+  if (cgt.state === 'eligible') return 'Held over 12 months. The capital gains tax discount is replaced for gain made from 1 July 2027.';
   if (cgt.state === 'approaching') {
-    return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}. The capital gains tax discount is replaced from 1 July 2027.`;
+    return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}. The capital gains tax discount is replaced for gain made from 1 July 2027.`;
   }
   return null;
 }
