@@ -727,9 +727,10 @@
       ]
     },
     {
-      "section": "Scout worker (broad signal -> ideas board)",
+      "section": "Scout worker (broad signal -> ideas board; the nightly counts by theme and by company, and the screens' read of this week's news against the usual week)",
       "paths": [
-        "workers/scout/"
+        "workers/scout/",
+        "src/lib/news"
       ],
       "chains": [
         "scout-intel"
@@ -798,11 +799,9 @@
         "src/lib/goal-colour-read.ts",
         "src/lib/goal-chart.ts",
         "src/lib/goal-now.ts",
-        "src/lib/loop/",
         "src/lib/goal-saved.ts",
         "src/lib/goal-setup.ts",
         "src/app/goal/",
-        "src/app/test-an-idea/",
         "src/lib/below-peak.ts",
         "src/lib/fall-card.ts",
         "src/lib/fall-limit.ts",
@@ -812,7 +811,16 @@
         "src/app/api/findings/",
         "src/lib/goal-range.ts",
         "src/lib/goal-road.ts",
-        "src/lib/goal-road-read.ts"
+        "src/lib/goal-road-read.ts",
+        "src/lib/goal-pictures.ts",
+        "src/lib/goal-pictures-read.ts",
+        "src/lib/goal-pictures-row.ts",
+        "src/lib/goal-picture-cards.ts",
+        "src/lib/goal-next-idea.ts",
+        "src/lib/loop/",
+        "src/app/test-an-idea/",
+        "src/lib/goal-why.ts",
+        "src/lib/goal-why-read.ts"
       ],
       "chains": [
         "logs-to-genui"
