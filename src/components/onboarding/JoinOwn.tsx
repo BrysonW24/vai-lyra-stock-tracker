@@ -67,7 +67,7 @@ function CheckCard({ holdings }: { holdings: Portfolio }) {
  * none. Setup only adds to a book, unless Replace is ticked for a share a file and the book both have. Nothing from a file is saved before "These are mine", and one that cannot be read
  * leaves everything as it was.
  */
-export function JoinOwn({ state, update, held, saved, account, step, of, notice, error, saveHoldings, fileSaved, settled }: {
+export function JoinOwn({ state, update, held, saved, account, step, of, busy, notice, error, saveHoldings, fileSaved, settled }: {
   state: OnboardingState;
   update: (state: OnboardingState) => void;
   held: ReadonlySet<string> | null;
@@ -75,6 +75,8 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
   account: boolean;
   step: number;
   of: number;
+  /** A save is on its way, so the button that sent it says so. */
+  busy: boolean;
   notice?: ReactNode;
   error?: ReactNode;
   saveHoldings: (portfolio: Portfolio) => Promise<boolean>;
@@ -122,10 +124,11 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
   });
 
   /** On with nothing more: what was typed and not saved goes, what was here before setup stays. */
+  const stays = portfolio.filter(({ symbol, quantity }) => saved(symbol) || (!typedHere.has(symbol) && Boolean(quantity && quantity > 0)));
   const skip = () => {
     if (file.saving) return;
     file.reset();
-    settled(portfolio.filter(({ symbol, quantity }) => saved(symbol) || (!typedHere.has(symbol) && Boolean(quantity && quantity > 0))));
+    settled(stays);
   };
   const show = (next: View) => {
     setProblem(null);
@@ -334,7 +337,7 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
         <div className="grid gap-[8px]">
           {nothing ? <Action wide onClick={choose}>Try another file</Action> : (
             <>
-              <Action wide disabled={Boolean(file.wait) || file.saving} onClick={fileIsMine}>{names.length === 1 ? 'This is mine' : 'These are mine'}</Action>
+              <Action wide disabled={Boolean(file.wait) || file.saving} onClick={fileIsMine}>{file.saving ? 'Saving' : names.length === 1 ? 'This is mine' : 'These are mine'}</Action>
               <Action wide quiet disabled={file.saving || file.askMarket} onClick={() => setFixing(true)}>Fix one</Action>
             </>
           )}
@@ -363,7 +366,7 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
     return (
       <JoinLayout {...screen} title={found(count)} sub={account && canFix && !typedHere.size ? 'From your look around' : undefined} onBack={() => show('start')} picture={<CheckCard holdings={portfolio} />}>
         <div className="grid gap-[8px]">
-          <Action wide onClick={() => void mine()}>{count === 1 ? 'This is mine' : 'These are mine'}</Action>
+          <Action wide onClick={() => void mine()}>{busy ? 'Saving' : count === 1 ? 'This is mine' : 'These are mine'}</Action>
           {canFix ? <Action wide quiet onClick={() => show('typed')}>Fix one</Action> : null}
         </div>
       </JoinLayout>
@@ -411,7 +414,7 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
         ) : undefined}
       >
         {adding ? <TickerLookupInput placeholder="Ticker" onAdd={add} existing={portfolio.map(({ symbol }) => symbol)} /> : null}
-        {typed.length ? <Action wide onClick={() => void mine()}>{typed.length === 1 ? 'This is mine' : 'These are mine'}</Action> : null}
+        {typed.length ? <Action wide onClick={() => void mine()}>{busy ? 'Saving' : typed.length === 1 ? 'This is mine' : 'These are mine'}</Action> : null}
         {savedLine}
       </JoinLayout>
     );
@@ -424,9 +427,12 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
         <Action wide onClick={choose}>Load your CommSec file</Action>
         <Action wide quiet onClick={typeOne}>Type a holding</Action>
       </div>
-      <ListCard label="I own nothing yet">
-        <PlainRow tall chevron icon={Sprout} group="discover" name="I own nothing yet" second="Go on without a holding" onClick={skip} />
-      </ListCard>
+      {/* Not beside holdings that going on would keep: it would say the opposite of what it does. */}
+      {stays.length ? null : (
+        <ListCard label="I own nothing yet">
+          <PlainRow tall chevron icon={Sprout} group="discover" name="I own nothing yet" second="Go on without a holding" onClick={skip} />
+        </ListCard>
+      )}
       {savedLine}
     </JoinLayout>
   );
