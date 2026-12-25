@@ -48,7 +48,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
     case '/goal/set':
       return ['Set a goal', 'Four boxes: a dollar target or a growth rate, a date, what they have now and what they add each month. The answer is arithmetic on those four, never a forecast. Never say a goal is good or bad, or what to buy to reach it.'];
     case '/goal/why':
-      return ['Why you are ahead or behind', "What the reader's path to their goal assumed since it started, beside what happened: what they said they added each month, and what each share did since that day, at today's exchange rate. A month not answered counts as nothing added. The market is shown beside their shares and is never the cause. Being behind is not a fault and never a reason to buy or sell. A share with no first price stops the sum and is named. Never guess it."];
+      return ['Why you are ahead or behind', "What the reader's path to their goal assumed since it started, beside what happened: what they said they added each month, and what each share did since that day, at today's exchange rate. A month not answered is not in what they added: never say it was missed. What is left over is shown as Everything else, and Lyra does not know its cause. The market is shown beside their shares and is never the cause. Being behind is not a fault and never a reason to buy or sell. A share with no first price stops the sum and is named. Never guess it."];
     case '/saved':
       return ['Saved', [
         'Bookmarks are saved on this device. Find a name opens Radar when the list is empty. Tap a saved row to compare its original figures with the latest available scan, edit a note, add the name to Watchlist or remove the bookmark.',
