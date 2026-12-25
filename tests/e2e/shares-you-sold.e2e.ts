@@ -57,7 +57,7 @@ for (const engine of [chromium, webkit]) {
       expect(await faults(page), `the list at ${width}`).toEqual(NONE);
       await shot('list');
       // The foot of the page can be brought clear of the bottom bar.
-      const foot = page.getByText('Your return on Portfolio counts these sales where their purchase is known.');
+      const foot = page.getByText('While you hold shares, your return on Portfolio counts these sales and names any it leaves out.');
       await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       expect(await foot.evaluate((line) => {
         const at = line.getBoundingClientRect();

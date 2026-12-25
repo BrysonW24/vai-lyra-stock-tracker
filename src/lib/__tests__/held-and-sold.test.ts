@@ -43,6 +43,18 @@ describe('the one return on Portfolio', () => {
     expect(facts).toContain('Index figures: Yahoo Finance, to 23 Dec 2026.');
   });
 
+  it('keeps the price line of a name bought twice when only one purchase has a day', () => {
+    const card = read({ holdings: [held(), held({ purchaseDate: null })], sold: sales() });
+    expect(card.figure!.value).toBe('+50.0%');
+    expect(card.facts).toContain('Shares you hold left out: part of NVDA (no purchase date).');
+    expect(card.facts).toContain('Your shares: prices at the last close, Wed 23 Dec, Yahoo Finance.');
+  });
+
+  it('takes no price day from a name that is not in the figure', () => {
+    const card = read({ holdings: [held(), held({ symbol: 'TSM', purchaseDate: null, priceBarDay: '2026-12-22' })] });
+    expect(card.facts).toContain('Your shares: prices at the last close, Wed 23 Dec, Yahoo Finance.');
+  });
+
   it('is named for the shares it counts when no sale is saved', () => {
     const card = read({ sold: sales() });
     expect(card.label).toBe('Return on shares you hold');
@@ -71,6 +83,8 @@ describe('the currency of the one return', () => {
     const inAud = read({ holdings: [bhp], base: 'AUD' });
     // A$2,000 is A$2,500. US$1,000 at 1.50 was A$1,500, and US$700 at 1.60 is A$1,120.
     expect(inAud.figure!.money.map(({ figure }) => figure)).toEqual(['+A$120.00', '+A$500.00', '-A$380.00']);
+    // The US$1,000 paid was A$1,500, and at the rate of the sale it is A$1,600.
+    expect(inAud.lines).toContain('Of your return, +A$100.00 is from the exchange rate moving.');
     expect(words(inAud)).toContain('Exchange rates: European Central Bank, to 23 Dec 2026, worked out by Lyra from euro rates.');
     const inUsd = read({ holdings: [bhp], base: 'USD' });
     // A$2,000 at 1.50 was US$1,333.33, and A$2,500 at 1.25 is US$2,000.

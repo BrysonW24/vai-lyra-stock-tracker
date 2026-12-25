@@ -187,7 +187,7 @@ export function SoldSharesView() {
                 </li>
               ))}
             </ListCard>
-            <p className="px-1 text-small text-ink-3">Your return on Portfolio counts these sales where their purchase is known.</p>
+            <p className="px-1 text-small text-ink-3">While you hold shares, your return on Portfolio counts these sales and names any it leaves out.</p>
           </div>
         </div>
       )}

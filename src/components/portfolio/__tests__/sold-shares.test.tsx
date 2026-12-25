@@ -63,7 +63,7 @@ describe('the list', () => {
     expect([...document.querySelectorAll('[data-import]')].map((row) => row.textContent)).toEqual([
       expect.stringContaining('CommSec · 2 sales'), expect.stringMatching(/[ap]m1 sale/),
     ]);
-    expect(screen.getByText('Your return on Portfolio counts these sales where their purchase is known.')).toBeTruthy();
+    expect(screen.getByText('While you hold shares, your return on Portfolio counts these sales and names any it leaves out.')).toBeTruthy();
   });
 
   it('tells none from could not be read', async () => {

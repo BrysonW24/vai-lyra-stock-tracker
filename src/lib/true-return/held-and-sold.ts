@@ -9,7 +9,7 @@ import { formatSignedPercent } from '@/lib/format';
 import { RATES_CREDIT, type DailyRates } from '@/lib/market/aud-per-usd';
 import { moneyNamed, signedMoneyNamed } from '@/lib/money-named';
 import { nameList } from '@/lib/portfolio-first-card';
-import { currencyOf, isPriced, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
+import { isPriced, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
 import { closeDayOf, priceSources, priceStampOf } from '@/lib/price-as-of';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import { dayWords } from '@/lib/track-record';
@@ -91,15 +91,19 @@ const saleKey = ({ symbol, soldOn, tradeNumber, fingerprint }: ReturnLeftOut) =>
 /** A row for shares sold. Only `day` has no day, and only a sale has that reason. */
 const isSale = ({ soldOn, reason }: ReturnLeftOut) => soldOn !== null || reason === 'day';
 
+/** Whether a holding, by its symbol, or a sale, by its key, has a purchase in the figure: what was read, less what the figure then left out. */
+function inTheFigure(parcels: Parcels['parcels'], leftOut: ReturnLeftOut[]): (key: string) => boolean {
+  const purchases = new Map<string, number>();
+  const count = (key: string, by: number) => purchases.set(key, (purchases.get(key) ?? 0) + by);
+  for (const parcel of parcels) count(parcel.soldOn ? saleKey({ ...parcel, reason: 'early' }) : parcel.symbol, 1);
+  for (const row of leftOut) if (row.reason === 'early' || row.reason === 'currency') count(isSale(row) ? saleKey(row) : row.symbol, -1);
+  return (key) => (purchases.get(key) ?? 0) > 0;
+}
+
 /** What is not in the figure: the holdings by name, and the sales by name with how many there are. */
 function leftOutLines({ parcels }: Parcels, leftOut: ReturnLeftOut[], withDividends: boolean): string[] {
   const why = reasons(withDividends);
-  /** How many purchases each holding or sale has in the figure: what was read, less what the figure then left out. */
-  const inFigure = new Map<string, number>();
-  const count = (key: string, by: number) => inFigure.set(key, (inFigure.get(key) ?? 0) + by);
-  for (const parcel of parcels) count(parcel.soldOn ? saleKey({ ...parcel, reason: 'early' }) : parcel.symbol, 1);
-  for (const row of leftOut) if (row.reason === 'early' || row.reason === 'currency') count(isSale(row) ? saleKey(row) : row.symbol, -1);
-  const partly = (key: string) => (inFigure.get(key) ?? 0) > 0;
+  const partly = inTheFigure(parcels, leftOut);
 
   const held = leftOut.filter((row) => !isSale(row)).map((row): Named => ({ symbol: row.symbol, reason: row.reason, partly: partly(row.symbol) }));
   const sales = new Map<string, Named>();
@@ -158,8 +162,9 @@ function said(row: TrueReturn, book: Parcels, { holdings, sold, rates, now }: { 
   const money = (value: number) => signedMoneyNamed(value, currency);
   const part = (gain: number, words: string) => ({ figure: money(gain), tone: toneOf(gain, 0.005), words });
   const noSales = sold.parcels.length === 0 && sold.leftOut.length === 0;
-  const missing = new Set(row.leftOut.filter((one) => !isSale(one)).map(({ symbol }) => symbol));
-  const priced = holdings.filter((holding) => isPriced(holding) && ['USD', 'AUD'].includes(currencyOf(holding)) && !missing.has(holding.symbol));
+  // A name held as two purchases, one of them left out, still has its price in the figure.
+  const counted = inTheFigure(book.parcels, row.leftOut);
+  const priced = holdings.filter((holding) => isPriced(holding) && counted(holding.symbol));
   return {
     // Named for what it counts: with no sale in it, it is not held and sold.
     label: hasHeld && hasSold ? BOTH : hasSold ? 'Return on shares you sold' : 'Return on shares you hold',
@@ -176,7 +181,7 @@ function said(row: TrueReturn, book: Parcels, { holdings, sold, rates, now }: { 
       ...(noSales ? ['No sale is saved, so this is only the shares you hold.'] : []),
       `The same money in the ${row.indices.join(' and the ')} came to ${formatSignedPercent(row.indexPct)}.`,
       row.withDividends ? `Yours counts ${moneyNamed(total.dividends, currency)} of dividends.` : 'Dividends are on neither side, as they could not all be read.',
-      ...(rates ? [`${money(total.currency)} of it is from the exchange rate moving.`] : []),
+      ...(rates ? [`Of your return, ${money(total.currency)} is from the exchange rate moving.`] : []),
       `It is not a yearly rate${hasSold ? ', and money from a sale that bought something else counts once for each purchase' : ''}.`,
     ],
     facts: [
