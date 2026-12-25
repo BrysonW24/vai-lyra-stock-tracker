@@ -27,9 +27,14 @@ const session = (id: string, expires_at: number) => ({
 });
 const signIn = (id: string, expires_at = LATER) => jar.set(NAME, `base64-${encode(session(id, expires_at))}`);
 
-const ask = (path: string, accept = 'text/html,application/xhtml+xml,*/*;q=0.8') => middleware(new NextRequest(`https://app.test${path}`, { headers: { accept, cookie: [...jar].map((pair) => pair.join('=')).join('; ') } }));
-/** As a page asks for the next one ahead of a press, or an open screen for its figures. */
-const askBehind = (path: string) => ask(path, '*/*');
+const PAGE = { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
+const ask = (path: string, headers: Record<string, string> = PAGE) => middleware(new NextRequest(`https://app.test${path}`, { headers: { ...headers, cookie: [...jar].map((pair) => pair.join('=')).join('; ') } }));
+/** Not a page being opened: a screen asking for its figures or its next page, or a browser loading a page ahead. */
+const BEHIND: [string, string, Record<string, string>][] = [
+  ...['/welcome', '/auth/login', '/portfolio', '/api/holdings'].map((path): [string, string, Record<string, string>] => ['by a screen', path, { accept: '*/*' }]),
+  ['ahead by the browser', '/portfolio', { ...PAGE, 'sec-purpose': 'prefetch;prerender' }],
+  ['ahead by an older browser', '/portfolio', { ...PAGE, purpose: 'prefetch' }],
+];
 const arrives = (response: NextResponse) => response.cookies.getAll().forEach(({ name, value, maxAge }) => keep(name, value, { maxAge }));
 const seen = (response: NextResponse) => response.headers.get('x-middleware-request-cookie') ?? '';
 
@@ -98,14 +103,33 @@ describe('a renewal that lands after Sign out', () => {
     expect(seen(route)).not.toContain(NAME);
   });
 
-  it.each(['/welcome', '/auth/login', '/portfolio', '/api/holdings'])('a request made behind a page does not see it and changes nothing saved: %s', async (path) => {
+  it.each(BEHIND)('a request made %s for %s does not see it and changes nothing saved', async (_by, path, headers) => {
     await pressedWhileRenewing();
-    const behind = await askBehind(path);
+    const behind = await ask(path, headers);
+    expect(seen(behind)).toContain(SIGNED_OUT);
     expect(seen(behind)).not.toContain(NAME);
     signIn('second');
     const second = jar.get(NAME);
     arrives(behind);
     expect(jar.get(NAME)).toBe(second);
+    expect((await ask('/portfolio')).headers.get('location')).toBeNull();
+  });
+
+  it('the same when both are saved in parts', async () => {
+    await pressedWhileRenewing();
+    const inParts = () => {
+      const whole = jar.get(NAME) ?? '';
+      jar.delete(NAME);
+      jar.set(`${NAME}.0`, whole.slice(0, 200)).set(`${NAME}.1`, whole.slice(200));
+    };
+    inParts();
+    const behind = await ask('/auth/login', { accept: '*/*' });
+    expect(seen(behind)).not.toContain(NAME);
+    signIn('second');
+    inParts();
+    const second = [...jar];
+    arrives(behind);
+    expect([...jar]).toEqual(second);
     expect((await ask('/portfolio')).headers.get('location')).toBeNull();
   });
 

@@ -93,6 +93,27 @@ describe('after Sign out', () => {
     expect(names()).toEqual([`${NAME}-code-verifier`]);
   });
 
+  it('one that has run out is not renewed', async () => {
+    save(whole(signIn('first', 1)));
+    expect((await settle(createSupabaseBrowserClient()!.auth.getSession())).data.session).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(names()).toEqual([]);
+  });
+
+  it('a second tab, open since before it, has none to use either', async () => {
+    document.cookie = `${SIGNED_OUT}=; path=/; max-age=0`;
+    const old = whole(signIn('first'));
+    save(old);
+    const tab = createSupabaseBrowserClient()!;
+    expect((await settle(tab.auth.getSession())).data.session?.user.id).toBe('u1');
+    // The other tab signs out, and the old one comes back.
+    save('first', SIGNED_OUT);
+    save(old);
+    expect((await settle(tab.auth.getSession())).data.session).toBeNull();
+    expect(names()).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('a renewal of it that lands late is not kept', async () => {
     document.cookie = `${SIGNED_OUT}=; path=/; max-age=0`;
     save(whole(signIn('first', 1)));
@@ -113,5 +134,14 @@ describe('after Sign out', () => {
     save(next);
     expect((await settle(createSupabaseBrowserClient()!.auth.getSession())).data.session?.user.id).toBe('u1');
     expect(saved()).toBe(next);
+  });
+
+  it('a new sign-in saved in parts is kept and used', async () => {
+    const next = whole(signIn('second'));
+    document.cookie = `${NAME}=; path=/; max-age=0`;
+    save(next.slice(0, 150), `${NAME}.0`);
+    save(next.slice(150), `${NAME}.1`);
+    expect((await settle(createSupabaseBrowserClient()!.auth.getSession())).data.session?.user.id).toBe('u1');
+    expect(names()).toEqual([`${NAME}.0`, `${NAME}.1`]);
   });
 });

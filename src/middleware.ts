@@ -68,14 +68,15 @@ function unchecked(kept: NextResponse): NextResponse {
  * new sign-in still under way stays, or its email link would not open.
  *
  * The browser's copy is cleared as a page opens, or when the page itself reads it (lib/supabase/client.ts). A request
- * made behind a page leaves it.
+ * made behind a page, or for a page fetched ahead, leaves it.
  */
 export async function middleware(request: NextRequest) {
   const cookies = request.cookies.getAll();
   const ended = wasSignedOut(cookies, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '') ? signInOnly(cookies) : [];
   for (const { name } of ended) request.cookies.delete(name);
   const response = await gate(request);
-  const opensPage = (request.headers.get('accept') ?? 'text/html').includes('text/html');
+  const ahead = `${request.headers.get('sec-purpose')} ${request.headers.get('purpose')}`.includes('prefetch');
+  const opensPage = !ahead && (request.headers.get('accept') ?? 'text/html').includes('text/html');
   if (opensPage) for (const { name } of ended) response.cookies.set(name, '', { path: '/', maxAge: 0 });
   return response;
 }
