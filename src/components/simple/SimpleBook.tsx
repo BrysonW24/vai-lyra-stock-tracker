@@ -280,8 +280,16 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
     const retired = unpriced.filter((h) => h.retired);
     const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
     const unclear = splitUnclearNote(holdings);
+    // The same card as while it was being read, so nothing on it moves when a price turns out not to be there.
     return (
-      <BookCard sample={sample}>
+      <PortfolioAgainstIndex
+        name={sample ? 'Sample portfolio' : 'Your portfolio'}
+        sample={sample}
+        account={data.mode === 'supabase'}
+        holdings={holdings}
+        head={{ label: sample ? 'A sample portfolio' : 'Your portfolio', value: 'No total yet', line: { figure: '\u00a0' } }}
+        total={null}
+      >
         <div className="space-y-1 text-sm text-accent">
           <p>No total until every holding can be valued.</p>
           {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
@@ -298,7 +306,7 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
           ))}
           <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
         </div>
-      </BookCard>
+      </PortfolioAgainstIndex>
     );
   }
 
