@@ -2,12 +2,12 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { forgetOwner, isClosing, openedForAnother, ownerHasLeft } from '@/lib/device-owner';
+import { forgetOwner, isClosing, openedForAnother, ownerHasLeft, signedOutElsewhere } from '@/lib/device-owner';
 import { fillFromAccount } from '@/lib/own-from-account';
 
 /**
  * Loads the page again when it is no longer the page of whoever is here: another account has signed in since it was
- * opened, or the browser brings it back whole (Back) after its owner signed out. After Sign out the welcome page is
+ * opened, Sign out was pressed in another tab, or the browser brings it back whole (Back) after its owner signed out. After Sign out the welcome page is
  * where a visitor starts. Draws nothing.
  */
 export function PageOwnerGuard() {
@@ -25,7 +25,7 @@ export function PageOwnerGuard() {
       if (event.persisted && (openedForAnother() || ownerHasLeft())) loadAgain();
     };
     const seen = () => {
-      if (document.visibilityState === 'visible' && openedForAnother()) loadAgain();
+      if (document.visibilityState === 'visible' && (openedForAnother() || signedOutElsewhere())) loadAgain();
     };
     window.addEventListener('pageshow', back);
     window.addEventListener('focus', seen);

@@ -16,6 +16,11 @@ interface ShareButtonProps extends ShareLinkData {
    * More about draws Share on every screen (mockups/ticker-more.html).
    */
   copyWithoutSheet?: boolean;
+  /**
+   * Names what the wide button sends, where a page also holds something private (Track Record: "Share the score
+   * test", beside a reader's own trades). Drawn with the share mark, as practice-track-record-pretend-trades-v3 has it.
+   */
+  label?: string;
 }
 
 /**
@@ -27,7 +32,7 @@ interface ShareButtonProps extends ShareLinkData {
  * to clipboard ('Copied' beat, same as PineExportButton) and, failing even
  * that, a copyable prompt - never a silent no-op.
  */
-export function ShareButton({ title, text, url, variant = 'header', copyWithoutSheet = false }: ShareButtonProps) {
+export function ShareButton({ title, text, url, variant = 'header', copyWithoutSheet = false, label }: ShareButtonProps) {
   const [supported, setSupported] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -49,10 +54,11 @@ export function ShareButton({ title, text, url, variant = 'header', copyWithoutS
   };
 
   if (variant === 'wide') {
+    const Mark = copied ? Check : label ? Share : Navigation;
     return (
       <Action quiet wide onClick={() => void share()}>
-        {copied ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} /> : <Navigation aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />}
-        {copied ? 'Copied' : 'Share'}
+        <Mark aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+        {copied ? 'Copied' : (label ?? 'Share')}
       </Action>
     );
   }

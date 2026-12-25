@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkInOn } from '@/lib/preferences/check-in';
 import { recordAnswer } from '@/lib/preferences/floor';
 import { z } from 'zod';
+import { readSave, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { EMPTY_PROFILE, normaliseProfile } from '@/lib/preferences/profile';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -56,7 +57,9 @@ export async function PUT(request: NextRequest) {
   const { supabase, userId } = await session();
   if (!supabase) return unavailable();
   if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
-  const change = Change.safeParse(await request.json().catch(() => null));
+  const sentBody = await readSave(request, SETTINGS_SAVE_BYTES);
+  if (sentBody.refusal) return sentBody.refusal;
+  const change = Change.safeParse(sentBody.body);
   if (!change.success) return NextResponse.json({ ok: false }, { status: 400 });
 
   // What is already kept stays; only what was sent changes.

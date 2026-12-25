@@ -60,6 +60,8 @@ interface FeedResponse {
   run?: RunSummary | null;
   items?: FeedItem[];
   themeTotals?: Record<string, number>;
+  /** How many nights the totals add up. Fewer than 14 after the labelling rule changes. */
+  themeNights?: number;
   sourceScores?: SourceScore[];
   stoplistCount?: number;
   error?: string;
@@ -83,6 +85,7 @@ export function ScoutFeed() {
   const [run, setRun] = useState<RunSummary | null>(null);
   const [items, setItems] = useState<FeedItem[]>([]);
   const [themeTotals, setThemeTotals] = useState<Record<string, number>>({});
+  const [themeNights, setThemeNights] = useState(14);
   const [sourceScores, setSourceScores] = useState<SourceScore[]>([]);
   const [stoplistCount, setStoplistCount] = useState(0);
   const [demo, setDemo] = useState(false);
@@ -99,6 +102,7 @@ export function ScoutFeed() {
         setRun(data.run ?? null);
         setItems(data.items ?? []);
         setThemeTotals(data.themeTotals ?? {});
+        setThemeNights(data.themeNights ?? 14); // a server from before the count was sent always adds up 14
         setSourceScores(data.sourceScores ?? []);
         setStoplistCount(data.stoplistCount ?? 0);
         setDemo(Boolean(data.demo));
@@ -169,7 +173,7 @@ export function ScoutFeed() {
 
               {themeChips.length > 0 && (
                 <div>
-                  {totalsMode && <p className={`mb-1 ${kitLabelClass}`}>Stories per theme, last 14 nights</p>}
+                  {totalsMode && <p className={`mb-1 ${kitLabelClass}`}>{themeNights === 1 ? 'Stories per theme, last night' : `Stories per theme, last ${themeNights} nights`}</p>}
                   <div className="flex flex-wrap gap-1.5">
                     {themeChips.map(({ slug, count, meta }) => (
                       <PlainTag key={slug}>{`${meta ? `${meta.emoji} ${meta.name}` : slug} ${count}`}</PlainTag>

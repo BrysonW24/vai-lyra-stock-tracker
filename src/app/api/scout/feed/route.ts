@@ -56,6 +56,12 @@ const SOURCE_NAMES: Record<string, string> = Object.fromEntries(
   (scoutSources as { id: string; name: string }[]).map((s) => [s.id, s.name]),
 );
 
+/** A night's stories per theme, and which labelling rule counted them (workers/scout/attach.py; nights before it was kept are 1). */
+function countsOf(stored: unknown): { rule: number; counts: Record<string, number> } {
+  const { rule, ...counts } = (stored ?? {}) as Record<string, number>;
+  return { rule: Number(rule ?? 1), counts };
+}
+
 /** Mirrors the first real production run so the demo panel shows true-to-life shape. */
 const DEMO_RUN: ScoutRunSummary = {
   runAt: '2026-07-17T22:10:00.000Z',
@@ -97,7 +103,7 @@ export async function GET() {
   if (!supabase) {
     return NextResponse.json({
       ok: true, demo: true, run: DEMO_RUN, items: DEMO_ITEMS,
-      themeTotals: DEMO_RUN.themeCounts, sourceScores: DEMO_SCORES, stoplistCount: 2,
+      themeTotals: DEMO_RUN.themeCounts, themeNights: 14, sourceScores: DEMO_SCORES, stoplistCount: 2,
     });
   }
 
@@ -106,6 +112,7 @@ export async function GET() {
   // are measured by the attach volume they actually earn, not by anyone's opinion).
   let run: ScoutRunSummary | null = null;
   const themeTotals: Record<string, number> = {};
+  let themeNights = 0;
   let pendingMigration = false;
   const runRes = await supabase
     .from('scout_runs')
@@ -127,11 +134,16 @@ export async function GET() {
       sourcesActive: Number(r.sources_active ?? 0),
       sourcesGated: Number(r.sources_gated ?? 0),
       windowSaturated: Boolean(r.window_saturated),
-      themeCounts: (r.theme_counts ?? {}) as Record<string, number>,
+      themeCounts: countsOf(r.theme_counts).counts,
       drumbeats: Array.isArray(r.drumbeats) ? (r.drumbeats as ScoutDrumbeat[]) : [],
     };
+    // Only nights labelled by the newest night's rule: two rules' counts cannot be added together.
+    const { rule } = countsOf(r.theme_counts);
     for (const row of runRes.data) {
-      for (const [slug, count] of Object.entries((row.theme_counts ?? {}) as Record<string, number>)) {
+      const night = countsOf(row.theme_counts);
+      if (night.rule !== rule) continue;
+      themeNights += 1;
+      for (const [slug, count] of Object.entries(night.counts)) {
         themeTotals[slug] = (themeTotals[slug] ?? 0) + Number(count || 0);
       }
     }
@@ -179,5 +191,5 @@ export async function GET() {
     }));
   }
 
-  return NextResponse.json({ ok: true, pendingMigration, run, items, themeTotals, sourceScores, stoplistCount });
+  return NextResponse.json({ ok: true, pendingMigration, run, items, themeTotals, themeNights, sourceScores, stoplistCount });
 }

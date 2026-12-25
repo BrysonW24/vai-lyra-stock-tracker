@@ -8,14 +8,18 @@
 import { RefreshCw, RotateCw } from 'lucide-react';
 import { useEffect } from 'react';
 import { SystemMessage } from '@/components/SystemMessage';
-import { claimReload, isChunkLoadError, UPDATED_BUTTON, UPDATED_HINT, UPDATED_TITLE } from '@/lib/chunk-reload';
+import { claimReload, fileIsGone, isChunkLoadError, UPDATED_BUTTON, UPDATED_HINT, UPDATED_TITLE } from '@/lib/chunk-reload';
 
 export default function ErrorBoundary({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     // Server logs carry the stack; the digest ties this render to that log line.
     console.error('[lyra] route error boundary:', error.digest ?? '', error);
-    // A page file that went away in a deploy: one full reload fetches the new ones.
-    if (claimReload(error)) window.location.reload();
+    if (!isChunkLoadError(error)) return;
+    // A page file that went away in a deploy: one full reload fetches the new ones. One that is still there was only
+    // stopped, and a reload could bring back a page the reader is leaving.
+    let here = true;
+    void fileIsGone(error).then((gone) => { if (here && gone && claimReload(error)) window.location.reload(); });
+    return () => { here = false; };
   }, [error]);
 
   // The one reload is spent (or impossible) and the page's files are still gone: say so, never "something broke".
