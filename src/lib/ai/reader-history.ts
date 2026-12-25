@@ -3,6 +3,7 @@
  * Read with the reader's session, so row security decides what comes back: only their own rows.
  */
 import { currencySign } from '@/lib/format';
+import { localDayIso } from '@/lib/local-day';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { tradeCurrency } from '@/lib/symbols';
 
@@ -12,7 +13,8 @@ const ASKS = /\b(?:alerts?|alerted|notif\w*|ping(?:ed)?|told me|sent me|trades?|
 export const asksAboutHistory = (question: string): boolean => ASKS.test(question);
 
 const ROWS = 10;
-const day = (value: unknown) => String(value ?? '').slice(0, 10);
+/** The day a stored time falls on where the reader is: early in Sydney it is still the day before in UTC. */
+const dayOf = (time: string, timeZone?: string) => (Number.isFinite(Date.parse(time)) ? localDayIso(new Date(time), timeZone) : 'a day not known');
 
 interface TradeRow {
   symbol: string;
@@ -21,6 +23,8 @@ interface TradeRow {
   fill_price: number | null;
   currency: string | null;
   status: string | null;
+  /** The day it was made. Null where that was not saved. */
+  traded_on: string | null;
   created_at: string;
 }
 
@@ -49,39 +53,50 @@ function amounts(trade: TradeRow): string {
   return said && !known ? `${said} (currency not known)` : said;
 }
 
-export function formatReaderHistory(trades: TradeRow[] | null, alerts: AlertEventRow[] | null): string {
+/** The newest trades by the day each is shown with, so an old buy logged today does not lead the list. */
+function newestTrades(trades: TradeRow[], timeZone?: string) {
+  return trades
+    .map((trade) => ({ trade, day: trade.traded_on ?? dayOf(trade.created_at, timeZone) }))
+    .sort((a, b) => b.day.localeCompare(a.day) || b.trade.created_at.localeCompare(a.trade.created_at))
+    .slice(0, ROWS);
+}
+
+export function formatReaderHistory(trades: TradeRow[] | null, alerts: AlertEventRow[] | null, timeZone?: string): string {
   const lines: string[] = [];
   if (trades === null) lines.push('YOUR TRADE LOG: could not be read just now.');
   else if (!trades.length) lines.push('YOUR TRADE LOG: nothing logged.');
   else {
-    lines.push(`YOUR TRADE LOG (newest ${trades.length}):`);
-    for (const t of trades) {
-      lines.push(
-        `- ${day(t.created_at)} ${t.side} ${t.symbol}${amounts(t)}${t.status === 'undone' ? ' (undone)' : ''}`,
-      );
+    const newest = newestTrades(trades, timeZone);
+    lines.push(`YOUR TRADE LOG (newest ${newest.length}, by the day each was made; "logged on" means that day was not saved):`);
+    for (const { trade, day } of newest) {
+      lines.push(`- ${trade.traded_on ? day : `logged on ${day}:`} ${trade.side} ${trade.symbol}${amounts(trade)}${trade.status === 'undone' ? ' (undone)' : ''}`);
     }
   }
   if (alerts === null) lines.push('ALERTS SENT TO YOU: could not be read just now.');
   else if (!alerts.length) lines.push('ALERTS SENT TO YOU: none on record.');
   else {
     lines.push(`ALERTS SENT TO YOU (newest ${alerts.length}):`);
-    for (const a of alerts) lines.push(`- ${day(a.created_at)} ${a.title}: ${a.body.replace(/\s+/g, ' ').slice(0, 160)}`);
+    for (const a of alerts) lines.push(`- ${dayOf(a.created_at, timeZone)} ${a.title}: ${a.body.replace(/\s+/g, ' ').slice(0, 160)}`);
   }
   return lines.join('\n');
 }
 
 /** '' when there is no account to read. Never throws. */
-export async function loadReaderHistory(): Promise<string> {
+export async function loadReaderHistory(timeZone?: string): Promise<string> {
   try {
     const client = await createSupabaseServerClient();
     if (!client) return '';
-    const [trades, alerts] = await Promise.all([
-      client.from('user_trade_logs').select('symbol, side, notional_value, fill_price, currency, status, created_at').order('created_at', { ascending: false }).limit(ROWS),
+    const logged = () => client.from('user_trade_logs').select('symbol, side, notional_value, fill_price, currency, status, traded_on, created_at');
+    // The newest with a day of their own, and the newest without: together they hold the newest by the day shown.
+    const [dated, undated, alerts] = await Promise.all([
+      logged().not('traded_on', 'is', null).order('traded_on', { ascending: false }).order('created_at', { ascending: false }).limit(ROWS),
+      logged().is('traded_on', null).order('created_at', { ascending: false }).limit(ROWS),
       client.from('notification_events').select('title, body, created_at').order('created_at', { ascending: false }).limit(ROWS),
     ]);
     return formatReaderHistory(
-      trades.error ? null : ((trades.data ?? []) as TradeRow[]),
+      dated.error || undated.error ? null : ([...(dated.data ?? []), ...(undated.data ?? [])] as TradeRow[]),
       alerts.error ? null : ((alerts.data ?? []) as AlertEventRow[]),
+      timeZone,
     );
   } catch {
     return '';

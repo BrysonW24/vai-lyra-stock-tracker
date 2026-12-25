@@ -1,17 +1,32 @@
-/** What Ask is told of the reader's logged trades: each amount in its own currency, and none guessed. */
+/** What Ask is told of the reader's logged trades: each amount in its own currency and by its own day, and none guessed. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, unknown>;
+interface Query {
+  is: (column: string) => Query;
+  not: (column: string) => Query;
+  order: (column: string) => Query;
+  limit: (count: number) => Promise<{ data: Row[]; error: null }>;
+}
 const stored = vi.hoisted(() => ({ rows: {} as Record<string, Record<string, unknown>[]> }));
 
-/** Hands back only the columns that were asked for, as the database does. */
+/** Hands back only the rows and columns that were asked for, in the order asked for, as the database does. */
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     from: (table: string) => ({
       select: (columns: string) => {
         const asked = columns.split(',').map((column) => column.trim());
-        const data = (stored.rows[table] ?? []).map((row) => Object.fromEntries(asked.map((column) => [column, row[column] ?? null])));
-        const query = { order: () => query, limit: async () => ({ data, error: null }) };
+        let rows = [...(stored.rows[table] ?? [])];
+        const orders: string[] = [];
+        const query: Query = {
+          is: (column) => { rows = rows.filter((row) => row[column] == null); return query; },
+          not: (column) => { rows = rows.filter((row) => row[column] != null); return query; },
+          order: (column) => { orders.push(column); return query; },
+          limit: async (count) => {
+            rows.sort((a, b) => orders.map((column) => String(b[column]).localeCompare(String(a[column]))).find((order) => order !== 0) ?? 0);
+            return { data: rows.slice(0, count).map((row) => Object.fromEntries(asked.map((column) => [column, row[column] ?? null]))), error: null };
+          },
+        };
         return query;
       },
     }),
@@ -20,10 +35,10 @@ vi.mock('@/lib/supabase/server', () => ({
 
 import { loadReaderHistory } from '@/lib/ai/reader-history';
 
-const trade = (over: Row): Row => ({ symbol: 'NVDA', side: 'buy', notional_value: 1800, fill_price: 180, currency: 'USD', status: 'applied', created_at: '2026-12-20T01:00:00Z', ...over });
+const trade = (over: Row): Row => ({ symbol: 'NVDA', side: 'buy', notional_value: 1800, fill_price: 180, currency: 'USD', status: 'applied', traded_on: '2026-12-20', created_at: '2026-12-20T01:00:00Z', ...over });
 const told = async (...rows: Row[]) => {
   stored.rows.user_trade_logs = rows;
-  return (await loadReaderHistory()).split('\n').filter((line) => line.startsWith('- '));
+  return (await loadReaderHistory('Australia/Sydney')).split('\n').filter((line) => line.startsWith('- '));
 };
 
 describe('the logged trades Ask is given', () => {
@@ -64,5 +79,39 @@ describe('the logged trades Ask is given', () => {
       '- 2026-12-20 buy XYZ.AX A$500 at A$0.0045',
       '- 2026-12-20 buy NVDA',
     ]);
+  });
+
+  it('gives the day a trade was made, and lists by it: a 1 December buy logged later is not the newest', async () => {
+    expect(await told(
+      trade({ symbol: 'BHP.AX', currency: 'AUD', traded_on: '2026-12-01', created_at: '2026-12-26T01:00:00Z' }),
+      trade({ traded_on: '2026-12-15', created_at: '2026-12-15T15:00:00Z' }),
+    )).toEqual([
+      '- 2026-12-15 buy NVDA US$1,800 at US$180',
+      '- 2026-12-01 buy BHP.AX A$1,800 at A$180',
+    ]);
+  });
+
+  it("says logged on, with the reader's own day, where the day it was made was not saved", async () => {
+    // 9am on 20 December in Sydney, still the 19th in UTC.
+    expect(await told(
+      trade({ traded_on: '2026-12-19' }),
+      trade({ symbol: 'AMD', traded_on: null, created_at: '2026-12-19T22:00:00Z' }),
+    )).toEqual([
+      '- logged on 2026-12-20: buy AMD US$1,800 at US$180',
+      '- 2026-12-19 buy NVDA US$1,800 at US$180',
+    ]);
+  });
+
+  it('keeps the ten newest by that day, however many old trades were logged today', async () => {
+    const old = Array.from({ length: 10 }, (_, i) => trade({ symbol: 'AMD', traded_on: `2026-11-${10 + i}`, created_at: '2026-12-26T01:00:00Z' }));
+    const lines = await told(...old, trade({ traded_on: '2026-12-15', created_at: '2026-12-15T15:00:00Z' }));
+    expect(lines).toHaveLength(10);
+    expect(lines[0]).toBe('- 2026-12-15 buy NVDA US$1,800 at US$180');
+    expect(lines.join()).not.toContain('2026-11-10');
+  });
+
+  it("dates an alert by the reader's own day too", async () => {
+    stored.rows.notification_events = [{ title: 'NVDA early turn', body: 'Score rose to 72.', created_at: '2026-12-19T22:00:00Z' }];
+    expect(await told()).toEqual(['- 2026-12-20 NVDA early turn: Score rose to 72.']);
   });
 });
