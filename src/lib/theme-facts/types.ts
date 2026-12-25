@@ -76,7 +76,8 @@ export type Chart =
       unit: string;
       sold: readonly (readonly [number, number])[];
       ahead: readonly (readonly [number, number])[];
-      guesses: readonly { name: string; value: number; older?: true }[];
+      /** `short` is the name on a phone narrower than 375, where the full one would run into the scale. */
+      guesses: readonly { name: string; short?: string; value: number; older?: true }[];
     }
   /** One company's same figure in two years, per $100 of sales. */
   | { kind: 'swing'; rows: readonly [{ name: string; value: number }, { name: string; value: number }] }

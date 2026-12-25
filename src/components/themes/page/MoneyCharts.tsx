@@ -90,7 +90,7 @@ export function Growth({ chart, small }: { chart: Of<'growth'>; small: boolean }
   const top = Math.max(chart.line, ...chart.rows.map(({ pct }) => pct)) * 1.08;
   const tall = (pct: number) => `${(pct / top) * 100}%`;
   const plot = (
-    <span className={`relative flex items-end ${small ? `gap-[12%] px-[8%] ${TILE}` : 'h-[120px] gap-[36px] px-[26px] lg:h-[170px]'}`}>
+    <span className={`relative flex items-end ${small ? `gap-[12%] px-[8%] ${TILE}` : 'h-[120px] gap-[20px] px-[12px] min-[375px]:gap-[36px] min-[375px]:px-[26px] lg:h-[170px]'}`}>
       {chart.rows.map(({ name, pct, forecast }) => (
         <span key={name} className={`relative min-w-0 flex-1 ${forecast ? 'border-2 border-series-1' : 'bg-series-1'}`} style={{ ...(forecast ? HATCH : {}), height: tall(pct) }}>
           {small ? null : <b className="absolute left-1/2 top-[14px] -translate-x-1/2 rounded-[4px] bg-panel px-[6px] py-px text-sub tabular-nums text-ink">{pct}%</b>}
@@ -103,7 +103,7 @@ export function Growth({ chart, small }: { chart: Of<'growth'>; small: boolean }
   return (
     <div role="img" aria-label={`${chart.rows.map(({ name, pct, forecast }) => `${name}: ${pct}%${forecast ? ', a forecast' : ''}`).join('. ')}. The line is ${chart.line}%.`}>
       {plot}
-      <span className="mt-[6px] flex gap-[36px] px-[26px]">{chart.rows.map(({ name }) => <span key={name} className="min-w-0 flex-1 whitespace-nowrap text-center text-small text-ink-3">{name}</span>)}</span>
+      <span className="mt-[6px] flex gap-[20px] px-[12px] min-[375px]:gap-[36px] min-[375px]:px-[26px]">{chart.rows.map(({ name }) => <span key={name} className="min-w-0 flex-1 whitespace-nowrap text-center text-small text-ink-3">{name}</span>)}</span>
     </div>
   );
 }

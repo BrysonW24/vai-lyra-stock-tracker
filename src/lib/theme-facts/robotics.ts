@@ -237,7 +237,7 @@ export const robotics = themeFacts({
           kind: 'card', label: 'Humanoids sold in 2035', figure: '40 times apart', note: 'Highest against lowest', from: ['berger', 'bofa', 'goldman-2035', 'interact', 'ifr-slides'], foot: ['10M is Bank of America, and Roland Berger\u2019s middle case.', '30M is its best case.'],
           chart: {
             kind: 'guesses', years: [2025, 2046], at: 2035, top: 30, unit: 'M', sold: [[2025, 0.007]], ahead: [],
-            guesses: [{ name: 'Roland Berger', value: 30 }, { name: 'Two firms', value: 10 }, { name: 'Goldman Sachs', value: 6.5 }, { name: 'Interact', value: 0.7 }],
+            guesses: [{ name: 'Roland Berger', short: 'Berger', value: 30 }, { name: 'Two firms', value: 10 }, { name: 'Goldman Sachs', short: 'Goldman', value: 6.5 }, { name: 'Interact', value: 0.7 }],
           },
         },
         {
@@ -380,7 +380,7 @@ export const robotics = themeFacts({
           {
             kind: 'rows', title: 'Companies buying in', rows: [
               { title: 'SoftBank, ABB robots', second: ['China blocked its part.', 'Both say they are still working on it.'], icon: 'clock', value: '$5.4B', tag: { label: 'Not finished', kind: 'caution' }, from: ['abb-deal', 'softbank-deal'] },
-              { title: 'Hyundai, Boston Dynamics', second: 'The last tenth, now owns it all', icon: 'link', value: 'Not confirmed', from: ['hyundai'] },
+              { title: 'Hyundai, Boston Dynamics', second: 'The last tenth', icon: 'link', value: 'Not confirmed', from: ['hyundai'] },
               { title: 'Amazon, Fauna Robotics', second: 'Small humanoids, March 2026', icon: 'link', value: 'Not stated', from: ['fauna'] },
               { title: 'Meta, Assured Robot Intelligence', second: 'Humanoid software, May 2026', icon: 'link', value: 'Not stated', from: ['assured'] },
             ],

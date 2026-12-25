@@ -25,6 +25,36 @@ function wordsBrokenInTwo(main: Element): string[] {
   return broken;
 }
 
+/** Names on one chart with no gap between them: "30M Berger" up against the scale's own "30M". */
+function namesTouching(main: Element): string[] {
+  const touching: string[] = [];
+  for (const chart of main.querySelectorAll('[role="img"]')) {
+    const names = new Map<Element, { said: string; left: number; right: number; top: number; bottom: number }>();
+    const texts = document.createTreeWalker(chart, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = texts.currentNode as Text;
+      const own = text.parentElement!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = range.getBoundingClientRect();
+      if (own.closest('.sr-only, svg') || !text.data.trim() || box.width === 0) continue;
+      // The bold figure and the name after it are one label, placed on the chart together.
+      const label = own.closest('.absolute') ?? own;
+      const was = names.get(label);
+      names.set(label, was
+        ? { said: `${was.said}${text.data}`, left: Math.min(was.left, box.left), right: Math.max(was.right, box.right), top: Math.min(was.top, box.top), bottom: Math.max(was.bottom, box.bottom) }
+        : { said: text.data, left: box.left, right: box.right, top: box.top, bottom: box.bottom });
+    }
+    const all = [...names.values()];
+    all.forEach((one, at) => all.slice(at + 1).forEach((other) => {
+      const across = Math.max(one.left, other.left) - Math.min(one.right, other.right);
+      const over = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
+      if (across < 2 && over > 4) touching.push(`${one.said} | ${other.said}`);
+    }));
+  }
+  return touching;
+}
+
 // One page to a test, measured at each width. Going on to the next page in the same test leaves this one while its
 // files are still arriving, and Safari's engine then reports every one it cancels as an error of the page.
 for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part) => `/themes/${slug}${part}`))) {
@@ -52,6 +82,8 @@ for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part)
         await tab?.click();
         const broken = await page.locator('main').evaluate(wordsBrokenInTwo);
         expect.soft(broken, `${route} at ${width}: words broken in two`).toEqual([]);
+        const touching = await page.locator('main').evaluate(namesTouching);
+        expect.soft(touching, `${route} at ${width}: names on a chart run together`).toEqual([]);
       }
     }
     expect(problems.filter((problem) => /#418|#423|#425|hydrat|did not match|uncaught/i.test(problem))).toEqual([]);
