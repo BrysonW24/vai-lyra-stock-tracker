@@ -7,7 +7,7 @@ import { getDashboardData } from '@/lib/data';
 import { MIN_TWIN_EVENTS } from '@/lib/twin/model';
 import { loadTwinReflection } from '@/lib/twin/repo';
 import type { TwinPracticeTrade, TwinReflection } from '@/lib/twin/reflect';
-import { formatPercent, formatWholeCurrency } from '@/lib/format';
+import { formatPercent, formatWholeMoney } from '@/lib/format';
 import { dayWords, MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
 
 export const metadata = { title: 'How you trade' };
@@ -36,7 +36,7 @@ function TradesBehind({ trades }: { trades: TwinPracticeTrade[] }) {
       key={`${trade.symbol}-${at}`}
       name={trade.symbol}
       second={[trade.day ? dayWords(trade.day) : null, trade.late ? 'scaling or crowded' : null].filter(Boolean).join(' · ') || undefined}
-      value={trade.size === null ? 'No size kept' : formatWholeCurrency(trade.size, trade.currency ?? 'unknown')}
+      value={trade.size === null ? 'No size kept' : formatWholeMoney(trade.size, trade.currency ?? 'unknown')}
       valueNote={trade.sizePct === null ? undefined : `${formatPercent(trade.sizePct)} of cash`}
     />
   );

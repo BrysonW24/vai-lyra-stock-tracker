@@ -70,7 +70,7 @@ describe('How you trade', () => {
       const opened = (await show(3))!;
       expect(within(opened).getByText('3 practice trades behind this')).toBeTruthy();
       const first = within(opened).getAllByRole('listitem', { hidden: true })[0];
-      expect(first.textContent).toBe('N01 Dec 2026 · scaling or crowded$1,50015.0% of cash');
+      expect(first.textContent).toBe('N01 Dec 2026 · scaling or crowdedUS$1,50015.0% of cash');
     });
 
     it('calls the gap an early read under 20 trades, and names it from 20', async () => {
