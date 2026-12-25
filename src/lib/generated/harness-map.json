@@ -548,6 +548,7 @@
         "src/lib/portfolio-first-card.ts",
         "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
+        "src/lib/portfolio-tiles.ts",
         "src/lib/fair-value/"
       ],
       "chains": [

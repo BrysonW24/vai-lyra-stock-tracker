@@ -61,16 +61,20 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
  * A book with holdings outside US dollars has no "You" view: one figure against a US index needs each day's
  * exchange rate, which is not read yet. The card then shows a line for each holding and says nothing of the rest.
  */
-export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS, onOpen, hrefOf }: {
+export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS, period, onPeriod, onOpen, hrefOf }: {
   holdings: PortfolioHolding[];
   account?: boolean;
   /** What the card calls these holdings. Yours unless said otherwise, such as a sample's. */
   labels?: CardLabels;
+  /** The page's own period, where other charts follow this card's switch. Without them the card keeps its own. */
+  period?: LineSpan;
+  onPeriod?: (period: LineSpan) => void;
 } & WaysIn) {
   const held = holdingsKey(holdings);
   const you = canDrawYou(holdings);
   const [view, setView] = useState<CardView>(() => firstView(holdings));
-  const [span, setSpan] = useState<LineSpan>(() => firstSpan(holdings));
+  const [own, setOwn] = useState<LineSpan>(() => firstSpan(holdings));
+  const span = period ?? own;
   const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null; sales: SalesRead | null } | null>(null);
   /** The mark whose words are open. It is one of the period's own, so another period opens with none. */
   const [pin, setPin] = useState<{ span: LineSpan; place: number } | null>(null);
@@ -114,7 +118,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   const switches = (
     <div className="mt-[12px] grid gap-[8px]">
       {you ? <Segmented label="What the chart draws" value={shown} onChange={setView} options={[{ value: 'you', label: labels.one }, { value: 'holdings', label: 'By holding' }]} /> : null}
-      <SpanSwitch label="Period" value={span} onChange={setSpan} options={SPANS} />
+      <SpanSwitch label="Period" value={span} onChange={onPeriod ?? setOwn} options={SPANS} />
     </div>
   );
 
