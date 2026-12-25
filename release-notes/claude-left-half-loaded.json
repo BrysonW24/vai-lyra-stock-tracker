@@ -1,0 +1,7 @@
+{
+  "title": "Leaving a page early opens the page you chose",
+  "highlights": [
+    "Being checked: in Safari, leaving a page that is still loading could bring the old page back."
+  ],
+  "bump": "patch"
+}
