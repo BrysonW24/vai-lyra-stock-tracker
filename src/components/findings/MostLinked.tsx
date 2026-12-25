@@ -14,7 +14,7 @@ export function mostLinked(nodes: { name: string; links: number }[]): { name: st
  * The finding that leads the Connections map (v3 review, money screens, 5): the name with the most links, how many,
  * and out of how many names. It is said in words above the map and does not follow the chips or a tap. Nothing is drawn when no name has a link.
  */
-export function MostLinked({ name, links, tied, names, example }: {
+export function MostLinked({ name, links, tied, names, example, newest }: {
   /** The most linked name. */
   name: string;
   /** How many names it links to. */
@@ -25,6 +25,8 @@ export function MostLinked({ name, links, tied, names, example }: {
   names: number;
   /** The map is drawn from example findings. */
   example: boolean;
+  /** The day of the newest finding the map counts, written out ("12 Dec"). Left out for the example, which has no day. */
+  newest?: string | null;
 }) {
   if (links < 1) return null;
   const who = tied > 1 ? `${tied} names tied, ${name} first` : name;
@@ -34,7 +36,7 @@ export function MostLinked({ name, links, tied, names, example }: {
         label={example ? 'Most linked name, in the example' : 'Most linked name'}
         value={String(links)}
         unit={links === 1 ? 'link' : 'links'}
-        note={`${who} · of ${names} ${names === 1 ? 'name' : 'names'} on the map`}
+        note={`${who} · of ${names} ${names === 1 ? 'name' : 'names'} on the map${newest && !example ? ` · Newest finding ${newest}` : ''}`}
       />
     </section>
   );

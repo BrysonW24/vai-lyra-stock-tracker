@@ -58,7 +58,8 @@ function line(spec: StoredTableData['spec'], row: StoredRow, names: Names, index
     const part = subjectParts(row.subject, row.region, indexes);
     // A fall from a high is not a day's move, so every row says which it is.
     const measured = spec.columns.find((c) => c.key === 'kind')?.words?.[String(row.kind)];
-    const move = typeof row.move_pct === 'number' ? row.move_pct : Number(row.move_pct);
+    // A coming date has no move stored: nothing is not 0, so the row shows the dash.
+    const move = typeof row.move_pct === 'number' ? row.move_pct : typeof row.move_pct === 'string' && row.move_pct.trim() ? Number(row.move_pct) : Number.NaN;
     return {
       title: part.name,
       // A known name reads as company and industry; a one-day move goes without saying under its day.
@@ -106,7 +107,10 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
   }
   // Newest day first, whatever order the rows arrived in; rows keep their order within a day.
   const orderedDays = [...days].sort(([a], [b]) => b.localeCompare(a));
-  const newestDay = rows.map((row) => dayOf(spec, row, zone)).filter(Boolean).sort().pop();
+  // A coming date is stored under its future day, so it is never the newest thing that happened.
+  const newestDay = rows.filter((row) => !(spec.table === 'market_events' && row.kind === 'scheduled')).map((row) => dayOf(spec, row, zone)).filter(Boolean).sort().pop();
+  // Whose figures the rows are, named on the view and not only on a press: each row holds its own source.
+  const sources = spec.table === 'fundamental_snapshots' ? [...new Set(rows.map((row) => (typeof row.source_name === 'string' ? row.source_name.trim() : '')).filter(Boolean))].sort() : [];
 
   // The finding leads (v3 review, money screens, 5): the newest day stored, above the tables to pick from. The card
   // is drawn for every table, so the tabs under it stay where they are when a reader taps to an empty table or one
@@ -206,7 +210,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
               {rows.length > shown && <Action quiet wide onClick={() => setShown((n) => n + STEP)}>Show older</Action>}
             </>
           )}
-          <SourceLine words={spec.source} />
+          <SourceLine words={sources.length ? `${spec.source} · From ${sources.join(', ')}` : spec.source} />
         </>
       )}
     </div>
