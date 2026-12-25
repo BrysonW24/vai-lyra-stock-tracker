@@ -126,6 +126,39 @@ describe('WorldBoardView', () => {
     });
   });
 
+  describe('says which days its Tech pulse ends on', () => {
+    const ASIA = ['005930.KS', '000660.KS'];
+    const TOKYO = ['8035.T', '6857.T'];
+    const US = ['XLK', 'IGV'];
+    const pulse = (asia: string, tokyo: string, us: string, now: string, open: { start: number; end: number } | null = null) => {
+      const board = new Map([
+        ...ASIA.map((symbol) => [symbol, { ...weekdayBars([100, 90], asia, 'Asia/Seoul', 3), period: open }] as const),
+        ...TOKYO.map((symbol) => [symbol, weekdayBars([100, 90], tokyo, 'Asia/Tokyo', 3)] as const),
+        ...US.map((symbol) => [symbol, weekdayBars([100, 90], us, 'America/New_York', 18)] as const),
+      ]);
+      render(<WorldBoardView snapshot={buildWorldSnapshot(board, Date.parse(now))} />);
+      return screen.getByText(/^Tech pulse:/).closest('p')!.textContent;
+    };
+
+    it('names one day when every market is on it', () => {
+      expect(pulse('2026-12-24', '2026-12-24', '2026-12-24', '2026-12-24T22:00:00Z')).toContain(
+        `6 of 6 technology names and gauges are down over the five sessions to ${sessionLabel('2026-12-24')} close. Average -10.0%.`,
+      );
+    });
+
+    it('counts from the day of a market shut since an earlier one, which the closed row leaves out', () => {
+      const text = pulse('2026-12-23', '2026-12-24', '2026-12-24', '2026-12-24T22:00:00Z');
+      expect(text).toContain(`6 of 6 technology names and gauges are down over the five sessions to each market's last close (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')}).`);
+      expect(screen.getByText(/tech names/).textContent).toBe(`4 of 4 tech names down · ${sessionLabel('2026-12-24')} close`);
+    });
+
+    it('says when some are still trading', () => {
+      const open = { start: Date.parse('2026-12-24T00:00:00Z') / 1000, end: Date.parse('2026-12-24T06:30:00Z') / 1000 };
+      const text = pulse('2026-12-24', '2026-12-24', '2026-12-23', '2026-12-24T04:00:00Z', open);
+      expect(text).toContain(`over the five sessions to each market's latest day (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')}), some still trading.`);
+    });
+  });
+
   it('leaves the closed row without a line when the tech names are evenly split', () => {
     const snapshot = buildWorldSnapshot(new Map([
       ['^SOX', bars(series([100, 97]), 'America/New_York')],
