@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import type { Fact, Story } from '@/lib/market-story/types';
+import type { NameQuote } from '@/lib/updates/your-names';
+import { StoryPartsView } from '../StoryParts';
+import { YourNames } from '../YourNames';
+
+afterEach(cleanup);
+
+const quote = (company: string, price: string, move: number): NameQuote => ({ company, price, move, moveText: `${move > 0 ? '+' : ''}${move}% today` });
+const quotes = { AVGO: quote('Broadcom', 'US$412.30', 8.7), ADBE: quote('Adobe', 'US$431.10', 0.6), CRWV: quote('CoreWeave', 'US$92.10', -7.2) };
+const closes = (from: number, to: number) => [{ day: '2026-11-23', close: from }, { day: '2026-12-08', close: (from + to) / 2 }, { day: '2026-12-23', close: to }];
+const card = () => screen.getByRole('region', { name: 'Your names' });
+
+describe('Your names on Updates', () => {
+  it('lists an account’s names with price and move, the count taken from the rows, a watched name marked Watching', () => {
+    render(<YourNames book="account" held={['AVGO', 'CRWV']} watched={['ADBE']} quotes={quotes} lines={{ AVGO: closes(380, 412.3) }} />);
+    const row = (symbol: string) => within(card()).getByText(symbol).closest('li')?.textContent ?? '';
+    const order = [...new Set([...card().querySelectorAll('a[href^="/tickers/"]')].map((link) => link.getAttribute('href')))];
+    expect(order).toEqual(['/tickers/AVGO', '/tickers/CRWV', '/tickers/ADBE']);
+    expect(row('AVGO')).toContain('Broadcom');
+    expect(row('AVGO')).toContain('US$412.30');
+    expect(row('AVGO')).toContain('+8.7% today');
+    expect(row('ADBE')).toContain('Watching');
+    expect(row('ADBE')).not.toContain('Adobe');
+    expect(card().textContent).toContain('2 up · 1 down');
+    // One line is drawn, so its span is named.
+    expect(card().textContent).toContain('lines show 30 days');
+    expect(within(card()).getByText('AVGO').closest('a')?.getAttribute('href')).toBe('/tickers/AVGO');
+  });
+
+  it('does not name a span when no line is drawn', () => {
+    render(<YourNames book="account" held={['AVGO']} watched={[]} quotes={quotes} />);
+    expect(card().textContent).toContain('1 up · 0 down');
+    expect(card().textContent).not.toContain('lines show');
+  });
+
+  it('is one row to add a name when there are none', () => {
+    render(<YourNames book="account" held={[]} watched={[]} quotes={quotes} />);
+    expect(card().textContent).toContain('Add a holding or a watched name');
+    expect(within(card()).getByText('Add a name').closest('a')?.getAttribute('href')).toBe('/watchlist');
+  });
+
+  it('says no price was read, and still opens the book, when the scan prices none of the names', () => {
+    render(<YourNames book="account" held={['ZZZZ']} watched={[]} quotes={quotes} />);
+    expect(card().textContent).toContain('No price was read for your names at this close.');
+    expect(within(card()).getByText('All your names').closest('a')?.getAttribute('href')).toBe('/portfolio');
+    expect(card().textContent).not.toContain('Add a name');
+  });
+});
+
+const fact = (over: Partial<Fact> & Pick<Fact, 'id' | 'beat' | 'text'>): Fact => ({
+  kind: 'catalyst', values: {}, observedAt: '', source: { name: 'Company calendar', url: null }, symbols: [], ...over,
+});
+const story = (agree: Fact[], next: Fact[]): Story => ({
+  generatedAt: '2026-12-23T11:03:00Z', timeZone: 'Australia/Sydney', sources: [], sourceCount: 0, notes: [], enough: true,
+  beats: [
+    { beat: 'agree', facts: agree, emptyNote: 'No names or themes where several independent sources agree yet.' },
+    { beat: 'next', facts: next, emptyNote: 'Nothing dated yet.' },
+  ],
+});
+
+describe('where sources agree and what is next', () => {
+  it('names every source behind a line they agree on, and each date with who gave it', () => {
+    const agreed = fact({
+      id: 'x1', beat: 'agree', kind: 'crossover', text: 'Weaker cloud orders',
+      source: { name: 'Sample Wire', url: 'https://example.org/a' },
+      moreSources: [{ name: 'SEC filing', url: 'https://example.org/b' }, { name: 'Company release', url: 'https://example.org/c' }],
+    });
+    const results = fact({ id: 'n1', beat: 'next', text: 'NVIDIA reports results', values: { date: '2026-12-30', daysUntil: 6 }, symbols: ['NVDA'] });
+    render(<StoryPartsView story={story([agreed], [results])} today="2026-12-24" />);
+    const agree = screen.getByRole('region', { name: 'Where sources agree' });
+    expect(agree.textContent).toContain('Weaker cloud orders');
+    expect(agree.textContent).toContain('Sample Wire, SEC filing, Company release');
+    const next = screen.getByRole('region', { name: 'What is next' });
+    expect(next.textContent).toContain('The next two weeks');
+    expect(next.textContent).toContain('NVIDIA reports results');
+    expect(next.textContent).toContain('Wed 30 Dec · Company calendar');
+    // The line runs from today to two weeks out.
+    expect(next.textContent).toContain('Today');
+    expect(next.textContent).toContain('Thu 7 Jan');
+    expect(screen.getByText('See each source').closest('a')?.getAttribute('href')).toBe('/story');
+  });
+
+  it('says so when no sources agree and nothing is dated, never a guess', () => {
+    render(<StoryPartsView story={story([], [])} today="2026-12-24" />);
+    expect(screen.getByRole('region', { name: 'Where sources agree' }).textContent).toContain('No names or themes where several independent sources agree yet.');
+    const next = screen.getByRole('region', { name: 'What is next' });
+    expect(next.textContent).toContain('Nothing dated in the next two weeks for your names.');
+    expect(next.textContent).not.toContain('Today');
+  });
+});

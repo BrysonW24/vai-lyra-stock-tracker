@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
-import { AiGeneratedLabel } from '@/components/AiGeneratedLabel';
 import { LocalTime } from '@/components/LocalTime';
-import { Notice, TextAction } from '@/components/ScreenKit';
+import { Action, Notice } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
+import { TryAgain } from '@/components/TryAgain';
+import { ExplainFacts } from '@/components/updates/ExplainFacts';
+import { GroupBars, PulseCard, WorthALook } from '@/components/updates/OneRead';
 import { SessionRows } from '@/components/updates/SessionRows';
-import { UpdateRow } from '@/components/updates/UpdateRow';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { closeOn, isTradingDay, shiftDay, US_MARKET_CALENDAR_END } from '@/lib/market-story/load';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { splitSentences } from '@/lib/sentences';
+import { EXPLAINED_SLOT_ID } from '@/lib/updates/explained-slot';
 import type { SessionView } from '@/lib/updates/session-view';
 import type { PublishedRead } from '@/lib/updates/store';
 import { paragraphs, SOLO_STALE_READ_NOTE, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
@@ -25,31 +27,6 @@ export function sessionDay(now: Date) {
   return { today, last, closed, next: next >= '2026-01-01' && next <= US_MARKET_CALENDAR_END ? next : null };
 }
 
-function ReadRow({ read, closed }: { read: PublishedRead; closed: boolean }) {
-  const parts = paragraphs(read.prose);
-  const sentences = parts.flatMap(splitSentences);
-  if (!sentences.length) return null;
-  const preview = sentences.slice(0, 2).join(' ');
-  return (
-    <UpdateRow
-      name="Lyra's read"
-      second={closed ? sentences[0] : undefined}
-      preview={closed ? undefined : <p className="text-pretty leading-[1.4]">{preview}</p>}
-    >
-      <div className="space-y-3">
-        <AiGeneratedLabel size={12} />
-        {/* One sentence a line, as revision 3 opens it. Which model wrote it sits behind How it works in the source line. */}
-        <p className="text-sub leading-relaxed text-ink">
-          {sentences.map((sentence, index) => (
-            <span key={index} className="block text-pretty">{sentence}</span>
-          ))}
-        </p>
-      </div>
-      <TextAction label="How it works" href="/account/how-it-works" />
-    </UpdateRow>
-  );
-}
-
 interface MarketReadProps {
   read: PublishedRead | null | undefined;
   available: boolean;
@@ -62,10 +39,21 @@ interface MarketReadProps {
   children?: ReactNode;
   coverage?: ReactNode;
   afterRows?: ReactNode;
+  /** The reader's own names, second on the page (`YourNames`). Left out, the card is not drawn. */
+  names?: ReactNode;
+  /** Worth a look for this session's figures. Left out, it is drawn without a price or a risk line. */
+  worth?: (view: SessionView) => ReactNode;
+  /** Where sources agree and what is next (`StoryParts`). Left out, they are not drawn. */
+  story?: ReactNode;
 }
 
-/** Only draw the interactive figures from a matching session. Otherwise keep the original published blocks. */
-export function MarketReadView({ read, available, failed, solo, view, computedAt, now = new Date(), children, coverage, afterRows }: MarketReadProps) {
+/**
+ * Updates as one read (updates-one-read-b-v3.html): the pulse, the reader's names, one setup worth a
+ * look, the market by group, where sources agree and what is next, then one explanation behind
+ * "Explain these facts" and the full read. The rows from the earlier page sit under them.
+ * Only draw the figures from a matching session. Otherwise keep the original published blocks.
+ */
+export function MarketReadView({ read, available, failed, solo, view, computedAt, now = new Date(), children, coverage, afterRows, names, worth, story }: MarketReadProps) {
   const { today, last, next, closed } = sessionDay(now);
   const stale = read && read.session < last;
   const unavailable = solo
@@ -76,6 +64,8 @@ export function MarketReadView({ read, available, failed, solo, view, computedAt
         ? ['No read has been published yet.', 'One appears after the US close once it has been checked.']
         : ['Updates are not switched on here.'];
   const lastGood = failed?.lastGoodAt ? <>Last good read <LocalTime iso={failed.lastGoodAt} /></> : null;
+  // The read's own commentary, one sentence a line: the one explanation, behind Explain these facts.
+  const sentences = read?.prose ? paragraphs(read.prose).flatMap(splitSentences) : [];
   const weekday = read && new Date(`${read.session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">
@@ -111,9 +101,17 @@ export function MarketReadView({ read, available, failed, solo, view, computedAt
       ) : null}
       {read?.updatedAt && <p className="text-xs text-ink-3">Figures updated with the final volume, {dayLabel(localDayIso(new Date(read.updatedAt), 'Australia/Sydney'))}.</p>}
       {read && !view && <FigureGrid figures={read.figures} />}
-      <SessionRows closed={closed} view={view} readRow={read?.prose ? <ReadRow read={read} closed={closed} /> : null}>
-        {children}
-      </SessionRows>
+      {/* The checked explanation opens here, above the pulse, once it is asked for (ExplainFacts). */}
+      <div id={EXPLAINED_SLOT_ID} className="empty:hidden" />
+      {view && <PulseCard view={view} />}
+      {read && failed && <TryAgain />}
+      {read && names}
+      {view && (worth ? worth(view) : <WorthALook view={view} />)}
+      {view && <GroupBars view={view} />}
+      {read && story}
+      {sentences.length > 0 && <ExplainFacts sentences={sentences} />}
+      {read && !solo && <Action quiet block href="/updates/read">Open the full read</Action>}
+      <SessionRows view={view}>{children}</SessionRows>
       {afterRows}
       <details className="text-xs leading-relaxed text-ink-3">
         <summary className="min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden">
