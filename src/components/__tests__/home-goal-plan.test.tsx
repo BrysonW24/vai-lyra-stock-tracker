@@ -79,7 +79,7 @@ describe("Home's goal card with a saved goal", () => {
   it('never reads a goal in the old currency as the new one', async () => {
     Object.assign(at, { currency: 'USD', money: { baseCurrency: 'USD', cashAvailable: 86_400, goalTargetAmount: 250_000 } });
     const said = await cardText();
-    expect(said).toContain('Your goal is in Australian dollars.');
+    expect(said).toContain('Your goal is in AUD.Your book is shown in USD');
     expect(said).toContain('no progress is drawn');
     expect(said).not.toMatch(/Towards|%|ahead|behind/);
   });
