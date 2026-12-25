@@ -1,9 +1,10 @@
 {
+  "bump": "patch",
   "title": "Ask Lyra goes by one name, and knows which stock you are on.",
   "highlights": [
     "Ask from a stock's More or events page, or from its page in Rising names, Small Caps or New listings, and Lyra now knows which stock you mean. Before, only the stock's first page told it.",
     "Search the Explore menu for \"ask\" and it finds Ask Lyra.",
-    "Ask Lyra on a name in Model Lab, and on a finding about a name, now opens Ask. Both looked like buttons and did nothing.",
+    "Ask Lyra on a name Lyra scans in Model Lab, and on a finding about a name, now opens Ask. Both looked like buttons and did nothing.",
     "A screen reader now hears Ask Lyra when the panel opens, the same name as its button."
   ]
 }

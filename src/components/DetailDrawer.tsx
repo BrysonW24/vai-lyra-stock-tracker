@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { SheetHead } from '@/components/ScreenKitForms';
-import { containFocus, registerDialog } from '@/lib/focus-trap';
+import { containFocus, holdPageStill, registerDialog } from '@/lib/focus-trap';
 
 type DetailDrawerProps = {
   open: boolean;
@@ -58,8 +58,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, back = fal
     document.addEventListener('keydown', onKey);
     // Lock the page behind the drawer: without this, reaching the end of the drawer's
     // scroll chains into scrolling the page underneath (worst on mobile touch).
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const letGo = holdPageStill();
     // Move focus in so Esc/tab act on the dialog, and return it on close.
     const previousFocus = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
@@ -67,7 +66,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, back = fal
     return () => {
       cancelAnimationFrame(id);
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
+      letGo();
       unregister?.();
       previousFocus?.focus?.();
     };

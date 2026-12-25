@@ -97,8 +97,11 @@ export function ResultsView({
   rankLabel,
   selectedSymbol,
   onSelectSymbol,
+  scanned,
 }: {
   run: RunResult;
+  /** The names Lyra scans, which are the ones Ask has a record of. Without it no name can be asked about. */
+  scanned?: ReadonlySet<string>;
   focus?: string[];
   rankLabel?: string;
   /** The name whose card is open, when the page holds it (the run's charts choose one too). */
@@ -168,7 +171,7 @@ export function ResultsView({
           open={r.symbol === openSymbol}
           onToggle={() => choose(r.symbol === openSymbol ? null : r.symbol)}
         >
-          <CandidateCard result={r} rank={sorted.indexOf(r) + 1} focus={focus} source={summary.source} sample={sample} />
+          <CandidateCard result={r} rank={sorted.indexOf(r) + 1} focus={focus} source={summary.source} sample={sample} scanned={scanned?.has(r.symbol) ?? false} />
         </NameRow>
       ))}
 
@@ -299,15 +302,16 @@ function GhostLink({ href, icon, label }: { href: string; icon: React.ReactNode;
   );
 }
 
-/** Opens Ask with a question about this name. On an example it stays off: what it shows is not on record. */
-function AskGhost({ symbol, sample }: { symbol: string; sample: boolean }) {
+/** Opens Ask with a question about this name. It stays off where Ask has nothing on record: an example, or a name Lyra does not scan. */
+function AskGhost({ symbol, sample, scanned }: { symbol: string; sample: boolean; scanned: boolean }) {
+  const off = sample ? 'An example, so there is nothing on record to ask about' : scanned ? undefined : 'Lyra does not scan this name, so there is nothing on record to ask about';
   return (
     <button
       type="button"
-      disabled={sample}
-      title={sample ? 'An example, so there is nothing on record to ask about' : undefined}
+      disabled={Boolean(off)}
+      title={off}
       onClick={() => openLauncher('chat', askOnRecord('Ranked names', symbol))}
-      className={sample
+      className={off
         ? 'inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5 text-xs font-medium text-ink-dim'
         : GHOST}
     >
@@ -365,7 +369,7 @@ function NameRow({
 }
 
 /** A name's own card, opened under its row, which already says its name, its kind and whether it was blocked. */
-function CandidateCard({ result, rank, focus, source, sample }: { result: LabResult; rank: number; focus: string[]; /** The run's own source line. Absent on a sample. */ source?: string; /** Example names or figures: Ask is not asked about them. */ sample: boolean }) {
+function CandidateCard({ result, rank, focus, source, sample, scanned }: { result: LabResult; rank: number; focus: string[]; /** The run's own source line. Absent on a sample. */ source?: string; /** Example names or figures: Ask is not asked about them. */ sample: boolean; /** Whether Lyra scans this name. */ scanned: boolean }) {
   const [detailOpen, setDetailOpen] = useState(false);
   const r = result;
   const ew = r.ew;
@@ -465,7 +469,7 @@ function CandidateCard({ result, rank, focus, source, sample }: { result: LabRes
         <GhostLink href="/comparison" icon={<GitCompare size={12} />} label="Compare" />
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        <AskGhost symbol={r.symbol} sample={sample} />
+        <AskGhost symbol={r.symbol} sample={sample} scanned={scanned} />
         <GhostLink href="/paper-bot" icon={<Bot size={12} />} label="Paper Bot" />
       </div>
 

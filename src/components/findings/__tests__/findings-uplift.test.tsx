@@ -5,7 +5,7 @@
  * status and score, evidence, what could be wrong (the finding's own risks), the connections map and Open.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { AnchorHTMLAttributes } from 'react';
+import { useRef, type AnchorHTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const nav = vi.hoisted(() => ({ inv: null as string | null, pushed: [] as string[] }));
@@ -25,6 +25,7 @@ import { InvestigationDrawerStack } from '@/components/findings/InvestigationDra
 import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
 import { findingFromEvent } from '@/lib/findings/from-events';
 import type { Finding } from '@/lib/findings/types';
+import { useModalDialog } from '@/components/useModalDialog';
 import { registerDialog } from '@/lib/focus-trap';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 
@@ -259,6 +260,26 @@ describe('An opened finding as explore-findings.html draws it', () => {
       cleanup();
       expect(actionsOf(findingFromEvent({ ...alert, theme: 'space-economy' })).queryByText('Ask Lyra')).toBeNull();
     });
+  });
+
+  it('lets the page scroll again when Back shuts it under a sheet, and the sheet is closed after', () => {
+    const Sheet = ({ up }: { up: boolean }) => {
+      const panel = useRef<HTMLDivElement>(null);
+      useModalDialog({ open: up, container: panel, onEscape: () => {} });
+      return up ? <div ref={panel} role="dialog" aria-label="Ask Lyra"><button type="button">Close</button></div> : null;
+    };
+    const page = (drawer: boolean, sheet: boolean) => (
+      <>
+        <InvestigationDrawerStack finding={finding} stack={drawer ? first(finding) : []} onPush={() => {}} onBack={() => {}} onClose={() => {}} />
+        <Sheet up={sheet} />
+      </>
+    );
+    const { rerender } = render(page(true, false));
+    rerender(page(true, true));
+    rerender(page(false, true));
+    expect(document.body.style.overflow, 'still held under the sheet').toBe('hidden');
+    rerender(page(false, false));
+    expect(document.body.style.overflow).toBe('');
   });
 
   it('leaves Escape to a sheet open over it', () => {
