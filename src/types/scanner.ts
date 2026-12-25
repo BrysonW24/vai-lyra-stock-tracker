@@ -229,6 +229,8 @@ export interface PortfolioHolding {
 export interface WatchlistRow {
   /** Signed move sizes from the saved rule. Absent when the source did not return them. */
   movementAlertPcts?: number[];
+  /** The price saved when the name was added, in today's shares: what its moves are measured from. Absent when none was saved, or a split leaves it in doubt. */
+  startPrice?: number;
   /** The account's row, for edit and remove. Absent in Solo and the demo. */
   id?: string;
   symbol: string;

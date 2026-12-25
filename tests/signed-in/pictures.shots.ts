@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { ASK_CARD_STATES } from './ask-card-states';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { AI_LOGO_STATES } from './ai-logo-states';
+import { ALERT_CHART_STATES } from './alert-chart-states';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
 import { LEGAL_STATES } from './legal-states';
@@ -247,6 +248,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...AI_LOGO_STATES,
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
+  // The alerts sheet's chart: where the next alert fires, and prices that did not load.
+  ...ALERT_CHART_STATES,
   { name: 'all-six-measures', path: '/transparency/measures', user: reader('alerts-reader@example.test'), darkToo: true },
   // Privacy, Terms and Disclaimer, folded and with a section opened.
   ...LEGAL_STATES,

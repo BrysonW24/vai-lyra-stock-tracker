@@ -60,6 +60,8 @@ import type { TourShown } from '@/lib/looking-around';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { Sentences } from '@/components/Sentences';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
+import { movesFrom } from '@/lib/alert-chart';
+import { tradeCurrency } from '@/lib/symbols';
 import { NewOrLasting } from '@/components/NewOrLasting';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
@@ -331,7 +333,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     solo: soloMode || demo,
     names: holdings.map(({ symbol }) => {
       const rule = watched.get(symbol);
-      return { symbol, companyName: companies.get(symbol), targetBuyZone: rule?.targetBuyZone, levelUnchecked: rule?.levelUnchecked };
+      return { symbol, companyName: companies.get(symbol), targetBuyZone: rule?.targetBuyZone, levelUnchecked: rule?.levelUnchecked, startPrice: movesFrom(holdings, symbol, tradeCurrency(symbol)) };
     }),
   });
   // Leaving an opened holding, by the row, the tab or the phone's own Back, closes the sheet it had open:
