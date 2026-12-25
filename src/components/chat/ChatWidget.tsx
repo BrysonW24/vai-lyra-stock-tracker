@@ -246,6 +246,8 @@ interface AiRuntimeStatus {
   // Whether a session exists (the signed-in status shape). With the fields above it is what
   // whoAnswersReader() needs to say, before anything is sent, who will answer this reader.
   authenticated?: boolean;
+  // The signed-in reader's own account id: whose the conversation is. Kept in memory with it and never sent.
+  account?: string;
   // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
 }
@@ -488,6 +490,9 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     [...(scrollRef.current?.querySelectorAll('[data-question]') ?? [])].pop()?.scrollIntoView?.({ block: 'start' });
   }, [turnCount, status, onPage]);
 
+  /** Who is reading: an account's id, or null when signed out or where there are no accounts. Undefined when the check gave no answer. */
+  const account = !isSupabaseConfigured() ? null : runtime?.authenticated ? runtime.account : runtime?.authenticated === false ? null : undefined;
+
   // The Ask page's conversation as it stands, for when the reader comes back to it.
   useEffect(() => {
     if (!onPage || awaited.current || runtime == null) return;
@@ -496,13 +501,15 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
       if (keptChat()?.id === chatId.current) forgetChat();
       return;
     }
+    // The check gave no answer, so nobody can say whose this is: it goes when the page does.
+    if (account === undefined) return;
     // Not this reader's: it is cleared below, and never kept again under their name.
-    if (chatId.current === left?.id && left.signedIn !== (runtime.authenticated === true)) return;
+    if (chatId.current === left?.id && left.account !== account) return;
     keepChat({
       id: chatId.current, messages, suggestions, codeNext, nextLink, startedAt, bookInChat: bookInChat.current, sendFrom: sendFrom.current,
-      signedIn: runtime.authenticated === true, reading: status === 'sending', failed: status === 'error' ? (errorReason ?? 'provider_unavailable') : null,
+      account, reading: status === 'sending', failed: status === 'error' ? (errorReason ?? 'provider_unavailable') : null,
     }, began.current);
-  }, [onPage, messages, suggestions, codeNext, nextLink, startedAt, status, errorReason, runtime, left]);
+  }, [onPage, messages, suggestions, codeNext, nextLink, startedAt, status, errorReason, runtime, account, left]);
 
   // An answer asked for on an earlier visit to the page, drawn as it comes.
   useEffect(() => {
@@ -793,10 +800,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     bookInChat.current = before.bookInChat;
   };
 
-  // A kept conversation given while signed in is not for someone signed out, nor the other way round. Until Lyra knows
-  // which this reader is, nothing of it is drawn; then it is shown, or forgotten.
+  // A kept conversation is only for the account it was given to, or for a reader still signed out. Until Lyra knows who
+  // this is, nothing of it is drawn; then it is shown, or forgotten.
   const fromBefore = left !== null && chatId.current === left.id;
-  const held = fromBefore && (runtime == null || left.signedIn !== signedIn);
+  const held = fromBefore && (runtime == null || left.account !== account);
   useEffect(() => {
     if (!held || runtime == null) return;
     startOver();
@@ -1390,9 +1397,9 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const openAsPage = (event: ReactMouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
     rememberPage(pathname ?? '/', pageFigures);
-    if (messages.length === 0) return;
+    if (messages.length === 0 || account === undefined) return;
     joinChat({
-      id: chatId.current, messages, suggestions, codeNext, nextLink, startedAt: startedAt || Date.now(), bookInChat: bookInChat.current, sendFrom: sendFrom.current, signedIn,
+      id: chatId.current, messages, suggestions, codeNext, nextLink, startedAt: startedAt || Date.now(), bookInChat: bookInChat.current, sendFrom: sendFrom.current, account,
       reading: status === 'sending', failed: status === 'error' ? (errorReason ?? 'provider_unavailable') : null,
     }, began.current);
   };
@@ -1447,9 +1454,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
             <p className="text-title font-bold tracking-tight text-ink">Ask Lyra</p>
             {under && <p className="text-sub text-ink-3">{under}</p>}
           </div>
-          <Link href={ASK_PATH} onClick={openAsPage} className="hidden min-h-11 shrink-0 items-center gap-[6px] rounded-control border border-line-strong bg-panel px-[12px] text-sm font-semibold text-ink sm:inline-flex">
-            <ArrowUpRight aria-hidden size={ICON.small} /> Open as a page
-          </Link>
+          {/* A conversation nobody can be named for would not go with the reader, so it is not offered. */}
+          {(messages.length === 0 || account !== undefined) && (
+            <Link href={ASK_PATH} onClick={openAsPage} className="hidden min-h-11 shrink-0 items-center gap-[6px] rounded-control border border-line-strong bg-panel px-[12px] text-sm font-semibold text-ink sm:inline-flex">
+              <ArrowUpRight aria-hidden size={ICON.small} /> Open as a page
+            </Link>
+          )}
           <button
             ref={closeBtnRef}
             type="button"

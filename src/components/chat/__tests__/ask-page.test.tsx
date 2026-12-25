@@ -34,7 +34,7 @@ type Sent = { screen?: string; messages: { content: string }[] };
 const sent: Sent[] = [];
 let answer: (text: string) => void = () => {};
 let status: () => Promise<Response>;
-const signedIn = (authenticated: boolean) => async () => Response.json({ freeAvailable: true, authenticated });
+const signedIn = (authenticated: boolean, account = 'reader-1') => async () => Response.json({ freeAvailable: true, authenticated, ...(authenticated ? { account } : {}) });
 
 beforeEach(() => {
   installMemoryStorage();
@@ -138,7 +138,7 @@ describe('opening it', () => {
 
   it('sends a question typed before it knew who is reading, once, as soon as it does', async () => {
     let known: () => void = () => {};
-    status = () => new Promise((done) => { known = () => done(Response.json({ freeAvailable: true, authenticated: true })); });
+    status = () => new Promise((done) => { known = () => done(Response.json({ freeAvailable: true, authenticated: true, account: 'reader-1' })); });
     render(<AskPage />);
     type('What is RSI?');
     expect(sent).toHaveLength(0);
@@ -291,6 +291,42 @@ describe('who may see a kept chat', () => {
     watch.disconnect();
     expect(seen.join()).not.toMatch(/QZXW|my portfolio\?/);
     expect(keptChat()).toBeNull();
+  });
+
+  it('never draws one account\'s chat for another, with nothing on the page to say the account changed', async () => {
+    const view = await chatted('How is my portfolio?', 'You hold 12 shares of QZXW.');
+    view.unmount();
+    expect(keptChat()?.account).toBe('reader-1');
+    const seen: string[] = [];
+    status = signedIn(true, 'reader-2');
+    const watch = new MutationObserver(() => seen.push(document.body.textContent ?? ''));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    render(<AskPage />);
+    seen.push(document.body.textContent ?? '');
+    await starters();
+    watch.disconnect();
+    expect(seen.join()).not.toMatch(/QZXW|my portfolio\?/);
+    expect(keptChat()).toBeNull();
+    type('What is RSI?');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.messages.map((m) => m.content)).toEqual(['What is RSI?']);
+  });
+
+  it.each([
+    ['gave no answer', async () => { throw new Error('offline'); }],
+    ['could not say who is reading', async () => Response.json({ freeAvailable: true })],
+  ])('keeps no chat made while the sign-in check %s, nor an answer that comes later', async (_what, check) => {
+    localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'test-key', model: 'test-model' }));
+    status = check;
+    const view = await chatted('How is my portfolio?', 'You hold 12 shares of QZXW.');
+    expect(keptChat()).toBeNull();
+    type('And since Monday?');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    view.unmount();
+    await act(async () => answer('It is up.'));
+    expect(keptChat()).toBeNull();
+    render(<AskTab place="bar" pathname="/portfolio" />);
+    expect(screen.getByRole('link', { name: 'Ask Lyra' })).toBeTruthy();
   });
 });
 

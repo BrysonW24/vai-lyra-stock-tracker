@@ -2,8 +2,8 @@
  * The conversation on the Ask page, kept while Lyra stays open: every page draws its own Ask, so leaving the page
  * would lose it. An answer that comes after the reader has left lands here, and the Ask button says it is ready.
  * It is memory only and nothing is written to the device. An answer can quote the reader's portfolio, so a reload
- * clears it, and so do a new chat, a new day and signing in or out. The page also checks `signedIn` before it shows
- * any of it: a sign-in can run out by itself, with nobody pressing Sign out.
+ * clears it, and so do a new chat, a new day and signing in or out. The page also checks `account` before it shows
+ * any of it: a sign-in can run out by itself, or change in another tab, with nobody pressing Sign out here.
  */
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
@@ -18,8 +18,8 @@ export interface KeptChat extends CardChat {
   startedAt: number;
   /** Turns before this one are on screen only: they are not sent with a question. */
   sendFrom: number;
-  /** Whether the reader was signed in when it was given. */
-  signedIn: boolean;
+  /** Whose it is: the account's id, or null for a reader who was signed out. One whose reader is not known is never kept. */
+  account: string | null;
 }
 
 let kept: (KeptChat & { reader: number; day: string }) | null = null;
@@ -81,7 +81,7 @@ export function settleChat(id: number, reply: ChatMessage | null, change: Partia
  */
 export function joinChat(chat: KeptChat, reader: number): void {
   const before = keptChat();
-  if (!before || before.signedIn !== chat.signedIn) return keepChat(chat, reader);
+  if (!before || before.account !== chat.account) return keepChat(chat, reader);
   if (before.id === chat.id) return;
   const gap: ChatMessage[] = before.messages.at(-1)?.role === 'user' ? [{ ...LOST, waiting: before.reading ? before.id : 'lost' }] : [];
   const earlier = [...before.messages, ...gap];
