@@ -25,6 +25,8 @@ for (const width of [320, 375, 430]) {
       const main = page.getByRole('main');
       await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      // The app scrolls smoothly, and Safari takes its time: measured on the way down, the bar covers whatever is passing.
+      await page.waitForFunction(() => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1);
       const seen = await main.evaluate((element) => {
         const bar = [...document.querySelectorAll('nav')].find((nav) => {
           const box = nav.getBoundingClientRect();
