@@ -1,5 +1,6 @@
 import { RangeBar } from '@/components/ScreenKitPlan';
 import { ChartKeys, LinesChart, MoveBars, type ChartKey } from '@/components/ScreenKitCharts';
+import { MarkedChart } from '@/components/ScreenKitMarked';
 import { PriceChart } from '@/components/ScreenKitPrice';
 import type { LessonPicture } from '@/lib/lessons';
 
@@ -19,32 +20,45 @@ function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
       </>
     );
   }
+  if (picture.kind === 'marked') return <MarkedChart {...picture} />;
   if (picture.kind === 'moves') {
     return <MoveBars words label={picture.label} rows={picture.rows.map(({ name, value }) => ({ name, value, text: `${value > 0 ? '+' : ''}${value}${picture.unit ?? ''}` }))} />;
   }
+  const { mark } = picture;
   return (
+    <>
     <ul aria-label={picture.label} className="grid gap-[12px] text-sub text-ink-2">
-      {picture.rows.map(({ name, value, text }, place) => (
+      {picture.rows.map(({ name, value, text, tone }, place) => (
         <li key={name} className="grid gap-[6px]">
           <span className="flex justify-between gap-[8px]">
             {name} <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{text}</span>
           </span>
           {/* The words above say the same. */}
           <span aria-hidden className="block">
-            <RangeBar label={text} fills={[{ name, share: value / picture.of, tone: place === picture.rows.length - 1 ? 'accent' : 'quiet' }]} />
+            <RangeBar bare label={text} mark={mark ? { at: mark.at / picture.of, name: mark.name } : null} fills={[{ name, share: value / picture.of, tone: tone ?? (place === picture.rows.length - 1 ? 'accent' : 'quiet') }]} />
           </span>
         </li>
       ))}
     </ul>
+    {mark ? (
+      <p className="mt-[8px] flex items-center gap-[6px] text-small text-ink-2">
+        <span aria-hidden className="h-[14px] w-[2px] bg-ink" />
+        {mark.name}
+      </p>
+    ) : null}
+    </>
   );
 }
 
-/** A lesson's picture with its scale, and the line that says it is made up. `short` draws a price low, for Learn's first card. */
-export function LessonFigure({ picture, short = false }: { picture: LessonPicture; short?: boolean }) {
+/**
+ * A lesson's picture, and the line that says it is made up. `short` draws a price low, for Learn's first card. `bare`
+ * leaves the line out, where the page says it under the card.
+ */
+export function LessonFigure({ picture, short = false, bare = false }: { picture: LessonPicture; short?: boolean; bare?: boolean }) {
   return (
     <figure>
       <Drawn picture={picture} short={short} />
-      <figcaption className="mt-[4px] text-xs text-ink-3">{picture.caption}</figcaption>
+      {bare ? null : <figcaption className="mt-[4px] text-xs text-ink-3">{picture.caption}</figcaption>}
     </figure>
   );
 }

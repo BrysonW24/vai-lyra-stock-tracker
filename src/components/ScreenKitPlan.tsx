@@ -150,19 +150,23 @@ export function PlanLine({
   );
 }
 
-/** One fill of a `RangeBar`: its share of the track (0 to 1) and its look. `quiet` is what is already there, `accent` what is being added. */
-export type RangeFill = { name: string; share: number; tone: 'quiet' | 'accent' };
+/**
+ * One fill of a `RangeBar`: its share of the track (0 to 1) and its look. `quiet` is what is already there, `accent` what
+ * is being added, `positive` and `negative` a gain and a loss, whose words beside the bar say which.
+ */
+export type RangeFill = { name: string; share: number; tone: 'quiet' | 'accent' | 'positive' | 'negative' };
 
-const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent' } as const;
+const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent', positive: 'bg-positive', negative: 'bg-negative' } as const;
 
 /**
  * A share on a track, as the kit's range rows: fills laid end to end from the left, and an ink mark where a
  * limit sits (`mark.at`, 0 to 1). A fill that is drawn is at least 2px wide, and the fills stop at the end of the track. Under it, a key: each fill's name
  * with its colour when there are two or more, then the mark's name ("Limit 10%"). With no fills it draws the
  * empty track and no key, for a share that is not known: the caller says why. `label` is what a screen
- * reader hears of the track. The key is plain text outside it, as under `PlanLine`.
+ * reader hears of the track. The key is plain text outside it, as under `PlanLine`. `bare` leaves the key out, for
+ * several bars that share one.
  */
-export function RangeBar({ fills, mark, label }: { fills: RangeFill[]; mark?: { at: number; name: string } | null; label: string }) {
+export function RangeBar({ fills, mark, label, bare = false }: { fills: RangeFill[]; mark?: { at: number; name: string } | null; label: string; bare?: boolean }) {
   const shown = fills.filter((fill) => Number.isFinite(fill.share) && fill.share > 0);
   let from = 0;
   const placed = shown.map((fill) => {
@@ -184,7 +188,7 @@ export function RangeBar({ fills, mark, label }: { fills: RangeFill[]; mark?: { 
         ))}
         {marked ? <span data-range-mark className="absolute bottom-[-5px] top-[-5px] ml-[-1px] w-[2px] bg-ink" style={{ left: percent(marked.at) }} /> : null}
       </div>
-      {marked || placed.length > 1 ? (
+      {!bare && (marked || placed.length > 1) ? (
         <p className="mt-[6px] flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
           {placed.length > 1
             ? placed.map((fill) => (
