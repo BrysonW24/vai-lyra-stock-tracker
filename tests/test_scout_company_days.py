@@ -154,11 +154,35 @@ def test_the_nightly_run_counts_by_company_after_the_themes_and_a_daytime_run_do
     summary = scout.run_scout_worker(object(), repo, items_only=False)
     assert summary["company_days"] == 5 and order == ["themes", "themes", "companies"]
 
+
+
+def test_a_count_by_company_that_fails_never_fails_the_scout_run_and_the_summary_says_so(monkeypatch, caplog):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(scout, "active_sources", lambda registry=None: [SimpleNamespace(id=NASA)])
+    monkeypatch.setattr(scout, "fetch_source", lambda source: [item(NASA, "2026-12-24T09:00:00+00:00")])
+    monkeypatch.setattr(scout, "_persist_items", lambda repo, items, attachments: len(items))
+    monkeypatch.setattr(scout, "_load_recent_unmapped", lambda repo, days=14: [])
+    monkeypatch.setattr(scout, "record_theme_days", lambda client, items, now, **how: 3)
+
     def broken(*args, **how):
         raise RuntimeError("no room")
 
     monkeypatch.setattr(scout, "record_company_days", broken)
-    assert scout.run_scout_worker(object(), repo, items_only=False)["status"] == "failed"
+    summary = scout.run_scout_worker(object(), SimpleNamespace(client=object()), items_only=False)
+    assert summary["status"] == "ok" and summary["error"] is None
+    assert summary["theme_days"] == 3 and summary["company_days"] == "failed: RuntimeError"
+    assert any("count by company failed" in record.message for record in caplog.records)
+
+    # The real step on a client it cannot use at all (no tables): the same, with nothing swapped in for it.
+    monkeypatch.undo()
+    monkeypatch.setattr(scout, "active_sources", lambda registry=None: [SimpleNamespace(id=NASA)])
+    monkeypatch.setattr(scout, "fetch_source", lambda source: [item(NASA, "2026-12-24T09:00:00+00:00")])
+    monkeypatch.setattr(scout, "_persist_items", lambda repo, items, attachments: len(items))
+    monkeypatch.setattr(scout, "_load_recent_unmapped", lambda repo, days=14: [])
+    monkeypatch.setattr(scout, "record_theme_days", lambda client, items, now, **how: 3)
+    summary = scout.run_scout_worker(object(), SimpleNamespace(client=object()), items_only=False)
+    assert summary["status"] == "ok" and summary["company_days"] == "failed: AttributeError"
 
 
 def test_the_tables_keep_numbers_and_symbols_only_and_have_no_policy():
