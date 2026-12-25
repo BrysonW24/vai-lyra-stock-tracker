@@ -167,7 +167,7 @@ export function PastYourLimit({ flags, away, place, mode, onNotNow, onStop, onSh
           />
         </ListCard>
       ) : null}
-      {opened ? <WhatItMeans flag={opened} page={{ mode, lookAround: place !== 'account' }} onStop={then(() => onStop(opened.stopKey))} onClose={close} /> : null}
+      {opened ? <WhatItMeans flag={opened} page={{ mode, lookAround: place !== 'account' || undefined }} onStop={then(() => onStop(opened.stopKey))} onClose={close} /> : null}
     </div>
   );
 }
