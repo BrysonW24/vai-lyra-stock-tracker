@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
@@ -135,13 +136,13 @@ describe('the stand-in for Supabase', () => {
   });
 
   it("reads the nightly job's own question: the pretend buys still short of a result", () => {
-    const source = readFileSync('workers/stock_scanner/paper_idea_outcomes.py', 'utf8');
-    const open = /^STILL_OPEN = "(.+)"$/m.exec(source)![1];
+    // Asked of the job's code itself, so a new question there is a new question here.
+    const open = execFileSync('python3', ['-c', 'from workers.stock_scanner.paper_idea_outcomes import STILL_OPEN; print(STILL_OPEN)'], { encoding: 'utf8' }).trim();
     const asks = (row: object) => holds(row, `or(${open})`);
-    expect(asks({ return_60d: null, index_entry_price: 620, index_return_60d: null })).toBe(true);
-    expect(asks({ return_60d: 4, index_entry_price: 620, index_return_60d: null })).toBe(true);
-    expect(asks({ return_60d: 4, index_entry_price: null, index_return_60d: null })).toBe(false);
-    expect(asks({ return_60d: 4, index_entry_price: 620, index_return_60d: 2 })).toBe(false);
+    const all = { return_5d: 1, return_20d: 2, return_60d: 3, index_entry_price: 620, index_return_60d: 2 };
+    expect(asks(all)).toBe(false);
+    for (const missing of ['return_5d', 'return_20d', 'return_60d']) expect(asks({ ...all, [missing]: null }), missing).toBe(true);
+    expect(asks({ ...all, index_return_60d: null }), 'the index alone').toBe(false);
   });
 });
 
