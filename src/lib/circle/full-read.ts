@@ -8,6 +8,7 @@
  * `marketSections` is the same for every reader. `ownSections` names the reader's own companies and the
  * day's setups, so it is built only for someone signed in.
  */
+import { HOURLY_SCREEN_LINES } from '@/lib/bar-basis';
 import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { edgarFilingUrl, type FilingRow } from '@/lib/investor-filings';
 import type { MarketQuote } from '@/lib/market/quote';
@@ -291,6 +292,8 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
     return { kind: 'company', symbol, company: names.get(symbol), ...(moved === null ? { value: 'No price', tone: 'flat' as const } : change(moved)), note };
   };
   const own = [...new Set((input.holdings ?? []).filter(valid))];
+  /** These scores are the scan's own, as the message's are. Said only where a row shows one. */
+  const hourly = (symbols: string[]) => (symbols.some((symbol) => days.get(symbol)?.score != null) ? HOURLY_SCREEN_LINES : []);
   const watched = (input.watched ?? []).filter((w) => valid(w.symbol));
   const gained = (d: NameDay) => (d.score !== null && d.priorScore !== null ? d.score - d.priorScore : 0);
   const strong = all.filter((d) => d.status === 'strong_setup' && d.priorStatus !== undefined && d.priorStatus !== 'strong_setup').sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
@@ -306,6 +309,7 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
       id: 'your-names',
       title: 'Your names',
       rows: own.map((symbol) => company(symbol, words(score(days.get(symbol)), days.has(symbol) ? (STATUS[days.get(symbol)!.status] ?? 'No setup') : 'Not in the scan', results(symbol)))),
+      foot: hourly(own),
       more: { label: 'Portfolio', href: '/portfolio' },
     },
     {
@@ -317,6 +321,7 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
         const gap = level !== null && level > 0 && d?.close != null ? 100 * (d.close / level - 1) : null;
         return company(w.symbol, words(gap !== null && `${Math.abs(gap).toFixed(1)}% ${gap >= 0 ? 'above' : 'below'} your level of US$${level!.toFixed(2)}`, score(d), results(w.symbol)));
       }),
+      foot: hourly(watched.map((w) => w.symbol)),
       more: { label: 'Watchlist', href: '/watchlist' },
     },
     {
@@ -327,7 +332,7 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
         ...firming.slice(0, 5).map((d) => company(d.symbol, words('Score rising', score(d)))),
         ...fading.slice(0, 5).map((d) => company(d.symbol, words('Score falling', score(d)))),
       ],
-      foot: ['A strong setup is a beaten-down name starting to turn, not a forecast.'],
+      foot: ['A strong setup is a beaten-down name starting to turn, not a forecast.', ...hourly([...strong, ...firming, ...fading].map((d) => d.symbol))],
       more: { label: 'Every name in the scan', href: '/radar' },
     },
     {

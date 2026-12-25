@@ -24,3 +24,5 @@ export const HOURLY_MARK = 'hourly prices';
 export const SCREEN_SCORE_LINE = 'The score on screen is worked out from daily prices.';
 export const MESSAGE_SCORE_LINE = 'Alerts and daily messages use hourly prices, so the two can differ.';
 export const TESTED_SCORE_LINE = 'Track Record tests the hourly one.';
+/** On a screen whose scores are the scan's own (the full read behind a Telegram message). */
+export const HOURLY_SCREEN_LINES = ['Scores here use hourly prices.', 'Most other screens use daily prices, so they can differ.'];
