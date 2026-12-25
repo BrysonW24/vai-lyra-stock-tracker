@@ -171,6 +171,51 @@ describe('Your feedback', () => {
   });
 });
 
+describe('posting from Your feedback', () => {
+  const NEW = issue(31, 'Show the price before the open', 21);
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      asked.push(url);
+      if (init?.method === 'POST') return { ok: true, status: 200, json: async () => ({ ok: true, filed: true, issue: { number: NEW.number, url: NEW.url, at: NEW.at }, keep: NEW }) };
+      if (url === '/api/feedback') return { ok: true, status: 200, json: async () => ({ ok: true, publicRepo: 'owner/repo', privateContact: false }) };
+      const { status, body } = await answer();
+      return { ok: status < 400, status, json: async () => body };
+    }));
+  });
+  /** Through the form itself, with the list's next read still on its way when the post lands. */
+  const postIt = async () => {
+    answer = () => new Promise(() => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    fireEvent.change(within(screen.getByRole('dialog', { name: 'Send feedback' })).getByRole('textbox', { name: 'What should change?' }), { target: { value: NEW.title } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Post it on GitHub' }));
+    return screen.findByRole('dialog', { name: 'Posted' });
+  };
+
+  it('keeps "Posted" open with its number when the list already had a post, though the count card goes', async () => {
+    answer = says([DARK], { 12: { state: 'open', at: DARK.at } });
+    render(<YourFeedbackView issuesOn />);
+    await screen.findByRole('region', { name: 'What you have sent' });
+    const posted = await postIt();
+    expect(within(posted).getByText('#31')).toBeTruthy();
+    // The new row is in the list with no state yet, so nothing is counted.
+    await waitFor(() => expect(rows()).toEqual(['Show the price before the open#31 · 21 Jan', 'Add a dark chartOpen · #12 · 14 Jan']));
+    expect(count()).toBeNull();
+    expect(within(screen.getByRole('dialog', { name: 'Posted' })).getByText('#31')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Posted' })).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps "Posted" open for a first post, as the empty page becomes the list', async () => {
+    render(<YourFeedbackView issuesOn />);
+    await screen.findByText('What should Lyra do next?');
+    const posted = await postIt();
+    expect(within(posted).getByText('#31')).toBeTruthy();
+    await waitFor(() => expect(rows()).toEqual(['Show the price before the open#31 · 21 Jan']));
+    expect(screen.queryByText('What should Lyra do next?')).toBeNull();
+    expect(within(screen.getByRole('dialog', { name: 'Posted' })).getByText('#31')).toBeTruthy();
+  });
+});
+
 describe('Remove from this list', () => {
   const deleted: unknown[] = [];
   let refuse: boolean;

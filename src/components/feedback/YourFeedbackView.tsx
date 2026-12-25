@@ -6,6 +6,7 @@ import { Action, EmptyState, HeadlineFigure, ListCard, Notice, SourceLine, TextA
 import { ChartKeys, SplitBar } from '@/components/ScreenKitCharts';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
+import { FeedbackWidget } from '@/components/FeedbackWidget';
 import { IssueRow } from '@/components/feedback/IssueRow';
 import { PostSheet } from '@/components/feedback/PostSheet';
 import { PostSteps } from '@/components/feedback/PostSteps';
@@ -28,6 +29,10 @@ const timeOf = (at: string) => new Date(at).toLocaleTimeString('en-AU', { hour: 
 export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub issue here. Without that a new note gets no number or link, so none is promised. */ issuesOn: boolean }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [opened, setOpened] = useState<RaisedRow | null>(null);
+  // One send sheet for the page, at its root. A post changes the list at once, and the card its button sits in
+  // is redrawn or replaced then: a sheet living in that card would close before "Posted" was read.
+  const [sending, setSending] = useState(false);
+  const send = useCallback(() => setSending(true), []);
   const [asking, setAsking] = useState<RaisedRow | null>(null);
   const [removed, setRemoved] = useState<readonly RaisedRow[]>([]);
   const noteRef = useRef<HTMLDivElement>(null);
@@ -97,7 +102,7 @@ export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub i
           />
         </div>
       ) : null}
-      <SendFeedback wide />
+      <SendFeedback wide onOpen={send} />
     </section>
   ) : null;
 
@@ -138,7 +143,7 @@ export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub i
               ))}
             </ListCard>
             {/* With no count card (GitHub or the list could not be read) the button sits under the rows. */}
-            {count ? null : <SendFeedback wide />}
+            {count ? null : <SendFeedback wide onOpen={send} />}
             {answer?.readAt ? (
               <SourceLine words={`${kept} from GitHub, ${timeOf(answer.readAt)}`} href={howItWorks('feedback')} />
             ) : null}
@@ -147,7 +152,7 @@ export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub i
       ) : answer ? (
         <>
           <section className="terminal-panel rounded-card">
-            <EmptyState icon={Lightbulb} group="practice" line="What should Lyra do next?" action={<SendFeedback />} />
+            <EmptyState icon={Lightbulb} group="practice" line="What should Lyra do next?" action={<SendFeedback onOpen={send} />} />
             {/* Only where a post gets a number and a state: elsewhere nothing is promised. */}
             {issuesOn ? (
               <div className="px-[16px] pb-[16px]">
@@ -158,6 +163,8 @@ export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub i
           {issuesOn ? <TextAction label="How it works" href={howItWorks('feedback')} /> : null}
         </>
       ) : null}
+
+      <FeedbackWidget open={sending} onClose={() => setSending(false)} />
 
       {opened ? (
         <PostSheet
