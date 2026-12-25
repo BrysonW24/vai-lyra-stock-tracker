@@ -10,8 +10,19 @@ interface Answer {
   actionStatus?: string;
 }
 
-/** "score 81", "a score of 95", "scored 64", "72/100", "3 strong setups". */
-const SAYS_ONE = /\bscor(?:e|es|ed|ing)\b[^\d\n]{0,12}\d|\b\d{1,3}\/100\b|\bstrong setups?\b/i;
+/**
+ * "score 81", "its score has climbed to 72", "scans as strong at 91", "72/100", "3 strong setups". A number that is a
+ * price move or a count of something ("no score yet, +1.2%", "scores 100 names") is not a score.
+ */
+const SAYS_ONE = new RegExp(
+  [
+    String.raw`\bscor(?:e|es|ed|ing)\b(?!\s+yet)[^\d\n.;+$%-]{0,40}(?:100|\d{1,2})(?![\d%]|[.,]\d|\s?(?:%|percent|per cent|names?|stocks?|companies|setups?|days?|weeks?|months?|points?|things?)\b)`,
+    String.raw`\b\d{1,3}\s?(?:\/|out of)\s?100\b`,
+    String.raw`\bstrong set-?ups?\b`,
+    String.raw`\bscans? as (?:a )?strong at \d`,
+  ].join('|'),
+  'i',
+);
 
 export function saysScore({ content, rows, chart, facts, action, actionStatus }: Answer): boolean {
   if (rows?.length || chart || facts) return true;
