@@ -242,13 +242,15 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
             : now < Date.parse(freshUntil) ? 'Trading now' : `${dayLabel(trading)}, while trading`;
   return (
     <SimpleSection title="Markets" icon={Globe} group="discover" sub={sub} href={TO} linkLabel="Open Updates">
-      <div data-markets-body className="grid py-[4px] [&>*]:col-start-1 [&>*]:row-start-1">
+      {/* Every list of tiles in here has two rows of one height, and the one that is seen fills the height the hidden
+          ones keep. So a tile sits in the same place whatever it holds: with no figure yet, with one, on one line or two. */}
+      <div data-markets-body className="grid py-[4px] [&>*]:col-start-1 [&>*]:row-start-1 [&_ul]:auto-rows-fr">
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES} label="" /></div>
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES_WIDE} label="" /></div>
         {read.status === 'loading' ? (
           // The four tiles are there to press from the first paint, where they will stay: Home counts a link that
           // arrives after it is drawn as a move, the same as one that shifts.
-          <div aria-busy="true">
+          <div aria-busy="true" className="grid">
             <MarketTiles tiles={WAITING_TILES} label="Markets by region" />
             <span className="sr-only">Reading the markets</span>
           </div>
