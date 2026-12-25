@@ -12,7 +12,7 @@ import { StepHeader } from '@/components/ScreenKitForms';
 import { OnboardingChannels } from '@/components/notifications/OnboardingChannels';
 import { SIZE_TICKS } from '@/lib/preferences/profile';
 import { DEFAULT_WATCHLIST_ALERT_PCTS, type OnboardingState as Setup, type OperatorProfile } from '@/lib/onboarding';
-import type { Beat } from '@/lib/onboarding-beat';
+import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-beat';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
 import { EXPERIENCED_QUESTIONS, articleFor } from './OperatorProfileForm';
@@ -215,13 +215,12 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
   /** A question this run leaves out: one it already has the answer to, and holdings for someone who has never traded. */
   const leftOut = (at: number, newHere: boolean) =>
     (at === 5 && have.has('markets')) || (at === 6 && have.has('watchlist')) || (at === 7 && (have.has('holdings') || newHere));
-  const total = 8 + Number(!device) - [5, 6, 7].filter((at) => leftOut(at, beginner)).length;
+  const total = firstRunQuestions({ have, newHere: beginner, device }).length;
   const preview = first === 8 && device;
   const channels = first === 9 && !device;
   // The screen after the last question is not a question, so it is not counted a second time.
   const closing = preview || channels;
-  // The first answer settles whether holdings are asked. Until then no total would be sure to hold.
-  const unsure = first === 0 && !have.has('holdings');
+  const unsure = firstRunUnsure(first, have);
   const question = EXPERIENCED_QUESTIONS[first];
   const title = ['How experienced are you?', 'What is your style?', 'What matters most?', 'Your timeframe?',
     'How much risk?', 'Which company sizes?', 'What will you watch?', 'What do you own?',

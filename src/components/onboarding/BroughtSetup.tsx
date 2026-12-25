@@ -5,7 +5,7 @@ import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { PageHeader, StepHeader } from '@/components/ScreenKitForms';
 import { marketsHeld } from '@/lib/demo-carryover';
 import type { OnboardingState, OperatorProfile } from '@/lib/onboarding';
-import type { Beat } from '@/lib/onboarding-beat';
+import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-beat';
 import { EXPERIENCED_QUESTIONS } from './OperatorProfileForm';
 
 /** Setup's questions, in the order it asks them, by the names the drawing gives them. */
@@ -26,6 +26,7 @@ const STEPS: Partial<Record<number, Beat>> = { 2: 'profile', 3: 'markets', 4: 'w
 export const answeredBeats = (state: OnboardingState): Beat[] =>
   Array.from(new Set([...(state.have ?? []), ...state.completedSteps.flatMap((step) => STEPS[step] ?? [])]));
 
+const questions = (n: number) => (n === 1 ? '1 question' : `${n} questions`);
 const sizes = (picked: number) => (picked === 0 ? 'Every company size' : picked === 1 ? '1 company size' : `${picked} company sizes`);
 
 /** The answers given about the reader, in the words they were picked by. */
@@ -39,6 +40,10 @@ function aboutYou(profile: OperatorProfile = {}): string[] {
 /**
  * look-around-v3.html, frame 8: a new account opened after a look around. Setup shows what it already has from
  * this device, in the reader's own answers, and asks only the rest. "Skip for now" keeps what it has and leaves the rest waiting on Home.
+ *
+ * Its number is how many questions the next screens ask, from where the reader left off. The drawing counted parts
+ * ("Answer 4 questions") and the first question then read "1 of 6" (Lyra-comms, 24 Dec). A part this run does not
+ * ask says so. Only an account sees this screen, so alerts are always asked.
  */
 export function BroughtSetup({ state, busy, error, onAnswer, onSkip }: {
   state: OnboardingState;
@@ -54,12 +59,18 @@ export function BroughtSetup({ state, busy, error, onAnswer, onSkip }: {
   const left = asked.filter(([beat]) => !have.has(beat));
   const holdings = state.portfolio.length;
   const names = state.watchlist.length;
-  const questions = left.length === 1 ? '1 question' : `${left.length} questions`;
+  const from = state.firstQuestion ?? 0;
+  const brought = new Set<Beat>(state.have ?? []);
+  const now = firstRunQuestions({ have: brought, newHere: state.profile?.tradedBefore === 'no' }).filter(({ at }) => at >= from);
+  const upTo = firstRunUnsure(from, brought);
+  const parts = left.map(([beat, name]) => ({ beat, name, asks: now.filter((question) => question.beat === beat).length }));
+  const nowParts = parts.filter(({ asks }) => asks > 0);
+  const later = parts.filter(({ asks }) => asks === 0);
   return (
     <main className="min-h-[100dvh] bg-[var(--lyra-ground)] text-ink">
       <fieldset disabled={busy} className="min-w-0">
         <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col gap-[12px] px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
-          <PageHeader title="Set up Lyra" sub={left.length === 1 ? '1 short question left' : `${left.length} short questions left`} />
+          <PageHeader title="Set up Lyra" sub={`${upTo ? 'Up to ' : ''}${now.length} short ${now.length === 1 ? 'question' : 'questions'} now`} />
           <StepHeader step={have.size} of={asked.length} />
           {error}
           <ListCard title="From your look around">
@@ -69,10 +80,13 @@ export function BroughtSetup({ state, busy, error, onAnswer, onSkip }: {
             {have.has('markets') && <PlainRow tall name="Your markets" second={state.have?.includes('markets') ? `${marketsHeld(state.portfolio.map((held) => held.symbol))}, from what you hold` : sizes(state.capTiers?.length ?? 0)} tag={HAVE_IT} />}
           </ListCard>
           <ListCard title="Still to ask">
-            {left.map(([beat, name], i) => <PlainRow key={beat} number={i + 1} name={name} />)}
+            {nowParts.map(({ beat, name, asks }, i) => (
+              <PlainRow key={beat} tall number={i + 1} name={name} second={upTo && beat === 'holdings' ? '1 question, unless you are new to this' : questions(asks)} />
+            ))}
+            {later.map(({ beat, name }) => <PlainRow key={beat} tall name={name} second="Later, on Home" />)}
           </ListCard>
           <div className="grid gap-[8px]">
-            <Action wide onClick={onAnswer}>Answer {questions}</Action>
+            <Action wide onClick={onAnswer}>Answer {upTo ? 'up to ' : ''}{questions(now.length)}</Action>
             <Action wide quiet onClick={onSkip}>Skip for now</Action>
           </div>
         </div>

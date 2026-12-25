@@ -85,8 +85,12 @@ it('shows the answers it has, saves nothing, and carries on where it was left', 
   expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
   expect(page()).toMatch(/About you\s*Advanced, Swing trader\s*Started/);
   expect([sent, updateUser.mock.calls, loadOnboardingSummary(), loadProfile().displayName]).toEqual([[], [], null, '']);
-  fireEvent.click(screen.getByRole('button', { name: /^Answer/ }));
+  // Two of nine are answered, so seven are asked now. The part begun says how many of its own are left.
+  expect(page()).toContain('7 short questions now');
+  expect(page()).toMatch(/About you\s*3 questions/);
+  fireEvent.click(screen.getByRole('button', { name: 'Answer 7 questions' }));
   await question(/What matters most\?/);
+  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('3 of 9');
   // From here it is the account's own, and a reload opens the question.
   await waitFor(() => expect(loadOnboardingProgress()?.state.profile).toMatchObject({ experienceLevel: 'advanced', investingStyle: 'swing_trader' }));
   open('new');
@@ -129,9 +133,13 @@ it('does not list holdings for someone new to this, who is never asked what they
   expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
   expect(page()).toContain('New to this');
   expect(page()).not.toContain('Your holdings');
-  expect(page()).toContain('6 short questions left');
-  // On the first of the six: the bar counts the question being answered.
+  // Four more about the reader, the markets, the names and the alerts.
+  expect(page()).toContain('7 short questions now');
+  // On the first of the six parts: the bar counts the part being answered.
   expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('1 of 6');
+  fireEvent.click(screen.getByRole('button', { name: 'Answer 7 questions' }));
+  await question(/What is your style\?/);
+  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('2 of 8');
 });
 
 it('starts fresh on an account that already has a setup', async () => {

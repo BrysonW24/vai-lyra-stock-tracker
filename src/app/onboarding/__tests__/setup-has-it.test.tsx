@@ -54,6 +54,10 @@ afterEach(() => {
 const FOUR = ['AAA.AX', 'BBB.AX', 'CCC.AX', 'DDD.AX'].map((symbol, i) => ({ symbol, quantity: 10 * (i + 1), averageBuyPrice: 20 + i, purchaseDate: '2025-02-03' }));
 // The kit keeps the last two words of a line together with a no-break space.
 const page = () => document.body.textContent?.replace(/\u00a0/g, ' ') ?? '';
+/** What the question bar counts to, once the questions have opened. */
+const barCountsTo = () => Number(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')?.split(' of ')[1]);
+/** The number on the brought screen's main button. */
+const promised = () => Number(screen.getByRole('button', { name: /^Answer / }).textContent?.match(/\d+/)?.[0]);
 const rows = (card: string) => [...screen.getByRole('region', { name: card }).querySelectorAll('li')].map((row) => row.textContent?.replace(/\u00a0/g, ' '));
 
 describe('a new account with holdings and names kept on this device', () => {
@@ -62,18 +66,19 @@ describe('a new account with holdings and names kept on this device', () => {
     saveLocalWatchlist([{ symbol: 'EEE' }, { symbol: 'FFF' }]);
   });
 
-  it('says what it has and lists only what is left to ask', async () => {
+  it('says what it has, how many questions each part asks now, and what waits for later', async () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
-    expect(page()).toContain('4 short questions left');
+    expect(page()).toContain('6 short questions now');
     expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('3 of 7');
     expect(rows('From your look around')).toEqual([
       expect.stringMatching(/^Your holdings.*4, brought from this device.*Have it$/),
       expect.stringMatching(/^Names you watch.*2, brought from this device.*Have it$/),
       expect.stringMatching(/^Your markets.*ASX, from what you hold.*Have it$/),
     ]);
-    expect(rows('Still to ask')).toEqual([/^1\s*About you$/, /^2\s*Your strategy$/, /^3\s*Your money$/, /^4\s*Your alerts$/].map((row) => expect.stringMatching(row)));
-    expect(screen.getByRole('button', { name: 'Answer 4 questions' })).toBeTruthy();
+    expect(rows('Still to ask')).toEqual(
+      [/^1\s*About you\s*5 questions$/, /^2\s*Your alerts\s*1 question$/, /^Your strategy\s*Later, on Home$/, /^Your money\s*Later, on Home$/].map((row) => expect.stringMatching(row)),
+    );
   });
 
   it('"Skip for now" still saves what was brought, and only the rest waits on Home', async () => {
@@ -87,12 +92,15 @@ describe('a new account with holdings and names kept on this device', () => {
     for (const had of ['holdings', 'watchlist', 'markets']) expect(waiting).not.toContain(had);
   });
 
-  it('"Answer 4 questions" opens the first one, and the questions it has are not counted', async () => {
+  it('the button gives the number the questions then count to', async () => {
     render(<OnboardingPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Answer 4 questions' }));
+    const button = await screen.findByRole('button', { name: 'Answer 6 questions' });
+    const said = promised();
+    fireEvent.click(button);
     expect(await screen.findByRole('heading', { name: /How experienced are you\?/ })).toBeTruthy();
     // Nine on an account, less company sizes, names and holdings.
     expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('1 of 6');
+    expect(barCountsTo()).toBe(said);
   });
 });
 
@@ -101,10 +109,13 @@ describe('a new account that brought less, or nothing', () => {
     saveLocalWatchlist([{ symbol: 'EEE' }]);
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
-    expect(page()).toContain('6 short questions left');
+    // Someone new to this is not asked what they own, so the number is a most until the first answer.
+    expect(page()).toContain('Up to 8 short questions now');
+    expect(screen.getByRole('button', { name: 'Answer up to 8 questions' })).toBeTruthy();
     expect(rows('From your look around')).toEqual([expect.stringMatching(/^Names you watch.*1, brought from this device.*Have it$/)]);
     expect(rows('Still to ask')).toEqual(
-      [/^1\s*About you$/, /^2\s*Your markets$/, /^3\s*Your holdings$/, /^4\s*Your strategy$/, /^5\s*Your money$/, /^6\s*Your alerts$/].map((row) => expect.stringMatching(row)),
+      [/^1\s*About you\s*5 questions$/, /^2\s*Your markets\s*1 question$/, /^3\s*Your holdings\s*1 question, unless you are new to this$/,
+        /^4\s*Your alerts\s*1 question$/, /^Your strategy\s*Later, on Home$/, /^Your money\s*Later, on Home$/].map((row) => expect.stringMatching(row)),
     );
   });
 
@@ -113,7 +124,7 @@ describe('a new account that brought less, or nothing', () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
     expect(page()).toContain('ASX and US, from what you hold');
-    expect(page()).toContain('5 short questions left');
+    expect(page()).toContain('7 short questions now');
   });
 
   it('nothing on this device: the first question, as before', async () => {
