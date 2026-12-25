@@ -8,7 +8,8 @@ name: Goal Message
 # answers `too_early` to the firings before its own 10am. The later ones are retries: a chat gets one a day, however
 # many of them run.
 #
-# OFF until GOAL_MESSAGE_ENABLED=1 is set on the app: until then every call answers `off` and sends nothing. A manual
+# OFF until GOAL_MESSAGE_ENABLED=1 is set on the app: until then every call answers `off` and sends nothing. It also sends
+# nothing while GOAL_RULE_STANDS (src/lib/preferences/goal-message.ts). A manual
 # run rehearses by default, to the owners' own connected accounts only.
 #
 # This repository is public, so its logs are: the script prints counts only.

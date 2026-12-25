@@ -4,8 +4,14 @@
  */
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
+/**
+ * The rule in notifications/dispatch.ts that no line speaks of a goal still stands. While it does, the switch alone
+ * sends nothing. Lifting it is the founder's decision, and is made here and in dispatch.ts in one change.
+ */
+export const GOAL_RULE_STANDS: boolean = true;
+
 /** Off unless exactly '1'. The founder turns it on. */
-export const goalMessagesOn = (): boolean => process.env.GOAL_MESSAGE_ENABLED?.trim() === '1';
+export const goalSwitchOn = (): boolean => process.env.GOAL_MESSAGE_ENABLED?.trim() === '1';
 
 export interface GoalMessageChoice {
   on: boolean;

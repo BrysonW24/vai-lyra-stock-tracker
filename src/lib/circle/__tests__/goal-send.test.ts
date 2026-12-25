@@ -7,6 +7,7 @@ import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import type { DeliveryRecord } from '@/lib/notifications/types';
+import { GOAL_RULE_STANDS } from '@/lib/preferences/goal-message';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import type { Scan } from '../briefing-edition';
 import type { GoalIdeaRows } from '../goal-ideas';
@@ -104,6 +105,7 @@ function rig(data: Record<string, Row[]>, extra: Partial<GoalSendIo> = {}) {
     standing: async () => AHEAD,
     practice: (symbol) => (readPaperBotStart({ symbol }) ? paperBotHref(symbol) : null),
     appUrl: 'https://lyra.test',
+    ruleStands: false,
     ...extra,
   };
   return { io, sent };
@@ -189,6 +191,13 @@ describe('when it goes', () => {
       vi.stubEnv('GOAL_MESSAGE_ENABLED', value);
       expect((await sendGoalMessages(TEN, io)).status).toBe('off');
     }
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends nothing with the switch on while the rule against goal lines stands', async () => {
+    const { io, sent } = rig(tables([{ id: '1' }]), { ruleStands: undefined });
+    expect(GOAL_RULE_STANDS).toBe(true);
+    expect((await sendGoalMessages(TEN, io)).status).toBe('rule_stands');
     expect(sent).toHaveLength(0);
   });
 

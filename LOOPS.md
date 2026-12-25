@@ -529,8 +529,8 @@ message is the goal alone. A monthly amount whose day has passed is said once (`
 What closes it: each message is kept in the person's history (`goal_message`, `payload.editionKeys`), so a company is
 not shown again for four weeks, and the later reads that day leave it out; a chat is claimed once a day, and a send
 that cannot have arrived is given back to the next ring; the off button is on every message and its answer carries
-the way back; sends are counted in the messaging ledger (`goal_message`). Open: switching it on is the founder's
-call, after a lawyer's view of a message that puts a company beside a person's own goal.
+the way back; sends are counted in the messaging ledger (`goal_message`). Open: turning it on is the founder's
+decision, and until the rule against goal lines (`dispatch.ts`) is lifted the switch alone sends nothing.
 
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,

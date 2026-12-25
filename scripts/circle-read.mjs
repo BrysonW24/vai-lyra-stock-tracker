@@ -73,6 +73,10 @@ if (status === 'too_early') {
   console.log("circle-read: this firing is before the read's Sydney time - a later firing sends it.");
   process.exit(0);
 }
+if (status === 'rule_stands') {
+  console.log('::warning::circle-read: GOAL_MESSAGE_ENABLED is on, but the rule that no line speaks of a goal still stands (src/lib/preferences/goal-message.ts) - nothing sent.');
+  process.exit(0);
+}
 if (status === 'too_late') {
   console.log('::warning::circle-read: this firing came after midday in Sydney - anyone not yet sent today gets no goal message.');
   process.exit(0);

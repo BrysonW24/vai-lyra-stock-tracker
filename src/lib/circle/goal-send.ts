@@ -1,7 +1,7 @@
 /**
  * Sends the one goal message a day. SERVER-ONLY.
  *
- * OFF unless GOAL_MESSAGE_ENABLED is exactly '1'. .github/workflows/goal-message.yml rings the app; the app reads,
+ * OFF unless GOAL_MESSAGE_ENABLED is exactly '1', and even then while GOAL_RULE_STANDS (goal-message.ts). .github/workflows/goal-message.yml rings the app; the app reads,
  * writes (goal-note.ts) and sends. It goes at 10am in Sydney, every day, which is after the US close all year, and
  * never after midday: a message that late would arrive beside the midday read.
  *
@@ -24,7 +24,7 @@ import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import { goalStopRow } from '@/lib/notifications/telegram-actions';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import type { DeliveryRecord } from '@/lib/notifications/types';
-import { goalMessageOf, goalMessagesOn } from '@/lib/preferences/goal-message';
+import { GOAL_RULE_STANDS, goalMessageOf, goalSwitchOn } from '@/lib/preferences/goal-message';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { themeOf } from './briefing-edition';
 import { goalIdeas, ownCompanies, type GoalIdeaRows } from './goal-ideas';
@@ -58,12 +58,14 @@ export interface GoalSendIo {
   standing: (userId: string, plan: SavedGoal, date: string, priceSource: string | null) => Promise<GoalSet['standing']>;
   practice: PracticeLink;
   appUrl: string;
+  /** For the tests of what follows it. The app never passes this. */
+  ruleStands?: boolean;
   clock?: () => number;
   count?: (metric: 'accepted' | 'failed' | 'switched_off') => Promise<unknown>;
 }
 
 export interface GoalSendResult {
-  status: 'sent' | 'off' | 'too_early' | 'too_late' | 'nobody_due' | 'ideas_unreadable';
+  status: 'sent' | 'off' | 'rule_stands' | 'too_early' | 'too_late' | 'nobody_due' | 'ideas_unreadable';
   rehearsal: boolean;
   recipients: number;
   delivered: number;
@@ -184,7 +186,8 @@ export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: {
   const result: GoalSendResult = { status: 'off', rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, ideas: 0, ideasUnread: false, waiting: 0 };
   // A rehearsal works with the switch off and at any hour: it is how the owners see the message before anyone else does.
   if (!rehearsal) {
-    if (!goalMessagesOn()) return result;
+    if (!goalSwitchOn()) return result;
+    if (io.ruleStands ?? GOAL_RULE_STANDS) return { ...result, status: 'rule_stands' };
     const minutes = sydneyMinutes(nowMs);
     if (minutes < FROM) return { ...result, status: 'too_early' };
     if (minutes >= UNTIL) return { ...result, status: 'too_late' };
