@@ -9,7 +9,7 @@ import { LearningPath } from '@/components/education/LearningPath';
 import { LyraGlossary } from '@/components/education/LyraGlossary';
 import { GLOSSARY, GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { demoDashboardData } from '@/lib/demo-data';
-import { EDUCATION_MODULES, getModule, liveExampleFor } from '@/lib/education';
+import { EDUCATION_MODULES, getModule, liveExampleFor, topicExample } from '@/lib/education';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import type { SignalRow } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -198,13 +198,18 @@ describe('One topic', () => {
     expect(container.textContent).not.toContain('undefined');
   });
 
-  it('marks a row that is itself a sample as one, whatever the scan is, and gives it no day or source', () => {
-    render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [{ ...signal('LOW', 30), sample: true, scoredDay: '2026-12-11' }])} />);
+  it('never picks a row that is itself a sample outside the demo tour: a row really read, or no live example', () => {
+    const invented = { ...signal('FAKE', 30), sample: true };
+    const read = { ...signal('LOW', 28), scoredDay: '2026-12-11' };
+    expect(topicExample('rsi', [invented, read], false)?.symbol).toBe('LOW');
+    expect(topicExample('rsi', [invented], false)).toBeNull();
+    // The tour's scan is all samples, and shows them as such.
+    expect(topicExample('rsi', [invented, read], true)?.symbol).toBe('FAKE');
+    render(<TopicView module={getModule('rsi')!} example={topicExample('rsi', [invented], false)} />);
     const card = screen.getByRole('region', { name: 'Live example' });
-    expect(within(card).getByText('Sample')).toBeTruthy();
-    expect(within(card).getByText('RSI of LOW, a sample reading')).toBeTruthy();
-    expect(card.textContent).not.toContain('Yahoo');
-    expect(card.textContent).not.toContain('close');
+    expect(within(card).getByText('No live example right now')).toBeTruthy();
+    expect(card.textContent).not.toContain('FAKE');
+    expect(within(card).queryByText('Sample')).toBeNull();
   });
 
   it('marks an example from the built-in sample scan as a sample', () => {

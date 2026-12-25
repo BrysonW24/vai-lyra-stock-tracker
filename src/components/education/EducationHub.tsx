@@ -111,8 +111,9 @@ function useTopicBack() {
 export function TopicView({ module, example, sample = false }: { module: EducationModule; example: SignalRow | null; /** The scan is the built-in sample (Solo with no data yet): the example says so. */ sample?: boolean }) {
   const back = useTopicBack();
   const { short, long } = topicNames(module.title);
-  // A row is a sample when the whole scan is, or when the row itself says so (Solo, when its price read failed).
-  const made = sample || example?.sample === true;
+  // Only the demo tour shows invented figures. A single sample row in a real scan never reaches here: the page leaves
+  // it out before choosing (`topicExample`).
+  const made = sample;
   const mode = made ? 'demo' : 'supabase';
   const move = example ? rowMove(example, mode) : null;
   const isRsi = module.id === 'rsi';

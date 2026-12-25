@@ -369,6 +369,15 @@ export function liveExampleFor<T extends ExampleSignal>(id: string, signals: rea
 }
 
 /**
+ * The live example a topic page shows. Outside the demo tour a row that is itself a sample (Solo, when a price read
+ * failed) is never picked: its figures are invented, and only the tour may show those (`figuresShown`). The page then
+ * finds a row that was really read, or says there is no live example.
+ */
+export function topicExample<T extends ExampleSignal & { sample?: boolean }>(id: string, signals: readonly T[], demo: boolean): T | null {
+  return liveExampleFor(id, demo ? signals : signals.filter((row) => row.sample !== true));
+}
+
+/**
  * Flatten one module into a single grounding string for the AI evidence corpus. Pulls
  * together definition + why-it-matters + how-the-console-uses-it so the AI can teach HOW a
  * metric drives the deterministic score, not just define it. Content is unchanged - only
