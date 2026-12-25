@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { markPrice, markSourceWords } from '@/lib/mark-price';
+import { markPrice, markSessions, markSourceWords } from '@/lib/mark-price';
 
 const dashboard = vi.hoisted(() => ({ signals: [{ symbol: 'NVDA', close: 180, sample: true }] as Array<{ symbol: string; close: number; sample?: boolean }> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => dashboard }));
@@ -42,6 +42,17 @@ describe('where a marked price is from', () => {
   it('names each exchange once where their closes differ', () => {
     expect(markSourceWords([us, asx], now)).toBe("Prices: Yahoo Finance, US Thursday's close, ASX Friday's close");
     expect(markSourceWords([us, { ...asx, open: true }], now)).toBe("Prices: Yahoo Finance, US Thursday's close, ASX session open");
+  });
+  it('gives both days when one exchange has prices from two days', () => {
+    expect(markSourceWords([{ ...us, oldest: '2026-12-21' }], now)).toBe('Prices: Yahoo Finance, closes from Monday to Thursday');
+    expect(markSourceWords([{ ...us, oldest: '2026-12-21' }, asx], now)).toBe("Prices: Yahoo Finance, US closes from Monday to Thursday, ASX Friday's close");
+    expect(markSourceWords([{ ...us, open: true, oldest: '2026-12-21' }], now)).toBe("Prices: Yahoo Finance, session open, the oldest from Monday's close");
+  });
+  it('finds the older day when two marked names on one exchange were last priced on different days', () => {
+    const row = (symbol: string, sessionDate: string) => ({ symbol, close: 100, sessionDate, priceFinal: true });
+    const signals = [row('NVDA', '2026-12-24'), row('AMD', '2026-12-21'), row('MSFT', '2026-12-18')] as never;
+    expect(markSessions({ signals, unavailable: false }, ['NVDA', 'AMD'])).toEqual([{ market: 'US', open: false, day: '2026-12-24', oldest: '2026-12-21' }]);
+    expect(markSessions({ signals, unavailable: false }, ['NVDA'])).toEqual([{ market: 'US', open: false, day: '2026-12-24' }]);
   });
   it('says nothing when no price has a day', () => {
     expect(markSourceWords([], now)).toBeNull();

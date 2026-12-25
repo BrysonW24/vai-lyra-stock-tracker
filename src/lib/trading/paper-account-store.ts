@@ -8,8 +8,7 @@
  * This is the "why" of the paper bot: practise the exact AI-explained, risk-gated, deterministic
  * pipeline with pretend money + real prices, building an auditable track record before any real money.
  */
-import { markPrice, markSessions } from '@/lib/mark-price';
-import type { MarketSession } from '@/lib/home-words';
+import { markPrice, markSessions, type MarkSession } from '@/lib/mark-price';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { maybeFlagPositionMove, DEMO_OWNER } from './notifications-store';
@@ -199,7 +198,7 @@ export interface PaperAccountSummary {
   /** Signed in, with no account yet and no currency saved to open one in: the page asks for it. */
   needsCurrency?: true;
   /** The session the positions' prices are from, one for each exchange. Absent when none is priced. */
-  priceSessions?: MarketSession[];
+  priceSessions?: MarkSession[];
 }
 
 /** The account with the session its priced positions were marked at, so the screen can say which close. */
