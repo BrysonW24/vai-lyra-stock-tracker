@@ -1,6 +1,8 @@
 'use client';
 
 import type { CompanyResearch } from '@/lib/ai/company-research';
+import { AnswerMade as AnswerMadeFold } from '@/components/chat/AnswerMade';
+import { readAnswerMade, type AnswerMade } from '@/lib/ai/answer-made';
 import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
@@ -156,6 +158,8 @@ export interface ChatMessage {
   commandGuide?: boolean;
   rows?: AnswerRow[];
   research?: CompanyResearch[];
+  /** How the answer was made, as the server's code says it: what was read, and what was not checked. */
+  made?: AnswerMade;
   /** Code's lines on the names in the answer that got no row. */
   note?: string[];
   /** The first name's score at each close over 30 days, worked out by the engine. */
@@ -512,6 +516,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         link?: { href: string; label: string };
         rows?: AnswerRow[];
         research?: CompanyResearch[];
+        made?: unknown;
         note?: string[];
         chart?: { symbol: string; scores: number[]; lastDay: string };
         said?: string;
@@ -542,6 +547,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
             research: data.research,
+            made: readAnswerMade(data.made),
             chart: data.chart && Array.isArray(data.chart.scores) && data.chart.scores.length > 1 ? data.chart : undefined,
             said: data.said,
             action,
@@ -1262,6 +1268,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                     >
                       <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
                       {m.research?.map((entry) => <ResearchNotes key={entry.symbol} entry={entry} />)}
+                      {m.made && <AnswerMadeFold made={m.made} />}
                       {m.commandGuide && commandGuide}
                       {m.feedback?.issue && <OpenIssue issue={m.feedback.issue} />}
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}

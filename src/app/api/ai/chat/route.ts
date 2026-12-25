@@ -3,9 +3,10 @@ import { tradeCurrency as tradeCurrencyFor } from '@/lib/symbols';
 import { env } from '@/lib/env';
 import { asksForGuide } from '@/lib/notifications/telegram-menu';
 import { type AiProvider } from '@/lib/ai/gateway';
-import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
+import { ageWords, cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { answerMade } from '@/lib/ai/answer-made';
 import { economyPage, holdsEconomyFigures } from '@/lib/ai/prompts/economy-facts';
 import { finishChatReply } from '@/lib/ai/chat-reply';
 import { readCalendarForAi, readEconomyForAi, readIposForAi } from '@/lib/ai/ipo-read';
@@ -676,6 +677,20 @@ export async function POST(request: NextRequest) {
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),
       action: action ? { ...action, ...(await cardName(action.symbol, data)) } : action,
       answeredBy: completion.via,
+      // How it was made, for the fold under the answer: code's own account of what this request read.
+      made: answerMade({
+        scanned: data.signals.length,
+        scanAge: ageWords(data.latestRun?.finishedAt, new Date()),
+        book: card ? 'account' : soloGrounding ? 'device' : null,
+        research: research.map((entry) => entry.symbol),
+        history: Boolean(history),
+        guides: Boolean(knowledgeBlock),
+        funds: fundStatus,
+        listings: ipoRead.source === 'unavailable' ? 'failed' : ipoRead.source === 'sample' ? 'none' : 'read',
+        calendar: calendarRead.unavailable ? 'failed' : calendarRead.source === 'sample' ? 'none' : 'read',
+        ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
+        rows: rows?.length ?? 0,
+      }),
       // Whether this answer had the economy page's figures, for Ask's source line.
       ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
     });
