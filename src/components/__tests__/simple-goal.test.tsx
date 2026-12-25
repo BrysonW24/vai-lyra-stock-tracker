@@ -18,6 +18,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+import { DirectCallsProvider } from '@/components/DirectCalls';
 import { SimpleGoal, goalFlags } from '@/components/simple/SimpleGoal';
 
 afterEach(() => {
@@ -62,6 +63,19 @@ describe('Your goal and cash', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.getByText('$48,210 in your book')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Set a goal' })).toBeTruthy();
+  });
+
+
+  it('ends on the one idea Home hands it, after everything else in the card', () => {
+    render(<SimpleGoal goal={goal(null)} actions={[flag('urgent', 'Cut the loss on XYZ')]} currency="USD" bookValue={48_210} cash={0} canSetTarget next={<p data-next>One idea</p>} />);
+    const card = document.getElementById('goal')!;
+    const next = card.querySelector('[data-next]')!;
+    expect(next.textContent).toBe('One idea');
+    const flagText = screen.getByText('Flagged on your book');
+    expect(flagText.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    render(<SimpleGoal goal={goal(null)} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
+    expect(document.querySelector('[data-next]')).toBeNull();
   });
 
   it('opened by /?goal=1, starts with the editor open, and saves the same way as before', async () => {
@@ -195,6 +209,28 @@ describe('Your goal and cash', () => {
     render(<SimpleGoal goal={goal(100_000)} actions={actions} currency="USD" bookValue={10_000} cash={0} canSetTarget />);
     const rows = screen.getAllByRole('listitem').map((row) => row.textContent ?? '');
     for (const call of recorded) expect(rows.some((row) => row.includes(call.symbol))).toBe(true);
+  });
+
+  describe('a holding past the size limit', () => {
+    const base = demoDashboardData.portfolio[0];
+    const holdings = [45, 55].map((portfolioWeight, at) => ({ ...base, symbol: ['AAA', 'BBB'][at]!, riskState: 'normal' as typeof base.riskState, splitCheck: undefined, unrealisedPnlPercent: 1, portfolioWeight }));
+    const card = (direct: boolean) => {
+      const actions = computePortfolioActions({ holdings, cashAvailable: 0, equity: 10_000, direct });
+      expect(actions.map((action) => action.kind)).toContain('trim_concentration');
+      return render(
+        <DirectCallsProvider value={direct}>
+          <SimpleGoal goal={goal(100_000)} actions={actions} currency="USD" bookValue={10_000} cash={0} canSetTarget />
+        </DirectCallsProvider>,
+      ).container.textContent;
+    };
+
+    it('is left to its own card, so nobody is held here to a limit they did not set', () => {
+      expect(card(false)).not.toMatch(/AAA|BBB|Flagged on your book/);
+    });
+
+    it('keeps its line on the founder\'s own account', () => {
+      expect(card(true)).toMatch(/BBB is 55% of your book - concentrated.*trimming back spreads the risk/);
+    });
   });
 
   it('with four flags, shows the urgent ones and folds only the extra opportunity row', () => {

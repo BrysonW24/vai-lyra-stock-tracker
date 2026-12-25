@@ -55,6 +55,8 @@ describe('the results', () => {
     const { container } = render(<ResultsView run={run} />);
     const all = screen.queryByRole('button', { name: /View all ranked names/ });
     if (all) fireEvent.click(all);
+    // A name's card opens from its row.
+    fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Open finding' }));
     expect(screen.getByRole('button', { name: 'Close finding' })).toBeTruthy();
     expect(under(container)).toEqual([]);

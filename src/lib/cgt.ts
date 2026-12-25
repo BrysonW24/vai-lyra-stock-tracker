@@ -24,8 +24,14 @@ export const CGT_APPROACH_WINDOW_DAYS = 30;
  */
 export const CGT_CHANGE_DAY = '2027-07-01';
 
-/** Where the rule was read, and that Lyra is not the one to ask. Shown wherever the rule is stated. */
-export const CGT_SOURCE = 'Source: Australian Taxation Office, "Capital gains tax reform", updated 18 Dec 2026. For Australian residents. Lyra is not a tax adviser.';
+/** Where the rule was read, and that Lyra is not the one to ask. Shown wherever the rule is stated, a sentence to a line. */
+export const CGT_SOURCE_LINES: [string, string, string] = [
+  'Source: Australian Taxation Office, "Capital gains tax reform", updated 18 Dec 2026.',
+  'For Australian residents.',
+  'Lyra is not a tax adviser.',
+];
+/** The same in one piece, for a hover title, which has no lines. */
+export const CGT_SOURCE = CGT_SOURCE_LINES.join(' ');
 
 /**
  * What 12 months means for shares bought on `purchaseIso`, in words that stay true on both sides of the

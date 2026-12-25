@@ -56,18 +56,18 @@ const page = () => words();
 
 async function openForm(view: ReactElement) {
   render(view);
-  await screen.findByText('No paper trades yet.');
-  fireEvent.click(button('Propose a paper trade'));
+  await screen.findByText('No practice trades yet.');
+  fireEvent.click(button('Propose a practice trade'));
 }
 
 async function review() {
   fireEvent.change(screen.getByRole('textbox', { name: 'Ticker' }), { target: { value: 'msft' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Shares' }), { target: { value: '3' } });
-  fireEvent.click(button('Review paper trade'));
-  return screen.findByRole('button', { name: 'Approve paper fill' });
+  fireEvent.click(button('Review practice trade'));
+  return screen.findByRole('button', { name: 'Approve practice fill' });
 }
 
-describe('a paper fill by a reader who is not signed in, on a site with accounts', () => {
+describe('a practice fill by a reader who is not signed in, on a site with accounts', () => {
   it('keeps an Australian account in Australian dollars', async () => {
     serve({ ...empty, currency: 'AUD' });
     render(<PaperBotView />);
@@ -77,15 +77,15 @@ describe('a paper fill by a reader who is not signed in, on a site with accounts
   it('is said before the tap that approves it, and again once it has filled', async () => {
     serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
     render(<PaperBotView guest />);
-    await screen.findByText('No paper trades yet.');
+    await screen.findByText('No practice trades yet.');
     expect(screen.getByText('US$5,000')).toBeTruthy();
     // The account page is as drawn: nothing about signing in until a trade is started.
     expect(page()).not.toContain('not signed in');
-    fireEvent.click(button('Propose a paper trade'));
+    fireEvent.click(button('Propose a practice trade'));
 
     // As the form opens, with the one place to go.
     const notice = screen.getByText('You are not signed in.').closest('p')!;
-    expect(words(notice)).toContain('A paper fill is saved to an account.');
+    expect(words(notice)).toContain('A practice fill is saved to an account.');
     expect(words(notice)).toContain('A fill made now is not saved, and the practice account does not change.');
     expect(within(notice).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
 
@@ -97,7 +97,7 @@ describe('a paper fill by a reader who is not signed in, on a site with accounts
     expect(screen.getByText('You are not signed in.')).toBeTruthy();
 
     fireEvent.click(approve);
-    await screen.findByRole('heading', { name: 'Paper filled' });
+    await screen.findByRole('heading', { name: 'Practice trade filled' });
     expect(screen.getByText('This fill was not saved, and the practice account has not changed.')).toBeTruthy();
   });
 
@@ -112,14 +112,14 @@ describe('a paper fill by a reader who is not signed in, on a site with accounts
   it('is said at the command line, where a fill is typed and not tapped', async () => {
     serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
     render(<PaperBotView guest />);
-    await screen.findByText('No paper trades yet.');
+    await screen.findByText('No practice trades yet.');
     fireEvent.click(button('How it works'));
     const sheet = screen.getByRole('dialog', { name: 'How it works' });
     expect(within(sheet).getByText('You are not signed in, so a fill made here is not saved.')).toBeTruthy();
   });
 });
 
-describe('a paper fill by a reader whose fills are kept', () => {
+describe('a practice fill by a reader whose fills are kept', () => {
   it('says nothing about signing in or saving, from the form to the fill', async () => {
     serve(empty);
     await openForm(<PaperBotView />);
@@ -127,7 +127,7 @@ describe('a paper fill by a reader whose fills are kept', () => {
     const approve = await review();
     expect(page()).not.toMatch(/not signed in|not saved/);
     fireEvent.click(approve);
-    await screen.findByRole('heading', { name: 'Paper filled' });
+    await screen.findByRole('heading', { name: 'Practice trade filled' });
     expect(page()).not.toMatch(/not signed in|not saved/);
     fireEvent.click(button('Done'));
     fireEvent.click(button('How it works'));

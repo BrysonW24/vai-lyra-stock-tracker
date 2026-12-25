@@ -108,6 +108,20 @@ describe('the portfolio first view', () => {
     expect(stats.closest('details')?.open).toBe(false);
   });
 
+  it('leads with what it is worth and the last move, with the chart against the index second', () => {
+    const signals = [{ symbol: 'NVDA', priceChange1d: 20 }] as DashboardData['signals'];
+    const { container } = render(<PortfolioView data={{ ...data, signals }} firstView />);
+    const total = screen.getByRole('region', { name: 'Portfolio total' });
+    const chart = container.querySelector('[data-against-index]')!;
+    expect(chart).toBeTruthy();
+    expect(total.textContent).toMatch(/^Worth\$1,200/);
+    expect(total.textContent).toContain('Last session+$200+20.0%');
+    // Worth first, the gap to the index after it: the order changed and nothing was added or taken away.
+    expect(total.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelectorAll('[aria-label="Portfolio total"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-against-index]')).toHaveLength(1);
+  });
+
   it('ends on Company health, then Look closer, whose first row goes to the list of holdings', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const health = screen.getByRole('region', { name: 'Company health' });
@@ -160,12 +174,12 @@ describe('the capital gains date in words', () => {
   it('spells out the date on the phone list, without a hover', () => {
     const { container } = render(<PortfolioView data={data} />);
     const phone = container.querySelector('[data-view="list"] [data-cgt-words]');
-    expect(phone?.textContent).toMatch(/^Held 12 months in \d+ days\. The capital gains tax discount is replaced for gain made from 1 July 2027\.$/);
+    expect(phone?.textContent).toMatch(/^Held 12 months in \d+ days: the capital gains tax discount is replaced for gain made from 1 July 2027\.$/);
   });
 
   it('covers each state', () => {
-    expect(cgtWords({ state: 'eligible', daysToAnniversary: -3 })).toBe('Held over 12 months. The capital gains tax discount is replaced for gain made from 1 July 2027.');
-    expect(cgtWords({ state: 'approaching', daysToAnniversary: 1 })).toBe('Held 12 months in 1 day. The capital gains tax discount is replaced for gain made from 1 July 2027.');
+    expect(cgtWords({ state: 'eligible', daysToAnniversary: -3 })).toBe('Held over 12 months: the capital gains tax discount is replaced for gain made from 1 July 2027.');
+    expect(cgtWords({ state: 'approaching', daysToAnniversary: 1 })).toBe('Held 12 months in 1 day: the capital gains tax discount is replaced for gain made from 1 July 2027.');
     expect(cgtWords({ state: 'building', daysToAnniversary: 200 })).toBeNull();
   });
 });

@@ -70,8 +70,12 @@ describe('the check before a planned trade', () => {
     expect(check().getByText('12 months held')).toBeTruthy();
     expect(taxLine()).toBe('Bought today, you reach 12 months held on 24 Dec 2027');
     // Bought before the rule changes on 1 July 2027: the discount is promised only for gain made before it.
-    expect(check().getByText('After 12 months, the 50% capital gains tax discount can apply to gain made before 1 July 2027. Gain made from 1 July 2027 gets no discount: the cost is adjusted for inflation instead.')).toBeTruthy();
-    expect(check().getByText(/Australian Taxation Office.*Lyra is not a tax adviser\.$/)).toBeTruthy();
+    expect(check().getByText('After 12 months, the 50% capital gains tax discount can apply to gain made before 1 July 2027.')).toBeTruthy();
+    expect(check().getByText('Gain made from 1 July 2027 gets no discount: the cost is adjusted for inflation instead.')).toBeTruthy();
+    // Where it was read and who to ask, a sentence to a line.
+    expect(check().getByText(/^Source: Australian Taxation Office.*updated 18 Dec 2026\.$/)).toBeTruthy();
+    expect(check().getByText('For Australian residents.')).toBeTruthy();
+    expect(check().getByText('Lyra is not a tax adviser.')).toBeTruthy();
     expect(check().queryByText(/discount starts/)).toBeNull();
     expect(check().getByText('24 Dec 2027')).toBeTruthy();
     // Nothing of this name is held, so there is no sale to check and no warning about what is held.
@@ -93,7 +97,8 @@ describe('the check before a planned trade', () => {
     card();
     pick();
     expect(taxLine()).toBe('Bought today, you reach 12 months held on 1 Jul 2028');
-    expect(check().getByText('Shares bought from 1 July 2027 get no 50% capital gains tax discount. After 12 months, their cost is adjusted for inflation instead.')).toBeTruthy();
+    expect(check().getByText('Shares bought from 1 July 2027 get no 50% capital gains tax discount.')).toBeTruthy();
+    expect(check().getByText('After 12 months, their cost is adjusted for inflation instead.')).toBeTruthy();
     expect(check().queryByText(/can apply/)).toBeNull();
   });
 

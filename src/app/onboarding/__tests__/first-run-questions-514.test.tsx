@@ -106,10 +106,11 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     expect(push).toHaveBeenCalledWith('/welcome');
   });
 
-  it('is nine short questions, each with Skip, and skipping the last lands home', async () => {
+  it('is nine short questions and the optional goal, each with Skip, and skipping the last lands home', async () => {
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Question 1', ...Array.from({ length: 8 }, (_, i) => `Question ${i + 2} of 9`)]);
+    // The goal is asked of an account before alerts. It is optional, so it is not one of the nine.
+    expect(seen).toEqual(['Question 1', ...Array.from({ length: 7 }, (_, i) => `Question ${i + 2} of 9`), 'Optional', 'Question 9 of 9']);
     expect(replace).toHaveBeenCalledWith('/');
   });
 

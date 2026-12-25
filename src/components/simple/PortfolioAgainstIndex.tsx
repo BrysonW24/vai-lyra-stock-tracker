@@ -9,8 +9,7 @@ import { SpanSwitch } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { SKELETON } from '@/components/phone/Figure';
 import type { ClosesRange } from '@/lib/market/daily-closes';
-import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
-import { inAustralianDollars, type InAustralianDollars } from '@/lib/market/in-australian-dollars';
+import { inAustralianDollars, rateFacts, type InAustralianDollars } from '@/lib/market/in-australian-dollars';
 import { canChartHome, canDrawYou, YOUR_LABELS, youCard, type YouCard } from '@/lib/portfolio-first-card';
 import { rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -69,27 +68,12 @@ function cardFor(holdings: PortfolioHolding[], { market, closes, actions }: Read
   return { card: youCard(inAud.holdings, inAud.market, inAud.closes, inAud.actions, span, YOUR_LABELS, 'AUD'), inAud };
 }
 
-const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
 /** What the opened card says of the money both lines are in, and of the rates when there are any. */
 function moneyFacts(inAud: InAustralianDollars | undefined): string[] {
   if (!inAud) return ['Both lines are in US dollars.', 'Daily closes: Yahoo Finance.'];
-  const other = inAud.leftOut.filter(({ why }) => why === 'currency').map(({ symbol }) => symbol);
-  const unrated = inAud.leftOut.filter(({ why }) => why === 'rate').map(({ symbol }) => symbol);
-  return [
-    "Both lines are in Australian dollars, each day at that day's exchange rate.",
-    // The bank is shut on some days New York is open, so the rate's day is said as the index's only when it is.
-    ...(inAud.valuedOn
-      ? [inAud.valuedOn.published === inAud.valuedOn.day
-          ? `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the day the ${INDEX} last closed.`
-          : `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the last one published before the ${INDEX} closed on ${shortDay(inAud.valuedOn.day)}.`]
-      : []),
-    ...(other.length ? [`Left out, priced in another currency: ${[...new Set(other)].join(', ')}.`] : []),
-    ...(unrated.length ? [`Left out, with no exchange rate for a day of its own: ${[...new Set(unrated)].join(', ')}.`] : []),
-    'Daily closes: Yahoo Finance.',
-    `Exchange rates: ${RATES_CREDIT.name}.`,
-    `${RATES_CREDIT.worked}.`,
-  ];
+  const said = rateFacts(inAud, INDEX);
+  // Whose closes, then whose rates: the last two lines of the rate's own facts are its credit.
+  return [...said.slice(0, -2), 'Daily closes: Yahoo Finance.', ...said.slice(-2)];
 }
 
 /**

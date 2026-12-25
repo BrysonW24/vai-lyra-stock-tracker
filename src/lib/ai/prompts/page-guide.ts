@@ -31,7 +31,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
         ? ['Notification limits', 'Solo shows changes while Lyra is open. There is no notification delivery in Solo. The free account link is optional. Never suggest connecting a delivery channel or sending a test from Solo.']
         : ['Notifications', [
             ...(visitor ? ['The reader is looking around without an account, so these settings are switched off until they sign in or create an account.'] : []),
-            'Send to lists delivery channels and Tell me about selects alerts. Minimum score filters by relevance. Quiet hours opens the schedule. Save keeps the settings and is separate from Send a test, which needs push enabled on that device. An account set to briefings only shows fewer of these. Never assume a channel is connected or claim a message was delivered.',
+            'Send to lists delivery channels and Tell me about selects alerts. How many chooses more or fewer alerts by score. Quiet hours opens the schedule. Save keeps the settings and is separate from Send a test, which needs push enabled on that device. An account set to briefings only shows fewer of these. Never assume a channel is connected or claim a message was delivered.',
           ].join(' ')];
     case '/themes':
       return ['World Radar', 'Dated written research on themes and their companies. Highest score ranks confidence in the written case, Most capital ranks capital going in, and Least crowded puts lower crowding first. The scores run from 0 to 100. They are neither live scan scores nor probabilities. Open a theme for its companies.'];
@@ -45,8 +45,14 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['Gov Awards', 'US government contracts from USAspending that match tracked companies. Use Largest or Newest and open an award for its details. A complete search with no matches differs from a failed or partial search. AusTender and GrantConnect are not connected. An award amount does not establish profit.'];
     case '/goal':
       return ['Your goal', "The road to the reader's own goal: past stretches of the US share market as long as the goal is away, replayed from what they have now. The count is of stretches that overlap, so never call it a chance, odds or a forecast. The band is where the middle 8 in 10 stood. Tax, fees and the currency are left out, and a few names can swing much further than the market."];
+    case '/goal/pictures':
+      return ['Your goal in six pictures', "Six cards, each one figure, one picture and one line: growth on growth, adding each month or all at once, what fees take, one share or many, how often the US share market's years fell, and its long-run average. Cards 1 to 4 are arithmetic on the reader's own goal and holdings, or on an example when they have no goal. The market cards are whole past years of US shares in US dollars. None of it is a forecast. The two limits are the reader's own answers: never suggest a figure for either."];
     case '/goal/set':
       return ['Set a goal', 'Four boxes: a dollar target or a growth rate, a date, what they have now and what they add each month. The answer is arithmetic on those four, never a forecast. Never say a goal is good or bad, or what to buy to reach it.'];
+    case '/test-an-idea':
+      return ['Test an idea', "Four cards on one page: the reader's real goal against its path, today's idea with what past setups like it did one by one, their pretend trades under way, and whether the newest one beat its index fund; the goal is real money and the trades are pretend money, so never mix the two, never turn the counts into a rate or a chance, and never tell the reader to buy or sell."];
+    case '/goal/why':
+      return ['Why you are ahead or behind', "What the reader's path to their goal assumed since it started, beside what happened: what they said they added each month, and what each share did since that day, at today's exchange rate. A month not answered is not in what they added: never say it was missed. What is left over is shown as Everything else, and Lyra does not know its cause. The market is shown beside their shares and is never the cause. Being behind is not a fault and never a reason to buy or sell. A share with no first price stops the sum and is named. Never guess it."];
     case '/saved':
       return ['Saved', [
         'Bookmarks are saved on this device. Find a name opens Radar when the list is empty. Tap a saved row to compare its original figures with the latest available scan, edit a note, add the name to Watchlist or remove the bookmark.',
@@ -62,7 +68,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['the Trade log', [
         'The Trade log is the reader’s own record of buys and sells, newest first by default. An empty log says no trades have been logged yet. Explain "fill price" as the price recorded for each share. Cash shows money in or out including any fee. Open an applied entry to record a reason. Undo reverses the log entry after confirmation and cannot reverse a broker trade.',
         reader === 'account'
-          ? 'The reader is signed in. This page has no form to log a trade. They log a buy by telling Lyra in chat, then confirming the card, and it then appears here. A sale cannot be logged yet, here or in chat: they can change or remove the holding in Portfolio instead.'
+          ? 'The reader is signed in. This page has no form to log a trade. They log a buy or a sale they made by telling Lyra in chat, then confirming the card, and it then appears here. A sale needs the shares sold and the price of each, typed like "I sold 10 shares of NVDA at $180". Logging records what they did and places no order.'
           : 'Log a trade opens Bought or Sold, Ticker, Shares and Price per share. Logging updates the device portfolio. The log is kept on this device, with no sign-in needed.',
         'Do not claim to see their entries unless trade history is present in the context.',
       ].join(' ')];
@@ -72,7 +78,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['Live trading', 'Live trading is off. The example blocked order uses a made-up ticker. Safety switches are display only. There is no activation control and no broker execution. Open the Paper Bot leads to simulated practice only. Never offer to enable trading or place an order.'];
     case '/paper-bot':
       return ['Paper Bot', [
-        'Simulated practice with pretend money, on a page headed Practice account. Propose a paper trade starts a draft. Review paper trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve paper fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
+        'Simulated practice with pretend money, on a page headed Practice account. Propose a practice trade starts a draft. Review practice trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve practice fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
         ...(visitor ? ['A visitor is not signed in, so a fill made now is not saved. Saving one needs an account.'] : []),
         ...(solo ? ['Solo keeps practice fills only while its server is running, so they can disappear.'] : []),
       ].join(' ')];
