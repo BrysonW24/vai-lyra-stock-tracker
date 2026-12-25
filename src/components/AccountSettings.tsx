@@ -37,6 +37,8 @@ import { OWN_KEY_ID, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers
 import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { NAME_MAX, emailProblem, nameProblem } from '@/components/forms/checks';
+import { SKELETON } from '@/components/phone/Figure';
+import { currencySign } from '@/lib/format';
 
 // One consistent sans face across every field so the form reads calm, not typewriter-bouncy. Genuinely
 // tabular data (tables, code, tickers) keeps font-mono elsewhere; prose inputs like name/email do not.
@@ -67,6 +69,20 @@ function SavedTick({ show }: { show: boolean }) {
     <span className="inline-flex items-center gap-1 font-mono text-xs text-positive">
       <Check size={13} /> Saved
     </span>
+  );
+}
+
+/** Profile while this device's copy is being read: the form's own shape, so nothing it says is taken back. */
+function ProfileOutline() {
+  return (
+    <section aria-label="Profile" aria-busy="true" className="terminal-panel grid gap-[12px] rounded-panel p-4">
+      <p role="status" className="sr-only">Loading your profile</p>
+      <div aria-hidden className="flex items-center gap-[12px]">
+        <span className={`h-[56px] w-[56px] shrink-0 ${SKELETON} !rounded-full`} />
+        <span data-skeleton className={`h-[40px] w-1/2 ${SKELETON}`} />
+      </div>
+      {[0, 1, 2].map((field) => <span key={field} aria-hidden data-skeleton className={`block h-[64px] ${SKELETON}`} />)}
+    </section>
   );
 }
 
@@ -131,6 +147,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         ? { title: 'Profile', subtitle: '' }
       : SECTION_HEADERS[section];
   const [profile, setProfile] = useState<AccountProfile>(DEFAULT_PROFILE);
+  const [profileRead, setProfileRead] = useState(false);
 
   const [profileSaved, setProfileSaved] = useState(false);
   const [aiSaved, setAiSaved] = useState(false);
@@ -217,6 +234,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
   useEffect(() => {
     setProfile(loadProfile());
+    setProfileRead(true);
     setAi(loadAi());
     setAgentActions(loadAgent().actionsEnabled);
   }, []);
@@ -396,14 +414,17 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         sub={section === 'ai' ? undefined : sectionHeader.subtitle} />
 
       <div className="space-y-2.5">
-        {section === 'profile' && (
-        // account-profile.html: the form alone in one card, the page title above it, then the one primary
-        // button and the line that says where it is saved, both under the card.
+        {section === 'profile' && !profileRead && <ProfileOutline />}
+        {section === 'profile' && profileRead && (
+        // account-profile-v3.html: one card that opens on the reader as Lyra shows them, following the fields
+        // under it as they type, then the one primary button and the line that says where it is saved.
         <>
+        {/* A save that failed, as drawn: the red notice first, Try again, and a foot line that says nothing changed. */}
+        {profileSaveError && <Notice kind="trouble" headline="Not saved" lines={[profileSaveError]} />}
         <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
           <div className="space-y-2.5">
             <div>
-              {/* The render's .who: the 56px icon, then Change icon beside it. */}
+              {/* The 56px icon, the name large with the currency and region under it, then Change icon. */}
               <div className="flex items-center gap-[12px]">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
@@ -419,7 +440,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <label htmlFor="acct-emoji" className="inline-flex min-h-11 cursor-pointer items-center text-sub font-medium text-blue-info">Change icon</label>
+                {/* A long name is cut here and never wraps, so typing one cannot move the fields; the box below holds all of it. */}
+                <div data-testid="profile-shown" className="min-w-0 flex-1 max-[374px]:min-h-[68px]">
+                  <p className="truncate text-title font-bold tracking-[-0.01em] text-ink">{profile.displayName.trim() || 'Your name'}</p>
+                  <p className="text-sub text-ink-3">{[shownCurrency ? currencySign(shownCurrency) : '', profile.region].filter(Boolean).join(' · ')}</p>
+                </div>
+                <label htmlFor="acct-emoji" className="inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespace-nowrap text-sub font-medium text-blue-info">Change icon</label>
               </div>
             </div>
             <div>
@@ -495,8 +521,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             </div>
           </div>
         </section>
-        {/* A save that failed, as drawn: the red notice, Try again, and a foot line that says nothing changed. */}
-        {profileSaveError && <Notice kind="trouble" headline="Not saved" lines={[profileSaveError]} />}
         <div className="grid gap-1">
           <Action block onClick={commitProfile}>{profileSaveError ? 'Try again' : 'Save'}</Action>
           <SavedTick show={profileSaved} />
