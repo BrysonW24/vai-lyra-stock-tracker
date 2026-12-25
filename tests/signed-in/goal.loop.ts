@@ -39,10 +39,12 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }, info)
     await amount.fill('50000');
     await goal.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(goal.getByText(/^Towards .*50,000$/)).toBeVisible();
-    // Home keeps this card under Customise until a reader adds it, so the next visit opens it
-    // by the address the app's own "change your goal" links use.
-    await page.goto('/?goal=1');
-    await expect(page.locator('#goal').getByText(/^Towards .*50,000$/)).toBeVisible();
+    // Home keeps this card under Customise until the reader adds it, and one press here does. It is pressed after the
+    // card has the goal, so the button has to outlast the page's own refresh.
+    await goal.getByRole('button', { name: 'Show it on Home' }).click();
+    await expect(goal.getByRole('status').filter({ hasText: 'On your Home' })).toBeVisible();
+    await page.goto('/');
+    await expect(page.locator('[data-home-widgets] [data-widget="goal-cockpit"]').getByText(/^Towards .*50,000$/)).toBeVisible();
   });
 
   await test.step('see an idea with its evidence', () => openTheIdea(page));
@@ -83,24 +85,30 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }, info)
   });
 });
 
-test('signed in: an amount typed before the app has started is kept, and saves', async ({ page }) => {
-  // A slow phone: the page is there to type in while the app's own scripts are still on their way.
+/** A slow phone: the page is there to type in while the app's own scripts are still on their way. */
+async function typeEarly(page: Page, amount: string) {
   let arrive = () => {};
   const arrived = new Promise<void>((resolve) => { arrive = resolve; });
   await page.route('**/_next/static/**/*.js*', async (route) => {
     await arrived;
     await route.fallback();
   });
-  await signIn(page);
   await page.goto('/?goal=1', { waitUntil: 'commit' });
-  const goal = page.locator('#goal');
-  const amount = goal.getByLabel('Your goal amount');
-  await amount.fill('50000');
+  const box = page.locator('#goal').getByLabel('Your goal amount');
+  await box.fill(amount);
   arrive();
-  await started(amount);
-  await expect(amount).toHaveValue('50000');
-  await goal.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(goal.getByText(/^Towards .*50,000$/)).toBeVisible();
+  await started(box);
+  await expect(box).toHaveValue(amount);
+  await page.locator('#goal').getByRole('button', { name: 'Save', exact: true }).click();
+}
+
+test('signed in: an amount typed before the app has started is kept, and saves', async ({ page }) => {
+  await signIn(page);
+  await typeEarly(page, '50000');
+  await expect(page.locator('#goal').getByText(/^Towards .*50,000$/)).toBeVisible();
+  // With a goal already saved, Save once put the old amount back without a word.
+  await typeEarly(page, '60000');
+  await expect(page.locator('#goal').getByText(/^Towards .*60,000$/)).toBeVisible();
 });
 
 test('Look around: the same idea, evidence and risk rules, and a plain ask to sign in before anything is kept', async ({ page }) => {
@@ -108,6 +116,7 @@ test('Look around: the same idea, evidence and risk rules, and a plain ask to si
 
   await page.goto('/?goal=1');
   await expect(page.locator('#goal').getByText('Sign in to set a goal').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show it on Home' })).toHaveCount(0);
 
   await openTheIdea(page);
   await tryIt(page).click();
