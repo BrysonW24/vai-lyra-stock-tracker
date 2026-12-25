@@ -9,11 +9,11 @@
  * for the same trading days. The cost of buying and selling comes off the idea only. The amounts are added up, not
  * compounded: ideas overlap, so `putIn` is what was put in across all of them, not the size of an account.
  *
- * EVERY IDEA IS COUNTED SOMEWHERE. `compared + waiting + noPrice + noFund = ideas`. An idea whose days are up with no
+ * EVERY IDEA IS COUNTED SOMEWHERE. `compared + waiting + noPrice + noResult + noFund = ideas`. An idea whose days are up with no
  * price (a stock that stopped trading, was bought out, or could not be read) and one with no fund figure for its days
  * (a split in its window, a stock no longer scanned, or an ASX name) are named, because leaving them out unsaid could
  * flatter or hurt the picks. The nightly job saves no row at all for a flag with too few later prices, so the
- * flags themselves can be handed in as `raised`. Without them `raisedChecked` is false, and the page must not say
+ * flags themselves can be handed in as `raised`: one whose days are up with no row is `noResult`. Without them `raisedChecked` is false, and the page must not say
  * that every idea is here.
  *
  * WHAT THE FIGURES ARE. Prices only: dividends are left out of both sides, never one. The fund is the Nasdaq-100
@@ -45,6 +45,17 @@ export interface ProofIdea {
   day: string;
 }
 
+/** An idea with both figures, in percent over its days: its own after costs, and the fund's. */
+export interface FinishedIdea extends ProofIdea {
+  pickPct: number;
+  fundPct: number;
+}
+
+export interface RunningIdea extends ProofIdea {
+  /** Its last trading day, YYYY-MM-DD. It may be past: the result can take a few nights to be saved. Null beyond the exchange calendar. */
+  endsOn: string | null;
+}
+
 export interface ProofMoney {
   putIn: number;
   /** What it came to in the ideas, after costs. */
@@ -67,8 +78,14 @@ export interface PicksProof {
   compared: number;
   /** Their days are not up, or the nightly job may still save them. */
   waiting: number;
-  /** Their days are up and there is no price to measure by. */
+  /** The compared ideas one by one, winner or loser, newest first. */
+  finished: FinishedIdea[];
+  /** The waiting ideas one by one, newest first. */
+  running: RunningIdea[];
+  /** A row is saved, their days are up and there is no price to measure by. */
   noPrice: ProofIdea[];
+  /** Flagged, their days are up, and no row was ever saved. Known only when `raisedChecked`. */
+  noResult: ProofIdea[];
   /** They have a result and no fund figure over the same days. */
   noFund: ProofIdea[];
   /** Whether the flags themselves were read, so an idea with no saved row is counted too. */
@@ -81,6 +98,8 @@ export interface PicksProof {
   few: boolean;
   /** The market test's own verdict, over 20 days. */
   mark: PassMark;
+  /** The verdict under the way setups were first counted, which score-test.ts reports beside `mark` always. It decides nothing here. Null with no rows. */
+  firstMark: PassMark | null;
   /** True only when that test has passed, and only over the 20 days it is about. While false, no words may say the picks beat the fund. */
   mayClaim: boolean;
   /** The average scanned stock beat the fund too, so a lead here is the list's and not the score's. */
@@ -119,30 +138,33 @@ export function picksProof(
   const saved = setups.filter((row) => row.signal_status === STRONG);
   const never = raised ? unsaved(raised, saved, start, restartedOn) : [];
 
-  const compared: Array<{ idea: ProofIdea; picks: number; fund: number }> = [];
+  const finished: FinishedIdea[] = [];
+  const running: RunningIdea[] = [];
   const noPrice: ProofIdea[] = [];
+  const noResult: ProofIdea[] = [];
   const noFund: ProofIdea[] = [];
-  let waiting = 0;
 
-  const unmeasured = (row: RaisedFlag) => {
+  const unmeasured = (row: RaisedFlag, over: ProofIdea[]) => {
     const idea = ideaOf(row);
     const lastSave = tradingDayAfter(idea.day, DAYS[horizon] + DAYS_TO_SAVE, exchangeOf(idea.symbol));
-    if (lastSave === null || dayOn(now, idea.symbol) <= lastSave) waiting += 1;
-    else noPrice.push(idea);
+    if (lastSave === null || dayOn(now, idea.symbol) <= lastSave) running.push({ ...idea, endsOn: tradingDayAfter(idea.day, DAYS[horizon], exchangeOf(idea.symbol)) });
+    else over.push(idea);
   };
 
   for (const row of saved) {
     const result = row[`return_${horizon}`];
     const held = row[`index_return_${horizon}`];
-    if (!isNumber(result)) unmeasured(row);
+    if (!isNumber(result)) unmeasured(row, noPrice);
     else if (!isNumber(held)) noFund.push(ideaOf(row));
-    else compared.push({ idea: ideaOf(row), picks: each * (1 + (result - ROUND_TRIP_COST_PCT) / 100), fund: each * (1 + held / 100) });
+    else finished.push({ ...ideaOf(row), pickPct: result - ROUND_TRIP_COST_PCT, fundPct: held });
   }
-  never.forEach(unmeasured);
+  never.forEach((row) => unmeasured(row, noResult));
+  const newestFirst = (a: ProofIdea, b: ProofIdea) => b.day.localeCompare(a.day) || a.symbol.localeCompare(b.symbol);
+  finished.sort(newestFirst);
+  running.sort(newestFirst);
 
-  const sum = (side: 'picks' | 'fund') => compared.reduce((total, one) => total + one[side], 0);
-  const [picks, fund] = [sum('picks'), sum('fund')];
-  const days = compared.map(({ idea }) => idea.day).sort();
+  const cameTo = (side: 'pickPct' | 'fundPct') => finished.reduce((total, one) => total + each * (1 + one[side] / 100), 0);
+  const [picks, fund] = [cameTo('pickPct'), cameTo('fundPct')];
   const test = testScore(rows, restartedOn);
 
   return {
@@ -150,18 +172,22 @@ export function picksProof(
     basis: 'hourly',
     fund: 'QQQ',
     dividends: 'left_out_of_both',
-    from: days[0] ?? null,
-    to: days[days.length - 1] ?? null,
+    from: finished[finished.length - 1]?.day ?? null,
+    to: finished[0]?.day ?? null,
     ideas: saved.length + never.length,
-    compared: compared.length,
-    waiting,
+    compared: finished.length,
+    waiting: running.length,
+    finished,
+    running,
     noPrice,
+    noResult,
     noFund,
     raisedChecked: raised !== null,
-    money: compared.length ? { putIn: each * compared.length, picks, fund, gap: picks - fund } : null,
-    beatFund: compared.filter((one) => one.picks > one.fund).length,
-    few: compared.length < MIN_SAMPLE_FOR_CONFIDENCE,
+    money: finished.length ? { putIn: each * finished.length, picks, fund, gap: picks - fund } : null,
+    beatFund: finished.filter((one) => one.pickPct > one.fundPct).length,
+    few: finished.length < MIN_SAMPLE_FOR_CONFIDENCE,
     mark: test.passMark,
+    firstMark: test.firstCounting?.passMark ?? null,
     mayClaim: test.passMark === 'passed' && horizon === '20d',
     listBeatFund: test.listBeatFund,
   };

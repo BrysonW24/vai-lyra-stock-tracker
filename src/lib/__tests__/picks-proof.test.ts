@@ -63,12 +63,31 @@ describe('the money', () => {
   });
 });
 
+describe('one by one', () => {
+  it('gives each finished idea its own figure after costs and the fund\'s, newest first, and they add up to the money', () => {
+    const proof = picksProof([idea('AAA', 0, 10, 4), idea('BBB', 1, -20, 4)], { now: LATER });
+    expect(proof.finished.map(({ symbol, day }) => [symbol, day])).toEqual([['BBB', '2026-06-16'], ['AAA', '2026-06-15']]);
+    // A round trip costs 0.3: 10 is 9.7 and -20 is -20.3. The fund pays none.
+    expect(proof.finished.map(({ pickPct }) => pickPct)).toEqual([expect.closeTo(-20.3, 9), expect.closeTo(9.7, 9)]);
+    expect(proof.finished.map(({ fundPct }) => fundPct)).toEqual([4, 4]);
+    expect(proof.finished.reduce((sum, { pickPct }) => sum + 1000 + 10 * pickPct, 0)).toBeCloseTo(proof.money!.picks, 6);
+  });
+
+  it('gives a running idea the last of its trading days, saved row or not', () => {
+    // 20 trading days from Monday 15 June 2026: 19 June and 3 July are holidays in New York, so it is Wednesday 15 July.
+    const running = [{ symbol: 'AAA', day: '2026-06-15', endsOn: '2026-07-15' }];
+    const now = new Date('2026-06-25T20:00:00Z');
+    expect(picksProof([idea('AAA', 0, null, null)], { now }).running).toEqual(running);
+    expect(picksProof([], { now, raised: [flag('AAA', 0)] })).toMatchObject({ running, waiting: 1, noResult: [] });
+  });
+});
+
 describe('every idea is counted somewhere', () => {
   it('names an idea whose price stopped, and one with no fund figure', () => {
     const proof = picksProof([idea('GOOD', 0, 5, 1), idea('GONE', 0, null, null), idea('BOUGHT', 1, 30, null)], { now: LATER });
     expect(proof.noPrice).toEqual([{ symbol: 'GONE', day: '2026-06-15' }]);
     expect(proof.noFund).toEqual([{ symbol: 'BOUGHT', day: '2026-06-16' }]);
-    expect(proof.compared + proof.waiting + proof.noPrice.length + proof.noFund.length).toBe(proof.ideas);
+    expect(proof.compared + proof.waiting + proof.noPrice.length + proof.noResult.length + proof.noFund.length).toBe(proof.ideas);
     expect(proof.money!.putIn).toBe(1000);
   });
 
@@ -82,11 +101,13 @@ describe('every idea is counted somewhere', () => {
     const raised = [flag('GOOD', 0), flag('GOOD', 0.1), flag('GONE', 2), flag('GONE', 2.1), { ...flag('MAYBE', 2), signal_status: 'watchlist_setup' }];
     const proof = picksProof([idea('GOOD', 0, 5, 1)], { now: LATER, raised });
     expect(proof).toMatchObject({ ideas: 2, compared: 1, raisedChecked: true });
-    expect(proof.noPrice.map((one) => one.symbol)).toEqual(['GONE']);
+    // No row was saved, which is not the same as a saved row with no price.
+    expect(proof.noResult).toEqual([{ symbol: 'GONE', day: '2026-06-17' }]);
+    expect(proof.noPrice).toEqual([]);
   });
 
   it('counts the flags even when no row was saved at all', () => {
-    expect(picksProof([], { now: LATER, raised: [flag('GONE', 0), flag('GONE', 40)] }).noPrice).toHaveLength(2);
+    expect(picksProof([], { now: LATER, raised: [flag('GONE', 0), flag('GONE', 40)] }).noResult).toHaveLength(2);
   });
 
   it('says when the flags themselves were not read', () => {
@@ -117,6 +138,16 @@ describe('what may be claimed', () => {
   it('may claim once the test has passed, over its own 20 days and no other', () => {
     expect(picksProof(run(3), { now: LATER })).toMatchObject({ mark: 'passed', mayClaim: true });
     expect(picksProof(run(3), { now: LATER, horizon: '60d' })).toMatchObject({ mark: 'passed', mayClaim: false });
+  });
+
+  it('gives the first counting\'s verdict beside it, and claims nothing from that one alone', () => {
+    const rows = run(3);
+    expect(picksProof(rows, { now: LATER }).firstMark).toBe(testScore(rows).firstCounting!.passMark);
+    // One stock flagged again after nine days off the list: two setups as first counted, one now.
+    const again = [idea('AAA', 0, 5), idea('AAA', 9, 5)];
+    expect(testScore(again).firstCounting!.setups).toBe(2);
+    expect(picksProof(again, { now: LATER })).toMatchObject({ ideas: 1, firstMark: 'too_early', mayClaim: false });
+    expect(picksProof([], { now: LATER }).firstMark).toBeNull();
   });
 
   it('says the picks came out behind when they did', () => {
