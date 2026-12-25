@@ -204,6 +204,8 @@ function pulseChip(move: InstrumentMove): string {
 export function WorldBoardView({ snapshot, mood = null, shares = null, open }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null; /** Lyra's Market mood for US shares. */ shares?: MoodRead | null; /** Starts open, one line a region, as the Full read page draws it. */ open?: boolean }) {
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
+  // The names techPulse counts, a market shut since an earlier day among them: its five sessions end on that day.
+  const pulsed = snapshot.moves.filter((move) => move.tech && !move.themeOnly && move.change5d !== null);
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
   // The closed row counts the last close, as the region cards do. The five-session pulse is under Themes and sources.
   const summary = techBreadth(snapshot.moves);
@@ -233,7 +235,7 @@ export function WorldBoardView({ snapshot, mood = null, shares = null, open }: {
             <div className="space-y-1 rounded-control bg-well p-3">
               <p className="text-xs text-ink">
                 <span className="font-semibold">Tech pulse: {PULSE_WORDS[pulse.level]}.</span> {pulse.down5d} of {pulse.count} technology names and gauges are down over
-                five sessions (average {formatChange(pulse.avg5d)}).
+                the five sessions to {pulsed.length ? countedOn(pulsed) : 'the latest close'}. Average {formatChange(pulse.avg5d)}.
               </p>
               {pulse.worst.length ? <p className="text-xs text-ink-muted">Biggest falls: {pulse.worst.map(pulseChip).join(' · ')}</p> : null}
             </div>
