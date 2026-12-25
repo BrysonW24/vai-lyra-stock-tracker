@@ -123,13 +123,13 @@ describe('the lessons as written', () => {
     lesson.title,
     lesson.learned,
     ...lesson.cards.flatMap((card) =>
-      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, 'says' in card.tryIt ? card.tryIt.says : card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
     ),
   ];
 
   it('lists only what is written, track by track', () => {
-    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['reading-patterns', 7], ['the-calendar', 4], ['putting-it-together', 5], ['what-you-can-own', 5]]);
-    expect(LESSON_COUNT).toBe(40);
+    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['reading-patterns', 7], ['the-calendar', 4], ['putting-it-together', 5], ['what-you-can-own', 5], ['orders-and-instruments', 7]]);
+    expect(LESSON_COUNT).toBe(47);
   });
 
   it('gives every lesson a stable id, unique in its track, that its link opens', async () => {
