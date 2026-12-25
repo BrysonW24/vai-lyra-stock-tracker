@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
 
 import { LessonPlayer } from '@/components/education/LessonPlayer';
 import { breakEvens } from '@/components/ScreenKitShaded';
-import { TRACKS, getLesson, getTrack, lessonLink, lessonNumber, shownNumber } from '@/lib/lessons';
+import { TRACKS, getLesson, getTrack, lessonLink, lessonNumber } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(installMemoryStorage);
@@ -32,7 +32,7 @@ describe('Orders and instruments', () => {
     // The ids the lessons list finds each tile's shape by.
     expect(track.lessons.map((lesson) => lesson.id)).toEqual(['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'options-selling-a-call', 'margin-loans', 'leveraged-and-inverse-funds', 'futures', 'cfds']);
     expect(lessonNumber(TRACK, 'options-a-put')).toBe(5);
-    expect(track.lessons.map((lesson, index) => [shownNumber(track, index + 1), lesson.title])).toEqual([
+    expect(track.lessons.map((lesson) => [lessonNumber(TRACK, lesson.id), lesson.title])).toEqual([
       [1, 'Order types'],
       [2, 'Stops and stop-limits'],
       [3, 'Short selling'],

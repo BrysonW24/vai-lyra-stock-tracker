@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, CalendarDays, ChartLine, ClipboardList, Compass, Gauge, GraduationCap, Landmark, Network, Play, Shapes, Smile, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowLeftRight, CalendarDays, ChartLine, ClipboardList, Compass, Gauge, GraduationCap, Landmark, Network, Play, Shapes, Smile, type LucideIcon } from 'lucide-react';
 import { Action, HeadlineFigure, ListCard, Notice, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { LocalTime } from '@/components/LocalTime';
 import { LessonsLine, useProgressUnread } from '@/components/education/LessonsLine';
@@ -88,6 +88,7 @@ const TRACK_TILE: Record<string, { icon: LucideIcon; group: TileGroup }> = {
   'lyra-itself': { icon: Compass, group: 'learn' },
   'how-markets-fit-together': { icon: Network, group: 'desk' },
   'managing-emotions': { icon: Smile, group: 'practice' },
+  'how-markets-behave': { icon: Activity, group: 'desk' },
   'reading-a-chart': { icon: ChartLine, group: 'research' },
   'indicators-and-their-limits': { icon: Gauge, group: 'research' },
   'the-calendar': { icon: CalendarDays, group: 'discover' },
