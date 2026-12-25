@@ -75,7 +75,7 @@ describe('the page of what changed', () => {
     vi.spyOn(reader, 'readWorldToday').mockResolvedValue({ status: 'ok', latest: day, full: day });
     const { default: Page } = await import('@/app/world/changed/page');
     const view = render(await Page());
-    expect(view.container.textContent).toContain('1 of 2 charts read · to Thu 24 Dec');
+    expect(view.container.textContent).toContain('1 changed of 2 charts read · to Thu 24 Dec');
   });
 });
 

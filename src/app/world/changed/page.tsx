@@ -20,7 +20,7 @@ export default async function WorldChangedPage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
-        <PageHeader title={TITLE} sub={world ? `${world.changed.charts} of ${world.read} charts read · to ${dayLabel(world.day)}` : read.status === 'failed' ? 'Could not load' : undefined} backHref="/world" />
+        <PageHeader title={TITLE} sub={world ? `${world.changed.charts} changed of ${world.read} charts read · to ${dayLabel(world.day)}` : read.status === 'failed' ? 'Could not load' : undefined} backHref="/world" />
         {world ? <WhatChanged world={world} page /> : null}
         {read.status === 'failed' ? (
           <>
