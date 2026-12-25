@@ -102,6 +102,14 @@ describe('nothing is added, and the reader is told', () => {
     expect(held()).toEqual(saved);
   });
 
+  it('and a holding saved with no purchase date is told that adding the date is one way on', async () => {
+    // Paid about nine times today's price, with no day: it could be from before the split, and nothing says so.
+    const saved: LocalHolding = { symbol: 'NVDA', quantity: 5, averageBuyPrice: 1000 };
+    const said = await add(saved, { quantity: '2', averageBuyPrice: '110' });
+    expect(said).toBe(`NVDA had a 10-for-1 split on ${SPLIT_DAY}, and Lyra can't tell if your 5 saved shares are from before that, so nothing was added: add their purchase date in Holdings, or type your total in today's shares and choose Replace.`);
+    expect(held()).toEqual(saved);
+  });
+
   it('when a typed day is before the split and the price fits neither side', async () => {
     const said = await add(OLD, { quantity: '2', averageBuyPrice: '400', purchaseDate: '2026-05-01' });
     expect(said).toBe(`NVDA had a 10-for-1 split on ${SPLIT_DAY}, and Lyra can't tell if the 2 you typed are from before that, so nothing was added: type them in today's shares and price.`);

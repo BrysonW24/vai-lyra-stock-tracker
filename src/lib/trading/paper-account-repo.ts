@@ -395,11 +395,16 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
     // One column holds every cost of the buy. The currency part is also noted beside it, which is how a trade
     // that pays it is told from one made before practice trades did.
     const fees = round2(fill.simulatedFee + (fill.currencyCost ?? 0));
-    const risk = { ...intent.riskSnapshot, currency_cost: fill.currencyCost };
+    let exchange: { rate: number; from: string; to: string; day: string } | undefined;
     if (fill.side === 'buy') {
       const refused = await refusedForCash(supabase, userId, account, fill, intent.id);
       if (refused) return refused;
+      // The rate this buy was worked out at, kept with the trade from 26 Dec 2026 so a later gain can be split into
+      // share price and currency. Only where money was changed. A trade from before has none, and nothing is back-filled.
+      const rate = account.currency ? (await paperRates([fill.symbol], account.currency)).used[0] : undefined;
+      if (rate) exchange = { rate: rate.rate, from: rate.from, to: rate.to, day: rate.session };
     }
+    const risk = { ...intent.riskSnapshot, currency_cost: fill.currencyCost, ...(exchange ? { exchange_rate: exchange } : {}) };
 
     // A buy is saved in one step: all of it or none, and the same order never twice (migration 134).
     if (fill.side === 'buy') {

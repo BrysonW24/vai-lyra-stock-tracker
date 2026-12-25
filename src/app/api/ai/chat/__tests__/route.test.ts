@@ -696,11 +696,25 @@ describe('POST /api/ai/chat with the free pool', () => {
     ['I bought 10 shares of NVDA at $180', 'I can log 10 shares of NVDA at $180, your price, for $1,800 in all.'],
     ['I bought NVDA at $180', 'How much did you buy?'],
     ['log a $500 buy of NVDA', 'I can log a $500 buy in NVDA.'],
-    ['log a $500 sale of NVDA', "I can't log a sell yet"],
+    ['log a $500 sale of NVDA', 'Nothing was logged, because a sale needs the shares you sold and the price of each'],
+    ['I sold 10 shares of NVDA at $180', 'I can log a sale of 10 shares of NVDA at $180, your price, for $1,800 in all: confirming takes the shares off your holding'],
   ])('answers "%s" in code, with no model call', async (sentence, said) => {
     const reply = await ask(sentence);
     expect(reply.text).toContain(said);
     expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('offers a sale as a card that carries the typed shares and price, and says it places no order', async () => {
+    const reply = await ask('I sold 10 shares of NVDA at $180');
+    expect(reply.action).toMatchObject({ type: 'log_trade', side: 'sell', symbol: 'NVDA', notional: 1800, typedShares: 10, typedPrice: 180 });
+    expect(reply.text).toContain('and it places no order.');
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('offers no card for a sale with no share count: a sale is never worked out from an amount', async () => {
+    const reply = await ask('I sold $500 of NVDA');
+    expect(reply.action).toBeUndefined();
+    expect(reply.text).toContain('I sold 10 shares of NVDA at $180');
   });
 
   it('declines a buy, with no card, when a signed-in reader has saved no currency', async () => {
@@ -793,6 +807,13 @@ describe("POST /api/ai/chat and the reader's card", () => {
     expect(shown()).toContain('33.06% of the book');
     const holding = (mocks.data as DashboardData).portfolio[0];
     expect(shown()).not.toContain(`- ${holding.symbol}: $`);
+  });
+
+  it("reads the card at the exchange rate of the total on the reader's pages", async () => {
+    const fx = { asOf: '24 Dec', usdPer: { AUD: 0.65 }, source: 'European Central Bank' };
+    mocks.data = { ...demoDashboardData, mode: 'supabase', fx } satisfies DashboardData;
+    await ask('How much of my book is AMD?');
+    expect(mocks.loadReaderCard).toHaveBeenCalledWith(fx);
   });
 
   it('strips a figure that is neither on the card nor in the scan', async () => {

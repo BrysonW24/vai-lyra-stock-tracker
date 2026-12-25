@@ -31,8 +31,8 @@ describe('before a buy is approved', () => {
       });
     });
     render(<PaperBotView start={{ symbol: 'MSFT', quantity: 100 } as never} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review paper trade' }));
-    await screen.findByRole('button', { name: 'Approve paper fill' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review practice trade' }));
+    await screen.findByRole('button', { name: 'Approve practice fill' });
   };
   const line = (label: string) => screen.queryByText(label)?.parentElement?.textContent;
 
@@ -58,7 +58,7 @@ describe('before a buy is approved', () => {
 describe('a holding, and what was sold', () => {
   const position = (over: Partial<AccountPosition>): AccountPosition => ({ symbol: 'MSFT', quantity: 100, avgEntryPrice: 40, currentPrice: 41, marketValue: 6150, unrealisedPnl: 100, unrealisedPnlPct: 1.7, currency: 'USD', ...over });
   const show = (over: Partial<Account>) => render(<PaperAccountPanel account={account({ openPositions: 1, ...over })} closing={null} onClosePosition={() => {}} />);
-  const askToClose = () => fireEvent.click(screen.getByText('Close MSFT on paper'));
+  const askToClose = () => fireEvent.click(screen.getByText('Close practice trade in MSFT'));
 
   it('bought before the cost was counted: says so, and that the sale adds none', () => {
     show({ positions: [position({ beforeCurrencyCost: 'all' })] });
@@ -72,7 +72,7 @@ describe('a holding, and what was sold', () => {
     expect(screen.queryByText(/before Lyra counted/)).toBeNull();
     askToClose();
     expect(screen.getByText('Currency cost about US$20.50.')).toBeTruthy();
-    expect(screen.getByText('Confirm paper close')).toBeTruthy();
+    expect(screen.getByText('Confirm practice close')).toBeTruthy();
   });
 
   it.each([

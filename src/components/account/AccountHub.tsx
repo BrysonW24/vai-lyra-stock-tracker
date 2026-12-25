@@ -97,7 +97,9 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
   // What this device holds: null until it is read, so a default is never shown as the reader's own.
   const [device, setDevice] = useState<{ name: string; avatar: string; theme: string; keyFrom: string; day: Day; times: string } | null>(null);
   // 'unknown' until the read lands, so nobody is told "Not signed in" before it is known.
-  const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
+  const [session, setSession] = useState<'unknown' | 'in' | 'out' | 'unchecked'>('unknown');
+  // Counts each Try again, so the sign-in check runs once more.
+  const [tries, setTries] = useState(0);
   // The account's own name, asked for only when this device has none.
   const [accountName, setAccountName] = useState<{ state: 'reading' | 'read' | 'failed'; name: string }>({ state: 'reading', name: '' });
 
@@ -127,8 +129,10 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
     let live = true;
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (!live) return;
+        // A check that came back with an error has not answered: that is never read as signed out.
+        if (error) return void setSession('unchecked');
         setSession(data.session ? 'in' : 'out');
         if (!data.session || loadProfile().displayName.trim()) return;
         const landed = (state: 'read' | 'failed', name = '') => live && setAccountName({ state, name });
@@ -140,11 +144,11 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
           })
           .catch(() => landed('failed'));
       })
-      .catch(() => live && setSession('out'));
+      .catch(() => live && setSession('unchecked'));
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
 
   function signOut() {
     const supabase = createSupabaseBrowserClient();
@@ -157,17 +161,26 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
   }
 
   const demoTour = !soloMode && session === 'out';
+  const unchecked = !soloMode && session === 'unchecked';
   const knowsSession = soloMode || session !== 'unknown';
   const savedName = device?.name || (session === 'in' ? accountName.name : '');
   const nameFailed = session === 'in' && !device?.name && accountName.state === 'failed';
   const knowsWho = device !== null && knowsSession && (session !== 'in' || Boolean(device.name) || accountName.state !== 'reading');
   const name = savedName || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
   // Solo's line reads "This device": under the reader's name, or on its own when no name is saved.
-  const status = soloMode ? (savedName ? 'This device' : '') : demoTour ? 'Not signed in' : 'Signed in';
+  const status = soloMode ? (savedName ? 'This device' : '') : demoTour ? 'Not signed in' : unchecked ? '' : 'Signed in';
 
   return (
     <div className="mx-auto max-w-xl space-y-[12px] xl:max-w-[1160px]">
       <PageHeader title="Account" />
+      {unchecked ? (
+        <>
+          <Notice kind="caution" headline="Your sign-in could not be checked just now." lines={['Nothing has changed.', 'Every row still opens.']} />
+          <Action quiet wide onClick={() => { setSession('unknown'); setTries((n) => n + 1); }}>
+            Try again
+          </Action>
+        </>
+      ) : null}
       {nameFailed ? <Notice kind="caution" headline="Your account could not be read just now." lines={['Nothing has changed.', 'Every row still opens.']} /> : null}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px] xl:grid-cols-2 xl:items-start">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">
@@ -176,7 +189,7 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
               {knowsWho ? (
                 <>
                   <span aria-hidden className="grid h-[56px] w-[56px] shrink-0 place-items-center rounded-full bg-well text-[34px] leading-none text-ink-3">
-                    {demoTour || nameFailed ? <User size={28} strokeWidth={ICON.stroke} /> : device?.avatar}
+                    {demoTour || nameFailed || unchecked ? <User size={28} strokeWidth={ICON.stroke} /> : device?.avatar}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-body font-semibold text-ink">{name}</span>
@@ -214,7 +227,7 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
                 href="/account/schedule"
                 icon={Clock}
                 waiting={!knowsSession || !device}
-                value={soloMode ? device?.times || 'No times picked' : demoTour ? NOT_SET : <Tag kind="caution">Not sending yet</Tag>}
+                value={soloMode ? device?.times || 'No times picked' : demoTour ? NOT_SET : unchecked ? 'Could not be read' : <Tag kind="caution">Not sending yet</Tag>}
                 under={soloMode && device?.times ? <DayStrip {...device.day} /> : undefined}
               />
               <SettingTile name="AI" href="/account/ai" icon={Sparkles} waiting={!device} value={device?.keyFrom ? 'Your key' : undefined} under={device?.keyFrom || 'Explains only'} />

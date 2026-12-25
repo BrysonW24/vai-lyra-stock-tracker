@@ -180,14 +180,16 @@ export function planSizeCheck({ positionValue, heldOfName, account, limitPct }: 
  * buy price, at the dated rate for the other currency. Undefined when one holding cannot be valued in
  * it: then none is counted rather than part of the book.
  */
-function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
+export function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
   let sum = 0;
   let unvalued = 0;
   const byName = new Map<string, number>();
   for (const holding of holdings) {
     const value = holding.quantity * (closeOf(holding.symbol) || holding.averageBuyPrice);
     const from = tradeCurrency(holding.symbol);
-    const inCurrency = !Number.isFinite(value)
+    // A holding saved with no known cost is kept at a price of 0. With no close either it comes to 0, which is a
+    // value nobody has: it is left out and counted as one that could not be valued, never added as worth nothing.
+    const inCurrency = !Number.isFinite(value) || !(value > 0)
       ? null
       : from === currency
         ? value

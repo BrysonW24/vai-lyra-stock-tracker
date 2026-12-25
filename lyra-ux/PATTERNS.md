@@ -380,6 +380,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   or fell, and every figure keeps its sign: the tint says which way, never how far, and never buy or sell.
   `TickerRow picked` and `PlainRow picked`: the row whose view is open, tinted blue to the card's edges. One a
   list, at every width: on a phone the sheet opens at half height with the list still in view.
+  `PayoffChart` (`src/components/ScreenKitShaded.tsx`, kit-charts-payoff-and-band-lyra-draw-7-v3.html, 25 Dec 2026):
+  what a trade makes or loses at each price a share could end on. Give it the line's corners; it works out the
+  break-even itself. Use it when the result depends on where a price ends, never for a price over time.
+  `BandChart` (same file): a price inside a shaded band, for how far it usually strays. Never call the band a limit: a
+  price can leave it and stay out. `ChartKeys` under it names the price (`own`) and the band (slot 0).
   `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
   From three names it starts with a back arrow, one step back.
   In a `Sheet`, rows go in a plain `ul`, and a chart goes in as it is: neither has sides of its own, so they
@@ -427,10 +432,18 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   on chips that are plain text (Notifications' move sizes): the drawn look, with nothing to tap.
 - The beginner walkthrough (15 Dec, learn-lesson.html): `LessonDots` under the header (8px dots, the
   current card a 22px blue bar); `LessonCard` with a small label, the one big line at 20px, an optional
-  picture and up to three 16px lines; a question card passes `LessonAnswers` as children (real radio
-  buttons; a tap shows that answer's why and tags the right one "Yes", even after a wrong tap; no
-  score). `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
+  picture and up to three 16px lines; `LessonAnswers` sit on the page under the question, not
+  in a card (learn-lesson-v3.html, 25 Dec): real radio buttons, each its own 60px box, 8px apart; a tap
+  turns that box blue, shows its why (12px, ink-2: ink-3 is too faint on the blue tint) and tags the
+  right one "Yes", even after a wrong tap; no red and no score. `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
   motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
+- A picture-first lesson (25 Dec, learn-lesson-visuals-1-9-c-v3.html): one card holds the picture, one headline, under 60
+  words the picture cannot say, and a "Try it" row to a screen that exists; the line that says it is made up sits under
+  the card. `MarkedChart` (`src/components/ScreenKitMarked.tsx`) draws a made-up shape with its parts named on it: at most
+  three labels, one shaded part, no scale down the side. Words about a point take its real value, with `side` to go over
+  or under it. Real figures need a scale, so they never use it. `RangeBar`
+  takes `positive` and `negative` fills, and `bare` when several bars share one key. An idea no chart can show is a
+  `sketch` in the lesson's entry, drawn by `LessonSketch`: lessons only.
 - Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
   as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
   so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"

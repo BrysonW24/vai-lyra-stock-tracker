@@ -29,15 +29,16 @@ afterEach(() => {
 const signal = (symbol: string, rsi: number): SignalRow => ({ ...demoDashboardData.signals[0], symbol, rsi });
 
 describe('LearningPath', () => {
-  it('opens at the level chosen in setup and unfolds a topic on tap', () => {
+  it('opens at the level chosen in setup, and an idea opens one tap down', () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, experienceLevel: 'advanced' });
     render(<LearningPath />);
-    expect(screen.getByRole('button', { name: 'Advanced · you' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Market regimes')).toBeTruthy();
 
     expect(screen.queryByText('How Lyra uses it')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Market regimes/ }));
     expect(screen.getByText('How Lyra uses it')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next: Backtest a rule' })).toBeTruthy();
   });
 
   it('links the walkthrough to the shared definitions and existing score thresholds', () => {
