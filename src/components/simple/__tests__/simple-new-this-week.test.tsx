@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { newThemeLabel, SimpleNewThisWeek, themeInWords } from '@/components/simple/SimpleNewThisWeek';
+import { WORLD_THEMES } from '@/lib/world/instruments';
 
 afterEach(cleanup);
 const tiles = () => screen.getAllByRole('link').map((link) => [link.querySelector('b')?.textContent, link.querySelector('[data-week-label]')?.textContent, link.getAttribute('href')]);
@@ -41,12 +42,28 @@ it('keeps a short form in capitals', () => {
   expect(['AI', 'Quantum', 'AI chain: servers and networking'].map(themeInWords)).toEqual(['AI', 'quantum', 'AI servers and networking']);
 });
 
-it('names the one new theme on its tile unless a word of it is longer than the tile holds', () => {
+it('names every theme Lyra has today on its tile, in words the tile can hold', () => {
+  const labels = Object.values(WORLD_THEMES);
+  expect(labels.length).toBeGreaterThan(10);
+  for (const label of labels) {
+    const drawn = newThemeLabel(label);
+    expect(drawn, `${label} is left off its tile: give it a shorter name there, or choose another layout`).toMatch(/^New theme: \S/);
+    for (const word of drawn.split(' ')) expect(word.length, `"${word}" is too long for the tile`).toBeLessThanOrEqual('Government'.length);
+  }
   expect(newThemeLabel('Quantum')).toBe('New theme: quantum');
   expect(newThemeLabel('AI chain: power and cooling')).toBe('New theme: AI power');
-  expect(newThemeLabel('Cybersecurity')).toBe('New theme');
-  // The name is still said, and the tile still opens the themes.
-  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: [], contracts: 0, themes: ['Cybersecurity'] }} />);
-  expect(screen.getByRole('link', { name: '1 theme new in the top five by price: cybersecurity' }).getAttribute('href')).toBe('/themes');
+  expect(newThemeLabel('Cybersecurity')).toBe('New theme: cyber');
+});
+
+it('leaves a later theme with a word too long for the tile to the figure, and still says it', () => {
+  expect(newThemeLabel('Semiconductors')).toBe('New theme');
+  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: [], contracts: 0, themes: ['Semiconductors'] }} />);
+  expect(screen.getByRole('link', { name: '1 theme new in the top five by price: semiconductors' }).getAttribute('href')).toBe('/themes');
   expect(screen.getByText('New theme')).toBeTruthy();
+});
+
+it('says the whole name of a theme the tile shortens', () => {
+  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: [], contracts: 0, themes: ['Cybersecurity'] }} />);
+  expect(screen.getByRole('link', { name: '1 theme new in the top five by price: cybersecurity' })).toBeTruthy();
+  expect(screen.getByText('New theme: cyber')).toBeTruthy();
 });
