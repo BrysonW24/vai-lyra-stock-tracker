@@ -698,6 +698,10 @@ NOTICE (every night)
   |   theme, kept for good. Numbers only. No row = the    run marks who answered, the
   |   feed was not read, never a quiet day                nightly counts the last 7 days)
   |
+  +-> scout_company_days: stories that name a company,    company_days.py (the same 4 feeds
+  |   per feed per day, kept for good. Numbers only.      and the same days; the nightly
+  |   Read by "News this week" on a stock's page          counts the last 7 days)
+  |
   v
   14-day unmapped window (5,000 cap, saturation-loud)
   -> cluster: >=3 items from >=2 sources, stoplist-aware  cluster.py
@@ -930,6 +934,7 @@ edit code -> write one release note                 release-notes/<branch>.json
   -> npm run release:stamp  -> pull request: RELEASES, package.json, CHANGELOG (one entry per note)
        |- Production build refuses while a note is still waiting
        |- Deploy Smoke: live site serves >= the stamped version, surfaces respond
+       |      and four pages open in a browser with no error page or boundary
   -> npm run announce -- --since <old version> -> Slack/Telegram/WhatsApp
   -> /whats-new in-app changelog renders the same RELEASES array
 ```
@@ -1041,6 +1046,11 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                          -> settle check: yesterday's stored closes against today's fetch, counted
                          -> one summary: counts per class, highs and lows, this week's turns, biggest
                             moves, diverging pairs, quotable changes, what is not current
+                         -> market mood (mood.py), 0 to 100 for US shares, in the same summary: trend, calm,
+                            how many sectors are above their 50 day, shares against bonds, risky bonds
+                            against government bonds; each scored against its own last 756 sessions, equal
+                            weights. One part missing: "from 4 of 5". Under four: no reading. A mood gauge,
+                            not a signal to buy or sell
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
                        one publisher nothing could be read from (sources_down): its charts are set aside,
@@ -1067,6 +1077,9 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
   ledger payload, not in the summary the read is handed.
 - **Who reads the summary:** the read step, once a day, and only that day's summary (one left unread by a
   failed run is not read a day late). It writes only the `read_*` columns.
+- **Who reads the market mood:** the Market mood page (`/world/mood`), its row in Home's Markets card and the arc
+  on World markets, all through `src/lib/market-mood/read.ts`. The read is not told it (`facts_from_summary` picks
+  its facts by name), and the run warns when a part is missing.
 - **Known open half-loop:** no screen or message reads `read_text` or `indicator_days` yet. The screen
   (mockup first, with Lyra-ux-ui) and a section of the morning read (Lyra-messaging) are the next steps.
 
@@ -1171,7 +1184,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
 | `message_events` | 4 | `delivered` at each send; `rated`, `stopped` and `muted` from the Telegram webhook (a thumb, STOP, or a mute button: a name, the daily summary or the weekly report). A mute set on the web settings page is tied to no message and is not logged |
 | `published_reads` | 3f | written by the publish route after each market read is stored; read back by the Updates page and `/api/updates/latest` only when the shared store does not answer, so the page shows the last saved read with its date (`src/lib/updates/saved-read.ts`). The read as everyone sees it: nothing personal |
-| `read_claims` | 4 | written before each copy of a friends read or an account read is sent; read back by the next firing of the same slot, so a cache that lost its claim keys cannot send a second copy (`src/lib/circle/read-claims.ts`). A hash and a state: no chat, no account, no text |
+| `published_read_facts` | 3f | the facts a market read is written from, saved once per session by the facts route when it first computes them and again by the publish route with the read; read back by the facts route, the publish check and the Updates page only when the shared store does not answer or holds nothing for the session, so a read can still be published and shown with its figures (`src/lib/updates/saved-facts.ts`). Rows older than 30 days are deleted at each save. Public market data: nothing personal |
+| `read_claims` | 4 | written before each copy of a friends read or an account read is sent; read back by the next firing of the same slot, so a cache that lost its claim keys cannot send a second copy (`src/lib/circle/read-claims.ts`). Also one row per read when the shared store did not answer, read back by the later firings of that read so the outage pages once (`src/lib/circle/store-away.ts`). A hash and a state: no chat, no account, no text |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |
@@ -1182,7 +1196,9 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_items` | 5 |  |
 | `scout_runs` | 5 |  |
 | `scout_source_scores` | 5 |  |
+| `scout_company_days` | 5 | stories that name a company, per feed per day; read by News this week on a stock's page (migration 150, hand-applied) |
 | `scout_stoplist` | 5 |  |
+| `scout_story_companies` | 5 | which companies a stored story names, read by the week's list of stories; goes with the story at 90 days (migration 150, hand-applied) |
 | `scout_story_feeds` | 5, 5b | which counted feeds listed a story, read by the nightly count (migration 140, hand-applied) |
 | `scout_theme_days` | 5, 5b | open half: nothing reads it back yet. It waits for the founder's yes to the theme page (migration 140, hand-applied) |
 | `market_calendar_events` | 6 |  |

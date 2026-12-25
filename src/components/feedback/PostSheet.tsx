@@ -32,7 +32,10 @@ export function PostSheet({ issue, onClose, onRemove }: { issue: RaisedRow; onCl
         {stands ? (
           <PostSteps steps={stands.steps} done={stands.done} />
         ) : (
-          <p className="text-small text-ink-3">{issue.state === 'missing' ? `Posted ${dayOf(issue.at)}. Not found on GitHub.` : `Posted ${dayOf(issue.at)}.`}</p>
+          <div className="text-small text-ink-3">
+            <p>Posted {dayOf(issue.at)}.</p>
+            {issue.state === 'missing' ? <p>Not found on GitHub.</p> : null}
+          </div>
         )}
         <Action wide external href={issue.url}>
           Open on GitHub <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />

@@ -49,12 +49,24 @@ export class CircleStoreUnavailable extends Error {
   }
 }
 
+/** The shared store is set up but did not answer (refused, timed out, over its limit). Nothing was read or written. */
+export class CircleStoreUnreachable extends Error {
+  constructor() {
+    super('circle store: the shared store did not answer');
+    this.name = 'CircleStoreUnreachable';
+  }
+}
+
 /** One Redis command, as the Upstash REST endpoint takes it. Injected so tests can run a fake. */
 export type RedisCommand = (command: (string | number)[]) => Promise<unknown>;
 
 export const upstashRedis: RedisCommand = async (command) => {
   if (!sharedStoreConfigured()) throw new CircleStoreUnavailable();
-  return upstashCommand(command);
+  try {
+    return await upstashCommand(command);
+  } catch {
+    throw new CircleStoreUnreachable();
+  }
 };
 
 export function circleStoreConfigured(): boolean {

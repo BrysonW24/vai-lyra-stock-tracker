@@ -93,7 +93,7 @@ describe('factor meters (S2)', () => {
     expect(classes(name)).toContain('font-semibold');
     const item = name.closest('li')!;
     const bar = item.querySelector('[aria-hidden]')!;
-    expect(classes(bar)).toEqual(expect.arrayContaining(['h-[8px]', 'rounded-full', 'bg-well', 'mt-[6px]']));
+    expect(classes(bar)).toEqual(expect.arrayContaining(['h-[8px]', 'rounded-full', 'bg-track', 'mt-[6px]']));
     const fill = bar.firstElementChild as HTMLElement;
     expect(fill.style.width).toBe('78%');
     expect(classes(fill)).toContain('bg-blue');

@@ -4,7 +4,7 @@
  * holds, and a web address is kept in histories and logs.
  */
 import { TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
-import { asReturningVisitor, expect, test } from './support';
+import { asReturningVisitor, expect, started, test } from './support';
 
 const QUESTION = 'Example: why did NVDA move today?';
 const ANSWER = 'Example: three things on record.\n\n- A contract\n- A purchase by an officer\n- A close above its 50-day line';
@@ -35,6 +35,7 @@ for (const theme of ['light', 'dark'] as const) {
 
       await page.goto('/visual-library');
       const row = page.getByRole('button', { name: /Ask about this/ }).first();
+      await started(row);
       await row.scrollIntoViewIfNeeded();
       expect((await row.boundingBox())!.height, 'the row on the card').toBeGreaterThanOrEqual(52);
       const before = page.url();
@@ -76,13 +77,14 @@ for (const theme of ['light', 'dark'] as const) {
 
 /** The row on the cards themselves: Home's Ones to watch and Biggest moves, and a card with its own padding, as What moved your day has. */
 const CARDS = [
-  { at: '/visual-library/ones-to-watch', card: 'Ones to watch', has: 'on this list', question: /^Why is \S+ on this list\?$/ },
+  // This card holds its own answer, so the sheet draws it and asks no model.
+  { at: '/visual-library/ones-to-watch', card: 'Ones to watch', has: 'on this list', question: /^Why is \S+ on this list\?$/, own: 'What could go wrong' },
   { at: '/visual-library', card: 'Biggest moves', has: 'moved the market', question: /^What moved the market today\?$/ },
   { at: '/visual-library', card: 'Example day', has: 'KSL', question: /^Example: why did KSL move on Friday\?$/ },
 ];
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [320, 375, 430, 1280]) {
-    for (const { at, card, has, question } of CARDS) {
+    for (const { at, card, has, question, own } of CARDS) {
       test(`${card} ends with its question at ${width}, ${theme}`, async ({ page }, info) => {
         await page.setViewportSize({ width, height: 812 });
         await asReturningVisitor(page);
@@ -93,7 +95,11 @@ for (const theme of ['light', 'dark'] as const) {
         await page.route('**/api/ai/status', (route) =>
           route.fulfill({ json: { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true } }),
         );
-        await page.route('**/api/ai/chat', (route) => route.fulfill({ json: { ok: true, text: ANSWER, suggestions: [] } }));
+        let asked = 0;
+        await page.route('**/api/ai/chat', (route) => {
+          asked += 1;
+          return route.fulfill({ json: { ok: true, text: ANSWER, suggestions: [] } });
+        });
         await page.goto(at);
 
         const row = page.getByRole('main').getByRole('button', { name: /Ask about this/ }).filter({ hasText: has });
@@ -117,7 +123,9 @@ for (const theme of ['light', 'dark'] as const) {
         const sheet = page.getByRole('dialog', { name: 'Lyra copilot chat' });
         await expect(sheet.getByText(`From ${card}`)).toBeVisible();
         await expect(sheet.getByText(question)).toBeVisible();
-        await expect(sheet.getByText('A close above its 50-day line')).toBeVisible();
+        await expect(sheet.getByText(own ?? 'A close above its 50-day line', { exact: Boolean(own) })).toBeVisible();
+        expect(asked, 'questions sent to a model').toBe(own ? 0 : 1);
+        if (own) expect(await sheet.evaluate((element) => element.scrollWidth - element.clientWidth), 'the answer runs past the sheet').toBe(0);
         expect(page.url()).toBe(before);
       });
     }

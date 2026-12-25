@@ -84,7 +84,8 @@ describe('Your feedback', () => {
     expect(within(count()!).getByRole('img', { name: '0 open, 1 closed' })).toBeTruthy();
     await openRow(BLANK.title);
     expect(within(post()).getByRole('link', { name: 'Open on GitHub' }).getAttribute('href')).toBe(BLANK.url);
-    expect(within(post()).getByText('Posted 9 Jan. Not found on GitHub.')).toBeTruthy();
+    expect(within(post()).getByText('Posted 9 Jan.')).toBeTruthy();
+    expect(within(post()).getByText('Not found on GitHub.')).toBeTruthy();
     expect(post().querySelector('[data-post-steps]')).toBeNull();
     expect(screen.queryByText(/removed|deleted/i)).toBeNull();
   });

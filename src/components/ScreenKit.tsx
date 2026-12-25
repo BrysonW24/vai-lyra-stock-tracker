@@ -8,6 +8,7 @@ import { Sentences } from '@/components/Sentences';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { NumberDot } from '@/components/ScreenKitCharts';
+import type { AiCompany } from '@/lib/ai/companies';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
@@ -189,6 +190,7 @@ export function PlainRow({
   href,
   onClick,
   icon,
+  company,
   lead,
   group = 'desk',
   chevron = false,
@@ -231,6 +233,8 @@ export function PlainRow({
    * render's: 52px high, a 36px tile and a 16px name.
    */
   icon?: LucideIcon;
+  /** The mark of a company the AI screens name, in place of an icon tile: the row is about that company. */
+  company?: AiCompany;
   /**
    * A chart's own mark before the name in place of a tile, as portfolio-v3.html's "On your line" starts each row with
    * the shape drawn on the chart. Say in the name what the shape says: it is silent.
@@ -248,7 +252,7 @@ export function PlainRow({
   tag?: { label: string; kind?: TagKind };
   /**
    * The share done, 0 to 1, drawn as learn-home.html's track bar under the second line: 8px, round,
-   * the well with a blue fill. The second line says it in words ("2 of 5 lessons"), so the bar is not
+   * the empty track with a blue fill. The second line says it in words ("2 of 5 lessons"), so the bar is not
    * read out.
    */
   progress?: number;
@@ -269,7 +273,7 @@ export function PlainRow({
       href?: never;
     }
 )) {
-  const tiled = Boolean(icon) || number !== undefined;
+  const tiled = Boolean(icon) || Boolean(company) || number !== undefined;
   const big = tiled || tall;
   const figure = `font-mono tabular-nums ${strong ? 'text-[16px] font-semibold leading-6' : 'text-sm'} ${strong && tone === 'flat' ? 'text-ink' : TONE[tone]}`;
   // With a note or a picture the value is its own column at the right, and the second line stays under the name.
@@ -301,7 +305,7 @@ export function PlainRow({
         </>
       )}
       {progress !== undefined ? (
-        <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
+        <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-track">
           <span className={`block h-full rounded-full ${progressTone === 'accent' ? 'bg-accent' : 'bg-blue'}`} style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
         </span>
       ) : null}
@@ -310,7 +314,7 @@ export function PlainRow({
   const rowish = tiled || Boolean(lead) || chevron || Boolean(tag);
   const inside = rowish ? (
     <>
-      {icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : lead ? <span className="grid w-[20px] shrink-0 place-items-center">{lead}</span> : null}
+      {company ? <LogoTile company={company} /> : icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : lead ? <span className="grid w-[20px] shrink-0 place-items-center">{lead}</span> : null}
       <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
@@ -496,7 +500,7 @@ export function ScoreMeter({ score, strongAt = 75, watchAt = 60 }: { score: numb
     <div
       role="img"
       aria-label={`${shown == null ? 'Not scored yet' : `Score ${Math.round(shown)} of 100`}; strong setups start at ${strongAt}`}
-      className="relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-well"
+      className="relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-track"
     >
       {shown == null ? null : <span className={`absolute inset-y-0 left-0 rounded-full ${fill}`} style={{ width: `${shown}%` }} />}
       <span className="absolute -bottom-[4px] -top-[4px] w-[2px] bg-ink-2" style={{ left: `${strongAt}%` }} />
@@ -558,6 +562,35 @@ export type TagKind = keyof typeof TAG;
 /** A short label, never a sentence. */
 export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
   return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
+}
+
+/** Under either of these the news is as usual: one more story than none is not "3 times". */
+export const NEWS_TIMES = 3;
+export const NEWS_STORIES = 5;
+
+/**
+ * "News 3x usual" with two small bars before it, the usual week in grey and this week in blue, to one scale, as
+ * news-against-usual-v3.html draws it. It shows only from 3 times the usual and 5 stories; otherwise it draws
+ * nothing. A count, so never green or red. Leave `count` or `usual` null where the news was not counted: that is not
+ * a quiet week, and the caller's source line says so. `from` is who counted it and to which day ("CISA, Thu 24 Dec").
+ */
+export function NewsTag({ count, usual, from }: { count: number | null; usual: number | null; from?: string }) {
+  if (count === null || usual === null || !Number.isFinite(count) || !(usual > 0)) return null;
+  if (count < NEWS_STORIES || count < usual * NEWS_TIMES) return null;
+  const usualHigh = Math.max(1, (usual / count) * 12);
+  return (
+    <span data-news-tag className="inline-flex flex-wrap items-center gap-x-[8px] gap-y-[4px] text-xs text-ink-3">
+      <span className={`inline-flex items-center gap-[6px] whitespace-nowrap rounded-full px-[10px] py-[2px] font-semibold ${TAG.plain}`}>
+        <svg aria-hidden viewBox="0 0 12 12" className="h-[12px] w-[12px] shrink-0">
+          <rect data-bar="usual" x={0} y={12 - usualHigh} width={5} height={usualHigh} className="fill-ink-3" />
+          <rect data-bar="now" x={7} y={0} width={5} height={12} className="fill-series-1" />
+        </svg>
+        {/* Rounded down, so the words never say more than the count does. */}
+        News {Math.floor(count / usual)}x usual
+      </span>
+      {from}
+    </span>
+  );
 }
 
 /**
@@ -644,16 +677,18 @@ type TextActionProps = {
   prefetch?: boolean;
   onClick?: () => void;
   disabled?: boolean;
+  /** Only for a button that opens something in place: whether it is open, said to a screen reader. */
+  expanded?: boolean;
 };
 
-export function TextAction({ label, ariaLabel, href, prefetch, onClick, danger = false, disabled }: TextActionProps) {
+export function TextAction({ label, ariaLabel, href, prefetch, onClick, danger = false, disabled, expanded }: TextActionProps) {
   const look = `${TEXT_ACTION} ${danger ? 'text-negative-soft' : 'text-blue-info'}`;
   return href && !disabled ? (
     <Link href={href} prefetch={loadsAhead(href, prefetch)} aria-label={ariaLabel} className={look}>
       {label}
     </Link>
   ) : (
-    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className={look}>
+    <button type="button" aria-label={ariaLabel} aria-expanded={expanded} onClick={onClick} disabled={disabled} className={look}>
       {label}
     </button>
   );
@@ -1147,12 +1182,15 @@ export function ListCard({
   label,
   title,
   titleLook = 'title',
+  sub,
   foot,
   actions,
 }: {
   children: ReactNode;
   label?: string;
   title?: string;
+  /** A few quiet words under the title, as goal-limit-home-card-v3.html counts its rows ("2 holdings"). Drawn only with a title. */
+  sub?: string;
   titleLook?: 'title' | 'label';
   /** The note's sentences, one to a line. */
   foot?: string[];
@@ -1165,6 +1203,7 @@ export function ListCard({
         // -mx-4 undoes the card's 15px sides, so the title starts 16px in, as drawn (12px above, 4px below).
         <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
       ) : null}
+      {title && sub ? <p className="-mx-4 px-[16px] pb-[4px] text-xs text-ink-3">{sub}</p> : null}
       {/* A picked first or last row has the card's own corners: its tint reaches the card's edges. */}
       <ul className={`${title ? '' : '[&>li:first-child]:rounded-t-panel'} ${actions || foot?.length ? '' : '[&>li:last-child]:rounded-b-panel'}`}>{children}</ul>
       {actions ? <div data-card-actions className="grid gap-[12px] py-[16px]">{actions}</div> : null}
@@ -1479,7 +1518,7 @@ export function EmptyState({
 }: {
   icon?: LucideIcon;
   line: string;
-  /** The muted line under the bold one ("Add a ticker above."); 12px under an icon, as system-states.html draws it. */
+  /** The muted line under the bold one ("Add a ticker below."); 12px under an icon, as system-states.html draws it. */
   second?: string;
   action?: ReactNode;
   /** A quiet link under the button ("Import from a broker"). */

@@ -108,6 +108,14 @@ describe('setup screens', () => {
     expect(floor(container)).toEqual(CLEAR);
   });
 
+  it('The last step of setup promises only what Data and privacy does', () => {
+    const { container, getByText } = render(
+      <DemoCarryoverConfirm state={{ watchlist: [], portfolio: [] } as never} saving={false} error={null} onSave={() => {}} onReview={() => {}} />,
+    );
+    expect(getByText('Private to you.')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/never sold/i);
+  });
+
   it('The setup frame, the finish beat and the idle mark', () => {
     const shell = render(
       <OnboardingShell currentStep={2} stepNumber={1} totalSteps={7} totalKnown={false} canGoBack onBack={() => {}}>
