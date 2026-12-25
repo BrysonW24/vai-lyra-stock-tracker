@@ -11,14 +11,18 @@ import type { SmallCapDetail } from '@/lib/small-caps-view';
 /** Said under the contracts: USAspending holds the defense department's own back for 90 days. */
 const DEFENSE_IS_LATE = 'Defense contracts are published about 90 days late.';
 
+/** What the contracts cover is said beside those from the week's list, which carry their signing day. */
+const fromTheList = (item: NewItem) => item.kind === 'contract' && Boolean(item.dated);
+
 /**
  * One small company opened from Small Caps (mockups/explore-small-caps.html, "A name opened"): its
  * research score over the six parts behind it, each in words with a bar, why it matters, the evidence,
  * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
  * `news` is the stock page's own "What is new" rows, for the names with no stock page too. It is drawn straight above the
- * evidence, whose last line is the risk, and is left out when there is nothing to show.
+ * evidence, whose last line is the risk, and is left out when there is nothing to show: no contract here never means none was won.
+ * `coverage` is how many of the week's largest contracts were read, and when.
  */
-export function SmallCapName({ detail, tickerPage, news = [] }: { detail: SmallCapDetail; tickerPage: TickerPageState; news?: readonly NewItem[] }) {
+export function SmallCapName({ detail, tickerPage, news = [], coverage }: { detail: SmallCapDetail; tickerPage: TickerPageState; news?: readonly NewItem[]; coverage?: readonly string[] | null }) {
   // Its price part names its own scan below, so the month is given to the written research alone.
   const scanned = detail.parts.some((part) => part.name === 'Price momentum' && part.share !== null);
   return (
@@ -29,7 +33,7 @@ export function SmallCapName({ detail, tickerPage, news = [] }: { detail: SmallC
         <h2 id="why-it-matters" className="text-body font-[650] text-ink">Why it matters</h2>
         <p className="mt-[8px] text-sub text-ink-2">{detail.why}</p>
       </section>
-      <WhatIsNewCard items={news} foot={news.some((item) => item.kind === 'contract') ? [DEFENSE_IS_LATE] : undefined} />
+      <WhatIsNewCard items={news} foot={news.some((item) => item.kind === 'contract') ? [...(news.some(fromTheList) ? coverage ?? [] : []), DEFENSE_IS_LATE] : undefined} />
       {detail.evidence.length ? (
         <ListCard title="Evidence">
           {detail.evidence.map((line) => (

@@ -663,6 +663,8 @@
         "supabase/migrations/094_dividends.sql",
         "workers/crossover/",
         "supabase/migrations/101_crossover_signals.sql",
+        "workers/small_contracts/",
+        "src/lib/small-contracts.ts",
         "workers/insider_buys/",
         "supabase/migrations/125_insider_buys.sql",
         "workers/company_value/",

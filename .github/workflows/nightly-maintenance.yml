@@ -216,8 +216,8 @@ jobs:
       - name: Contracts small companies won (USAspending -> gov_awards)
         env:
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
-        # Stopped at six minutes: a slow source must not cost readers the digest below.
-        run: timeout 360 python -m workers.small_contracts.main || echo "small_contracts" >> "$RUNNER_TEMP/worker-failures"
+        # About three minutes. Stopped at seven: a slow source must not cost readers the digest below.
+        run: timeout 420 python -m workers.small_contracts.main || echo "small_contracts" >> "$RUNNER_TEMP/worker-failures"
       - name: Crossover (families unusually active on one name -> crossover_signals)
         run: python -m workers.crossover.main || echo "crossover" >> "$RUNNER_TEMP/worker-failures"
 

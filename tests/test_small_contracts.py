@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from workers.emerging_winner import fresh_events
-from workers.finnhub_http import FinnhubError
+from workers.finnhub_http import FinnhubError, FinnhubKeyRefused
 from workers.small_contracts import main as sc
 
 NOW = datetime(2026, 12, 26, 22, 30, tzinfo=timezone.utc)
@@ -44,23 +44,29 @@ def contract(recipient, signed="2026-12-22", amount=75_100.0, record="CONT_AWD_1
 
 
 class Client:
+    """The two tables: `saved` is what was kept as contracts, `sizes` the weekly company list."""
+
     def __init__(self, sizes=()):
-        self.sizes, self.saved = list(sizes), []
+        self.sizes, self.saved = {row["symbol"]: row for row in sizes}, []
 
     def table(self, name):
         self.name = name
         return self
 
     def upsert(self, rows, on_conflict):
-        assert (self.name, on_conflict) == ("gov_awards", "id")
-        self.saved += rows
+        if self.name == "reference_stocks":
+            assert on_conflict == "symbol"
+            self.sizes.update({row["symbol"]: row for row in rows})
+        else:
+            assert (self.name, on_conflict) == ("gov_awards", "id")
+            self.saved += rows
         return self
 
     def __getattr__(self, _word):
         return lambda *_a, **_k: self
 
     def execute(self):
-        return type("Answer", (), {"data": self.sizes})()
+        return type("Answer", (), {"data": list(self.sizes.values())})()
 
 
 def profile(value, currency="USD"):
@@ -113,33 +119,98 @@ def test_only_a_known_size_under_two_billion_dollars_is_kept():
         assert run(won, get=get)[0] == []
 
 
-def test_the_weekly_lists_size_is_used_before_asking_again():
+def test_a_size_is_asked_for_once_and_then_kept_in_the_weekly_list():
+    client, asked = Client(), []
+
+    def get(path, params, key):
+        asked.append(params["symbol"])
+        return profile(900.0)(path, params, key)
+
+    for _night in range(2):
+        run([contract("OMNICELL, INC.")], get=get, client=client)
+    assert asked == ["OMCL"]
+    assert client.sizes["OMCL"]["market_cap_m"] == 900.0
+    assert client.sizes["OMCL"]["profiled_at"] == NOW.isoformat()
+
+
+def test_a_company_with_no_size_is_left_out_counted_and_not_asked_again():
+    client = Client([{"symbol": "OMCL", "currency": "USD", "market_cap_m": None}])
+
     def never(*_a):
         raise AssertionError("asked")
 
-    client = Client([{"symbol": "OMCL", "currency": "USD", "market_cap_m": "1479.0"}])
-    assert len(run([contract("OMNICELL, INC.")], get=never, client=client)[0]) == 1
+    saved, counts = run([contract("OMNICELL, INC.")], get=never, client=client)
+    assert (saved, counts["no_size"], counts["sizes_asked"]) == ([], 1, 0)
 
 
-def test_a_source_that_does_not_answer_is_counted_and_costs_only_its_part():
+def test_the_nightly_limit_holds_and_the_rest_get_their_turn(monkeypatch):
+    monkeypatch.setattr(sc, "MOST_SIZES_ASKED", 1)
+    client = Client()
+    won = [contract("KELLY SERVICES, INC.", amount=900.0, record="A"), contract("OMNICELL, INC.", amount=100.0, record="B")]
+    saved, counts = run(won, client=client)
+    # The smallest contract's winner goes first, and the other waits. It is counted, never guessed.
+    assert [row["tickers"] for row in saved] == [["OMCL"]]
+    assert (counts["sizes_asked"], counts["sizes_waiting"], counts["no_size"]) == (1, 1, 1)
+    client.saved = []
+    run(won, client=client)
+    assert {row["tickers"][0] for row in client.saved} == {"OMCL", "KELYA"}
+
+
+def test_a_call_that_fails_is_counted_and_the_next_company_is_still_asked():
+    def get(path, params, key):
+        if params["symbol"] == "OMCL":
+            raise FinnhubError("slow")
+        return profile(900.0)(path, params, key)
+
+    saved, counts = run([contract("OMNICELL, INC."), contract("KELLY SERVICES, INC.", record="B")], [contract("X", "2026-09-24")], get=get)
+    assert [row["tickers"] for row in saved] == [["KELYA"]]
+    assert (counts["sizes_asked"], counts["sizes_failed"], counts["no_size"]) == (2, 1, 1)
+    assert not sc.went_wrong(counts)
+
+
+def test_a_refused_key_stops_the_asking_and_keeps_what_was_known():
     def refuse(*_a):
-        raise FinnhubError("no")
+        raise FinnhubKeyRefused("no")
 
+    client = Client([{"symbol": "OMCL", "currency": "USD", "market_cap_m": "1479.0"}])
+    saved, counts = run([contract("OMNICELL, INC."), contract("KELLY SERVICES, INC.", record="B"), contract("SENECA FOODS CORP", record="C")], get=refuse, client=client)
+    assert [row["tickers"] for row in saved] == [["OMCL"]]
+    assert (counts["sizes_asked"], counts["sizes_failed"]) == (1, 1)
+    assert sc.went_wrong(counts)
+
+
+def test_a_week_that_fails_costs_only_its_part_and_is_told():
     saved, counts = run([contract("OMNICELL, INC.")], TimeoutError("slow"))
-    assert (len(saved), counts["weeks_failed"]) == (1, 1)
-    saved, counts = run([contract("OMNICELL, INC.")], get=refuse)
-    assert (saved, counts["sizes_failed"], counts["no_size"]) == ([], 1, 1)
+    assert len(saved) == 1
+    assert [(week["read"], week["whole"]) for week in counts["weeks"]] == [(1, True), (0, False)]
+    assert sc.went_wrong(counts)
 
 
-def test_reads_no_further_than_the_largest_five_hundred():
-    asked = []
-
+def pages(asked, fail_at=None):
     def page(_start, _end, number):
         asked.append(number)
+        if number == fail_at:
+            raise TimeoutError("slow")
         return {"results": [contract("X")] * 100, "page_metadata": {"hasNext": True}}
 
-    assert len(sc.largest(date(2026, 12, 19), date(2026, 12, 26), page, lambda _s: None)) == sc.MOST_READ == 500
-    assert asked == [1, 2, 3, 4, 5]
+    return page
+
+
+def test_reads_the_two_thousand_largest_a_page_at_a_time_with_a_pause():
+    asked, slept = [], []
+    rows, whole = sc.largest(date(2026, 12, 19), date(2026, 12, 26), pages(asked), slept.append)
+    assert (len(rows), whole, sc.MOST_READ) == (2000, True, 2000)
+    assert asked == list(range(1, 21))
+    assert slept == [sc.PAUSE_SECONDS] * 19
+
+
+def test_a_read_that_stops_early_keeps_what_it_has_and_says_it_is_part():
+    rows, whole = sc.largest(date(2026, 12, 19), date(2026, 12, 26), pages([], fail_at=9), lambda _s: None)
+    assert (len(rows), whole) == (800, False)
+    ticks = iter(range(0, 10_000, 30))
+    rows, whole = sc.largest(date(2026, 12, 19), date(2026, 12, 26), pages([]), lambda _s: None, lambda: next(ticks))
+    assert (len(rows), whole) == (200, False)
+    assert not sc.went_wrong({"weeks": [{"read": 800}], "sizes_failed": 0, "sizes_asked": 0})
 
 
 def test_a_failed_page_is_asked_twice():

@@ -1,7 +1,7 @@
 {
-  "title": "Contracts small companies win",
+  "title": "Contracts small companies win, being checked",
   "highlights": [
-    "A small company's page can now show the US government contracts it won, each with the day it was signed. Lyra used to keep only the week's 25 largest, which small companies rarely reach."
+    "Lyra now keeps the US government contracts small listed companies win, from the 2,000 largest signed each week. They will show on a company's page once the first night's matches have been checked by hand."
   ],
   "bump": "patch"
 }

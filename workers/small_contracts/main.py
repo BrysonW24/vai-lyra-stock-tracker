@@ -6,11 +6,13 @@ only when its winner is surely one listed company worth under US$2 billion.
 
 Two weeks are read each night: the last one, and the one that ended 90 days ago, because defence contracts are
 published about 90 days late. Every row carries the day its contract was signed, so a late one never reads as new.
+A week that stops early keeps what was read, and the run says how far it got (`weeks` in its payload), which the
+Small Caps page repeats (src/lib/small-contracts.ts).
 
 - The company: the winner's name must be the SEC's name for one company and no other (`company_of`). A doubtful
   name is left out: a missed contract is better than another company's.
 - The size: Finnhub's market value, from the weekly list (reference_stocks, with the day it was read) or asked for
-  now. A company with no value in US dollars is left out, never guessed.
+  now and added to that list. A company with no value in US dollars is left out and counted, never guessed.
 - The rows go in gov_awards under a kind of their own, so the messages, the Track Record and the crossover job, which
   read the other kinds, do not change because more is read.
 
@@ -30,6 +32,7 @@ from workers.emerging_winner.fresh_events import SMALL_CONTRACT_KIND, symbol_of_
 from workers.emerging_winner.universe_source import company_names_by_symbol
 from workers.emerging_winner.usaspending_source import CONTRACT_AWARD_TYPE_CODES, USASPENDING_API, normalize_company_name
 from workers.finnhub_http import FinnhubError, FinnhubKeyRefused, finnhub_get, skip_without_key
+from workers.reference_stocks.main import row_from_profile
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
@@ -40,15 +43,20 @@ LOGGER = get_logger("small_contracts")
 SEARCH_URL = f"{USASPENDING_API}/search/spending_by_award/"
 FIELDS = ["Award ID", "Recipient Name", "Recipient UEI", "Awarding Agency", "Award Amount", "Base Obligation Date", "Description", "PSC"]
 # The largest contracts read in each week, 100 to a request.
-MOST_READ = 500
+MOST_READ = 2_000
 PAGE = 100
+PAUSE_SECONDS = 0.6
+# A week takes about 46 seconds. One that is slower stops here and keeps what it has.
+WEEK_SECONDS = 80
 WEEK_DAYS = 7
 DEFENCE_DELAY_DAYS = 90
 SMALL_UNDER_USD_M = 2_000
 # The weekly list goes round every company in about a month.
 SIZE_GOOD_FOR_DAYS = 35
-# About a minute of asking. The rest are asked on the next night, while their week is still being read.
-MOST_SIZES_ASKED = 60
+# Finnhub's free plan allows 60 calls a minute, shared with the other jobs. These go out at about 27 a minute. Each
+# answer is kept, so the companies past the limit are asked on the next nights, while their week is still being read.
+MOST_SIZES_ASKED = 40
+EXTRA_PAUSE_SECONDS = 1.1
 
 # A different business registered under a listed company's exact name, by its federal number. The app keeps the same
 # list (NAMESAKE_UEIS in src/lib/ingestion/usaspending.ts); a test fails when they drift.
@@ -95,7 +103,7 @@ def fetch_page(start: date, end: date, page: int, post: Callable[..., Any] | Non
     }
     for attempt in (1, 2):
         try:
-            response = post(SEARCH_URL, json=body, timeout=30)
+            response = post(SEARCH_URL, json=body, timeout=20)
             response.raise_for_status()
             data = response.json()
             if not isinstance(data.get("results"), list):
@@ -108,15 +116,31 @@ def fetch_page(start: date, end: date, page: int, post: Callable[..., Any] | Non
     raise AssertionError("unreachable")
 
 
-def largest(start: date, end: date, page: Callable[[date, date, int], dict[str, Any]] = fetch_page, sleep: Callable[[float], None] = time.sleep) -> list[dict[str, Any]]:
+def largest(
+    start: date,
+    end: date,
+    page: Callable[[date, date, int], dict[str, Any]] = fetch_page,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[list[dict[str, Any]], bool]:
+    """The week's largest contracts, one page at a time, and whether all that were wanted were read."""
     rows: list[dict[str, Any]] = []
+    stop_at = clock() + WEEK_SECONDS
     for number in range(1, MOST_READ // PAGE + 1):
-        data = page(start, end, number)
+        if number > 1:
+            sleep(PAUSE_SECONDS)
+        if clock() >= stop_at:
+            LOGGER.warning("a week of contracts was slow: stopped after %s", len(rows))
+            return rows, False
+        try:
+            data = page(start, end, number)
+        except Exception as exc:  # noqa: BLE001 - what was read so far is kept
+            LOGGER.warning("a week of contracts stopped after %s (%s)", len(rows), describe_error(exc))
+            return rows, False
         rows += data["results"]
         if not data["results"] or not (data.get("page_metadata") or {}).get("hasNext"):
-            break
-        sleep(0.6)
-    return rows[:MOST_READ]
+            return rows, bool(rows)
+    return rows, True
 
 
 def _adds_more(name: str) -> bool:
@@ -135,8 +159,13 @@ def company_of(row: dict[str, Any], winners: dict[str, str], names: dict[str, di
     return symbol
 
 
-def stored_sizes(client: Any, symbols: list[str], now: datetime) -> dict[str, float]:
-    """Market value in millions of US dollars, for the companies the weekly list read in the last month."""
+def usd_size(row: dict[str, Any]) -> float | None:
+    """Market value in millions of US dollars, from a row of the weekly list. None when Finnhub gave none, or another currency."""
+    return float(row["market_cap_m"]) if row.get("market_cap_m") and row.get("currency") == "USD" else None
+
+
+def stored_sizes(client: Any, symbols: list[str], now: datetime) -> dict[str, float | None]:
+    """The companies the weekly list read in the last month. None is an answer too: it has no usable size."""
     if not symbols:
         return {}
     rows = (
@@ -144,34 +173,42 @@ def stored_sizes(client: Any, symbols: list[str], now: datetime) -> dict[str, fl
         .in_("symbol", symbols).gte("profiled_at", (now - timedelta(days=SIZE_GOOD_FOR_DAYS)).isoformat())
         .limit(1000).execute().data or []
     )
-    return {row["symbol"]: float(row["market_cap_m"]) for row in rows if row.get("market_cap_m") and row.get("currency") == "USD"}
+    return {row["symbol"]: usd_size(row) for row in rows}
 
 
-def asked_size(symbol: str, api_key: str, get: Callable[..., Any] = finnhub_get) -> float | None:
-    profile = get("stock/profile2", {"symbol": symbol}, api_key) or {}
-    value = profile.get("marketCapitalization")
-    # The profile must be this company's own: Finnhub can answer for another listing of it, in another currency.
-    if profile.get("ticker") != symbol or profile.get("currency") != "USD" or not isinstance(value, (int, float)) or value <= 0:
-        return None
-    return float(value)
-
-
-def sizes_of(client: Any, symbols: list[str], api_key: str, now: datetime, get: Callable[..., Any] = finnhub_get) -> tuple[dict[str, float], int, int]:
-    """Sizes in US$ millions, how many were asked for, and how many of those calls failed."""
+def sizes_of(
+    client: Any, names: dict[str, dict], symbols: list[str], api_key: str, now: datetime,
+    get: Callable[..., Any] = finnhub_get, sleep: Callable[[float], None] = time.sleep,
+) -> tuple[dict[str, float | None], dict[str, int]]:
+    """Sizes in US$ millions, asked for in the order given, and what could not be learned."""
     sizes = stored_sizes(client, symbols, now)
+    unknown = [symbol for symbol in symbols if symbol not in sizes]
+    learned: list[dict[str, Any]] = []
     asked = failed = 0
-    for symbol in [s for s in symbols if s not in sizes][:MOST_SIZES_ASKED]:
+    for symbol in unknown[:MOST_SIZES_ASKED]:
+        if asked:
+            sleep(EXTRA_PAUSE_SECONDS)
         asked += 1
         try:
-            size = asked_size(symbol, api_key, get)
+            profile = get("stock/profile2", {"symbol": symbol}, api_key) or {}
         except FinnhubKeyRefused:
-            raise
+            failed += 1
+            LOGGER.warning("Finnhub refused the key: no more sizes are asked for")
+            break
         except FinnhubError:
             failed += 1
             continue
-        if size is not None:
-            sizes[symbol] = size
-    return sizes, asked, failed
+        # The profile must be this company's own: Finnhub can answer for another listing of it, in another currency.
+        row = row_from_profile(symbol, str(names[symbol].get("title") or symbol), profile, now)
+        if row is None or profile.get("ticker") != symbol:
+            sizes[symbol] = None
+            continue
+        learned.append(row)
+        sizes[symbol] = usd_size(row)
+    if learned:
+        # The weekly list's own rows, a few weeks early, so no company is asked about twice in a month.
+        client.table("reference_stocks").upsert(learned, on_conflict="symbol").execute()
+    return sizes, {"sizes_asked": asked, "sizes_failed": failed, "sizes_waiting": len(unknown) - asked}
 
 
 def amount_text(amount: float) -> str:
@@ -227,32 +264,34 @@ def run(
     page: Callable[[date, date, int], dict[str, Any]] = fetch_page,
     get: Callable[..., Any] = finnhub_get,
     sleep: Callable[[float], None] = time.sleep,
-) -> dict[str, int]:
+) -> dict[str, Any]:
     winners = symbol_of_winner(names)
     won: list[tuple[str, dict[str, Any], date, date]] = []
-    read = weeks_failed = 0
+    read: list[dict[str, Any]] = []
     for start, end in weeks(now.date()):
-        try:
-            rows = largest(start, end, page, sleep)
-        except Exception as exc:  # noqa: BLE001 - one week that did not answer must not cost the other
-            weeks_failed += 1
-            LOGGER.warning("a week of contracts was not read (%s)", describe_error(exc))
-            continue
-        read += len(rows)
+        rows, whole = largest(start, end, page, sleep)
+        read.append({"from": start.isoformat(), "to": end.isoformat(), "read": len(rows), "whole": whole})
         won += [(symbol, row, start, end) for row in rows if (symbol := company_of(row, winners, names))]
+    # Smallest contract first: those winners are the ones the week's 25 largest never reach.
+    won.sort(key=lambda found: found[1].get("Award Amount") or 0)
     symbols = list(dict.fromkeys(symbol for symbol, *_ in won))
-    sizes, asked, sizes_failed = sizes_of(client, symbols, api_key, now, get)
-    kept = {
-        row["id"]: row
-        for symbol, found, start, end in won
-        if sizes.get(symbol, SMALL_UNDER_USD_M) < SMALL_UNDER_USD_M and (row := award_row(found, symbol, start, end, now))
-    }
+    sizes, asking = sizes_of(client, names, symbols, api_key, now, get, sleep)
+    kept: dict[str, dict[str, Any]] = {}
+    for symbol, found, start, end in won:
+        size = sizes.get(symbol)
+        if size is not None and size < SMALL_UNDER_USD_M and (row := award_row(found, symbol, start, end, now)):
+            kept[row["id"]] = row
     if kept:
         client.table("gov_awards").upsert(list(kept.values()), on_conflict="id").execute()
     return {
-        "read": read, "matched": len(won), "companies": len(symbols), "no_size": sum(s not in sizes for s in symbols),
-        "sizes_asked": asked, "sizes_failed": sizes_failed, "kept": len(kept), "weeks_failed": weeks_failed,
+        "wanted": MOST_READ, "weeks": read, "matched": len(won), "companies": len(symbols),
+        "no_size": sum(sizes.get(symbol) is None for symbol in symbols), **asking, "kept": len(kept),
     }
+
+
+def went_wrong(counts: dict[str, Any]) -> bool:
+    """A source that did not answer must not look like a night when nobody small won anything. A part read is said on the page instead."""
+    return any(week["read"] == 0 for week in counts["weeks"]) or counts["sizes_failed"] * 2 > counts["sizes_asked"]
 
 
 def main() -> None:
@@ -269,8 +308,7 @@ def main() -> None:
             raise RuntimeError("SEC gave no company names")
         counts = run(repo.client, names, os.environ["FINNHUB_API_KEY"], now=datetime.now(timezone.utc))
         LOGGER.info("small contracts: %s", " ".join(f"{name}={count}" for name, count in counts.items()))
-        # A night when a source did not answer must not look like a night when nobody small won anything.
-        failed = counts["weeks_failed"] > 0 or counts["sizes_failed"] * 2 > counts["sizes_asked"]
+        failed = went_wrong(counts)
         repo.finish_run(run_id, status="failed" if failed else "success", payload=counts)
     except Exception as exc:  # noqa: BLE001 - the reason goes in the log without a key or an address
         repo.finish_run(run_id, status="failed", error_message=describe_error(exc))

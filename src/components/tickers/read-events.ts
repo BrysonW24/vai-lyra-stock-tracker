@@ -1,11 +1,12 @@
 import { cache } from 'react';
 import { newestResults, olderResults } from '@/components/tickers/results-item';
 import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
-import { awardReason, insiderReason, usSymbols, withoutCopies, withoutSmallCopies, type SourcedReason } from '@/lib/ingestion/sourced-reasons';
+import { awardReason, insiderReason, usSymbols, withoutCopies, type SourcedReason } from '@/lib/ingestion/sourced-reasons';
 import { localDayIso } from '@/lib/local-day';
 import { SCANNED_NAMES } from '@/lib/sec/names';
 import { keptFilingIndex } from '@/lib/sec/filings-live';
 import { keptQuarters } from '@/lib/sec/read';
+import { shownContracts } from '@/lib/small-contracts';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /** Most rows read of one kind. A list that reaches it says so. */
@@ -69,7 +70,7 @@ export async function eventsFor(db: Db | null, symbol: string, now = new Date())
   const noResults = !quarters && SCANNED_NAMES.some(([scanned]) => scanned === name);
   const wanted = new Set([name]);
   const today = localDayIso(now);
-  const reasons = [...(buys ?? []).map((row) => insiderReason(row, wanted)), ...withoutSmallCopies(awards ?? []).map((row) => awardReason(row, wanted))]
+  const reasons = [...(buys ?? []).map((row) => insiderReason(row, wanted)), ...shownContracts(awards ?? []).map((row) => awardReason(row, wanted))]
     .filter((reason): reason is SourcedReason => reason !== null && reason.date <= today);
   const filings = index?.filings ?? [];
   const newest = newestResults(quarters, filings);

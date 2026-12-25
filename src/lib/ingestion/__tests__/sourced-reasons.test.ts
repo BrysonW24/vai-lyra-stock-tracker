@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWARD_WINDOW_DAYS, INSIDER_WINDOW_DAYS, MAX_NAMES, readSourcedReasons, usSymbols } from '@/lib/ingestion/sourced-reasons';
+import { AWARD_WINDOW_DAYS, awardReason, INSIDER_WINDOW_DAYS, MAX_NAMES, readSourcedReasons, usSymbols } from '@/lib/ingestion/sourced-reasons';
 
 const NOW = new Date('2026-12-24T03:00:00Z');
 const READ = '2026-12-23T22:10:00Z';
@@ -199,12 +199,13 @@ describe('sourced reasons for a list of names', () => {
     expect(await purposeOf('The purpose of this requisition is to: 1. Buy spares')).toBe('The purpose of this requisition is to: 1. Buy spares');
   });
 
-  it('dates a contract a small company won by its signing, and lists it once when it is also among the largest', async () => {
-    const { db } = fakeDb({ gov_awards: [won({ id: 'small-1', kind: 'small_contract' }), won({ id: 'new-1' })] });
-    const { NVDA } = await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5 });
-    expect(NVDA).toHaveLength(1);
-    expect(NVDA[0]).toMatchObject({ kind: 'gov_award', date: '2026-11-02' });
-    expect(NVDA[0]).not.toHaveProperty('dateIs');
+  it('shows no small company contract until the first night has been checked by hand', async () => {
+    const { db } = fakeDb({ gov_awards: [won({ id: 'small-1', kind: 'small_contract' })] });
+    expect(await readSourcedReasons(db, ['NVDA'], { now: NOW })).toEqual({});
+    // Then it is dated by its signing, never as the day work starts.
+    const reason = awardReason(won({ kind: 'small_contract' }), new Set(['NVDA']));
+    expect(reason).toMatchObject({ kind: 'gov_award', date: '2026-11-02' });
+    expect(Object.keys(reason!)).not.toContain('dateIs');
   });
 
   it('says when the date is the day work starts, and lists a contract stored twice once, by its signing date', async () => {

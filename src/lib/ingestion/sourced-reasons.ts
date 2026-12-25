@@ -16,6 +16,7 @@
  */
 
 import { NEW_CONTRACT_KIND, SMALL_CONTRACT_KIND, plainWords } from '@/lib/ingestion/new-contracts';
+import { shownContracts } from '@/lib/small-contracts';
 
 /** A purchase is filed within two business days and is "new" for about a month. */
 export const INSIDER_WINDOW_DAYS = 30;
@@ -137,12 +138,6 @@ function awardPurpose(row: Row, agency: string): string | undefined {
   return text === NO_PURPOSE ? undefined : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A contract a small company won can also be one of the week's largest: its row is then left out for that one, if that one names the company. */
-export function withoutSmallCopies(found: Row[]): Row[] {
-  const largest = new Set(found.filter((row) => row.kind === NEW_CONTRACT_KIND && Array.isArray(row.tickers) && row.tickers.length > 0).map((row) => row.source_url));
-  return found.filter((row) => row.kind !== SMALL_CONTRACT_KIND || !largest.has(row.source_url));
-}
-
 /** One contract can be stored by both award readers, under two ids and one record link. */
 export function withoutCopies(reasons: SourcedReason[]): SourcedReason[] {
   const isRecord = (r: SourcedReason) => r.kind === 'gov_award' && new URL(r.sourceUrl).pathname.startsWith('/award/');
@@ -184,7 +179,7 @@ async function readTable(
   query: (names: readonly string[], limit: number) => Query,
   toReason: (row: Row) => SourcedReason | null,
 ): Promise<SourcedReason[]> {
-  const reasons = (found: Row[]) => withoutSmallCopies(found).map(toReason).filter((r): r is SourcedReason => r !== null);
+  const reasons = (found: Row[]) => shownContracts(found).map(toReason).filter((r): r is SourcedReason => r !== null);
   const cap = names.length * ROWS_PER_NAME;
   const first = await rows(() => query(names, cap));
   const found = reasons(first);
