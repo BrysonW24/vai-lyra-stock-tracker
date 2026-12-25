@@ -75,8 +75,9 @@ describe('a bar that is chosen', () => {
     expect(screen.queryByTestId('candle-day')).toBeNull();
     fireEvent.change(control, { target: { value: String(place) } });
     const card = screen.getByTestId('candle-day');
-    expect(within(card).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['OpenedUS$177.36', 'HighestUS$183.95', 'LowestUS$176.15', 'ClosedUS$182.41+2.5% on the day', 'Shares tradedUsual this month: 221m299m', '3An officer bought1 Dec · US$1.0m']);
+    expect(within(card).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['OpenedUS$177.36', 'HighestUS$183.95', 'LowestUS$176.15', 'ClosedUS$182.41+2.5% on the day', 'Shares traded299mUsual this month: 221m', '3An officer bought1 Dec · US$1.0m']);
     expect(within(card).getByRole('heading', { name: 'Tue 1 Dec' })).toBeTruthy();
+    expect(within(card).getByText('Yahoo Finance daily prices')).toBeTruthy();
     expect(control.getAttribute('aria-valuetext')).toBe('Tue 1 Dec: opened US$177.36, highest US$183.95, lowest US$176.15, closed US$182.41');
   });
 

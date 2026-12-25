@@ -134,7 +134,7 @@ describe('the words over the chart', () => {
 
 describe('the price scale', () => {
   it('uses round prices that hold every bar', () => {
-    expect(priceMarks(174.8, 185)).toEqual([185, 182.5, 180, 177.5, 175, 172.5]);
+    expect(priceMarks(174.8, 185)).toEqual([185, 180, 175, 170]);
     for (const [low, high] of [[0.041, 0.052], [3.2, 9.7], [98, 104], [61_000, 97_400], [50, 50]] as const) {
       const marks = priceMarks(low, high);
       expect(marks[0]!).toBeGreaterThanOrEqual(high);

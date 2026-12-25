@@ -80,7 +80,7 @@ export function CandleDetails({ candles, view, chosen, reading, onLine }: { cand
     <div className={`gap-[12px] lg:items-start ${slot ? 'grid lg:grid-cols-2' : reading ? 'grid' : 'hidden lg:grid'}`}>
       {slot ? (
         <div data-testid="candle-day" className="min-w-0">
-          <ListCard title={slot.name} foot={slot.range ? undefined : ['Its open, high and low did not come, so it has no bar.']}>
+          <ListCard title={slot.name} foot={[...(slot.range ? [] : ['Its open, high and low did not come, so it has no bar.']), 'Yahoo Finance daily prices']}>
             {slot.range ? (
               <>
                 <PlainRow tall name="Opened" value={money(slot.range.open)} />
