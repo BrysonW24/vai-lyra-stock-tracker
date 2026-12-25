@@ -6,7 +6,7 @@ import { ChartOutline } from '@/components/ScreenKitCharts';
 import { PriceChart } from '@/components/ScreenKitPrice';
 import { markWords, priceMarks } from '@/components/tickers/candles';
 import { alertLines } from '@/lib/alert-chart';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import { pointsWithin } from '@/lib/price-range';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { tradeCurrency } from '@/lib/symbols';
@@ -68,7 +68,7 @@ export function AlertChart({ symbol, startName, startPrice, steps, level }: {
   }
   if (read === 'failed') return <p className="text-sm text-ink-2">Prices could not be read just now, so no chart is drawn.</p>;
 
-  const money = (price: number) => formatCurrency(price, tradeCurrency(symbol));
+  const money = (price: number) => formatSharePrice(price, tradeCurrency(symbol));
   const closes = read.points.map(({ value }) => value);
   const { levels, alerts, off, low, high } = alertLines({ closes, startName, startPrice, steps, level: level ?? null, money });
   const marks = priceMarks(low, high);

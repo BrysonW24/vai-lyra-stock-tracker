@@ -42,7 +42,7 @@ describe('the chart on the alerts sheet', () => {
     expect(await screen.findByText(HEARS)).toBeTruthy();
     expect(areas()).toEqual(['above', 'below']);
     expect(names()).toEqual(['+5%', 'Bought', '-5%']);
-    expect(screen.getByRole('img', { name: /^NVDA daily closes, 24 Nov to 23 Dec, .*Shaded: from \$105\.00 up and from \$95\.00 down$/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /^NVDA daily closes, 24 Nov to 23 Dec, .*Shaded: from US\$105\.00 up and from US\$95\.00 down$/ })).toBeTruthy();
     expect(screen.getByText('Yahoo Finance daily closes, to 23 Dec')).toBeTruthy();
     expect(asked).toHaveBeenCalledWith('NVDA', '1y');
   });
@@ -51,7 +51,7 @@ describe('the chart on the alerts sheet', () => {
     await open(<Book kind="watchlist" level={97} />);
     expect(await screen.findByText(HEARS)).toBeTruthy();
     expect(areas()).toEqual(['below']);
-    expect(names()).toEqual(['Added', '$97']);
+    expect(names()).toEqual(['Added', 'US$97']);
     expect(screen.getByText('These are not sent yet.')).toBeTruthy();
   });
 
@@ -70,7 +70,7 @@ describe('the chart on the alerts sheet', () => {
     await open(<Book kind="portfolio" level={97} />, { alertMode: 'quiet' });
     expect(await screen.findByText(HEARS)).toBeTruthy();
     expect(areas()).toEqual(['below']);
-    expect(names()).toEqual(['Bought', '$97']);
+    expect(names()).toEqual(['Bought', 'US$97']);
     expect(screen.getByText('You chose only the important ones, so these are not sent.')).toBeTruthy();
   });
 
@@ -107,6 +107,16 @@ describe('the chart on the alerts sheet', () => {
     expect(screen.getByText('Which of these have already come up could not be read, so none is drawn.')).toBeTruthy();
     expect(screen.queryByText(HEARS)).toBeNull();
     expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('says US$ in every price on the sheet, with the whole price in the row when the margin says Level', async () => {
+    await open(<Book kind="portfolio" level={97.5} />);
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    expect(names()).toContain('Level');
+    expect(screen.getByText(/^US\$97\.50/)).toBeTruthy();
+    const sheet = screen.getByRole('dialog');
+    const said = [sheet.textContent ?? '', ...[...sheet.querySelectorAll('[aria-label]')].map((each) => each.getAttribute('aria-label') ?? '')];
+    expect(said.filter((words) => /(?<!US)\$\s?\d/.test(words))).toEqual([]);
   });
 
   it('says so when prices could not be read', async () => {

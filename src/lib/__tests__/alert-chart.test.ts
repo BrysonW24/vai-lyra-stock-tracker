@@ -40,6 +40,12 @@ describe('the lines on the alerts sheet', () => {
     expect(lines({ closes: [12300, 12330], steps: [], startPrice: undefined, level: 12345.5 }).levels).toEqual([{ name: 'Level', price: 12345.5 }]);
   });
 
+  it('has room for a US price in whole dollars, and says Level for one with cents', () => {
+    const us = (price: number) => `US$${price.toFixed(2)}`;
+    expect(lines({ money: us, steps: [], level: 97 }).levels[0]).toEqual({ name: 'US$97', price: 97 });
+    expect(lines({ money: us, steps: [], level: 97.5 }).levels[0]).toEqual({ name: 'Level', price: 97.5 });
+  });
+
   it('says a far level is off the chart and does not flatten the price for it', () => {
     const { levels, alerts, off, low } = lines({ steps: [], level: 40 });
     expect(levels.map(({ name }) => name)).toEqual(['Added']);

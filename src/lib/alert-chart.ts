@@ -6,8 +6,8 @@ import type { AlertArea, PriceLevel } from '@/components/ScreenKitPrice';
 import { pricePaid } from '@/components/tickers/price-paid';
 import type { PortfolioHolding } from '@/types/scanner';
 
-/** Words in the chart's margin have room for this many letters. */
-const NAME_LETTERS = 8;
+/** A price has room for this many letters in the chart's margin: about 50px, and "US$97.50" needs more. */
+const PRICE_LETTERS = 7;
 /** A line this share of the price away still fits on the chart, however little the price itself has moved. */
 const ROOM = 0.12;
 
@@ -48,7 +48,7 @@ export function alertLines({ closes, startName, startPrice, steps, level, money 
   if (level !== null) {
     // A level sends when the price crosses it either way, so the shaded side is the one the price is not on.
     const words = money(level).replace(/\.00$/, '');
-    edges.push({ name: words.length > NAME_LETTERS ? 'Level' : words, price: level, side: last < level ? 'above' : 'below' });
+    edges.push({ name: words.length > PRICE_LETTERS ? 'Level' : words, price: level, side: last < level ? 'above' : 'below' });
   }
 
   const floor = Math.min(...closes);
