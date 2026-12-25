@@ -3,7 +3,7 @@ import { dateWords } from '@/lib/date-words';
 import { moveDayWords } from '@/lib/home-words';
 import { formatCurrency, formatSignedPercent, relativeTime } from '@/lib/format';
 import { dayInWords, localDayIso } from '@/lib/local-day';
-import { listingOf, priceAsOf } from '@/lib/price-as-of';
+import { listingOf, priceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { tradeCurrency } from '@/lib/symbols';
 import type { SignalRow, SignalStatus, TrendState } from '@/types/scanner';
@@ -65,6 +65,21 @@ export function priceNote(
   const asOf = priceAsOf(signal.lastUpdated, signal.symbol, now);
   if (!asOf) return null;
   return asOf.label.startsWith('close, ') ? `At the ${asOf.label}` : `At ${asOf.label}`;
+}
+
+/** What the page's source line says about the price's time: when it was read, or the scan's own bar. */
+export interface PriceTime {
+  /** When Lyra read the price, on a daily read. Null when that is not kept. */
+  readAt: string | null;
+  /** "Fri close" or "15:42 New York", for a stored scan: it keeps its bar's time, which is not when anything was read. */
+  at?: string;
+}
+
+export function priceTime(signal: Pick<SignalRow, 'symbol' | 'sample' | 'scoredOn' | 'lastUpdated'>, mode: TickerPageMode, now: Date = new Date()): PriceTime {
+  if (signal.sample === true) return { readAt: null };
+  // Solo reads daily closes only.
+  if (mode === 'solo' || signal.scoredOn === 'daily') return { readAt: signal.lastUpdated };
+  return { readAt: null, at: sourceTimeWords({ stamp: signal.lastUpdated, symbol: signal.symbol }, now) ?? undefined };
 }
 
 /**

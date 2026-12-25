@@ -3,6 +3,7 @@
  * The ticker page drawn to its render (mockups/ticker.html, approved 13 Dec 2026): the render's sections in
  * its order, real figures or "-", one gradient, and a red notice when the live read failed.
  */
+import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +12,7 @@ import { TickerActions } from '@/components/tickers/TickerActions';
 import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
-import { readClock } from '@/lib/ticker-screen';
+import { readClock, priceTime } from '@/lib/ticker-screen';
 import type { PaperTryOffer } from '@/lib/trading/paper-try';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
@@ -183,6 +184,28 @@ describe('the ticker page, as its render draws it', () => {
     expect(readClock('2026-12-14T10:41:00Z', 'Australia/Sydney', new Date('2026-12-15T01:00:00Z'))).toBe('14 Dec, 9:41pm');
     expect(readClock('2026-12-14T10:41:00Z', 'America/New_York', NOW)).toBe('5:41am');
     expect(readClock('not a time', 'Australia/Sydney', NOW)).toBeNull();
+  });
+
+  it("gives a stored scan its own bar's day or time, never as when the price was read", () => {
+    const stored = { ...read, scoredOn: undefined, priceDay: undefined, scoredDay: undefined, priceFinal: undefined };
+    const words = (signal: typeof stored, now: Date) => renderToStaticMarkup(<PriceSourceLine {...priceTime(signal, 'supabase', now)} now={now} />).replace(/\u00a0/g, ' ');
+    // The bar of Friday 11 December's close in New York, seen on Monday morning in Sydney.
+    const closed = words({ ...stored, lastUpdated: '2026-12-11T21:00:00Z' }, new Date('2026-12-13T22:00:00Z'));
+    expect(closed).toContain('Prices: Yahoo Finance, Fri close');
+    expect(closed).not.toContain('read ');
+    // 2:30pm on Friday in New York, half an hour later: the bar's own time, on its exchange's clock.
+    const open = words({ ...stored, lastUpdated: '2026-12-11T19:30:00Z' }, new Date('2026-12-11T20:00:00Z'));
+    expect(open).toContain('Prices: Yahoo Finance, 14:30 New York');
+    const more = renderToStaticMarkup(<ScoreFiguresPanel signal={{ ...stored, lastUpdated: '2026-12-11T21:00:00Z' }} mode="supabase" />);
+    expect(more).toMatch(/Source: Yahoo Finance, [^<]*close/);
+    expect(more.split('Current metrics')[0]).not.toContain('read <');
+  });
+
+  it('never shows a sample score in words without saying it is a sample', () => {
+    expect(renderToStaticMarkup(<SetupReadPanel signal={{ ...read, sample: true }} solo={false} />)).toContain(`Sample score ${read.score} out of 100`);
+    const real = renderToStaticMarkup(<SetupReadPanel signal={read} solo={false} />);
+    expect(real).toContain(`Score ${read.score} out of 100`);
+    expect(real).not.toContain('Sample');
   });
 
   it('a live read carries no notice', () => {
