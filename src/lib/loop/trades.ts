@@ -6,7 +6,8 @@
 import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { localDayIso } from '@/lib/local-day';
 import { exchangeOf } from '@/lib/market-calendar';
-import type { PretendCounts, PretendTrade } from '@/lib/trading/pretend-trades';
+import { didItPay } from '@/lib/trading/did-it-pay';
+import { sideOfIndex, type PretendCounts, type PretendTrade } from '@/lib/trading/pretend-trades';
 
 /** The fund a share is measured against, by the symbol the trade kept. */
 export const FUND_NAMES: Record<string, string> = { QQQ: 'Nasdaq-100 fund', 'STW.AX': 'ASX 200 fund' };
@@ -100,10 +101,12 @@ export function latestResult(trades: readonly PretendTrade[]): PaidResult | null
   // After a sale the nightly job still measures the share, but that money was never made: no amount is given.
   const from = !trade.sold && trade.shares && trade.boughtPrice ? trade.shares * trade.boughtPrice : null;
   const sale = trade.sold ? { on: trade.sold.on, pct: trade.sold.move ? oneDecimal(trade.sold.move.pct) : null } : null;
+  // Yes, no or level is decided by the one rule the trade's own page uses, so the two screens can never disagree.
+  const pay = didItPay(trade, trade.shares ?? null);
   return {
     symbol: trade.symbol,
     pct,
-    paid: sale ? (sale.pct === null ? 'not_known' : answerOf(sale.pct)) : answerOf(pct),
+    paid: pay.state === 'sold_no_price' ? 'not_known' : (pay.answer ?? answerOf(pct)),
     days: trade.latest.days,
     currency: trade.currency,
     money: from !== null ? { from, to: from * (1 + trade.latest.pct / 100) } : null,
@@ -115,6 +118,19 @@ export function latestResult(trades: readonly PretendTrade[]): PaidResult | null
     from: trade.countedFrom,
     to: read.at(-1)?.dueOn ?? null,
   };
+}
+
+/**
+ * The day the count ahead and behind is counted to: the newest check among the trades that are in the count. A
+ * trade with no result, or whose fund was not read, is in neither side, so its checks never date it. Null with none.
+ */
+export function checkedTo(trades: readonly PretendTrade[]): string | null {
+  const days = trades.flatMap((trade) => {
+    const side = sideOfIndex(trade);
+    if (side === 'no_result' || side === 'no_index') return [];
+    return trade.steps.find((step) => step.days === trade.latest?.days)?.dueOn ?? [];
+  });
+  return days.length ? days.sort()[days.length - 1] : null;
 }
 
 /** "2 ahead, 1 behind", as counts and never a rate. Null when no trade has both a result and its fund's. */

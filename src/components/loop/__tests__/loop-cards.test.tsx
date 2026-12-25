@@ -207,3 +207,34 @@ it('a part that failed never hides the other three', () => {
   expect(words(card('trying'))).toContain('AAPL');
   expect(words(card('paid'))).toContain('US$2,082');
 });
+
+describe('every figure has its source and its day, on its own card', () => {
+  const sources = (name: string) => [...card(name).querySelectorAll('[data-loop-sources] li')].map((line) => line.textContent);
+
+  it('names the price, the past setups and each tag apart, so a filing never reads as a price source', () => {
+    render(<LoopIdeaCard read={LOOP_EXAMPLE_IDEA} trying={false} action={tryIt} />);
+    expect(sources('idea')).toEqual(['Price: Yahoo Finance, 22 Dec close', "Setups like this: Lyra's Track Record, 22 Dec", 'Insiders: SEC Form 4, 18 Dec', 'Price move: Yahoo Finance, 22 Dec close']);
+    expect(words(card('idea'))).toContain('In 20 trading days, after 0.3% costs');
+  });
+
+  it('names only the price while the idea is being tried, since that is the only figure left on the card', () => {
+    render(<LoopIdeaCard read={LOOP_EXAMPLE_IDEA} trying action={tryIt} />);
+    expect(sources('idea')).toEqual(['Price: Yahoo Finance, 22 Dec close']);
+  });
+
+  it('says where what you have comes from, with the day of the prices', () => {
+    render(<LoopGoalCard goal={{ ...LOOP_EXAMPLE_GOAL.ahead, sources: [{ text: 'Holdings: Yahoo Finance prices', from: '2026-12-18', to: '2026-12-22' }, { text: 'Cash: the amount you saved' }] } as typeof LOOP_EXAMPLE_GOAL.ahead} />);
+    expect(sources('goal')).toEqual(['Holdings: Yahoo Finance prices, 18 Dec to 22 Dec', 'Cash: the amount you saved']);
+  });
+
+  it('says where a result comes from, the day of its last check, and the day the count is counted to', () => {
+    render(<LoopPaidCard state="ready" result={LOOP_EXAMPLE_PAID.no} counts="1 ahead, 2 behind" countsTo="2026-12-22" />);
+    expect(sources('paid')).toEqual(['Prices: Yahoo Finance, close of 22 Dec', 'Before dividends and fees']);
+    expect(words(card('paid'))).toContain('Your trades against the fund, to 22 Dec');
+  });
+
+  it('names no close after a sale that no check has come since', () => {
+    render(<LoopPaidCard state="ready" result={{ ...LOOP_EXAMPLE_PAID.soldAtLoss, to: '2026-09-29', sold: { on: '2026-10-02', pct: -10 } }} counts={null} />);
+    expect(sources('paid')).toEqual(['Prices: Yahoo Finance', 'Before dividends and fees']);
+  });
+});
