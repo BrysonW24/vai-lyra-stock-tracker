@@ -57,6 +57,8 @@ export interface BotRun {
   fill?: PaperFill;
   /** What a proposed order would cost on top of the shares, in the share's own currency. Shown before it is approved. */
   costs?: Pick<PaperFill, 'simulatedFee' | 'currencyCost' | 'currency'>;
+  /** What one share costs on the scan, which the order was worked out from. */
+  each?: { price: number; currency: 'USD' | 'AUD' | null };
   /** Where the price the order or the fill was worked out from came from. Absent when the scan no longer has the name. */
   price?: OrderPriceFrom;
   /** The reader's own stop, and shares times the gap down to it, in the share's own currency. Absent when they set none. */

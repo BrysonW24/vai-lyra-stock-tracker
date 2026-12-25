@@ -13,6 +13,7 @@ import { tradingCurrency } from '@/lib/fx';
 import { runTradeReadiness, type AiCreds } from '@/lib/ai/run-agent';
 import { getDashboardData } from '@/lib/data';
 import { orderPriceFrom } from '@/lib/mark-price';
+import { moneyNamed } from '@/lib/money-named';
 import { isKnown } from '@/lib/score-words';
 import { recordFlag } from './notifications-store';
 import { buildPaperOrderIntent } from './order-intent-builder';
@@ -50,7 +51,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
   if (typeof room === 'string') return { status: 'blocked_missing_evidence', verdict: { readiness: 'blocked_missing_evidence', reasons: [room], citations: [] } };
   const referencePrice = signal.close;
   const { stopPrice } = params;
-  if (stopPrice !== undefined && stopPrice >= referencePrice) return { status: 'error', error: 'Your stop needs to be below the price.' };
+  if (stopPrice !== undefined && stopPrice >= referencePrice) return { status: 'error', error: `Your stop needs to be below ${moneyNamed(referencePrice, tradingCurrency(signal.symbol))}, the price on Lyra's scan.` };
   const signalSnapshot = snapshotOf(signal);
 
   const verdictRun = await runTradeReadiness({ symbol: params.symbol, signalSnapshot, creds: params.creds, ...(params.identity ? { identity: params.identity } : {}) });
@@ -75,11 +76,12 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
   const price = orderPriceFrom(data, signal.symbol);
   const fill = simulatePaperFill(intent, referencePrice, room.accountCurrency);
   const report = checkPracticeBuy(intent, fill, room);
+  const each = { price: referencePrice, currency: fill.currency ?? null };
   // Worked out before the check answers: an order it stops still shows what was lost at the stop.
   const wrong = stopPrice === undefined ? {} : { ifWrong: { stopPrice, perShare: referencePrice - stopPrice, loss: Math.round(intent.quantity * (referencePrice - stopPrice) * 100) / 100, currency: fill.currency ?? null } };
   if (!report.passed) {
     recordFlag(params.owner, { kind: 'risk_blocked', symbol: params.symbol.toUpperCase(), message: `${params.symbol.toUpperCase()} blocked by the risk gate - not paper-eligible` });
-    return { status: 'blocked_by_risk', verdict, intent: { ...intent, status: 'blocked' }, report, price, ...wrong };
+    return { status: 'blocked_by_risk', verdict, intent: { ...intent, status: 'blocked' }, report, price, each, ...wrong };
   }
   recordFlag(params.owner, { kind: 'approval_pending', symbol: params.symbol.toUpperCase(), message: `${params.symbol.toUpperCase()} is paper-eligible - ${params.quantity} share order awaiting your approval` });
   const percent = shareOfAccount(room, intent.notionalValue);
@@ -89,6 +91,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
     intent: { ...intent, status: report.requiresApproval ? 'pending_approval' : 'approved' },
     report,
     price,
+    each,
     costs: { simulatedFee: fill.simulatedFee, currencyCost: fill.currencyCost, currency: fill.currency },
     ...wrong,
     ...(percent === null ? {} : { accountShare: { percent, limit: PAPER_SETTINGS.maxPositionPct } }),

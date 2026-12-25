@@ -12,6 +12,7 @@ const REPLY = {
   idea: {
     symbol: 'NVDA', company: 'NVIDIA', price: 'US$182.40', move: { text: '+1.8% today', tone: 'up' },
     groups: [{ label: 'For', lines: [{ fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" }] }, { label: 'Against', lines: [{ fact: 'It made a loss last year', source: 'Annual report' }] }],
+    others: { symbols: ['AAA', 'BBB'], name: '3 more to watch', names: 'AAA, BBB and 1 more' },
     note: ['Not checked: news.'],
   },
   suggestions: [], tryStep: { symbol: 'NVDA', label: 'Try it with pretend money' }, logStep: { symbol: 'NVDA', company: 'NVIDIA', score: 80 }, goStep: { label: 'Open NVDA', href: '/tickers/NVDA' },
@@ -44,6 +45,7 @@ const steps = () => within(screen.getByRole('list', { name: 'Next steps' })).get
 it('are in that order, under the evidence and its one line on the score', () => {
   expect(steps()).toEqual(['Try it with pretend money', 'Log a trade I made', 'Open NVDA']);
   expect(within(screen.getByRole('list', { name: 'For' })).getByText("Lyra's scan, Wed 23 Dec")).toBeTruthy();
+  expect(screen.getByRole('link', { name: '3 more to watch AAA, BBB and 1 more' }).getAttribute('href')).toBe('/radar');
   expect(screen.getByText('Not checked: news.')).toBeTruthy();
   expect(document.querySelectorAll('[data-score-label]')).toHaveLength(1);
 });

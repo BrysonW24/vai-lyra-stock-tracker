@@ -98,7 +98,8 @@ describe('a new idea', () => {
   it('has one name leading and the next two named', async () => {
     const reply = await newIdeaReply(data(four), []);
     expect(reply?.idea.symbol).toBe('NVDA');
-    expect(reply?.idea.note[0]).toBe('Also on the list: AAA, BBB and 1 more.');
+    expect(reply?.idea.others).toEqual({ symbols: ['AAA', 'BBB'], name: '3 more to watch', names: 'AAA, BBB and 1 more' });
+    expect(reply?.said).toContain('Also on the list: AAA, BBB and 1 more.');
     expect(reply?.tryStep?.label).toBe('Test NVDA with pretend money');
     expect(reply?.suggestions).toEqual(['What could go wrong with NVDA?']);
     expect(got.evidence).toHaveBeenCalledTimes(1);

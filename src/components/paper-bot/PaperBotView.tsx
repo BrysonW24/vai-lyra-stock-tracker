@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Terminal } from 'lucide-react';
 import { Action, KeyValueLine, ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet, TextField } from '@/components/ScreenKitForms';
+import { Sentences } from '@/components/Sentences';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { formatSignedPercent } from '@/lib/format';
 import { orderPriceWords, type OrderPriceFrom } from '@/lib/mark-price';
@@ -12,7 +13,7 @@ import { wholeMoneyNamed } from '@/lib/money-named';
 import { PaperAccountPanel, cashText, hasPaperTrades, sharePrice } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
 import { PaperTickerInput } from './PaperTickerInput';
-import { LostAtStop, PracticeApprove } from './PracticeApprove';
+import { PracticeApprove, PracticeStopped, ReadLines } from './PracticeApprove';
 import { levelOf, levelWrong } from '@/components/practice/level';
 import { Insight } from '@/components/Insight';
 import { HowItWorksPanel } from './HowItWorksPanel';
@@ -244,6 +245,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
 
   // With no price read yet only the number itself can be wrong: the server checks it against the price.
   const stopWrong = tour ? undefined : levelWrong(stop, liveQuote?.price ?? Infinity, 'stop');
+  const stopTooHigh = liveQuote?.price != null && (levelOf(stop) ?? 0) >= liveQuote.price;
   async function propose() {
     if (quantity === null || !symbol.trim() || busy || stopWrong) return;
     const ai = loadAi();
@@ -303,7 +305,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
         <fieldset disabled={!!busy}>
           <PaperTickerInput symbol={symbol} quantity={quantity} quantityInput={quantityInput} quantityError={quantityError}
             onSymbolChange={setSymbol} onQuantityChange={setQuantityInput} onQuoteResolved={setLiveQuote} />
-          {!tour && <TextField compact label="Stop" inputMode="decimal" value={stop} onChange={(price) => setTypedStop({ symbol, price })} placeholder="Optional" error={stopWrong} hint="For this check only: nothing is sold there and no alert is sent." />}
+          {!tour && <TextField compact label={`Stop${liveQuote?.currency === 'USD' ? ' (US$)' : liveQuote?.currency === 'AUD' ? ' (A$)' : ''}, optional`} inputMode="decimal" value={stop} onChange={(price) => setTypedStop({ symbol, price })} placeholder="None" error={stopWrong && stopTooHigh ? <Sentences plain headline="That stop is not below the price." lines={[`A stop has to be under ${sharePrice(liveQuote!.price!, liveQuote!.currency)}.`]} /> : stopWrong} hint="For this check only: nothing is sold there and no alert is sent." />}
         </fieldset>
         {!tour && liveQuote && <p className="text-sub text-ink-2">{liveQuote.symbol} · {liveQuote.name} · {liveQuote.currency} {liveQuote.price ?? 'Price unavailable'}
           {liveQuote.changePercent != null && ` (${formatSignedPercent(liveQuote.changePercent, 2)})`}
@@ -324,7 +326,8 @@ export function PaperBotView({ isTour, guest = false, start }: {
         </section>}
         {run && !error && !filled && <>
           <section className="terminal-panel rounded-panel p-4">
-            <strong>{intent?.symbol ?? symbol} · {intent?.quantity ?? quantity} shares</strong>
+            <strong>{intent ? `${intent.side === 'sell' ? 'Sell' : 'Buy'} ${intent.quantity} ${intent.symbol}` : `${symbol} · ${quantity} shares`}</strong>
+            {run.each && <p className="text-sub">{sharePrice(run.each.price, run.each.currency)} each</p>}
             {intent && <p className="text-sub text-ink-2">About {quoted(intent.notionalValue)}. {free !== null && !tour && sameCurrency && (intent.notionalValue > free ? 'More than your cash.' : `Cash after: ${cashText(free-intent.notionalValue, account?.currency)} before fees.`)}</p>}
             {run.costs && <div className="mt-2 text-sub">
               <KeyValueLine label="Brokerage" value={sharePrice(run.costs.simulatedFee, run.costs.currency)} />
@@ -335,10 +338,10 @@ export function PaperBotView({ isTour, guest = false, start }: {
               : run.costs?.currencyCost === null && <p className="text-sub text-ink-3">This practice account has no currency set, so Lyra can&apos;t tell if money is changed.</p>}
             {!tour && intent && <OrderSource from={priceFrom} />}
           </section>
-          {canApprove ? <PracticeApprove run={run} symbol={symbol} tour={tour} unsaved={unsaved} onAddStop={busy || attempt ? undefined : resetProposal} /> : <ListCard label="Practice trade checks">
+          {canApprove ? <PracticeApprove run={run} symbol={symbol} tour={tour} unsaved={unsaved} onAddStop={busy || attempt ? undefined : resetProposal} /> : intent && gate?.blocking?.length ? <PracticeStopped run={run} /> : <ListCard label="Practice trade checks">
             <OpeningRow name="1 · Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>
               {verdict?.confidence != null && <p>Confidence {Math.round(verdict.confidence * 100)}%</p>}
-              {[...verdict?.reasons ?? [], ...verdict?.missingEvidence ?? [], ...verdict?.citations ?? []].map((line,i) => <p key={i}>{line}</p>)}
+              <ReadLines verdict={verdict} />
             </OpeningRow>
             <OpeningRow name="2 · Order built by code" second={intent ? `${intent.side} ${intent.quantity} ${intent.symbol} with pretend money` : 'No order was built'}>
               {intent?.aiExplanation ?? 'The AI explains the evidence. It cannot write an order.'}
@@ -350,7 +353,6 @@ export function PaperBotView({ isTour, guest = false, start }: {
             </OpeningRow>
             <li className="py-3"><strong>4 · Blocked</strong>
               <p className="text-sub text-ink-3">{gate?.blocking?.[0]?.detail ?? verdict?.missingEvidence?.[0] ?? 'No eligible practice order to approve.'}</p></li>
-            <LostAtStop run={run} />
           </ListCard>}
         </>}
       </div>

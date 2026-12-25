@@ -22,6 +22,7 @@ describe('the evidence above a practice trade', () => {
   it('gives each line its source and day, and names no results date', async () => {
     expect(await readPracticeEvidence('nvda', NOW)).toEqual({
       reasons: [{ fact: '4% above its 50-day average', from: "Lyra's scan, Wed 23 Dec" }],
+      scan: "Lyra's scan, Wed 23 Dec",
       count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup to Tue 24 Nov' },
       risk: RISK,
     });
