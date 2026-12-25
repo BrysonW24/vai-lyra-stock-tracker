@@ -5,7 +5,7 @@
 import { currencySign } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { tradeCurrency } from '@/lib/symbols';
+import { accountTradeCurrency } from '@/lib/symbols';
 
 /** Only a question about the past pays for these rows. */
 const ASKS = /\b(?:alerts?|alerted|notif\w*|ping(?:ed)?|told me|sent me|trades?|traded|trade log|bought|buys?|sold|logged|history|last week|yesterday)\b/i;
@@ -34,19 +34,9 @@ interface AlertEventRow {
   created_at: string;
 }
 
-/**
- * The currency a logged trade is in: the one saved with it, else its listing's. The database once filled in US
- * dollars for a trade that named none, so a saved USD counts only where the listing says USD too.
- */
-function currencyOf(trade: TradeRow): string {
-  const listed = tradeCurrency(trade.symbol);
-  if (!trade.currency) return listed;
-  return trade.currency === 'USD' && listed !== 'USD' ? 'unknown' : tradeCurrency(trade.symbol, trade.currency);
-}
-
 /** " A$1,500 at A$45.1", the amount before any fee. A price keeps its four places: a small company can trade under a cent. */
 function amounts(trade: TradeRow): string {
-  const currency = currencyOf(trade);
+  const currency = accountTradeCurrency(trade.symbol, trade.currency);
   const known = currency !== 'unknown';
   const money = (value: number) => `${known ? currencySign(currency) : ''}${value.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
   const said = `${trade.notional_value != null ? ` ${money(trade.notional_value)}` : ''}${trade.fill_price != null ? ` at ${money(trade.fill_price)}` : ''}`;

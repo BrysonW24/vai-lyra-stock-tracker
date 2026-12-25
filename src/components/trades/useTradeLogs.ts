@@ -9,8 +9,8 @@ import { useEffect, useState } from 'react';
 import { savedDayWords } from '@/components/trades/trade-day';
 import { formatCurrency, formatNumber, formatShares } from '@/lib/format';
 import { dayLabel } from '@/lib/local-day';
-import { loadLocalTradeLogs, LOCAL_TRADE_ID_PREFIX, TRADES_CHANGED_EVENT } from '@/lib/local-trades';
-import { currencyForSymbol } from '@/lib/symbols';
+import { loadLocalTradeLogs, TRADES_CHANGED_EVENT } from '@/lib/local-trades';
+import { tradeCurrency } from '@/lib/symbols';
 
 export interface HoldingTrade {
   id: string;
@@ -59,14 +59,9 @@ export function useTradeLogs(solo: boolean, wanted: boolean): TradeLogRead {
   return read;
 }
 
-/** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
-function currencyOf(trade: HoldingTrade): string {
-  return trade.currency ?? (trade.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? currencyForSymbol(trade.symbol) : 'USD');
-}
-
 /** What one share was bought or sold at, in the trade's own currency. */
 export function tradePrice(trade: HoldingTrade): string {
-  const code = currencyOf(trade);
+  const code = tradeCurrency(trade.symbol, trade.currency);
   return /^[A-Z]{3}$/.test(code) ? formatCurrency(trade.fill_price, code) : `${formatNumber(trade.fill_price, 2)} (currency unknown)`;
 }
 

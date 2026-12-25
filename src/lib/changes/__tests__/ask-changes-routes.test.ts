@@ -100,6 +100,16 @@ describe('an add confirmed in Ask', () => {
   });
 });
 
+describe('an old trade the database filled in as US dollars', () => {
+  it('has no currency Lyra can name on an Australian share, and its row is left as saved', async () => {
+    const saved = { id: 'old', user_id: 'u1', symbol: 'BHP.AX', quantity_delta: 10, fill_price: 45.1, currency: 'USD', status: 'applied', source: 'chat', created_at: '2026-07-08T09:52:00Z' };
+    db.tables.user_trade_logs!.push(saved);
+    const { changes: read } = await list();
+    expect(read!.map(({ id, currency }) => [id, currency])).toEqual([['trade-chat', 'USD'], ['old', 'unknown']]);
+    expect(saved.currency).toBe('USD');
+  });
+});
+
 describe('a database without migration 118', () => {
   beforeEach(() => db.missing.add('confirmed_changes'));
 
