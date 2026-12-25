@@ -730,7 +730,15 @@ export async function POST(request: NextRequest) {
     const words = removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text;
     // Small companies get rows with what could go wrong. The words are sent whole: the page leaves a risk line out only
     // where it draws that company's row. Beside a confirm card there are no such rows.
-    const companies = action ? [] : companyRows({ text: words, signals: data.signals, scanKnown: data.mode !== 'demo' && !data.unavailable && data.signals.length > 0, close: closeSetups, stored: lookups?.stored });
+    const deviceNames = [...(soloContext?.holdings ?? []), ...(soloContext?.watchlist ?? [])].map(({ symbol }) => ({ symbol }));
+    const companies = action ? [] : companyRows({
+      text: words,
+      signals: data.signals,
+      scanKnown: data.mode !== 'demo' && !data.unavailable && data.signals.length > 0,
+      close: closeSetups,
+      stored: lookups?.stored,
+      own: [...data.portfolio, ...data.watchlist, ...deviceNames],
+    });
     const named = answerRows(words, data, closeSetups, new Set(companies.map(({ symbol }) => symbol)));
     // What the reader was told in full, whatever of it the rows and the note now carry.
     const finalText = [named.said ?? named.text, ...(named.note ?? [])].join('\n\n');

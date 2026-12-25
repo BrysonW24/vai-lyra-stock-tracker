@@ -71,6 +71,19 @@ describe('the rows of the small companies an answer names', () => {
     expect(rows[1]!.notScanned).toBeUndefined();
   });
 
+  it('never says no price is held for a company the reader holds or watches with one', () => {
+    const said = (own: Parameters<typeof companyRows>[0]['own']) => draw(answer(first), { own })[0]!.notScanned;
+    // A holding and a watched name outside the shared scan, each priced by its owner's own read.
+    expect(said([{ symbol: first.symbol, currentPrice: 9.1, signalScore: null }])).toBeUndefined();
+    expect(said([{ symbol: second.symbol, currentPrice: 9.1, signalScore: null }, { symbol: first.symbol, currentPrice: 12, signalScore: 64 }])).toBeUndefined();
+    // Scored there with no price: not scanned would be untrue. A device's book sends no prices, so nothing is claimed.
+    expect(said([{ symbol: first.symbol, currentPrice: NaN, signalScore: 64 }])).toBeUndefined();
+    expect(said([{ symbol: first.symbol }])).toBeUndefined();
+    // Held with no price and no score, or another name's price: still true.
+    expect(said([{ symbol: first.symbol, currentPrice: NaN, signalScore: null }])).toBe(true);
+    expect(said([{ symbol: second.symbol, currentPrice: 9.1, signalScore: 70 }])).toBe(true);
+  });
+
   it('gives a scanned company its score and day, and never calls one unscanned when the scan is not known', () => {
     const row = { symbol: first.symbol, score: 72, close: 9.1, scoredDay: '2026-12-23' } as SignalRow;
     expect(draw(answer(first), { signals: [row] })[0]).toMatchObject({ score: 72, scoredDay: '2026-12-23' });

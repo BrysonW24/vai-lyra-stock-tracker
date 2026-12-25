@@ -31,7 +31,7 @@ export interface CompanyRow {
   score?: number | null;
   /** The day of the close the score is from. Left out when it is not known. */
   scoredDay?: string;
-  /** The live scan was read and does not have this company. */
+  /** The live scan was read and does not have this company, and neither does the reader's own book with a price. */
   notScanned?: true;
   /** Left out when this question did not read for it. */
   reason?: SourcedFact;
@@ -87,9 +87,16 @@ interface RowInput {
   /** Solo's own close, which scores its strong setups in place of the scan. */
   close?: { session: string; strong: ReadonlyArray<{ symbol: string; score: number }>; covered: readonly string[] } | null;
   stored?: StoredReasons;
+  /**
+   * What the reader holds and watches. A name outside the shared scan can have a price or a score there, from its owner's
+   * own read. No price field at all is a book kept on the device, whose prices are not sent here: not known.
+   */
+  own?: ReadonlyArray<{ symbol: string; currentPrice?: number; signalScore?: number | null }>;
 }
 
-export function companyRows({ text, signals, scanKnown, close = null, stored }: RowInput): CompanyRow[] {
+const hasFigures = ({ currentPrice, signalScore }: NonNullable<RowInput['own']>[number]) => currentPrice === undefined || currentPrice > 0 || Number.isFinite(signalScore ?? NaN);
+
+export function companyRows({ text, signals, scanKnown, close = null, stored, own = [] }: RowInput): CompanyRow[] {
   const lines = text.split('\n');
   const written = new Set(lines);
   return smallCompanies()
@@ -104,7 +111,7 @@ export function companyRows({ text, signals, scanKnown, close = null, stored }: 
       const row = found?.sample ? undefined : found;
       const closed = close?.strong.find((one) => one.symbol === company.symbol);
       const scoredDay = closed ? close?.session : row?.scoredDay;
-      const covered = found || close?.covered.includes(company.symbol);
+      const covered = found || close?.covered.includes(company.symbol) || own.some((mine) => mine.symbol === company.symbol && hasFigures(mine));
       const reason = storedFact(company.symbol, stored);
       return [{
         symbol: company.symbol,
