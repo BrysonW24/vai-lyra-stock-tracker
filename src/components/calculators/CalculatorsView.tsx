@@ -12,6 +12,7 @@ import {
   calculateDCA,
   calculateProfitTarget,
 } from '@/lib/calculators';
+import { HandsOver } from '@/components/HandsOver';
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
 import { lossAtStop } from '@/lib/edge/costs';
 import { formatCurrency, formatPercent, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
@@ -172,6 +173,12 @@ export function CalculatorsView() {
   const [posRisk, setPosRisk] = useState(1);
   const [posEntry, setPosEntry] = useState(100);
   const [posStop, setPosStop] = useState(95);
+  // The boxes start on an example. Only what the reader has typed over is theirs to take to a trade plan.
+  const [posTyped, setPosTyped] = useState({ account: false, risk: false, prices: false });
+  const typing = (what: keyof typeof posTyped, set: (value: number) => void) => (value: number) => {
+    setPosTyped((typed) => ({ ...typed, [what]: true }));
+    set(value);
+  };
 
   // CAGR state
   const [cagrStart, setCAGRStart] = useState(10000);
@@ -213,10 +220,10 @@ export function CalculatorsView() {
     divYield: field('div-yield', 'Dividend yield %', divYield, setDivYield, { min: 0, max: 15, unit: '%' }),
     divGrowth: field('div-growth', 'Dividend growth\u00a0%', divGrowth, setDivGrowth, { min: 0, max: 10, unit: '%' }),
     divYears: field('div-years', 'Years', divYears, setDivYears, { min: 1, max: 30, integer: true }),
-    posAccount: field('pos-account', 'Account', posAccount, setPosAccount, { min: 1000, ...MONEY }),
-    posRisk: field('pos-risk', 'Risk % a trade', posRisk, setPosRisk, { min: 0.1, max: 5, unit: '%' }),
-    posEntry: field('pos-entry', 'Entry price', posEntry, setPosEntry, PRICE),
-    posStop: field('pos-stop', 'Stop price', posStop, setPosStop, PRICE),
+    posAccount: field('pos-account', 'Account', posAccount, typing('account', setPosAccount), { min: 1000, ...MONEY }),
+    posRisk: field('pos-risk', 'Risk % a trade', posRisk, typing('risk', setPosRisk), { min: 0.1, max: 5, unit: '%' }),
+    posEntry: field('pos-entry', 'Entry price', posEntry, typing('prices', setPosEntry), PRICE),
+    posStop: field('pos-stop', 'Stop price', posStop, typing('prices', setPosStop), PRICE),
     cagrStart: field('cagr-start', 'Start value', cagrStart, setCAGRStart, { min: 100, ...MONEY }),
     cagrEnd: field('cagr-end', 'End value', cagrEnd, setCAGREnd, { min: 100, ...MONEY }),
     cagrYears: field('cagr-years', 'Years', cagrYears, setCAGRYears, { min: 1, max: 50 }),
@@ -375,9 +382,18 @@ export function CalculatorsView() {
                 </>
               ),
               next: (
-                <Action href="/plan" wide>
-                  Take this to a trade plan
-                </Action>
+                <HandsOver
+                  to="plan"
+                  figures={{
+                    account: posTyped.account ? posAccount : undefined,
+                    riskPct: posTyped.risk ? posRisk : undefined,
+                    prices: posTyped.prices ? { entry: posEntry, stop: posStop } : undefined,
+                  }}
+                >
+                  <Action href="/plan" wide>
+                    Take this to a trade plan
+                  </Action>
+                </HandsOver>
               ),
             }
           }
