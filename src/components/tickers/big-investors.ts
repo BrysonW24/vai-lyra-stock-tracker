@@ -6,7 +6,7 @@ import { oldestCountingPeriod, type Investor } from '@/lib/world-radar';
  *
  * - Only a filing read from SEC and recent enough to count; a hand-typed list gives nothing.
  * - Only an investor that still held the company's own shares on the last day of the quarter.
- * - "Added" and "cut back" carry how many shares moved. A count that doubled or halved could be a share split, and one
+ * - "Added" and "holds fewer shares" carry how many shares moved. A count that doubled or halved could be a share split, and one
  *   measured against a filing more than a quarter older is not this quarter's change: both say "held", with the total.
  * - So does a holding "bought" and "sold" in one filing: a share split backwards, or a move of the company's home, gives
  *   the share a new number, and the filing then lists it as a new holding beside an old one that is gone.
@@ -33,6 +33,9 @@ export function sharesText(count: number): string {
   return `${whole.toLocaleString('en-US')} ${whole === 1 ? 'share' : 'shares'}`;
 }
 
+/** What the filing shows when the count is lower, never a word that could read as something to do. */
+const FEWER = 'holds fewer shares';
+
 /** The change the filing shows, or the holding when the change cannot be told for certain. */
 function moved(action: string, shares: number, before: number | undefined, notComparable: boolean): { words: string; count: number; change: boolean } {
   const held = { words: 'held', count: shares, change: false };
@@ -41,7 +44,7 @@ function moved(action: string, shares: number, before: number | undefined, notCo
   if ((action !== 'increase' && action !== 'reduce') || !before) return held;
   const ratio = shares / before;
   if (ratio <= 0.5 || ratio >= 2 || ratio === 1) return held;
-  return { words: ratio > 1 ? 'added' : 'cut back', count: Math.abs(shares - before), change: true };
+  return { words: ratio > 1 ? 'added' : FEWER, count: Math.abs(shares - before), change: true };
 }
 
 /** One row an investor: those that changed their holding first, then the largest number of shares. */
@@ -63,7 +66,7 @@ export function bigInvestorRows(investors: readonly Investor[], symbol: string, 
           id: investor.id,
           title: `${firmName(investor.firm)} ${words}`,
           meta: `Big investor · ${change ? 'quarter to' : 'on'} ${day}`,
-          value: sharesText(count),
+          value: words === FEWER ? sharesText(count).replace(/shares?$/, 'fewer') : sharesText(count),
           ...(investor.filingUrl ? { href: investor.filingUrl } : {}),
         },
       }];

@@ -23,7 +23,7 @@ describe('what a big investor did', () => {
   });
 
   it.each([
-    ['cut back', line('reduce', 5_090_148, 6_471_615), 'quarter to', '1.4m shares'],
+    ['holds fewer shares', line('reduce', 5_090_148, 6_471_615), 'quarter to', '1.4m fewer'],
     ['bought in', line('new', 8_032_477, 0), 'quarter to', '8.0m shares'],
     ['held', line('hold', 42_573_061, 41_888_806), 'on', '42.6m shares'],
     ['held', line('unknown', 5_000, null), 'on', '5,000 shares'],
@@ -62,7 +62,7 @@ describe('who gets no row', () => {
 it('puts those that changed their holding first, then the larger number of shares', () => {
   const investor = (id: string, position: Line) => investorFromFiling(roster(id, id), filing(position));
   const list = [investor('Big', line('hold', 9_000_000, 9_000_000)), investor('Small', line('increase', 1_100, 1_000)), investor('Mid', line('reduce', 8_000, 9_000))];
-  expect(bigInvestorRows(list, 'NWR', NOW).map((row) => row.title)).toEqual(['Mid cut back', 'Small added', 'Big held']);
+  expect(bigInvestorRows(list, 'NWR', NOW).map((row) => row.title)).toEqual(['Mid holds fewer shares', 'Small added', 'Big held']);
 });
 
 it('writes a firm without its legal ending, and a count as a reader would', () => {

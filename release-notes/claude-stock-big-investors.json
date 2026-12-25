@@ -1,7 +1,7 @@
 {
   "title": "Big investors on the stock page",
   "highlights": [
-    "\"Who is buying and selling\" now ends with the big investors that hold the company, such as whether one added or cut back last quarter and by how many shares.",
+    "\"Who is buying and selling\" now ends with the big investors that hold the company, such as whether one holds more or fewer shares than a quarter earlier, and by how many.",
     "Each row opens that investor's own filing with SEC. Lyra reads the largest holdings of eight investors, up to 45 days after a quarter ends."
   ],
   "bump": "minor"
