@@ -12,6 +12,11 @@
 -- together, and the first night under a changed list counts every story still stored again. Days are UTC days of
 -- publication. Only the feeds in src/lib/news/counted-feeds.json have rows.
 --
+-- Rows: scout_company_days takes at most 5 a day (one per counted feed and the day's total), about 1,800 a year, and
+-- is kept. scout_story_companies takes one per stored story from a counted feed, about 5 a day today (437 stories in
+-- 90 days), and each row is deleted with its story when the nightly prune removes it at 90 days (on delete cascade).
+-- Neither table holds anything about a reader: no account, holding or watched name, only the public list's symbols.
+--
 -- Numbers only: no title, link or words of a publisher's are kept. No policy on either table: the server reads them
 -- with the service role. Until this is applied the worker says so and carries on. Idempotent + additive: no existing
 -- table or row is changed.
