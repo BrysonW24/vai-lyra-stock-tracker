@@ -47,7 +47,7 @@ describe('Customise Home at its ends', () => {
     fireEvent.click(empty.querySelector('button') as HTMLButtonElement);
     expect(empty.querySelector('button')!.textContent?.trim()).toBe('Add a widget');
     expect(document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Customise Home');
-    press('Add Your book');
+    press('Add Your portfolio');
     expect(document.querySelector('[data-home-empty]')).toBeNull();
   });
 

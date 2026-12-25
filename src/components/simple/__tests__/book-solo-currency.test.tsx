@@ -36,13 +36,14 @@ describe('Your book in Solo, in two currencies', () => {
     const { container } = render(<SimpleBook data={data} />);
     await waitFor(() => expect(container.textContent).toContain('A$3,700'));
     expect(container.textContent).toContain('+A$300');
-    expect(container.textContent).toMatch(/2 of 3 holdings · no move read for CBA\.AX/);
+    expect(container.textContent).toContain('2 of 3 holdings');
+    expect(container.textContent).toContain('No move read for CBA.AX.');
   });
 
   it("counts the whole book's move in it too", async () => {
     quotes = { 'CBA.AX': priced(100, 'AUD', 0), NVDA: priced(110, 'USD', 10), 'BHP.AX': priced(50, 'AUD', 25) };
     const { container } = render(<SimpleBook data={data} />);
     await waitFor(() => expect(container.textContent).toContain('A$3,700'));
-    expect(container.textContent).toContain('+A$300 (+8.82%)');
+    expect(container.textContent).toContain('+8.8%+A$300');
   });
 });
