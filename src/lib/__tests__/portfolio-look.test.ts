@@ -15,6 +15,9 @@ const month = (from: number, to: number): IndexSeries => ({ dates: ['2026-11-20'
 const flat = month(100, 100);
 const results = (ticker: string, date: string): CalendarEvent => ({ id: `${ticker}-${date}`, date, type: 'earnings', ticker, title: 'Results', importance: 'high' });
 const book = [held('CBA.AX', 20), held('BHP.AX', 20), held('NVDA', 20), held('CSL.AX', 20), held('WES.AX', 20)];
+/** One market, so every limit can be checked. */
+const asx = book.map((row) => (row.symbol === 'NVDA' ? held('TLS.AX', 20) : row));
+const steady = Object.fromEntries(asx.map((row) => [row.symbol, flat]));
 const look = (patch: Partial<LookInput> = {}) =>
   needsALook({
     holdings: book,
@@ -65,17 +68,39 @@ describe('needs a look', () => {
   });
 
   it('counts what does not fit', () => {
-    const card = look({ closes: Object.fromEntries(book.map((row) => [row.symbol, month(100, 90)])) });
+    const card = look({ holdings: asx, closes: Object.fromEntries(asx.map((row) => [row.symbol, month(100, 90)])) });
     expect(card.rows).toHaveLength(4);
     expect(card.notes).toEqual(['1 more like this.']);
   });
 
   it('says all is quiet only when everything was read', () => {
-    expect(look()).toEqual({ rows: [], quiet: 'No holding is past a limit, down 5% over a month or reporting this week.', notes: [] });
-    expect(look({ calendar: undefined })).toEqual({ rows: [], quiet: 'No holding is past a limit or down 5% over a month.', notes: [] });
-    expect(look({ closes: null })).toEqual({ rows: [], quiet: null, notes: ["The month's prices could not be read."] });
-    expect(look({ closes: { ...Object.fromEntries(book.map((row) => [row.symbol, flat])), NVDA: null } })).toMatchObject({ quiet: null, notes: ["Some of the month's prices could not be read."] });
-    expect(look({ calendar: { events: [], calendarSource: 'live' } })).toMatchObject({ quiet: null, notes: ['Results dates could not be read.'] });
+    expect(look({ holdings: asx, closes: steady })).toEqual({ rows: [], quiet: 'No holding is past a limit, down 5% over a month or reporting this week.', notes: [] });
+    expect(look({ holdings: asx, closes: steady, calendar: undefined })).toEqual({ rows: [], quiet: 'No holding is past a limit or down 5% over a month.', notes: [] });
+    expect(look({ holdings: asx, closes: null })).toEqual({ rows: [], quiet: null, notes: ["The month's prices could not be read."] });
+    expect(look({ holdings: asx, closes: { ...steady, 'TLS.AX': null } })).toMatchObject({ quiet: null, notes: ["Some of the month's prices could not be read."] });
+    expect(look({ holdings: asx, closes: steady, calendar: { events: [], calendarSource: 'live' } })).toMatchObject({ quiet: null, notes: ['Results dates could not be read.'] });
+  });
+
+  it.each([
+    ['has no price', { currentPrice: Number.NaN, marketValue: Number.NaN, unrealisedPnlPercent: Number.NaN, portfolioWeight: Number.NaN }],
+    ['has an unclear share count after a split', { splitUnclear: true }],
+    ['has a split history that could not be read', { splitCheck: 'failed' as const }],
+  ])('never says all is quiet when a holding %s, and names it', (_, patch) => {
+    const holdings = [held('CBA.AX', 50), held('BHP.AX', 50, patch as Partial<PortfolioHolding>)];
+    const card = look({ holdings, closes: { 'CBA.AX': flat, 'BHP.AX': month(100, 80) } });
+    expect(card.quiet).toBeNull();
+    expect([...card.rows.map((row) => row.text), ...card.notes].join(' ')).toContain('BHP.AX');
+  });
+
+  it('says a size limit was not checked across two currencies, as Home does', () => {
+    const card = look();
+    expect(card.quiet).toBeNull();
+    expect(card.notes.join(' ')).toContain('two currencies');
+  });
+
+  it('a holding too new to have a month behind it is not a gap', () => {
+    const holdings = asx.map((row) => (row.symbol === 'TLS.AX' ? { ...row, purchaseDate: '2026-12-23' } : row));
+    expect(look({ holdings, closes: steady })).toMatchObject({ quiet: expect.stringContaining('No holding is past a limit'), notes: [] });
   });
 
   it('never calls one holding too large, and draws nothing with none', () => {

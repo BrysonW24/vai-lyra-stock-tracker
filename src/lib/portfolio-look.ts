@@ -9,6 +9,7 @@ import { dayOfWeekWords, signedPct } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, type ClosesBySymbol } from '@/lib/portfolio-lines';
 import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
+import { buildNeedsYou } from '@/lib/today';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** A fall this large over a month, in percent, is worth a row. */
@@ -50,7 +51,7 @@ export interface LookInput {
 export interface Look {
   /** `down` is the red dot: one of these fell hard. Every row opens its own holding. */
   rows: Array<Omit<NextRow, 'action' | 'kind'> & { kind: 'look' | 'down'; symbol: string }>;
-  /** What the card says when it has no row, only when everything was read. */
+  /** What the card says when it has no row, only when everything was read and every holding was checked. */
   quiet: string | null;
   notes: string[];
 }
@@ -59,18 +60,29 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   const names = uniqueNames(holdings);
   if (names.length === 0) return null;
   const calendarRead = calendar !== undefined && calendar.calendarSource === 'live' && !calendar.calendarUnavailable && calendar.events.length > 0;
-  const shared = holdingRows({ events: [], calendarSource: 'sample', ...calendar, ...reader, holdings, now })
+  const input = { events: [], calendarSource: 'sample' as const, ...calendar, ...reader, holdings, now };
+  const shared = holdingRows(input)
     // One holding is the whole portfolio: its size says nothing.
     .filter((row) => names.length > 1 || !row.key.startsWith('size:'))
     .map(({ key, text, detail, date }) => ({ key, text, detail, date, kind: key.startsWith('loss:') ? ('down' as const) : ('look' as const), symbol: key.split(':')[1]! }));
   const losing = new Set(shared.filter((row) => row.key.startsWith('loss:')).map((row) => row.key.split(':')[1]));
 
+  // What the limits left out, in Home's own sentence: a price, a share count or a currency that keeps a holding from
+  // being checked. A limit may have been passed unseen.
+  const limitsLeftOut = buildNeedsYou({ ...input, watchlist: [], watchedSymbols: [] }).note;
   let unread = closes === null;
+  /** Prices were read, but the month's change could not be worked out for these. */
+  const monthLeftOut: string[] = [];
   const falls = names.flatMap((symbol) => {
     const lots = holdings.filter((holding) => holding.symbol === symbol);
     const read = closes ? holdingLines(lots, closes, null, '1M') : null;
     const line = read?.lines[0];
-    if (!line && (!read || read.leftOut.some((row) => row.reason === 'closes'))) unread = true;
+    if (closes && !line) {
+      const why = read?.leftOut[0]?.reason ?? 'closes';
+      if (why === 'closes') unread = true;
+      // Too new to have a month's change is an answer, not a gap.
+      else if (why !== 'new') monthLeftOut.push(symbol);
+    }
     // Bought inside the month, its line is not the month's. Past its loss line, it has a row already.
     if (!read || !line || line.late || line.changePct > -MONTH_FALL_PCT || losing.has(symbol)) return [];
     return [{
@@ -93,9 +105,11 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   const notes = [
     ...(more > 0 ? [`${more} more like ${more === 1 ? 'this' : 'these'}.`] : []),
     ...(unread ? [closes === null ? "The month's prices could not be read." : "Some of the month's prices could not be read."] : []),
+    ...(limitsLeftOut ? [`${limitsLeftOut}.`] : []),
+    ...(monthLeftOut.length ? [`The change over a month left out ${monthLeftOut.join(', ')}.`] : []),
     ...(calendar !== undefined && !calendarRead ? ['Results dates could not be read.'] : []),
   ];
-  const all = !unread && !reader.unavailable && (calendar === undefined || calendarRead);
+  const all = !unread && !limitsLeftOut && monthLeftOut.length === 0 && !reader.unavailable && (calendar === undefined || calendarRead);
   return {
     rows: rows.slice(0, LOOK_ROWS),
     quiet: rows.length === 0 && all ? `No holding is past a limit${calendarRead ? `, down ${MONTH_FALL_PCT}% over a month or reporting this week` : ` or down ${MONTH_FALL_PCT}% over a month`}.` : null,
