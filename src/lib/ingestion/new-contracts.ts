@@ -62,8 +62,8 @@ function ownWords(description: string | undefined, category: string | undefined)
   return text && !EMPTY_WORDS.test(text) ? text : (category ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** The record's description as one plain line: its product category when the text says nothing. */
-export function plainDescription(description: string | undefined, category: string | undefined): string {
+/** The record's description in plain words, whole: its product category when the text says nothing. */
+export function plainWords(description: string | undefined, category: string | undefined): string {
   let text = ownWords(description, category);
   if (!text) return 'No description on the record';
   const letters = text.replace(/[^A-Za-z]/g, '');
@@ -78,6 +78,12 @@ export function plainDescription(description: string | undefined, category: stri
       .join(' ');
     text = text.charAt(0).toUpperCase() + text.slice(1);
   }
+  return text;
+}
+
+/** The same as one short line, for a list or a message with no room for all of it. */
+export function plainDescription(description: string | undefined, category: string | undefined): string {
+  const text = plainWords(description, category);
   if (text.length <= MAX_DESCRIPTION) return text;
   return `${text.slice(0, MAX_DESCRIPTION - 3).replace(/\s+\S*$/, '')}...`;
 }

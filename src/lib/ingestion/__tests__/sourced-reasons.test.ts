@@ -181,7 +181,7 @@ describe('sourced reasons for a list of names', () => {
     expect(NVDA.filter((r) => 'purpose' in r)).toHaveLength(1);
   });
 
-  it('takes off a record\'s opening, so what was bought comes before the cut', async () => {
+  it('takes off a record\'s opening, so what was bought leads', async () => {
     const purposeOf = async (summary: string) => {
       const { db } = fakeDb({ insider_buys: [], gov_awards: [won({ summary })] });
       const [award] = (await readSourcedReasons(db, ['NVDA'], { now: NOW })).NVDA;
@@ -191,6 +191,9 @@ describe('sourced reasons for a list of names', () => {
     expect(await purposeOf('THE PURPOSE OF THIS BLANKET PURCHASE AGREEMENT (BPA) ORDER/CALL IS TO SUPPORT THE U.S. CITIZENSHIP AND IMMIGRATION SERVICES\' (USCIS) OFFICE OF INFORMATION TECHNOLOGY')).toBe('Support the U.S. citizenship and immigration services\' (USCIS) office of information technology');
     expect(await purposeOf('THE PURPOSE OF THIS DELIVERY ORDER IS TO PURCHASE 230 CAT 2 UNITS WITH A ONE-YEAR WARRANTY.')).toBe('Purchase 230 cat 2 units with a one-year warranty.');
     expect(await purposeOf('The purpose of this award is for repairs at the museum')).toBe('Repairs at the museum');
+    // A long record keeps every word: 219 letters here.
+    const long = `Repair ${'and overhaul '.repeat(16)}work`;
+    expect(await purposeOf(long)).toBe(long);
     // Anything else stays as its record wrote it.
     expect(await purposeOf('Purpose built trailers for the Navy')).toBe('Purpose built trailers for the Navy');
     expect(await purposeOf('The purpose of this requisition is to: 1. Buy spares')).toBe('The purpose of this requisition is to: 1. Buy spares');
