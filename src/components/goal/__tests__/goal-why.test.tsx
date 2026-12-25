@@ -15,7 +15,7 @@ const month = (at: string): DepositMonth => ({ month: `2026-${at}-01`, agreedAmo
 const toNovember = ['07', '08', '09', '10', '11'].map(month);
 const shares: SharesSince = { moved: 2_600, pct: 3.3, shares: [{ symbol: 'NVDA', change: 4_300, soldOn: null }, { symbol: 'BHP.AX', change: -1_700, soldOn: null }] };
 const indexes = [{ name: 'ASX 200', pct: 4.1 }, { name: 'S&P 500', pct: 6.2 }];
-const rows = { NVDA: { price: '$182.40', move: '+1.8% today', tone: 'up' as const }, 'BHP.AX': { price: 'A$39.85', move: '-0.9% today', tone: 'down' as const } };
+const rows = { NVDA: { price: 'US$182.40', move: '+1.8% today', tone: 'up' as const }, 'BHP.AX': { price: 'A$39.85', move: '-0.9% today', tone: 'down' as const } };
 const draw = (over: Partial<Parameters<typeof goalWhy>[0]> & { total?: number } = {}) => {
   const { total = 87_100, ...rest } = over;
   return render(<GoalWhyView why={goalWhy({ goal, path: pathNow(goal, TODAY, total)!, months: toNovember, shares, indexes, today: TODAY, ...rest })} rows={rows} />);

@@ -47,4 +47,11 @@ describe('readTradePlan and currency', () => {
     expect(result.plan.entryPrice).toBe(100);
     expect(fxRate).not.toHaveBeenCalled();
   });
+
+  it('sizes nothing, and does not ask for the currency, when it could not be read', async () => {
+    vi.mocked(getUserConstraints).mockResolvedValue({ unread: true });
+    const result = (await readTradePlan({ symbol: 'NVDA', entryPrice: 100 })) as { hasPlan: boolean; note: string };
+    expect(result.hasPlan).toBe(false);
+    expect(result.note).toContain('could not be loaded');
+  });
 });

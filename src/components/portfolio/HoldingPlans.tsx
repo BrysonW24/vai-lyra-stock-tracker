@@ -3,6 +3,7 @@
 import { refusedPaste } from '@/lib/pasted-number';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Action, SourceLine } from '@/components/ScreenKit';
+import { holdInView } from '@/components/hold-in-view';
 import { Sheet, compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatCurrency } from '@/lib/format';
 import { howItWorks } from '@/lib/how-it-works-links';
@@ -93,6 +94,9 @@ export function HoldingPlans({
   const firstField = useRef<HTMLTextAreaElement>(null);
   const openers = useRef(new Map<string, HTMLButtonElement>());
   const returnTo = useRef<string | null>(null);
+  /** The editor is opening from a row above, which brings the whole panel into view: the first box does not move the page itself. */
+  const fromRow = useRef(false);
+  const [asked, setAsked] = useState(0);
   const editingSymbol = draft?.symbol ?? null;
   const levelHalfTyped = useRef(false);
   const levelToHalfTyped = useRef(false);
@@ -116,7 +120,7 @@ export function HoldingPlans({
   // Opening puts the keyboard in the first box; closing hands it back to the button that opened it.
   useEffect(() => {
     if (editingSymbol) {
-      firstField.current?.focus();
+      firstField.current?.focus({ preventScroll: fromRow.current });
     } else if (returnTo.current) {
       openers.current.get(returnTo.current)?.focus();
       returnTo.current = null;
@@ -129,10 +133,21 @@ export function HoldingPlans({
     if (openRequest === null) setDraft(null);
     if (!openRequest || state !== 'ready' || !holdings.some((h) => h.symbol === openRequest.symbol)) return;
     open(openRequest.symbol);
-    panel.current?.scrollIntoView?.({ block: 'nearest' });
+    // As a sheet it is over the page, and there is nothing to bring into view.
+    if (!sheet) {
+      fromRow.current = true;
+      setAsked((count) => count + 1);
+    }
     // Only a new request opens the editor; the holdings and plans it reads are current when it fires.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requested, state]);
+
+  // After the first box has its focus, which would end the hold: the panel is under the list, below cards that may still be filling in.
+  useEffect(() => {
+    fromRow.current = false;
+    if (asked === 0 || !panel.current) return;
+    return holdInView(panel.current, 'nearest');
+  }, [asked]);
 
   useEffect(() => {
     let live = true;

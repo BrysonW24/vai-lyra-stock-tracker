@@ -122,8 +122,8 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
                 {data.mode === 'solo' ? null : <Action wide href="/auth/login">Sign in</Action>}
               </GoalPictureFailed>
             ) : whichLimit === 'one-share' ? (
-              constraints === null || !book ? (
-                <GoalPictureFailed title={title} lines={[constraints === null ? 'Your limit could not be read.' : 'Your holdings could not be read.', NOT_SHOWN]}><TryAgain /></GoalPictureFailed>
+              constraints === null || constraints.unread || !book ? (
+                <GoalPictureFailed title={title} lines={[constraints === null || (constraints.unread && !constraints.fromProfile) ? 'Your limit could not be read.' : constraints.unread ? 'Your currency could not be read.' : 'Your holdings could not be read.', NOT_SHOWN]}><TryAgain /></GoalPictureFailed>
               ) : (
                 <GoalPictureCard card={oneShareCard(oneNameLimit(constraints.maxPositionSizePct), shares, leftOut, priced)}>
                   <Action quiet wide href={ONE_SHARE_HREF}>Change my limit</Action>

@@ -1,0 +1,9 @@
+{
+  "title": "Could not load is never shown as empty",
+  "highlights": [
+    "If your holdings, watchlist or scores cannot be read, Lyra says so and offers Try again.",
+    "Home, Set a goal, Plan a trade and What-if tests no longer say your currency is not set when it could not be read.",
+    "Setup never asks for your currency again because a read failed, so your saved one stays."
+  ],
+  "bump": "patch"
+}

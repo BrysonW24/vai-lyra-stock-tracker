@@ -29,7 +29,7 @@ interface Trade {
   after?: LocalHolding | null;
 }
 
-/** A log as the store writes it (a sale's fee goes on the holding's fees too), each trade a minute after the last. The holding is kept beside each unless given. */
+/** A log as the store wrote it up to 26 December 2026 (a sale's fee went on the holding's fees too), and as many are kept, each trade a minute after the last. The holding is kept beside each unless given. */
 function book(trades: Trade[], start: LocalHolding | null = null): LocalTradeLog[] {
   let held = start;
   return trades.map((trade, i) => {

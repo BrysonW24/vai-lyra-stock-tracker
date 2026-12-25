@@ -18,6 +18,7 @@ import { plannedReason, savePlannedReason } from '@/lib/trade-check';
 import { LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { formatSignedPercent } from '@/lib/format';
 import { postSymbol } from '@/lib/request-signal';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 interface Trade {
   id: string;
@@ -245,6 +246,8 @@ export function TradeJournal({ trades }: { trades: Trade[] }) {
           ))}
         </ul>
       )}
+      {/* A reason is kept with the score at the time. Said once under the log, never on each entry. */}
+      {reasons?.some((r) => r.engineScore !== null && trades.some((trade) => trade.id === r.tradeLogId)) && <ScoreLabel />}
       {/* Solo's page says this once, under the log. An account's page does not, so a reason kept here says so. */}
       {reasons && owner && !account && <p className="mt-2 text-xs leading-4 text-ink-3">Saved on this device only.</p>}
     </section>

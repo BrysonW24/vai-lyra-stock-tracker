@@ -118,6 +118,15 @@ describe('loadTickersWithLatestSignal', () => {
     expect(result.signals.map((s) => s.symbol).sort()).toEqual(['BHP', 'NVDA']);
   });
 
+  it('reports failure when the names on another timeframe could not be read, rather than leave them with no score', async () => {
+    const { client } = recordingClient((call) =>
+      call.ops.some(([name, args]) => name === 'eq' && args[1] === '1d')
+        ? { error: { message: 'restricted' } }
+        : { data: [ticker('NVDA', [signal('NVDA', NEWEST)]), ticker('BHP', [], '1d')] },
+    );
+    expect((await loadTickersWithLatestSignal(client)).failed).toBe(true);
+  });
+
   it('falls back to a universe-sized read when the embed is unavailable, never a fixed 80', async () => {
     const tickers = Array.from({ length: 150 }, (_, i) => ticker(`T${i}`, []));
     const { client, calls } = recordingClient((call) => {

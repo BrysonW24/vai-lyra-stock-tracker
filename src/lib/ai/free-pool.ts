@@ -130,7 +130,44 @@ export function freePoolAvailable(): boolean {
 
 // --- cooling: a target that said "not now" is left alone for as long as it asked ---------------
 
-const memoryCooling = new Map<string, number>();
+/**
+ * When a target that could not answer may be able to again, from what the provider itself said.
+ * `soon`: within ten minutes. `day`: its day's allowance is gone until 00:00 UTC. `later`: not before
+ * 00:00 UTC, or a key or model that will not work again by waiting. `unsure`: it did not say, or it is
+ * more than minutes and still today, so neither "a few minutes" nor "tomorrow" is true.
+ */
+type TargetWait = 'soon' | 'day' | 'later' | 'unsure';
+/** What a reader can be told when nobody answered. */
+export type PoolWait = 'soon' | 'day' | 'unsure';
+const SOON_SEC = 600;
+
+const TARGET_WAITS: ReadonlySet<string> = new Set<TargetWait>(['soon', 'day', 'later', 'unsure']);
+
+function waitAfter(error: ProviderHttpError, nowMs: number): TargetWait {
+  if (error.status === 429) {
+    if (error.refusal) return error.refusal;
+    if (error.retryAfterSec === null) return 'unsure';
+    if (error.retryAfterSec <= SOON_SEC) return 'soon';
+    return error.retryAfterSec >= secondsLeftInDay(nowMs) ? 'later' : 'unsure';
+  }
+  if (error.status >= 500) return 'soon';
+  return error.status === 401 || error.status === 403 || error.status === 404 ? 'later' : 'unsure';
+}
+
+/**
+ * One wait for the whole pool. One target back within minutes is enough to say so. The day is only called
+ * used up when a provider said it is and no other one can answer before it is back; anything less certain
+ * is `unsure`.
+ */
+function poolWait(waits: TargetWait[]): PoolWait {
+  if (waits.includes('soon')) return 'soon';
+  return waits.includes('day') && !waits.includes('unsure') ? 'day' : 'unsure';
+}
+
+/** Seconds to 00:00 UTC, when Cloudflare's daily allowance starts again. */
+const secondsLeftInDay = (nowMs: number): number => Math.ceil((DAY_MS - (nowMs % DAY_MS)) / 1000);
+
+const memoryCooling = new Map<string, { until: number; wait: TargetWait }>();
 
 function coolingKey(target: PoolTarget): string {
   return `pool:cool:${target.provider}:${target.model}`;
@@ -145,21 +182,25 @@ async function redis(command: (string | number)[]): Promise<unknown | null | und
   }
 }
 
-async function isCooling(target: PoolTarget, nowMs: number): Promise<boolean> {
+/** Why this target is being left alone, or null when it may be asked. */
+async function coolingFor(target: PoolTarget, nowMs: number): Promise<TargetWait | null> {
   const key = coolingKey(target);
-  const until = memoryCooling.get(key);
-  if (until !== undefined) {
-    if (until > nowMs) return true;
+  const held = memoryCooling.get(key);
+  if (held !== undefined) {
+    if (held.until > nowMs) return held.wait;
     memoryCooling.delete(key);
   }
-  return (await redis(['EXISTS', key])) === 1;
+  const stored = await redis(['GET', key]);
+  if (stored === null || stored === undefined) return null;
+  // A value from before the reason was kept ("1") still means: leave it alone.
+  return TARGET_WAITS.has(String(stored)) ? (String(stored) as TargetWait) : 'unsure';
 }
 
-async function cool(target: PoolTarget, seconds: number, nowMs: number): Promise<void> {
+async function cool(target: PoolTarget, seconds: number, nowMs: number, wait: TargetWait): Promise<void> {
   const ttl = Math.max(5, Math.min(MAX_COOLDOWN_SEC, Math.ceil(seconds)));
   const key = coolingKey(target);
-  memoryCooling.set(key, nowMs + ttl * 1000);
-  await redis(['SET', key, '1', 'EX', ttl]);
+  memoryCooling.set(key, { until: nowMs + ttl * 1000, wait });
+  await redis(['SET', key, wait, 'EX', ttl]);
 }
 
 /** Test hook - cooling state is process-global by design. */
@@ -201,7 +242,8 @@ export interface PoolAttempt {
 export type PoolOutcome =
   /** `target` is the `provider:model` that answered - Lyra's own configuration, safe to log. */
   | { ok: true; result: AiCompleteResult; tried: PoolAttempt[]; target: string }
-  | { ok: false; reason: AiFailureReason; tried: PoolAttempt[] };
+  /** `wait`: when somebody may be able to answer again, from what each provider said. Absent when none was tried. */
+  | { ok: false; reason: AiFailureReason; tried: PoolAttempt[]; wait?: PoolWait };
 
 export interface PoolRequest {
   system: string;
@@ -254,21 +296,26 @@ export async function completeFromPool(
 
   const tried: PoolAttempt[] = [];
   const emptied: PoolTarget[] = [];
+  const waits: TargetWait[] = [];
   const startedAt = clock();
   for (const target of targets) {
     const name = `${target.provider}:${target.model}`;
     if (deadlineMs - (clock() - startedAt) < MIN_ATTEMPT_MS) {
       tried.push({ target: name, reason: 'out_of_time' });
+      waits.push('soon');
       continue;
     }
-    if (await isCooling(target, nowMs)) {
+    const cooling = await coolingFor(target, nowMs);
+    if (cooling) {
       tried.push({ target: name, reason: 'cooling' });
+      waits.push(cooling);
       continue;
     }
     // Measured after the cooling lookup: a slow shared store spends the pool's time too.
     const left = deadlineMs - (clock() - startedAt);
     if (left < MIN_ATTEMPT_MS) {
       tried.push({ target: name, reason: 'out_of_time' });
+      waits.push('soon');
       continue;
     }
     // The feature, from the labels the caller set around the call for tracing; unnamed calls are `other`.
@@ -304,10 +351,11 @@ export async function completeFromPool(
         // This model could answer, so the ones that came back empty were at fault, not the question: the next
         // readers skip them for a few minutes instead of each waiting out the same silence. When nobody answers,
         // nothing is cooled: one odd question must not take the pool away from everyone.
-        for (const silent of emptied) void cool(silent, EMPTY_COOLDOWN_SEC, nowMs);
+        for (const silent of emptied) void cool(silent, EMPTY_COOLDOWN_SEC, nowMs, 'soon');
         return { ok: true, result, tried: [...tried, { target: name, reason: 'ok' }], target: name };
       }
       tried.push({ target: name, reason: 'empty_response' });
+      waits.push('soon');
       emptied.push(target);
     } catch (error) {
       const reason = error instanceof CircuitOpenError ? 'provider_unavailable' : classifyAiFailure(error);
@@ -316,14 +364,18 @@ export async function completeFromPool(
         void recordAiCall({ component, provider: target.provider, model: target.model, ok: false, reason: failureLabel(error, reason), latencyMs: clock() - callStarted });
       }
       tried.push({ target: name, reason });
+      const wait: TargetWait = error instanceof ProviderHttpError ? waitAfter(error, nowMs) : reason === 'provider_unavailable' ? 'soon' : 'unsure';
+      waits.push(wait);
       // Cooling is marked in this instance's memory at once and written to the shared store without
       // being waited for: the reader's answer does not hang on a bookkeeping write.
       if (error instanceof ProviderHttpError) {
-        if (error.status === 429) void cool(target, error.retryAfterSec ?? DEFAULT_COOLDOWN_SEC, nowMs);
-        else if (error.status === 401 || error.status === 403) void cool(target, AUTH_COOLDOWN_SEC, nowMs);
+        // A used-up day is never held past the moment the allowance starts again.
+        const seconds = error.retryAfterSec ?? DEFAULT_COOLDOWN_SEC;
+        if (error.status === 429) void cool(target, wait === 'day' ? Math.min(seconds, secondsLeftInDay(nowMs)) : seconds, nowMs, wait);
+        else if (error.status === 401 || error.status === 403) void cool(target, AUTH_COOLDOWN_SEC, nowMs, wait);
       }
     }
   }
   await countPool('could_not_answer', nowMs);
-  return { ok: false, reason: 'free_pool_exhausted', tried };
+  return { ok: false, reason: 'free_pool_exhausted', tried, wait: poolWait(waits) };
 }

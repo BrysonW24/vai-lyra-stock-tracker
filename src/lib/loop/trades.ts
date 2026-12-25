@@ -42,10 +42,11 @@ export interface PaidResult {
   /** What the pretend money was and what it became. Null when the shares or the price paid are not known. */
   money: { from: number; to: number } | null;
   /**
-   * Set when the shares were sold. The answer is then the sale's own move (null when its price is missing), no
+   * Set when the shares were sold. The answer is then the sale's own move (null when its price is missing or, with
+   * `splitsUnread`, when Lyra could not tell whether the share split in between), no
    * amount is given for a later check, and `pct`, `own` and `index` still say what the share went on to do.
    */
-  sold: { on: string; pct: number | null } | null;
+  sold: { on: string; pct: number | null; splitsUnread?: true } | null;
   /** The fund over the same days, in percent. Null when it could not be read. */
   indexPct: number | null;
   fund: string | null;
@@ -100,7 +101,7 @@ export function latestResult(trades: readonly PretendTrade[]): PaidResult | null
   const index = read.every((step) => step.move!.indexPct !== null) ? [0, ...read.map((step) => step.move!.indexPct as number)] : null;
   // After a sale the nightly job still measures the share, but that money was never made: no amount is given.
   const from = !trade.sold && trade.shares && trade.boughtPrice ? trade.shares * trade.boughtPrice : null;
-  const sale = trade.sold ? { on: trade.sold.on, pct: trade.sold.move ? oneDecimal(trade.sold.move.pct) : null } : null;
+  const sale = trade.sold ? { on: trade.sold.on, pct: trade.sold.move ? oneDecimal(trade.sold.move.pct) : null, ...(trade.sold.splitsUnread ? { splitsUnread: true as const } : {}) } : null;
   // Yes, no or level is decided by the one rule the trade's own page uses, so the two screens can never disagree.
   const pay = didItPay(trade, trade.shares ?? null);
   return {

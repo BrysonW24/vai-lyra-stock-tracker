@@ -282,11 +282,11 @@ export function SimpleGoal({
   // The goal is set in the card, so there is no page to open; signed out, the row opens sign in.
   const header = { title: 'Your goal and cash', icon: Flag, sub, ...(signedOut ? { href: '/auth/login', linkLabel: 'Sign in to set a goal' } : kept ? { href: '/goal', linkLabel: 'Open your goal' } : {}) };
   // Signed out with nothing saved, the header says all there is to say.
-  if (signedOut && isEmptyState) return <div id="goal" className="scroll-mt-20"><SimpleSection {...header} /></div>;
+  if (signedOut && isEmptyState) return <div id="goal" data-holds-place className="scroll-mt-20"><SimpleSection {...header} /></div>;
 
   return (
     // id="goal": where the goal-pace action and the /goal reply on Telegram send a reader ("/?goal=1#goal").
-    <div id="goal" className="scroll-mt-20">
+    <div id="goal" data-holds-place className="scroll-mt-20">
       <SimpleSection {...header} label={sample ? <DataMark kind="sample" /> : undefined}>
         {road ? (
           <div className="py-1">
