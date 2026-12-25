@@ -186,6 +186,8 @@ export function PlainRow({
   progress,
   tall = false,
   valueNote,
+  valueNoteTone,
+  strong = false,
   mark,
 }: {
   name: string;
@@ -197,6 +199,10 @@ export function PlainRow({
    * name, beside it. Drawn only with a value.
    */
   valueNote?: string;
+  /** Green or red for a note that is itself a move, as chart-candles-v3.html draws "+2.5% on the day" under a close. Quiet without it. */
+  valueNoteTone?: keyof typeof TONE;
+  /** The value at 16px and semibold in ink, as chart-candles-v3.html draws a day's prices: for a row whose figure is what it is for. */
+  strong?: boolean;
   /**
    * A small picture before the value, as ticker-v3.html draws a line or a row of check dots beside a
    * figure: pass `<Spark />` or `<CheckDots />` from ScreenKitCharts. Drawn only with a value.
@@ -246,6 +252,7 @@ export function PlainRow({
 )) {
   const tiled = Boolean(icon) || number !== undefined;
   const big = tiled || tall;
+  const figure = `font-mono tabular-nums ${strong ? 'text-[16px] font-semibold leading-6' : 'text-sm'} ${strong && tone === 'flat' ? 'text-ink' : TONE[tone]}`;
   // With a note or a picture the value is its own column at the right, and the second line stays under the name.
   const column = Boolean(value) && (Boolean(valueNote) || Boolean(mark));
   const text = (
@@ -259,8 +266,8 @@ export function PlainRow({
           <span className="flex shrink-0 items-center gap-[10px]">
             {mark}
             <span className="text-right">
-              <span className={`block font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span>
-              {valueNote ? <span className="block text-xs text-ink-3">{valueNote}</span> : null}
+              <span className={`block ${figure}`}>{value}</span>
+              {valueNote ? <span className={`block text-xs ${valueNoteTone && valueNoteTone !== 'flat' ? TONE[valueNoteTone] : 'text-ink-3'}`}>{valueNote}</span> : null}
             </span>
           </span>
         </span>
@@ -269,7 +276,7 @@ export function PlainRow({
           <span className="flex items-baseline justify-between gap-3">
             {/* 16px by pixels: on the 15px root, `text-base` paints 15px. */}
             <span className={`min-w-0 break-words font-semibold text-ink ${big ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
-            {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
+            {value ? <span className={`shrink-0 ${figure}`}>{value}</span> : null}
           </span>
           {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
         </>
