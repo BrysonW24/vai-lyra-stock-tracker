@@ -1,0 +1,9 @@
+{
+  "title": "More ways through: log a trade and check a trade from where you are",
+  "highlights": [
+    "An opened holding in your account now has Log a trade: it opens the trade log with its form on that holding.",
+    "With a holding in your account, a stock page has Check a trade first: it opens the trade check on Portfolio with that stock in it.",
+    "A contract or an insider purchase named as a reason to watch now says its day on the screen, not only to a screen reader."
+  ],
+  "bump": "patch"
+}

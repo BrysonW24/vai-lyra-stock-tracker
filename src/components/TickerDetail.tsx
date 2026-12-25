@@ -34,6 +34,8 @@ interface TickerDetailProps {
   intel: Omit<TickerIntelProps, 'signal'>;
   /** Whether the name is on the account's watchlist (a list kept on the device is read in the browser). */
   watching?: boolean;
+  /** Whether to offer the trade check: the reader has a holding, so Portfolio has the check to open. */
+  tradeCheck?: boolean;
   /** The clock the notes are read against; a test passes a fixed one. */
   now?: Date;
   /** The live engine's year of daily closes, for the price card's last month; absent when it was not read. */
@@ -63,7 +65,7 @@ interface TickerDetailProps {
   sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, chartLevel, paid, whatItDoes, whoRunsIt, whereItSits, money, doing, newsUsual, whatIsNew, watchTags, ask, sourceLine }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, tradeCheck = false, now, series, chartLevel, paid, whatItDoes, whoRunsIt, whereItSits, money, doing, newsUsual, whatIsNew, watchTags, ask, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
   const unread = unreadPrice(signal, mode);
   const change = unread ? null : dayChangeLine(signal, mode);
@@ -107,7 +109,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           </section>
         </div>
         <div className="grid min-w-0 gap-[8px] lg:col-start-2 lg:row-start-2" data-testid="ticker-buttons">
-          <TickerActions symbol={signal.symbol} watching={watching} mode={mode} />
+          <TickerActions symbol={signal.symbol} watching={watching} mode={mode} check={tradeCheck} />
           {canTry ? <TryWithPretendMoney key={signal.symbol} symbol={signal.symbol} cameFrom="stock_page" /> : null}
         </div>
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-start-4" data-testid="ticker-reading">

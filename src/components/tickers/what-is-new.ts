@@ -133,7 +133,8 @@ export function sourcesOf(items: readonly NewItem[]): string[] {
 
 /**
  * The reasons a contract and an insider's purchase add to "Why it is one to watch", each with its amount
- * ("An officer bought US$1.0m", "Department of Defense contract, US$48m so far"). One of each kind at most,
+ * ("An officer bought US$1.0m on 10 Dec", "Department of Defense contract, US$48m so far, signed 11 Sep") and its day, on
+ * the chip itself: a figure with its date only in the spoken form had none for a reader who sees it. One of each kind at most,
  * the newest, so two purchases are never added up into a figure no filing states. The read has already kept
  * only a purchase of the last 30 days and an award of the last 120.
  */
@@ -144,10 +145,12 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
   const out: WatchReason[] = [];
   if (award) {
     const amount = usdShort(award.amountUsd);
+    const dated = `${award.dateIs === 'started' ? 'work from' : 'signed'} ${dayWords(award.date)}`;
     out.push({
-      short: `${award.agency} contract${amount ? `, ${amount} so far` : ''}`,
+      // The chip is what a sighted reader gets: it says the day too, not only the spoken form.
+      short: `${award.agency} contract${amount ? `, ${amount} so far` : ''}, ${dated}`,
       // No "A" before the agency: some need "An".
-      long: `${award.agency} contract, ${award.dateIs === 'started' ? 'work from' : 'signed'} ${dayWords(award.date)}${amount ? `, ${amount} committed so far` : ''}`,
+      long: `${award.agency} contract, ${dated}${amount ? `, ${amount} committed so far` : ''}`,
       from: `Award record · ${award.dateIs === 'started' ? 'work from ' : ''}${dayWords(award.date)}`,
     });
   }
@@ -155,7 +158,7 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
     const amount = usdShort(buy.valueUsd);
     const when = `${buy.dateIs === 'traded' ? 'on' : 'in a filing of'} ${dayWords(buy.date)}`;
     out.push({
-      short: amount ? `${BUYER[buy.role]} bought ${amount}` : `${BUYER[buy.role]} bought shares`,
+      short: amount ? `${BUYER[buy.role]} bought ${amount} ${when}` : `${BUYER[buy.role]} bought shares ${when}`,
       long: amount ? `${BUYER[buy.role]} bought ${amount} of shares ${when}` : `${BUYER[buy.role]} bought shares ${when}`,
       from: `SEC filing · ${buy.dateIs === 'traded' ? 'bought' : 'filed'} ${dayWords(buy.date)}`,
     });
