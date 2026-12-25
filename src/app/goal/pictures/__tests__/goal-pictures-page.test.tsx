@@ -164,6 +164,23 @@ describe('/goal/pictures, what each limit means', () => {
     expect(text()).not.toMatch(/\d%/);
   });
 
+  it('settings whose read failed give no limit, and never say the reader set none', async () => {
+    at.money = { unread: true };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('Your limit could not be read.');
+    expect(text()).not.toContain('You set none');
+    expect(text()).not.toMatch(/\d%/);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('when only the currency was not read, that is what is named, and no share is worked out', async () => {
+    at.money = { fromProfile: true, unread: true, maxPositionSizePct: 25 };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('Your currency could not be read.');
+    expect(text()).not.toContain('Your limit could not be read.');
+    expect(text()).not.toMatch(/\d%/);
+  });
+
   it('holdings that were not read are named as the thing that failed', async () => {
     at.data = { mode: 'supabase', portfolio: [], unavailable: true };
     render(await open({ limit: 'one-share' }));

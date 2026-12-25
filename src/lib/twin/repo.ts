@@ -191,9 +191,10 @@ async function loadTwinContext({ practice }: { practice: boolean }): Promise<{
     // The cash saved in setup stands in only when there is no practice account. One that could not be read is not
     // a missing one: its cash is unknown, and dividing by the setup figure gives a percentage of the wrong money.
     const account = (acctRes.data as Array<{ starting_cash: number | null; currency: string | null }> | null)?.[0];
-    const capitalFrom = acctRes.error ? 'unread' : account ? 'practice_account' : constraints?.unread ? 'unread' : 'setup';
+    const capitalFrom = acctRes.error ? 'unread' : account ? 'practice_account' : constraints?.unread ? 'setup_unread' : 'setup';
     const cash = {
       unread: { amount: null, code: null },
+      setup_unread: { amount: null, code: null },
       practice_account: { amount: account?.starting_cash ?? null, code: account?.currency },
       setup: { amount: constraints?.cashAvailable ?? null, code: constraints?.baseCurrency },
     }[capitalFrom];
