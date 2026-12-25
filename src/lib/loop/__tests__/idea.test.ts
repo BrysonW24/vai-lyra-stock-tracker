@@ -4,7 +4,7 @@ import type { Idea, Pick, SetupRecord } from '@/lib/circle/goal-note';
 import { LIMIT_WORDS, SALES_NOT_CHECKED, loopIdea, tagOf, todaysIdea } from '@/lib/loop/idea';
 
 const dated = { source: 'Yahoo Finance', on: '2026-12-22' };
-const record = (over: Partial<SetupRecord> = {}): SetupRecord => ({ source: 'Track Record', on: '2026-12-22', rose: 6, of: 9, days: 20, worst: -18, moves: [-18, -7.5, -2.1, 1.4, 3.2, 5.6, 8.9, 12.4, 20], mark: 'too_early', ...over });
+const record = (over: Partial<SetupRecord> = {}): SetupRecord => ({ source: 'Track Record', on: '2026-12-22', rose: 6, of: 9, days: 20, worst: -18, moves: [-18, -7.5, -2.1, 1.4, 3.2, 5.6, 8.9, 12.4, 20], cost: 0.3, mark: 'too_early', ...over });
 const idea: Idea = { symbol: 'HLDN', company: ' Holden Power ', industry: 'Power', price: { ...dated, value: 118.4, change: 1.8 }, reasons: [], risks: [] };
 const pick = (over: Partial<Pick> = {}): Pick => ({
   symbol: 'HLDN',
@@ -34,6 +34,11 @@ describe('the idea card', () => {
     const none = (from: SetupRecord) => loopIdea(pick({ why: [{ text: 'Setups like this.', from }] })).record;
     expect(none(record({ moves: undefined }))).toMatchObject({ rose: 6, of: 9, moves: null });
     expect(none(record({ moves: [-18, 4] }))).toMatchObject({ rose: 6, of: 9, moves: null });
+    // Nine moves, but seven above the cost where the count says six rose.
+    expect(none(record({ moves: [-18, -7.5, 0.9, 1.4, 3.2, 5.6, 8.9, 12.4, 20] }))).toMatchObject({ rose: 6, of: 9, moves: null });
+    // A rise smaller than the cost of a round trip is not one that rose.
+    expect(none(record({ moves: [-18, -7.5, 0.2, 1.4, 3.2, 5.6, 8.9, 12.4, 20] })).moves).toHaveLength(9);
+    expect(none(record({ cost: undefined }))).toMatchObject({ rose: 6, of: 9, moves: null });
   });
 
   it('tags the reasons and the risks in a few words, and leaves the results date out', () => {

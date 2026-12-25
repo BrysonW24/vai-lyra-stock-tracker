@@ -68,8 +68,6 @@ export type SetupRecord = Dated & {
   days: number;
   /** The worst one's move in percent, when it was a fall. */
   worst: number | null;
-  /** Every one's move in percent, worst first: what the count is a count of. Left out by a record made before it was kept. */
-  moves?: number[];
   /** What the market test says of the score so far. A fail is told as plainly as a pass. */
   mark: PassMark;
   /** Each one's move in percent, the worst first, for the picture's bars. As many as `of`, or the picture has no bars. */

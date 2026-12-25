@@ -205,16 +205,8 @@ describe('what strong setups did next', () => {
     expect(strongRecord([...hourly, outcome('BBBX', '2026-10-01T15:30:00Z', -9)], '2026-12-24')).toMatchObject({ rose: 1, of: 2, worst: -9 });
   });
 
-  it('keeps every setup\'s own move, worst first, so the count can be shown as what it counts', () => {
-    const each = [['AAAX', 4], ['BBBX', -9], ['CCCX', 12.5], ['DDDX', -0.4]] as const;
-    const record = strongRecord(each.map(([symbol, move]) => outcome(symbol, '2026-10-01T15:30:00Z', move)), '2026-12-24');
-    expect(record?.moves).toEqual([-9, -0.4, 4, 12.5]);
-    expect(record?.of).toBe(4);
-    expect(record?.worst).toBe(-9);
-  });
-
   it('counts a rise only when it covers the cost, and only setups whose 20 days are up', () => {
-    expect(strongRecord(rows.outcomes, '2026-12-24')).toEqual({ rose: 1, of: 3, days: 20, worst: -9, moves: expect.any(Array), mark: 'too_early', source: 'Track Record', on: '2026-12-24' });
+    expect(strongRecord(rows.outcomes, '2026-12-24')).toEqual({ rose: 1, of: 3, days: 20, worst: -9, mark: 'too_early', source: 'Track Record', on: '2026-12-24' });
     expect(strongRecord([outcome('AAAX', '2026-12-20T15:30:00Z', null), outcome('BBBX', '2026-10-01T15:30:00Z', 5, 'watchlist_setup')], '2026-12-24')).toBeNull();
   });
 

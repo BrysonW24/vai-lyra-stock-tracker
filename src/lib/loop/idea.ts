@@ -12,7 +12,10 @@ export interface LoopRecord {
   of: number;
   /** Trading days. */
   days: number;
-  /** Each past setup's move in percent, worst first. Null when they were not kept, or do not match the count: the count is then said with no picture. */
+  /**
+   * Each past setup's move in percent, worst first. Null when they were not kept, are not as many as the count, or
+   * the ones above the cost of a round trip are not as many as rose: the count is then said with no picture.
+   */
   moves: number[] | null;
   mark: PassMark;
 }
@@ -60,9 +63,11 @@ export function tagOf(from: Dated): string | null {
   return null;
 }
 
-/** The record with every move, or with none when the moves kept do not add up to the count. */
+/** The record with every move, or with none when the moves kept do not add up to the count: the same rule the message's picture keeps. */
 function recordOf(record: SetupRecord): LoopRecord {
-  const moves = Array.isArray(record.moves) && record.moves.length === record.of && record.moves.every(finite) ? [...record.moves].sort((a, b) => a - b) : null;
+  const { cost } = record;
+  const kept = Array.isArray(record.moves) && record.moves.length === record.of && record.moves.every(finite) && finite(cost) ? [...record.moves].sort((a, b) => a - b) : null;
+  const moves = kept && kept.filter((move) => move > (cost as number)).length === record.rose ? kept : null;
   return { rose: record.rose, of: record.of, days: record.days, moves, mark: record.mark };
 }
 
