@@ -246,6 +246,31 @@
             "raw_payload": { "close": 50, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
           }
         ]
+      },
+      {
+        "only_for": "00000000-0000-4000-8000-0000000100f5",
+        "symbol": "DUEQ",
+        "company_name": "Dunmore Quilting",
+        "exchange": "NASDAQ",
+        "is_active": true,
+        "scan_enabled": true,
+        "scan_timeframe": "1h",
+        "stock_signals": [
+          {
+            "symbol": "DUEQ",
+            "timeframe": "1h",
+            "candle_time": "2026-12-23T20:30:00Z",
+            "signal_score": 62,
+            "signal_type": "Hourly scan",
+            "signal_status": "watchlist",
+            "previous_signal_score": 60,
+            "signal_score_delta": 2,
+            "action_state": "watch",
+            "lifecycle_state": "unchanged",
+            "explanation": null,
+            "raw_payload": { "close": 50, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
+          }
+        ]
       }
     ],
     "paper_accounts": [

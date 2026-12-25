@@ -49,8 +49,8 @@ const PRICES = {
   [IDEA]: { currency: 'USD', bars: ideaBars },
   // The one chosen from Plan's list (plan.loop.ts).
   KO: { currency: 'USD', bars: steady(62, 70) },
-  // The four followed to their results. What they do after LAST_DAY is in nightly-prices.json.
-  ...Object.fromEntries(['TGTQ', 'STPQ', 'NTHQ', 'GAPQ'].map((symbol) => [symbol, { currency: 'USD', bars: steady(44, 50) }])),
+  // The five followed to their results. What they do after LAST_DAY is in nightly-prices.json.
+  ...Object.fromEntries(['TGTQ', 'STPQ', 'NTHQ', 'GAPQ', 'DUEQ'].map((symbol) => [symbol, { currency: 'USD', bars: steady(44, 50) }])),
   QQQ: { currency: 'USD', bars: steady(520, 620) },
   'USDAUD=X': { currency: 'AUD', bars: steady(1.5, 1.5385) },
   'AUDUSD=X': { currency: 'USD', bars: steady(0.6667, 0.65) },

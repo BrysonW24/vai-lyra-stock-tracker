@@ -8,13 +8,15 @@ import { expect, expectNoCrash, test } from '../e2e/support';
 import { FOLLOWER, pictures, signIn, startAgain, started } from './loop-page';
 
 /**
- * Lyra works out a pretend trade's result itself. Four pretend buys are made in the browser on Wed 23 Dec, each at
+ * Lyra works out a pretend trade's result itself. Five pretend buys are made in the browser on Wed 23 Dec, each at
  * US$50.05 with a target of US$55 and a stop of US$45. The nightly job then runs for real on Wed 6 Jan, on made-up
  * daily prices (nightly-job.py, nightly-prices.json), and Track Record is opened that evening. One trade reaches its
- * target, one its stop, one neither, and one has a day with no price, which must be said and never guessed past.
+ * target, one its stop and one neither. Two have a day with no price. Where that is a day before the fifth, the fifth
+ * day's own close still gives the real result; where it is the fifth day itself, the result is not read yet. A stop or
+ * target needs every day, so for both Lyra speaks only for the days before the missing one.
  * No result here is in a sample row: every one was worked out by the job.
  */
-const TRADES = ['TGTQ', 'STPQ', 'NTHQ', 'GAPQ'];
+const TRADES = ['TGTQ', 'STPQ', 'NTHQ', 'GAPQ', 'DUEQ'];
 
 async function buy(page: Page, symbol: string) {
   await page.goto(`/tickers/${symbol}`);
@@ -55,10 +57,10 @@ async function open(page: Page, symbol: string) {
 
 test.beforeEach(startAgain);
 
-test('signed in: the nightly job works out four pretend trades, and Track Record says what it found', async ({ page }, info) => {
+test('signed in: the nightly job works out five pretend trades, and Track Record says what it found', async ({ page }, info) => {
   await signIn(page, FOLLOWER);
 
-  await test.step('four pretend buys, none with a result', async () => {
+  await test.step('five pretend buys, none with a result', async () => {
     for (const symbol of TRADES) await buy(page, symbol);
     const rows = await kept();
     expect(rows.map(({ symbol }) => symbol)).toEqual(TRADES);
@@ -72,7 +74,7 @@ test('signed in: the nightly job works out four pretend trades, and Track Record
     await runTheNightlyJob();
     await page.clock.setFixedTime(new Date(LATER.at));
     await page.goto(`${LATER.url}/track-record#pretend-trades`);
-    await expect(page.locator('#pretend-trades').getByText('4 ideas kept')).toBeVisible();
+    await expect(page.locator('#pretend-trades').getByText('5 ideas kept')).toBeVisible();
     await started(row(page, 'TGTQ').getByRole('button', { name: 'TGTQ details' }));
     await pictures(page, info, 'nightly-result');
   });
@@ -102,22 +104,32 @@ test('signed in: the nightly job works out four pretend trades, and Track Record
     await expect(line('Stop')).toContainText('Stop US$45.00Not reached by 5 Jan');
   });
 
-  await test.step('one has a day with no price: it says so, and guesses nothing after it', async () => {
+  await test.step('one has a day before the fifth with no price: the fifth day still gives its real result', async () => {
+    // 29 Dec is missing. The fifth trading day is 31 Dec, at 55.50. Counting only the days read would use 4 Jan, and say +11.5%.
+    await expect(row(page, 'GAPQ')).toContainText('5 days from 23 Dec');
+    await expect(row(page, 'GAPQ'), 'the result is not from the fifth trading day').toContainText('+10.9%');
+    await expect(row(page, 'GAPQ')).toContainText('Index +1.0%');
     // Its target was touched on 30 Dec, after the day that could not be read, so Lyra can only speak for 28 Dec.
     const line = await open(page, 'GAPQ');
     await expect(line('Target')).toContainText('Target US$55.00Not reached by 28 Dec');
     await expect(line('Stop')).toContainText('Stop US$45.00Not reached by 28 Dec');
-    // Its fifth trading day is 31 Dec. Counting only the days that were read makes it 4 Jan, which is another result.
-    await expect(row(page, 'GAPQ'), 'a result was given for a trade with a day missing').toContainText('5-day result not read yet');
-    await expect(row(page, 'GAPQ')).not.toContainText('%');
+  });
+
+  await test.step('one has no price on the fifth day itself: it says so, and no later day stands in for it', async () => {
+    await expect(row(page, 'DUEQ'), 'a result was given with the fifth day missing').toContainText('5-day result not read yet');
+    await expect(row(page, 'DUEQ')).not.toContainText('%');
+    const line = await open(page, 'DUEQ');
     await expect(line('After 5 days')).toContainText('Not read yet');
-    await pictures(page, info, 'nightly-result-missing-day');
+    // Its target was touched on 4 Jan, after the missing day.
+    await expect(line('Target')).toContainText('Target US$55.00Not reached by 30 Dec');
+    await expect(line('Stop')).toContainText('Stop US$45.00Not reached by 30 Dec');
+    await pictures(page, info, 'nightly-result-missing-days');
   });
 
   await test.step('the counts add up, with the unread one in neither side', async () => {
     const mine = page.locator('#pretend-trades');
-    await expect(mine.getByText('2 ahead, 1 behind')).toBeVisible();
-    await expect(mine.getByText('Of 4 ideas you have kept. One has no result yet.')).toBeVisible();
+    await expect(mine.getByText('3 ahead, 1 behind')).toBeVisible();
+    await expect(mine.getByText('Of 5 ideas you have kept. One has no result yet.')).toBeVisible();
     await expectNoCrash(page);
   });
 });
