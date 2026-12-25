@@ -1,9 +1,10 @@
 /**
  * The chat's reply when no model can write an answer, against the "Cannot write an answer" frame of the 21 Dec
- * mock. These read the message a friend gets: its lines, the day each figure is for, and which of the three
+ * mock. These read the message a friend gets: its lines, the day each figure is for, and which of the four
  * true reasons it gives.
  */
 import { describe, expect, it } from 'vitest';
+import { aiFailureMessage } from '@/lib/ai/failures';
 import { figuresCard, MAX_FIGURE_ROWS } from '@/lib/circle/figures-card';
 import type { InstrumentMove } from '@/lib/world/compute';
 
@@ -51,6 +52,16 @@ describe('the reply when no answer can be written', () => {
     expect(card.html).toContain('\nThey come back at 11am Sydney (10am in winter).\n');
     expect(card.html).not.toContain('few minutes');
     expect(card.askAgain).toBe(false);
+  });
+
+  it('covers both, in the words the app uses, when it cannot tell which it is', () => {
+    const card = figuresCard([KOSPI], 'unsure');
+    const [head, , korea, when] = lines(card.html);
+    expect(head).toBe("<b>Lyra's free answers are busy or used up for the moment</b>");
+    expect(korea).toBe('🔻 <b>Korea (KOSPI) -1.1%</b> on the day');
+    expect(when).toBe('Try again in a few minutes - the daily allowance resets at 11am Sydney time (10am in winter).');
+    expect(aiFailureMessage('free_pool_exhausted')).toContain(when);
+    expect(card.askAgain).toBe(true);
   });
 
   it('says the free AI is not switched on, and offers no second try', () => {

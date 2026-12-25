@@ -191,6 +191,34 @@ describe('a copied # link whose section is shown after the browser has stopped l
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
+  it.each([['is kept in place while the page above it grows, until the page goes, when it is marked', true], ['is scrolled to once and not held when it has no mark', false]])('%s', async (_name, marked) => {
+    let grow = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { grow = callback; }
+      observe() {}
+      unobserve() {}
+      disconnect() { grow = () => {}; }
+    });
+    try {
+      const section = arrive();
+      section.toggleAttribute('data-holds-place', marked);
+      const page = document.createElement('main');
+      document.body.append(page);
+      stop = open('navigate');
+      section.getClientRects = () => [{}] as unknown as DOMRectList;
+      page.append(section);
+      await Promise.resolve();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      grow();
+      expect(scrolled).toHaveBeenCalledTimes(marked ? 2 : 1);
+      stop();
+      grow();
+      expect(scrolled).toHaveBeenCalledTimes(marked ? 2 : 1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('is scrolled to at once when it is already drawn and the page is still at the top', async () => {
     await show(arrive());
     stop = open('navigate');

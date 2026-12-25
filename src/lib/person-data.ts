@@ -55,7 +55,7 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     // Migration 134 (why a pretend trade was made), applied by hand; a missing table is skipped.
     'paper_trade_ideas',
   ),
-  // Migration 069, not applied yet; a missing table is skipped.
+  // Migration 069, applied to the live database on 10 Dec 2026; a missing table is skipped.
   { table: 'people', column: 'auth_user_id', erase: 'cascade' },
   ...explicit('api_usage_logs', 'briefing_subscribers', 'community_ideas', 'notification_engagements'),
 ];

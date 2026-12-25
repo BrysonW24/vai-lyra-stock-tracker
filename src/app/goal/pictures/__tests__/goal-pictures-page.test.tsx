@@ -164,6 +164,23 @@ describe('/goal/pictures, what each limit means', () => {
     expect(text()).not.toMatch(/\d%/);
   });
 
+  it('settings whose read failed give no limit, and never say the reader set none', async () => {
+    at.money = { unread: true };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('Your limit could not be read.');
+    expect(text()).not.toContain('You set none');
+    expect(text()).not.toMatch(/\d%/);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('when only the currency was not read, that is what is named, and no share is worked out', async () => {
+    at.money = { fromProfile: true, unread: true, maxPositionSizePct: 25 };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('Your currency could not be read.');
+    expect(text()).not.toContain('Your limit could not be read.');
+    expect(text()).not.toMatch(/\d%/);
+  });
+
   it('holdings that were not read are named as the thing that failed', async () => {
     at.data = { mode: 'supabase', portfolio: [], unavailable: true };
     render(await open({ limit: 'one-share' }));
@@ -260,7 +277,8 @@ describe('/goal, one tap down', () => {
   it('has a row to the six pictures and one to each limit', async () => {
     render(await GoalPage({}));
     const row = screen.getByRole('link', { name: /^See it in six pictures/ });
-    expect(row.getAttribute('href')).toBe('/goal/pictures?card=1');
+    // The page opens on the first card, so a card in this address would change nothing.
+    expect(row.getAttribute('href')).toBe('/goal/pictures');
     expect(row.textContent).toContain('Growth, adding, fees, spread, falls, the long run');
     expect(screen.getByRole('link', { name: /^Most in one share/ }).getAttribute('href')).toBe('/goal/pictures?limit=one-share');
     expect(screen.getByRole('link', { name: /^Deepest fall you would sit through/ }).getAttribute('href')).toBe('/goal/pictures?limit=fall');

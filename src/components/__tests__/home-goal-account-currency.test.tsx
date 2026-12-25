@@ -8,7 +8,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 
-const constraints = vi.hoisted(() => ({ value: null as null | { baseCurrency: string | null; cashAvailable?: number } }));
+const constraints = vi.hoisted(() => ({ value: null as null | { baseCurrency?: string | null; cashAvailable?: number; unread?: boolean } }));
 /** What the page's data carries beyond the sample: holdings in two currencies and the day's rate, when a test sets them. */
 const page = vi.hoisted(() => ({ extra: {} as Record<string, unknown> }));
 
@@ -32,25 +32,27 @@ vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => ({ id: 're
 vi.mock('@/lib/home-account', () => ({ getHomeAccount: async () => ({ telegramConnected: false, telegramSummary: null, alerts: null }) }));
 vi.mock('@/lib/investor-filings', () => ({ getStoredFundMoves: async () => [] }));
 
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { bookTotals } from '@/lib/portfolio-totals';
 
 type GoalProps = { accountCurrency?: string | null; goalCurrency?: string | null; bookValue?: number; currency?: string };
 
 /** Every SimpleGoal element anywhere in the page's tree: children, props, and the widget list's nodes. */
-function goalCards(node: unknown, found: ReactElement<GoalProps>[] = [], seen = new Set<unknown>()): ReactElement<GoalProps>[] {
+function goalCards(node: unknown, found: ReactElement<GoalProps>[] = [], seen = new Set<unknown>(), kind: unknown = SimpleGoal): ReactElement<GoalProps>[] {
   if (!node || typeof node !== 'object' || seen.has(node)) return found;
   seen.add(node);
   if (Array.isArray(node)) {
-    for (const item of node) goalCards(item, found, seen);
+    for (const item of node) goalCards(item, found, seen, kind);
     return found;
   }
   if (isValidElement(node)) {
-    if (node.type === SimpleGoal) found.push(node as ReactElement<GoalProps>);
-    goalCards(node.props, found, seen);
+    if (node.type === kind) found.push(node as ReactElement<GoalProps>);
+    goalCards(node.props, found, seen, kind);
     return found;
   }
-  for (const value of Object.values(node as Record<string, unknown>)) goalCards(value, found, seen);
+  for (const value of Object.values(node as Record<string, unknown>)) goalCards(value, found, seen, kind);
   return found;
 }
 
@@ -99,5 +101,15 @@ describe('the goal card on signed-in Home', () => {
     const cards = goalCards(await buildHome());
     expect(cards).toHaveLength(1);
     expect(cards[0].props.accountCurrency).toBeNull();
+  });
+
+  it('says a currency that could not be read was not loaded, and "not set" only when none is saved', async () => {
+    const drawn = async (kind: unknown) => goalCards(await buildHome(), [], new Set(), kind).length;
+    constraints.value = { unread: true };
+    expect(await drawn(DataUnavailable)).toBeGreaterThan(0);
+    expect(await drawn(CurrencyNotSet)).toBe(0);
+    constraints.value = { baseCurrency: null };
+    expect(await drawn(CurrencyNotSet)).toBeGreaterThan(0);
+    expect(await drawn(DataUnavailable)).toBe(0);
   });
 });

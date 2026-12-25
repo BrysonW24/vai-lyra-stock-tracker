@@ -21,6 +21,7 @@ import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
 import { planRowWords, planStatus, planTag, type PlanRead } from '@/lib/holding-plans';
+import { holdInView } from '@/components/hold-in-view';
 import { HoldingPage, OpenHoldingButton, useOpenedHolding, usePhone, type HoldingFigure } from '@/components/portfolio/HoldingPage';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
@@ -209,6 +210,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     planOpener.current = null;
     if (opener?.isConnected) window.requestAnimationFrame(() => opener.focus());
   }
+  // How many times the holdings list was asked for: each one brings it to the top, where it stays while the cards above fill in.
+  const [listAsked, setListAsked] = useState(0);
+  useEffect(() => {
+    const list = document.querySelector<HTMLElement>('[data-holdings-list]');
+    if (listAsked === 0 || !list) return;
+    list.focus({ preventScroll: true });
+    return holdInView(list);
+  }, [listAsked]);
   // The empty book's "Import from a broker" opens the add form with the import row open.
   const [importOpen, setImportOpen] = useState(false);
   const [importSaving, setImportSaving] = useState(false);
@@ -589,11 +598,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const mapDay = mapSession ? `${dayLabel(mapSession.day)}${mapSession.open ? ', so far' : ''}` : mapMoves.length ? mapWhen : null;
   /** A holding's stock page, for the cards that open one. */
   const stockPage = (symbol: string) => `/tickers/${symbol}`;
-  function showList() {
-    const list = document.querySelector<HTMLElement>('[data-holdings-list]');
-    list?.focus({ preventScroll: true });
-    list?.scrollIntoView?.({ block: 'start' });
-  }
+  const showList = () => setListAsked((count) => count + 1);
   // The gain since you bought, one line for each figure of worth. It sits one tap in, beside what was paid.
   const gainStats = gainLines.map((t): [string, string, string] => {
     const sign = t.pnl > 0 ? '+' : '';
@@ -609,7 +614,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
     ...gainStats,
-    ['Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatCurrency), 'text-ink-2'],
+    // Converted at today's rate, so it is not the sum that was paid and does not read as it.
+    [convertedTotal?.rateNote ? "Cost at today's rate" : 'Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatCurrency), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
@@ -1133,7 +1139,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           <>
                             <td className={cell('signal')}>
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <span>{isKnown(holding.signalScore) ? <>{holding.signalScore} <span className={toneClass(holding.scoreDelta)}>{changeText(holding.scoreDelta, holding.signalScore)}</span></> : NO_SCORE_YET}</span>
+                                <span>{isKnown(holding.signalScore) ? <>{holding.signalScore}{holding.changeLeftOut ? null : <> <span className={toneClass(holding.scoreDelta)}>{changeText(holding.scoreDelta, holding.signalScore)}</span></>}</> : NO_SCORE_YET}</span>
                                 <StatusBadge status={holding.signalStatus} />
                                 {holding.hourlyScore && isKnown(holding.signalScore) ? <HourlyBarsMark /> : null}
                               </div>
@@ -1346,6 +1352,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   </div>
                 ))}
               </dl>
+              {convertedTotal?.rateNote && <p data-gain-rate className="mt-2 text-xs leading-5 text-ink-2">{convertedTotal.rateNote}</p>}
             </OpeningRow>
           )}
           {!pricesPending && !readOnly && <TradeCheckRow holdings={holdings} base={baseCurrency === 'USD' ? 'USD' : 'AUD'} limit={sizeLimit} />}

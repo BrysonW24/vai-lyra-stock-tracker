@@ -32,6 +32,8 @@ describe("the goal panel, for a reader who cannot set a target", () => {
     expect(
       screen.getByRole("link", { name: "Sign in" }).getAttribute("href"),
     ).toBe("/auth/login");
+    // The mark keeps a reader sent here by a link in place while the cards above load (HashLinkHistory).
+    expect(document.querySelector("#goal[data-holds-place]")).not.toBeNull();
   });
 
   it("tells a Solo reader that Solo keeps no goal", () => {

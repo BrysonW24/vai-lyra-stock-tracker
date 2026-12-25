@@ -106,7 +106,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
 
   return (
     // id="goal": where the "Behind pace" action and the /goal Telegram reply send a reader to change the goal.
-    <section id="goal" className="terminal-panel glass-hero scroll-mt-20 overflow-hidden rounded-panel">
+    <section id="goal" data-holds-place className="terminal-panel glass-hero scroll-mt-20 overflow-hidden rounded-panel">
       {/* Goal header */}
       <div className="border-b border-line px-3 py-3">
         <div className="flex flex-wrap items-center gap-2">

@@ -30,7 +30,9 @@ export type DidItPayState = PretendTradeReply | { state: 'loading' };
 /** The daily prices the picture is drawn from. They come after the trade, so the answer never waits for them. */
 export type PricesState = Extract<TradePricesReply, { state: 'ready' }> | { state: 'loading' | 'failed' };
 
-const BACK = `/track-record#${PRETEND_TRADES_ID}`;
+/** Track Record draws the pretend trades card for a signed-in reader only, so anyone else goes back to the page's top. */
+const TRACK_RECORD = '/track-record';
+const BACK = `${TRACK_RECORD}#${PRETEND_TRADES_ID}`;
 const ONE_TRADE = 'One trade cannot show that a reason works.';
 
 /** Where the idea was tried from, in the page's words. Nothing is said of a place the page does not know. */
@@ -182,7 +184,7 @@ function tradeBar(trade: PretendTrade, paid: number, money: (value: number) => s
     `Bought at ${money(paid)}`,
     stop ? `stop ${money(stop.price)}` : null,
     target ? `target ${money(target.price)}` : null,
-    mark ? (trade.sold ? `sold at ${money(mark.price)}` : `${money(mark.price)} on ${dayOf(checked as string, now)}`) : null,
+    mark ? (trade.sold ? (trade.sold.priceAfterSplit ? `sold at ${money(trade.sold.priceAfterSplit)} after a share split, drawn as ${money(mark.price)}` : `sold at ${money(mark.price)}`) : `${money(mark.price)} on ${dayOf(checked as string, now)}`) : null,
   ].filter(Boolean).join(', ');
   return { paid, stop: priced(stop), target: priced(target), mark, notes, label };
 }
@@ -251,7 +253,7 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
             }
           />
         ) : pay.state === 'sold_no_price' && trade.sold ? (
-          <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note="The price of the sale is missing, so Lyra cannot say what it paid" />
+          <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note={trade.sold.splitsUnread ? "Lyra could not read this share's splits, so it cannot say what it paid" : 'The price of the sale is missing, so Lyra cannot say what it paid'} />
         ) : (
           <>
             <HeadlineFigure {...firstResult(trade, now)} />
@@ -377,7 +379,7 @@ export function DidItPayView({ read, prices, onRetry, now = new Date() }: { read
   const symbol = read.state === 'ready' ? read.trade.symbol : null;
   return (
     <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
-      <PageHeader title="Did it pay?" sub={symbol ? `${symbol} · pretend money` : 'Pretend money'} backHref={BACK} />
+      <PageHeader title="Did it pay?" sub={symbol ? `${symbol} · pretend money` : 'Pretend money'} backHref={read.state === 'signed_out' ? TRACK_RECORD : BACK} />
       {read.state === 'loading' ? (
         <section aria-busy="true" aria-label="Did it pay?" className="terminal-panel space-y-[12px] rounded-panel p-4">
           <p role="status" className="sr-only">
@@ -402,7 +404,7 @@ export function DidItPayView({ read, prices, onRetry, now = new Date() }: { read
           line="A pretend trade is kept on an account."
           second={isSupabaseConfigured() ? 'Sign in to see yours.' : undefined}
           action={isSupabaseConfigured() ? <Action href="/auth/login">Sign in</Action> : undefined}
-          link={{ label: 'Back to Track Record', href: '/track-record' }}
+          link={{ label: 'Back to Track Record', href: TRACK_RECORD }}
         />
       ) : (
         <EmptyState line="Lyra has no pretend trade of yours here." link={{ label: 'Back to your pretend trades', href: BACK }} />

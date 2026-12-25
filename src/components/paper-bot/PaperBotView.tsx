@@ -269,7 +269,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
   // The page knows at first paint (guest); the account reading says it too, in case the page could not tell.
   const unsaved = !tour && (guest || account?.signedOut === true);
   const estimate = liveQuote?.price && quantity ? liveQuote.price * quantity : null;
-  // With a share in no total, what is free is not known.
+  // With a share in no total, or a sale whose result is not known, what is free is not known.
   const free = account && !account.notCounted ? account.equity - account.marketValue : null;
   // Signed in with no currency saved: there is no account to buy in until it is set.
   const needsCurrency = !tour && account?.needsCurrency === true;

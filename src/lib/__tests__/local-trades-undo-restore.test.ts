@@ -65,6 +65,16 @@ describe('undo puts the holding back as it was', () => {
     expect(held()).toEqual(LOT);
   });
 
+  it('leaves a sale\'s own fee off the shares still held: it came out of the sale', async () => {
+    addLocalHolding(LOT);
+    const sale = await addLocalTradeLog({ side: 'sell', symbol: 'NVDA', notional: 0, shares: 4, price: 150, fee: 10 });
+    // 600 less 10 came in. The 6 left still cost 120 each, with the 9.50 paid to buy.
+    expect(sale).toMatchObject({ fee: 10, cash_delta: 590 });
+    expect(held()).toMatchObject({ quantity: 6, averageBuyPrice: 120, brokerageFee: 9.5 });
+    expect(undoLocalTradeLog(sale!.id)).toEqual({ ok: true });
+    expect(held()).toEqual(LOT);
+  });
+
   it('removes a lot the buy opened', async () => {
     const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150, fee: 4 });
     expect(buy?.holding_before).toBeNull();

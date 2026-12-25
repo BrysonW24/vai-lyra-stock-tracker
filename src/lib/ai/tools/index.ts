@@ -206,6 +206,9 @@ export async function readTradePlan(args: {
   if (!symbol) return { hasPlan: false, note: 'A symbol is required to build a trade plan.' };
 
   const constraints = await getUserConstraints();
+  if (constraints?.unread) {
+    return { hasPlan: false, note: "The user's saved cash and currency could not be loaded just now, so nothing was sized. They may well be set: do not ask for them, say it can be tried again." };
+  }
   if (!constraints) {
     // Signed out: there is no saved account to size against, so there is no currency to ask for.
     return { hasPlan: false, note: 'The user is not signed in, so there is no saved cash or currency to size a plan against. They can sign in, or work one out by hand on the plan page.' };

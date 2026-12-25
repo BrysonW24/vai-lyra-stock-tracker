@@ -192,10 +192,11 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
               lines={[Number.isFinite(book.pnl) ? { figure: `${formatCurrency(book.pnl, book.currency)} (${formatSignedPercent(book.pnlPct)})`, tone: pnlTone, words: 'since you bought' } : { figure: book.noGain }]}
               note={`${heldCount} ${heldCount === 1 ? 'holding' : 'holdings'} · ${watchedCount} watched`}
             />
-            {(book.note || book.gainNote) && (
+            {(book.note || book.gainNote || book.rateNote) && (
               <div className="space-y-1 text-xs text-accent">
                 {book.note && <p>{book.note}</p>}
                 {book.gainNote && <p>{book.gainNote}</p>}
+                {book.rateNote && <p>{book.rateNote}</p>}
               </div>
             )}
             <div>

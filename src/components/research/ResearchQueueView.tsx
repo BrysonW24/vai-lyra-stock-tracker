@@ -107,7 +107,10 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
 
   const rows = items.map((item) => {
     const cur = current[item.symbol];
-    const scoreSince = cur && isKnown(cur.score) && item.savedScore != null && Number.isFinite(item.savedScore)
+    // Only a score read on daily prices names its close. One with a day and one without may be on different prices.
+    // Every Solo score is daily, so a save from before the day was kept still has its change there.
+    const samePrices = mode === 'solo' || Boolean(cur?.scoreDay) === Boolean(item.savedScoreDay);
+    const scoreSince = cur && samePrices && isKnown(cur.score) && item.savedScore != null && Number.isFinite(item.savedScore)
       ? cur.score - item.savedScore
       : null;
     return { item, cur, scoreSince };

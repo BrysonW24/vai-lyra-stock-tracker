@@ -1,0 +1,8 @@
+{
+  "title": "A score's change is always its own",
+  "highlights": [
+    "Portfolio shows a score's change only when both are from the same prices.",
+    "Saved compares two scores only when both are from the same prices."
+  ],
+  "bump": "patch"
+}

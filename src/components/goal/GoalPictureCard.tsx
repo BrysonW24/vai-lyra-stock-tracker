@@ -6,6 +6,7 @@ import { ChartKeys, ChartOutline, LinesChart } from '@/components/ScreenKitChart
 import { ColumnKeys, ColumnsChart } from '@/components/ScreenKitColumns';
 import { fallScale } from '@/lib/fall-card';
 import { shortAmount } from '@/lib/goal-chart';
+import { PICTURES_START_HREF } from '@/lib/goal-pictures-row';
 import { PICTURE_COUNT, PICTURE_TITLES, type CardPicture, type PictureCard } from '@/lib/goal-picture-cards';
 
 const CARD = 'terminal-panel grid min-w-0 gap-[12px] rounded-panel p-[16px]';
@@ -17,8 +18,8 @@ const SCALE: Record<Extract<CardPicture, { kind: 'columns' }>['scale'], (value: 
   parts: (value) => (value >= 100 ? 'All' : value <= 0 ? 'None' : value === 50 ? 'Half' : `${value}%`),
 };
 
-/** The address of one of the six cards, or of a limit's card. Nothing of the reader's own is in it. */
-export const pictureHref = (card: number) => `/goal/pictures?card=${card}`;
+/** The address of one of the six cards, or of a limit's card. The page opens on the first, so that one names no card. Nothing of the reader's own is in it. */
+export const pictureHref = (card: number) => (card === 1 ? PICTURES_START_HREF : `/goal/pictures?card=${card}`);
 export const limitHref = (limit: 'one-share' | 'fall') => `/goal/pictures?limit=${limit}`;
 
 function Picture({ picture, said }: { picture: CardPicture; said: string }) {

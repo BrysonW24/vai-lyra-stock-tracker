@@ -1,0 +1,8 @@
+{
+  "title": "Every button and link does something",
+  "highlights": [
+    "Pressing Copied on Support copies the address again and says so.",
+    "Back from a pretend trade takes a visitor to the top of Track Record."
+  ],
+  "bump": "patch"
+}

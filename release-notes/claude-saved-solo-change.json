@@ -1,0 +1,8 @@
+{
+  "title": "Older saves keep their score change on Solo",
+  "highlights": [
+    "On Solo, a name you saved a while ago still shows how its score has changed.",
+    "Every Solo score uses daily prices, so the two can always be compared."
+  ],
+  "bump": "patch"
+}
