@@ -61,7 +61,7 @@ const whole = (value: number) => Math.round(value) || 0;
 const two = (value: number) => Math.round(value * 100) / 100 || 0;
 
 /** The finished closes only: a day still trading has a latest trade, not a close. */
-function finished(series: Closes): { dates: string[]; closes: number[] } {
+export function finished(series: Closes): { dates: string[]; closes: number[] } {
   const drop = series.lastDayFinished ? 0 : 1;
   return { dates: series.dates.slice(0, series.dates.length - drop), closes: series.closes.slice(0, series.closes.length - drop) };
 }
@@ -76,13 +76,13 @@ export function monthsBefore(day: string, months: number): string {
 }
 
 /** The place of the close on that day, or of the last one before it. -1 when the series starts later. */
-function placeAt(dates: string[], day: string): number {
+export function placeAt(dates: string[], day: string): number {
   let found = -1;
   for (let i = 0; i < dates.length && dates[i]! <= day; i += 1) found = i;
   return found;
 }
 
-function footDay(day: string, withYear: boolean, byMonth: boolean): string {
+export function footDay(day: string, withYear: boolean, byMonth: boolean): string {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
   const name = MONTH_NAMES[month - 1]!;
   if (byMonth) return withYear ? `${name} ${year}` : name;

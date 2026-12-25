@@ -67,7 +67,7 @@ const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
  * plot. A figure a little past the last gridline (under 15% of a step) stretches the plot to itself, so a line
  * that ends at +41% does not buy an empty band up to +60%; further past, the next gridline is drawn.
  */
-function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
+export function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
   const floor = Math.min(low, 0);
   const ceiling = Math.max(high, 0);
   const span = ceiling - floor || 1;
@@ -88,7 +88,7 @@ function scaleFor(low: number, high: number): { marks: number[]; top: number; bo
  * "Apr 2026" after it met, or all but met in a wider font, so there a year goes under its month, in the room the chart
  * already keeps below it.
  */
-function FootDays({ days }: { days: string[] }) {
+export function FootDays({ days }: { days: string[] }) {
   return days.map((day, position) => {
     const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
     const lean = at === 0 ? '' : at === 100 ? '-translate-x-full text-right' : '-translate-x-1/2 text-center';

@@ -66,7 +66,7 @@ it('hands the price card the year of closes from the same read that scores the n
   expect(screen.queryByText('In the news')).toBeNull();
 });
 
-it('hands the page the How it is doing card for a stored row, and not for a sample row', async () => {
+it('hands the page How it is doing, then Ahead or behind, for a stored row, and neither for a sample row', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
   const symbol = demoDashboardData.signals[0]!.symbol;
   mocks.news.mockResolvedValue({ source: 'live', feed: [] });
@@ -75,8 +75,11 @@ it('hands the page the How it is doing card for a stored row, and not for a samp
   const stored = { ...demoDashboardData.signals[0]!, sample: false, priceChange1d: Number.NaN };
   mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [stored], portfolio: [], watchlist: [] });
   render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
-  const handed = mocks.detail.mock.calls.at(-1)?.[0].doing as { props: { children: { props: { symbol: string } } } };
-  expect(handed.props.children.props.symbol).toBe(symbol);
+  const handed = mocks.detail.mock.calls.at(-1)?.[0].doing as { props: { children: Array<{ props: { children: { type: unknown; props: { symbol: string } } } }> } };
+  const { HowItIsDoing } = await import('@/components/tickers/HowItIsDoing');
+  const { AheadOrBehind } = await import('@/components/tickers/AheadOrBehind');
+  expect(handed.props.children.map(({ props }) => props.children.type)).toEqual([HowItIsDoing, AheadOrBehind]);
+  expect(handed.props.children.map(({ props }) => props.children.props.symbol)).toEqual([symbol, symbol]);
 
   // The built-in sample rows have no real closes, so no card is asked for.
   render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
