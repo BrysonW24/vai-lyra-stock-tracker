@@ -42,7 +42,7 @@ describe('the stand-in for Supabase', () => {
   });
 
   it('gives Themes this week a figure for each of its five themes', async () => {
-    const ranks = rankThemes(await readStoredSessions(Date.now(), fetch, `http://127.0.0.1:${PORT}`, 'sample-anon-key'));
+    const ranks = rankThemes(await readStoredSessions(Date.now(), fetch, addressOf(server), 'sample-anon-key'));
     const read = ranks.status === 'ok' ? ranks.themes.map(({ theme }) => theme) : [];
     expect(read).toEqual(expect.arrayContaining(['ai', 'chips', 'robotics', 'cybersecurity', 'quantum']));
   });

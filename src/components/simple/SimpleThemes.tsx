@@ -3,6 +3,7 @@ import { Layers } from 'lucide-react';
 import { Notice } from '@/components/ScreenKit';
 import { ThemeMap, type ThemeBlock } from '@/components/ScreenKitCharts';
 import { SKELETON } from '@/components/phone/Figure';
+import { Sentences } from '@/components/Sentences';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { TryAgain } from '@/components/TryAgain';
 import { dayLabel, sessionDayWords, withinTheWeek } from '@/lib/local-day';
@@ -50,7 +51,7 @@ function Frame({ sub, children, foot = true }: { sub: string; children: ReactNod
       <div className="border-t border-line px-[16px] py-[12px]">
         <div className="h-[288px]">{children}</div>
         <p aria-hidden={foot ? undefined : true} className={`mt-[8px] text-small text-ink-2 ${foot ? '' : 'invisible'}`}>
-          The average move over five sessions of the companies Lyra follows in each theme. A bigger block holds more of them.
+          <Sentences plain headline="The average move over five sessions of the companies Lyra follows in each theme." lines={['A bigger block holds more of them.']} />
         </p>
       </div>
     </SimpleSection>
