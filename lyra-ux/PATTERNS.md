@@ -358,6 +358,22 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   pressed on a 320 phone. A tall map of up to six themes keeps every block wide enough for its name and
   high enough to press, and a bigger one always holds more: where the true sizes do not allow both, they
   are brought closer together just far enough. Here green and red do mean a rise and a fall, and every piece prints the figure.
+- The parts of the chart sheet (kit-charts-lyra-draw-1-v3.html, the founder's yes, 25 Dec 2026). The seven charts
+  on it are not kit pieces yet: each comes with the screen that uses it.
+  `PixelChart` (`src/components/ScreenKitPixels.tsx`): the frame for a chart with words or dots among its marks. It
+  hands the drawing its width in pixels, so nothing is stretched and 12px words stay 12px.
+  `PriceChart` (`src/components/ScreenKitPrice.tsx`): a price line with its prices at the right and any number of the
+  reader's levels dashed across it. Work the gridlines out from the closes and the levels together
+  (`priceMarks`); the rows under the chart name the levels. `LineChart` stays the small line with one level.
+  `CompareTable tight`: columns no wider than their figures, so four time spans show at once at 320.
+  `CompareTable tinted`: a green or red cell with the figure in ink, for New or lasting. Only for a price that rose
+  or fell, and every figure keeps its sign: the tint says which way, never how far, and never buy or sell.
+  `TickerRow picked` and `PlainRow picked`: the row whose view is open, tinted blue to the card's edges. One a
+  list, at every width: on a phone the sheet opens at half height with the list still in view.
+  `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
+  From three names it starts with a back arrow, one step back.
+  In a `Sheet`, rows go in a plain `ul`, and a chart goes in as it is: neither has sides of its own, so they
+  line up with the sheet's title. Never a `ListCard` in a `Sheet`: its sides would be added to the sheet's.
 - Portfolio's pictures (portfolio-v3.html), same file. Marks on your line: `AgainstIndexChart pins`,
   each on the day it happened, told apart by shape and never by colour (a triangle up for a buy,
   down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);
