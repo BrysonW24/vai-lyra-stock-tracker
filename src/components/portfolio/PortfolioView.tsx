@@ -22,7 +22,7 @@ import { planRowWords, planStatus, planTag, type PlanRead } from '@/lib/holding-
 import { HoldingPage, OpenHoldingButton, useOpenedHolding, usePhone, type HoldingFigure } from '@/components/portfolio/HoldingPage';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceStamp } from '@/lib/price-as-of';
+import { barPriceAsOf, closeDayOf, lastCloseWords, priceStampOf, sharedCloseDay } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
@@ -122,8 +122,6 @@ const formatQuantity = formatShares;
 /** How long a removal can be undone. */
 export const UNDO_MS = 8000;
 const keyOf = (holding: PortfolioHolding) => holding.id ?? holding.symbol;
-const priceStampOf = (holding: PortfolioHolding): PriceStamp =>
-  ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal });
 const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
 
 /**
