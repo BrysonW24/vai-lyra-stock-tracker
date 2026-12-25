@@ -9,6 +9,7 @@ import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { CompanyHealthCard } from '@/components/portfolio/CompanyHealthCard';
+import { DividendsComingCard } from '@/components/portfolio/DividendsComingCard';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -569,11 +570,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     return dayParts(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
   });
   // The heat map: each name by what it is worth, in the currency the total is printed in.
+  const inTotal = {
+    currencies: worth.map(({ currency }) => currency),
+    into: (amount: number, from: string, to: string) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
+  };
   const heldMap = holdingsMap({
     sample: readOnly,
     holdings,
-    currencies: worth.map(({ currency }) => currency),
-    into: (amount, from, to) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
+    ...inTotal,
     moveOf: sessionMove,
   });
   // Its moves are dated by the rule Step by step reads: one day only when every move is from it, else "last session".
@@ -973,6 +977,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
         />
+      )}
+
+      {/* What the holdings paid last year, a year on (portfolio-v3.html, frame 1e). */}
+      {showDividends && bookRead && !empty && !adding && !opened && !sampleBook && !mineWaits && !pricesPending && (
+        <DividendsComingCard holdings={holdings} account={data.mode === 'supabase'} {...inTotal} />
       )}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
