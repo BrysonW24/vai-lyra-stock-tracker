@@ -3,16 +3,14 @@
  * are drawn for. Each opens, stays inside the screen, and keeps its words and taps at a size that can be used.
  */
 import { CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
-import { getThemeFacts, PARTS } from '../../src/lib/theme-facts';
+import { getThemeFacts, PARTS, themesWithFacts } from '../../src/lib/theme-facts';
 import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
-const facts = getThemeFacts('cybersecurity')!;
-const pages = ['', ...PARTS.map(({ id }) => `/${id}`), ...PARTS.filter(({ id }) => facts.parts[id].all).map(({ id }) => `/${id}/all`)];
+const pagesOf = (slug: string) => ['', ...PARTS.map(({ id }) => `/${id}`), ...PARTS.filter(({ id }) => getThemeFacts(slug)!.parts[id].all).map(({ id }) => `/${id}/all`)];
 
 // One page to a test, measured at each width. Going on to the next page in the same test leaves this one while its
 // files are still arriving, and Safari's engine then reports every one it cancels as an error of the page.
-for (const part of pages) {
-  const route = `/themes/cybersecurity${part}`;
+for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part) => `/themes/${slug}${part}`))) {
   test(`${route} fits a phone`, async ({ page, problems }) => {
     await page.setViewportSize({ width: 320, height: 812 });
     await asReturningVisitor(page);

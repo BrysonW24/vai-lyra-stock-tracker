@@ -1,11 +1,12 @@
 import { cybersecurity } from './cybersecurity';
+import { quantum } from './quantum';
 import { PARTS, type Block, type Part, type PartId, type Said, type Source, type ThemeFacts } from './types';
 
 /**
- * The themes the founder has approved the facts of. A theme that is not here keeps today's page, so a
- * new facts file changes nothing until it is added to this list.
+ * The themes with a page in ten parts. The founder approved cybersecurity and quantum on 25 December 2026.
+ * A theme that is not here keeps today's page, so a new facts file changes nothing until it is added.
  */
-const APPROVED: readonly ThemeFacts[] = [cybersecurity];
+const APPROVED: readonly ThemeFacts[] = [cybersecurity, quantum];
 
 export function getThemeFacts(slug: string): ThemeFacts | undefined {
   return APPROVED.find((facts) => facts.slug === slug);
@@ -30,7 +31,8 @@ export function sourcesOfBlock(block: Block): readonly string[] {
     case 'companies': return block.companies.flatMap((company) => company.from);
     case 'people': return block.people.flatMap((person) => person.from);
     case 'funds': return block.funds.flatMap((fund) => fund.from);
-    case 'tabs': case 'ways': case 'app-list': return [];
+    case 'app-list': return Object.values(block.reasons ?? {}).flatMap((reason) => reason.from);
+    case 'tabs': case 'ways': return [];
     default: return block.from;
   }
 }
@@ -41,22 +43,22 @@ export function sourcesOf(facts: ThemeFacts, blocks: readonly Block[]): Source[]
   return [...names].map((name) => facts.sources[name]!).filter(Boolean);
 }
 
-/** How many funds the theme's facts cover: the longer list, which holds every one. */
+/** How many funds the theme's facts cover: the longer list where there is one, else the part itself. */
 export function fundCount(facts: ThemeFacts): number {
-  const all = facts.parts.funds.all?.block;
-  return all?.kind === 'funds' ? all.funds.length : 0;
+  const { all, blocks } = facts.parts.funds;
+  return flatBlocks(all?.blocks ?? blocks).reduce((count, block) => count + (block.kind === 'funds' ? block.funds.length : 0), 0);
 }
 
 /** The block a part's tile is a small copy of: the one that shows every company, person or fund, else its first chart. Looks inside tabs too. */
 export function tileBlock(part: Part): Block | undefined {
-  const blocks = flatBlocks(part.blocks);
+  const blocks = flatBlocks(part.tileFromAll && part.all ? part.all.blocks : part.blocks);
   return blocks.find((block) => ['picture', 'spread', 'companies', 'people', 'funds'].includes(block.kind)) ?? blocks.find((block) => block.kind === 'card' && block.chart);
 }
 
 /** The share codes a list of blocks could open a stock page for. */
 export function symbolsIn(blocks: readonly Block[]): string[] {
   return flatBlocks(blocks).flatMap((block) =>
-    block.kind === 'companies' ? block.companies.map((company) => company.symbol)
+    block.kind === 'companies' ? block.companies.flatMap((company) => company.symbol ?? [])
       : block.kind === 'people' ? block.people.flatMap((person) => person.symbol ?? [])
         : []);
 }

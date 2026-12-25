@@ -15,6 +15,7 @@ import { fundCount, linesOf, PARTS, sourcesOf, tileBlock, type PartId, type Sour
 import { FACT_ICONS } from './fact-icons';
 import { Face, FactBlocks, Lines, type FactContext } from './FactBlocks';
 import { FactChart, FundsSmall, Shield, SpreadSmall } from './FactCharts';
+import { Bits } from './pictures';
 
 export interface ThemePageProps {
   facts: ThemeFacts;
@@ -30,7 +31,7 @@ function TilePicture({ facts, part, companies, narrow = false }: { facts: ThemeF
   const block = tileBlock(facts.parts[part]);
   if (part === 'companies') return <span aria-hidden className="flex gap-[4px] max-[359px]:[&>*:nth-child(4)]:hidden">{companies.slice(0, narrow ? 2 : 4).map(({ symbol }) => <LogoTile key={symbol} symbol={symbol} size="tile" />)}</span>;
   switch (block?.kind) {
-    case 'picture': return <Shield small />;
+    case 'picture': return block.picture === 'bits' ? <Bits small /> : <Shield small />;
     case 'card': return block.chart ? <FactChart chart={block.chart} small /> : null;
     case 'spread': return <SpreadSmall rows={block.rows} reach={block.reach} />;
     case 'people': return <span aria-hidden className="flex max-[359px]:[&>*:nth-child(4)]:hidden [&>*+*]:-ml-[6px]">{block.people.slice(0, narrow ? 2 : 4).map(({ name }, at) => <Face key={name} name={name} at={at} small />)}</span>;
@@ -146,7 +147,7 @@ export function ThemePart({ facts, name, companies, opens, part: id }: ThemePage
 export function ThemePartAll({ facts, name, companies, opens, part: id }: ThemePageProps & { part: PartId }) {
   const part = facts.parts[id];
   if (!part.all) return null;
-  const blocks = [part.all.block];
+  const { blocks } = part.all;
   const sources = sourcesOf(facts, blocks);
   return (
     <Opened facts={facts} companies={companies} open={id}>
