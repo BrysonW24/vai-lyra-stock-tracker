@@ -7,8 +7,8 @@ import { LINE_STATES } from './line-states';
 import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
-import { VERDICT_STATES } from './verdict-states';
 import { smallTargets } from './tap-sizes';
+import { VERDICT_STATES } from './verdict-states';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 
 /**
