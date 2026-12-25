@@ -105,7 +105,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // Read before the page is drawn, so nothing under the price moves. The limits are read only for a name the reader holds.
   const account = data.mode === 'supabase' && data.lookAround !== true;
   const limits = account && held.length > 0 ? await getAccountLimits() : null;
-  const risks = data.mode === 'supabase' && signal.sample !== true
+  // A browser with no account reads the same year of closes, so it gets the line on the price; a sample row has none.
+  const risks = data.mode !== 'demo' && signal.sample !== true
     ? stockRisks({
         symbol: signal.symbol, holdings: account ? data.portfolio : [], limits, fx: data.fx ?? null, baseCurrency: data.baseCurrency ?? null,
         unavailable: data.unavailable === true, prices: history.series ?? null, now: new Date(),

@@ -66,6 +66,27 @@ it('hands the price card the year of closes from the same read that scores the n
   expect(screen.queryByText('In the news')).toBeNull();
 });
 
+it('says what could go wrong with no account too, from the closes alone, and never for a sample row', async () => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const row = { ...demoDashboardData.signals[0]!, sample: false };
+  const series = { currency: 'USD', points: [{ date: '2026-12-09', value: 100 }, { date: '2026-12-10', value: 80 }, { date: '2026-12-11', value: 90 }] };
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  const risksFor = async (data: object) => {
+    mocks.dashboard.mockImplementationOnce(async (history: { receive: (s: typeof series) => void }) => {
+      history.receive(series);
+      return { ...demoDashboardData, portfolio: [], watchlist: [], ...data };
+    });
+    render(await TickerPage({ params: Promise.resolve({ symbol: row.symbol }), searchParams: Promise.resolve({}) }));
+    return mocks.detail.mock.calls.at(-1)?.[0].risks as { fact: string }[] | undefined;
+  };
+
+  const solo = await risksFor({ mode: 'solo', signals: [row] });
+  expect(solo).toHaveLength(1);
+  expect(solo![0]!.fact).toContain('20%');
+  expect(await risksFor({ mode: 'solo', signals: [{ ...row, sample: true }] })).toBeUndefined();
+  expect(await risksFor({ mode: 'demo', signals: [row] })).toBeUndefined();
+});
+
 it('hands the page How it is doing, then Ahead or behind, for a stored row, and neither for a sample row', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
   const symbol = demoDashboardData.signals[0]!.symbol;
