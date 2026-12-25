@@ -92,13 +92,12 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, back = fal
         style={{ paddingRight: 'env(safe-area-inset-right)' }}
       >
         {back ? (
-          <div className="sticky top-0 z-10 bg-ground px-[16px] py-[12px]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+          <div className="sticky top-0 z-10 bg-ground px-[16px] pb-[12px] pt-[max(12px,env(safe-area-inset-top))]">
             <SheetHead title={title} sub={subtitle} onBack={onClose} backRef={closeRef} />
           </div>
         ) : (
           <div
-            className="sticky top-0 z-10 flex items-start justify-between gap-2 border-b border-line bg-chrome/95 px-4 py-3 backdrop-blur"
-            style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
+            className="sticky top-0 z-10 flex items-start justify-between gap-2 border-b border-line bg-chrome/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur"
           >
             <div className="min-w-0">
               {badge}
@@ -120,7 +119,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, back = fal
           </div>
         )}
         {/* Bottom padding clears the iOS home indicator (same pattern as AppShell). */}
-        <div className={back ? 'space-y-[12px] px-[16px]' : 'space-y-4 px-4 py-4'} style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        <div className={back ? 'space-y-[12px] px-[16px] pb-[max(1rem,env(safe-area-inset-bottom))]' : 'space-y-4 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]'}>
           {children}
         </div>
       </aside>
