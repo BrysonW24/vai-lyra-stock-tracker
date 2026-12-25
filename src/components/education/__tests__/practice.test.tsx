@@ -16,6 +16,7 @@ import { PracticePending, PracticeView } from '@/components/education/PracticeVi
 import { CLEAR_LOCAL_REMOVES, buildLocalCopy } from '@/lib/account';
 import { loadPastSetups, pickCharts, pickSetups, shapeOf, toPastSetup, type OutcomeRead, type PastSetup, type PatternChart, type PracticeDb } from '@/lib/practice';
 import { TRADE_REFLECTIONS_KEY, loadReflections } from '@/lib/trade-reflections';
+import { bareDollars } from '../../../../tests/setup/bare-dollars';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(() => {
@@ -191,7 +192,7 @@ describe('the Practice page', () => {
     const card = screen.getByRole('region', { name: 'Spot the pattern' });
     // The picture is said in prices, and never says which answer is right.
     const picture = within(card).getByRole('img').getAttribute('aria-label')!;
-    expect(picture).toBe('AAA hourly closes, past data, 1 July to 14 July 2026: starts at $200, lowest $151, highest $200, ends at $161.');
+    expect(picture).toBe('AAA hourly closes, past data, 1 July to 14 July 2026: starts at US$200, lowest US$151, highest US$200, ends at US$161.');
     expect(screen.queryByText('Yes')).toBeNull();
 
     const wrong = screen.getByRole('radio', { name: 'Still falling' });
@@ -226,10 +227,13 @@ describe('the Practice page', () => {
   it('prints the chart scale as different prices, in cents for a cheap share', () => {
     const cheap = drawn('LOW', 'breaking', line(60, 4, 0.005));
     const { container } = render(<PracticeView read={{ state: 'ready', charts: [cheap, charts[0]!], setups: ready.setups }} solo />);
-    const scale = [...container.querySelectorAll('[aria-label="Spot the pattern"] span')].map((el) => el.textContent ?? '').filter((text) => /^\$\d/.test(text));
+    const scale = [...container.querySelectorAll('[aria-label="Spot the pattern"] span')].map((el) => el.textContent ?? '').filter((text) => /^\d+\.\d\d$/.test(text));
     expect(scale.length).toBeGreaterThan(1);
     expect(new Set(scale).size).toBe(scale.length);
-    expect(scale).toContain('$4.00');
+    expect(scale).toContain('4.00');
+    // The line under the chart says whose dollars those are, and no price on the card is a bare "$".
+    expect(screen.getByText(/^Hourly closes in US\$: /)).toBeTruthy();
+    expect(bareDollars(container)).toEqual([]);
   });
 
   it('asks nothing when the charts give no fair question, and still offers a past setup', () => {
@@ -274,7 +278,7 @@ describe('the Practice page', () => {
     fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
     const asked = screen.getByRole('region', { name: 'The setup' });
     expect(within(asked).getByText('AAA Corp · past data, hourly')).toBeTruthy();
-    const chart = within(asked).getByRole('img', { name: /^AAA hourly closes, past data, 2 July to 14 July 2026: starts at \$200, lowest \$141, highest \$200/ });
+    const chart = within(asked).getByRole('img', { name: /^AAA hourly closes, past data, 2 July to 14 July 2026: starts at US\$200, lowest US\$141, highest US\$200/ });
     // The question comes after the picture, and nothing from after that day is on the page.
     expect(chart.compareDocumentPosition(within(asked).getByRole('button', { name: 'Skip it' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Aug/);
@@ -310,9 +314,9 @@ describe('the Practice page', () => {
   it('names the feed under each past chart and under what happened, with a day even when no line can be drawn', () => {
     const feed = 'Yahoo Finance';
     render(<PracticeView read={{ ...ready, charts: charts.map((chart) => ({ ...chart, feed })), setups: [setup('AAA', { after: null, feed })] }} solo />);
-    expect(within(screen.getByRole('region', { name: 'Spot the pattern' })).getByText('Hourly closes: Yahoo Finance')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Spot the pattern' })).getByText('Hourly closes in US$: Yahoo Finance')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
-    expect(within(screen.getByRole('region', { name: 'The setup' })).getByText('Hourly closes: Yahoo Finance')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'The setup' })).getByText('Hourly closes in US$: Yahoo Finance')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Skip it' }));
     const happened = screen.getByRole('region', { name: 'What happened' });
     expect(within(happened).queryByRole('img')).toBeNull();
@@ -321,7 +325,7 @@ describe('the Practice page', () => {
 
   it('names no feed when the stored closes do not say', () => {
     render(<PracticeView read={ready} solo />);
-    expect(screen.getByText('Hourly closes: the feed was not kept')).toBeTruthy();
+    expect(screen.getByText('Hourly closes in US$: the feed was not kept')).toBeTruthy();
     expect(document.body.textContent).not.toContain('Yahoo');
   });
 
