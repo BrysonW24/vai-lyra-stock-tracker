@@ -361,10 +361,21 @@ describe('/small-caps/<symbol>', () => {
     expect(within(card).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['https://www.sec.gov/Archives/edgar/data/1/1.txt', 'https://www.usaspending.gov/award/CONT_AWD_1']);
     expect(card.textContent).toContain('A director bought shares');
     expect(card.textContent).toContain('Switchgear for a shipyard');
+    expect(within(card).getByText('Defense contracts are published about 90 days late.')).toBeTruthy();
     const evidence = screen.getByRole('region', { name: 'Evidence' });
     expect(within(evidence).getByText('Risk taken off')).toBeTruthy();
     expect(card.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.body.textContent).toContain('Filings: SEC · Contracts: USAspending');
+  });
+
+  it('says nothing about late contracts when no contract is listed', async () => {
+    stored.POWL = [{ kind: 'insider_buy', symbol: 'POWL', role: 'director', valueUsd: 330_000, date: '2026-12-15', dateIs: 'traded', sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1/1.txt', readAt: '2026-12-20T13:00:00Z' }];
+    try {
+      await openPowl({ signals: [scan('NVDA', 61, false)] });
+    } finally {
+      delete stored.POWL;
+    }
+    expect(screen.getByRole('region', { name: 'What is new' }).textContent).not.toMatch(/Defense/);
   });
 
   it('has no "What is new" card, and names no source for one, when nothing is stored', async () => {

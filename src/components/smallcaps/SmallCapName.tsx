@@ -8,6 +8,9 @@ import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { noTickerPageWords, type TickerPageState } from '@/lib/scan-coverage';
 import type { SmallCapDetail } from '@/lib/small-caps-view';
 
+/** Said under the contracts: USAspending holds the defense department's own back for 90 days. */
+const DEFENSE_IS_LATE = 'Defense contracts are published about 90 days late.';
+
 /**
  * One small company opened from Small Caps (mockups/explore-small-caps.html, "A name opened"): its
  * research score over the six parts behind it, each in words with a bar, why it matters, the evidence,
@@ -26,7 +29,7 @@ export function SmallCapName({ detail, tickerPage, news = [] }: { detail: SmallC
         <h2 id="why-it-matters" className="text-body font-[650] text-ink">Why it matters</h2>
         <p className="mt-[8px] text-sub text-ink-2">{detail.why}</p>
       </section>
-      <WhatIsNewCard items={news} />
+      <WhatIsNewCard items={news} foot={news.some((item) => item.kind === 'contract') ? [DEFENSE_IS_LATE] : undefined} />
       {detail.evidence.length ? (
         <ListCard title="Evidence">
           {detail.evidence.map((line) => (
