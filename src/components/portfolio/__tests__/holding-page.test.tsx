@@ -254,6 +254,15 @@ describe('the way on from an opened holding to its ticker page', () => {
     expect(within(opened).getByRole('button', { name: 'Remove NVDA' })).toBeTruthy();
   });
 
+  it('says a name the last scan read had too little data for a score, with the day, and not that it is not scanned', () => {
+    const latestRun = { finishedAt: '2026-12-23T20:05:00Z', unscored: { tooLittleData: ['NVDA'], other: [] } };
+    render(<PortfolioView data={outside({ latestRun })} />);
+    const opened = tapRow();
+    expect(within(opened).queryByRole('link', { name: 'Open NVDA' })).toBeNull();
+    expect(within(opened).getByText('Lyra scanned NVDA on Thu 24 Dec, but there was not enough data for a score.')).toBeTruthy();
+    expect(plain(opened)).not.toMatch(/does not scan/);
+  });
+
   it('is not offered for a name Lyra no longer covers, with no second line about the scan', () => {
     render(<PortfolioView data={book({ retired: true })} />);
     const opened = tapRow();

@@ -72,6 +72,7 @@ import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables
 import { HoldingTrades } from '@/components/portfolio/HoldingTrades';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { useTradeLogs } from '@/components/trades/useTradeLogs';
+import { noScoreFrom } from '@/lib/no-score';
 import { noTickerPageWords, tickerPageState } from '@/lib/scan-coverage';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { currencyLabel } from '@/lib/money-named';
@@ -572,7 +573,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     : tickerPageState(holding.symbol, { signals: data.signals ?? [], retiredSymbols: data.retiredSymbols, unavailable: data.unavailable }));
   const noOpenWords = (holding: PortfolioHolding) => {
     const state = openState(holding);
-    return state === 'scanned' || state === 'retired' ? null : noTickerPageWords(holding.symbol, state);
+    return state === 'scanned' || state === 'retired' ? null : noTickerPageWords(holding.symbol, state, noScoreFrom(data.latestRun, holding.symbol));
   };
   // The day's move of what the total counts, in the total's currency. A part of it is said as a part.
   const audPerUsd = data.fx?.usdPer.AUD ? 1 / data.fx.usdPer.AUD : null;
