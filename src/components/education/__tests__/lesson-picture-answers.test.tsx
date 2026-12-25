@@ -33,12 +33,13 @@ const PICTURES: LessonAnswerData[] = [
     picture: line('Rises then turns down', [8, 10, 11, 10]),
     shows: line('Your pick drawn again, with the turn down marked', [8, 10, 11, 10]),
   },
-  { value: 'flat', label: 'Flat all along', why: 'It has not turned.', picture: line('Stays flat', [10, 10, 10, 10]) },
+  { value: 'flat', label: 'Flat all along', says: 'No move', why: 'It has not turned.', picture: line('Stays flat', [10, 10, 10, 10]) },
 ];
 const ON = line('A rising line', [8, 9, 10, 11]);
 const POINTS: LessonAnswerData[] = [
-  { value: 'first', label: 'The first week', why: 'The fastest.', spot: [11, 68] },
+  { value: 'first', label: 'The first week', why: 'The fastest.', spot: [11, 68], shows: line('The line again, with the first week marked as the fastest', [8, 9, 10, 11]) },
   { value: 'last', label: 'The last week', why: 'The slowest.', spot: [74, 12] },
+  { value: 'never', label: 'It never slows', why: 'It does slow.' },
 ];
 
 /** The piece as the lesson holds it: the pick lives in the page, and nowhere else. */
@@ -46,8 +47,10 @@ function Held({ answers, right, on }: { answers: LessonAnswerData[]; right: stri
   const [picked, setPicked] = useState<string | null>(null);
   return <LessonPictureAnswers label={QUESTION} answers={answers} right={right} on={on} picked={picked} onPick={setPicked} />;
 }
-const options = () => within(screen.getByRole('group', { name: QUESTION })).getAllByRole('button');
+const group = () => screen.getByRole('group', { name: QUESTION });
+const options = () => within(group()).getAllByRole('button');
 const reply = () => document.querySelector<HTMLElement>('[data-answer-reply]');
+const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('answers that are pictures', () => {
   it('makes each answer one real button, named by its words and not by its chart', () => {
@@ -58,34 +61,48 @@ describe('answers that are pictures', () => {
       expect(button.getAttribute('aria-pressed')).toBe('false');
       expect((button as HTMLButtonElement).disabled).toBe(false);
     }
-    // The three charts are drawn, and silent: a screen reader hears three names, not three charts.
-    expect(screen.queryByLabelText('Falls then turns up')).toBeTruthy();
-    expect(screen.queryByRole('img', { name: 'Falls then turns up' })).toBeNull();
+    // Three small shapes are drawn, and silent: a screen reader hears three names, not three charts.
+    expect(group().querySelectorAll('[data-tile-shape]')).toHaveLength(3);
+    expect(within(group()).queryAllByRole('img')).toHaveLength(0);
     expect(reply()).toBeNull();
   });
 
-  it('answers a wrong tap with why, and the picture drawn again with the mistake marked', () => {
+  it('prints a letter under each picture, or the few words it is given, and never the answer itself', () => {
     render(<Held answers={PICTURES} right="up" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Rose, then turned down' }));
-    expect(screen.getByRole('button', { name: 'Rose, then turned down' }).getAttribute('aria-pressed')).toBe('true');
+    const printed = [...group().querySelectorAll('[data-answer-tile]')].map((tile) => tile.textContent);
+    expect(printed).toEqual(['A', 'B', 'No move']);
+    expect(group().textContent).not.toContain('Fell, then turned up');
+  });
+
+  it('marks a wrong tap with a cross, says why, draws the picture again, and does not give the right one away', () => {
+    render(<Held answers={PICTURES} right="up" />);
+    tap('Rose, then turned down');
+    const picked = screen.getByRole('button', { name: 'Rose, then turned down, not this one' });
+    expect(picked.getAttribute('aria-pressed')).toBe('true');
+    expect(picked.closest('[data-answer-tile]')!.querySelector('[data-answer-mark="wrong"]')).toBeTruthy();
     const said = within(reply()!);
-    expect(said.getByText('Not quite')).toBeTruthy();
+    expect(said.getByText('Not this one')).toBeTruthy();
     expect(said.getByText('It is heading down.')).toBeTruthy();
     expect(said.getByLabelText('Your pick drawn again, with the turn down marked')).toBeTruthy();
     // The reply sits where a screen reader is told of it.
     expect(reply()!.closest('[role="status"]')).toBeTruthy();
-    // The right one is now marked, in its name too.
-    expect(screen.getByRole('button', { name: 'Fell, then turned up, the right answer' })).toBeTruthy();
+    // The right answer is still unmarked, in its look and in its name, so the reader can try again.
+    expect(screen.getByRole('button', { name: 'Fell, then turned up' })).toBeTruthy();
+    expect(group().querySelectorAll('[data-answer-mark]')).toHaveLength(1);
+    expect(group().querySelectorAll('[data-answer-tile="right"]')).toHaveLength(0);
   });
 
-  it('answers the right tap with why and no "Not quite", and lets the reader tap another', () => {
+  it('marks the right tap with a tick and says "Right", and lets the reader tap another', () => {
     render(<Held answers={PICTURES} right="up" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fell, then turned up' }));
+    tap('Fell, then turned up');
+    expect(screen.getByRole('button', { name: 'Fell, then turned up, right' }).closest('[data-answer-tile]')!.querySelector('[data-answer-mark="right"]')).toBeTruthy();
+    expect(within(reply()!).getByText('Right')).toBeTruthy();
     expect(within(reply()!).getByText('It has turned.')).toBeTruthy();
-    expect(within(reply()!).queryByText('Not quite')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Flat all along' }));
+    expect(within(reply()!).queryByText('Not this one')).toBeNull();
+    tap('Flat all along');
     expect(within(reply()!).getByText('It has not turned.')).toBeTruthy();
     expect(options().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    expect(group().querySelectorAll('[data-answer-mark]')).toHaveLength(1);
   });
 
   it('says once, under the set, that the shapes are made up', () => {
@@ -95,14 +112,21 @@ describe('answers that are pictures', () => {
 });
 
 describe('answers that are points on one picture', () => {
-  it('puts a real button at each point, named by its answer', () => {
+  it('puts a real button at each point, named by its answer, and an answer with no point in a row under the picture', () => {
     render(<Held answers={POINTS} right="last" on={ON} />);
-    const [first, last] = options() as [HTMLElement, HTMLElement];
+    const [first, last, never] = options() as [HTMLElement, HTMLElement, HTMLElement];
     expect(first.getAttribute('aria-label')).toBe('The first week');
     expect(first.style.left).toBe('11%');
     expect(first.style.top).toBe('68%');
     expect(last.style.left).toBe('74%');
-    expect(last.tagName).toBe('BUTTON');
+    expect(first.getAttribute('data-answer-spot')).toBe('open');
+    // A ring with a dot, not a number: nothing printed on the point.
+    expect(first.textContent).toBe('');
+    expect(never.getAttribute('aria-label')).toBe('It never slows');
+    expect(never.getAttribute('data-answer-row')).toBe('open');
+    expect(never.textContent).toBe('It never slows');
+    expect(never.style.left).toBe('');
+    for (const button of options()) expect(button.tagName).toBe('BUTTON');
     // One picture, silent: the points carry the names.
     expect(screen.queryByRole('img', { name: 'A rising line' })).toBeNull();
     expect(screen.queryByLabelText('A rising line')).toBeTruthy();
@@ -121,40 +145,66 @@ describe('answers that are points on one picture', () => {
     measured.mockRestore();
   });
 
-  it('says why on a tap and marks the right point', () => {
+  it('marks a wrong point with a cross and the mistake on the question picture itself, not on a second one', () => {
     render(<Held answers={POINTS} right="last" on={ON} />);
-    fireEvent.click(screen.getByRole('button', { name: 'The first week' }));
-    expect(within(reply()!).getByText('Not quite')).toBeTruthy();
+    tap('The first week');
+    expect(screen.getByRole('button', { name: 'The first week, not this one' }).getAttribute('data-answer-spot')).toBe('wrong');
+    expect(within(reply()!).getByText('Not this one')).toBeTruthy();
     expect(within(reply()!).getByText('The fastest.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'The last week, the right answer' })).toBeTruthy();
+    // The redrawn picture stands where the question's stood; the reply holds only the tag and the sentence.
+    expect(within(group()).getByLabelText('The line again, with the first week marked as the fastest')).toBeTruthy();
+    expect(within(group()).queryByLabelText('A rising line')).toBeNull();
+    expect(reply()!.querySelector('svg')).toBeNull();
+    // The right point is still an open ring.
+    expect(screen.getByRole('button', { name: 'The last week' }).getAttribute('data-answer-spot')).toBe('open');
+  });
+
+  it('marks the right point with a tick, and a wrong row with a cross', () => {
+    render(<Held answers={POINTS} right="last" on={ON} />);
+    tap('The last week');
+    expect(screen.getByRole('button', { name: 'The last week, right' }).getAttribute('data-answer-spot')).toBe('right');
+    expect(within(reply()!).getByText('Right')).toBeTruthy();
+    expect(within(group()).getByLabelText('A rising line')).toBeTruthy();
+    tap('It never slows');
+    const row = screen.getByRole('button', { name: 'It never slows, not this one' });
+    expect(row.getAttribute('data-answer-row')).toBe('wrong');
+    expect(row.querySelector('[data-answer-mark="wrong"]')).toBeTruthy();
+    expect(within(reply()!).getByText('It does slow.')).toBeTruthy();
   });
 });
 
 describe('which way a question is answered', () => {
-  it('needs the whole set: one answer short and it is the written answers', () => {
+  it('is pictures when every answer has one, and points when the question has a picture and an answer has a spot', () => {
     expect(answerMode({ answers: PICTURES })).toBe('pictures');
     expect(answerMode({ answers: POINTS, on: ON })).toBe('points');
+  });
+
+  it('turns a half-made set back into written answers', () => {
     expect(answerMode({ answers: [PICTURES[0]!, { value: 'x', label: 'Words only', why: 'No picture.' }] })).toBe('words');
     expect(answerMode({ answers: POINTS })).toBe('words');
-    expect(answerMode({ answers: [POINTS[0]!, { value: 'x', label: 'No point', why: 'Nowhere.' }], on: ON })).toBe('words');
+    expect(answerMode({ answers: [{ value: 'x', label: 'No point', why: 'Nowhere.' }], on: ON })).toBe('words');
+    expect(answerMode({ answers: [...POINTS, PICTURES[0]!], on: ON })).toBe('words');
   });
 
   const questions = TRACKS.flatMap((track) =>
     track.lessons.flatMap((lesson) => lesson.cards.flatMap((card) => (card.kind === 'question' ? [{ where: `${track.id} ${lesson.id}`, card }] : []))),
   );
 
-  it.each(questions)('$where takes one way for all its answers, with points on the sheet and pictures that say they are made up', ({ card }) => {
+  // A half-made set would quietly show written answers, so the lessons themselves are held to a whole one.
+  it.each(questions)('$where is a whole set: all pictures, or a picture with at least one spot, or neither', ({ card }) => {
     const withPicture = card.answers.filter((answer) => answer.picture).length;
-    const withPoint = card.answers.filter((answer) => answer.spot).length;
-    expect([0, card.answers.length]).toContain(withPicture);
-    expect([0, card.answers.length]).toContain(withPoint);
-    expect(withPicture && withPoint).toBe(0);
-    expect(Boolean(card.on)).toBe(withPoint > 0);
+    const withSpot = card.answers.filter((answer) => answer.spot).length;
+    expect([0, card.answers.length], 'some answers have a picture and some do not').toContain(withPicture);
+    expect(withPicture && withSpot, 'pictures and spots in one question').toBe(0);
+    expect(Boolean(card.on), 'spots need the question to have a picture, and that picture needs a spot').toBe(withSpot > 0);
+    if (withPicture) expect(card.answers.length, 'three tiles side by side').toBeLessThanOrEqual(3);
+    if (withPicture || withSpot) expect(answerMode(card)).not.toBe('words');
     for (const answer of card.answers) {
-      for (const at of answer.spot ?? []) {
-        expect(at).toBeGreaterThanOrEqual(0);
-        expect(at).toBeLessThanOrEqual(100);
+      for (const hundredth of answer.spot ?? []) {
+        expect(hundredth).toBeGreaterThanOrEqual(0);
+        expect(hundredth).toBeLessThanOrEqual(100);
       }
+      if (answer.says) expect(answer.says.split(' ').length, answer.says).toBeLessThanOrEqual(6);
       for (const picture of [answer.picture, answer.shows]) if (picture) expect(picture.caption).toMatch(/made.up/i);
     }
     if (card.on) expect(card.on.caption).toMatch(/made.up/i);
@@ -184,7 +234,7 @@ describe('in a lesson', () => {
     const kept = () => JSON.stringify(Object.fromEntries(Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)!).map((key) => [key, window.localStorage.getItem(key)])));
     const before = kept();
     fireEvent.click(screen.getByRole('button', { name: 'Rose, then turned down' }));
-    expect(within(reply()!).getByText('Not quite')).toBeTruthy();
+    expect(within(reply()!).getByText('Not this one')).toBeTruthy();
     expect(kept()).toBe(before);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Lesson done')).toBeTruthy();

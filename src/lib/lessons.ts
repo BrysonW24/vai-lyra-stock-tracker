@@ -35,16 +35,21 @@ export type LessonPicture = { label: string; caption: string } & (
 
 /**
  * One answer to a lesson's question. As written it is a row of words. It can also be answered with a picture
- * (`LessonPictureAnswers`), in one of two ways, and every answer of a question takes the same way:
- * `picture` makes the answer a small picture to tap; `spot` makes it a point on the question's own picture (`on`).
- * `label` stays in both: it is the button's spoken name. `shows` is the reply to a tap: the picture drawn again with the
- * mistake marked, under the `why`. Nothing about an answer is saved.
+ * (`LessonPictureAnswers`, learn-lessons-new-instruments-b-v3.html), in one of two ways:
+ * - every answer has a `picture`: three small pictures to tap, side by side;
+ * - the question has `on`, and an answer with a `spot` is a ring to tap on that picture. An answer with no spot is a
+ *   row under the picture ("It never fills"). At least one answer has a spot.
+ * `label` stays in both: it is the button's spoken name, and is not printed on a picture, where it would give the
+ * answer away. `shows` is the reply to a tap: the picture drawn again with the mistake marked. For a picture answer it
+ * is drawn under the `why`; for a point it takes the place of the question's own picture. Nothing about an answer is saved.
  */
 export type LessonAnswerData = {
   value: string;
   label: string;
   why: string;
   picture?: LessonPicture;
+  /** One to three words printed under a picture or on a row ("$4,000 yours"). Left out, a picture gets its letter, A to C, and a row its label. */
+  says?: string;
   /**
    * Where the point sits on the question's picture: hundredths of the width and of the height of the plot itself, from
    * its top left. The plot is the chart's own box (a 'marked' picture's `[data-marked-chart]`, else its first drawing),
@@ -92,8 +97,8 @@ export type LessonCardData =
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
   | { kind: 'list'; label: string; line: string; rows: Array<{ name: string; line: string }> }
   /**
-   * One question with two or three answers, each with the one line that says why. With `on`, the answers are points to
-   * tap on that one picture, and each needs its `spot`.
+   * One question with two or three answers, each with the one line that says why. With `on`, the answers are tapped on
+   * that one picture: see `LessonAnswerData`.
    */
   | { kind: 'question'; line: string; answers: LessonAnswerData[]; right: string; on?: LessonPicture };
 
@@ -542,8 +547,8 @@ export const TRACKS: Track[] = [
             },
             answers: [
               { value: 'first', label: 'The first week', why: 'That week adds 4, the fastest of the four.', spot: [12, 80] },
-              { value: 'middle', label: 'The middle weeks', why: 'They add 3, then 2: slowing, but not yet the slowest.', spot: [50, 30] },
-              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [86, 12] },
+              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [88, 5] },
+              { value: 'nowhere', label: 'Nowhere, it rises the same each week', says: 'It rises the same each week', why: 'Each week adds less than the one before: 4, 3, 2, then 1.' },
             ],
             right: 'last',
           },
