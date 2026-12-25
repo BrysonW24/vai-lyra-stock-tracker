@@ -57,6 +57,16 @@ describe('Biggest moves in what Lyra scans (row 519, A2; home-v3.html frame 1c)'
     expect(screen.getByRole('link', { name: 'Open radar' }).getAttribute('href')).toBe('/radar');
   });
 
+  it('ends with its question for Ask, after the bars and never on example data', () => {
+    view(solo);
+    const card = document.querySelector('[data-movers]')!.closest('section')!;
+    expect([...card.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Ask about thisWhat moved the market today?']);
+    expect(card.lastElementChild!.lastElementChild!.textContent).toBe('Ask about thisWhat moved the market today?');
+    cleanup();
+    view({ ...solo, mode: 'demo', generatedFrom: 'supabase' });
+    expect(document.querySelector('[data-movers]')!.closest('section')!.querySelector('button')).toBeNull();
+  });
+
   it('keeps three on each side, the largest ones', () => {
     const many = [5, 1, 4, 2, -1, -5, -3, -2].map((move) => row(`M${move}`, move));
     expect(symbols({ ...solo, signals: many })).toEqual(['M5', 'M4', 'M2', 'M-2', 'M-3', 'M-5']);

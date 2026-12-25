@@ -41,7 +41,7 @@ export interface HomeWidgetMeta {
 export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'markets-tape': { label: 'Markets tape', group: 'markets', on: true, wide: true },
   'market-map': { label: 'Market map', hint: 'By sector', group: 'markets', on: true, wide: true },
-  book: { label: 'Your book', group: 'money', on: true, side: 'left' },
+  book: { label: 'Your portfolio', group: 'money', on: true, side: 'left' },
   'needs-you': { label: 'Next for you', group: 'money', on: true, side: 'left' },
   watching: { label: 'Names you watch', group: 'money', on: true, side: 'right' },
   telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },

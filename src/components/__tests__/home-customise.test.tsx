@@ -63,12 +63,12 @@ describe('Customise Home', () => {
     fireEvent.click(screen.getByText('Customise'));
     fireEvent.click(button('Add Your goal and cash'));
     expect(drawn()).toEqual(['markets-tape', 'book', 'watching', 'goal-cockpit']);
-    fireEvent.click(button('Remove Your book'));
+    fireEvent.click(button('Remove Your portfolio'));
     expect(drawn()).toEqual(['markets-tape', 'watching', 'goal-cockpit']);
     expect(saved().hidden).toEqual(expect.arrayContaining(['book', 'au-tape']));
     expect(saved().hidden).not.toContain('goal-cockpit');
     // The removed widget is back in the add list, not lost.
-    expect(button('Add Your book')).toBeTruthy();
+    expect(button('Add Your portfolio')).toBeTruthy();
   });
 
   it('moves a widget up and down with 44px buttons, and stops at each end', () => {
@@ -76,7 +76,7 @@ describe('Customise Home', () => {
     fireEvent.click(screen.getByText('Customise'));
     expect(button('Move Markets tape up').disabled).toBe(true);
     expect(button('Move Names you watch down').disabled).toBe(true);
-    for (const name of ['Move Your book up', 'Move Your book down', 'Remove Your book']) {
+    for (const name of ['Move Your portfolio up', 'Move Your portfolio down', 'Remove Your portfolio']) {
       expect(button(name).className).toContain('h-11');
       expect(button(name).className).toContain('w-11');
     }

@@ -95,7 +95,8 @@ describe('Markets on Home', () => {
     render(<HomeMarkets />);
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
-    expect(screen.queryByRole('list', { name: 'Markets by region' })).toBeNull();
+    // Still waiting: the tiles are there to press, with no figure on any of them yet.
+    expect(tiles().map((tile) => tile.textContent)).toEqual(['AustraliaReading', 'AsiaReading', 'EuropeReading', 'United StatesReading']);
     await act(async () => { await vi.advanceTimersByTimeAsync(LINES_WAIT_MS); });
     expect(tiles()).toHaveLength(4);
     for (const tile of tiles()) expect(tile.querySelector('svg')).toBeNull();
@@ -253,8 +254,11 @@ describe('the Markets card', () => {
       expect(document.querySelector('[data-markets-body]')?.children).toHaveLength(3);
     }
     rerender(<SimpleMarkets read={{ status: 'loading' }} />);
-    expect(document.querySelectorAll('[aria-busy="true"] [data-skeleton]')).toHaveLength(4);
-    expect(screen.queryByRole('list')).toBeNull();
+    // While it reads, the four tiles are already there to press, in the places they keep: no link arrives later.
+    expect(Array.from(document.querySelectorAll('[aria-busy="true"] a')).map((link) => `${link.getAttribute('aria-label')} > ${link.getAttribute('href')}`)).toEqual([
+      'Australia, reading, open Updates > /updates', 'Asia, reading, open Updates > /updates', 'Europe, reading, open Updates > /updates', 'United States, reading, open Updates > /updates',
+    ]);
+    expect(document.querySelector('[aria-busy="true"]')?.textContent).toBe('AustraliaReadingAsiaReadingEuropeReadingUnited StatesReadingReading the markets');
   });
 
   it('writes no index name longer than the hidden tiles hold, and says the whole name aloud', () => {

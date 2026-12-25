@@ -10,6 +10,7 @@ import { HashLinkHistory } from '@/components/HashLinkHistory';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
+import { SETUP_FIRST_DRAW_SCRIPT } from '@/lib/setup-first-draw';
 import { CHUNK_GUARD_SCRIPT } from '@/lib/chunk-reload';
 
 const SOCIAL_IMAGE = '/landing/lyra-social.jpg';
@@ -70,8 +71,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* No-FOUC theme: light is served; this takes it off before paint for someone who chose
-            dark. Runs synchronously in <head>. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+            dark. Runs synchronously in <head>. It also notes who has put Home's setup row away or finished it,
+            so the row is right in the first paint (lib/setup-first-draw). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + SETUP_FIRST_DRAW_SCRIPT }} />
         {/* A deploy while a tab is open (or loading) removes that page's script files: reload once, or say so. */}
         <script dangerouslySetInnerHTML={{ __html: CHUNK_GUARD_SCRIPT }} />
       </head>

@@ -96,6 +96,17 @@ describe('Themes this week on Home', () => {
     expect(container.textContent).not.toMatch(/\d%/);
   });
 
+  it('names where its closes are from on the card, and claims no source when nothing was read', () => {
+    render(<SimpleThemes ranks={ranksOf()} now={NOW} />);
+    expect(screen.getByText('Daily closes: Yahoo Finance').closest('[aria-hidden]')).toBeNull();
+    cleanup();
+    render(<SimpleThemes ranks={{ status: 'unavailable' }} />);
+    // The line keeps its room so the card is one height, but it is not shown or read out.
+    const kept = screen.getByText('Daily closes: Yahoo Finance').closest('p')!;
+    expect(kept.getAttribute('aria-hidden')).toBe('true');
+    expect(kept.className).toContain('invisible');
+  });
+
   it('holds the same room while it reads, when it is read and when it fails, so Home does not move', () => {
     const room = (node: React.ReactElement) => {
       const { container } = render(node);

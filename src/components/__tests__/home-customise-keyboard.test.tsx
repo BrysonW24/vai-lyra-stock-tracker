@@ -62,7 +62,7 @@ describe('Customise by keyboard', () => {
     // Now first: up is greyed, so focus moves to its down arrow.
     expect(button('Move Names you watch up').disabled).toBe(true);
     expect(focused()).toBe('Move Names you watch down');
-    // Watching, Markets tape, Your book: one step down puts Markets tape last.
+    // Watching, Markets tape, Your portfolio: one step down puts Markets tape last.
     fireEvent.click(button('Move Markets tape down'));
     expect(focused()).toBe('Move Markets tape up');
   });
@@ -71,11 +71,11 @@ describe('Customise by keyboard', () => {
     render(<CommandLayout sections={sections} />);
     openSheet();
     fireEvent.click(button('Remove Markets tape'));
-    expect(focused()).toBe('Remove Your book');
+    expect(focused()).toBe('Remove Your portfolio');
     fireEvent.click(button('Remove Names you watch'));
-    expect(focused()).toBe('Remove Your book');
-    fireEvent.click(button('Remove Your book'));
-    expect(focused()).toBe('Add Your book');
+    expect(focused()).toBe('Remove Your portfolio');
+    fireEvent.click(button('Remove Your portfolio'));
+    expect(focused()).toBe('Add Your portfolio');
   });
 
   it('after an add, focuses the next widget to add, and Done once everything is on', () => {
@@ -96,9 +96,9 @@ describe('Customise by keyboard', () => {
       expect(control.className).toMatch(/\bh-11\b/);
       expect(control.className).toMatch(/\bw-11\b/);
     }
-    expect(button('Move Your book up').className).not.toMatch(/\bborder\b/);
-    expect(button('Move Your book down').className).not.toMatch(/\bborder\b/);
-    expect(button('Remove Your book').className).toMatch(/\bborder\b/);
+    expect(button('Move Your portfolio up').className).not.toMatch(/\bborder\b/);
+    expect(button('Move Your portfolio down').className).not.toMatch(/\bborder\b/);
+    expect(button('Remove Your portfolio').className).toMatch(/\bborder\b/);
     expect(button('Add Australia tape').className).toMatch(/\bborder\b/);
   });
 });

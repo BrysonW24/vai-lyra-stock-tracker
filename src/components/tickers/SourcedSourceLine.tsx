@@ -3,7 +3,7 @@ import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { readMoneyOnce } from '@/components/tickers/MoneyOnPage';
 import { readBigInvestors } from '@/components/tickers/read-big-investors';
 import { readCompany } from '@/components/tickers/read-company';
-import { readNewRows } from '@/components/tickers/read-new';
+import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { PriceTime } from '@/lib/ticker-screen';
 import { sourcesOf } from '@/components/tickers/what-is-new';
 
@@ -12,10 +12,11 @@ const FILINGS = 'Filings: SEC';
 /**
  * The source line with the sources of the cards above it, once their reads are back: What is new's rows, the sentence
  * on what the company does, who runs it, where it sits, and its accounts. Each is the card's own read, so nothing is asked for twice.
- * Those are US filings, so none is read for any other name.
+ * Those are US filings, so none is read for any other name. Where the results row joins What is new late, the rows
+ * are read as the card will show them, so the row's source is named with it.
  */
 export async function SourcedSourceLine({ symbol, readAt, at, scored }: { symbol: string } & PriceTime) {
-  const [rows, company, money, held] = await Promise.all([readNewRows(symbol), tradingCurrency(symbol) === 'USD' ? readCompany(symbol).catch(() => null) : null, readMoneyOnce(symbol), readBigInvestors(symbol)]);
+  const [rows, company, money, held] = await Promise.all([resultsMayCome(symbol).then((late) => (late ? readRowsWithResults(symbol) : readNewRows(symbol))), tradingCurrency(symbol) === 'USD' ? readCompany(symbol).catch(() => null) : null, readMoneyOnce(symbol), readBigInvestors(symbol)]);
   const also = held.rows.length > 0 ? [...new Set([FILINGS, ...sourcesOf(rows)])] : sourcesOf(rows);
   const facts = company?.facts;
   const filed = Boolean(facts?.does?.filed || facts?.runs || facts?.sits || facts?.insiders) || money?.state === 'ok';

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { Globe } from 'lucide-react';
-import { SKELETON } from '@/components/phone/Figure';
 import { Notice, TextAction } from '@/components/ScreenKit';
 import { MarketTiles, type MarketTile } from '@/components/ScreenKitCharts';
 import { SimpleSection } from '@/components/simple/SimpleSection';
@@ -44,6 +43,11 @@ export const HEIGHT_TILES: MarketTile[] = (
   [['Australia', 'ASX 200'], ['Asia', 'Nikkei 225'], ['Europe', 'STOXX 600'], ['United States', 'S&P 500']] as const
 ).map(([name, sub]) => ({ name, sub, move: '-10.0%', tone: 'flat', values: [1, 2] }));
 const HEIGHT_TILES_WIDE = HEIGHT_TILES.map((tile, at) => ({ ...tile, sub: ['Nasdaq 100', 'IPC Mexico', 'Nikkei 225', 'STOXX 600'][at] }));
+
+/** The tiles while the closes are being read: each region in its place, opening Updates, with no figure yet. */
+const WAITING_TILES: MarketTile[] = REGIONS.map((region) => ({
+  name: REGION_LABEL[region], sub: 'Reading', move: '', tone: 'flat', said: `${REGION_LABEL[region]}, reading, open Updates`, href: TO,
+}));
 
 /** The few index names too long for a tile on a phone, as the tile writes them. A screen reader hears the whole name. */
 const SHORT_INDEX: Record<string, string> = {
@@ -242,8 +246,10 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES} label="" /></div>
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES_WIDE} label="" /></div>
         {read.status === 'loading' ? (
-          <div aria-busy="true" className="grid grid-cols-2 grid-rows-2 gap-[8px]">
-            {REGIONS.map((region) => <span key={region} aria-hidden data-skeleton className={`block ${SKELETON}`} />)}
+          // The four tiles are there to press from the first paint, where they will stay: Home counts a link that
+          // arrives after it is drawn as a move, the same as one that shifts.
+          <div aria-busy="true">
+            <MarketTiles tiles={WAITING_TILES} label="Markets by region" />
             <span className="sr-only">Reading the markets</span>
           </div>
         ) : read.status === 'failed' ? (
