@@ -105,6 +105,15 @@ describe('the portfolio first view', () => {
     expect(stats.closest('details')?.open).toBe(false);
   });
 
+  it('ends on Company health, then Look closer, whose first row goes to the list of holdings', () => {
+    const { container } = render(<PortfolioView data={data} firstView />);
+    const health = screen.getByRole('region', { name: 'Company health' });
+    const closer = screen.getByRole('region', { name: 'Look closer' });
+    expect(health.compareDocumentPosition(closer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Every holding as a list/ }));
+    expect(document.activeElement).toBe(container.querySelector('[data-holdings-list]'));
+  });
+
   it('puts the counts, cost and scan details behind one closed row, with how the book is split', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const more = container.querySelector('[data-book-stats]')!.closest('details') as HTMLDetailsElement;

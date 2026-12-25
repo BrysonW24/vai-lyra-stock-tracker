@@ -297,6 +297,45 @@ async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fet
   }
 }
 
+/**
+ * What is kept for these names, asking SEC nothing: a list of holdings is read on every view of Portfolio, and one
+ * company's file is a few megabytes. Undefined for a name not read yet; null for one the SEC does not cover.
+ */
+export async function keptCompanies(symbols: ReadonlyArray<string>): Promise<Record<string, CompanyReading | null | undefined>> {
+  const board = (await cacheGet<Readings>(CACHE_KEY)) ?? {};
+  const entries = await Promise.all(
+    symbols.map(async (symbol) => {
+      const ticker = secTicker(symbol);
+      if (!ticker) return [symbol, null] as const;
+      const newest = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), board[ticker]]
+        .filter((reading): reading is CompanyReading => Boolean(reading))
+        .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
+      return [symbol, newest] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+/** Companies one view of a list may read, one after another. The next view reads the next few. */
+const LIST_READS = 4;
+
+/** Reads the first few of these names that are not kept, or are a day old. For after a page has answered. */
+export async function refreshCompanies(symbols: ReadonlyArray<string>, { nowMs = Date.now(), fetchImpl = fetch }: CompanyReadOptions = {}): Promise<void> {
+  const kept = await keptCompanies(symbols);
+  let read = 0;
+  for (const symbol of symbols) {
+    if (read >= LIST_READS) return;
+    const reading = kept[symbol];
+    const ticker = secTicker(symbol);
+    if (!ticker || reading === null || (reading && nowMs - Date.parse(reading.readAt) < FRESH_MS)) continue;
+    // Asked for in the last hour and still not kept: SEC did not answer, so it is not asked again yet.
+    if (await cacheGet<string>(ASKED_KEY(ticker))) continue;
+    await cacheSet(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
+    read += 1;
+    await companyRead(ticker, { nowMs, fetchImpl });
+  }
+}
+
 export type CompanyMoney =
   | {
       state: 'ok';

@@ -8,12 +8,13 @@ import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
+import { CompanyHealthCard } from '@/components/portfolio/CompanyHealthCard';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowUpRight, Coins, PieChart, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Coins, ListChecks, PieChart, Trash2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
@@ -44,7 +45,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
-import { Action, EmptyState, KeyValueLine, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
+import { Action, EmptyState, KeyValueLine, ListCard, PlainRow, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
@@ -517,6 +518,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const mapWhen = moveDayWords(mapMoves);
   const mapSession = mapWhen === 'last session' ? null : moveSession(mapMoves[0]!);
   const mapDay = mapSession ? `${dayLabel(mapSession.day)}${mapSession.open ? ', so far' : ''}` : mapMoves.length ? mapWhen : null;
+  /** A holding's stock page, for the cards that open one. */
+  const stockPage = (symbol: string) => `/tickers/${symbol}`;
   function showList() {
     const list = document.querySelector<HTMLElement>('[data-holdings-list]');
     list?.focus({ preventScroll: true });
@@ -770,7 +773,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           read={heldMap}
           day={mapDay}
           whenOf={(holding) => moveDayWords([moveSource(holding)])}
-          hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
+          hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : stockPage(holding.symbol))}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
           source={`Prices: Yahoo Finance${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
@@ -1086,8 +1089,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           {!opened && <Action quiet onClick={closePlan}>Done</Action>}
         </div>
       )}
+      {bookRead && !empty && !adding && !opened && !sampleBook && <CompanyHealthCard holdings={holdings} hrefOf={stockPage} />}
       {bookRead && holdings.length > 0 && !adding && !opened && (
-        <ul className="terminal-panel rounded-card px-4">
+        <ListCard title="Look closer">
+          <PlainRow name="Every holding as a list" second="Shares, cost and gain" icon={ListChecks} chevron onClick={showList} />
           {/* The whole-book view counts only priced holdings, so it waits for the prices too. The book's
               counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}
           {!pricesPending && (
@@ -1111,7 +1116,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             </OpeningRow>
           )}
           {salesKept && <SoldSharesRow />}
-        </ul>
+        </ListCard>
       )}
       <div className="px-1" data-portfolio-source>
         <SourceLine words={adding ? 'Fees, date and a note are behind More.' : opened ? openedSource(opened) : `${sourceWords}.`} href={howItWorks('watchlistPortfolio')} />
