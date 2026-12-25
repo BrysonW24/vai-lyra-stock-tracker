@@ -59,6 +59,11 @@ const FILES = ['src', 'workers', 'supabase'].flatMap(tree).filter((file) => !/ai
  */
 const NIGHTLY = (name) => [`${FLOWS}/${name}.yml`, /^\s+- cron: /m];
 
+/** An idea tried with pretend money: kept as a trade, and shown with how it went. */
+const TRIED_IDEAS = [['src/lib/loop/trades.ts', /export function latestResult/], ['src/components/track-record/TrackRecordView.tsx', /<PretendTrades/]];
+/** An idea with no risk to show is not shown at all. */
+const RISK_SHOWN = ['src/lib/loop/idea.ts', /idea\.risks\.length > 0/];
+
 const PART_EVIDENCE = {
   'prices-scores': { has: [[`${WORKERS}/main.py`, /Scanner finished/]] },
   'your-names': { has: [['src/lib/ai/context-card.ts', /goal_target_amount/]] },
@@ -103,20 +108,20 @@ const PART_EVIDENCE = {
   'telegram-reads': { has: [NIGHTLY('account-reads')] },
   'press-watch': { has: [['src/lib/updates/personalise.ts', /holdingsItems/], [`${WORKERS}/briefing_subscribers.py`, /def personalise/]], lacks: [/\/press[-_]?(watch|match)/i] },
   'looks-into-it': { lacks: [/\/(looks?[-_]into|worry|worries)/i] },
-  'idea-results': { has: [['src/lib/trading/pretend-trades.ts', /RESULT_DAYS = \[5, 20, 60\]/]], lacks: [/src\/.*\/idea[-_](outcome|result)/i] },
+  'idea-results': { has: [['src/lib/trading/pretend-trades.ts', /RESULT_DAYS = \[5, 20, 60\]/], [`${WORKERS}/paper_idea_outcomes.py`, /index_return_/]], lacks: [/src\/.*\/idea[-_](outcome|result)/i] },
   chats: { has: [[CHAT, /appendChatTurns\(/]] },
   'telegram-chats': { has: [['src/lib/circle/store.ts', /TURNS_TTL = 7 \* 86_400/]] },
   'your-trades': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
   'your-alerts': { has: [['src/lib/ai/alert-request.ts', /set_level/]] },
   'your-facts': { has: [['src/app/api/memory/route.ts', /rememberFact\(/], ['src/lib/ai/reader-interests.ts', /listFacts\(client, userId\)/]], lacks: [[CHAT, /listFacts/], ['src/lib/ai/chat-context.ts', /listFacts|person_facts/], ['src/lib/ai/context-card.ts', /listFacts|person_facts/]] },
-  'its-ideas': { lacks: [/\/(kept|its)[-_]ideas?/i] },
+  'its-ideas': { has: TRIED_IDEAS, lacks: [/\/(kept|its)[-_]ideas?/i] },
   'how-sure': { lacks: [/\/how[-_]sure/i] },
   tests: { has: [[`${FLOWS}/ci.yml`, /App eval sets and guardrails/]] },
   'weekly-test': { has: [NIGHTLY('model-bakeoff-ts')] },
   'usage-record': { has: [['src/lib/ai/usage.ts', /calls: 1,[\s\S]*tokens_out: /]], lacks: [['src/lib/ai/usage.ts', /\b(prompt|answer|question|text|content)\??: string/]] },
   traces: { has: [['src/lib/ai/langfuse/index.ts', /tracer\.traceGeneration\(trace\)/], ['src/lib/ai/langfuse/__tests__/tracer.test.ts', /it\('is metadata only: a prompt and an answer handed in never leave/]], lacks: [['src/lib/ai/langfuse/shape.ts', /\b(input|output|prompt|answer|question|text|content|messages)\??: (string|unknown)/]] },
   'owner-page': { has: [['src/app/ai-ops/page.tsx', /!isFounder\(user\.email\)\) return ownerOnlyPage\(/]] },
-  'own-record': { lacks: [/\/own[-_]record/i] },
+  'own-record': { has: TRIED_IDEAS, lacks: [/\/own[-_]record/i] },
   'your-thumbs': { has: [['src/app/api/webhooks/telegram/route.ts', /await recordFeedback\(/]], lacks: [['src/components/chat/ChatWidget.tsx', /ThumbsUp|ThumbsDown/]] },
 };
 
@@ -144,7 +149,7 @@ const CAN_DO_EVIDENCE = {
   'by-theme': { has: [['src/lib/ai/chat-context.ts', /THEME_COMPANIES/]] },
   'community-ideas': { has: [['src/components/community/ScoutProposals.tsx', /ideas\/brief/]] },
   'take-a-look': { has: [['src/lib/circle/cues.ts', /cuesOn = \(\): boolean => process\.env\./]] },
-  'todays-idea': { has: [['src/app/test-an-idea/page.tsx', /readTodaysIdea\(client, user\.id/], ['src/lib/loop/read-idea.ts', /if \(isWeekend\(date\)\) return/]] },
+  'todays-idea': { has: [['src/app/test-an-idea/page.tsx', /readTodaysIdea\(client, user\.id/], ['src/lib/loop/read-idea.ts', /if \(isWeekend\(date\)\) return/], RISK_SHOWN] },
   'near-yours': { lacks: [/\/(near[-_]yours|similar[-_](name|compan))/i] },
   'your-price': { has: [[`${WORKERS}/alert_engine.py`, /def reader_level_decisions/]] },
   'big-moves': { has: [[`${WORKERS}/alert_engine.py`, /portfolio_price_move_/]] },
@@ -158,7 +163,7 @@ const CAN_DO_EVIDENCE = {
   'earlier-chats': { has: [[CHAT, /loadRecentChatTurns\(/]] },
   'told-facts': { has: [['src/lib/ai/memory.ts', /export async function rememberFact/]], lacks: [[CHAT, /listFacts/]] },
   'your-interests': { has: [['src/lib/circle/learning.ts', /NOTICED_INTERESTS_ENABLED/]] },
-  'kept-ideas': { lacks: [/\/(kept|its)[-_]ideas?/i] },
+  'kept-ideas': { has: TRIED_IDEAS, lacks: [/\/(kept|its)[-_]ideas?/i] },
   'your-confidence': { lacks: [/\/(how[-_]sure|your[-_]confidence)/i] },
   'price-alert': { has: [['src/lib/ai/alert-request.ts', /offer: \{ type: 'set_level'/], ['src/components/chat/ChatWidget.tsx', /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/]] },
   'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /await runTradeReadiness\(/], ['src/components/TickerDetail.tsx', /<TryWithPretendMoney /], ['src/components/plan/TradePlanCard.tsx', /<TryWithPretendMoney /]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
@@ -279,7 +284,7 @@ const LIMIT_EVIDENCE = {
   private: { has: [[ENGINE_TS, /'pii-exposure': piiExposure/], [ENGINE_TS, /'secret-leakage': /]] },
   sample: { has: [[CHAT, /signals\.filter\(\(row\) => !row\.sample\)/]] },
   'too-often': { lacks: [/\/(speaks?|asks?)[-_]first/i, [SEND, /goal-ideas|goal-note/]] },
-  upside: { has: [['src/components/loop/LoopCards.tsx', /past setups, worst to best/]], lacks: OWN_RECORD },
+  upside: { has: [['src/components/loop/LoopCards.tsx', /past setups, worst to best/], RISK_SHOWN], lacks: OWN_RECORD },
   rumour: { has: [[GROUP, /`REPORTED BY NEWS OUTLETS/]], lacks: [/\/confirmed[-_]?(or[-_]?)?reported/i] },
   push: { lacks: [/\/how[-_]sure/i] },
   'lucky-few': { lacks: OWN_RECORD },
@@ -292,7 +297,7 @@ const MEASURE_EVIDENCE = {
   useful: { has: [['src/app/api/webhooks/telegram/route.ts', /await recordFeedback\(/]], lacks: [[CHAT_BOX, /ThumbsUp|ThumbsDown/]] },
   cost: { has: [[OWNER_PAGE, /name="Estimated cost"/]] },
   fails: { has: [['src/lib/ai/usage.ts', /export (async )?function countAiOutcome/], [OWNER_PAGE, /pct\(rates\.errorRate\)/]] },
-  'ideas-pay': { lacks: OWN_RECORD },
+  'ideas-pay': { has: TRIED_IDEAS, lacks: OWN_RECORD },
 };
 
 /** What a reader gets when no model answers: the piece of code that gives it. */

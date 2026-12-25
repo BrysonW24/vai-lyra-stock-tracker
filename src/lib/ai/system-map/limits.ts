@@ -62,7 +62,7 @@ export const MEASURES: Item[] = [
   { id: 'useful', name: 'Do people find it useful?', state: 'partly', today: ['You can rate a message on Telegram.', 'Ask has no way to rate an answer.'], later: 'Thumbs under every answer' },
   { id: 'cost', name: 'What does it cost?', state: 'partly', today: ['Only the owner sees an estimate.'], later: 'Shown each day, beside the free limit' },
   { id: 'fails', name: 'How often does it fail?', state: 'partly', today: ['Each failure is counted, and only the owner sees the count.'], later: 'Shown each day, with the reason' },
-  { id: 'ideas-pay', name: 'Did its ideas pay?', state: 'planned', first: 'idea-record', today: ['It does not keep the ideas it gave you, so nobody can say.'], later: 'Each idea checked after 20 trading days' },
+  { id: 'ideas-pay', name: 'Did its ideas pay?', state: 'partly', first: 'idea-record', today: ['You can see how the ones you tried with pretend money went.', 'It does not keep the others, so nobody can say.'], later: 'Every idea checked after 20 trading days' },
 ];
 
 export const LIMIT_WORDS: Record<State, string> = { working: 'In place', planned: 'Not built yet', partly: 'Partly in place', off: 'Switched off' };
