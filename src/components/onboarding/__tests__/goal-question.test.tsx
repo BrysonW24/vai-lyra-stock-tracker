@@ -105,7 +105,7 @@ describe('the goal question in setup', () => {
     render(<GoalQuestion onNext={() => {}} />);
     await screen.findByLabelText('Target');
     type('Target', '120000');
-    expect(screen.getByText('Add a date to see the yearly growth it needs.')).toBeTruthy();
+    expect(screen.getByText('Enter a starting amount or a monthly amount.')).toBeTruthy();
     expect(screen.getByText('Arithmetic on your answers.')).toBeTruthy();
     expect(screen.queryByText('Arithmetic on your four answers.')).toBeNull();
     await typeAGoal();
