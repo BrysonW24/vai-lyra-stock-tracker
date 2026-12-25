@@ -296,7 +296,7 @@ describe('a press', () => {
   it.each<[string, string, ReactElement, RegExp[]]>([
     ['a card\'s question, asked by the tap, then saved', '/ask', <ChatWidget key="a" open ask={{ question: QUESTION, card: 'QZXW', about: 'QZXW' }} onClose={() => {}} />, [/You asked: Should I trim QZXW/, /Save question/]],
     ['a saved question', '/ask', <ChatWidget key="s" open onClose={() => {}} />, [/^\s*Should I trim QZXW/]],
-    ['Plan, on the stock chosen and the limits', '/plan', PLAN, [/QZXW/, /Change ticker, currently QZXW/, /QZXW/, /Your limits, \$43,210 account/]],
+    ['Plan, on the stock chosen and the limits', '/plan', PLAN, [/QZXW/, /Change ticker, currently QZXW/, /QZXW/, /Your limits, US\$43,210 account/]],
     ['Practice, on a trade, its plan and its mood', '/education/practice', <PracticeView key="r" read={{ state: 'none' }} solo={false} />, [/Your QZXW trade/, /Yes, but I changed it/, /Rushed/, /^\s*Save\s*$/]],
     ['a watchlist row, then Edit level', '/watchlist', <WatchTriggers key="e" rows={[watched]} signals={[]} soloMode={false} />, [/^Show .*Edit level/, /Edit watch rule for QZXW/]],
   ])('on %s sends nothing', async (name, page, screenShown, steps) => {

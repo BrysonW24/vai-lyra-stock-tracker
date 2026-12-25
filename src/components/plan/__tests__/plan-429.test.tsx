@@ -89,7 +89,7 @@ describe('the result explains itself (V4-040, V4-042)', () => {
     chooseAmd();
     expect(screen.getByText('Example size')).toBeTruthy();
     // The figure is a share of the reader's own account, and its limits row names the numbers used.
-    expect(screen.getByText(/ of your \$10,000$/)).toBeTruthy();
+    expect(screen.getByText(/ of your US\$10,000$/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Your limits/ }).textContent).toContain('$10,000 account · 1% at risk · 20% in one name');
     // The risk worked through sits behind How it works, where the plan's link opens.
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#plan');
@@ -108,7 +108,7 @@ describe('the result explains itself (V4-040, V4-042)', () => {
     expect(screen.queryByText('No stop set.')).toBeNull();
     // The loss, and under it its share of the account: one tap down in More, since the line shows the loss.
     const value = screen.getByText('If the stop is hit').parentElement?.lastElementChild;
-    expect(value?.firstElementChild?.textContent).toMatch(/^-\$[\d,.]+$/);
+    expect(value?.firstElementChild?.textContent).toMatch(/^-US\$[\d,.]+$/);
     expect(value?.lastElementChild?.textContent).toMatch(/^\d+\.\d% of the account$/);
   });
 });
