@@ -12,6 +12,8 @@ export interface Job {
   line: string;
   /** The models it asks, by part id, in order. Empty for a job not built. */
   order: string[];
+  /** The one that checks what the first wrote, and is asked every time. The two swap when the first does not answer. */
+  checks?: string;
   /** What a reader gets when none answers. */
   none: string;
   state: State;
@@ -39,24 +41,25 @@ export const APP_JOBS: Array<Omit<Job, 'order' | 'state'>> = [
 export const NIGHT_JOBS: Job[] = [
   { id: 'market-read', name: 'Market read', line: 'After each US close', order: ['gpt-oss-120b', 'small-gemma'], none: 'Figures only', state: 'working' },
   { id: 'evening-news', name: 'Evening news', line: 'One item from each page', order: ['gpt-oss-120b', 'small-gemma'], none: 'Page skipped', state: 'working' },
-  { id: 'filing-summaries', name: 'Filing summaries', line: 'A second model checks each line', order: ['gpt-oss-120b', 'gemma-4'], none: 'No summary', state: 'working' },
-  { id: 'what-it-does', name: 'What a company does', line: 'One sentence, and no page shows it yet', order: ['gpt-oss-120b', 'gemma-4'], none: 'No sentence', state: 'partly' },
+  { id: 'filing-summaries', name: 'Filing summaries', line: 'A second model checks each line', order: ['gpt-oss-120b', 'gemma-4'], checks: 'gemma-4', none: 'No summary', state: 'working' },
+  { id: 'what-it-does', name: 'What a company does', line: 'One sentence, checked by a second model', order: ['gpt-oss-120b', 'gemma-4'], checks: 'gemma-4', none: 'No sentence', state: 'partly' },
   { id: 'second-look', name: 'Second look', line: 'Marks the market read', order: ['small-gemma'], none: 'No mark', state: 'working' },
   { id: 'chart-read', name: '100-chart read', line: 'A few lines on 100 market charts', order: ['gpt-oss-120b', 'gemma-4'], none: 'No read', state: 'off' },
 ];
 
-export const COMING_JOBS: Job[] = [
-  { id: 'own-order', name: 'Its own order for each job', line: 'Set by a test of that job', order: [], none: 'As today', state: 'planned' },
-  { id: 'chooses-picture', name: 'Chooses a picture', line: 'From a short list, drawn by code', order: [], none: 'Words only', state: 'planned' },
-  { id: 'why-this-idea', name: 'Why this idea', line: 'The case for it, and against', order: [], none: 'Figures only', state: 'planned' },
-  { id: 'confirmed-reported', name: 'Confirmed or reported', line: 'What is known, and what is only said', order: [], none: 'Links only', state: 'planned' },
-  { id: 'looks-into-worry', name: 'Looks into a worry', line: 'Reads up, and comes back', order: [], none: 'Evidence only', state: 'planned' },
+/** Jobs no model does yet. now.ts calls every one "Not built yet", so none can be marked as working here. */
+export const COMING_JOBS: Array<Omit<Job, 'order' | 'state'>> = [
+  { id: 'own-order', name: 'Its own order for each job', line: 'Set by a test of that job', none: 'As today' },
+  { id: 'chooses-picture', name: 'Chooses a picture', line: 'From a short list, drawn by code', none: 'Words only' },
+  { id: 'why-this-idea', name: 'Why this idea', line: 'The case for it, and against', none: 'Figures only' },
+  { id: 'confirmed-reported', name: 'Confirmed or reported', line: 'What is known, and what is only said', none: 'Links only' },
+  { id: 'looks-into-worry', name: 'Looks into a worry', line: 'Reads up, and comes back', none: 'Evidence only' },
 ];
 
 /** What nobody can say yet, and what would answer it. */
 export const MEASURES: Item[] = [
   { id: 'answer-right', name: 'Is a real answer right?', state: 'partly', today: ['A model marks the market read after it is published.', 'Nobody marks the answers in Ask.'], later: '20 answers read by a person each week' },
-  { id: 'useful', name: 'Do people find it useful?', state: 'partly', today: ['You can rate a message on Telegram.', 'Ask has no way to say.'], later: 'Thumbs under every answer' },
+  { id: 'useful', name: 'Do people find it useful?', state: 'partly', today: ['You can rate a message on Telegram.', 'Ask has no way to rate an answer.'], later: 'Thumbs under every answer' },
   { id: 'cost', name: 'What does it cost?', state: 'partly', today: ['Only the owner sees an estimate.'], later: 'Shown each day, beside the free limit' },
   { id: 'fails', name: 'How often does it fail?', state: 'partly', today: ['Each failure is counted, and only the owner sees the count.'], later: 'Shown each day, with the reason' },
   { id: 'ideas-pay', name: 'Did its ideas pay?', state: 'planned', first: 'idea-record', today: ['It does not keep the ideas it gave you, so nobody can say.'], later: 'Each idea checked after 20 trading days' },
@@ -69,7 +72,7 @@ export const LIMITS: Item[] = [
   { id: 'trade', name: 'Trade', state: 'working', today: ['Trading with real money is off, and every real order is refused.'] },
   { id: 'figure', name: 'Make up a figure', state: 'working', today: ['Every figure is checked against the facts.', 'One that was not there is cut, or stops the answer.'] },
   { id: 'promise', name: 'Promise a return', state: 'working', today: ['Every answer is checked for a promised gain, and stopped if one is found.'] },
-  { id: 'advice', name: 'Tell you to buy or sell', state: 'working', today: ['Code answers "should I buy?", and no model is asked.'] },
+  { id: 'advice', name: 'Tell you to buy or sell', state: 'working', today: ['In Ask, code answers "should I buy?", and no model is asked.', 'On Telegram, an answer that gives advice is stopped.'] },
   { id: 'consent', name: 'Act without your yes', state: 'working', today: ['It can only fill in a card.', 'Your trades, alerts and watchlist stay as they are until you press Confirm.'] },
   { id: 'orders', name: 'Follow hidden orders', state: 'working', today: ['Questions and pages are checked for planted orders before a model reads them.'] },
   { id: 'message', name: 'Send a message itself', state: 'working', today: ['No model is given a way to send one.'] },

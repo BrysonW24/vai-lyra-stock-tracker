@@ -159,6 +159,22 @@ export const recentReads = (client: SupabaseLike, user: string, ms: number) =>
   );
 
 /**
+ * The company the reader's goal message showed today, as a list of none or one, so that the reads after it leave it
+ * out. A failed lookup is none: the read still goes.
+ */
+export async function goalCompanyToday(client: SupabaseLike, user: string, ms: number): Promise<string[]> {
+  try {
+    const day = (at: number) => new Date(at).toLocaleDateString('en-CA', { timeZone: SYDNEY });
+    const sent = await rows<{ symbol: string | null; created_at: string }>(
+      client.from('notification_events').select('symbol,created_at').eq('user_id', user).eq('type', 'goal_message').gte('created_at', new Date(ms - 86_400_000).toISOString()).limit(5),
+    );
+    return sent.flatMap((r) => (r.symbol && day(Date.parse(r.created_at)) === day(ms) ? [r.symbol] : []));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The chat that already has today's Sydney read for this slot, or null. The friends read leaves that
  * chat out, so nobody gets a morning or an evening twice. A Sydney read that failed to send does not
  * count, so the friends read still reaches them. Any failed lookup is "nobody".
@@ -207,11 +223,12 @@ export async function sendEdition(io: IO) {
   if (claimed && !(recovery && (await refusedOnce(client, claimed.id)))) return 'already_claimed';
   const previous = new Set((await delivered(client, recent)).flatMap((r) => r.payload?.editionKeys ?? []));
   // Only the morning has room for company moves and contracts, and they are its slowest read.
-  const [market, scan, company, own] = await Promise.all([
+  const [market, scan, company, own, goalCompany] = await Promise.all([
     marketInputs(window.slot === 'morning' ? io : { ...io, pulse: undefined }, ms),
     scanInputs(client, ms),
     companyInputs(client, ms),
     ownNames(client, user, HOLDINGS_LISTED),
+    goalCompanyToday(client, user, ms),
   ]);
   const data = { ...market, ...scan, ...company, ...own };
   const morning = window.slot === 'morning';
@@ -229,7 +246,9 @@ export async function sendEdition(io: IO) {
     currentEdition(io.now())?.slot !== window.slot
   )
     return 'paused';
-  const personal = { ...data, previous, mutedSymbols: confirmed.pref.muted_symbols ?? [], mutedThemes: confirmed.pref.muted_themes ?? [] };
+  // Shown to them once today already. A name they have since bought or started to watch is theirs, and stays.
+  const shownToday = goalCompany.filter((symbol) => !symbols.includes(symbol));
+  const personal = { ...data, previous, mutedSymbols: [...(confirmed.pref.muted_symbols ?? []), ...shownToday], mutedThemes: confirmed.pref.muted_themes ?? [] };
   const edition: Edition | null =
     window.slot === 'morning' ? composeMorning(window.date, ms, { ...personal, prices, economy }, io.app) : composeDay(window.slot, window.date, ms, { ...personal, prices }, io.app);
   if (!edition || edition.messages.some((html) => visibleLength(html) > NOTE_CHARS)) return 'unavailable';

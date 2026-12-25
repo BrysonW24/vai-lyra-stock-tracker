@@ -7,6 +7,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
+import { contextOf, loadAskCases } from '@/lib/ai/eval/ask-cases';
 import askTest from '@/lib/ai/system-map/ask-test.json';
 import { writtenDay } from '@/lib/local-day';
 import { CAN_DO, PARTS, allItems, countOf } from '@/lib/ai/system-map/parts';
@@ -256,6 +257,18 @@ describe('the models, the tests and the limits', () => {
     for (const link of rows('Not built yet')) expect(link.textContent).toContain('not built yet');
   });
 
+  it('says a second model checks the first, on the two jobs where one does, and never that it waits its turn', async () => {
+    for (const id of ['filing-summaries', 'what-it-does']) {
+      await draw(await (await import('@/app/transparency/models/[job]/page')).default({ params: Promise.resolve({ job: id }) }));
+      const asked = within(screen.getByRole('region', { name: 'Who is asked' })).getAllByRole('link').map((link) => link.textContent);
+      expect(asked).toEqual(['gpt-oss 120BAsked first', 'Gemma 4Checks what the first one wrote']);
+      expect(screen.getByRole('region', { name: 'If either does not answer' })).toBeTruthy();
+      cleanup();
+    }
+    await draw((await import('@/app/transparency/models/page')).default());
+    expect(screen.getAllByText('Checks what the first one wrote')).toHaveLength(2);
+  });
+
   it('opens a job to the models it asks, and what you get when none answers', async () => {
     const job = async (id: string) => draw(await (await import('@/app/transparency/models/[job]/page')).default({ params: Promise.resolve({ job: id }) }));
     await job('market-read');
@@ -280,6 +293,9 @@ describe('the models, the tests and the limits', () => {
     expect(screen.getByText('How Ask did in its last test')).toBeTruthy();
     for (const mark of askTest.models) expect(document.body.textContent).toContain(`${mark.passed} of ${mark.marked}`);
     expect(document.body.textContent).toContain(`${writtenDay(askTest.day)}: ${askTest.questions} made-up questions`);
+    expect(document.body.textContent).toContain('This is not a ranking');
+    // Only what Ask is given today: the questions that hand it a source it does not have are not counted.
+    expect(askTest.questions).toBe(loadAskCases().filter((c) => contextOf(c) === 'today').length);
     const open = screen.getByRole('region', { name: 'What nobody can say yet' });
     expect(within(open).getAllByRole('link')).toHaveLength(MEASURES.length);
     expect(open.textContent).toContain('Not built yet: Thumbs under every answer');

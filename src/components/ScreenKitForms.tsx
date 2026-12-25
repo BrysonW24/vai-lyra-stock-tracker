@@ -123,7 +123,8 @@ export function PageHeader({
   sample = false,
 }: {
   title: string;
-  sub?: string;
+  /** A node is for a line that says more where there is room for it. */
+  sub?: ReactNode;
   /** The page shows the sample portfolio: "Sample" beside its name. */
   sample?: boolean;
   backHref?: string;
@@ -984,11 +985,13 @@ export function LessonAnswers<T extends string>({
 /**
  * Where the reader is in setup, as onboarding.html draws it: a back arrow, a 6px bar with "1 of 8"
  * under it, and a quiet Skip. Leave out back where there is nowhere to go back to, and Skip on a step
- * that cannot be skipped. The page gives it its 10px 16px space.
+ * that cannot be skipped. The page gives it its 10px 16px space. `says` replaces "1 of 8" where a count
+ * would be wrong: before the total is known, and on a closing screen that is not a step.
  */
 export function StepHeader({
   step,
   of,
+  says,
   label = 'Setup',
   onBack,
   backHref,
@@ -998,6 +1001,7 @@ export function StepHeader({
 }: {
   step: number;
   of: number;
+  says?: string;
   /** Names the bar for a screen reader. */
   label?: string;
   onBack?: () => void;
@@ -1008,7 +1012,7 @@ export function StepHeader({
 }) {
   const total = Math.max(1, Math.round(of));
   const at = Math.min(Math.max(Math.round(step), 1), total);
-  const words = `${at} of ${total}`;
+  const words = says ?? `${at} of ${total}`;
   const arrow = <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />;
   return (
     <div className="flex items-center gap-[12px]">

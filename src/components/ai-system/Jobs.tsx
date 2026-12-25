@@ -10,6 +10,7 @@ import { StateMark } from './marks';
 const COLOUR: Record<string, string> = { 'gemma-4': 'bg-series-1', 'gpt-oss-120b': 'bg-series-2', 'qwen-3-8': 'bg-series-3', 'gpt-oss-20b': 'bg-series-4', 'small-gemma': 'bg-series-5' };
 const GRID = 'lg:grid lg:grid-cols-[208px_repeat(4,minmax(0,1fr))_168px] lg:items-center lg:gap-[8px]';
 const Dot = ({ id }: { id: string }) => <i aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-[3px] ${COLOUR[id] ?? 'bg-ink-3'}`} />;
+const CHECKS = 'Checks what the first one wrote';
 const nameIn = (models: Group, id: string) => models.items.find((item) => item.id === id)?.name ?? id;
 
 /**
@@ -39,8 +40,9 @@ export function Jobs({ label, jobs, models }: { label: string; jobs: Job[]; mode
               <span aria-hidden className="flex shrink-0 gap-[4px] lg:hidden">{job.order.map((id) => <Dot key={id} id={id} />)}</span>
               <span className="hidden lg:contents">
                 {job.order.map((id) => (
-                  <Link key={id} href={`${PARTS_AT}/models/${id}`} prefetch={false} className="relative z-10 flex min-h-[44px] min-w-0 items-center gap-[8px] rounded-control border border-line-strong bg-panel px-[10px] text-sub text-ink">
-                    <Dot id={id} />{nameIn(models, id)}
+                  <Link key={id} href={`${PARTS_AT}/models/${id}`} prefetch={false} className={`relative z-10 flex min-h-[44px] min-w-0 items-center gap-[8px] rounded-control border border-line-strong bg-panel px-[10px] text-sub text-ink ${id === job.checks ? 'col-span-2 py-[6px]' : ''}`}>
+                    <Dot id={id} />
+                    {id === job.checks ? <span className="min-w-0 leading-[1.3]">{nameIn(models, id)}<span className="block text-xs font-normal text-ink-3">{CHECKS}</span></span> : nameIn(models, id)}
                   </Link>
                 ))}
                 <span className="col-start-6 text-sub text-ink-2">{job.none}</span>
@@ -85,7 +87,7 @@ export function JobDetail({ job, models }: { job: Job; models: Group }) {
                   <Dot id={id} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-semibold leading-[1.3] text-ink">{nameIn(models, id)}</span>
-                    <span className="block text-xs text-ink-3">{at ? 'If the one before does not answer' : 'Asked first'}</span>
+                    <span className="block text-xs text-ink-3">{!at ? 'Asked first' : id === job.checks ? CHECKS : 'If the one before does not answer'}</span>
                   </span>
                   <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
                 </Link>
@@ -94,8 +96,8 @@ export function JobDetail({ job, models }: { job: Job; models: Group }) {
           </ol>
         </section>
       ) : null}
-      <section aria-label="If none answers" className="terminal-panel rounded-panel px-[16px] py-[12px]">
-        <p className="text-body font-semibold text-ink">{planned ? 'If none answered' : 'If none answers'}</p>
+      <section aria-label={job.checks ? 'If either does not answer' : 'If none answers'} className="terminal-panel rounded-panel px-[16px] py-[12px]">
+        <p className="text-body font-semibold text-ink">{planned ? 'If none answered' : job.checks ? 'If either does not answer' : 'If none answers'}</p>
         <p className="text-sub text-ink-2">{job.none}</p>
       </section>
     </>

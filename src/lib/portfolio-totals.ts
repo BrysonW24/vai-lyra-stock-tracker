@@ -129,8 +129,8 @@ export function splitUnclearFix(holdings: PortfolioHolding[], book: PortfolioHol
   return { lines, needDate };
 }
 
-/** Where a holding's purchase date is added: its own form, opened on that box. */
-export const addPurchaseDateHref = (symbol: string): string => `/holdings?date=${encodeURIComponent(symbol)}`;
+/** Where a holding's purchase date is added. HandsOver tells the page which holding's form to open; the address never does. */
+export const ADD_PURCHASE_DATE_HREF = '/holdings';
 
 /** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
 export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
@@ -150,7 +150,7 @@ export function unpricedNote(holdings: PortfolioHolding[]): string | null {
 
 /** Exchange rates for one day: how many US dollars one unit of each currency buys. USD is always 1. */
 export interface FxRates {
-  /** The day the rates are from, as shown to the reader, e.g. "10 Dec". */
+  /** The day the rates are from, as shown to the reader, e.g. "10 Dec", or "read 10 Dec" when only the read is known. */
   asOf: string;
   usdPer: Record<string, number>;
 }

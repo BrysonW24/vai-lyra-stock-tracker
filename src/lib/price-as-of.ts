@@ -5,6 +5,7 @@
  * more than one trading day, by the exchange's own holiday calendar, has passed since that day, so a price that stopped updating says so.
  * No stamp, no mark: nothing is guessed.
  */
+import type { PortfolioHolding } from '@/types/scanner';
 import { dateWords } from '@/lib/date-words';
 import { sessionDay } from '@/lib/saved-price-since';
 import { dayInWords, localDayIso } from '@/lib/local-day';
@@ -120,6 +121,10 @@ export interface PriceStamp {
   priceDay?: string | null;
   priceFinal?: boolean;
 }
+
+/** What a holding knows about when its price is from, as PriceAsOf reads it. */
+export const priceStampOf = (holding: PortfolioHolding): PriceStamp =>
+  ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal });
 
 /**
  * The close a price is from, in words ("Fri 11 Dec"), for the one line under a list. Null for a price

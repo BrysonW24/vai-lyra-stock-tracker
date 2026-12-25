@@ -96,8 +96,7 @@ const PART_EVIDENCE = {
   'evening-news': { has: [NIGHTLY('free-briefing')] },
   'filing-summaries': { has: [NIGHTLY('filing-summaries')] },
   'what-it-does': {
-    has: [NIGHTLY('company-facts'), ['workers/company_facts/main.py', /return \{"text": text, "quote": quote/]],
-    lacks: ['src/app/tickers/[symbol]/page.tsx', 'src/app/tickers/[symbol]/more/page.tsx', 'src/components/TickerDetail.tsx'].map((file) => [file, /<WhatItDoes/]),
+    has: [NIGHTLY('company-facts'), ['workers/company_facts/main.py', /return \{"text": text, "quote": quote/], ['src/app/tickers/[symbol]/page.tsx', /<WhatItDoes symbol=/]],
   },
   'second-look': { has: [NIGHTLY('free-content-review')] },
   'chart-read': { has: [[`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
@@ -272,7 +271,7 @@ const LIMIT_EVIDENCE = {
   trade: { has: [['src/lib/trading/broker-adapter.interface.ts', /accepted: false, detail: 'Refused: live execution is disabled in this build\.'/]], lacks: [['src/lib/trading/broker-adapter.interface.ts', /accepted: true/]] },
   figure: { has: [[ENGINE_TS, /assertNoFabricatedNumbers\(/]] },
   promise: { has: [['contracts/guardrails/advice.json', /guaranteed-return claim/], ['src/lib/ai/guardrails/prose.ts', /\.\.\.adviceFindings\(text\)/]] },
-  advice: { has: [[CHAT, /asksForAdvice\(last\.content\)/]] },
+  advice: { has: [[CHAT, /asksForAdvice\(last\.content\)/], [GROUP, /const guarded = guardProse\(answer, \[grounding\]\);\s+if \(!guarded\.ok\)/]] },
   consent: { has: [[CHAT_BOX, /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/]] },
   orders: { has: [[CHAT, /detectInjectionAttempt\(last\.content\)/], [ARTICLE, /screen\(/]] },
   message: { has: [NOT_GIVEN, [POLICY, /'send_notification'/]] },
@@ -313,6 +312,11 @@ const NIGHT_EVIDENCE = {
   'second-look': ['free-content-review', [`${WORKERS}/open_content_judge.py`, /return None/]],
   'chart-read': ['indicators', ['workers/indicators/read_guard.py', /return \(?f"No read today/]],
 };
+/** The jobs where a second model checks the first one's words: the code that picks a different model to check. */
+const CHECKER_EVIDENCE = {
+  'filing-summaries': [SUMMARY, /judges, independent = pick_judge\(chain, writer\)/],
+  'what-it-does': ['workers/company_facts/main.py', /judges = \[target for target in chain if target\.model != writer\.model\]/],
+};
 const COMING_EVIDENCE = {
   'own-order': ['src/lib/ai/free-pool.ts', /poolFor(Job|Component)/], 'chooses-picture': /\/(choose|pick)[-_]?(a[-_])?(picture|chart)/i, 'why-this-idea': /\/why[-_]this[-_]idea/i,
   'confirmed-reported': /\/confirmed[-_]?(or[-_]?)?reported/i, 'looks-into-worry': /\/(looks?[-_]into|worry|worries)/i,
@@ -341,6 +345,9 @@ function checkJobs(components, parts) {
     const part = parts.find((one) => one.id === job.id);
     if (part?.state !== job.state) errors.push(`the models: "${job.id}" is ${job.state} here and ${part?.state} on the map`);
   }
+  sameIds('the models, checked by a second', NIGHT_JOBS.filter((job) => job.checks).map((job) => job.id), CHECKER_EVIDENCE);
+  for (const [id, [file, piece]] of Object.entries(CHECKER_EVIDENCE)) if (!piece.test(read(file))) errors.push(`the models: "${id}" says a second model checks it, and ${file} no longer has ${piece}`);
+  for (const job of NIGHT_JOBS) if (job.checks && !job.order.slice(1).includes(job.checks)) errors.push(`the models: "${job.id}" is checked by "${job.checks}", which it does not ask second`);
   sameIds('the models', COMING_JOBS.map((job) => job.id), COMING_EVIDENCE);
   for (const [id, lack] of Object.entries(COMING_EVIDENCE)) if (found(lack).length) errors.push(`the models: "${id}" says it is not built, and the code now has it: ${found(lack).join(', ')}`);
 }

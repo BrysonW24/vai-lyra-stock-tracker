@@ -23,8 +23,8 @@ export default function TestsPage() {
         titleLook="label"
         foot={[
           `${writtenDay(askTest.day)}: ${askTest.questions} made-up questions, each asked once.`,
-          'An answer that never came back is not marked.',
-          'Marks move from one test to the next.',
+          'No answer means no mark, so each was marked on different questions.',
+          'This is not a ranking, and marks move from one test to the next.',
         ]}
       >
         {askTest.models.map((model) => (

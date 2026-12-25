@@ -1,10 +1,10 @@
 {
-  "$comment": "Ask's last test on main, from the Model bake-off (app AI prompts) run 51692015113 with scope ask, marked by lyra-evals/ask.mjs. `marked` leaves out calls the provider refused and empty answers. In the order Ask tries the models, which is not a ranking: replace all of it from one newer run, never one row.",
+  "$comment": "Ask's last test on main, from the Model bake-off (app AI prompts) run 51692015113 with scope ask, marked by lyra-evals/ask.mjs. Only the 31 questions that match what Ask is given today: the 6 that hand the model a source Ask is not given yet (theme notes, filing summaries, commodity prices) are left out. `marked` leaves out calls the provider refused and empty answers. In the order Ask tries the models, which is not a ranking: replace all of it from one newer run, never one row.",
   "day": "2026-12-25",
-  "questions": 37,
+  "questions": 31,
   "models": [
-    { "id": "gemma-4", "passed": 34, "marked": 37 },
-    { "id": "qwen-3-8", "passed": 21, "marked": 32 },
-    { "id": "gpt-oss-120b", "passed": 17, "marked": 21 }
+    { "id": "gemma-4", "passed": 28, "marked": 31 },
+    { "id": "qwen-3-8", "passed": 19, "marked": 29 },
+    { "id": "gpt-oss-120b", "passed": 12, "marked": 15 }
   ]
 }

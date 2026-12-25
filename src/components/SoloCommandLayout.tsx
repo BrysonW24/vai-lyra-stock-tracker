@@ -41,7 +41,6 @@ import {
 } from '@/lib/onboarding-summary';
 import { computeGoalProgress } from '@/lib/goal';
 import type { CalendarEvent } from '@/lib/calendar';
-import { latestSession } from '@/lib/home-words';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type {
@@ -223,7 +222,6 @@ export function SoloCommandLayout({
         portfolio={holdings}
         watchlist={allWatchItems}
         tickers={sourceData.tickers}
-        session={latestSession(sourceData)}
         events={reportDates}
       />,
     ],

@@ -3,7 +3,9 @@ import { Tag } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { getDashboardData } from '@/lib/data';
-import { sessionLine } from '@/lib/market-story/load';
+import { getMarketContextLive } from '@/lib/market-context-live';
+import { figuresSession } from '@/lib/market-story/figure-day';
+import { sessionLine, snapshotForStory } from '@/lib/market-story/load';
 
 export const metadata = {
   title: 'Today in the market',
@@ -13,7 +15,9 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function StoryPage() {
-  const data = await getDashboardData();
+  const [data, market] = await Promise.all([getDashboardData(), getMarketContextLive()]);
+  // The heading's day is the figures' own, so an old snapshot is never headed with today's session.
+  const session = figuresSession(snapshotForStory(market));
   return (
     <AppShell data={data}>
       {/* A reading width at laptop sizes, as the app's other list pages (Watchlist, Saved): at 1280 the cards
@@ -21,7 +25,7 @@ export default async function StoryPage() {
       <div className="mx-auto max-w-3xl pb-28 xl:pb-6">
         {/* As market-story.html: back to Home, the title, the session it tells, and the Sample mark on sample data. */}
         <div className="mb-3">
-          <PageHeader title="Today in the market" sub={sessionLine(new Date())} backHref="/" mark={data.mode === 'demo' ? <Tag kind="caution">Sample</Tag> : undefined} />
+          <PageHeader title="Today in the market" sub={session ? sessionLine(session) : undefined} backHref="/" mark={data.mode === 'demo' ? <Tag kind="caution">Sample</Tag> : undefined} />
         </div>
         <MarketStoryCard full />
       </div>
