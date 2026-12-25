@@ -269,18 +269,18 @@ describe('the worst days', () => {
   });
 
   it('leaves out a share with under 60 days by name, and counts the rest', () => {
-    // CCC.AX has 30 closes, so 29 days. It is A$20 of A$2,020.
+    // CCC.AX has 30 closes from Friday 13 November, so 29 days. It is A$20 of A$2,020.
     const late = flat({ '2026-12-10': -50 }, days.slice(-30));
     const closes = { AAA: flat({ '2026-10-06': -10 }, usDays), 'BBB.AX': flat({}), 'CCC.AX': late };
     const found = read(closes, [...book, held('CCC.AX', 20)]);
     expect(rounded(found)).toEqual([['2026-10-07', -7.5, -10, 0]]);
-    expect(found).toMatchObject({ short: [{ symbol: 'CCC.AX', days: 29 }], daysLeftOut: none, leftOut: [] });
+    expect(found).toMatchObject({ short: [{ symbol: 'CCC.AX', days: 29, from: '2026-11-13' }], daysLeftOut: none, leftOut: [] });
     expect(found.coveredPct).toBeCloseTo(99.0099, 4);
     // Without its only ASX share a book is on New York's own days.
     const two = { AAA: closes.AAA, 'CCC.AX': late };
     expect(rounded(read(two, [held('AAA', 1000), held('CCC.AX', 20)]))).toEqual([['2026-10-06', -10, -10]]);
     // The new share is most of the money, so what is left is too little.
-    expect(worstDays([held('AAA', 100), held('CCC.AX', 500)], two, 1.5, open)).toMatchObject({ status: 'not_enough', short: [{ symbol: 'CCC.AX', days: 29 }] });
+    expect(worstDays([held('AAA', 100), held('CCC.AX', 500)], two, 1.5, open)).toMatchObject({ status: 'not_enough', short: [{ symbol: 'CCC.AX', days: 29, from: '2026-11-13' }] });
   });
 
   it('keeps a share with 60 days or more, and says how many days that costs', () => {
@@ -326,7 +326,7 @@ describe('the worst days', () => {
     const alone = [held('AAA', 1000)];
     const unread = { US: [], ASX: [] };
     const closes = (count: number, patch = {}) => ({ AAA: { ...flat({}, days.slice(-count)), ...patch } });
-    expect(worstDays(alone, closes(60), 1.5, unread)).toMatchObject({ status: 'not_enough', count: 59, coveredPct: 100, short: [{ symbol: 'AAA', days: 59 }] });
+    expect(worstDays(alone, closes(60), 1.5, unread)).toMatchObject({ status: 'not_enough', count: 59, coveredPct: 100, short: [{ symbol: 'AAA', days: 59, from: '2026-10-02' }] });
     expect(worstDays(alone, closes(61), 1.5, unread)).toMatchObject({ status: 'ready' });
     expect(worstDays(alone, closes(61, { lastDayFinished: false }), 1.5, unread)).toMatchObject({ status: 'not_enough', count: 59 });
     // The index already has Thursday 24 December, and the ASX share does not: no day is made of New York alone.

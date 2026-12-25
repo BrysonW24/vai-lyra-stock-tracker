@@ -277,11 +277,23 @@ export interface DaysLeftOut {
   price: number;
 }
 
+export interface ShortHistory {
+  symbol: string;
+  /** Days it has of its own. */
+  days: number;
+  /** YYYY-MM-DD */
+  from: string;
+}
+
 export type WorstDays = {
   /** How much of today's money every figure rests on, in percent. Holdings with no worth now are only in `leftOut`. */
   coveredPct: number;
-  /** Names with under LEAST_DAYS days of their own, and how many they have. Left out, so a new share does not hide the others. */
-  short: Array<{ symbol: string; days: number }>;
+  /**
+   * Names with under LEAST_DAYS days of their own, left out so a new share does not hide the others (Lyra-comms's
+   * ruling, 26 December 2026). `from` is the first day Lyra holds a price for, which is not always the day it was
+   * listed: "prices held since", and "listed since" only from a read that knows the listing day.
+   */
+  short: ShortHistory[];
   daysLeftOut: DaysLeftOut;
   leftOut: NotInFigure[];
 } & (
@@ -394,14 +406,14 @@ export function worstDays(holdings: PortfolioHolding[], closes: ClosesBySymbol, 
     return trading;
   });
 
-  const short: Array<{ symbol: string; days: number }> = [];
+  const short: ShortHistory[] = [];
   let found = daysOf(sides, traded);
   // Again without the short ones, as the others' days can change: with its only ASX share gone, a book is on US days.
   for (;;) {
     const { own } = found;
     const kept = sides.filter((_, side) => own[side]! >= LEAST_DAYS);
     if (kept.length === sides.length) break;
-    short.push(...sides.flatMap(({ symbol }, side) => (own[side]! < LEAST_DAYS ? [{ symbol, days: own[side]! }] : [])));
+    short.push(...sides.flatMap(({ symbol, dates }, side) => (own[side]! < LEAST_DAYS ? [{ symbol, days: own[side]!, from: dates[0]! }] : [])));
     // Nothing left: the days they have stay, to say how far there is to go.
     if (kept.length === 0) break;
     sides = kept;
