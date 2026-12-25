@@ -40,6 +40,7 @@ export const SENT_BY: Record<NotificationType, string> = {
   yearly_review: 'schedule - the yearly review',
   ai_briefing: 'schedule - the evening AI briefing',
   market_read: 'schedule - your morning and evening read',
+  goal_message: 'schedule - your goal, once a day',
   test_notification: 'you asked for a test message',
 };
 

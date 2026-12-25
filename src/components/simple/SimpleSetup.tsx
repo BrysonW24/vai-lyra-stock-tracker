@@ -21,8 +21,8 @@ import { SKELETON } from '@/components/phone/Figure';
  * of what is done. Each row opens that one question and comes back home; every question also stays
  * in Change my setup.
  *
- * Truth comes from getSetupStatus() (real per-user DB state), with Solo's browser-local book layered
- * on top, and the setup summary's list of skipped questions. A setup finished before skipping
+ * Truth comes from getSetupStatus() (real per-user DB state), with what this browser keeps for a reader
+ * who is not signed in layered on top, and the setup summary's list of skipped questions. A setup finished before skipping
  * existed has no such list, so only the four questions this card always showed are listed for it.
  */
 
@@ -108,7 +108,7 @@ export function SimpleSetup({
       label: 'Set your goal and risk',
       unlocks: 'Tunes every read, the AI too, to your experience and the risk you can sit through.',
       href: beat('profile'),
-      done: !skippedHere('profile') && (status.profileComplete || (soloMode && Boolean(local?.profile))),
+      done: !skippedHere('profile') && (status.profileComplete || (!status.signedIn && Boolean(local?.profile))),
       always: true,
     },
     {

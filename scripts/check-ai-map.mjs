@@ -94,8 +94,7 @@ const PART_EVIDENCE = {
   'evening-news': { has: [NIGHTLY('free-briefing')] },
   'filing-summaries': { has: [NIGHTLY('filing-summaries')] },
   'what-it-does': {
-    has: [NIGHTLY('company-facts'), ['workers/company_facts/main.py', /return \{"text": text, "quote": quote/]],
-    lacks: ['src/app/tickers/[symbol]/page.tsx', 'src/app/tickers/[symbol]/more/page.tsx', 'src/components/TickerDetail.tsx'].map((file) => [file, /<WhatItDoes/]),
+    has: [NIGHTLY('company-facts'), ['workers/company_facts/main.py', /return \{"text": text, "quote": quote/], ['src/app/tickers/[symbol]/page.tsx', /<WhatItDoes symbol=/]],
   },
   'second-look': { has: [NIGHTLY('free-content-review')] },
   'chart-read': { has: [[`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },

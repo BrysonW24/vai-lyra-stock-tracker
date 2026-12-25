@@ -120,7 +120,7 @@ describe('a new account that brought less, or nothing', () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: /How experienced are you\?/ })).toBeTruthy();
     expect(screen.queryByText('From your look around')).toBeNull();
-    expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('1 of 9');
+    expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 1');
   });
 });
 

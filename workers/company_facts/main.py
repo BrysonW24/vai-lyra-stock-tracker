@@ -329,6 +329,8 @@ def read_company(
 
     # Insiders, and the newest filing that gives someone the chief executive's title.
     strip_before = (before.get("insiders") or {}).get("value")
+    if (strip_before or {}).get("v") != insiders.VERSION:
+        strip_before = None
     read_to = str((before.get("insiders") or {}).get("as_of") or "")
     oldest = (today - timedelta(days=TITLE_DAYS)).isoformat()
     since = max(oldest, f"{insiders.month_of(read_to)}-01") if strip_before and read_to else oldest
@@ -351,6 +353,7 @@ def read_company(
             trade = insiders.trades(xml)
             if trade:
                 counts["insider_trades_without_a_price"] += trade["unpriced"]
+                counts["insider_filings_priced_in_a_footnote"] += trade["noted_bought"] > 0 or trade["noted_sold"] > 0
                 traded.append((filing["filed"], filing["accession"], trade))
     if report is None or report["form"] != "10-K":
         rows.append(_row(symbol, "insiders", None, now))  # a foreign company's insiders had no duty to file until March 2026
