@@ -805,6 +805,8 @@ Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live write
 SEC EDGAR company facts (no key, no table), at most once a day per name, kept in the shared cache
 (`src/lib/sec/`). It is a read on demand, not a job: a view starts it and finishes it after
 answering.
+A small company's page asks SEC for that one company's filing list when it is opened (`src/lib/sec/company-filings.ts`),
+held in the shared cache for twelve hours, with no table and nothing read ahead.
 
 ## 8. The AI copilot loop - grounded, budgeted, remembered
 

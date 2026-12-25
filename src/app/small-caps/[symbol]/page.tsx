@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { SmallCapName } from '@/components/smallcaps/SmallCapName';
+import { FilingsReading, SmallCapFilings } from '@/components/smallcaps/SmallCapFilings';
 import { readNew } from '@/components/tickers/read-new';
 import { whatIsNew } from '@/components/tickers/what-is-new';
 import { readDailyScores, withDailyScores } from '@/lib/daily-scores';
@@ -38,7 +40,7 @@ export default async function SmallCapNamePage({ params }: { params: Promise<{ s
   const tickerPage = !opens ? inScan : (await isRetired(detail.symbol)) ? 'not-scanned' : 'scanned';
   return (
     <AppShell data={data}>
-      <SmallCapName detail={detail} tickerPage={tickerPage} news={news} latest={latest} />
+      <SmallCapName detail={detail} tickerPage={tickerPage} news={news} latest={latest} filings={<Suspense fallback={<FilingsReading />}><SmallCapFilings symbol={detail.symbol} /></Suspense>} />
     </AppShell>
   );
 }

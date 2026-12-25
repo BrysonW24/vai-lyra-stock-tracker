@@ -27,6 +27,7 @@ const ITEM_TITLES: Record<string, string> = {
   'new debt': 'New debt agreement',
   'restructuring costs': 'Restructuring costs',
   impairment: 'Impairment',
+  'item 3.02': 'Unregistered share sale',
   'listing notice': 'Listing notice',
   'director or officer change': 'Director or officer change',
   'bylaw change': 'Charter or bylaw change',
