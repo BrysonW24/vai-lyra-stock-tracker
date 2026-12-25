@@ -45,13 +45,13 @@ export function GoalNextIdea({ idea, company, price, twoTaps, risk, reached = fa
           {facts.map((fact) => <span key={fact} className="block">{fact}</span>)}
         </p>
       ) : null}
+      {/* The name is from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
+      <ScoreLabel />
       <div data-goal-next-risk className="text-sub text-ink-2">
         <p className="font-semibold text-ink">What could go wrong</p>
         <p>{risk.fact}</p>
         <p className="text-small text-ink-3">{risk.from}</p>
       </div>
-      {/* The name is from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
-      <ScoreLabel />
       {twoTaps ? (
         <TryWithPretendMoney symbol={signal.symbol} cameFrom={CAME_FROM} />
       ) : (
