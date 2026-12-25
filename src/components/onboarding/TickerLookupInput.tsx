@@ -21,6 +21,8 @@ export interface TickerLookup {
   changePercent?: number | null;
   /** When the market set that price (ISO time); the lookup sends it. */
   asOf?: string | null;
+  /** Who set that price, as the lookup names it. */
+  source?: string;
   error?: string;
 }
 

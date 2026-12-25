@@ -98,6 +98,8 @@ export interface PortfolioHolding {
   currency?: string;
   /** When that price was set by the market (ISO time), so it is never shown undated. */
   priceAsOf?: string;
+  /** Who the price came from, as the lookup names it. */
+  priceSource?: string;
 }
 
 export interface CapitalContext {

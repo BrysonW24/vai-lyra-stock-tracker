@@ -4,6 +4,7 @@ import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { priceSources } from '@/lib/price-as-of';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { X } from 'lucide-react';
 import Link from 'next/link';
@@ -30,12 +31,13 @@ function formatPrice(price?: number, currency?: string): string {
 }
 
 export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinue, held, showSavedHoldings }: PortfolioBuilderTableProps) {
+  const priced = portfolio.filter((h) => h.lastPrice != null);
   const savedSymbols = showSavedHoldings && held ? Array.from(held) : [];
   const isHeld = (symbol: string) => Boolean(held?.has(symbol.toUpperCase().trim()));
   const add = (r: TickerLookup) => {
     onChange([
       ...portfolio,
-      { symbol: r.symbol, name: r.name ?? undefined, lastPrice: r.price ?? undefined, currency: r.currency ?? undefined, priceAsOf: r.asOf ?? undefined },
+      { symbol: r.symbol, name: r.name ?? undefined, lastPrice: r.price ?? undefined, currency: r.currency ?? undefined, priceAsOf: r.asOf ?? undefined, priceSource: r.source },
     ]);
   };
   const update = (idx: number, patch: Partial<PortfolioHolding>) =>
@@ -153,6 +155,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
               );
             })}
           </div>
+          {priced.length > 0 && <p className="text-xs text-ink-3">Prices: {priceSources(priced)}</p>}
         </div>
       ) : savedSymbols.length === 0 ? (
         <p className="text-xs text-ink-dim">No holdings yet - add what you own, or skip and add them later.</p>
