@@ -1,0 +1,8 @@
+{
+  "title": "See what moved your day, step by step",
+  "highlights": [
+    "Portfolio now draws your day as steps: each holding's gain or loss begins where the last one stopped, down to the day's total. The figures add up exactly.",
+    "A holding with no move read is left out and named."
+  ],
+  "bump": "minor"
+}

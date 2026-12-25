@@ -11,7 +11,7 @@ import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
-import { industryOf, latestSession } from '@/lib/home-words';
+import { industryOf, latestSession, moveDayWords, sharedSession } from '@/lib/home-words';
 import { MoverPair, type Mover } from '@/components/ScreenKitCards';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
@@ -95,13 +95,14 @@ export function homeWidgets({
   market,
 }: SimpleHomeProps): CommandSectionNode[] {
   const movers = topMovers(data);
-  const session = latestSession(data);
+  // The card names one day only when every row shown is from it; otherwise each row says its own.
+  const session = sharedSession([...movers.up, ...movers.down]);
   const mover = (signal: DashboardData['signals'][number]): Mover => ({
     symbol: signal.symbol,
     move: formatMove(signal.priceChange1d),
     tone: signal.priceChange1d > 0 ? 'up' : 'down',
     company: signal.companyName === signal.symbol ? undefined : signal.companyName,
-    group: industryOf(data, signal.symbol),
+    group: [industryOf(data, signal.symbol), session ? null : moveDayWords([signal])].filter(Boolean).join(' · ') || undefined,
     href: `/tickers/${signal.symbol}`,
   });
 

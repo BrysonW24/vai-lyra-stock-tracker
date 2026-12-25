@@ -10,7 +10,7 @@ import { Action, EmptyState, Notice, PlainRow, TickerRow } from '@/components/Sc
 import { Spark } from '@/components/ScreenKitCharts';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { formatSignedPercent } from '@/lib/format';
-import { companyLine, latestSession, moveDayWords } from '@/lib/home-words';
+import { companyLine, moveDayWords, sharedSession } from '@/lib/home-words';
 import { isKnown } from '@/lib/score-words';
 import { priceText } from '@/lib/ticker-screen';
 import type { WatchLines } from '@/lib/watch-lines';
@@ -82,17 +82,18 @@ export function SimpleSetups({ data, lines }: { data: DashboardData; lines?: Wat
       </section>
     );
   }
-  const session = latestSession(data);
-  // "today" while the session is open, else the day it closed: "3 today", "3 on Friday".
-  const day = session ? (session.open ? 'today' : `on ${session.day}`) : null;
+  // "3 today" while the session is open, else the day it closed: "3 on Friday". When the names are from different
+  // sessions no one day is claimed, and each row's own move names its day.
+  const session = sharedSession(ones.map(({ signal }) => signal));
+  const count = `${ones.length} ${session ? (session.open ? 'today' : `on ${session.day}`) : ones.length === 1 ? 'name' : 'names'}`;
   const shown = ones.slice(0, SHOWN);
   const lineOf = (symbol: string) => {
     const closes = lines?.[symbol]?.map(({ close }) => close) ?? [];
     return closes.filter((close) => close !== null).length > 1 ? closes : null;
   };
   // The small line is dropped under 360px wide (Spark), so the words that name its span go with it.
-  const span = shown.some(({ signal }) => lineOf(signal.symbol)) ? <span className="max-[359px]:hidden">{day ? ' · ' : ''}lines show 30 days</span> : null;
-  return card(day || span ? <>{day ? `${ones.length} ${day}` : null}{span}</> : undefined, (
+  const span = shown.some(({ signal }) => lineOf(signal.symbol)) ? <span className="max-[359px]:hidden">{' · '}lines show 30 days</span> : null;
+  return card(<>{count}{span}</>, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some of these are examples, not today's" />}
       <ul>

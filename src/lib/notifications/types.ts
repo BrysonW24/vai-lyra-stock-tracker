@@ -42,6 +42,7 @@ export type NotificationType =
   | 'daily_digest'
   | 'ai_briefing'
   | 'market_read'
+  | 'goal_message'
   | 'weekly_report'
   | 'monthly_review'
   | 'quarterly_review'
@@ -84,6 +85,7 @@ const NOTIFICATION_TYPE_ROSTER: Record<NotificationType, true> = {
   daily_digest: true,
   ai_briefing: true,
   market_read: true,
+  goal_message: true,
   weekly_report: true,
   monthly_review: true,
   quarterly_review: true,

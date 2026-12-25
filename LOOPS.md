@@ -521,6 +521,18 @@ a person whose short read cannot be made gets the older read; the line about the
 once (`short-told`). While it is off, an owners' rehearsal can ask for it (the `short` tick on a manual run of
 either job), which sends to the owners only and keeps nothing. Open: switching it on is the founder's call.
 
+**The one goal message a day** (`goal-message.yml`, `src/lib/circle/goal-send.ts` -> `goal-read.ts` ->
+`goal-ideas.ts` -> `goal-note.ts`; off until `GOAL_MESSAGE_ENABLED=1` on the app). At 10am Sydney the job rings the
+app, which writes to each person who set a goal (`account_goals`) and confirmed a Telegram chat: where they stand
+against their path, one company worth a look with its risk beside it, or plainly that there is none. A goal that is only
+an amount (`operator_profiles.goal_target_amount`) is told as how much of it they have. Sales come from the SEC filings the
+app already keeps, and nothing from Finnhub is used, so there is no results date. A weekend's message is the goal alone. A monthly amount whose day has passed is said once (`account_deposits`, then a claim).
+What closes it: each message is kept in the person's history (`goal_message`, `payload.editionKeys`), so a company is
+not shown again for four weeks, and the later reads that day leave it out; a chat is claimed once a day, and a send
+that cannot have arrived is given back to the next ring; the off button is on every message and its answer carries
+the way back; sends are counted in the messaging ledger (`goal_message`). Open: turning it on is the founder's
+decision, and until the rule against goal lines (`dispatch.ts`) is lifted nothing is sent, a rehearsal included.
+
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,
 8, 21 and 22 UTC, which covers both halves of daylight saving. The app sends at 8:00am (morning), at 12:00pm
@@ -1077,6 +1089,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `ai-briefing.yml` | 3c | runs only when src/lib/ai/ai-components.json sets evening_briefing to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `circle-reads.yml` | 3g |  |
 | `account-reads.yml` | 3g | off until `ACCOUNT_READS_ENABLED=1` on the app |
+| `goal-message.yml` | 3g | off until `GOAL_MESSAGE_ENABLED=1` on the app |
 | `content-review.yml` | 3d | runs only when src/lib/ai/ai-components.json sets content_review to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `daily-read.yml` | 3b | runs only when src/lib/ai/ai-components.json sets daily_read to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `free-daily-read.yml` | 3f |  |
@@ -1248,7 +1261,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `sold_lots` | none | reader state: what an account has sold, one row for each piece of a purchase a sale used, for the return on Portfolio; no code writes or reads it yet (migration 128, hand-applied; kept with no time limit, and every row goes with the account) |
 | `account_goals` | none | reader state: a reader's goal as a plan (a figure or a yearly rate, the date if there is one, the starting amount and day, the monthly addition), written and read back by /api/account/goal; a dollar figure is also written to operator_profiles.goal_target_amount, which Home and the goal_standing line still read; no job reads this table and nothing is sent from it (migration 132, hand-applied; one row an account, and it goes with the account) |
 | `account_deposits` | none | reader state: one row a month Lyra asked a reader about their own monthly amount, with the amount and day agreed and their answer, written and read back by /api/account/goal/deposits, where they can also delete it all; no job reads this table and nothing is sent from it (migration 133, hand-applied; at most twelve rows a person a year, and every row goes with the account) |
-| `paper_trade_ideas` | none | reader state: why a pretend buy was made (where the idea came from, the reader's own reason, stop and target), saved with the trade by `save_paper_fill`; the server fills the price, score and index at the buy, and the nightly outcome job fills the 5, 20 and 60 day price moves of the share and the index; no job fills the days a stop or target was reached yet, and no screen reads any of it yet; nothing is sent from it (migration 134, hand-applied; one row a pretend buy, and it goes with the trade or the account) |
+| `account_fall_limits` | none | reader state: how far a reader said their holdings could fall before it was more than they would sit through, one whole percent an account, written, read back and deleted by /api/account/fall-limit; no job reads this table and nothing is sent from it (migration 143, hand-applied; one row an account, and it goes with the account) |
+| `paper_trade_ideas` | none | reader state: why a pretend buy was made (where the idea came from, the reader's own reason, stop and target), saved with the trade by `save_paper_fill`; the server fills the price, score and index at the buy, and the nightly outcome job fills the 5, 20 and 60 day price moves of the share and the index, and the day a stop or target was reached, up to the sale; the reader's own Track Record card shows them; nothing is sent from it (migration 134, hand-applied; one row a pretend buy, and it goes with the trade or the account) |
 | `indicator_days` | 14 | one row per chart per new bar (200 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
 | `indicator_connections` | 14 | how the charts connect and what tended to follow: 49 rows, replaced in place each weekday (migration 141, hand-applied) |
