@@ -88,6 +88,15 @@ const FRAMES: Frame[] = [
       expect(read).toBe(reading);
     },
   },
+  { name: 'holding-up', path: '/market', chart: (page) => page.locator('[data-holding-up]'), noMap: true },
+  {
+    name: 'holding-up-year', path: '/market', chart: (page) => page.locator('[data-holding-up]'), noMap: true,
+    open: (page) => page.locator('[data-holding-up]').getByRole('radio', { name: '1Y' }).click(),
+  },
+  {
+    name: 'themes-turning', path: '/themes', chart: (page) => page.locator('[data-turning]:visible'), noMap: true,
+    open: (page) => page.getByRole('radio', { name: 'Turning' }).click(),
+  },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
   { name: 'heat-sector-pressed', path: '/market/technology', chart: (page) => page.locator('main'), open: (page) => visibleTile(page, /^AVGO /).click() },
