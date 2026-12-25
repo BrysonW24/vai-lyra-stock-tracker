@@ -49,8 +49,8 @@ describe('the Ahead or behind card', () => {
     expect(screen.getByText('Ahead of the S&P 500')).toBeTruthy();
     expect(screen.getByText('+17.8%')).toBeTruthy();
     expect(screen.getByText('over 3 months')).toBeTruthy();
-    // The credit is for the sector, so it goes with it.
-    expect(screen.queryByRole('link', { name: 'Wikipedia' })).toBeNull();
+    // The switch and the list below still name the sector, so its credit stays.
+    expect(screen.getByRole('link', { name: 'Wikipedia' })).toBeTruthy();
   });
 
   it('opens the months and each line on its own from one press', async () => {
@@ -87,6 +87,13 @@ describe('the Ahead or behind card', () => {
     expect(screen.getByText('Sector: its SEC industry code')).toBeTruthy();
   });
 
+  it('says when the sector was set by hand', async () => {
+    mocks.sector.mockReturnValue({ id: 'technology', name: 'Technology', from: 'hand' });
+    await show();
+    expect(screen.queryByRole('link', { name: 'Wikipedia' })).toBeNull();
+    expect(screen.getByText('Sector: set by Lyra')).toBeTruthy();
+  });
+
   it('shows only the index, and says why, for a name with no sector', async () => {
     mocks.sector.mockReturnValue(null);
     await show();
@@ -100,11 +107,23 @@ describe('the Ahead or behind card', () => {
     mocks.line.mockRejectedValue(new Error('made-up outage'));
     await show();
     expect(screen.getByText('Sector prices did not load.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Wikipedia' })).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('radio', { name: 'S&P 500' }));
     expect(screen.getByText('+17.8%')).toBeTruthy();
+    const rows = within(screen.getByTestId('ticker-lead-details')).getAllByRole('listitem').map((row) => row.textContent);
+    expect(rows).toContain('Technology sector fund (XLK)No figureIts prices did not load');
+  });
+
+  it('never shows the price source\'s own code for an ASX sector that did not load', async () => {
+    mocks.sector.mockReturnValue({ id: 'health', name: 'Health', from: 'wikipedia' });
+    mocks.line.mockResolvedValue(null);
+    await show('HGD.AX');
+    fireEvent.click(screen.getByRole('radio', { name: 'ASX 200' }));
+    expect(screen.getByText('ASX 200 health index')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('^AX');
   });
 
   it('says there is nothing to compare yet on a first day', async () => {
@@ -112,6 +131,7 @@ describe('the Ahead or behind card', () => {
     await show('KSL');
     expect(screen.getByText('No prices to compare yet')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Find another name' }).getAttribute('href')).toBe('/radar');
+    expect(screen.getByRole('link', { name: 'Wikipedia' })).toBeTruthy();
   });
 
   it('is left out when its own closes did not come back, which the card above says', async () => {

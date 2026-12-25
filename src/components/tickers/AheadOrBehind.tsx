@@ -1,5 +1,5 @@
 import { SKELETON } from '@/components/phone/Figure';
-import { readSectorLine, SECTOR_LINES } from '@/lib/market/sector-line';
+import { readSectorLine, sectorLineLabel } from '@/lib/market/sector-line';
 import { SECTOR_CREDIT, sectorOf } from '@/lib/market/sectors';
 import { AheadOrBehindCard, type SectorCredit } from './AheadOrBehindCard';
 import { leadSides, type SideInput } from './ahead-or-behind';
@@ -45,7 +45,7 @@ export async function AheadOrBehind({ symbol }: { symbol: string }) {
           id: 'sector' as const,
           tab: onAsx ? `ASX ${lower}` : sector.name,
           against: onAsx ? `the ASX ${lower} index` : `the ${lower} fund`,
-          name: line?.label ?? SECTOR_LINES[sector.id][onAsx ? 'asx' : 'us'],
+          name: sectorLineLabel(sector, onAsx),
           closes: line,
         }]
       : []),

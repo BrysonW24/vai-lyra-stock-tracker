@@ -36,8 +36,8 @@ export interface LeadView {
   /** Oldest first, each named by the last day in it: "To 23 Jul". Empty without a span. */
   months: Array<{ name: string; value: number; text: string }>;
   eachTitle: string;
-  /** The stock, its sector and its index, each on its own over the same days. One with no close on either day is left out. */
-  each: Array<{ name: string; text: string; tone: Tone }>;
+  /** The stock, its sector and its index, each on its own over the same days. One with no figure keeps its row and says what is missing. */
+  each: Array<{ name: string; text: string; tone: Tone; missing?: string }>;
 }
 
 export interface LeadSide {
@@ -81,22 +81,25 @@ function viewOf(span: LeadSpan | null, symbol: string, stock: Closes, side: Side
   const lead = (first: string, last: string) => one(((mine.get(last)! / mine.get(first)!) / (theirs.get(last)! / theirs.get(first)!) - 1) * 100);
   const total = lead(from, to);
 
-  const months = Array.from({ length: span ? MONTHS[span] : 0 }, (_, place) => {
-    const back = MONTHS[span!] - place;
+  const months = Array.from({ length: span ? MONTHS[span] : 0 }, (_, place) => MONTHS[span!] - place).flatMap((back) => {
     const first = shared[placeAt(shared, monthsBefore(to, back))]!;
     const last = shared[placeAt(shared, monthsBefore(to, back - 1))]!;
+    // A share suspended for the whole month: there is no month to measure, so none is listed or counted.
+    if (first === last) return [];
     const value = lead(first, last);
-    return { name: `To ${footDay(last, false, false)}`, value, text: written(value) };
+    return [{ name: `To ${footDay(last, false, false)}`, value, text: written(value) }];
   });
   const wins = months.filter(({ value }) => value > 0).length;
   const over = span ? (span === '1Y' ? 'over a year' : `over ${MONTHS[span]} months`) : `${points.length} days of prices so far`;
-  const better = span ? `Did better in ${wins} of the ${months.length} months` : null;
+  const better = span ? `Did better in ${wins} of the ${months.length} month${months.length === 1 ? '' : 's'}${months.length < MONTHS[span] ? ' it traded in' : ''}` : null;
 
-  const own = (name: string, closes: Map<string, number>) => {
+  const own = (name: string, series: Closes | null): LeadView['each'][number] => {
+    if (!series) return { name, text: 'No figure', tone: 'flat', missing: 'Its prices did not load' };
+    const closes = byDay(series);
     const [first, last] = [closes.get(from), closes.get(to)];
-    if (!first || !last) return [];
+    if (!first || !last) return { name, text: 'No figure', tone: 'flat', missing: `No price for ${footDay(first ? to : from, crossesYear, false)}` };
     const shown = one((last / first - 1) * 100);
-    return [{ name, text: written(shown), tone: toneOf(shown) }];
+    return { name, text: written(shown), tone: toneOf(shown) };
   };
   const crossesYear = from.slice(0, 4) !== to.slice(0, 4);
   const foot = shared.slice(start);
@@ -118,17 +121,25 @@ function viewOf(span: LeadSpan | null, symbol: string, stock: Closes, side: Side
     heard: `${symbol} is ${total === 0 ? 'level with' : `${Math.abs(total).toFixed(1)}% ${total > 0 ? 'ahead of' : 'behind'}`} ${side.against}, ${over}.${better ? ` ${better}.` : ''}`,
     months,
     eachTitle: `Each on its own, ${span ? (span === '1Y' ? '1 year' : `${MONTHS[span]} months`) : 'so far'}`,
-    each: [...own(symbol, mine), ...all.flatMap((other) => (other.closes ? own(other.name, byDay(other.closes)) : []))],
+    each: [own(symbol, stock), ...all.map((other) => own(other.name, other.closes))],
   };
 }
 
-/** The stock against each line it is given, in the switch's order. A line that stops more than a week short of the stock is a broken read. */
+/**
+ * The stock against each line it is given, in the switch's order. A line that stops more than a week short of the stock is
+ * a broken read, and so is one that does not go back three months when the stock does: it would pass for a new listing.
+ */
 export function leadSides(symbol: string, stock: Closes, sides: readonly SideInput[]): LeadSide[] {
-  const last = finished(stock).dates.at(-1);
+  const own = finished(stock).dates;
+  const last = own.at(-1);
   const read = sides.map((side) => {
-    const end = side.closes ? finished(side.closes).dates.at(-1) : undefined;
-    const short = !end || (last !== undefined && Date.parse(last) - Date.parse(end) > 7 * DAY_MS);
-    return short ? { ...side, closes: null } : side;
+    const line = side.closes ? finished(side.closes).dates : [];
+    const end = line.at(-1);
+    if (!end) return { ...side, closes: null };
+    if (!last) return side;
+    const from = monthsBefore(end < last ? end : last, MONTHS['3M']);
+    const broken = Date.parse(last) - Date.parse(end) > 7 * DAY_MS || (placeAt(own, from) >= 0 && placeAt(line, from) < 0);
+    return broken ? { ...side, closes: null } : side;
   });
   return read.map((side) => {
     const { id, tab, closes } = side;

@@ -32,6 +32,9 @@ export interface SectorLine extends DailyCloses {
   label: string;
 }
 
+/** What a screen calls a sector's line, read or not: "Technology sector fund (XLK)", "ASX 200 health index". */
+export const sectorLineLabel = (sector: Sector, onAsx: boolean) => (onAsx ? `ASX 200 ${sector.name.toLowerCase()} index` : `${sector.name} sector fund (${SECTOR_LINES[sector.id].us})`);
+
 /** The line of a stock's own sector. Null when the stock has no sector, or the line did not answer. */
 export async function readSectorLine(stock: string, range: ClosesRange, fetchImpl: typeof fetch = fetch, now: () => number = Date.now): Promise<SectorLine | null> {
   const sector = sectorOf(stock);
@@ -40,7 +43,7 @@ export async function readSectorLine(stock: string, range: ClosesRange, fetchImp
   const symbol = SECTOR_LINES[sector.id][onAsx ? 'asx' : 'us'];
   const closes = await readDailyCloses(symbol, range, fetchImpl, now);
   if (!closes) return null;
-  return { ...closes, sector, symbol, label: onAsx ? `ASX 200 ${sector.name.toLowerCase()} index` : `${sector.name} sector fund (${symbol})` };
+  return { ...closes, sector, symbol, label: sectorLineLabel(sector, onAsx) };
 }
 
 export interface RelativePoint {

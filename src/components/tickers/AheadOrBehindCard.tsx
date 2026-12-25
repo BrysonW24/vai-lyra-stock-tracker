@@ -46,18 +46,20 @@ export function AheadOrBehindCard({ sides, credit }: { sides: LeadSide[]; credit
             </div>
             <p className="text-small text-ink-3">
               Yahoo Finance daily closes, to {writtenDay(view.through)}
-              {credit && side.id === 'sector' ? <Credit credit={credit} /> : null}
+              {credit ? <Credit credit={credit} /> : null}
             </p>
           </>
         ) : (
           <EmptyState line="No prices to compare yet" action={<Action href="/radar">Find another name</Action>} />
         )}
+        {credit && (side.unread || !view) ? <p className="text-small text-ink-3"><Credit credit={credit} /></p> : null}
       </section>
       {view && !side.unread ? <Details view={view} open={open} /> : null}
     </>
   );
 }
 
+/** Beside every view of this card with a sector, the index's too: the switch and the list below still name the sector. */
 function Credit({ credit }: { credit: SectorCredit }) {
   if (credit.from !== 'wikipedia') return <span className="block">{credit.from === 'sec' ? 'Sector: its SEC industry code' : 'Sector: set by Lyra'}</span>;
   return (
@@ -82,14 +84,17 @@ function Details({ view, open }: { view: LeadView; open: boolean }) {
       ) : null}
       <div className="min-w-0">
         <ListCard title={view.eachTitle}>
-          {view.each.map((row) => <PlainRow key={row.name} tall name={row.name} value={row.text} tone={row.tone} />)}
+          {view.each.map((row) => <PlainRow key={row.name} tall name={row.name} second={row.missing} value={row.text} tone={row.tone} />)}
         </ListCard>
       </div>
     </div>
   );
 }
 
-/** One line's prices did not come back. A failed read is never kept, so asking again reads it again. */
+/**
+ * One line's prices did not come back. No answer is never kept, so asking again reads it again; an answer that stopped
+ * short is kept with the other closes for up to six hours, so asking again helps only after that.
+ */
 function Unread({ what }: { what: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
