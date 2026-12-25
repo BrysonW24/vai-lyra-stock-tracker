@@ -22,7 +22,7 @@ vi.mock('@/lib/cache', () => ({
       redis.store.set(key, String(cmd[2]));
       return 'OK';
     }
-    if (op === 'EXISTS') return redis.store.has(key) ? 1 : 0;
+    if (op === 'GET') return redis.store.get(key) ?? null;
     if (op === 'EXPIRE') return 1;
     return null;
   },
@@ -43,7 +43,7 @@ interface Sent {
 }
 
 /** Stand in for fetch: play back one reply per call (the last repeats) and keep what was sent. */
-function provider(...replies: Array<{ status?: number; content?: unknown; retryAfter?: string }>) {
+function provider(...replies: Array<{ status?: number; content?: unknown; retryAfter?: string; body?: string }>) {
   const sent: Sent[] = [];
   let index = 0;
   vi.stubGlobal(
@@ -56,6 +56,7 @@ function provider(...replies: Array<{ status?: number; content?: unknown; retryA
         ok: status >= 200 && status < 300,
         status,
         headers: new Headers(reply.retryAfter ? { 'retry-after': reply.retryAfter } : {}),
+        text: async () => reply.body ?? '',
         json: async () => ({ choices: [{ message: { content: reply.content ?? '' } }], usage: { prompt_tokens: 900, completion_tokens: 80 } }),
       };
     }),
@@ -202,6 +203,75 @@ describe('the free pool', () => {
     vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('CLOUDFLARE_AI_TOKEN', '');
     expect(await completeFromPool(REQUEST, NOW)).toEqual({ ok: false, reason: 'no_key', tried: [] });
+  });
+
+  describe('when nobody can answer, how long until somebody might', () => {
+    // Cloudflare's own two refusals, as its errors page words them. Both are a 429 with no Retry-After.
+    const DAY_GONE = { status: 429, body: '{"errors":[{"code":3036,"message":"You have used up your daily free allocation of 10,000 neurons."}]}' };
+    const NO_ROOM = { status: 429, body: '{"errors":[{"code":3040,"message":"Capacity temporarily exceeded, please try again."}]}' };
+    const waitOf = async (at = NOW) => {
+      const outcome = await completeFromPool(REQUEST, at);
+      return outcome.ok ? 'answered' : outcome.wait;
+    };
+
+    it('says the day when the daily allowance is gone and the others ask for longer than minutes', async () => {
+      provider(DAY_GONE, { status: 429, retryAfter: '5400' });
+      expect(await waitOf()).toBe('day');
+    });
+
+    it('says soon when one of them is back within minutes, whatever the others said', async () => {
+      provider(DAY_GONE, { status: 429, retryAfter: '5400' }, { status: 429, retryAfter: '20' });
+      expect(await waitOf()).toBe('soon');
+    });
+
+    it('says soon when the provider is only short of room, or down', async () => {
+      provider(NO_ROOM, { status: 429, retryAfter: '5400' });
+      expect(await waitOf()).toBe('soon');
+      resetFreePoolForTests();
+      resetProviderBreakersForTests();
+      redis.store.clear();
+      provider({ status: 503 });
+      expect(await waitOf()).toBe('soon');
+    });
+
+    it('says it cannot tell when a refusal gives no reason and no time', async () => {
+      provider({ status: 429 });
+      expect(await waitOf()).toBe('unsure');
+      resetFreePoolForTests();
+      resetProviderBreakersForTests();
+      redis.store.clear();
+      provider(DAY_GONE, { status: 429 });
+      expect(await waitOf()).toBe('unsure');
+    });
+
+    it('gives the next reader the same reason, on this server or another, while everyone is left alone', async () => {
+      const sent = provider(DAY_GONE, { status: 429, retryAfter: '5400' });
+      await waitOf();
+      const asked = sent.length;
+      expect(await waitOf(NOW + 5_000)).toBe('day');
+      resetFreePoolForTests(); // another server: only the shared store knows
+      expect(await waitOf(NOW + 5_000)).toBe('day');
+      expect(sent.length).toBe(asked);
+    });
+
+    it('cannot tell from a wait stored before the reason was kept', async () => {
+      vi.stubEnv('LYRA_FREE_POOL', 'groq:openai/gpt-oss-120b');
+      const sent = provider({ content: 'not asked' });
+      redis.store.set('pool:cool:groq:openai/gpt-oss-120b', '1');
+      expect(await waitOf()).toBe('unsure');
+      expect(sent.length).toBe(0);
+    });
+
+    it('asks again as soon as the allowance is back at 00:00 UTC', async () => {
+      redis.configured = false;
+      vi.stubEnv('LYRA_FREE_POOL', 'cloudflare:@cf/google/gemma-4-26b-a4b-it');
+      const late = Date.parse('2026-11-06T23:57:00Z');
+      provider(DAY_GONE);
+      expect(await waitOf(late)).toBe('day');
+      provider({ content: 'back' });
+      expect(await waitOf(late + 60_000)).toBe('day');
+      expect(await waitOf(late + 181_000)).toBe('answered');
+    });
   });
 
   it('leaves a provider that rejected the key alone for the hour, and still cools without Redis', async () => {
