@@ -201,6 +201,8 @@ export const semiconductors = themeFacts({
     groq: { name: 'Groq, on its licence', url: 'https://groq.com/newsroom/groq-and-nvidia-enter-non-exclusive-inference-technology-licensing-agreement-to-accelerate-ai-inference-at-global-scale', dated: '24 Dec 2025' },
     'groq-paid': { name: 'Nvidia, what it paid Groq', url: 'https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Announces-Financial-Results-for-Fourth-Quarter-and-Fiscal-2026/default.aspx', dated: 'year to 25 Jan 2026' },
     'hynix-listing': { name: 'The Tech Capital, on SK hynix', url: 'https://thetechcapital.com/sk-hynix-raises-26-5-billion-in-nasdaq-ads-offering/', dated: 'July 2026', how: 'news report' },
+    'hynix-second': { name: 'SK hynix, on its US listing', url: 'https://news.skhynix.com/en/skhynix-lists-adrs-on-nasdaq/', dated: 'July 2026' },
+    'cxmt-listing': { name: 'China Daily, on CXMT', url: 'https://global.chinadaily.com.cn/a/202607/28/WS6a67eb6ba310986e2b46793a.html', dated: '28 Jul 2026', how: 'news report' },
     'cerebras-listing': { name: 'Cerebras, on its listing', url: 'https://www.cerebras.ai/press-release/cerebras-systems-announces-pricing-of-initial-public-offering', dated: 'May 2026' },
 
     'us-chips': { name: 'US chips programme', url: 'https://www.nist.gov/chips', dated: NO_DATE },
@@ -299,7 +301,7 @@ export const semiconductors = themeFacts({
         },
         {
           kind: 'spans', from: ['pwc', 'mckinsey-new', 'deloitte-2036'], spans: [
-            { label: '5 years', value: '1 to 2.7T', note: '2 firms', found: true }, { label: '10 years', value: 'No line', note: 'Not solid', found: false }, { label: '20 years', value: 'No line', note: 'Not found', found: false },
+            { label: '5 years', value: '2.3 to 2.7T', note: '2 firms', found: true }, { label: '10 years', value: 'No line', note: 'Not solid', found: false }, { label: '20 years', value: 'No line', note: 'Not found', found: false },
           ],
         },
         {
@@ -396,7 +398,7 @@ export const semiconductors = themeFacts({
         { kind: 'funds', funds: [FUNDS[0], FUNDS[1], FUNDS[2], FUNDS[3]] },
         {
           kind: 'card', title: 'In the top five of how many funds', from: ['semi', 'smhg-sheet', 'smh', 'soxx', 'soxq', 'xsd', 'psi', 'ftxl', 'shoc', 'smhx', 'chps', 'dram'],
-          chart: { kind: 'counts', of: 12, rows: [{ name: 'Broadcom', count: 10, slot: 1 }, { name: 'Nvidia', count: 9, slot: 5 }] },
+          chart: { kind: 'counts', of: 12, rows: [{ name: 'Broadcom', count: 10, slot: 1 }, { name: 'Micron', count: 9, slot: 3 }, { name: 'AMD', count: 9, slot: 4 }, { name: 'Nvidia', count: 9, slot: 5 }] },
         },
         {
           kind: 'card', title: 'Biggest in SEMI', more: true, from: ['semi'],
@@ -440,7 +442,8 @@ export const semiconductors = themeFacts({
             },
             {
               kind: 'rows', title: 'Joined a stock market in 2026', rows: [
-                { title: 'SK hynix', second: 'New York, July', icon: 'up', value: 'US$26.5B', from: ['hynix-listing'] },
+                { title: 'SK hynix', second: 'Its second listing, New York, July', icon: 'up', value: 'US$26.5B', from: ['hynix-listing', 'hynix-second'] },
+                { title: 'CXMT', second: 'Shanghai, July', icon: 'up', value: 'US$8.6B', valueNote: 'at least', from: ['cxmt-listing'] },
                 { title: 'Cerebras', second: 'New York, May', icon: 'up', value: 'US$5.6B', from: ['cerebras-listing'] },
               ],
             },
@@ -476,7 +479,7 @@ export const semiconductors = themeFacts({
             kind: 'rows', title: 'Planned for one year', rows: [
               ...PLANNED,
               { title: 'Samsung', second: '2026, on chips', icon: 'calendar', value: 'About 76.8T won', from: ['samsung-plan'] },
-              { title: 'SK hynix', second: '2026, a news forecast', icon: 'calendar', value: 'Over 40T won', from: ['hynix-spent'] },
+              { title: 'SK hynix', second: '2026, a news forecast', icon: 'calendar', value: 'High 40s', valueNote: 'trillion won', from: ['hynix-spent'] },
             ],
           },
           {
