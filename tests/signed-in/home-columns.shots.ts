@@ -34,7 +34,7 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
       const stack = (side: string) => {
         const box = document.querySelector(`[data-home-stack="${side}"]`)!;
         const cards = [...box.querySelectorAll(':scope > [data-widget]')].filter((card) => card.getBoundingClientRect().height > 0);
-        return { ids: cards.map((card) => card.getAttribute('data-widget')), bottom: Math.max(...cards.map((card) => card.getBoundingClientRect().bottom + window.scrollY)), tallest: Math.max(...cards.map((card) => card.getBoundingClientRect().height)) };
+        return { ids: cards.map((card) => card.getAttribute('data-widget')), bottom: Math.max(...cards.map((card) => card.getBoundingClientRect().bottom + window.scrollY)), tallest: Math.max(...cards.map((card) => card.getBoundingClientRect().height)), heights: cards.map((card) => `${card.getAttribute('data-widget')} ${Math.round(card.getBoundingClientRect().height)}`).join(', ') };
       };
       return { left: stack('left'), right: stack('right') };
     });
@@ -48,7 +48,8 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
   // Near each other: the blank beside the longer column is less than the smallest move could close, a short card's
   // height. It was about 650px.
   const blank = Math.abs(first.left.bottom - first.right.bottom);
-  expect(blank, `left ends at ${first.left.bottom}, right at ${first.right.bottom}`).toBeLessThan(200);
+  // Each card's height is in the message, so a red says which card to move.
+  expect(blank, `left ends at ${first.left.bottom} (${first.left.heights}), right at ${first.right.bottom} (${first.right.heights})`).toBeLessThan(200);
 
   // Nothing changes size once drawn.
   await page.waitForTimeout(800);
