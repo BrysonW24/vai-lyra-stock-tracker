@@ -68,6 +68,23 @@ it('says the prices did not load, never that the day is quiet, when only the hou
   expect(screen.getByRole('link', { name: 'Open radar' }).getAttribute('href')).toBe('/radar');
 });
 
+it('never calls a day quiet when no name was read on the day\'s prices, though none of them is a strong setup', () => {
+  render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal', { scoredOn: undefined }), sig('BBB', 40, 'no_signal', { scoredOn: undefined })])} />);
+  expect(screen.getByRole('alert').textContent?.replace(/\u00a0/g, ' ')).toContain("The day's prices did not load just now.");
+  expect(screen.queryByText('Nothing new to watch today')).toBeNull();
+});
+
+it('says how many were checked on a quiet day, and how many could not be', () => {
+  render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal'), sig('BBB', 50, 'no_signal'), sig('CCC', 40, 'no_signal', { scoredOn: undefined })])} />);
+  expect(screen.getByText('Nothing new to watch today')).toBeTruthy();
+  expect(screen.getByText('2 names checked, 1 more could not be')).toBeTruthy();
+});
+
+it('adds no such line when every name was checked', () => {
+  render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal')])} />);
+  expect(screen.queryByText(/could not be/)).toBeNull();
+});
+
 it('lists the names it has reasons for when only some rows are the hourly scan', () => {
   render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { scoredOn: undefined }), sig('BBB', 82, 'strong_setup')])} />);
   expect(screen.queryByRole('alert')).toBeNull();
