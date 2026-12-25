@@ -63,13 +63,47 @@ describe('the accounts kept for a list of holdings', () => {
     }
   });
 
-  it('stops at the first refusal with the store down too', async () => {
-    down = true;
-    for (const status of [403, 429]) {
-      const fetchImpl = sec(status);
-      await refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
-      expect(files(fetchImpl)).toBe(1);
-    }
+  describe('with the store down', () => {
+    /** A server that has just started: it holds nothing of its own yet. */
+    const started = async () => {
+      vi.resetModules();
+      down = true;
+      return import('../read');
+    };
+
+    it('stops at the first refusal, and the next view asks nothing', async () => {
+      for (const status of [403, 429]) {
+        const server = await started();
+        const fetchImpl = sec(status);
+        await server.refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+        expect(files(fetchImpl)).toBe(1);
+        const asked = fetchImpl.mock.calls.length;
+        await server.refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+        expect(fetchImpl.mock.calls.length).toBe(asked);
+      }
+    });
+
+    it('keeps the companies it read, and never reads one twice', async () => {
+      const server = await started();
+      const fetchImpl = sec();
+      for (const total of [4, 6, 6]) {
+        await server.refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+        expect(files(fetchImpl)).toBe(total);
+      }
+      const kept = await server.keptCompanies(NAMES);
+      expect(NAMES.filter((name) => kept[name]?.figures)).toEqual(NAMES);
+    });
+
+    it('does not ask again within the hour for one SEC has no file for, or did not answer about', async () => {
+      for (const status of [404, 503]) {
+        const server = await started();
+        const fetchImpl = sec(status);
+        for (const total of [4, 6, 6]) {
+          await server.refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+          expect(files(fetchImpl)).toBe(total);
+        }
+      }
+    });
   });
 
   it('stops when the list of companies itself is refused', async () => {

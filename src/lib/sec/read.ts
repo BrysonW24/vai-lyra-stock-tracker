@@ -323,7 +323,7 @@ async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fet
     return { row: rowOf(reading), kept: now };
   } catch (error) {
     const refused = error instanceof Refused;
-    if (refused) await cacheSet(REFUSED_KEY, new Date(nowMs).toISOString(), REFUSED_SECONDS);
+    if (refused) await keep(REFUSED_KEY, new Date(nowMs).toISOString(), REFUSED_SECONDS);
     // The last reading, under its own date, beats none.
     return { row: known ? rowOf(known) : { symbol: asked, name, state: 'failed' }, kept, ...(refused ? { refused } : {}) };
   }
@@ -339,7 +339,7 @@ export async function keptCompanies(symbols: ReadonlyArray<string>): Promise<Rec
     symbols.map(async (symbol) => {
       const ticker = secTicker(symbol);
       if (!ticker) return [symbol, null] as const;
-      const newest = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), board[ticker]]
+      const newest = [await take<CompanyReading>(COMPANY_KEY(ticker)), board[ticker]]
         .filter((reading): reading is CompanyReading => Boolean(reading))
         .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
       return [symbol, newest] as const;
@@ -356,15 +356,15 @@ export async function refreshCompanies(symbols: ReadonlyArray<string>, { nowMs =
   const kept = await keptCompanies(symbols);
   let read = 0;
   for (const symbol of symbols) {
-    if (read >= LIST_READS || (await cacheGet<string>(REFUSED_KEY))) return;
+    if (read >= LIST_READS || (await take<string>(REFUSED_KEY))) return;
     const reading = kept[symbol];
     const ticker = secTicker(symbol);
     if (!ticker || reading === null || (reading && nowMs - Date.parse(reading.readAt) < FRESH_MS)) continue;
     // Asked for in the last hour and still not kept: SEC did not answer, so it is not asked again yet.
-    if (await cacheGet<string>(ASKED_KEY(ticker))) continue;
-    await cacheSet(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
+    if (await take<string>(ASKED_KEY(ticker))) continue;
+    await keep(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
     read += 1;
-    // Told here as well as kept: the shared cache may not have taken it.
+    // Told here as well as kept, so the pass ends whatever became of the note.
     if ((await companyRead(ticker, { nowMs, fetchImpl }))?.refused) return;
   }
 }
