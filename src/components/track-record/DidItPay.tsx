@@ -214,6 +214,9 @@ function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines
   );
 }
 
+/** Where the price paid, the sale and the nightly checks are from, drawn or not. Said as the practice account says it (mark-price.ts). */
+const PRICES_FROM = 'Prices: Yahoo Finance';
+
 function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: Date }) {
   const { trade } = read;
   const pay = didItPay(trade, read.shares);
@@ -224,6 +227,8 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
   // The picture ends where the answer does: at Lyra's latest check. After a sale it runs on, to show what came after.
   const latestDay = trade.steps.filter((step) => step.state === 'in').pop()?.dueOn ?? null;
   const lines = prices.state === 'ready' && pay.state === 'result' && pay.move ? drawnLines(prices, trade.sold ? null : latestDay) : null;
+  // The last close a figure here is from. A sale is not a close: with no later check, its own day stands in its row below.
+  const checkedOn = trade.sold && pay.after === null ? null : latestDay;
   const tags = trade.lyraReasons?.tags ?? null;
   const from = read.cameFrom ? CAME_FROM[read.cameFrom] : null;
 
@@ -346,8 +351,8 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
           lines
             ? `Prices: ${lines.source}, ${lines.finished ? 'close of' : 'before the close on'} ${dayOf(lines.lastDay, now, true)} · Before dividends and fees`
             : pay.state === 'result'
-              ? "Results: Lyra's nightly check of each close · Before dividends and fees"
-              : 'Pretend money: nothing was bought'
+              ? `${PRICES_FROM}${checkedOn ? `, close of ${dayOf(checkedOn, now, true)}` : ''} · Before dividends and fees`
+              : `${PRICES_FROM} · Pretend money: nothing was bought`
         }
       />
     </>
