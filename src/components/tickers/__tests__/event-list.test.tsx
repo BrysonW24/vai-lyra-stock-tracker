@@ -3,12 +3,13 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventList } from '../EventList';
-import { eventsFor, MOST_OF_A_KIND } from '../read-events';
+import { eventRows, eventsFor, eventsNow, MOST_OF_A_KIND } from '../read-events';
 
 const kept = vi.hoisted(() => ({ quarters: vi.fn(), index: vi.fn() }));
 vi.mock('@/lib/sec/read', () => ({ keptQuarters: kept.quarters, quartersAreDue: () => false, readQuarters: vi.fn() }));
 vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: kept.index }));
-vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
+const server = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => server.db }));
 
 beforeEach(() => { kept.quarters.mockResolvedValue(null); kept.index.mockResolvedValue(null); });
 afterEach(cleanup);
@@ -83,6 +84,67 @@ describe('what the list reads', () => {
     expect(await eventsFor(database({ insider_buys: 'broken' }), 'NWR.AX', NOW)).toEqual({ items: [], failed: [], cut: false });
     const many = Array.from({ length: MOST_OF_A_KIND + 1 }, (_, n) => award('2026-01-15', n));
     expect((await eventsFor(database({ gov_awards: many }), 'NWR', NOW)).cut).toBe(true);
+  });
+});
+
+describe('when the newest rows do not come back', () => {
+  const stored = { insider_buys: [buy('2026-12-10')], gov_awards: [award('2026-01-15', 2)] };
+  const LATER = new Date(NOW.getTime() + 3_600_000);
+
+  it('asks a second time before it gives up', async () => {
+    const good = database(stored);
+    let asked = 0;
+    const slowStart = { from: (table: string) => (table === 'insider_buys' && (asked += 1) === 1 ? database({ insider_buys: 'broken' }).from(table) : good.from(table)) };
+    const read = await eventsFor(slowStart, 'NWR', NOW);
+    expect(asked).toBe(2);
+    expect(read.items).toHaveLength(2);
+    expect(read).toMatchObject({ failed: [] });
+    expect(read.old).toBeUndefined();
+  });
+
+  it('keeps the last rows of that kind with the day they were read, and only for that company', async () => {
+    const last = eventRows();
+    await eventsFor(database(stored), 'NWR', NOW, last);
+    const down = database({ ...stored, insider_buys: 'broken' });
+    const read = await eventsFor(down, 'NWR', LATER, last);
+    expect(read.items.map((item) => item.kind)).toEqual(['insider', 'contract']);
+    expect(read).toMatchObject({ failed: [], old: [{ kind: 'insider purchases', day: '2026-12-25' }] });
+    expect(await eventsFor(down, 'EXA', LATER, last)).toMatchObject({ items: [], failed: ['insider purchases'] });
+
+    const { container } = render(<EventList symbol="NWR" {...read} />);
+    expect(container.textContent).toContain('The newest insider purchases did not load.');
+    expect(container.textContent).toMatch(/These are the last ones read, to .*25 Dec/);
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+  });
+
+  it('does not keep "nothing stored" as an answer, nor rows more than a day old', async () => {
+    const last = eventRows();
+    await eventsFor(database({}), 'NWR', NOW, last);
+    const down = database({ insider_buys: 'broken', gov_awards: 'broken' });
+    expect((await eventsFor(down, 'NWR', LATER, last)).failed).toEqual(['insider purchases', 'contracts']);
+    await eventsFor(database(stored), 'NWR', NOW, last);
+    expect(await eventsFor(down, 'NWR', new Date(NOW.getTime() + 2 * 86_400_000), last)).toMatchObject({ items: [], failed: ['insider purchases', 'contracts'] });
+  });
+
+  it('has the last rows for the next reader of the page', async () => {
+    server.db = database(stored);
+    await eventsNow('NWR');
+    server.db = database({ insider_buys: 'broken', gov_awards: 'broken' });
+    const read = await eventsNow('NWR');
+    server.db = null;
+    expect(read.items).toHaveLength(2);
+    expect(read.old?.map(({ kind }) => kind)).toEqual(['insider purchases', 'contracts']);
+  });
+
+  it('offers Try again once, however many kinds are old or missing', () => {
+    const old = [{ kind: 'contracts', day: '2026-12-24' }];
+    for (const failed of [['insider purchases'], ['results'], []]) {
+      const { container, unmount } = render(<EventList symbol="NWR" items={[]} cut={false} failed={failed} old={old} resultsOld={failed.length === 0} resultsReadAt="2026-12-23T00:00:00Z" />);
+      expect(container.textContent).toContain('The newest contracts did not load.');
+      expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+      expect(screen.queryByText(/Nothing stored/)).toBeNull();
+      unmount();
+    }
   });
 });
 
