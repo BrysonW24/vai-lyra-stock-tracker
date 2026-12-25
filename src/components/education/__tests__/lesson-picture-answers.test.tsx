@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
 
 import { LessonPictureAnswers, answerMode } from '@/components/education/LessonPictureAnswers';
 import { LessonPlayer } from '@/components/education/LessonPlayer';
+import { lessonKey, loadLearnProgress } from '@/lib/learn-progress';
 import { TRACKS, getLesson, lessonNumber, type LessonAnswerData, type LessonPicture } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -210,6 +211,17 @@ describe('which way a question is answered', () => {
     if (card.on) expect(card.on.caption).toMatch(/made.up/i);
   });
 
+  // The reply to a wrong tap is the picture drawn again with the mistake said on it, so every wrong answer needs one.
+  it.each(questions.filter(({ card }) => answerMode(card) !== 'words'))('$where gives every wrong answer its picture, with the mistake labelled on it', ({ card }) => {
+    for (const answer of card.answers) {
+      if (answer.value === card.right) continue;
+      const shows = answer.shows;
+      expect(shows, `${answer.label} has no redrawn picture`).toBeTruthy();
+      const labelled = shows!.kind === 'marked' ? (shows!.labels ?? []).length > 0 : shows!.kind === 'sketch' ? shows!.parts.some((part) => 'says' in part) : false;
+      expect(labelled, `${answer.label}: its redrawn picture says nothing about the mistake`).toBe(true);
+    }
+  });
+
   it('is in use: at least one lesson is answered with pictures and one with points', () => {
     expect(questions.some(({ card }) => answerMode(card) === 'pictures')).toBe(true);
     expect(questions.some(({ card }) => answerMode(card) === 'points')).toBe(true);
@@ -226,17 +238,45 @@ describe('in a lesson', () => {
     return lesson;
   };
 
-  it('asks the question with pictures, keeps nothing about the answer, and never blocks going on', () => {
+  const kept = () => JSON.stringify(Object.fromEntries(Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)!).map((key) => [key, window.localStorage.getItem(key)])));
+  const ticked = () => Boolean(loadLearnProgress().done[lessonKey(track.id, lessonNumber(track.id, 'price-and-momentum')!)]);
+
+  it('asks the question with pictures and keeps nothing about a wrong answer', () => {
     const lesson = play('price-and-momentum');
     const question = lesson.cards.at(-1)!;
     expect(screen.getByText('Check yourself')).toBeTruthy();
     expect(within(screen.getByRole('group', { name: question.line })).getAllByRole('button')).toHaveLength(3);
-    const kept = () => JSON.stringify(Object.fromEntries(Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)!).map((key) => [key, window.localStorage.getItem(key)])));
     const before = kept();
     fireEvent.click(screen.getByRole('button', { name: 'Rose, then turned down' }));
     expect(within(reply()!).getByText('Not this one')).toBeTruthy();
     expect(kept()).toBe(before);
+    expect(screen.queryByText('Lesson done')).toBeNull();
+  });
+
+  it('lets the reader go on without the right tap, but does not tick the lesson, and shows the way back', () => {
+    play('price-and-momentum');
+    fireEvent.click(screen.getByRole('button', { name: 'Flat all along' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getAllByText('Not ticked yet').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Lesson done')).toBeNull();
+    expect(ticked()).toBe(false);
+    // Nothing traps the reader: the ways out are there.
+    expect(screen.getByRole('link', { name: `Back to ${track.title}` })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Check yourself' }));
+    expect(screen.getByText('Check yourself')).toBeTruthy();
+  });
+
+  it('ticks the lesson on the right tap, there and then, after a wrong one', () => {
+    const lesson = play('price-and-momentum');
+    fireEvent.click(screen.getByRole('button', { name: 'Rose, then turned down' }));
+    expect(ticked()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Fell, then turned up' }));
     expect(screen.getByText('Lesson done')).toBeTruthy();
+    expect(screen.getByText(lesson.learned)).toBeTruthy();
+    expect(ticked()).toBe(true);
+    // The win takes the place of Next: the reply is still on the page above it.
+    expect(within(reply()!).getByText('Right')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    expect(screen.getByRole('link', { name: `Back to ${track.title}` })).toBeTruthy();
   });
 });

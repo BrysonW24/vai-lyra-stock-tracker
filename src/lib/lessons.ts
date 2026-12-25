@@ -41,7 +41,9 @@ export type LessonPicture = { label: string; caption: string } & (
  *   row under the picture ("It never fills"). At least one answer has a spot.
  * `label` stays in both: it is the button's spoken name, and is not printed on a picture, where it would give the
  * answer away. `shows` is the reply to a tap: the picture drawn again with the mistake marked. For a picture answer it
- * is drawn under the `why`; for a point it takes the place of the question's own picture. Nothing about an answer is saved.
+ * is drawn under the `why`; for a point it takes the place of the question's own picture. Every wrong answer has one, with
+ * the mistake labelled on it, and a test holds the lessons to that. Nothing about an answer is saved: the lesson's tick,
+ * which the right tap earns, is the only thing kept.
  */
 export type LessonAnswerData = {
   value: string;
@@ -236,9 +238,14 @@ export const TRACKS: Track[] = [
                   caption: 'Made-up shapes',
                 },
                 shows: {
-                  kind: 'lines',
-                  lines: [{ name: 'Your pick, heading down this week', points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10] }],
-                  days: ['Week 1', 'Week 3', 'Week 5'],
+                  kind: 'marked',
+                  lines: [{ look: 'own', end: true, points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10] }],
+                  top: 14,
+                  bottom: 8,
+                  grid: [14, 11, 8],
+                  shade: { from: 5, to: 8, tone: 'negative' },
+                  labels: [{ says: 'Heading down this week', look: 'plain', at: 7, value: 12 }],
+                  days: ['Week 1', 'Week 5'],
                   label: 'Your pick again: a made-up price line that rises to $11, then heads down to $10 this week',
                   caption: 'A made-up shape, in dollars',
                 },
@@ -247,6 +254,17 @@ export const TRACKS: Track[] = [
                 value: 'flat',
                 label: 'Flat all along',
                 why: 'It sits at $10 and has not turned either way.',
+                shows: {
+                  kind: 'marked',
+                  lines: [{ look: 'own', end: true, points: [10, 10, 10, 10, 10, 10, 10, 10, 10] }],
+                  top: 14,
+                  bottom: 8,
+                  grid: [14, 11, 8],
+                  labels: [{ says: 'No turn either way', look: 'plain', at: 4, value: 10 }],
+                  days: ['Week 1', 'Week 5'],
+                  label: 'Your pick again: a made-up price line that stays at $10 all the way, with no turn',
+                  caption: 'A made-up shape, in dollars',
+                },
                 picture: {
                   kind: 'line',
                   points: [10, 10, 10.1, 10, 9.9, 10, 10, 10.1, 10],
@@ -535,17 +553,19 @@ export const TRACKS: Track[] = [
             kind: 'question',
             line: 'This market rose every week: where is its rise slowest?',
             on: {
-              kind: 'line',
-              points: [100, 104, 107, 109, 110],
-              marks: [110, 105, 100],
-              days: ['Start', 'Week 2', 'Week 4'],
+              kind: 'marked',
+              lines: [{ look: 'own', end: true, points: [100, 104, 107, 109, 110] }],
+              top: 112,
+              bottom: 98,
+              grid: [110, 105, 100],
+              days: ['Start', 'Week 4'],
               label: 'A made-up market still rising, each week adding less: 4, 3, 2, then 1',
               caption: 'A made-up market',
             },
             answers: [
-              { value: 'first', label: 'The first week', why: 'That week adds 4, the fastest of the four.', spot: [12, 80] },
-              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [88, 5] },
-              { value: 'nowhere', label: 'Nowhere, it rises the same each week', says: 'It rises the same each week', why: 'Each week adds less than the one before: 4, 3, 2, then 1.' },
+              { value: 'first', label: 'The first week', why: 'That week adds 4, the fastest of the four.', spot: [12.5, 71], shows: { kind: 'marked', lines: [{ look: 'own', end: true, points: [100, 104, 107, 109, 110] }], top: 112, bottom: 98, grid: [110, 105, 100], shade: { from: 0, to: 1, tone: 'negative' }, labels: [{ says: 'Up 4: the fastest week', look: 'plain', at: 0, value: 108 }], days: ['Start', 'Week 4'], label: 'The same made-up market, with the first week marked: it adds 4, the fastest of the four', caption: 'A made-up market' } },
+              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [87.5, 18] },
+              { value: 'nowhere', label: 'Nowhere, it rises the same each week', says: 'It rises the same each week', why: 'Each week adds less than the one before: 4, 3, 2, then 1.', shows: { kind: 'marked', lines: [{ look: 'own', end: true, points: [100, 104, 107, 109, 110] }], top: 112, bottom: 98, grid: [110, 105, 100], labels: [{ says: 'Up 4', look: 'plain', side: 'under', at: 0, value: 100 }, { says: 'Up 1', look: 'plain', side: 'under', at: 4, value: 110 }], days: ['Start', 'Week 4'], label: 'The same made-up market, with the first week marked up 4 and the last week marked up 1', caption: 'A made-up market' } },
             ],
             right: 'last',
           },
