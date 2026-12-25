@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Stored data shows no figure it does not hold, and names whose figures it shows. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
@@ -35,8 +35,8 @@ describe('Fundamentals', () => {
 
   it('names on the view whose figures the rows are', () => {
     const tables = [{ spec: fundamentals!, rows: [row('AAA', 'Source B'), row('BBB', 'Source A'), row('CCC', 'Source B')], readAt: null, unavailable: false }];
-    render(<StoredDataView tables={tables} zone="UTC" />);
-    expect(screen.getByText(`${fundamentals!.source} · From Source A, Source B`)).toBeTruthy();
+    const { container } = render(<StoredDataView tables={tables} zone="UTC" />);
+    expect(container.textContent).toContain(`${fundamentals!.source} · From Source A, Source B`);
   });
 
   it('makes up no source when the rows hold none', () => {
