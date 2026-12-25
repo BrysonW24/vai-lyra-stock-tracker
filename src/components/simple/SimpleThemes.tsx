@@ -23,6 +23,12 @@ const THEMES = [
   { id: 'quantum', name: 'Quantum', slug: 'quantum-computing' },
 ] as const;
 
+/**
+ * Where the card's figures are from, said on the card: the closes Lyra's own job records each market day from Yahoo
+ * Finance (`world_sessions`). Not the scan's prices, which Home's foot line names and this card does not use.
+ */
+export const THEME_SOURCE = 'Daily closes: Yahoo Finance';
+
 /** How many companies the theme holds. The list's own count, so a missing close never moves a block. */
 const holds = (theme: string) => WORLD_INSTRUMENTS.filter((instrument) => instrument.kind === 'stock' && instrument.themes?.includes(theme)).length;
 
@@ -56,7 +62,7 @@ function Frame({ sub, children, foot = true }: { sub: string; children: ReactNod
       <div className="border-t border-line px-[16px] py-[12px]">
         <div className="h-[288px]">{children}</div>
         <p aria-hidden={foot ? undefined : true} className={`mt-[8px] text-small text-ink-2 ${foot ? '' : 'invisible'}`}>
-          <Sentences plain headline="The average move over five sessions of the companies Lyra follows in each theme." lines={['A bigger block holds more of them.']} />
+          <Sentences plain headline="The average move over five sessions of the companies Lyra follows in each theme." lines={['A bigger block holds more of them.']} facts={[THEME_SOURCE]} />
         </p>
       </div>
     </SimpleSection>

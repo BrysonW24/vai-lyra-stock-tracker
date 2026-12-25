@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-STAND_IN = "http://127.0.0.1:54399"
+STAND_IN = "http://127.0.0.1:24399"
 # Wed 6 Jan 2027, 5:05pm in New York: the time the job is set for (nightly-maintenance.yml), nine trading days after the buy.
 NIGHT = datetime(2027, 1, 6, 22, 5, tzinfo=timezone.utc)
 HERE = Path(__file__).resolve().parent

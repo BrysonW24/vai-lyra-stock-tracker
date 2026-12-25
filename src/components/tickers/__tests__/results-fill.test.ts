@@ -5,9 +5,10 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createElement, type FunctionComponent } from 'react';
-import { renderToPipeableStream } from 'react-dom/server';
+import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
 import { Writable } from 'node:stream';
 import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
+import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { SCANNED_NAMES } from '@/lib/sec/names';
 import { keptQuarters, refreshQuarters } from '@/lib/sec/read';
@@ -118,6 +119,13 @@ it('still shows on a first view whose database answers after SEC has been read',
   await readAccountsMeanwhile();
   answer();
   expect(await sent).toContain('Sales up 22% on a year earlier');
+});
+
+it('names the filings under the page on that first view, though the company has no yearly accounts to name them', async () => {
+  // SEC's answer here has quarters only, so nothing but the results row is from a filing.
+  const line = async (symbol: string) => renderToStaticMarkup(await SourcedSourceLine({ symbol, readAt: null })).replace(/\s/g, ' ');
+  expect(await line(SYMBOL)).toContain('Filings: SEC');
+  expect(await line('NOT-SCANNED')).not.toContain('SEC');
 });
 
 it('a name outside the scan waits for nothing', async () => {

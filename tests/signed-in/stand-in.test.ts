@@ -12,7 +12,7 @@ import { readStoredSessions } from '@/lib/world/stored';
 import { rankThemes } from '@/lib/world/theme-ranks';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
-import { holds, read, startStandIn, tokenFor } from './stand-in.mjs';
+import { STAND_IN_PORT, holds, read, startStandIn, tokenFor } from './stand-in.mjs';
 
 /** The stand-in has to answer the real Supabase client the way the app uses it, or the pictures show nothing true. */
 
@@ -142,6 +142,15 @@ describe('the stand-in for Supabase', () => {
     expect(await priced('00000000-0000-4000-8000-0000000771e5')).toEqual(['KO']);
     expect(await priced(ALERTS)).toEqual(['NVDA']);
     expect(await priced(BRIEFS)).toEqual(['NVDA']);
+  });
+
+  it('has a port for the browser tests that no other program is handed, and says it when asked the way the workflows ask', () => {
+    // Linux and macOS give the ports from 32768 up to any program that asks for a free one.
+    expect(STAND_IN_PORT).toBeGreaterThan(1024);
+    expect(STAND_IN_PORT).toBeLessThan(32768);
+    // The pictures and the nightly walk get the address with this line. It has to print the port and end, not start a server.
+    const asked = execFileSync(process.execPath, ['-e', "import('./tests/signed-in/stand-in.mjs').then((standIn) => console.log(standIn.STAND_IN_PORT))"], { encoding: 'utf8', timeout: 15_000 });
+    expect(asked).toBe(`${STAND_IN_PORT}\n`);
   });
 
   it('says why when it cannot listen, and does not hang', async () => {
