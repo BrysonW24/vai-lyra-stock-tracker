@@ -1,7 +1,5 @@
 'use client';
 
-import { localDayIso } from '@/lib/local-day';
-import { listingOf } from '@/lib/price-as-of';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { useEffect, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
@@ -10,6 +8,8 @@ import { useUniverseSearch } from '@/lib/use-universe-search';
 import { ambiguousListings } from '@/lib/universe';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
+
+export { priceAsOfLabel } from './row-price';
 
 export interface TickerLookup {
   valid: boolean;
@@ -21,20 +21,11 @@ export interface TickerLookup {
   changePercent?: number | null;
   /** When the market set that price (ISO time); the lookup sends it. */
   asOf?: string | null;
+  /** The exchange's own trading day (YYYY-MM-DD), for a close that comes with no time. */
+  sessionDate?: string;
   /** Who set that price, as the lookup names it. */
   source?: string;
   error?: string;
-}
-
-const DAY_MONTH = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-/**
- * "as of 9 Dec" for a looked-up price, so a price is never shown without its date. The day is its exchange's own:
- * a New York close is already the next day in Sydney. Empty when unknown.
- */
-export function priceAsOfLabel(asOf: string | null | undefined, symbol: string): string {
-  if (!asOf || Number.isNaN(Date.parse(asOf))) return '';
-  return `as of ${DAY_MONTH.format(new Date(`${localDayIso(new Date(asOf), listingOf(symbol).zone)}T12:00:00Z`))}`;
 }
 
 interface TickerLookupInputProps {
