@@ -14,8 +14,8 @@ import { writtenDay } from '@/lib/local-day';
 import { fundCount, linesOf, PARTS, sourcesOf, tileBlock, type PartId, type Source, type ThemeFacts } from '@/lib/theme-facts';
 import { FACT_ICONS } from './fact-icons';
 import { Face, FactBlocks, Lines, type FactContext } from './FactBlocks';
-import { FactChart, FundsSmall, Shield, SpreadSmall } from './FactCharts';
-import { Bits } from './pictures';
+import { FactChart, FundsSmall, SpreadSmall } from './FactCharts';
+import { PICTURES } from './pictures';
 
 export interface ThemePageProps {
   facts: ThemeFacts;
@@ -31,7 +31,7 @@ function TilePicture({ facts, part, companies, narrow = false }: { facts: ThemeF
   const block = tileBlock(facts.parts[part]);
   if (part === 'companies') return <span aria-hidden className="flex gap-[4px] max-[359px]:[&>*:nth-child(4)]:hidden">{companies.slice(0, narrow ? 2 : 4).map(({ symbol }) => <LogoTile key={symbol} symbol={symbol} size="tile" />)}</span>;
   switch (block?.kind) {
-    case 'picture': return block.picture === 'bits' ? <Bits small /> : <Shield small />;
+    case 'picture': { const Picture = PICTURES[block.picture]; return <Picture small />; }
     case 'card': return block.chart ? <FactChart chart={block.chart} small /> : null;
     case 'spread': return <SpreadSmall rows={block.rows} reach={block.reach} />;
     case 'people': return <span aria-hidden className="flex max-[359px]:[&>*:nth-child(4)]:hidden [&>*+*]:-ml-[6px]">{block.people.slice(0, narrow ? 2 : 4).map(({ name }, at) => <Face key={name} name={name} at={at} small />)}</span>;
