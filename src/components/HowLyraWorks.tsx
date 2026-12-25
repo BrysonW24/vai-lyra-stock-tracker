@@ -269,7 +269,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>Every setup is checked after 1, 5, 20 and 60 trading days, from the price at the close of the hour it fired.</p>
           <p>A setup counts as a win when it closed more than {WIN_THRESHOLD_PCT}% above that price, Lyra&apos;s estimate for trading costs.</p>
           <p>The track record shows the measured win rate, or says &quot;Not measured yet&quot;.</p>
-          <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows the count and no rate.</p>
+          <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows how many rose and no rate.</p>
           <p>&quot;Measured since&quot; is the day of the first strong setup it counts.</p>
           <p>Against the market counts each stock once in each four-week stretch and takes off trading costs.</p>
           <p>To pass, Strong setups must beat both the average scanned stock and the Nasdaq-100, in rising and in falling markets.</p>
