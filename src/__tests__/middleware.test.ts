@@ -120,6 +120,45 @@ describe('middleware fail-safe (never 500 the whole app)', () => {
     expect((await middleware(req('/onboarding'))).status).toBe(200);
   });
 
+  // Someone who changes their mind part way through setup must be able to delete their account.
+  describe('the page an account is deleted on, before setup is finished', () => {
+    const open = (path: string, user: unknown, cookies: Record<string, string> = {}) => {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = ENV.url;
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ENV.key;
+      hoisted.getUser = async () => ({ data: { user } });
+      return middleware(req(path, cookies));
+    };
+    const unfinished = { user_metadata: {} };
+
+    it('opens for the signed-in owner, and leaves the page remembered for after setup alone', async () => {
+      const res = await open('/account/data', unfinished, { lyra_next: '/portfolio' });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('location')).toBeNull();
+      expect(res.cookies.get('lyra_next')).toBeUndefined();
+    });
+
+    it.each(['/', '/account', '/account/data/handling', '/account/database', '/account/profile', '/portfolio'])('%s still goes to setup', async (path) => {
+      const res = await open(path, unfinished);
+      expect(res.status).toBe(307);
+      expect(res.headers.get('location')).toBe('https://app.test/onboarding');
+    });
+
+    it('stays closed to someone who is not signed in', async () => {
+      const res = await open('/account/data', null);
+      expect(res.status).toBe(307);
+      expect(res.headers.get('location')).toBe('https://app.test/welcome');
+    });
+
+    it('is not served when the sign-in cannot be checked', async () => {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = ENV.url;
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ENV.key;
+      hoisted.getUser = async () => {
+        throw new Error('boom');
+      };
+      expect((await middleware(req('/account/data'))).status).toBe(503);
+    });
+  });
+
   it('keeps a returning Solo user out of onboarding unless replay was explicit', async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

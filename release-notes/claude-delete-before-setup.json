@@ -1,0 +1,7 @@
+{
+  "bump": "patch",
+  "title": "You can delete your account before finishing setup",
+  "highlights": [
+    "On Support, Delete your data now opens the page it names for someone who has signed up but not finished setup. Before, it sent them back to setup."
+  ]
+}
