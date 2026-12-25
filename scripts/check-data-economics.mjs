@@ -68,6 +68,10 @@ const MONITORED = [
   // The database's copy of each published market read (migration 147, applied by hand): one row of a few KB per US
   // session, about 250 a year. The Updates page reads the newest one, and only when the shared store does not answer.
   { table: 'published_reads', ageColumn: 'saved_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'the Updates page and /api/updates/latest, when the shared store does not answer' },
+  // The facts each market read is written from (migration 152, applied by hand): one row of about 60 KB per US
+  // session. The app deletes rows more than 30 days older than the session it saves, so about 22 rows are held.
+  // Read only when the shared store does not answer, or answers and holds nothing for a session.
+  { table: 'published_read_facts', ageColumn: 'saved_at', horizonDays: 30, budgetMb: 5, prunedBy: 'the app, at each save (src/lib/updates/saved-facts.ts)', awaitingApply: true, feeds: 'the facts route, the publish check and the Updates page figures, when the shared store does not answer' },
   // Market moves worth a look, a few hundred rows a year. Migration 080 is applied by hand.
   // Nightly dividend history (migration 094, applied by hand): a few rows per name per year.
   { table: 'dividends', ageColumn: 'ex_date', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'dividend dates and amounts, each with its source and time read' },

@@ -1,80 +1,32 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { Check, AlertTriangle, ChevronDown } from 'lucide-react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { ICON, KeyValueLine, kitLabelClass, ListCard, Tag, TextAction } from '@/components/ScreenKit';
+import { OpeningRow, StepStrip } from '@/components/ScreenKitForms';
 import type { ModelFamily, RunResult, RunStage, StageState } from '@/lib/models/lab';
 
 /**
- * Centre panel - Live model execution. An honest, staged reveal of the REAL pipeline that produced
- * the run. Each stage moves queued -> running -> complete (or warning) and shows the actual output
- * that stage produced - counts derived from real data, never invented. Idle mode previews the same
- * real stages queued (metrics read "-") before Run is pressed; completed mode renders the finished
- * run instantly (e.g. returning from another tab) without replaying the animation. The pacing is
- * presentation; the stages, their order, and their outputs are real. The caption states plainly
- * whether this is a live computation (Live models) or a replay of the shadow-live pipeline over an
- * illustrative universe (EW models), so nothing here pretends to scan companies that do not exist.
+ * A run, as learn-model-lab-v3.html draws it: a strip of how far it has got, its steps in order, and
+ * what is left at each. The steps, their order and every count are the run's own; only the pacing is
+ * presentation, because the run is worked out before it is stepped through. A count shows a dash until
+ * the step that makes it is done. What the drawing leaves out (what the run was over, its caption, its
+ * ID and version, and each step's log and sources) is one tap down. On a wide screen the steps are on the
+ * left; what is left, and whatever the page hands in as `children`, are on the right.
  */
 
-const STEP_MS = 420;
+export const STEP_MS = 420;
 
-export type TimelineMode = 'idle' | 'live' | 'completed';
+export type TimelineMode = 'live' | 'completed';
 
 function finalState(seed: StageState): StageState {
   return seed === 'warning' ? 'warning' : 'complete';
 }
 
+const isDone = (state: StageState) => state === 'complete' || state === 'warning';
+
 function nf(n: number): string {
   return n.toLocaleString('en-US');
-}
-
-function StageDot({ state }: { state: StageState }) {
-  if (state === 'complete') {
-    return (
-      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-positive/60 bg-positive/10">
-        <Check size={11} className="text-positive" />
-      </span>
-    );
-  }
-  if (state === 'warning') {
-    return (
-      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-accent/60 bg-accent/10">
-        <AlertTriangle size={10} className="text-accent" />
-      </span>
-    );
-  }
-  if (state === 'running') {
-    return (
-      <span className="relative flex h-5 w-5 items-center justify-center">
-        <span className="absolute h-5 w-5 animate-ping rounded-full border border-blue-info/50" />
-        <span className="h-5 w-5 rounded-full border-2 border-blue-info/70 bg-blue-info/15" />
-        <span className="absolute h-1.5 w-1.5 rounded-full bg-blue-info" />
-      </span>
-    );
-  }
-  return <span className="flex h-5 w-5 items-center justify-center rounded-full border border-ink/15 bg-ink/[0.02]" />;
-}
-
-function useCountUp(target: number, durationMs: number, active: boolean): number {
-  const [value, setValue] = useState(0);
-  const raf = useRef<number | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    let start: number | null = null;
-    const tick = (t: number) => {
-      if (start === null) start = t;
-      const p = Math.min(1, (t - start) / durationMs);
-      // easeOutCubic
-      const eased = 1 - Math.pow(1 - p, 3);
-      setValue(Math.round(target * eased));
-      if (p < 1) raf.current = requestAnimationFrame(tick);
-      else setValue(target);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => {
-      if (raf.current) cancelAnimationFrame(raf.current);
-    };
-  }, [target, durationMs, active]);
-  return value;
 }
 
 function timeAgo(iso: string, nowMs: number): string {
@@ -94,6 +46,7 @@ export function RunTimeline({
   runId,
   startedAt,
   onDone,
+  children,
 }: {
   run: RunResult;
   mode: TimelineMode;
@@ -103,17 +56,15 @@ export function RunTimeline({
   runId: string | null;
   startedAt: string | null;
   onDone: () => void;
+  children?: ReactNode;
 }) {
   const [states, setStates] = useState<StageState[]>(() =>
     run.stages.map((s) => (mode === 'completed' ? finalState(s.state) : 'queued')),
   );
-  const [elapsed, setElapsed] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [allLogsOpen, setAllLogsOpen] = useState(false);
   const [done, setDone] = useState(mode === 'completed');
   const [now, setNow] = useState(() => Date.now());
-
-  const totalMs = run.stages.length * STEP_MS + 300;
 
   // StrictMode-safe: no started guard - the cleanup clears every timer, so the dev double-mount
   // simply restarts the reveal from zero instead of freezing it. Deps are [] on purpose: one reveal
@@ -143,243 +94,198 @@ export function RunTimeline({
       setTimeout(() => {
         setDone(true);
         onDone();
-      }, totalMs),
+      }, run.stages.length * STEP_MS + 300),
     );
 
-    const started = performance.now();
-    const clock = setInterval(() => setElapsed(performance.now() - started), 50);
-    timers.push(setTimeout(() => clearInterval(clock), totalMs) as unknown as ReturnType<typeof setTimeout>);
-
-    return () => {
-      timers.forEach(clearTimeout);
-      clearInterval(clock);
-    };
+    return () => timers.forEach(clearTimeout);
     // Run once for this run instance (parent re-keys on each run).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep the "Started Xm ago" footer honest without a fast clock.
+  // Keep the "Started Xm ago" line honest without a fast clock.
   useEffect(() => {
     if (!startedAt) return;
     const id = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(id);
   }, [startedAt]);
 
-  const idle = mode === 'idle';
   const finished = done || mode === 'completed';
-  const active = mode === 'live';
+  const { reviewed, passed, surfaced, illustrative, ranOn, version } = run.summary;
 
-  const passedC = useCountUp(run.summary.passed, totalMs, active);
-  const surfacedC = useCountUp(run.summary.surfaced, totalMs, active);
-  // 4th cell - the real per-stage workload the pipeline states in its own logs
-  // (EW: 10 domains x names; radar: 5 drivers x names).
-  const unitsPerName = family === 'ew' ? 10 : 5;
-  const workC = useCountUp(run.summary.reviewed * unitsPerName, totalMs, active);
+  const subtitle = illustrative
+    ? finished
+      ? `${modelName} example run complete - every number below comes from the bundled example set, not from companies Lyra scanned.`
+      : `${modelName} example run - stepping through stages already worked out on the bundled example set.`
+    : finished
+      ? `${modelName} complete - every number below is from ${ranOn ? `the run on ${ranOn}` : 'this run'}.`
+      : `${modelName} replay - stepping through stages already worked out ${ranOn ? `in the run on ${ranOn}` : 'on your latest scan'}.`;
 
-  // The size of the universe is known the moment a run starts, so it is shown at once, never counted up from 0.
-  const reviewed = idle ? null : run.summary.reviewed;
-  const passed = idle ? null : mode === 'completed' ? run.summary.passed : passedC;
-  const surfaced = idle ? null : mode === 'completed' ? run.summary.surfaced : surfacedC;
-  const work = idle ? null : mode === 'completed' ? run.summary.reviewed * unitsPerName : workC;
-
-  const subtitle = idle
-    ? `${modelName} ready - press Run to watch the pipeline work.`
-    : run.summary.illustrative
-      ? finished
-        ? `${modelName} example run complete - every number below comes from the bundled example set, not from companies Lyra scanned.`
-        : `${modelName} example run - stepping through stages already worked out on the bundled example set.`
-      : finished
-        ? `${modelName} complete - every number below is from ${run.summary.ranOn ? `the run on ${run.summary.ranOn}` : 'this run'}.`
-        : `${modelName} replay - stepping through stages already worked out ${run.summary.ranOn ? `in the run on ${run.summary.ranOn}` : 'on your latest scan'}.`;
+  const stepsDone = states.filter(isDone).length;
+  const total = run.stages.length;
+  /** A count is known once the step that makes it is done, or the whole run is. */
+  const after = (step: number) => finished || (states[step] !== undefined && isDone(states[step]));
+  const counts = funnelCounts(family, { reviewed, passed, surfaced: finished ? surfaced : null }, after);
 
   return (
-    <section className="terminal-panel rounded-2xl p-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        {/* The run computes synchronously before this animation begins - so the badge and
-            timer describe a staged REPLAY of the completed pipeline, never live execution
-            time (2026-08-11 audit). */}
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-ink-title">{run.summary.illustrative ? 'Run · sample set' : 'Model execution'}</h2>
-          {idle ? (
-            <span className="rounded-full bg-ink/10 px-2 py-0.5 text-xs font-medium text-ink-3">Idle</span>
-          ) : finished ? (
-            <span className="rounded-full bg-positive-tint px-2 py-0.5 text-xs font-medium text-positive ring-1 ring-positive/30">
-              Complete
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 rounded-full bg-positive-tint px-2 py-0.5 text-xs font-medium text-positive ring-1 ring-positive/30">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-positive" /> Replaying
-            </span>
-          )}
-          {active ? <span className="font-mono text-xs tabular-nums text-ink-3">replay {(elapsed / 1000).toFixed(1)}s</span> : null}
-        </div>
-        <div className="glass-well rounded-xl px-3 py-1.5 text-right">
-          <div className="text-xs uppercase tracking-wide text-ink-3">Universe</div>
-          <div className="text-[13px] font-semibold tabular-nums text-ink-title">
-            {reviewed == null ? '-' : `${nf(reviewed)} ${reviewed === 1 ? 'company' : 'companies'}`}
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-1.5 text-[12px] text-ink-2">{subtitle}</p>
-      <p className="mt-1 text-xs leading-relaxed text-ink-3">{caption}</p>
-
-      {/* Stage stepper */}
-      <ol className="mt-4 space-y-1">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
+      <ListCard title={illustrative ? 'Run · sample set' : 'Model execution'} titleLook="label">
+        <li className="pb-[8px] pt-[4px]">
+          <StepStrip done={stepsDone} of={total} label="Steps done" />
+        </li>
         {run.stages.map((stage, i) => (
           <StageRow
             key={stage.id}
             stage={stage}
-            state={states[i]}
-            last={i === run.stages.length - 1}
+            state={states[i]!}
             n={i + 1}
             open={allLogsOpen || open === stage.id}
             onToggle={() => setOpen((cur) => (cur === stage.id ? null : stage.id))}
           />
         ))}
-      </ol>
+        <OpeningRow name="About this run">
+          <div className="grid gap-2">
+            <p>{subtitle}</p>
+            {caption ? <p className="text-ink-3">{caption}</p> : null}
+            <KeyValueLine label="Universe" value={`${nf(reviewed)} ${reviewed === 1 ? 'company' : 'companies'}`} />
+            {startedAt ? <KeyValueLine label="Started" value={timeAgo(startedAt, now)} /> : null}
+            {runId ? <KeyValueLine label="Run ID" value={runId.slice(0, 8)} /> : null}
+            {/* A long name with no spaces: it wraps under itself, where a KeyValueLine would not. */}
+            <p className="break-words text-ink-3 [overflow-wrap:anywhere]">{version}</p>
+            <div>
+              <TextAction label={allLogsOpen ? 'Hide run log' : 'View run log'} onClick={() => setAllLogsOpen((v) => !v)} />
+            </div>
+          </div>
+        </OpeningRow>
+      </ListCard>
 
-      {/* Stats strip */}
-      <div className="glass-well mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl">
-        <StatCell label="Companies considered" value={reviewed} />
-        <StatCell label={family === 'ew' ? 'Domain scores computed' : 'Driver scores computed'} value={work} />
-        <StatCell label={family === 'ew' ? 'Passing risk gates' : 'Cleared for ranking'} value={passed} tone={family === 'ew' ? 'emerald' : undefined} />
-        <StatCell label="Surfaced candidates" value={surfaced} tone="emerald" />
+      <div className="grid min-w-0 gap-3">
+        <Funnel title={finished ? 'What is left' : 'So far'} counts={counts} />
+        {children}
       </div>
-
-      {/* Footer */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/5 pt-2.5">
-        <p className="min-w-0 break-words text-xs text-ink-3">
-          {idle || !runId || !startedAt ? (
-            'No run yet.'
-          ) : (
-            <>
-              Started {timeAgo(startedAt, now)} · Run ID:{' '}
-              <span className="font-mono text-xs text-ink-3" title={runId}>
-                {runId.slice(0, 8)}
-              </span>
-              {' · '}
-              <span className="font-mono text-xs text-ink-dim">{run.summary.version}</span>
-            </>
-          )}
-        </p>
-        {!idle ? (
-          <button
-            type="button"
-            onClick={() => setAllLogsOpen((v) => !v)}
-            className="inline-flex min-h-11 shrink-0 items-center text-xs font-medium text-blue-info transition hover:text-blue-info"
-          >
-            {allLogsOpen ? 'Hide run log' : 'View run log'}
-          </button>
-        ) : null}
-      </div>
-    </section>
-  );
-}
-
-function StatCell({ label, value, tone }: { label: string; value: number | null; tone?: 'emerald' }) {
-  return (
-    <div className="bg-chrome/60 px-3 py-2.5">
-      <div className={`text-lg font-bold tabular-nums ${value == null ? 'text-ink-dim' : tone === 'emerald' ? 'text-positive' : 'text-ink-title'}`}>
-        {value == null ? '-' : nf(value)}
-      </div>
-      <div className="break-words text-xs uppercase tracking-wide text-ink-3">{label}</div>
     </div>
   );
 }
 
-function StageRow({
-  stage,
-  state,
-  last,
-  n,
-  open,
-  onToggle,
-}: {
-  stage: RunStage;
-  state: StageState;
-  last: boolean;
-  n: number;
-  open: boolean;
-  onToggle: () => void;
-}) {
+type FunnelCount = { name: string; value: number | null; last?: boolean };
+
+/** The four counts of a run. `after(n)` says whether the step at `n`, counted from 0, is done: a count is null until its step is. */
+export function funnelCounts(
+  family: ModelFamily,
+  { reviewed, passed, surfaced }: { reviewed: number | null; passed: number | null; surfaced: number | null },
+  after: (step: number) => boolean,
+): FunnelCount[] {
+  // The engine gives every company its score at step 2 and stops names at step 5; the radar scores at step 3 and ranks at step 4.
+  const [scoredAt, passedAt] = family === 'ew' ? [1, 4] : [2, 3];
+  return [
+    // The size of the universe is known the moment a run starts.
+    { name: 'Companies considered', value: reviewed },
+    { name: 'Scores worked out', value: after(scoredAt) ? reviewed : null },
+    { name: family === 'ew' ? 'Passing the risk gates' : 'Cleared for ranking', value: after(passedAt) ? passed : null },
+    { name: 'Surfaced', value: surfaced, last: true },
+  ];
+}
+
+/**
+ * What is left at each point of the run, each bar as wide as its share of the companies it began with. `missing` is
+ * what a count that will never come says ("Not reached"); without it a dash means not yet.
+ */
+export function Funnel({ title, counts, missing }: { title: string; counts: FunnelCount[]; missing?: string }) {
+  const from = counts[0]?.value ?? 0;
+  return (
+    <ListCard title={title} titleLook="label">
+      {counts.map(({ name, value, last }) => (
+        <li key={name} className="grid gap-[6px] pb-[12px] text-sub text-ink-2">
+          <span className="flex justify-between gap-[8px]">
+            {name}
+            <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
+              {value === null && missing ? (
+                missing
+              ) : value === null ? (
+                <>
+                  <span aria-hidden>-</span>
+                  <span className="sr-only">not yet</span>
+                </>
+              ) : (
+                nf(value)
+              )}
+            </span>
+          </span>
+          <span aria-hidden className="block h-[8px] overflow-hidden rounded-full bg-track">
+            <span className={`block h-full rounded-full ${last ? 'bg-ink' : 'bg-ink-3'}`} style={{ width: `${value && from > 0 ? Math.min(100, (value / from) * 100) : 0}%` }} />
+          </span>
+        </li>
+      ))}
+    </ListCard>
+  );
+}
+
+const QUEUED = 'Queued - starts when the run reaches this step';
+
+/** One step of a run. A step that has something to show opens to it; `stopped` and `not-run` are for a run that failed. */
+export function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage; state: StageState | 'stopped' | 'not-run'; n: number; open: boolean; onToggle: () => void }) {
   const statusId = useId();
-  const revealed = state === 'complete' || state === 'warning' || state === 'running';
-  // No per-stage second counts: doneAt was the REPLAY animation's timing, not a measured
-  // pipeline duration - an unmeasured number rendered as one (2026-08-11 audit).
-  const statusLine =
-    state === 'complete'
-      ? 'Completed'
-      : state === 'warning'
-        ? 'Completed with warnings'
-        : state === 'running'
-          ? 'Running'
-          : 'Queued - starts when the run reaches this step';
+  const failed = state === 'stopped' || state === 'not-run';
+  // A step being replayed towards the point where the run stopped has nothing to open to.
+  const revealed = state !== 'queued' && !failed && stage.output !== '';
+  const name = (
+    <>
+      <span className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-blue-tint text-sub font-bold text-blue-info">{n}</span>{' '}
+      <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink">{stage.label}</span>
+    </>
+  );
+
+  if (failed) {
+    return (
+      <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-1.5 last:border-b-0">
+        {name} <Tag kind={state === 'stopped' ? 'caution' : 'plain'}>{state === 'stopped' ? 'Stopped' : 'Not run'}</Tag>
+      </li>
+    );
+  }
 
   return (
-    <li
-      className={`relative rounded-xl border transition-all duration-300 ${
-        state === 'running'
-          ? 'border-blue-info/30 bg-blue-info/[0.06]'
-          : state === 'complete' || state === 'warning'
-            ? 'border-ink/8 bg-ink/[0.02]'
-            : 'border-transparent bg-transparent'
-      }`}
-    >
-      {!last ? <span aria-hidden className="absolute bottom-[-0.3rem] left-[1.36rem] top-[2.15rem] w-px bg-ink/8" /> : null}
+    <li className="border-b border-line last:border-b-0">
       <button
         type="button"
-        onClick={() => { if (revealed) onToggle(); }}
+        onClick={() => {
+          if (revealed) onToggle();
+        }}
+        aria-expanded={revealed ? open : undefined}
         aria-disabled={!revealed}
-        aria-describedby={!revealed ? statusId : undefined}
-        className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left aria-disabled:cursor-default"
+        aria-describedby={state === 'queued' ? statusId : undefined}
+        className="flex min-h-[52px] w-full items-center gap-[12px] py-1.5 text-left aria-disabled:cursor-default"
       >
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-          <StageDot state={state} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{n} {stage.label}</span>
-          <span
-            id={statusId}
-            className={`block text-xs ${
-              state === 'running' ? 'text-blue-info' : state === 'warning' ? 'text-accent' : state === 'complete' ? 'text-positive' : 'text-ink-dim'
-            }`}
-          >
-            {statusLine}
+        {name}
+        {state === 'complete' ? (
+          <Tag kind="good">Done</Tag>
+        ) : state === 'warning' ? (
+          // A step ends this way only when a risk gate stopped a name.
+          <Tag kind="caution">Done, some blocked</Tag>
+        ) : state === 'running' ? (
+          <Tag>Running</Tag>
+        ) : (
+          <span id={statusId} className="sr-only">
+            {QUEUED}
           </span>
-        </span>
-        <span className="hidden max-w-[45%] shrink-0 break-words text-right text-xs tabular-nums text-ink-3 sm:block">
-          {revealed ? stage.output : '-'}
-        </span>
+        )}
         {revealed ? (
-          <ChevronDown size={13} className={`shrink-0 text-ink-dim transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
         ) : null}
       </button>
       {open && revealed ? (
-        <div className="border-t border-ink/5 px-3 py-2 pl-11">
-          <p className="text-xs text-ink-2 sm:hidden">{stage.output}</p>
-          {stage.logs && stage.logs.length ? (
+        <div className="pb-[12px] pl-[40px] text-sub text-ink-2">
+          <p>{stage.output}</p>
+          {stage.logs?.length ? (
             <>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-ink-dim">What this step did</p>
-              <ul className="mt-1 space-y-0.5">
-                {stage.logs.map((l, i) => (
-                  <li key={i} className="flex gap-1.5 text-xs leading-relaxed text-ink-2">
-                    <span className="text-ink-dim">·</span>
-                    <span>{l}</span>
-                  </li>
+              <p className={`mt-2 ${kitLabelClass}`}>What this step did</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4">
+                {stage.logs.map((line) => (
+                  <li key={line}>{line}</li>
                 ))}
               </ul>
             </>
           ) : null}
-          <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-ink-dim">Sources used</p>
-          <div className="mt-1 flex flex-wrap gap-1">
-            {stage.sources.map((src) => (
-              <span key={src} className="rounded-md bg-ink/[0.04] px-1.5 py-0.5 text-xs text-ink-2">
-                {src}
-              </span>
-            ))}
-          </div>
+          <p className={`mt-2 ${kitLabelClass}`}>Sources used</p>
+          <p className="mt-1">{stage.sources.join(', ')}</p>
         </div>
       ) : null}
     </li>

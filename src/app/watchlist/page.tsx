@@ -45,8 +45,9 @@ export default async function WatchlistPage() {
   const news = counted ? { marks: counted.marks, notCounted: notCountedWords(counted.notCounted) } : undefined;
   return (
     <AppShell data={data}>
-      {/* One order on every width: the count, one line to add a name, the list, then one muted
-          line on where it all comes from (WatchTriggers draws the list's card and that line). */}
+      {/* One order on every width (v3 review, money screens, 4: names before forms): the name with Add beside it,
+          the counts in one line, the list with its one muted line on where it all comes from (WatchTriggers draws
+          both), then the alerts line and the add form. */}
       <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:max-w-none xl:pb-6">
         <WatchlistHeading />
         {soloMode ? (
@@ -55,11 +56,14 @@ export default async function WatchlistPage() {
           <WatchlistCounts rows={watchlist} simple={simple} />
         )}
 
-        <WatchlistAlerts names={watchlist}>
-          <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
-            <AddWatchRuleForm scored={soloMode ? scoredNames(data.signals) : undefined} />
-          </section>
-
+        <WatchlistAlerts
+          names={watchlist}
+          foot={
+            <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
+              <AddWatchRuleForm scored={soloMode ? scoredNames(data.signals) : undefined} />
+            </section>
+          }
+        >
           <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} groups={groupsBySymbol(data.tickers ?? [])} news={news} />
         </WatchlistAlerts>
       </div>

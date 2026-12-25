@@ -978,10 +978,10 @@ export function StaticChips({ items, label }: { items: string[]; label: string }
 export type LessonAnswer<T extends string> = { value: T; label: string; why: string };
 
 /**
- * The answers to a lesson question, as learn-lesson.html draws them, on the browser's own radio
- * buttons: before a tap every answer is 16px medium; a tap shows that answer's one-line why under it
- * (14px ink-2, the answer semibold) and tags the right one "Yes". No score: the reader may tap another.
- * Sits in a `LessonCard` under its question, with a line above the first answer, as drawn.
+ * The answers to a lesson question, as learn-lesson-v3.html draws them, on the browser's own radio
+ * buttons: each answer is its own 60px box, 16px semibold. A tap turns that box blue, shows its one-line
+ * why (12px, in ink-2: ink-3 on the blue tint is too faint to read) and tags the right one "Yes". No score:
+ * the reader may tap another. The boxes are their own cards: put them on the page under the question, not in one.
  */
 export function LessonAnswers<T extends string>({
   label,
@@ -1001,14 +1001,14 @@ export function LessonAnswers<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <ul>
+      <ul className="grid gap-[8px]">
         {answers.map((answer, index) => {
           const on = picked === answer.value;
           const nameId = `${name}-${index}-name`;
           const whyId = `${name}-${index}-why`;
           return (
-            <li key={answer.value} className="border-t border-line">
-              <label className={`flex min-h-[52px] w-full cursor-pointer items-center gap-[12px] px-[16px] py-[6px] text-left ${FOCUS_ROW}`}>
+            <li key={answer.value}>
+              <label className={`flex min-h-[60px] w-full cursor-pointer items-center gap-[12px] rounded-card border px-[16px] py-[8px] text-left ${on ? 'border-blue bg-blue-tint' : 'border-line-strong bg-panel'} ${FOCUS_ROW}`}>
                 <input
                   type="radio"
                   name={name}
@@ -1020,11 +1020,11 @@ export function LessonAnswers<T extends string>({
                   className="sr-only"
                 />
                 <span className="min-w-0 flex-1">
-                  <span id={nameId} className={`block text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
+                  <span id={nameId} className="block text-body font-semibold text-ink">
                     {answer.label}
                   </span>
                   {on ? (
-                    <span id={whyId} className="block text-sub text-ink-2">
+                    <span id={whyId} className="block text-small text-ink-2">
                       {answer.why}
                     </span>
                   ) : null}

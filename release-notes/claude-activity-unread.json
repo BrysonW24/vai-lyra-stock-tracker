@@ -1,0 +1,5 @@
+{
+  "title": "Your activity says when it could not be read",
+  "highlights": ["Your activity now says when this browser's record could not be read, with Try again. It used to say No activity yet."],
+  "bump": "patch"
+}

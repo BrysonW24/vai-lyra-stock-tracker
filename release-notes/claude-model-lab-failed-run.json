@@ -1,0 +1,8 @@
+{
+  "title": "Model Lab says where a run stopped",
+  "highlights": [
+    "If a Model Lab run cannot finish, the page now names the step it stopped at, shows the steps that were done and how far the companies got, and gives one button to run it again. A half run shows no company.",
+    "Previous runs now shows, for each run, how many companies it surfaced or the step it stopped at, and its empty page can start a run.",
+    "The run's log now names the company nearest to past winners whichever way the list is ranked."
+  ]
+}

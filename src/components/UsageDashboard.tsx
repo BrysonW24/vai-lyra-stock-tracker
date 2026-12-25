@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Clock } from 'lucide-react';
-import { getUsage, clearUsage } from '@/lib/usage-store';
+import { getUsage, clearUsage, usageReadable } from '@/lib/usage-store';
 import { openedDays, summarizeUsage } from '@/lib/usage';
 import { Action, EmptyState, HeadlineFigure, SourceLine, TextAction } from '@/components/ScreenKit';
 import { ConfirmSheet, PageHeader } from '@/components/ScreenKitForms';
@@ -53,7 +53,7 @@ const PAGE = 'mx-auto max-w-xl space-y-[12px] xl:max-w-[960px]';
 /** What this browser has counted, and the days it was counted on. */
 function readUsage() {
   const record = getUsage();
-  return { summary: summarizeUsage(record), days: openedDays(record, new Date().toISOString()) };
+  return { summary: summarizeUsage(record), days: openedDays(record, new Date().toISOString()), unread: !usageReadable() };
 }
 
 /** One dot a day, filled on a day Lyra was opened and hollow on one it was not, with both ends dated. */
@@ -122,6 +122,18 @@ export function UsageDashboard() {
   }
 
   const { summary, days } = read;
+  // A record that could not be read is not a record with nothing in it: it says so, and offers another try.
+  if (read.unread) {
+    return (
+      <div className="mx-auto max-w-xl space-y-[12px]">
+        {header}
+        <section aria-label="Your activity could not be read" className="terminal-panel rounded-panel">
+          <EmptyState icon={Clock} line="Your activity could not be read" second="What this browser keeps did not open." action={<Action onClick={() => setRead(readUsage())}>Try again</Action>} />
+        </section>
+        {source}
+      </div>
+    );
+  }
   const empty = summary.sessions === 0 && summary.surfaces.length === 0;
   if (empty) {
     return (

@@ -9,6 +9,7 @@ import { standingOn } from '@/lib/goal';
 import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
 import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
 import { readStoredSessions } from '@/lib/world/stored';
+import { readMarketMood, readMoodPast } from '@/lib/market-mood/read';
 import { rankThemes } from '@/lib/world/theme-ranks';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 import { newsAgainstUsual } from '@/lib/news/against-usual';
@@ -107,6 +108,14 @@ describe('the stand-in for Supabase', () => {
     expect(changed.charts).toBeGreaterThan(30);
     expect(changed.groups.map(({ title }) => title)).toEqual(['Trend turned', 'Crossed an average', 'Yearly high or low']);
     expect([moves.length > 0, pair !== null]).toEqual([true, true]);
+  });
+
+  it('holds a Market mood the app reads, and the same day in its past', async () => {
+    const mood = await readMarketMood(Date.now(), fetch, addressOf(server), 'sample-anon-key');
+    if (mood.status !== 'ok') throw new Error(`the mood read as ${mood.status}`);
+    expect([mood.latest.reading, mood.latest.parts.filter(({ score }) => score !== null).length]).toEqual([44, 5]);
+    const past = await readMoodPast(Date.now(), fetch, addressOf(server), 'sample-anon-key', async () => null);
+    expect(past).toEqual({ days: [mood.latest.as_of], readings: [44], index: null });
   });
 
   it('keeps a pretend buy once, with its idea, and shows one reader the scan only they have', async () => {
@@ -240,5 +249,36 @@ describe('the stand-in, with the loop test\'s rows', () => {
     await again();
     // An account kept in Australian dollars is refused, as the database refuses it.
     expect((await reader().rpc('log_buy_trade', buy)).error?.message).toContain('Cross-currency trade not supported yet');
+  });
+
+  it("keeps a holding added, changed and removed, and only in the reader's own book", async () => {
+    const DOLLARS = '00000000-0000-4000-8000-0000000100d5';
+    const dollars = reader(DOLLARS);
+    const book = async (userId: string) =>
+      (await reader(userId).from('portfolio_positions').select('*').eq('is_active', true).eq('user_id', userId)).data?.map((row) => `${row.quantity} ${row.symbol}`);
+    await fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
+
+    const added = await dollars
+      .from('portfolio_positions')
+      .insert([{ user_id: DOLLARS, symbol: 'NWRB', quantity: 5, average_buy_price: 80, brokerage_fee: 0, purchase_date: null, notes: null, is_active: true }])
+      .select()
+      .single();
+    expect(added.error).toBeNull();
+    expect(added.data).toMatchObject({ user_id: DOLLARS, symbol: 'NWRB', quantity: 5 });
+    expect(await book(DOLLARS)).toEqual(['5 NWRB']);
+    expect(await book(READER)).toEqual([]);
+
+    const id = added.data!.id as string;
+    expect((await dollars.from('portfolio_positions').update({ quantity: 7 }).eq('id', id).eq('user_id', DOLLARS)).error).toBeNull();
+    expect(await book(DOLLARS)).toEqual(['7 NWRB']);
+
+    // Another reader can neither change it nor add one under this reader's name.
+    await reader().from('portfolio_positions').update({ quantity: 1 }).eq('id', id);
+    expect((await reader().from('portfolio_positions').insert({ user_id: DOLLARS, symbol: 'KO', quantity: 1, average_buy_price: 60 }).select().single()).error?.code).toBe('42501');
+    expect(await book(DOLLARS)).toEqual(['7 NWRB']);
+
+    expect((await dollars.from('portfolio_positions').update({ is_active: false }).eq('id', id).eq('user_id', DOLLARS)).error).toBeNull();
+    expect(await book(DOLLARS)).toEqual([]);
+    await fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
   });
 });
