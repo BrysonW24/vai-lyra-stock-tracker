@@ -128,3 +128,16 @@ it('breaks the line at a day with no close and never joins across it', () => {
   // Two pieces: the pen is lifted once, over the missing day.
   expect(path.match(/M/g)).toHaveLength(2);
 });
+
+it('puts a contract and an insider purchase before the reasons from its prices, three at most, on that name alone', () => {
+  const sourced = { AAA: [{ short: 'US Army contract, US$48m so far', long: 'US Army contract, signed 10 Dec, US$48m committed so far' }, { short: 'An officer bought US$1.0m', long: 'An officer bought US$1.0m of shares on 8 Dec' }] };
+  render(<SimpleSetups data={account([strong('AAA', { distanceFromLow: 4.2 }), strong('BBB', { score: 80 })])} sourced={sourced} />);
+  const drawn = names().map((row) => [...row.querySelectorAll('[data-reasons] [aria-hidden]')].map((tag) => tag.textContent));
+  expect(drawn).toEqual([['US Army contract, US$48m so far', 'An officer bought US$1.0m', 'Volume 2x usual'], ['Volume 2x usual']]);
+  expect(within(names()[0]!).getByRole('link', { name: /signed 10 Dec/ })).toBeTruthy();
+});
+
+it('never lists a name for a contract alone: which names are ones to watch does not change', () => {
+  render(<SimpleSetups data={account([strong('WHY'), strong('NONE', { volumeRatio: 1 })])} sourced={{ NONE: [{ short: 'US Army contract', long: 'US Army contract' }] }} />);
+  expect(names()).toHaveLength(1);
+});
