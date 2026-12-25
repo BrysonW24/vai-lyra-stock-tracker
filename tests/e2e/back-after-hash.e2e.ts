@@ -103,6 +103,51 @@ test('the Telegram guide comes back on the part it was left on', async ({ page }
   expect(await sameLoad(page)).toBe(true);
 });
 
+/**
+ * Two # links on one app page, one pressed twice, then every step Back and Forward. These steps were walked on
+ * Privacy's contents list until its text was folded by its headings; the guide's parts are the links of that kind now.
+ */
+test('after two parts of the Telegram guide, one pressed twice, every step Back and Forward shows its own part', async ({ page }) => {
+  await open(page, '/telegram');
+  const part = (name: string) => page.getByRole('navigation', { name: 'Setup type' }).getByRole('link', { name });
+  const marked = (name: string) => expect(part(name)).toHaveAttribute('aria-current', 'page');
+  await part('Alerts').click();
+  await at(page, '/telegram#alerts');
+  await marked('Alerts');
+  await part('Commands').click();
+  await part('Commands').click();
+  await at(page, '/telegram#commands');
+  await marked('Commands');
+  await page.getByRole('link', { name: 'Lyra home' }).first().click();
+  await expect(part('Commands')).toHaveCount(0);
+  // Fully arrived first, as in the test above.
+  await title(page, 'Which stocks are bouncing back?');
+
+  await page.goBack();
+  await at(page, '/telegram#commands');
+  await marked('Commands');
+  // The link pressed twice made one step, not two: the next Back is the part before it.
+  await page.goBack();
+  await at(page, '/telegram#alerts');
+  await marked('Alerts');
+  await expect(part('Commands')).not.toHaveAttribute('aria-current', 'page');
+  expect(await sameLoad(page)).toBe(true);
+  await page.goBack();
+  await at(page, '/telegram');
+  await expect(part('Alerts')).not.toHaveAttribute('aria-current', 'page');
+
+  await page.goForward();
+  await at(page, '/telegram#alerts');
+  await marked('Alerts');
+  await page.goForward();
+  await at(page, '/telegram#commands');
+  await marked('Commands');
+  await page.goForward();
+  await at(page, '/');
+  await expect(part('Commands')).toHaveCount(0);
+  expect(await sameLoad(page)).toBe(true);
+});
+
 // Ten times over: it opened at the top about one run in five on GitHub, when the page finished loading before React
 // showed its text. The browser had stopped looking for the section by then, so the page now brings the reader there.
 for (let run = 1; run <= 10; run += 1) test(`a copied # link opens at its section, and Back returns to it (${run} of 10)`, async ({ page }) => {
