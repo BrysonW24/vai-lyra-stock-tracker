@@ -105,9 +105,9 @@ export function SimpleCheckNext({
   );
   if (rows.length === 0 && reports.length === 0) return card('Nothing new');
   const shown: Array<NextAction | string> = [...urgent, ...reports, ...rest].slice(0, SHOWN);
-  // "Now strong" and a score chip are the score talking. Judged from the rows before today's reports load, so the
-  // line does not come and go under the reader.
-  const aboutScore = rows.some((a) => a.kind === 'watch_setup');
+  // "Now strong" and a score chip are the score talking, so the line shows only when such a row is on the card.
+  // Judged from the rows as they stand before today's reports load, so the line does not come and go under the reader.
+  const aboutScore = [...urgent, ...rows.filter((a) => a.kind !== 'review_position' && !listed.has(a.symbol))].slice(0, SHOWN).some((a) => a.kind === 'watch_setup');
   return card(undefined, (
     <>
     <ul>

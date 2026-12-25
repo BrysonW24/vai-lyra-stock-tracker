@@ -73,7 +73,6 @@ const watched = {
   triggerState: 'triggered', signalStatus: 'strong_setup', scanned: true,
 } as unknown as WatchlistRow;
 
-/** Every screen that carries the label, by the file that draws the score, each as a person would meet it. */
 /** A screen to draw. Some show the score only once opened, saved to, or answered by the server. */
 interface Shown {
   draw: () => ReactElement;
@@ -85,6 +84,7 @@ interface Shown {
   answers?: Record<string, unknown>;
 }
 
+/** Every screen that carries the label, by the file that draws the score, each as a person would meet it. */
 const LABELLED: Record<string, (() => ReactElement) | Shown> = {
   'src/components/simple/SimpleSetups.tsx': () => <SimpleSetups data={account} />,
   'src/components/simple/SimpleScores.tsx': () => <SimpleScores data={account} />,
@@ -289,6 +289,28 @@ describe('every screen that shows the score carries the label', () => {
       expect(labels(page).every((label) => label.textContent === SCORE_PASSED)).toBe(true);
     });
   }
+});
+
+describe('What to check next on Home', () => {
+  const loss = (symbol: string) => ({ symbol, unrealisedPnl: -900, marketValue: 2100, riskState: 'elevated' });
+  const strongName = [{ symbol: 'ZZZ', companyName: 'Zed', score: 91, status: 'strong_setup' as const }];
+  const card = (losses: string[]) => {
+    verdict('too_early');
+    return render(<SimpleCheckNext signals={strongName} portfolio={losses.map(loss)} watchlist={[]} />).container;
+  };
+
+  it('has no line when the rows are all the reader\'s own losses and the strong name is off the card', () => {
+    const page = card(['AAA', 'BBB', 'CCC']);
+    expect(page.textContent).toContain('Against cost');
+    expect(page.textContent).not.toContain('ZZZ');
+    expect(labels(page)).toEqual([]);
+  });
+
+  it('has the line when a strong name is on the card with a loss', () => {
+    const page = card(['AAA']);
+    expect(page.textContent).toContain('ZZZ');
+    expect(labels(page).length).toBe(1);
+  });
 });
 
 describe('the lists of screens', () => {
