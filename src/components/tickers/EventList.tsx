@@ -13,6 +13,9 @@ export function byYear(items: readonly NewItem[]): { year: string; items: NewIte
   return years;
 }
 
+/** "Insider purchases, contracts and results". */
+const listed = (kinds: readonly string[]) => [kinds.slice(0, -1).join(', '), kinds.at(-1)].filter(Boolean).join(' and ').replace(/^./, (c) => c.toUpperCase());
+
 /**
  * The full list behind "Everything older" (mockups/ticker-v3.html, frame 1f, whose notes say it "opens the full list
  * of events"). The list itself is not drawn, so it is the same rows as What is new, a card a year. Kit pieces only.
@@ -21,7 +24,7 @@ export function EventList({ symbol, items, failed, cut }: EventsRead & { symbol:
   const sources = sourcesOf(items);
   return (
     <>
-      {failed.length > 0 ? <Notice kind="trouble" headline={`${failed.join(' and ').replace(/^./, (c) => c.toUpperCase())} did not load.`} lines={['They are missing here, not empty.']} /> : null}
+      {failed.length > 0 ? <Notice kind="trouble" headline={`${listed(failed)} did not load.`} lines={['They are missing here, not empty.']} /> : null}
       {items.length === 0 && failed.length === 0 ? (
         <EmptyState line={`Nothing stored about ${symbol} yet`} second="Lyra lists insider purchases, US government contracts and results here." />
       ) : null}

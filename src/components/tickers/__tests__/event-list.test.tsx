@@ -63,6 +63,12 @@ describe('what the list reads', () => {
     expect(await eventsFor(database({}), 'NWR', NOW)).toEqual({ items: [], failed: [], cut: false });
   });
 
+  it('says results are missing for a scanned company with none kept, and not for one read and found empty', async () => {
+    expect((await eventsFor(database({}), 'NVDA', NOW)).failed).toEqual(['results']);
+    kept.quarters.mockResolvedValue({ cik: 1, newestEnd: null, quarters: [] });
+    expect((await eventsFor(database({}), 'NVDA', NOW)).failed).toEqual([]);
+  });
+
   it('asks nothing for an ASX company, and says when a kind was cut short', async () => {
     expect(await eventsFor(database({ insider_buys: 'broken' }), 'NWR.AX', NOW)).toEqual({ items: [], failed: [], cut: false });
     const many = Array.from({ length: MOST_OF_A_KIND + 1 }, (_, n) => award('2026-01-15', n));
@@ -87,6 +93,11 @@ describe('the list', () => {
     await show({ insider_buys: 'broken', gov_awards: 'broken' });
     expect(screen.getByRole('alert').textContent).toContain('Insider purchases and contracts did not load.');
     expect(screen.queryByText(/Nothing stored/)).toBeNull();
+  });
+
+  it('names three kinds in one sentence', () => {
+    render(<EventList symbol="NVDA" items={[]} cut={false} failed={['insider purchases', 'contracts', 'results']} />);
+    expect(screen.getByRole('alert').textContent).toContain('Insider purchases, contracts and results did not load.');
   });
 
   it('says so when nothing is stored', async () => {

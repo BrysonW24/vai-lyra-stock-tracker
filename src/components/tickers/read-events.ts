@@ -3,6 +3,7 @@ import { newestResults, olderResults } from '@/components/tickers/results-item';
 import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
 import { awardReason, insiderReason, usSymbols, withoutCopies, type SourcedReason } from '@/lib/ingestion/sourced-reasons';
 import { localDayIso } from '@/lib/local-day';
+import { SCANNED_NAMES } from '@/lib/sec/names';
 import { keptFilingIndex } from '@/lib/sec/filings-live';
 import { keptQuarters } from '@/lib/sec/read';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -62,6 +63,8 @@ export async function eventsFor(db: Db | null, symbol: string, now = new Date())
     keptQuarters(name).catch(() => null),
     keptFilingIndex(name).catch(() => null),
   ]);
+  // Results are read for scanned names only. Nothing kept for one is a gap: not read yet, or the store did not answer.
+  const noResults = !quarters && SCANNED_NAMES.some(([scanned]) => scanned === name);
   const wanted = new Set([name]);
   const today = localDayIso(now);
   const reasons = [...(buys ?? []).map((row) => insiderReason(row, wanted)), ...(awards ?? []).map((row) => awardReason(row, wanted))]
@@ -72,7 +75,7 @@ export async function eventsFor(db: Db | null, symbol: string, now = new Date())
   return {
     // A steady sort: two items of one day keep the order the reads gave them.
     items: items.sort((a, b) => b.day.localeCompare(a.day)),
-    failed: [...(buys ? [] : ['insider purchases']), ...(awards ? [] : ['contracts'])],
+    failed: [...(buys ? [] : ['insider purchases']), ...(awards ? [] : ['contracts']), ...(noResults ? ['results'] : [])],
     cut: [buys, awards].some((rows) => (rows?.length ?? 0) >= MOST_OF_A_KIND),
   };
 }
