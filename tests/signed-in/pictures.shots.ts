@@ -1,3 +1,4 @@
+import { DID_IT_PAY_STATES } from './did-it-pay-states';
 import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
@@ -225,6 +226,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   // Every lesson as a tile led by its picture.
   ...LESSONS_LIST_STATES,
   ...SPAN_STATES,
+  // One pretend trade as its own page: it paid, it did not, sold early, and no result yet.
+  ...DID_IT_PAY_STATES,
 ];
 
 /** A finger needs 44px. */

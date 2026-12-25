@@ -20,6 +20,9 @@ import type { Level, Move, PretendCounts, PretendTrade, ResultStep } from '@/lib
 /** The row's own address: "See it in Track Record" ends here, with no stock and no person named in it. */
 export const PRETEND_TRADES_ID = 'pretend-trades';
 
+/** One trade's own page. */
+export const didItPayHref = (id: string): string => `/track-record/trade/${encodeURIComponent(id)}`;
+
 export type PretendTradesState = PretendTradesReply | { state: 'loading' };
 
 /** The signed-in person's own read. Not asked for at all when `mine` is false: a visitor has none. */
@@ -55,7 +58,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_MS = 86_400_000;
 
 /** "23 Nov", or "23 Nov 2025" once it is far enough from today to be read as the wrong year. */
-function dayOf(iso: string, now: Date, weekday = false): string {
+export function dayOf(iso: string, now: Date, weekday = false): string {
   const at = new Date(`${iso}T12:00:00Z`);
   const year = Math.abs(at.getTime() - now.getTime()) > 300 * DAY_MS ? ` ${at.getUTCFullYear()}` : '';
   return `${weekday ? `${WEEKDAYS[at.getUTCDay()]} ` : ''}${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}${year}`;
@@ -65,7 +68,7 @@ type Tone = 'up' | 'down' | 'flat';
 const TONE: Record<Tone, string> = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink-2' };
 
 /** A move to one place, rounded as `sideOfIndex` rounds it, so the words and the counts always agree. Never "-0.0%". */
-function moveWords(pct: number): { text: string; tone: Tone } {
+export function moveWords(pct: number): { text: string; tone: Tone } {
   const value = Number(pct.toFixed(1)) || 0;
   return { text: `${value > 0 ? '+' : ''}${value.toFixed(1)}%`, tone: value > 0 ? 'up' : value < 0 ? 'down' : 'flat' };
 }
@@ -75,7 +78,7 @@ const indexWords = (move: Move): string => (move.indexPct === null ? 'No index p
 const INDEX_NAMES: Record<string, string> = { QQQ: 'Nasdaq-100', 'STW.AX': 'ASX 200' };
 
 /** "the Nasdaq-100 fund", or both when the trades are in two markets. "the index" when none is kept. */
-function indexNames(trades: readonly { indexSymbol: string | null }[]): string {
+export function indexNames(trades: readonly { indexSymbol: string | null }[]): string {
   const names = Object.keys(INDEX_NAMES).filter((symbol) => trades.some((trade) => trade.indexSymbol === symbol)).map((symbol) => INDEX_NAMES[symbol]);
   return names.length ? `the ${names.join(' or ')} fund` : 'the index';
 }
@@ -143,7 +146,7 @@ function LevelLine({ name, level, money, now }: { name: string; level: Level | n
   );
 }
 
-function stepWords(step: ResultStep, now: Date): string {
+export function stepWords(step: ResultStep, now: Date): string {
   if (step.state === 'not_read') return 'Not read yet';
   if (step.late && step.dueOn) return `Due since ${dayOf(step.dueOn, now)}`;
   return step.dueOn ? `Due ${dayOf(step.dueOn, now)}` : 'Not due yet';
@@ -189,6 +192,12 @@ function IdeaRow({ trade, now }: { trade: PretendTrade; now: Date }) {
           {trade.sold ? <Line name={`Sold ${dayOf(trade.sold.on, now, true)}`} move={trade.sold.move} words="No price" /> : null}
           <LevelLine name="Target" level={trade.target} money={money} now={now} />
           <LevelLine name="Stop" level={trade.stop} money={money} now={now} />
+          {/* The same trade as a picture, on its own page. The address holds the trade's id: no stock and no person. */}
+          <li className="pb-[4px] pt-[8px]">
+            <Action quiet href={didItPayHref(trade.id)}>
+              Did it pay?
+            </Action>
+          </li>
         </ul>
       }
     />

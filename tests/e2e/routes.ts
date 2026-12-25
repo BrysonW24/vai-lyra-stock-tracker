@@ -29,6 +29,8 @@ export const DYNAMIC: Record<string, string> = {
   '/themes/[slug]/[part]': '/themes/cybersecurity/what-they-sell',
   '/themes/[slug]/[part]/all': '/themes/cybersecurity/funds/all',
   '/themes/[slug]/idea': '/themes/cybersecurity/idea',
+  // One pretend trade's own page. CI has no accounts, so the page says a pretend trade is kept on an account.
+  '/track-record/trade/[id]': '/track-record/trade/3f6f2a51-6a0e-4a4f-9f6d-0d1c6c1f0a01',
   '/tickers/[symbol]': '/tickers/NVDA',
   '/tickers/[symbol]/events': '/tickers/NVDA/events',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
