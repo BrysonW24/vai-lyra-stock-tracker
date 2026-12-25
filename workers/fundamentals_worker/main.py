@@ -5,16 +5,21 @@ Coordinates fetching fundamentals, computing valuation metrics, and persistence.
 Entry point: run_fundamentals_worker(settings, repo).
 
 Guarded: never fatally crashes; logs issues and continues.
+
+The step has a time limit, so a longer list cannot use up the nightly job and cost readers the digest that runs
+after it. Tonight's order is worked out in tonight.py, and what is not reached is first in line the next night.
 """
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
-from typing import Any
+import time
+from datetime import date, datetime, timezone
+from typing import Any, Callable
 
 from workers.finnhub_http import skip_without_key
 from workers.fundamentals_worker.fundamentals_provider import create_fundamentals_provider
+from workers.fundamentals_worker.tonight import last_reads, result_days, tonights_order
 from workers.fundamentals_worker.valuation_engine import compute_valuation
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -23,8 +28,24 @@ from workers.stock_scanner.provenance_columns import upsert_with_provenance
 
 logger = logging.getLogger(__name__)
 
+# About 210 companies at two calls each. 99 take under four minutes, so today's list is still read whole every night.
+TIME_LIMIT_SECONDS = 480
 
-def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dict[str, Any]:
+
+def _in_tonights_order(repo: SupabaseRepository, tickers: list[Any], today: date) -> tuple[list[Any], bool]:
+    """The companies to read, and whether any was already read today. The list as it stands when the stored dates cannot be read."""
+    try:
+        read_on = last_reads(repo.client, today)
+        order = tonights_order(tickers, read_on, result_days(repo.client, today), today)
+        return order, any(read_on.get(ticker.symbol.upper(), date.min) >= today for ticker in tickers)
+    except Exception as e:
+        logger.warning(f"Could not read when each company was last read ({type(e).__name__}): reading the list in its usual order")
+        return tickers, False
+
+
+def run_fundamentals_worker(
+    settings: Settings, repo: SupabaseRepository, clock: Callable[[], float] = time.monotonic
+) -> dict[str, Any]:
     """
     Run the fundamentals worker: fetch, compute valuation, and persist.
 
@@ -37,8 +58,10 @@ def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dic
             "snapshots_persisted": 0,
             "metrics_persisted": 0,
             "tickers_processed": 0,
+            "left_for_next_run": 0,
             "error": None,
         }
+        started = clock()
 
         # Load active tickers
         tickers = repo.load_active_tickers()
@@ -68,7 +91,21 @@ def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dic
         snapshots_persisted = 0
         metrics_persisted = 0
 
+        read_today = False
+        if persist_live:
+            tickers, read_today = _in_tonights_order(repo, tickers, snapshot_date.date())
+            if not tickers:
+                logger.info("Every company has already been read today: nothing to do")
+                summary["status"] = "success"
+                summary["tickers_processed"] = 0
+                return summary
+
+        tried = 0
         for ticker in tickers:
+            if clock() - started >= TIME_LIMIT_SECONDS:
+                logger.info(f"Stopped at the time limit: {tried} companies read, {len(tickers) - tried} left for the next run")
+                break
+            tried += 1
             try:
                 fundamentals = provider.fetch_fundamentals(ticker.symbol)
                 if fundamentals is None:
@@ -104,6 +141,8 @@ def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dic
                 logger.error(f"Failed to process {ticker.symbol}: {e}")
                 continue
 
+        summary["tickers_processed"] = tried
+        summary["left_for_next_run"] = len(tickers) - tried
         summary["fundamentals_fetched"] = fundamentals_fetched
         summary["snapshots_persisted"] = snapshots_persisted
         summary["metrics_persisted"] = metrics_persisted
@@ -118,10 +157,14 @@ def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dic
         # to fall straight through to "success" - so a wrong endpoint, a revoked key, or a rate
         # limit on every call would have looked like a clean night forever. An empty universe is
         # handled above (no_tickers); this is "we asked about N names and learned nothing".
-        if persist_live and len(tickers) > 0 and fundamentals_fetched == 0:
+        # A second run the same day is the exception: it asks only what the first run did not get, which can be
+        # just the companies the source has nothing for, and the first run already showed the source answers.
+        if persist_live and tried > 0 and fundamentals_fetched == 0 and read_today:
+            logger.info(f"Nothing new for {tried} companies; others were already read today")
+        elif persist_live and tried > 0 and fundamentals_fetched == 0:
             summary["status"] = "failed"
             summary["error"] = (
-                f"the live provider returned fundamentals for 0 of {len(tickers)} tickers - every "
+                f"the live provider returned fundamentals for 0 of {tried} tickers - every "
                 "call failed or came back empty (see the warnings above for the provider error)"
             )
             logger.error(summary["error"])
