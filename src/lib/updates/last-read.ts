@@ -64,7 +64,10 @@ export async function latestReadForPage(now: Date = new Date(), saved: () => Pro
       const copy = await saved().catch(() => null);
       return copy ? { read: copy, figures: null, failed: { lastGoodAt: null, saved: true } } : { read: null, figures: null, failed: { lastGoodAt: null } };
     }
-    if (!asked || now.getTime() - asked.atMs >= COPY_ASK_EVERY_MS) asked = { copy: await saved().catch(() => null), atMs: now.getTime() };
+    if (!asked || now.getTime() - asked.atMs >= COPY_ASK_EVERY_MS) {
+      // An ask that brings nothing may be the database failing too: the copy from the ask before stays.
+      asked = { copy: (await saved().catch(() => null)) ?? asked?.copy ?? null, atMs: now.getTime() };
+    }
     if (asked.copy && isNewerRead(asked.copy, kept.read)) return { read: asked.copy, figures: null, failed: { lastGoodAt: null, saved: true } };
     return { read: kept.read, figures: kept.figures, failed: { lastGoodAt: kept.at } };
   }

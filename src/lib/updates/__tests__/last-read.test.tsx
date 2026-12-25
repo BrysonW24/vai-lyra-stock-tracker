@@ -128,6 +128,21 @@ describe('the newer of the read this server holds and the database copy', () => 
     expect(await latestReadForPage(minutesOn(3), async () => { throw new Error('database away'); })).toEqual(held);
   });
 
+  it('keeps showing the copy when a later ask brings nothing or fails', async () => {
+    await heldThenDown();
+    const shown = { read: monday, figures: null, failed: { lastGoodAt: null, saved: true } };
+    expect(await latestReadForPage(TUESDAY, async () => monday)).toEqual(shown);
+    const nothing = vi.fn().mockResolvedValue(null);
+    expect(await latestReadForPage(minutesOn(1), nothing)).toEqual(shown);
+    const fails = vi.fn().mockRejectedValue(new Error('database away'));
+    expect(await latestReadForPage(minutesOn(2), fails)).toEqual(shown);
+    // Each of those was a real ask, and each still counts its minute.
+    expect(nothing).toHaveBeenCalledTimes(1);
+    expect(fails).toHaveBeenCalledTimes(1);
+    await latestReadForPage(new Date(minutesOn(2).getTime() + 30_000), fails);
+    expect(fails).toHaveBeenCalledTimes(1);
+  });
+
   it('asks the database at most once a minute, and starts again once the store has answered', async () => {
     await heldThenDown();
     const saved = vi.fn().mockResolvedValue(monday);
