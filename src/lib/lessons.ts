@@ -7,8 +7,9 @@ import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 /**
  * Learn's lessons (learn-lesson.html): short cards a thumb can tap through, one idea per card, one
  * question, then a win. Lessons are written here as data, in plain words, and served as they are: no
- * model writes or serves one. Every example is a made-up name or a made-up shape and says so; no lesson
- * is about a named share, and none says to buy or sell.
+ * model writes or serves one. Every figure is made up and says so. A well-known ticker may stand over made-up
+ * figures in a picture's `caption` ("MSFT · made-up figures") and nowhere else: no lesson says anything about a
+ * real company, and none says to buy or sell.
  *
  * Only tracks with written lessons are listed. More tracks join this list as their lessons are written
  * and approved (the proposed list is in learn-home.html).
@@ -28,7 +29,7 @@ export type LessonPicture = { label: string; caption: string } & (
   /** Amounts side by side, each a share of `of`. Rows with no `tone` are grey, the last in the accent. `mark` is one height to read them all against. */
   | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string; tone?: 'quiet' | 'accent' | 'positive' | 'negative' }>; of: number; mark?: { at: number; name: string } }
   /** A shape with its parts named on it (`MarkedChart`), and signs to tick off under it. */
-  | ({ kind: 'marked'; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
+  | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
   /** A drawing of its own, for an idea no chart above can show (`LessonSketch`). */
   | ({ kind: 'sketch'; /** Short sentences under the drawing that say how to read it. */ note?: string[] } & Sketch)
 );
@@ -60,7 +61,7 @@ export type TryScreen = keyof typeof TRY_SCREENS;
 
 export type LessonCardData =
   /**
-   * A whole lesson on one card, picture first (learn-lesson-visuals-1-9-b-v3.html): the picture, one headline that says
+   * A whole lesson on one card, picture first (learn-lesson-visuals-1-9-c-v3.html): the picture, one headline that says
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
@@ -732,7 +733,7 @@ export const TRACKS: Track[] = [
               marks: [{ at: 7, kind: 'buy' }],
               labels: [
                 { says: 'Felt safest, $160', look: 'tip', side: 'over', at: 7, value: 160 },
-                { says: 'Then $120', look: 'plain', at: 11, value: 92 },
+                { says: 'Then $120', look: 'plain', side: 'under', at: 11, value: 120 },
               ],
               days: ['Week 1', 'Week 12'],
               label: 'A made-up share rises from $80 to $160 by week 8, is bought there, then falls back to $120 by week 12',
@@ -767,14 +768,20 @@ export const TRACKS: Track[] = [
           {
             kind: 'picture',
             picture: {
-              kind: 'amounts',
-              rows: [
-                { name: 'First trade', value: 500, text: '$500', tone: 'quiet' },
-                { name: 'Second, to win it back', value: 1000, text: '$1,000', tone: 'accent' },
-                { name: 'Third', value: 2000, text: '$2,000', tone: 'negative' },
+              kind: 'marked',
+              lines: [{ look: 'own', steps: true, points: [500, 1000, 2000, 2000] }],
+              top: 2600,
+              bottom: 0,
+              grid: [500, 1000, 2000],
+              marks: [{ at: 1, value: 500, kind: 'results' }, { at: 2, value: 1000, kind: 'results' }],
+              markName: 'A loss',
+              labels: [
+                { says: '$500', look: 'tip', side: 'over', at: 0.5, value: 500 },
+                { says: '$1,000', look: 'tip', side: 'over', at: 1.5, value: 1000 },
+                { says: '$2,000', look: 'tip', side: 'over', at: 2.5, value: 2000 },
               ],
-              of: 2000,
-              label: 'Three trades in one made-up day, each twice the last',
+              days: ['Morning', 'Close'],
+              label: 'Trade size through one made-up day: $500, then $1,000 after a loss, then $2,000 after another loss',
               caption: 'A made-up day',
             },
             line: 'Each trade gets bigger.',
@@ -807,22 +814,31 @@ export const TRACKS: Track[] = [
           {
             kind: 'picture',
             picture: {
-              kind: 'amounts',
-              rows: [
-                { name: '10 trades', value: 100, text: '$100 in fees', tone: 'quiet' },
-                { name: '50 trades', value: 500, text: '$500', tone: 'accent' },
-                { name: '200 trades', value: 2000, text: '$2,000', tone: 'negative' },
+              kind: 'marked',
+              lines: [
+                { look: 'up', points: [10000, 10150, 10050, 10300, 10250, 10450, 10400, 10600, 10700, 10650, 10850, 11000] },
+                // The same share, less $2,000 of fees spread evenly over the year.
+                { look: 'own', points: [10000, 9968, 9686, 9755, 9523, 9541, 9309, 9327, 9245, 9014, 9032, 9000] },
               ],
-              of: 2000,
-              label: 'What a made-up $10 fee adds up to in a year',
-              caption: 'A made-up year of fees',
+              top: 11600,
+              bottom: 7600,
+              grid: [11000, 10000, 9000],
+              shade: { from: 0, to: 11, tone: 'negative', line: 1 },
+              labels: [
+                { says: 'Left alone, $11,000', look: 'plain', at: 11, value: 11000 },
+                { says: 'Fees, $2,000', look: 'tip', side: 'over', at: 10, value: 9240 },
+                { says: 'Traded 200 times, $9,000', look: 'plain', side: 'under', at: 11, value: 9000 },
+              ],
+              days: ['Jan', 'Dec'],
+              label: 'One made-up share over a year, from $10,000: left alone it ends at $11,000, and traded 200 times it ends at $9,000, with $2,000 gone in fees',
+              caption: 'A made-up year, $10,000 put in',
             },
             line: 'More trades, more fees.',
             lines: [
               'Doing nothing is a choice, and often a good one.',
               'Many days have no setup that fits your plan.',
-              'Say each trade costs $10, a made-up fee.',
-              'Two hundred trades cost $2,000 before any of them wins or loses.',
+              'Say each trade costs $10, a made-up fee, and the trades neither win nor lose.',
+              'Two hundred trades cost $2,000.',
             ],
             tryIt: { screen: 'paper-bot', does: 'read its fees line' },
           },
@@ -907,12 +923,12 @@ export const TRACKS: Track[] = [
               marks: [{ at: 11, kind: 'dividend' }],
               labels: [
                 { says: 'Back near its average', look: 'tip', side: 'over', at: 11, value: 52 },
-                { says: 'Price', look: 'plain', at: 19, value: 67 },
-                { says: 'Average', look: 'plain', at: 19, value: 51 },
+                { says: 'Price', look: 'plain', at: 19, value: 68 },
+                { says: 'Average', look: 'plain', side: 'under', at: 2, value: 42.2 },
               ],
               days: ['Jan', 'Mar', 'May'],
               label: 'A made-up price rises from January to May, staying above its dashed average and coming back near it in March',
-              caption: 'A made-up share over 5 months',
+              caption: 'MSFT · made-up figures',
             },
             line: 'Above a rising average, the trend is up.',
             lines: [
@@ -953,11 +969,11 @@ export const TRACKS: Track[] = [
               marks: [{ at: 6, kind: 'dividend' }, { at: 13, kind: 'dividend' }, { at: 20, kind: 'dividend' }],
               labels: [
                 { says: 'Resistance, $60', look: 'plain', at: 0, value: 60 },
-                { says: 'Support, $40', look: 'plain', at: 0, value: 34 },
+                { says: 'Support, $40', look: 'plain', side: 'under', at: 0, value: 40 },
               ],
               days: ['Jan', 'Feb', 'Mar'],
               label: 'A made-up price moves between a floor at $40, which it touches three times, and a ceiling at $60',
-              caption: 'A made-up share over 3 months',
+              caption: 'AAPL · made-up figures',
             },
             line: 'Price keeps turning at the same levels.',
             lines: [
@@ -1006,7 +1022,7 @@ export const TRACKS: Track[] = [
                 { name: 'Price close to its low' },
               ],
               label: 'A made-up share falls hard from $60 to $32, then steadies and starts to turn in the last three weeks',
-              caption: 'A made-up share over 12 weeks',
+              caption: 'ADBE · made-up figures',
             },
             line: 'Lyra looks for a fall that is starting to turn.',
             lines: [
@@ -1047,7 +1063,7 @@ export const TRACKS: Track[] = [
               of: 2,
               mark: { at: 1, name: 'A normal day, 1.0x' },
               label: 'How busy three made-up days were, each with the same 3% rise',
-              caption: 'Three made-up days',
+              caption: 'NVDA · three made-up days',
             },
             line: 'The same rise means more on a busy day.',
             lines: [
@@ -1451,44 +1467,28 @@ export const TRACKS: Track[] = [
             kind: 'picture',
             picture: {
               kind: 'sketch',
-              size: [256, 180],
+              size: [256, 156],
               parts: [
-                { box: [2, 56, 56, 60], round: 10, fill: 'one', faint: 0.14, edge: 'one' },
-                { says: '82', at: [30, 90], lean: 'middle', look: 'large' },
-                { says: 'score', at: [30, 106], lean: 'middle', look: 'quiet' },
-                { line: '62,86 76,86', ink: 'ink', thick: 2 },
-                { line: '71,81 76,86 71,91', ink: 'ink', thick: 2 },
-                { box: [80, 4, 174, 38], round: 10, fill: 'well' },
-                { says: 'Why', at: [88, 20] },
-                { says: 'Your reason', at: [88, 35], look: 'quiet' },
-                { line: '226,12 246,12', ink: 'quiet', thick: 2 },
-                { line: '226,18 246,18', ink: 'quiet', thick: 2 },
-                { line: '226,24 236,24', ink: 'quiet', thick: 2 },
-                { box: [80, 48, 174, 38], round: 10, fill: 'well' },
-                { says: 'Entry', at: [88, 64] },
-                { says: 'The price you wait for', at: [88, 79], look: 'quiet' },
-                { line: '224,66 248,66', ink: 'one', thick: 1.5, dash: '3 2' },
-                { line: '224,55 231,59 236,57 243,66', ink: 'ink', thick: 2 },
-                { dot: [243, 66], ink: 'one', size: 3.5 },
-                { box: [80, 92, 174, 38], round: 10, fill: 'well' },
-                { says: 'Size', at: [88, 108] },
-                { says: 'What you can lose', at: [88, 123], look: 'quiet' },
-                { box: [224, 101, 24, 10], round: 3, fill: 'rule' },
-                { box: [224, 101, 8, 10], round: 3, fill: 'one' },
-                { box: [80, 136, 174, 38], round: 10, fill: 'well' },
-                { says: 'Exit', at: [88, 152] },
-                { says: 'Where the idea is wrong', at: [88, 167], look: 'quiet' },
-                { line: '224,154 248,154', ink: 'two', thick: 1.5, dash: '3 2' },
-                { line: '224,142 233,146 239,149 244,154', ink: 'ink', thick: 2 },
+                { box: [160, 87, 90, 36], round: 4, fill: 'two', faint: 0.14 },
+                { line: '40,87 250,87', ink: 'one', thick: 1.5, dash: '5 3' },
+                { line: '40,123 250,123', ink: 'two', thick: 1.5, dash: '5 3' },
+                { says: 'Entry', at: [0, 91] },
+                { says: 'Exit', at: [0, 127] },
+                { says: 'Size: what', at: [205, 103], lean: 'middle' },
+                { says: 'you can lose', at: [205, 117], lean: 'middle' },
+                { line: '40,105 75,91.5 110,96 145,78 180,64.5 215,69 250,51', ink: 'ink', thick: 2.5 },
+                { dot: [250, 51], ink: 'one', size: 4.5 },
+                { says: 'Score 82', at: [242, 41], lean: 'end' },
+                { line: '40,150 250,150', ink: 'rule' },
               ],
-              label: 'A score of 82 leads to a plan of four written lines: why, entry, size and exit',
-              caption: 'A made-up score',
+              label: 'A share with a score of 82, and the plan drawn on its chart: an entry level, an exit level below it, and the size as the band between them',
+              caption: 'A made-up share and score',
             },
             line: 'A score is where the work starts.',
             lines: [
               'A score says the data fits a setup.',
               'It does not know your money, your goals or your patience.',
-              'With nothing else written down, it is a reason to look closer.',
+              'A plan is four written lines: why, entry, size and exit.',
               'No score can know what happens next.',
             ],
             tryIt: { screen: 'plan', does: 'check a trade before it' },
@@ -1671,28 +1671,26 @@ export const TRACKS: Track[] = [
             kind: 'picture',
             picture: {
               kind: 'sketch',
-              size: [254, 168],
+              size: [254, 196],
               parts: [
-                { says: 'Made money', at: [116, 13], lean: 'middle', look: 'quiet' },
-                { says: 'Lost money', at: [210, 13], lean: 'middle', look: 'quiet' },
-                { box: [72, 24, 88, 68], round: 10, fill: 'blue-tint' },
-                { says: '+$300', at: [116, 53], lean: 'middle', look: 'figure', tone: 'positive' },
-                { says: 'Good decision', at: [116, 73], lean: 'middle' },
-                { box: [166, 24, 88, 68], round: 10, fill: 'blue-tint' },
-                { says: '-$300', at: [210, 53], lean: 'middle', look: 'figure', tone: 'negative' },
-                { says: 'Good decision', at: [210, 73], lean: 'middle' },
-                { says: 'Followed', at: [0, 55] },
-                { says: 'the plan', at: [0, 70], look: 'quiet' },
-                { box: [72, 98, 88, 68], round: 10, fill: 'accent-tint' },
-                { says: '+$300', at: [116, 127], lean: 'middle', look: 'figure', tone: 'positive' },
-                { says: 'Poor decision', at: [116, 147], lean: 'middle' },
-                { box: [166, 98, 88, 68], round: 10, fill: 'accent-tint' },
-                { says: '-$300', at: [210, 127], lean: 'middle', look: 'figure', tone: 'negative' },
-                { says: 'Poor decision', at: [210, 147], lean: 'middle' },
-                { says: 'Ignored', at: [0, 129] },
-                { says: 'the plan', at: [0, 144], look: 'quiet' },
+                { box: [0, 0, 122, 196], round: 10, fill: 'blue-tint' },
+                { says: 'Followed the plan', at: [61, 24], lean: 'middle' },
+                { box: [9, 50, 48, 54], round: 3, fill: 'one' },
+                { box: [65, 104, 48, 54], round: 3, fill: 'one' },
+                { line: '9,104 113,104', ink: 'quiet' },
+                { says: '+$300', at: [33, 121], lean: 'middle', tone: 'positive' },
+                { says: '-$300', at: [89, 96], lean: 'middle', tone: 'negative' },
+                { says: 'Good decisions', at: [61, 182], lean: 'middle' },
+                { box: [132, 0, 122, 196], round: 10, fill: 'accent-tint' },
+                { says: 'Ignored the plan', at: [193, 24], lean: 'middle' },
+                { box: [141, 50, 48, 54], round: 3, fill: 'accent' },
+                { box: [197, 104, 48, 54], round: 3, fill: 'accent' },
+                { line: '141,104 245,104', ink: 'quiet' },
+                { says: '+$300', at: [165, 121], lean: 'middle', tone: 'positive' },
+                { says: '-$300', at: [221, 96], lean: 'middle', tone: 'negative' },
+                { says: 'Poor decisions', at: [193, 182], lean: 'middle' },
               ],
-              label: 'A grid: following the plan is a good decision and ignoring it is a poor one, whether the trade made or lost $300',
+              label: 'Four trades as bars: two followed the plan and were good decisions, two ignored it and were poor ones, and in each pair one made $300 and one lost $300',
               caption: 'Four made-up trades',
             },
             line: 'Judge the decision, not only the result.',
