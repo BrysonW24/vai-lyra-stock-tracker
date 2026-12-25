@@ -90,7 +90,7 @@ function Trades({ insiders }: { insiders: Insiders }) {
  * is left out when it is not known. The big investors that hold it end the second half. Initials stand beside the name for now: no picture is loaded.
  */
 export function WhoRunsItCard({ companyName, runs, insiders, big = NO_BIG }: { companyName: string; runs?: Runs; insiders?: Insiders; big?: BigInvestorsRead }) {
-  const trades = Boolean(insiders) || big.rows.length > 0;
+  const trades = Boolean(insiders) || big.rows.length > 0 || big.failed;
   return (
     <CompanyCard title={runs ? RUNS_TITLE : TRADES_TITLE}>
       {runs ? <Person runs={runs} companyName={companyName} /> : null}
