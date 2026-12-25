@@ -5,14 +5,15 @@
  * narrow small-cap watchlist and normalises them into the GovAward shape the signal-intelligence
  * layer already reasons over.
  *
- * Design for a serverless, always-on host (Vercel + cron): every call is CACHED (default 6h - federal
- * award data is slow-moving), each attempt is time-bounded and RETRIED on transient failure, and the
- * whole thing DEGRADES SAFELY - errors return no awards for that recipient and are counted separately
- * from successful empty reads. Nothing here is on the request hot path
- * without the cache in front of it. Research context, never advice.
+ * The source is slow (4 to 13 seconds a search on 25 Dec 2026) and there are about 30 companies, so no page
+ * can wait for all of them. Each company's last good answer is KEPT with the time it was read, and asked for
+ * again after six hours. A page shows what is kept at once and the read goes on behind it. With nothing kept
+ * it waits a short, fixed time. Errors are counted apart from successful empty reads and never replace an
+ * answer. Research context, never advice.
  */
 import { withRetry } from '@/lib/ai/resilience';
-import { cached } from '@/lib/cache';
+import { cacheGet, cacheSet } from '@/lib/cache';
+import { doneWithin } from '@/lib/done-within';
 import { getSmallCapCompanies } from '@/lib/world-radar';
 import type { GovAward } from '@/lib/gov-awards';
 
@@ -66,6 +67,8 @@ export interface FetchAwardsOptions {
   limit?: number;
   /** Per-attempt timeout in ms (default 8000). */
   timeoutMs?: number;
+  /** The clock time (ms) after which no attempt may run on. */
+  until?: number;
   /** Injectable clock for deterministic time_period windows (default Date.now via new Date). */
   now?: Date;
   /** Injectable retry backoff sleep (default real setTimeout) - lets tests run the retry path instantly. */
@@ -184,8 +187,10 @@ async function readAwardsForRecipient(entry: WatchlistRecipient, options: FetchA
   try {
     const data = await withRetry(
       async () => {
+        const left = Math.min(timeoutMs, (options.until ?? Infinity) - Date.now());
+        if (left <= 0) throw new Error('usaspending: no time left');
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const timer = setTimeout(() => controller.abort(), left);
         try {
           const res = await fetchImpl(USASPENDING_ENDPOINT, {
             method: 'POST',
@@ -229,7 +234,6 @@ export interface LiveGovAwards {
 export async function fetchLiveGovAwardsUncached(options: FetchAwardsOptions = {}): Promise<LiveGovAwards> {
   const watchlist = usaspendingWatchlist();
   const now = options.now ?? new Date();
-  const CONCURRENCY = 4;
   const awards: GovAward[] = [];
   let recipientsWithAwards = 0;
   let recipientsSucceeded = 0;
@@ -253,18 +257,87 @@ export async function fetchLiveGovAwardsUncached(options: FetchAwardsOptions = {
   };
 }
 
-/** TTL for the cached live pull. Federal award data is slow-moving; 6h keeps it fresh and cheap. */
-export const GOV_AWARDS_CACHE_TTL_SECONDS = 6 * 60 * 60;
+/** How long a company's answer counts as fresh. Federal award data is slow-moving. */
+const FRESH_MS = 6 * 60 * 60 * 1000;
+/** How long a last good answer is kept, to show with its day while the source does not answer. */
+const KEEP_SECONDS = 30 * 24 * 60 * 60;
+/** One pass over the companies that are due. It outlives the page, inside the route's 60 seconds. */
+const PASS_MS = 40_000;
+/** One company's turn, its retries included, so four that never answer cannot use up a pass. A good answer has taken 13 seconds. */
+const SEARCH_MS = 20_000;
+/** How long a reader with nothing kept waits for the first answers. */
+const WAIT_MS = 8_000;
+/** After a pass nobody answered, how long before kept awards ask again. */
+const SILENT_SECONDS = 5 * 60;
+const CONCURRENCY = 4;
 
-/**
- * Cached live pull (the serverless-native "continuous fetch"): the first request in each 6h window
- * hits USAspending, the rest are served from cache. `cached()` degrades to a miss on any cache-layer
- * error, and the fetch itself degrades to an empty list, so this never throws on the request path.
- */
-export async function fetchLiveGovAwards(options: FetchAwardsOptions = {}): Promise<LiveGovAwards> {
-  // With an injected fetchImpl (tests) skip the cache entirely for determinism.
-  if (options.fetchImpl) return fetchLiveGovAwardsUncached(options);
-  return cached('ingestion:gov-awards:usaspending:v4', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
+const KEPT_KEY = 'ingestion:gov-awards:companies:v1';
+const SILENT_KEY = 'ingestion:gov-awards:silent:v1';
+/** When each company last failed to answer, so it waits behind the ones that have not had a turn since. */
+const FAILED_KEY = 'ingestion:gov-awards:failed:v1';
+
+/** One company's last good answer. An empty list is an answer too: nothing matched. */
+interface CompanyAwards {
+  readAt: string;
+  awards: GovAward[];
+}
+type Kept = Record<string, CompanyAwards>;
+
+/** What is kept, without any company whose own answer is past its time: saving one renews the entry for all of them. */
+async function loadKept(): Promise<Kept> {
+  const kept = (await cacheGet<Kept>(KEPT_KEY)) ?? {};
+  return Object.fromEntries(Object.entries(kept).filter(([, company]) => Date.now() - Date.parse(company.readAt) < KEEP_SECONDS * 1000));
+}
+
+/** Longest without a turn first, whatever came of it: a pass can end before the list does, and the next goes on from there. */
+async function inTurn(due: WatchlistRecipient[], kept: Kept): Promise<WatchlistRecipient[]> {
+  const failed = (await cacheGet<Record<string, string>>(FAILED_KEY)) ?? {};
+  const last = ({ symbol }: WatchlistRecipient) => [kept[symbol]?.readAt ?? '', failed[symbol] ?? ''].sort()[1]!;
+  return [...due].sort((a, b) => last(a).localeCompare(last(b)));
+}
+
+interface Pass {
+  kept: Kept;
+  finished: Promise<void>;
+}
+
+/** One pass at a time in a server: a second reader shares the first one's. */
+let running: Pass | null = null;
+
+/** Test seam: forget a pass a test left running. */
+export function resetGovAwardsForTests(): void {
+  running = null;
+}
+
+function startPass(kept: Kept, due: WatchlistRecipient[], options: FetchAwardsOptions): Pass {
+  const until = Date.now() + PASS_MS;
+  const failed: Record<string, string> = {};
+  let answered = 0;
+  const worker = async (queue: WatchlistRecipient[]) => {
+    for (let entry = queue.shift(); entry && Date.now() < until; entry = queue.shift()) {
+      const read = await readAwardsForRecipient(entry, { timeoutMs: SEARCH_MS, ...options, until: Math.min(until, Date.now() + SEARCH_MS) });
+      if (!read.succeeded) {
+        failed[entry.symbol] = new Date().toISOString();
+        continue;
+      }
+      answered += 1;
+      kept[entry.symbol] = { readAt: new Date().toISOString(), awards: read.awards };
+    }
+  };
+  const finished = inTurn(due, kept).then((queue) => Promise.all(Array.from({ length: CONCURRENCY }, () => worker(queue)))).then(async () => {
+    if (Object.keys(failed).length > 0) await cacheSet(FAILED_KEY, { ...(await cacheGet<Record<string, string>>(FAILED_KEY)), ...failed }, KEEP_SECONDS);
+    if (answered === 0) {
+      await cacheSet(SILENT_KEY, true, SILENT_SECONDS);
+      return;
+    }
+    // Another server may have saved its own answers meanwhile: the newer one of each company stays.
+    const latest = await loadKept();
+    for (const [symbol, entry] of Object.entries(latest)) {
+      if (!kept[symbol] || entry.readAt > kept[symbol].readAt) kept[symbol] = entry;
+    }
+    await cacheSet(KEPT_KEY, kept, KEEP_SECONDS);
+  });
+  return { kept, finished };
 }
 
 /**
@@ -286,33 +359,82 @@ export interface ResolvedGovAwards {
   awards: GovAward[];
   /** 'live' when there are live awards, 'none' when there are none. */
   source: GovAwardsProvenance;
+  /** When the company read longest ago was read: every row is at least this fresh. With none read, when it was tried. */
   fetchedAt: string;
+  /** When the newest answer was read. Empty when there is none. */
+  lastReadAt?: string;
   liveAwardCount: number;
   recipientsQueried: number;
+  /** Companies with an answer, kept or new. */
   recipientsSucceeded: number;
   recipientsWithAwards: number;
   readStatus: 'complete' | 'partial' | 'failed';
+  /** The source was asked within the last few minutes and answered nothing, so these are the last good answers. */
+  sourceSilent?: boolean;
+  /** Set while companies are still being read behind this answer: hand it to `after`. Never rejects. */
+  rest?: Promise<ResolvedGovAwards>;
+}
+
+function shape(live: LiveGovAwards): ResolvedGovAwards {
+  const { recipientsSucceeded, recipientsQueried } = live;
+  return {
+    awards: live.awards,
+    source: live.awards.length === 0 ? 'none' : 'live',
+    fetchedAt: live.fetchedAt,
+    liveAwardCount: live.awards.length,
+    recipientsQueried,
+    recipientsSucceeded,
+    recipientsWithAwards: live.recipientsWithAwards,
+    readStatus: recipientsSucceeded === recipientsQueried ? 'complete' : recipientsSucceeded === 0 ? 'failed' : 'partial',
+  };
+}
+
+/** What is held now, company by company. */
+function fromKept(watchlist: WatchlistRecipient[], kept: Kept): ResolvedGovAwards {
+  const held = watchlist.flatMap(({ symbol }) => (kept[symbol] ? [kept[symbol]] : []));
+  // ISO times sort as they read.
+  const times = held.map((company) => company.readAt).sort();
+  return {
+    ...shape({
+      awards: held.flatMap((company) => company.awards.map((award) => ({ ...award, readAt: company.readAt }))).sort((a, b) => b.date.localeCompare(a.date)),
+      fetchedAt: times[0] ?? new Date().toISOString(),
+      recipientsQueried: watchlist.length,
+      recipientsSucceeded: held.length,
+      recipientsWithAwards: held.filter((company) => company.awards.length > 0).length,
+    }),
+    lastReadAt: times[times.length - 1] ?? '',
+  };
 }
 
 /**
  * The one call a route/UI makes: live USAspending awards only. The curated sample names real
  * companies with made-up figures, so it is never returned here, where callers show rows as real
- * (audit V4-059). With no live awards this is an empty list with source 'none'. Never throws.
+ * (audit V4-059). Awards already kept come back at once; with none kept it waits `waitMs` at most.
+ * Whatever is still being read is `rest`. Never throws.
  */
-export async function resolveGovAwards(options: FetchAwardsOptions = {}): Promise<ResolvedGovAwards> {
-  const live = await fetchLiveGovAwards(options);
-  const merged = live.awards;
-  const liveAwardCount = live.awards.length;
-  const source: GovAwardsProvenance = liveAwardCount === 0 ? 'none' : 'live';
-  const readStatus = live.recipientsSucceeded === live.recipientsQueried ? 'complete' : live.recipientsSucceeded === 0 ? 'failed' : 'partial';
-  return {
-    awards: merged,
-    source,
-    fetchedAt: live.fetchedAt,
-    liveAwardCount,
-    recipientsQueried: live.recipientsQueried,
-    recipientsSucceeded: live.recipientsSucceeded,
-    recipientsWithAwards: live.recipientsWithAwards,
-    readStatus,
-  };
+export async function resolveGovAwards(options: FetchAwardsOptions & { waitMs?: number; useCache?: boolean } = {}): Promise<ResolvedGovAwards> {
+  const { waitMs = WAIT_MS, useCache = !options.fetchImpl, ...fetchOptions } = options;
+  // With an injected fetchImpl (tests) skip what is kept, for determinism, unless the test asks for it.
+  if (!useCache) return shape(await fetchLiveGovAwardsUncached(fetchOptions));
+
+  const watchlist = usaspendingWatchlist();
+  const kept = running?.kept ?? (await loadKept());
+  const due = watchlist.filter(({ symbol }) => !kept[symbol] || Date.now() - Date.parse(kept[symbol].readAt) >= FRESH_MS);
+  if (due.length === 0) return fromKept(watchlist, kept);
+
+  const holding = watchlist.some(({ symbol }) => kept[symbol]);
+  // With nothing kept there is nothing else to show, so Try again always asks.
+  // One that never answers beside others read today is a part answer, not a silent source.
+  if (holding && !running && (await cacheGet<boolean>(SILENT_KEY))) {
+    return { ...fromKept(watchlist, kept), ...(due.some(({ symbol }) => kept[symbol]) ? { sourceSilent: true } : {}) };
+  }
+
+  if (!running) {
+    const started = startPass(kept, due, fetchOptions);
+    running = started;
+    void started.finished.finally(() => { if (running === started) running = null; });
+  }
+  const pass = running;
+  if (!holding && (await doneWithin(pass.finished, waitMs))) return fromKept(watchlist, pass.kept);
+  return { ...fromKept(watchlist, pass.kept), rest: pass.finished.then(() => fromKept(watchlist, pass.kept)) };
 }

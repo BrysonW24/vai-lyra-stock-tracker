@@ -6,6 +6,8 @@
  * another account signs in from another tab, this page reads and writes nothing until it loads again.
  */
 
+import { SIGNED_OUT, readSavedSignIn, wasSignedOut } from '@/lib/auth/saved-sign-in';
+
 /** The values kept per account, by plain name. The profile is last: its email says whose the earlier values are. */
 export const OWN_NAMES = [
   'lyra.account.ai',
@@ -31,29 +33,22 @@ type Account = { id: string; email: string };
 function savedAccount(): Account | null | 'unknown' {
   const address = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!address || typeof document === 'undefined') return null;
-  // The name @supabase/ssr gives its cookie, whole or in numbered parts.
-  const name = `sb-${new URL(address).hostname.split('.')[0]}-auth-token`;
-  const jar = new Map(document.cookie.split('; ').map((part) => [part.slice(0, part.indexOf('=')), part.slice(part.indexOf('=') + 1)]));
-  let value = jar.get(name) ?? '';
-  for (let part = 0; !jar.get(name) && jar.get(`${name}.${part}`); part += 1) value += jar.get(`${name}.${part}`);
-  if (!value) return null;
-  try {
-    const text = decodeURIComponent(value);
-    const json = text.startsWith('base64-')
-      ? new TextDecoder().decode(Uint8Array.from(atob(text.slice(7).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))
-      : text;
-    const user = (JSON.parse(json) as { user?: { id?: unknown; email?: unknown } }).user;
-    return typeof user?.id === 'string' && user.id ? { id: user.id, email: typeof user.email === 'string' ? user.email : '' } : 'unknown';
-  } catch {
-    return 'unknown';
-  }
+  const cookies = document.cookie.split('; ').map((part) => ({ name: part.slice(0, part.indexOf('=')), value: part.slice(part.indexOf('=') + 1) }));
+  const saved = readSavedSignIn(cookies, address);
+  // One that came back after Sign out is nobody's: the next page load drops it.
+  if (saved === null || wasSignedOut(cookies, address)) return null;
+  const user = saved === 'unknown' ? undefined : saved.user;
+  return typeof user?.id === 'string' && user.id ? { id: user.id, email: typeof user.email === 'string' ? user.email : '' } : 'unknown';
 }
 
 /** Who this page was opened for: an account's id, or null for nobody. Undefined until it is first asked. */
 let page: string | null | undefined;
+/** Sign out was pressed and its screen is still up: what is typed there is nobody's to keep. */
+let closing = false;
 
 /** The page's owner, or 'unknown' when nothing may be read or written. */
 function owner(): string | null | 'unknown' {
+  if (closing) return 'unknown';
   const saved = savedAccount();
   if (saved === 'unknown') return page ?? 'unknown';
   if (page === undefined) {
@@ -68,10 +63,23 @@ function owner(): string | null | 'unknown' {
 /** For signing in or out without a new page load: the next read asks again who is here. */
 export function forgetOwner(): void {
   page = undefined;
+  closing = false;
 }
 
+/** For Sign out: this page reads and saves nothing from here until the welcome page opens or someone signs in. */
+export function closeForOwner(): void {
+  owner();
+  closing = true;
+}
+
+/** True from Sign out until the welcome page opens or someone signs in. */
+export const isClosing = (): boolean => closing;
+
 /** True when another account has signed in since this page was opened. */
-export const openedForAnother = (): boolean => page !== undefined && owner() === 'unknown' && savedAccount() !== 'unknown';
+export function openedForAnother(): boolean {
+  const saved = savedAccount();
+  return page !== undefined && saved !== null && saved !== 'unknown' && saved.id !== page;
+}
 
 /** True when this page was opened for an account and nobody is signed in now. */
 export const ownerHasLeft = (): boolean => typeof page === 'string' && savedAccount() === null;
@@ -145,6 +153,7 @@ function sortEarlier(account: Account | null): void {
   try {
     const store = window.localStorage;
     if (account) {
+      bringStart(account);
       const seen = store.getItem(EARLIER);
       if (seen && seen !== account.id) store.setItem(EARLIER, 'several');
       bringForward(account, { get: (name) => store.getItem(name), drop: (name) => store.removeItem(name) });
@@ -157,6 +166,33 @@ function sortEarlier(account: Account | null): void {
   } catch {
     /* storage unavailable, or values nobody can read: the next load tries again */
   }
+}
+
+/** True when anything here says an account was used in this browser before. */
+function usedBefore(store: Storage): boolean {
+  const names = Array.from({ length: store.length }, (_, i) => store.key(i) ?? '');
+  return (
+    names.some((name) => name === ASIDE || name === EARLIER || USED.test(name) || OWN_NAMES.some((own) => name.startsWith(`${own}:`))) ||
+    document.cookie.split('; ').some((part) => part.startsWith(`${SIGNED_OUT}=`))
+  );
+}
+
+/**
+ * A setup a visitor began goes to the first account ever used in this browser, and to no other: anywhere else it may be
+ * somebody else's. The setup page still checks the account has none (onboarding-progress.ts).
+ */
+function bringStart(account: Account): void {
+  const store = window.localStorage;
+  const start = store.getItem('lyra.onboarding.progress');
+  if (start === null || usedBefore(store)) return;
+  try {
+    if ((JSON.parse(start) as { visitor?: unknown } | null)?.visitor !== true) return;
+  } catch {
+    return;
+  }
+  const key = `lyra.onboarding.progress:${account.id}`;
+  store.setItem(key, start);
+  if (store.getItem(key) === start) store.removeItem('lyra.onboarding.progress');
 }
 
 /**

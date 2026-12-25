@@ -1,4 +1,3 @@
-import { localDayIso } from '@/lib/local-day';
 import { tradeCurrency } from '@/lib/symbols';
 import { deviceTimezone } from '@/lib/timezone';
 
@@ -7,6 +6,8 @@ export interface AccountRefusal {
   ok: false;
   reason: string;
   fix?: { href: string; label: string };
+  /** The answer was lost, so it may be saved. */
+  unsure?: true;
 }
 
 const YOUR_MONEY = '/onboarding?beat=capital&only=1';
@@ -15,27 +16,27 @@ const UNCONFIRMED = 'Lyra could not confirm this was logged, so check your trade
 
 /**
  * Log a buy to the signed-in reader's own trade log, with the shares and price they typed. It is the save chat makes
- * (POST /api/trades), so the holding, the saved cash and Undo all follow the same path. The day sent is the reader's own
- * today: left out, the database takes its UTC day, which is yesterday on a Sydney morning. It never throws.
+ * (POST /api/trades), so the holding, the saved cash and Undo all follow the same path. The day sent is the one
+ * they chose. With none it says the day is not known, and none is saved. It never throws.
  */
-export async function logAccountBuy({ symbol, shares, price }: { symbol: string; shares: number; price: number }): Promise<
-  { ok: true; log: { id: string; currency: string } } | AccountRefusal
+export async function logAccountBuy({ symbol, shares, price, day }: { symbol: string; shares: number; price: number; /** YYYY-MM-DD, or "" when the reader does not know it. */ day: string }): Promise<
+  { ok: true; log: { id: string; currency: string; holdingHasDay: boolean } } | AccountRefusal
 > {
   const timezone = deviceTimezone();
   let status: number;
-  let reply: { ok?: boolean; error?: string; code?: string; data?: { id?: string; currency?: string } };
+  let reply: { ok?: boolean; error?: string; code?: string; data?: { id?: string; currency?: string; holdingHasDay?: boolean } };
   try {
     const response = await fetch('/api/trades', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ side: 'buy', symbol, notional: shares * price, shares, price, tradedOn: localDayIso(new Date(), timezone), timezone, source: 'form' }),
+      body: JSON.stringify({ side: 'buy', symbol, notional: shares * price, shares, price, ...(day ? { tradedOn: day } : { dayUnknown: true }), timezone, source: 'form' }),
     });
     status = response.status;
     reply = await response.json();
   } catch {
-    return { ok: false, reason: UNCONFIRMED };
+    return { ok: false, reason: UNCONFIRMED, unsure: true };
   }
-  if (reply.ok && reply.data?.id) return { ok: true, log: { id: reply.data.id, currency: reply.data.currency ?? tradeCurrency(symbol) } };
+  if (reply.ok && reply.data?.id) return { ok: true, log: { id: reply.data.id, currency: reply.data.currency ?? tradeCurrency(symbol), holdingHasDay: !!day || reply.data.holdingHasDay === true } };
   if (status === 401) return { ok: false, reason: 'You are signed out, so this was not logged.', fix: { href: '/auth/login', label: 'Sign in' } };
   if (reply.code === 'currency_not_set') {
     return { ok: false, reason: "Your currency isn't set, so this trade was not logged.", fix: { href: YOUR_MONEY, label: 'Set your currency' } };
@@ -44,5 +45,5 @@ export async function logAccountBuy({ symbol, shares, price }: { symbol: string;
   if (status === 400 && /^Set available cash/.test(reply.error ?? '')) {
     return { ok: false, reason: "Your cash isn't saved, so this trade was not logged.", fix: { href: YOUR_MONEY, label: 'Set your cash' } };
   }
-  return { ok: false, reason: status === 400 && reply.error ? reply.error : UNCONFIRMED };
+  return status === 400 && reply.error ? { ok: false, reason: reply.error } : { ok: false, reason: UNCONFIRMED, unsure: true };
 }

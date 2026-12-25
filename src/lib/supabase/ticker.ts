@@ -1,4 +1,5 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { saveRefused } from '@/lib/api/save-refused';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 
@@ -28,7 +29,7 @@ export async function ensureTickerExists(
     .maybeSingle();
 
   if (findError) {
-    return { ok: false, error: `Database error finding ticker: ${findError.message}` };
+    return { ok: false, error: saveRefused(findError, 'ticker.find', `Lyra could not look up ${cleanedSymbol}, try again.`) };
   }
   if (existing?.symbol) {
     return { ok: true, symbol: cleanedSymbol };
@@ -66,7 +67,7 @@ export async function ensureTickerExists(
   );
 
   if (insertError) {
-    return { ok: false, error: `Failed to register ticker in system: ${insertError.message}` };
+    return { ok: false, error: saveRefused(insertError, 'ticker.add', `Lyra could not add ${resolvedSymbol} to its list of stocks, try again.`) };
   }
 
   return { ok: true, symbol: resolvedSymbol };
