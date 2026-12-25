@@ -178,3 +178,44 @@ for (const width of [320, 375, 430]) {
     }
   });
 }
+
+/** How the row at the top of the sheet sits: what is cut or broken in it, and how many lines the move takes. */
+const nameRow = (sheet: Locator) => sheet.getByRole('listitem').first().evaluate((row) => {
+  const leaf = [...row.querySelectorAll('span')].filter((part) => !part.children.length && part.textContent);
+  const lines = (part: Element, from: number, to: number) => {
+    const range = document.createRange();
+    range.setStart(part.firstChild!, from);
+    range.setEnd(part.firstChild!, to);
+    return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+  };
+  const broken = leaf.flatMap((part) => [...part.textContent!.matchAll(/[^ ]+/g)].filter((word) => lines(part, word.index, word.index + word[0].length) > 1).map((word) => word[0]));
+  const move = leaf.find((part) => part.textContent!.includes('%'))!;
+  const edge = row.closest('[role="dialog"]')!.getBoundingClientRect().right;
+  return {
+    broken, cut: leaf.filter((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflow === 'hidden').map((part) => part.textContent),
+    outside: leaf.filter((part) => part.getBoundingClientRect().right > edge).map((part) => part.textContent), moveLines: lines(move, 0, move.textContent!.length),
+  };
+});
+
+for (const width of [320, 375, 430]) {
+  test(`the code, the company's words and the day of the move are each whole at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 740 });
+    await asReturningVisitor(page);
+    let share: object = {};
+    await page.route('**/api/trading/paper-try', (route) => route.fulfill({ json: { ...offer, ...share, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }));
+    for (const [symbol, company, text, lines] of [
+      ['NWRB', 'Northwind Robotics', '+0.4% on Wednesday', width === 320 ? 2 : null],
+      ['BHP.AX', 'Northwind International Telecommunications Holdings', '-12.4% on Wednesday', width === 320 ? 2 : null],
+      ['BHP.AX', 'Northwind International Telecommunications Holdings', '+12.4% on Thursday', width === 320 ? 2 : null],
+      ['NWRB', 'Northwind Robotics', '-1.8% today', 1],
+    ] as const) {
+      share = { symbol, company, move: { text, tone: text.startsWith('-') ? 'down' : 'up' } };
+      await page.goto('/visual-library/pretend-trade');
+      await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+      await expect(sheet.getByText(text)).toBeVisible();
+      const seen = await nameRow(sheet);
+      expect(seen, `${symbol} ${text}`).toMatchObject({ broken: [], cut: [], outside: [], ...(lines ? { moveLines: lines } : {}) });
+    }
+  });
+}
