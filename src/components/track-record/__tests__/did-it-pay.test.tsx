@@ -345,6 +345,15 @@ describe('the other states', () => {
     expect(page()).toContain('Lyra has no pretend trade of yours here.');
   });
 
+  it('sends Back to the pretend trades card, and a visitor, who has no such card, to the top of Track Record', () => {
+    const back = () => screen.getByRole('link', { name: 'Back' }).getAttribute('href');
+    show({ state: 'not_found' });
+    expect(back()).toBe('/track-record#pretend-trades');
+    cleanup();
+    show({ state: 'signed_out' });
+    expect(back()).toBe('/track-record');
+  });
+
   it('asks a visitor to sign in, and offers no sign-in on a site with no accounts', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');

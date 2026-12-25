@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { DOLLARS, IDEA, signIn, startAgain, started } from './loop-page';
 
@@ -16,6 +16,20 @@ async function openAgain(page: Page) {
   await page.goto('/holdings');
   await expect(page.getByRole('heading', { name: 'Your holdings' })).toBeVisible();
   await expect(page.getByText('Reading your holdings…')).toHaveCount(0);
+}
+
+/**
+ * Presses a button that saves, and waits for what the page asks for next: itself again, with the change in it. Leaving
+ * before that answer is in makes Safari's engine call it failed, and Next.js then opens the page a second time by itself.
+ */
+async function pressAndSettle(page: Page, button: Locator, said: string) {
+  const readAgain = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/holdings' && url.searchParams.has('_rsc') && !response.request().headers()['next-router-prefetch'];
+  });
+  await button.click();
+  await expect(page.getByText(said)).toBeVisible();
+  await (await readAgain).finished();
 }
 
 /** The one holding with its Edit and Remove showing. */
@@ -42,8 +56,7 @@ test('a holding added, changed and removed is still so after the page is opened 
   await page.locator('input[name="symbol"]').press('Escape');
   await page.locator('input[name="quantity"]').fill('5');
   await page.locator('input[name="averageBuyPrice"]').fill('80');
-  await page.getByRole('button', { name: 'Add holding' }).click();
-  await expect(page.getByText(`Saved ${IDEA}.`)).toBeVisible();
+  await pressAndSettle(page, page.getByRole('button', { name: 'Add holding' }), `Saved ${IDEA}.`);
   await openAgain(page);
   await openTheHolding(page, '5');
 
@@ -53,16 +66,14 @@ test('a holding added, changed and removed is still so after the page is opened 
   const quantity = page.locator('input[name="quantity"]');
   await expect(quantity).toHaveValue('5');
   await quantity.fill('7');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText(`Saved ${IDEA}.`)).toBeVisible();
+  await pressAndSettle(page, page.getByRole('button', { name: 'Save', exact: true }), `Saved ${IDEA}.`);
   await openAgain(page);
   await openTheHolding(page, '7');
 
   // Remove.
   await holding(page).getByRole('button', { name: `Remove ${IDEA}` }).click();
   await expect(page.getByRole('heading', { name: `Remove ${IDEA}?` })).toBeVisible();
-  await page.getByRole('button', { name: `Remove ${IDEA}`, exact: true }).click();
-  await expect(page.getByText(`Removed ${IDEA}.`)).toBeVisible();
+  await pressAndSettle(page, page.getByRole('button', { name: `Remove ${IDEA}`, exact: true }), `Removed ${IDEA}.`);
   await openAgain(page);
   await expect(page.getByText('No holdings yet.')).toBeVisible();
   await expect(holding(page)).toHaveCount(0);
