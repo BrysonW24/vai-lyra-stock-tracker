@@ -520,6 +520,7 @@
         "src/lib/small-cap-research.ts",
         "src/lib/small-caps-view.ts",
         "src/lib/research-as-of.ts",
+        "src/lib/theme-facts/",
         "src/lib/smart-money.ts",
         "src/lib/smart-money-live.ts",
         "src/lib/transcripts.ts",
