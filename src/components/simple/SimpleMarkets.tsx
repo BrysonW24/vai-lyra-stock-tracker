@@ -244,7 +244,9 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
     <SimpleSection title="Markets" icon={Globe} group="discover" sub={sub} href={TO} linkLabel="Open Updates">
       {/* Every list of tiles in here has two rows of one height, and the one that is seen fills the height the hidden
           ones keep. So a tile sits in the same place whatever it holds: with no figure yet, with one, on one line or two. */}
-      <div data-markets-body className="grid py-[4px] [&>*]:col-start-1 [&>*]:row-start-1 [&_ul]:auto-rows-fr">
+      {/* On the narrowest phones a tile gives its words 10px more (less padding, a smaller gap): "United States" needs
+          about 106px in a wide font and a tile at 320 had 105. The hidden tiles are in here too, so they follow. */}
+      <div data-markets-body className="grid py-[4px] [&>*]:col-start-1 [&>*]:row-start-1 [&_ul]:auto-rows-fr max-[365px]:[&_li>*]:px-[4px] max-[365px]:[&_ul]:gap-[4px]">
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES} label="" /></div>
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES_WIDE} label="" /></div>
         {read.status === 'loading' ? (
