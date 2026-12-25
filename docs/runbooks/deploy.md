@@ -1,108 +1,82 @@
-# Deploy runbook - monorepo to public repo to Vercel
+# Deploy runbook - one repo, a pull request, then a command
 
-> **Purpose:** The real, end-to-end deploy flow for Lyra: monorepo branch -> manual rsync sync into the public `vai-lyra-stock-tracker` repo -> local build verify -> push -> Vercel auto-deploy, plus the content:build pipeline, env vars per mode, and the post-deploy checklist. | **Audience:** Anyone shipping Lyra changes to the public deployment. | **Status:** Active | **Owner:** Bryson Walter | **Last updated:** 2026-06-11
+> **Purpose:** How a change reaches the live site today: a pull request into `main`, a stamp that numbers the release, a deploy command a person runs, and the checks that prove it. Also the content:build pipeline, env vars per mode, and the post-deploy checklist. | **Audience:** Anyone shipping Lyra changes to the live site. | **Status:** Active | **Owner:** Bryson Walter | **Last updated:** 2026-12-26
 
-## 1. The two-repo reality
+## 1. One repo, and nothing deploys by itself
 
-Lyra lives in two places. Get this wrong and you ship from the wrong tree.
+Lyra is one repository. All work happens in it and the live site is built from it. An older version of
+this runbook described a second "monorepo" copied across by hand; that flow is gone.
 
-| Repo | Path | Remote | Role |
-|---|---|---|---|
-| Monorepo app (SOURCE OF TRUTH) | `~/Developer/Vivacity.ai-stocks/vd-apps/vdapp42-stock-momentum-radar/` | `git@github.com:BrysonW24/Vivacity.ai.git`, branch `vdapp42/stocks-2026-06-07` | All development happens here |
-| Public repo (DEPLOY TARGET) | `~/Developer/vai-lyra-stock-tracker/` | `https://github.com/BrysonW24/vai-lyra-stock-tracker.git`, branch `main` | Sanitized public mirror; Vercel builds from this repo |
+Two facts shape everything below:
 
-There is **no sync script on disk today** - the sync is a manual rsync (section 3). If you find yourself doing it a third time in a week, script it and check the script into `scripts/`.
+1. **`main` is protected.** A ruleset on GitHub (`main-protection`) guards it, so code reaches `main`
+   through a pull request and its checks, never a direct push.
+2. **A merge deploys nothing.** The Vercel project is deliberately not connected to git
+   (`scripts/deploy-solo.mjs`, `.github/workflows/sync-solo-branch.yml`). The live site moves only when
+   a person runs the deploy command in section 3.
 
 ```mermaid
 flowchart LR
-    A[Edit + commit<br/>monorepo branch<br/>vdapp42/stocks-2026-06-07] --> B[rsync payload sync<br/>into ~/Developer/vai-lyra-stock-tracker]
-    B --> C[Build verify in PUBLIC repo<br/>type-check + vitest + next build]
-    C --> D[Commit + push public main]
-    D --> E[Vercel auto-deploy<br/>vercel.json: npm install / npm run build / .next]
-    E --> F[Post-deploy checklist<br/>section 7]
+    A[Branch with a release note] --> B[Pull request into main<br/>checks green, a second reader's MERGE]
+    B --> C[Stamp on main<br/>npm run release:stamp]
+    C --> D[Deploy, by hand<br/>npx vercel --prod --yes]
+    D --> E[Solo, by hand<br/>npm run deploy:solo]
+    E --> F[Deploy Smoke and the<br/>post-deploy checklist]
 ```
 
-## 2. What syncs and what never syncs
+## 2. Before the deploy: checks, then the stamp
 
-The two repos intentionally diverge. The public repo OWNS its own top-level identity files; the monorepo carries internal agent/process files that must never leak.
+A pull request into `main` runs CI (`.github/workflows/ci.yml`: the version guard, the frontend tests,
+checks and build, the worker tests, the evals, and the database built from zero) and the browser smoke
+test (`.github/workflows/e2e-smoke.yml`). CI on the pull request is the evidence for the full suite; it
+is not re-run by hand before a deploy.
 
-**Sync payload (source of truth = monorepo):**
-`src/`, `workers/`, `tests/`, `content/`, `contracts/`, `scripts/`, `sql/`, `supabase/`, `public/`, `docs/`, `package.json`, `package-lock.json`, `next.config.js`, `postcss.config.js`, `tailwind.config.ts`, `tsconfig.json`, `vitest.config.ts`, `vercel.json`, `requirements.txt`, `.env.example`, `QUICKSTART.md`, `SECURITY.md`
+A branch carries a release note and leaves the version files alone. Before a Production deploy the
+waiting notes are numbered on `main`: see "Releases: notes on the branch, numbers on main" below. A
+Production build refuses to run while a note is still waiting (`scripts/check-stamped.mjs`, which runs
+before every build), so the live version can never lag the code.
 
-**Never copy to the public repo (monorepo-internal):**
-`.claude/`, `.mcp.json`, `AGENTS.md`, `app-aesthetic-prompt.md`, `app-aesthetic-system.md`, `landing-aesthetic-prompt.md`, `tsconfig.tsbuildinfo`, `node_modules/`, `.next/`, any `.env*` except `.env.example`
+## 3. The deploy: a command a person runs
 
-**Never overwrite in the public repo (public-repo-owned, they have diverged on purpose):**
-`README.md` (screenshot showcase version), `CHANGELOG.md`, `CLAUDE.md`, `LICENSE`, `PRIVACY.md`, `DISCLAIMER.md`, `CONTRIBUTING.md`, `assets/`, `image*.png`, `.github/` (the live scanner workflow), `.gitignore`, `.vercelignore`
-
-## 3. The sync step (manual rsync)
-
-From the monorepo app directory:
+On a clean checkout of `main`, at the commit the stamp produced:
 
 ```bash
-SRC=~/Developer/Vivacity.ai-stocks/vd-apps/vdapp42-stock-momentum-radar
-DST=~/Developer/vai-lyra-stock-tracker
-
-# Directories - --delete keeps the mirror honest INSIDE the payload dirs only
-for d in src workers tests content contracts scripts sql supabase public docs; do
-  rsync -av --delete \
-    --exclude '__pycache__' --exclude '*.pyc' --exclude 'generated' \
-    "$SRC/$d/" "$DST/$d/"
-done
-
-# Individual files
-for f in package.json package-lock.json next.config.js postcss.config.js \
-         tailwind.config.ts tsconfig.json vitest.config.ts vercel.json \
-         requirements.txt .env.example QUICKSTART.md SECURITY.md; do
-  rsync -av "$SRC/$f" "$DST/$f"
-done
+npx vercel --prod --yes && npm run deploy:solo
 ```
 
-Notes:
+- `npx vercel --prod --yes` builds and serves Production. `vercel.json` pins: framework `nextjs`,
+  `installCommand: npm install`, `buildCommand: npm run build`, `outputDirectory: .next`, region
+  `syd1` (Sydney). `.vercelignore` keeps the Python worker caches, test artefacts and local env files
+  out of the upload.
+- `npm run deploy:solo` builds Lyra Solo (the no-account site) from the same code as a preview
+  deployment, points the Solo domain at it, and fails unless it came up with no database and at the
+  version just released. Pushing the `solo` branch deploys nothing; this command is the only way Solo
+  moves. Run it after every Production deploy, or Solo falls a release behind.
+- The command needs a person signed in to the hosting project. Nothing in the repository runs it.
 
-- `--delete` is scoped to the payload directories. NEVER run a repo-root rsync with `--delete` - it would destroy the public-only files (LICENSE, README, assets, `.github/`).
-- `src/lib/generated/` is build output of the content pipeline (section 4); excluding it is safe because `prebuild`/`predev` regenerate it in the destination.
-- Verify the sync before committing:
-
-```bash
-diff -rq "$SRC/src" "$DST/src" | grep -v node_modules
-```
-
-A real drift example: `src/lib/notifications/preferences.ts` existed in the monorepo but not in the public repo until the next sync picked it up. `diff -rq` catches exactly this class of miss.
+After the deploy, and never before it: `npm run announce -- --since <previous version>` (`--dry-run`
+to preview).
 
 ## 4. The content:build pipeline (runs on every build)
 
 `scripts/build-content.mjs` compiles every `content/*.jsonl` file into importable JSON at `src/lib/generated/<domain>.json` plus `manifest.json`. It is wired into npm lifecycle hooks in `package.json`:
 
 - `predev` -> runs before `npm run dev`
-- `prebuild` -> runs before `npm run build` (including on Vercel)
+- `prebuild` -> runs before `npm run build` (including the Production build)
 - `pretype-check` -> runs before `npm run type-check`
 
 Failure mode that WILL break a deploy: a single invalid JSON line in any `content/*.jsonl` makes the script `process.exit(1)`, which fails `npm run build`, which fails the Vercel deploy. The error names the file and line (`content: ipos.jsonl:12 invalid JSON -> ...`). Fix the one line, re-run `npm run content:build`, re-verify. Blank lines and lines starting with `//` are allowed. See `content/README.md` for editing rules.
 
-## 5. Build verify (mandatory, in the PUBLIC repo)
+## 5. What proves the deploy
 
-Run the verify in the public repo after the sync - that is the exact tree Vercel will build:
-
-```bash
-cd ~/Developer/vai-lyra-stock-tracker
-npm install            # only when package.json/package-lock.json changed
-npm run type-check     # pretype-check compiles content first
-npm run test           # vitest run - 8 suites, must be green
-npm run build          # prebuild compiles content, then next build
-```
-
-Optional but recommended when worker code changed: `npm run worker:test` (pytest, requires `pip install -r requirements.txt` in a venv).
-
-Only when all green:
-
-```bash
-git add -A
-git commit -m "feat: <what changed>"   # conventional commits
-git push origin main
-```
-
-Vercel auto-deploys on push. `vercel.json` pins: framework `nextjs`, `installCommand: npm install`, `buildCommand: npm run build`, `outputDirectory: .next`, region `iad1`. `.vercelignore` excludes the Python worker caches and test artefacts from the upload.
+- **Deploy Smoke** (`.github/workflows/deploy-smoke.yml`) starts on every push of shippable code to
+  `main`. It waits for the live site to serve that commit's version, probes the public addresses, then
+  opens the pages a reader lands on in a real browser. Because a merge deploys nothing, it keeps
+  waiting until the deploy command has been run; a red there with a healthy site on the older version
+  means the deploy has not happened yet.
+- **No Dead Ends** (`.github/workflows/no-dead-ends.yml`) walks the live version every night and
+  reports any dead end.
+- The post-deploy checklist in section 7.
 
 ## 6. Env vars per mode
 
@@ -121,7 +95,7 @@ With nothing else set, the app deploys and runs entirely on demo data. This is b
 | Var | Where | Notes |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel | Read-only anon access, RLS enforced. The ONLY Supabase values allowed in the browser. |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | GitHub Actions secrets (public repo) | Worker-only. NEVER in Vercel client env, never `NEXT_PUBLIC_*`. |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | GitHub Actions secrets | Worker-only. NEVER in Vercel client env, never `NEXT_PUBLIC_*`. |
 | `DEFAULT_USER_ID` | GitHub Actions secrets | Single-operator mode: stamps worker overlays with your auth user id. |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `ENABLE_TELEGRAM_ALERTS` | GitHub Actions secrets | Worker outbound alerts. |
 | `TELEGRAM_BOT_TOKEN` + `TELEGRAM_WEBHOOK_SECRET` | Vercel (server-side) | Inbound webhook + web-layer replies. Unset secret = webhook 401s everything (fail closed). |
@@ -129,7 +103,7 @@ With nothing else set, the app deploys and runs entirely on demo data. This is b
 | `FINNHUB_API_KEY` | GitHub Actions secrets | Optional Horizon-2 live data. |
 | Scanner thresholds (`ALERT_SCORE_THRESHOLD` etc.) | GitHub Actions secrets/vars | See `.env.example` for the full list. |
 
-The hourly scanner runs from the PUBLIC repo's workflow: `.github/workflows/hourly-stock-scanner.yml` (cron `5 * * * *`, UTC; the worker's market-hours guard in `workers/stock_scanner/scheduler_guard.py` decides whether to actually scan). With no Actions secrets set, the worker no-ops safely.
+The hourly scanner runs from this repo's workflow: `.github/workflows/hourly-stock-scanner.yml` (at :17 and :47 of every hour, UTC; the worker's market-hours guard in `workers/stock_scanner/scheduler_guard.py` decides whether to actually scan). With no Actions secrets set, the worker no-ops safely.
 
 ### AI mode
 
@@ -180,15 +154,15 @@ Run against the production URL within minutes of the deploy:
 Two options, fastest first:
 
 1. **Vercel instant rollback** - Vercel dashboard -> Deployments -> promote the previous good deployment. No git change needed.
-2. **Git revert** - in the public repo: `git revert <bad-sha> && git push origin main`. Vercel redeploys automatically. Then fix forward in the MONOREPO and re-sync - never patch the public repo directly and forget the monorepo, or the next sync re-introduces the bug.
+2. **Git revert** - a pull request that reverts the bad commit, merged into `main`, then the stamp and the deploy command again (sections 2 and 3). A revert on `main` changes nothing live until it is deployed.
 
 ## 9. Failure modes
 
 | Failure | Symptom | Fix |
 |---|---|---|
-| Invalid JSONL line in `content/` | Vercel build fails in `prebuild` with `content: <file>:<line> invalid JSON` | Fix the named line, `npm run content:build` locally, re-sync, re-push |
-| Synced only part of the payload | Type errors on Vercel that do not reproduce in the monorepo | `diff -rq` both `src/` trees; re-run the full sync (section 3) |
-| Pushed monorepo-internal files | `AGENTS.md` / `.claude/` visible on GitHub | Remove them in a follow-up commit; they contain internal process, not secrets - but they do not belong in public |
-| Root rsync with `--delete` | LICENSE / README / assets / `.github/` gone in the public repo | `git checkout -- <paths>` in the public repo before committing; re-read section 3 |
+| Invalid JSONL line in `content/` | The build fails in `prebuild` with `content: <file>:<line> invalid JSON` | Fix the named line in a pull request, then deploy again |
+| A release note still waiting | The Production build stops in `prebuild` with `release note(s) not yet stamped` | `npm run release:stamp`, merge the pull request it opens, deploy again |
+| Merged but not deployed | Deploy Smoke keeps waiting; the live site is healthy on the older version | Run the deploy command (section 3) |
+| Solo left behind | The Solo site serves an older version than Production | `npm run deploy:solo` |
 | Forgot Vercel env after rotation | Webhooks 401 everything / sends become `demo_logged` | Both are fail-safe defaults; set the env vars and redeploy |
 | Worker scans nothing | Actions run green but no new rows | Expected outside market hours (guard) or with no secrets; check `FORCE_SCAN` and `ENABLE_MARKET_HOURS_GUARD` |
