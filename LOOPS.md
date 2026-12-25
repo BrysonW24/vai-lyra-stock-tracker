@@ -535,7 +535,9 @@ What closes it: each message is kept in the person's history (`goal_message`, `p
 not shown again for four weeks, and the later reads that day leave it out; a chat is claimed once a day, and a send
 that cannot have arrived is given back to the next ring; the off button is on every message and its answer carries
 the way back; sends are counted in the messaging ledger (`goal_message`). Open: turning it on is the founder's
-decision, and until the rule against goal lines (`dispatch.ts`) is lifted nothing is sent, a rehearsal included.
+decision, and until the rule against goal lines (`dispatch.ts`) is lifted it goes to the owner alone and no rehearsal
+runs. `goal-checks.ts` has a second way to check who it is for and whether today's has gone; the app's own log says which
+was used (`ownerBy`, `claimBy`), never an email or a chat, and `why` when no owner was due.
 
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,

@@ -1,0 +1,7 @@
+{
+  "title": "The goal message has a second way to check who it is for",
+  "highlights": [
+    "The daily goal message now says when you have no cash saved, because its total then counts only your shares."
+  ],
+  "bump": "patch"
+}

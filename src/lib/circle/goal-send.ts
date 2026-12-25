@@ -58,8 +58,9 @@ const REHEARSAL = '🧪 <b>Rehearsal</b> - only owners see this.';
 
 export interface GoalSendIo {
   client: SupabaseLike;
-  claims: ReadClaims;
-  ownerIds: () => Promise<string[]>;
+  claims: Pick<ReadClaims, 'claimOnce' | 'releaseOnce'>;
+  /** The owners' chats. It is told who is connected, for the way that knows an owner by their account (goal-checks.ts). */
+  ownerIds: (connected: Connected[]) => Promise<string[]>;
   send: (chatId: string, text: string, key: string, options?: SendTelegramOptions) => Promise<DeliveryRecord>;
   /**
    * The two below put a picture above the message on a day with a company. Without both, or when the picture
@@ -78,6 +79,20 @@ export interface GoalSendIo {
   count?: (metric: 'accepted' | 'failed' | 'switched_off') => Promise<unknown>;
 }
 
+/**
+ * Why no owner is due: their chat is not connected or not confirmed, no goal is saved, the goal's currency is not
+ * saved, they muted it or are in quiet hours, their account confirmed more than one chat, or the chats that are
+ * connected are not an owner's. `no_chat` is also what is told when the confirmed chats could not be read.
+ */
+export type NotDue = 'no_chat' | 'no_goal' | 'no_currency' | 'muted' | 'several_chats' | 'not_owner';
+
+/** An account with a Telegram chat: `chats` are the ones it confirmed as its own, and `notDue` why it gets no message now. */
+export interface Connected {
+  userId: string;
+  chats: string[];
+  notDue?: NotDue;
+}
+
 export interface GoalSendResult {
   status: 'sent' | 'off' | 'rule_stands' | 'too_early' | 'too_late' | 'nobody_due' | 'ideas_unreadable';
   rehearsal: boolean;
@@ -94,11 +109,15 @@ export interface GoalSendResult {
   ideasUnread: boolean;
   /** Not reached before the route ran out of time: a later firing sends them. */
   waiting: number;
+  /** With `rule_stands` on a real send: why the owner got none. */
+  why?: NotDue;
 }
 
 interface GoalReader {
   userId: string;
   chatId: string;
+  /** Every chat this account confirmed: `chatId` is the first. */
+  chats: string[];
   /** Null when the saved goal could not be read. */
   plan: SavedGoal | null;
   mutedSymbols: Set<string>;
@@ -120,11 +139,13 @@ function sydneyMinutes(ms: number): number {
 /** A goal that is an amount and nothing else, as it was set before a date and a monthly amount could be: it has no path. */
 const amountAlone = (targetValue: number, currency: string, today: string): SavedGoal => ({ kind: 'amount', targetValue, targetDate: null, startAmount: 0, startDate: today, monthlyAddition: 0, additionDay: 1, currency });
 
-/** Everyone who set a goal, confirmed a Telegram chat and can be written to now. */
-async function loadGoalReaders(client: SupabaseLike, nowMs: number, rehearsal: boolean): Promise<GoalReader[]> {
+/** Everyone who set a goal, confirmed a Telegram chat and can be written to now. `leftOut` gets why each other connected account is not here. */
+async function loadGoalReaders(client: SupabaseLike, nowMs: number, rehearsal: boolean, leftOut: Map<string, { why: NotDue; chats: string[] }>): Promise<GoalReader[]> {
   const channels = await rows<Row>(client.from('notification_channels').select('user_id, channel_type, destination, is_active, is_verified').eq('channel_type', 'telegram').eq('is_active', true));
   const connected = [...new Set(channels.map((row) => text(row.user_id)).filter(Boolean))];
   if (!connected.length) return [];
+  const leave = (userId: string, why: NotDue) => leftOut.set(userId, { why, chats: channels.filter((row) => row.user_id === userId).map((row) => text(row.destination)) });
+  for (const userId of connected) leave(userId, 'no_goal');
   const [plans, amounts] = await Promise.all([
     rows<Row>(client.from('account_goals').select(`user_id, ${GOAL_COLUMNS}`).in('user_id', connected)),
     rows<Row>(client.from('operator_profiles').select('user_id, goal_target_amount').in('user_id', connected)),
@@ -140,7 +161,9 @@ async function loadGoalReaders(client: SupabaseLike, nowMs: number, rehearsal: b
       const userId = text(row.user_id);
       const currency = text(currencies.find((profile) => profile.id === userId)?.base_currency).toUpperCase();
       // An amount in no known currency cannot be told.
-      return /^[A-Z]{3}$/.test(currency) ? [{ userId, plan: amountAlone(Number(row.goal_target_amount), currency, sydneyDay(nowMs)) }] : [];
+      if (/^[A-Z]{3}$/.test(currency)) return [{ userId, plan: amountAlone(Number(row.goal_target_amount), currency, sydneyDay(nowMs)) }];
+      leave(userId, 'no_currency');
+      return [];
     }),
   ];
   const [prefs, profiles] = await Promise.all([
@@ -150,15 +173,19 @@ async function loadGoalReaders(client: SupabaseLike, nowMs: number, rehearsal: b
 
   const readers: GoalReader[] = [];
   for (const { userId, plan } of goals) {
+    leave(userId, 'muted');
     const pref = prefs.find((row) => row.user_id === userId) ?? {};
     if (pref.telegram_enabled === false || pref.mute_all || pref.alert_mode === 'muted' || Date.parse(text(pref.muted_until)) > nowMs) continue;
     if (!goalMessageOf(profiles.find((row) => row.user_id === userId)?.profile).on) continue;
     const quiet = pref.quiet_hours_enabled !== false && isWithinQuietHours(new Date(nowMs), hhmm(pref.quiet_start, '22:00'), hhmm(pref.quiet_end, '07:00'), text(pref.timezone) || SYDNEY);
     if (quiet && !rehearsal) continue;
+    leave(userId, 'no_chat');
     const mine = channels.filter((row) => row.user_id === userId && row.is_verified !== false) as Array<Row & { channel_type: string; destination: string }>;
-    const chatId = (await withProvenTelegram(client, userId, mine))[0]?.destination;
+    const chats = (await withProvenTelegram(client, userId, mine)).map((row) => row.destination);
+    const chatId = chats[0];
     if (!chatId) continue;
-    readers.push({ userId, chatId, plan, mutedSymbols: new Set(list(pref.muted_symbols)), mutedThemes: new Set(list(pref.muted_themes)) });
+    leftOut.delete(userId);
+    readers.push({ userId, chatId, chats, plan, mutedSymbols: new Set(list(pref.muted_symbols)), mutedThemes: new Set(list(pref.muted_themes)) });
   }
   return readers;
 }
@@ -229,13 +256,20 @@ export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: {
     if (minutes >= UNTIL) return { ...result, status: 'too_late' };
   }
 
-  const everyone = await loadGoalReaders(io.client, nowMs, rehearsal);
-  const owners = rehearsal || ownersOnly ? new Set((await io.ownerIds()).filter(Boolean)) : null;
-  const due = owners ? everyone.filter((reader) => owners.has(reader.chatId)) : everyone;
-  if (!due.length) return { ...result, status: ownersOnly ? 'rule_stands' : 'nobody_due' };
-
+  const leftOut = new Map<string, { why: NotDue; chats: string[] }>();
+  const everyone = await loadGoalReaders(io.client, nowMs, rehearsal, leftOut);
   const clock = io.clock ?? Date.now;
   const startedAt = clock();
+  // Only a confirmed chat is ever named as an account's own.
+  const connected = (): Connected[] => [...everyone.map(({ userId, chats }) => ({ userId, chats })), ...[...leftOut].map(([userId, { why }]) => ({ userId, chats: [], notDue: why }))];
+  const owners = rehearsal || ownersOnly ? new Set((await io.ownerIds(connected())).filter(Boolean)) : null;
+  const due = owners ? everyone.filter((reader) => owners.has(reader.chatId)) : everyone;
+  if (!due.length) {
+    if (!ownersOnly) return { ...result, status: 'nobody_due' };
+    const theirs = [...leftOut.values()].find(({ chats }) => chats.some((chatId) => owners!.has(chatId)));
+    return { ...result, status: 'rule_stands', why: theirs?.why ?? (everyone.length || leftOut.size ? 'not_owner' : 'no_chat') };
+  }
+
   const date = sydneyDay(nowMs);
   const shared = await io.ideaRows(nowMs, date);
   const ideas = goalIdeas(shared);
@@ -279,7 +313,8 @@ export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: {
       result.skipped += 1;
       return;
     }
-    const deposit = owed && (rehearsal || (await claim(`goal-deposit:${owed.month}:${userId}`, DEPOSIT_TTL))) ? owed : null;
+    // When nobody can say whether it was said before, it is left out and the message still goes.
+    const deposit = owed && (rehearsal || (await claim(`goal-deposit:${owed.month}:${userId}`, DEPOSIT_TTL).catch(() => false))) ? owed : null;
     const note = (deposit && composeGoalNote({ ...input, deposit }, io.appUrl, io.practice)) || plainNote;
     result.recipients += 1;
 
