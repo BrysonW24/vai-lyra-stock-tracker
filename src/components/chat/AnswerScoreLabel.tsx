@@ -12,12 +12,14 @@ interface Answer {
 
 /**
  * "score 81", "its score has climbed to 72", "scans as strong at 91", "72/100", "3 strong setups". A number that is a
- * price move or a count of something ("no score yet, +1.2%", "scores 100 names") is not a score.
+ * price move or a count of something ("no score yet, +1.2%", "scores 100 names") is not a score. A full stop or a hyphen
+ * ends the search unless a letter follows it, as in BHP.AX.
  */
 const SAYS_ONE = new RegExp(
   [
-    String.raw`\bscor(?:e|es|ed|ing)\b(?!\s+yet)[^\d\n.;+$%-]{0,40}(?:100|\d{1,2})(?![\d%]|[.,]\d|\s?(?:%|percent|per cent|names?|stocks?|companies|setups?|days?|weeks?|months?|points?|things?)\b)`,
+    String.raw`\bscor(?:e|es|ed|ing)\b(?!\s+yet)(?:[^\d\n.;+$%-]|[.-](?=[a-z])){0,40}(?:100|\d{1,2}(?:\.\d)?)(?![\d%]|[.,]\d|\s?(?:%|percent|per cent|names?|stocks?|companies|setups?|days?|weeks?|months?|points?|things?)\b)`,
     String.raw`\b\d{1,3}\s?(?:\/|out of)\s?100\b`,
+    String.raw`\ban? \d{1,2}(?:\.\d)? score\b`,
     String.raw`\bstrong set-?ups?\b`,
     String.raw`\bscans? as (?:a )?strong at \d`,
   ].join('|'),
