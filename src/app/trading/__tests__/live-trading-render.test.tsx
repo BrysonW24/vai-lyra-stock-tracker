@@ -28,7 +28,7 @@ describe('/trading, as drawn', () => {
     for (const gate of gates) expect(gate.querySelector('[data-check]')?.getAttribute('data-check')).toBe('not');
     // What a gate needs is one tap down, so the list is one line a gate.
     expect(screen.queryByText('On data never seen')).toBeNull();
-    const switches = screen.getByRole('button', { name: /Safety switches/ });
+    const switches = screen.getByRole('button', { name: /^Safety switches Display only/ });
     expect(within(switches).getByText('11 ready').className).toContain('text-ink-2');
     const example = screen.getByRole('button', { name: /Example blocked order/ });
     expect(within(example).getByText('5 blocks')).toBeTruthy();
@@ -53,7 +53,7 @@ describe('/trading, as drawn', () => {
 
   it('names the safety switches in a few words, the render\'s six first', async () => {
     render(await TradingPage());
-    fireEvent.click(screen.getByRole('button', { name: /Safety switches/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Safety switches Display only/ }));
     const dialog = screen.getByRole('dialog');
     expect(rowsOf(dialog).slice(0, 6)).toEqual([
       ['Global', 'Stops everything', 'Inactive'],
@@ -68,7 +68,7 @@ describe('/trading, as drawn', () => {
 
   it('draws a down chevron on the rows that open the rest in place, and a right one on the rows that open a sheet', async () => {
     render(await TradingPage());
-    const opener = screen.getByRole('button', { name: /Safety switches/ });
+    const opener = screen.getByRole('button', { name: /^Safety switches Display only/ });
     expect(opener.querySelector('svg.lucide-chevron-right')).toBeTruthy();
     fireEvent.click(opener);
     const more = within(screen.getByRole('dialog')).getByRole('button', { name: 'Show all 11' });

@@ -41,7 +41,7 @@ describe('/trading on the kit note and muted tag', () => {
   it('draws the switches\' Inactive as the kit\'s muted tag', async () => {
     const muted = kitMuted();
     render(await TradingPage());
-    fireEvent.click(screen.getByRole('button', { name: /Safety switches/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Safety switches Display only/ }));
     const inactive = within(screen.getByRole('dialog')).getAllByText('Inactive');
     expect(inactive).toHaveLength(6);
     for (const tag of inactive) expect(tag.className).toBe(muted);
