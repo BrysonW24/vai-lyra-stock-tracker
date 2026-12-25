@@ -36,6 +36,8 @@ const overlay = (candle_time: string, extra: object = {}) => ({
 });
 /** The live read of Friday's close. */
 const FRIDAY_READ = { close: 120, priceDay: '2026-12-18', priceFinal: true, priceChange1d: 3, lastUpdated: '2026-12-19T00:55:00Z' };
+/** Friday came with no close, so the live read still stops at Thursday's. */
+const THURSDAY_READ = { ...FRIDAY_READ, close: 104, priceDay: '2026-12-17' };
 /** The name is on the scan list, so it has a shared signal. */
 const scanned = () => {
   tables.stock_tickers = [{ symbol: 'NWRB', company_name: 'NWRB', is_active: true, scan_timeframe: '1h', stock_signals: [{ symbol: 'NWRB', timeframe: '1h', candle_time: THURSDAY, signal_score: 60, signal_type: 'momentum_recovery_v1', signal_status: 'watchlist_setup', raw_payload: { close: 110 } }] }];
@@ -87,13 +89,23 @@ describe("a holding's value and the day of its move", () => {
     expect((await book()).holding).toMatchObject({ currentPrice: 120, marketValue: 1200, priceAsOf: '2026-12-18T16:58:00Z', priceFinal: false });
   });
 
-  it("goes back to the live read's own close when that is a day behind the scan, so its move still belongs to it", async () => {
+  it("keeps the scan's newer price when the live read is a day behind it, and the move keeps its own day", async () => {
     scanned();
-    live.row = { ...FRIDAY_READ, close: 105, priceDay: '2026-12-17' };
+    live.row = THURSDAY_READ;
     tables.portfolio_signal_overlay = [overlay(FRIDAY)];
     const { holding, day } = await book();
     expect(day).toBe('on Thursday');
-    expect(holding).toMatchObject({ currentPrice: 105, marketValue: 1050, priceBarDay: '2026-12-17' });
+    expect(holding).toMatchObject({ currentPrice: 110, marketValue: 1100, unrealisedPnl: 100, priceAsOf: FRIDAY });
+    expect(holding.priceBarDay).toBeUndefined();
+  });
+
+  it("values each lot at the newest price, whichever day that lot was last scanned", async () => {
+    scanned();
+    live.row = THURSDAY_READ;
+    tables.portfolio_positions!.push({ ...tables.portfolio_positions![0]!, id: 'older', quantity: 2 });
+    tables.portfolio_signal_overlay = [overlay(FRIDAY), overlay(THURSDAY, { position_id: 'older', current_price: 90, market_value: 180 })];
+    const lots = (await getDashboardData()).portfolio;
+    expect(lots.map((lot) => [lot.id, lot.currentPrice, lot.marketValue])).toEqual([['lot', 110, 1100], ['older', 110, 220]]);
   });
 
   it("keeps the scan's own figures when the live read gave no day", async () => {
@@ -114,14 +126,21 @@ describe('a name added by hand, with no shared signal', () => {
     expect(day).toBe('on Friday');
   });
 
-  it("is valued from the quote its move is on, whichever day the scan is from", async () => {
-    for (const [scan, asOf, on] of [['2026-12-18T15:30:00Z', '2026-12-18T21:00:00Z', 'on Friday'], [FRIDAY, '2026-12-17T21:00:00Z', 'on Thursday']] as const) {
-      tables.portfolio_signal_overlay = [overlay(scan)];
-      lookupMarketQuote.mockResolvedValue(quote(asOf));
-      const { holding, day } = await book();
-      expect(holding).toMatchObject({ currentPrice: 120, marketValue: 1200, priceAsOf: asOf });
-      expect(day).toBe(on);
-    }
+  it('is valued from the quote its move is on when the scan is from earlier the same day', async () => {
+    tables.portfolio_signal_overlay = [overlay('2026-12-18T15:30:00Z')];
+    lookupMarketQuote.mockResolvedValue(quote('2026-12-18T21:00:00Z'));
+    const { holding, day } = await book();
+    expect(holding).toMatchObject({ currentPrice: 120, marketValue: 1200, priceAsOf: '2026-12-18T21:00:00Z' });
+    expect(holding.moveDay).toBeUndefined();
+    expect(day).toBe('on Friday');
+  });
+
+  it("names the quote's day for the move even where the price is the scan's", async () => {
+    tables.portfolio_signal_overlay = [overlay(FRIDAY)];
+    lookupMarketQuote.mockResolvedValue(quote('2026-12-17T21:00:00Z'));
+    const { holding, day } = await book();
+    expect(holding).toMatchObject({ currentPrice: 110, priceAsOf: FRIDAY });
+    expect(day).toBe('on Thursday');
   });
 
   it('keeps the scan price, with no move, when there is no quote', async () => {
@@ -162,6 +181,19 @@ describe('a watched name and its level', () => {
     delete tables.stock_tickers;
     lookupMarketQuote.mockResolvedValue({ valid: true, price: 104, currency: 'USD', changePercent: 1.5, asOf: '2026-12-18T21:00:00Z' });
     expect((await getDashboardData()).watchlist[0]).toMatchObject({ currentPrice: 104, dayChangePct: 1.5, distanceToTarget: 4, triggerState: 'approaching', priceAsOf: '2026-12-18T21:00:00Z' });
+  });
+
+  it("keeps a hit Friday's scan found when the live read or the quote still has Thursday's price", async () => {
+    for (const byHand of [false, true]) {
+      watch(FRIDAY);
+      Object.assign(tables.watchlist_signal_overlay![0]!, { current_price: 98, distance_to_target_price_pct: -2 });
+      live.row = THURSDAY_READ;
+      if (byHand) delete tables.stock_tickers;
+      lookupMarketQuote.mockResolvedValue({ valid: true, price: 104, currency: 'USD', changePercent: 3, asOf: '2026-12-17T21:00:00Z' });
+      const [row] = (await getDashboardData()).watchlist;
+      expect(row).toMatchObject({ currentPrice: 98, distanceToTarget: -2, triggerState: 'triggered', priceAsOf: FRIDAY, dayChangePct: 3 });
+      expect(dayOfMove({ symbol: 'NWRB', ...row!.moveDay })).toBe('on Thursday');
+    }
   });
 
   it('never adds a hit the scan has not found, nor calls a price below the level approaching', async () => {

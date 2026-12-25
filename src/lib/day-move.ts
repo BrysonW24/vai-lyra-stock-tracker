@@ -41,7 +41,7 @@ export function dayMove(
   from: {
     signal?: SignalRow | null;
     quote?: MoveQuote | null;
-    holding?: Pick<PortfolioHolding, 'dayChangePct' | 'priceSessionDate' | 'priceAsOf'> | null;
+    holding?: Pick<PortfolioHolding, 'dayChangePct' | 'moveDay' | 'priceSessionDate' | 'priceAsOf'> | null;
   },
 ): DayMove | null {
   const { signal, quote, holding } = from;
@@ -50,6 +50,9 @@ export function dayMove(
     return usable(signal.priceChange1d) ? { pct: signal.priceChange1d, day: signal } : null;
   }
   if (usable(quote?.changePercent)) return { pct: quote.changePercent, day: { symbol, sessionDate: quote.sessionDate, asOf: quote.asOf } };
-  if (usable(holding?.dayChangePct)) return { pct: holding.dayChangePct, day: { symbol, sessionDate: holding.priceSessionDate, asOf: holding.priceAsOf } };
+  // The move's own day where the holding keeps one: its price can be a scan's, from another day.
+  if (usable(holding?.dayChangePct)) {
+    return { pct: holding.dayChangePct, day: { symbol, ...(holding.moveDay ?? { sessionDate: holding.priceSessionDate, asOf: holding.priceAsOf }) } };
+  }
   return null;
 }

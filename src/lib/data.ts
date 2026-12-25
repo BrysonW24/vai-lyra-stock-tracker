@@ -436,14 +436,23 @@ function readingsFrom(overlay: { explanation: Record<string, unknown> | null } |
 }
 
 /**
- * Whether a price was read just now for a name, with its day: the live read of a scanned name, or the quote of one the
- * scan does not cover. The day's move is that read's, so its price goes beside it. A stored scan's price, from earlier
- * the same day or from another day, is used only when there is none.
+ * The day of the price read just now for a name: the live read of a scanned name, or the quote of one the scan does not
+ * cover. Null when neither has a price and a day.
  */
-function readNow(symbol: string, signal: SignalRow | undefined, quote: MarketQuote | undefined): boolean {
+function dayReadNow(symbol: string, signal: SignalRow | undefined, quote: MarketQuote | undefined): string | null {
   const price = signal ? (signal.sample ? null : signal.close) : quote?.price;
   const day = signal ? signal.priceDay : (quote?.sessionDate ?? listingDay(symbol, quote?.asOf));
-  return typeof price === 'number' && price > 0 && Boolean(day);
+  return typeof price === 'number' && price > 0 && day ? day : null;
+}
+
+/**
+ * Whether the price read just now goes in place of a stored scan's: the day's move is that read's, so its price goes
+ * beside it. Not when the scan is from a later day. Yahoo can send a finished session with no close, and the day before
+ * would then undo a hit the scan has since found: the scan's price stays, and the move keeps its own day.
+ */
+function replacesScan(day: string | null, row: { symbol: string; candle_time: string } | null): boolean {
+  const scanDay = row && listingDay(row.symbol, row.candle_time);
+  return day !== null && !(scanDay && scanDay > day);
 }
 
 /**
@@ -490,8 +499,8 @@ function mapPortfolio(
 
       // No price is NaN (renders '-'), never the user's own buy price - that read as a
       // measured 0% P/L.
-      const live = readNow(position.symbol, signal, quote);
-      const scanPrice = live ? null : (overlay?.current_price ?? null);
+      const readDay = dayReadNow(position.symbol, signal, quote);
+      const scanPrice = replacesScan(readDay, overlay) ? null : (overlay?.current_price ?? null);
       const measured = scanPrice ?? signal?.close ?? quote?.price ?? 0;
       const currentPrice = measured > 0 ? measured : Number.NaN;
       // Fee-inclusive, matching the worker overlay and the Solo builder - the fee-free
@@ -502,7 +511,7 @@ function mapPortfolio(
       // A lot edited after the scan that wrote its overlay (a quantity change, say) has a value the overlay
       // does not know: price x quantity until the next scan rewrites it, shared signal or not.
       const editedSince = lotRecord != null && position.updated_at != null && Date.parse(lotRecord.candle_time) < Date.parse(position.updated_at);
-      const lotOverlay = (signal || isRecent(lotRecord)) && !editedSince && !live ? lotRecord : null;
+      const lotOverlay = (signal || isRecent(lotRecord)) && !editedSince && !replacesScan(readDay, lotRecord) ? lotRecord : null;
       const marketValue = lotOverlay?.market_value ?? currentPrice * position.quantity;
       // No cost saved: no gain, whatever the overlay worked out from a zero cost.
       const costed = position.average_buy_price > 0;
@@ -538,6 +547,8 @@ function mapPortfolio(
         // The quote that priced an unscanned name also carries its day's change. Without it here the book's move on
         // Home was blank for any account holding a name outside the scan list (24 Dec).
         ...(!signal ? { dayChangePct: dayMove(position.symbol, { quote })?.pct ?? null } : {}),
+        // That move is the quote's, so its day is too, never the day of the scan's price beside it.
+        ...(!signal && quote && scanPrice !== null ? { moveDay: { sessionDate: quote.sessionDate, asOf: quote.asOf } } : {}),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
@@ -574,7 +585,8 @@ function mapWatchlist(
       // a reading on the account watchlist (2026-08-14 audit).
       const scanned = overlay != null || signal != null;
       const quote = quotes.get(item.symbol);
-      const repriced = overlay?.current_price != null && readNow(item.symbol, signal, quote);
+      const readDay = dayReadNow(item.symbol, signal, quote);
+      const repriced = overlay?.current_price != null && replacesScan(readDay, overlay);
       const scanPrice = repriced ? null : (overlay?.current_price ?? null);
       const quoted = scanned && !repriced ? null : (quote?.price ?? null);
       const currentPrice = scanPrice ?? signal?.close ?? quoted ?? Number.NaN;
@@ -600,8 +612,9 @@ function mapWatchlist(
         ...(reading?.note ? { levelNote: reading.note } : {}),
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
-        dayChangePct: dayMove(item.symbol, signal ? { signal } : { quote })?.pct ?? null,
+        dayChangePct: dayMove(item.symbol, signal ? { signal } : { quote: scanPrice === null || readDay ? quote : undefined })?.pct ?? null,
         ...(signal && scanPrice !== null ? { moveDay: { priceDay: signal.priceDay, priceFinal: signal.priceFinal, asOf: signal.lastUpdated } } : {}),
+        ...(!signal && quote && readDay && scanPrice !== null ? { moveDay: { sessionDate: quote.sessionDate, asOf: quote.asOf } } : {}),
         distanceToTarget:
           reading?.state === 'as_set' && !moved && !repriced ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' || reading?.state === 'as_set' ? distance : Number.NaN,
         // The Setup column follows the same recomputed signal as the name page. The

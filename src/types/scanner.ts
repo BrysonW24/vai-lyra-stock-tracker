@@ -218,6 +218,8 @@ export interface PortfolioHolding {
    * cover. Null or absent is not known, never 0. A scanned name's change is on its signal.
    */
   dayChangePct?: number | null;
+  /** The session that move is from, when it is not the price's: the price is the stored scan's, the move the quote's. */
+  moveDay?: { sessionDate?: string; asOf?: string | null };
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
@@ -247,7 +249,7 @@ export interface WatchlistRow {
   /** The day's change in percent, or null when there is no day change yet (one daily bar, or no quote). */
   dayChangePct?: number | null;
   /** The session that move is from, when it is not the price's: an account row's price is its alert scan's, its move the signal's. */
-  moveDay?: { priceDay?: string | null; priceFinal?: boolean; asOf?: string | null };
+  moveDay?: { priceDay?: string | null; priceFinal?: boolean; sessionDate?: string; asOf?: string | null };
   distanceToTarget: number;
   /** null = no score for this name (not scanned, or the engine stored none): never shown as 0. */
   signalScore: number | null;
