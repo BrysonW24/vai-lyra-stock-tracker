@@ -49,8 +49,11 @@ describe('where each name goes', () => {
   it('draws no middle and counts no corner with fewer than ten on the chart', () => {
     const few = stockDots(TWELVE.slice(0, 3));
     expect([few.dots.length, few.middle, few.corner]).toEqual([3, null, []]);
-    expect(stockDots(TWELVE.slice(0, 9)).middle).toBeNull();
-    expect(stockDots(TWELVE.slice(0, 10)).middle).not.toBeNull();
+    // Ten names with a profit, and the dearest is past the end of the scale: nine on the chart.
+    const nine = stockDots(TWELVE.slice(0, 10));
+    expect([nine.dots.length, nine.off.length, nine.middle]).toEqual([9, 1, null]);
+    const eleven = stockDots(TWELVE.slice(0, 11));
+    expect([eleven.dots.length, eleven.middle]).toEqual([11, 35]);
   });
 
   it('counts a cheap name that rose past the top, and says it is above the chart', () => {
