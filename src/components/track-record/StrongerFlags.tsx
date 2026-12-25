@@ -5,11 +5,10 @@ import { Clock } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { Sheet } from '@/components/ScreenKitForms';
 import { LogoTile } from '@/components/LogoTile';
-import { againstWords, likelyRange, stillLostWords, type AgainstAverage, type BandCount, type FlagBand, type FlagCalibration, type MeasuredFlag, type MiddleGap } from '@/lib/flag-calibration';
+import { againstWords, likelyRange, type AgainstAverage, type BandCount, type FlagBand, type FlagCalibration, type MeasuredFlag, type MiddleGap } from '@/lib/flag-calibration';
 import { roundsToNothing } from '@/lib/format';
 import { tradingCurrency } from '@/lib/fx';
 import { moneyNamed } from '@/lib/money-named';
-import { ROUND_TRIP_COST_PCT } from '@/lib/score-test';
 import { MIN_SAMPLE_FOR_CONFIDENCE, formatPct } from '@/lib/track-record';
 
 /**
@@ -38,11 +37,11 @@ type Against = NonNullable<BandCount['againstAverage']>;
 const enough = (of: BandCount['againstAverage']): of is Against => of !== null && of.measured >= MIN_SAMPLE_FOR_CONFIDENCE;
 
 /** Why a band has no count. Its flags can be measured and still lack the average name to set them against. */
-const noCount = (band: BandCount): string => (band.measured ? 'Average not known yet' : 'None measured yet');
+const noCount = (band: BandCount): string => (band.measured ? 'Average not saved yet' : 'None measured yet');
 
 /** Nothing to count at all, said as what is missing: the days, a price to measure by, or the average name. */
 function NothingToCount({ strong, days }: { strong: BandCount; days: number }) {
-  if (strong.measured) return <EmptyState icon={Clock} line="The average name is not known for these flags yet." />;
+  if (strong.measured) return <EmptyState icon={Clock} line="The average isn&apos;t saved for these days yet." />;
   if (strong.waiting < strong.flags) return <EmptyState icon={Clock} line="No flag has been measured yet." />;
   return <EmptyState icon={Clock} line={`No flag is ${days} trading days old yet.`} action={<Action href="/radar">See today&apos;s flags</Action>} />;
 }
@@ -96,7 +95,6 @@ export function StrongerFlagsCard({ calibration, passed }: { calibration: FlagCa
   // A reply kept from before the chart was drawn lacks its comparison. It is measured again within minutes.
   if (!against) return null;
   const all = strong.againstAverage;
-  const stillLost = stillLostWords(against);
   const waiting = strong.waiting === 1 ? '1 more is waiting for its 20 days' : `${withCommas(strong.waiting)} more are waiting for their 20 days`;
   return (
     <section aria-label="Did stronger flags pay?" className="terminal-panel rounded-panel">
@@ -127,10 +125,7 @@ export function StrongerFlagsCard({ calibration, passed }: { calibration: FlagCa
             ))}
           </ul>
           {bands.some((band) => enough(band.againstAverage)) ? <Keys /> : null}
-          <div className="grid gap-[4px]">
-            <p className="text-sub font-semibold text-ink">{againstWords(calibration, passed)}</p>
-            {stillLost ? <p className="text-sub text-ink-2">{stillLost}</p> : null}
-          </div>
+          <p className="text-sub font-semibold text-ink">{againstWords(calibration, passed)}</p>
         </div>
       )}
       {open ? <BandSheet key={open.label} band={open} days={calibration.days} against={against} onClose={() => setOpen(null)} /> : null}
@@ -268,7 +263,7 @@ function BandSheet({ band, days, against, onClose }: { band: FlagBand; days: num
           <p className="text-sub text-ink-3">No flags are listed for this band.</p>
         ) : (
           <>
-            <p className="text-xs text-ink-3">The price when flagged, and its change after {days} trading days before {ROUND_TRIP_COST_PCT}% costs.</p>
+            <p className="text-xs text-ink-3">The price when flagged, and its change after {days} trading days, before costs.</p>
             <ul aria-label={`Flags scored ${band.label}`}>
               {(all ? flags : flags.slice(0, SHOWN)).map((flag, i) => (
                 // A name can be here twice on one day, where two four-week stretches meet.

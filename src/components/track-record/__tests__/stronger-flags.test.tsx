@@ -37,11 +37,11 @@ describe('The chart', () => {
     expect((bars[1].lastElementChild as HTMLElement).style.left).toBe(`${(100 * 37) / 95}%`);
   });
 
-  it('says under a lead that the strongest flags still lost money, and says no such thing without one', () => {
+  it('says in the same line when the strongest flags still lost money', () => {
     const { rerender } = render(<StrongerFlagsCard calibration={read([...flags(92, 70, 80, { return_20d: -4, scan_return_20d: -10 }), ...flags(77, 0, 80, { return_20d: -14, scan_return_20d: -10 })])} passed={false} />);
-    expect(chart().textContent).toContain('Stronger flags beat the average more often, not proven yet.80 of the 80 flags scored 90 and over still lost money after costs.');
+    expect(chart().textContent).toContain('Stronger flags beat the average more often, not proven yet, but still lost 4.3% on average.');
     rerender(<StrongerFlagsCard calibration={read(LIVE)} passed={false} />);
-    expect(chart().textContent).not.toContain('lost money');
+    expect(chart().textContent).not.toContain('still lost');
   });
 
   it('draws no bar for a band with too few flags, says so, and still gives its count', () => {
@@ -76,7 +76,7 @@ describe('Flags with nothing to count them against', () => {
   };
 
   it('does not call measured flags too young when it is the average that is missing', () => {
-    expect(none(flags(82, 30, 60, { scan_return_20d: null }))).toBe('The average name is not known for these flags yet.');
+    expect(none(flags(82, 30, 60, { scan_return_20d: null }))).toBe("The average isn't saved for these days yet.");
   });
 
   it('does not call an old flag young when it has no price to measure by', () => {
@@ -85,7 +85,7 @@ describe('Flags with nothing to count them against', () => {
   });
 
   it('says it of one band while the others are counted', () => {
-    expect(none([...flags(92, 30, 60), ...flags(82, 10, 30, { scan_return_20d: null })])).toContain('80 to 84Average not known yet');
+    expect(none([...flags(92, 30, 60), ...flags(82, 10, 30, { scan_return_20d: null })])).toContain('80 to 84Average not saved yet');
   });
 });
 
@@ -114,7 +114,7 @@ describe('A band pressed', () => {
     fireEvent.click(screen.getByRole('button', { name: /^90 and over/ }));
     const list = await screen.findByRole('list', { name: 'Flags scored 90 and over' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByRole('dialog').textContent).toContain('its change after 20 trading days before 0.3% costs.');
+    expect(screen.getByRole('dialog').textContent).toContain('its change after 20 trading days, before costs.');
     expect(complaint).not.toHaveBeenCalled();
     complaint.mockRestore();
   });

@@ -476,7 +476,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                   </OpeningRow>
                 )}
                 {calibration?.strong.againstAverage ? (
-                  <OpeningRow name="How sure is this?" second="The likely range for each score band" icon={Gauge} group="practice" chevron="right">
+                  <OpeningRow name="How sure is this?" second="The likely range for each count" icon={Gauge} group="practice" chevron="right">
                     <HowSureIsThis bands={calibration.bands} />
                   </OpeningRow>
                 ) : null}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { againstWords, beatWords, differenceRange, flagCalibration, flagsBehindBands, likelyRange, stillLostWords, orderWords, paidWords, type FlagRow } from '../flag-calibration';
+import { againstWords, beatWords, differenceRange, flagCalibration, flagsBehindBands, likelyRange, orderWords, paidWords, type FlagRow } from '../flag-calibration';
 import { testScore } from '../score-test';
 
 const NOW = new Date('2026-12-24T12:00:00Z');
@@ -272,20 +272,30 @@ describe('against the average name, as the chart draws it', () => {
     expect(againstWords(proven, false)).toBe('Stronger flags beat the average more often, not proven yet.');
   });
 
-  it('says a lead over a falling average was still a loss, with its count', () => {
-    // The average fell 10%. `beat` flags fell only 4% and the rest fell 14%: 0 of 160 paid.
-    const falling = (score: number, beat: number, of: number, best = -4) =>
-      Array.from({ length: of }, (_, i) => flag(score, i < beat ? best : -14, { day: (i % 6) * 28, scan_return_20d: -10 }));
-    const lost = read([...falling(92, 70, 80), ...falling(77, 20, 80)]);
+  /** The average fell 10%. `beat` flags did `best` and the rest fell 14%. */
+  const falling = (score: number, beat: number, of: number, best = -4) =>
+    Array.from({ length: of }, (_, i) => flag(score, i < beat ? best : -14, { day: (i % 6) * 28, scan_return_20d: -10 }));
+
+  it('never says flags paid when every band lost, and says how much the strongest lost', () => {
+    const lost = read([...falling(92, 72, 80), ...falling(77, 20, 80)]);
     expect(lost.strong.paid).toBe(0);
-    expect(againstWords(lost, false)).toBe('Stronger flags beat the average more often, not proven yet.');
-    expect(stillLostWords(lost.against!)).toBe('80 of the 80 flags scored 90 and over still lost money after costs.');
-    // Seventy of eighty made money, and only the lower band lost.
-    expect(stillLostWords(read([...falling(92, 70, 80, 3), ...falling(77, 20, 80)]).against!)).toBeNull();
-    // Half is not most.
-    expect(read([...falling(92, 40, 80, 3), ...falling(77, 5, 80)]).against!.topLost).toBeNull();
-    // Without a lead there is nothing to temper.
-    expect(stillLostWords(read([...falling(92, 40, 80), ...falling(77, 40, 80)]).against!)).toBeNull();
+    // Seventy-two at -4 and eight at -14 is -5, and 0.3 in costs.
+    expect(lost.against!.topReturn).toBeCloseTo(-5.3);
+    expect(againstWords(lost, false)).toBe('Stronger flags beat the average more often, not proven yet, but still lost 5.3% on average.');
+    expect(againstWords({ against: lost.against, proven: true }, true)).toBe('Stronger flags beat the average more often, but still lost 5.3% on average.');
+  });
+
+  it('says nothing of a loss when the strongest flags made money, or lost less than it can show', () => {
+    expect(words([...falling(92, 70, 80, 6), ...falling(77, 20, 80)], false)).toBe('Stronger flags beat the average more often, not proven yet.');
+    const nearly = { against: { ...read([...flags(92, 70, 80), ...flags(77, 20, 80)]).against!, topReturn: -0.04 }, proven: true };
+    expect(againstWords(nearly, true)).toBe('Stronger flags beat the average more often.');
+  });
+
+  it('has no comparison to word when the average is missing', () => {
+    const missing = read([...flags(92, 70, 80), ...flags(77, 20, 80)].map((row) => ({ ...row, scan_return_20d: null })));
+    expect(missing.strong.measured).toBe(160);
+    expect(missing.strong.againstAverage).toBeNull();
+    expect(missing.against).toMatchObject({ order: 'cannot_tell', topReturn: null, ahead: null, behind: null });
   });
 
   it('says less often, level, unclear and too few, each only when the counts do', () => {
