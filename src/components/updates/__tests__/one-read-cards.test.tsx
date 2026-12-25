@@ -86,6 +86,8 @@ describe('where sources agree and what is next', () => {
     // The line runs from today to two weeks out.
     expect(next.textContent).toContain('Today');
     expect(next.textContent).toContain('Thu 7 Jan');
+    // One date is one dot: the first date takes the first colour and is still drawn.
+    expect(next.querySelectorAll('[data-date-dot]')).toHaveLength(1);
     expect(screen.getByText('See each source').closest('a')?.getAttribute('href')).toBe('/story');
   });
 
