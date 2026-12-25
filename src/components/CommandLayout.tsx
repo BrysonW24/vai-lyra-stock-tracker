@@ -8,6 +8,7 @@ import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { HomeGradientProvider } from '@/components/GradientTaken';
 import { HomeCardsProvider, type HomeCards } from '@/components/HomeCard';
 import { gradientTaken, type GradientHolder } from '@/lib/home-gradient';
+import { HOME_WIDE_QUERY } from '@/lib/home-width';
 import { Sheet } from '@/components/ScreenKitForms';
 import { Action, EmptyState, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
@@ -57,6 +58,11 @@ interface CommandLayoutProps {
    * on screen, a widget that offers its own ("Ask Lyra", the goal editor) draws it quiet.
    */
   gradientHolder?: GradientHolder;
+  /**
+   * The screen was laptop width when this device last drew Lyra (home-width.ts), so the first paint is the two
+   * columns and no card is rebuilt once the app starts. Only a start: the real width is still checked here.
+   */
+  startWide?: boolean;
 }
 
 /** A widget a link asked for, and what Home says when that widget has nothing to draw. */
@@ -77,10 +83,10 @@ const QUIET_ICON_BUTTON =
 /**
  * Home's widget frame. The server page builds every widget; this draws the ones that are on, in
  * the reader's order, and opens Customise to add, remove and reorder them. The choices are saved
- * on this device. The first paint is the plain default (the same on the server); the reader's own
+ * on this device. The first paint is the plain default (the same on the server), in two columns where `startWide` says so; the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
@@ -90,9 +96,9 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   const close = () => setOpen(false);
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const [laptop, setLaptop] = useState(false);
+  const [laptop, setLaptop] = useState(startWide);
   useEffect(() => {
-    const screen = window.matchMedia?.('(min-width: 1100px)');
+    const screen = window.matchMedia?.(HOME_WIDE_QUERY);
     if (!screen) return;
     const sync = () => setLaptop(screen.matches);
     sync();

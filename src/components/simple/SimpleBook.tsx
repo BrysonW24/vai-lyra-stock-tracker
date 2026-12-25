@@ -283,7 +283,8 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
           value: 'No total yet',
           line: { figure: `${without} of ${all} holding${all === 1 ? '' : 's'}`, words: 'not valued' },
         }}
-        total={{ value: 'Open portfolio', second: 'Each holding, and why it has no value' }}
+        // Short enough for one line at 320: a second line here made the row taller than the one it replaced.
+        total={{ value: 'Open portfolio', second: 'Each holding and why' }}
       >
         {/* Only after the reader's own refresh: the prices it had before, for what it could not read again. */}
         {stale.length ? <PriorPrices rows={stale} refreshing={refreshing} /> : null}

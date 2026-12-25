@@ -830,6 +830,32 @@ class SupabaseRepository:
         )
         return [dict(row) for row in rows]
 
+    def load_saved_outcomes(self, since: datetime) -> list[dict[str, Any]]:
+        """Every outcome saved for a setup since `since`, with its figures: the nightly job leaves a saved figure
+        as it is. Before migration 124 there are no yardstick columns, so it is read again without them."""
+        if not self.client:
+            return []
+        keys = "symbol, signal_candle_time, signal_type, signal_status, sample_horizon_bars"
+        returns = ", ".join(f"return_{h}" for h in ("1d", "5d", "20d", "60d"))
+        yardsticks = ", ".join(f"{kind}_return_{h}" for kind in ("scan", "index") for h in ("1d", "5d", "20d", "60d"))
+
+        def read(columns: str) -> list[dict[str, Any]]:
+            return _every_row(
+                lambda: self.client.table("signal_outcomes")
+                .select(columns)
+                .gte("signal_candle_time", since.isoformat())
+                .order("signal_candle_time", desc=False)
+                .order("id", desc=False)
+            )
+
+        try:
+            return [dict(row) for row in read(f"{keys}, {returns}, {yardsticks}")]
+        except Exception as exc:  # noqa: BLE001 - only the missing-column case is read again; the rest re-raises
+            text = str(exc)
+            if not ("does not exist" in text or "schema cache" in text) or "_return_" not in text:
+                raise
+            return [dict(row) for row in read(f"{keys}, {returns}")]
+
     def load_existing_outcome_keys(self, since: datetime) -> set[tuple[str, str, str, str]]:
         """Keys already labeled, so the nightly job stays idempotent and cheap."""
         if not self.client:
@@ -979,12 +1005,16 @@ class SupabaseRepository:
         ]
 
     def load_outcomes_without_yardsticks(self) -> list[dict[str, Any]]:
-        """Keys (and the score the table requires) of stored outcomes that carry no scan average yet."""
+        """Stored outcomes that carry no scan average yet: their keys, the score the table requires, and their
+        figures as saved, so a yardstick is only ever added, never changed."""
         if not self.client:
             return []
         rows = _every_row(
             lambda: self.client.table("signal_outcomes")
-            .select("symbol, signal_candle_time, signal_type, signal_status, signal_score")
+            .select(
+                "symbol, signal_candle_time, signal_type, signal_status, signal_score, sample_horizon_bars, "
+                + ", ".join(f"{kind}_{h}" for kind in ("return", "scan_return", "index_return") for h in ("1d", "5d", "20d", "60d"))
+            )
             .is_("scan_return_1d", "null")
             .order("signal_candle_time", desc=False)
             .order("id", desc=False)
