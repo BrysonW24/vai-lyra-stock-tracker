@@ -37,7 +37,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false);
 
 -- Every step is its own statement (its own transaction), as separate requests are: the undo order guard
--- compares created_at, which is the transaction time.
+-- compares created_at, the moment each trade was saved (153).
 create temp table uk_ids (tag text primary key, id uuid);
 grant all on uk_ids to authenticated;
 
