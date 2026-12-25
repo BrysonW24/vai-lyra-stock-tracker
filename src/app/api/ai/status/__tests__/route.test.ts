@@ -103,6 +103,7 @@ describe('GET /api/ai/status', () => {
       aiIncluded: true,
       granted: true,
       authenticated: true,
+      account: 'u1',
     });
   });
 
@@ -119,6 +120,7 @@ describe('GET /api/ai/status', () => {
         aiIncluded: true,
         granted: false,
         authenticated: true,
+        account: user.id,
       });
     }
   });

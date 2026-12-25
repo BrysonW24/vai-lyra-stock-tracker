@@ -7,7 +7,7 @@ import { answerReady, askPageOpen, forgetChat, joinChat, keepChat, keptChat, new
 const chat = (words: string[], more: Partial<KeptChat> = {}): KeptChat => ({
   id: newChatId(),
   messages: words.map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content })),
-  suggestions: [], codeNext: {}, nextLink: null, failed: null, bookInChat: false, reading: false, startedAt: 1, sendFrom: 0, signedIn: true, ...more,
+  suggestions: [], codeNext: {}, nextLink: null, failed: null, bookInChat: false, reading: false, startedAt: 1, sendFrom: 0, account: 'reader-1', ...more,
 });
 const words = () => keptChat()?.messages.map((m) => m.content);
 
@@ -103,10 +103,12 @@ describe('the conversation kept for the Ask page', () => {
     expect(keptChat()).toMatchObject({ reading: false, failed: 'provider_unavailable' });
   });
 
-  it('does not join a chat given while signed in to one from someone signed out', () => {
-    keepChat(chat(['Mine', 'You hold QZXW.']), cardChatReader());
-    joinChat(chat(['Two', 'Second answer'], { signedIn: false }), cardChatReader());
-    expect(words()).toEqual(['Two', 'Second answer']);
+  it('does not join a chat given to one account to one from someone signed out, or from another account', () => {
+    for (const account of [null, 'reader-2']) {
+      keepChat(chat(['Mine', 'You hold QZXW.']), cardChatReader());
+      joinChat(chat(['Two', 'Second answer'], { account }), cardChatReader());
+      expect(words()).toEqual(['Two', 'Second answer']);
+    }
   });
 });
 

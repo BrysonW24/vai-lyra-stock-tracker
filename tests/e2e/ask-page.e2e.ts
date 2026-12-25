@@ -11,7 +11,7 @@ for (const width of [320, 375, 430]) {
     await page.addInitScript(() => localStorage.setItem('lyra.tourSeen', 'true'));
     await page.route('**/api/ai/status', async (route) => {
       await new Promise((done) => setTimeout(done, 400));
-      await route.fulfill({ json: { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true } });
+      await route.fulfill({ json: { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true, authenticated: false } });
     });
     await page.route('**/api/ai/chat', (route) => route.fulfill({ json: { ok: true, text: ANSWER, suggestions: [] } }));
     const shot = (name: string) => page.screenshot({ path: `import-shots/ask-page-${name}-${info.project.name}-${width}.png` });
