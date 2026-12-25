@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Atom, Banknote, Bot, BrainCircuit, CalendarClock, CircleAlert, Cpu, Gem, Network, Orbit, Rocket, RotateCw, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
 import { Action, ICON, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
 import { Chips, PageHeader, Segmented } from '@/components/ScreenKitForms';
+import { NoFiguresYet } from '@/components/market/NoFiguresYet';
 import { TurningCard } from '@/components/themes/TurningCard';
 import type { TurningRead } from '@/lib/market/turning-read';
 import { capitalAmount, capitalEventSource, capitalEventWords, getThemeCompanies, themeStageLine, type Theme, type CapitalEvent } from '@/lib/world-radar';
@@ -63,12 +64,12 @@ export function ThemeRadar({ themes, newest = [], turning = { status: 'none' } }
       {/* What each score means now sits by How it scores on the opened theme, where all six are shown. */}
       {/* The render heads the list with a back arrow, as the other Discover lists have: it goes Home. */}
       <PageHeader title={TITLE} sub={themesSub(themes.length)} backHref="/" />
-      {/* The switch is there only when the evening's figures are, or should be. */}
-      {turning.status === 'none' || (turning.status === 'ok' && !turning.turning) ? null : (
+      {/* No database here (Solo): there will never be figures, so there is no switch. */}
+      {turning.status === 'none' ? null : (
         <Segmented label="Show the themes as" value={view} onChange={setView} options={[{ value: 'list', label: 'List' }, { value: 'turning', label: 'Turning' }]} />
       )}
       {view === 'turning' ? (
-        turning.status === 'ok' && turning.turning ? <TurningCard turning={turning.turning} /> : (
+        turning.status === 'ok' && turning.turning ? <TurningCard turning={turning.turning} /> : turning.status !== 'failed' ? <NoFiguresYet name="Ahead or behind, and turning" /> : (
           <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={["Lyra could not read the themes' prices.", 'Nothing is shown in its place.']} />
         )
       ) : (

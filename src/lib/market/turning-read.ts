@@ -1,8 +1,8 @@
 import { env } from '@/lib/env';
 import { holdingUpOf, turningOf, type HoldingUp, type Turning } from './turning';
 
-/** `none`: no database here (Solo), or the nightly job has not stored these figures yet. Nothing is drawn, and nothing is said to be broken. */
-export type TurningRead = { status: 'none' } | { status: 'failed' } | { status: 'ok'; holding: HoldingUp | null; turning: Turning | null };
+/** `none`: no database here (Solo), so nothing is drawn. `waiting`: the evening job has not stored these figures yet, which the page says. */
+export type TurningRead = { status: 'none' } | { status: 'waiting' } | { status: 'failed' } | { status: 'ok'; holding: HoldingUp | null; turning: Turning | null };
 
 const TIMEOUT_MS = 4_000;
 /** The figures change once a day, so one server instance asks at most this often. */
@@ -30,7 +30,7 @@ export async function readTurning(
     const summary = (rows[0] as { summary?: Record<string, unknown> } | undefined)?.summary;
     const holding = holdingUpOf(summary?.holding_up);
     const turning = turningOf(summary?.themes_against_index);
-    const read: TurningRead = holding || turning ? { status: 'ok', holding, turning } : { status: 'none' };
+    const read: TurningRead = holding || turning ? { status: 'ok', holding, turning } : { status: 'waiting' };
     memo = { at: nowMs, read };
     return read;
   } catch {

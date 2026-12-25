@@ -1,4 +1,5 @@
 import { HoldingUpCard } from '@/components/market/HoldingUpCard';
+import { NoFiguresYet } from '@/components/market/NoFiguresYet';
 import { TurningCard } from '@/components/themes/TurningCard';
 import { MarketMapCard, MarketMapFailed } from '@/components/market/MarketMapCard';
 import { UnsizedNames } from '@/components/market/UnsizedNames';
@@ -28,10 +29,11 @@ function NoMap({ read, data }: { read: 'none' | null; data: DashboardData }) {
 function Evening({ read }: { read: TurningRead }) {
   if (read.status === 'none') return null;
   if (read.status === 'failed') return <Notice kind="trouble" headline="How many are holding up could not be read" lines={['Nothing is shown in its place.']} />;
+  const { holding, turning } = read.status === 'ok' ? read : { holding: null, turning: null };
   return (
     <div className="grid items-start gap-[12px] lg:grid-cols-2">
-      {read.holding ? <HoldingUpCard holding={read.holding} /> : null}
-      {read.turning ? <div className="hidden lg:block"><TurningCard turning={read.turning} /></div> : null}
+      {holding ? <HoldingUpCard holding={holding} /> : <NoFiguresYet name="How many are holding up" />}
+      <div className="hidden lg:block">{turning ? <TurningCard turning={turning} /> : <NoFiguresYet name="Ahead or behind, and turning" />}</div>
     </div>
   );
 }

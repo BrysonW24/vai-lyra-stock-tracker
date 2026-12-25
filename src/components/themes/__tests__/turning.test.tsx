@@ -2,9 +2,11 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HoldingUpCard } from '@/components/market/HoldingUpCard';
+import { MarketPage } from '@/components/market/MarketPages';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import type { TurningRead } from '@/lib/market/turning-read';
 import { getThemes } from '@/lib/world-radar';
+import type { DashboardData } from '@/types/scanner';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/themes', useSearchParams: () => new URLSearchParams() }));
 afterEach(cleanup);
@@ -26,9 +28,15 @@ describe('the Turning view on Themes', () => {
     expect(document.querySelectorAll('[data-theme-dot]')).toHaveLength(1);
   });
 
-  it('is not offered before the figures are stored, and says so when they could not be read', () => {
+  it('is not offered with no database, says when there are no figures yet, and when they could not be read', () => {
     draw({ status: 'none' });
     expect(screen.queryByRole('radio', { name: 'Turning' })).toBeNull();
+    for (const waiting of [{ status: 'waiting' }, { status: 'ok', holding: null, turning: null }] as const) {
+      cleanup();
+      draw(waiting);
+      press();
+      expect(screen.getByText('No figures yet.')).toBeTruthy();
+    }
     cleanup();
     draw({ status: 'failed' });
     press();
@@ -38,6 +46,19 @@ describe('the Turning view on Themes', () => {
 });
 
 describe('How many are holding up', () => {
+  it('has its place on the market page: none with no database, no figures yet before the first evening', () => {
+    const page = (status: 'none' | 'waiting' | 'failed') => render(<MarketPage read="none" data={{} as DashboardData} turning={{ status }} />);
+    page('none');
+    expect(screen.queryByRole('region', { name: 'How many are holding up' })).toBeNull();
+    cleanup();
+    page('waiting');
+    expect(screen.getByRole('region', { name: 'How many are holding up' }).textContent).toContain('No figures yet.');
+    cleanup();
+    page('failed');
+    expect(screen.getByText('How many are holding up could not be read')).toBeTruthy();
+    expect(screen.queryByText('No figures yet.')).toBeNull();
+  });
+
   it('shows the count beside three weeks ago, and changes its span', () => {
     render(<HoldingUpCard holding={{ names: 99, days: [['2026-01-05', 30, 97], ['2026-12-02', 77, 97], ['2026-12-23', 58, 97]] }} />);
     expect(screen.getByText('58 of 97')).toBeTruthy();

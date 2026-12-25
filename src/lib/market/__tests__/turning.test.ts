@@ -78,10 +78,10 @@ describe('reading them', () => {
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
-  it('tells a figure not stored yet from a read that failed, and never keeps a failure', async () => {
+  it('tells no database, a figure not stored yet and a read that failed apart, and never keeps a failure', async () => {
     expect(await read(answer(null, false))).toEqual({ status: 'failed' });
     expect(await read((async () => { throw new Error('down'); }) as typeof fetch)).toEqual({ status: 'failed' });
-    expect(await read(answer([{ as_of: '2026-12-23', summary: { charts: 200 } }]))).toEqual({ status: 'none' });
+    expect(await read(answer([{ as_of: '2026-12-23', summary: { charts: 200 } }]))).toEqual({ status: 'waiting' });
     expect(await readTurning(0, answer([]), undefined, undefined)).toEqual({ status: 'none' });
   });
 });
