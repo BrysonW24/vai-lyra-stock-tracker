@@ -19,6 +19,9 @@ test('at 320 the Australia tape shows each label and its figure whole, standing 
 
   const read = () =>
     tape.evaluate((box) => {
+      // Brought to the middle of the screen in the same step it is read in, and at once: Home is still filling in
+      // above it, and a smooth or earlier scroll leaves it somewhere else by the time a point is read.
+      box.scrollIntoView({ block: 'center', behavior: 'instant' });
       const frame = box.getBoundingClientRect();
       const row = box.querySelector('ul')!;
       // Whole: inside the tape and the screen, and the top thing at its own two ends, so nothing lies over it.
