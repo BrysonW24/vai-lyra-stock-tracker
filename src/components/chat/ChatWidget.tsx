@@ -1355,7 +1355,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 <div className="max-h-[40vh] space-y-3 overflow-y-auto pb-2">
                   {usingFree ? (
                     <p>
-                      A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by <MarkedText text="Cloudflare or Groq" />. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
+                      A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by <MarkedText text="Cloudflare or Groq" />.
+                    </p>
+                  ) : null}
+                  {usingFree ? (
+                    <p>
+                      Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
                       {bookChoice
                         ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on; switching it off starts a new chat.'
                         : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
