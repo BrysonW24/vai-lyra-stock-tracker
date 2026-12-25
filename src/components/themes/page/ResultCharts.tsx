@@ -34,10 +34,10 @@ const MARK: Record<Of<'marks'>['marks'][number]['result'], { icon: LucideIcon; b
 export function Marks({ chart, small }: { chart: Of<'marks'>; small: boolean }) {
   if (small) {
     return (
-      <span aria-hidden className="flex gap-[3px]">
+      <span aria-hidden className="flex w-full min-w-0 gap-[3px]">
         {chart.marks.map(({ name, result }, at) => {
           const { icon: Icon, box } = MARK[result];
-          return <span key={`${name}-${at}`} className={`grid aspect-square min-w-0 max-w-[44px] flex-1 place-items-center rounded-[6px] ${box}`}><Icon size={14} strokeWidth={ICON.stroke} /></span>;
+          return <span key={`${name}-${at}`} className={`grid aspect-square w-0 min-w-0 max-w-[44px] flex-1 place-items-center rounded-[6px] ${box}`}><Icon strokeWidth={ICON.stroke} className="h-auto w-[60%] max-w-[14px]" /></span>;
         })}
       </span>
     );
