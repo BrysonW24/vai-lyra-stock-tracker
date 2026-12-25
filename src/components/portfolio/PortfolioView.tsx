@@ -1325,7 +1325,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           {/* This and the trade check are about the reader's own holdings: look-around-v3.html has neither on the sample. */}
           {!pricesPending && !readOnly && (
             <OpeningRow name="How your book is split" icon={PieChart} chevron="right">
-              <PortfolioFrame holdings={holdings} account={data.mode === 'supabase'} />
+              <PortfolioFrame holdings={holdings} account={data.mode === 'supabase'} salesKept={salesKept} base={baseCurrency} />
               {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
               <dl data-book-stats className="mt-3 grid grid-cols-1 gap-1 md:grid-cols-3">
                 {stats.map(([label, value, tone]) => (
