@@ -32,6 +32,17 @@ function rememberAnswered(month: string): void {
   }
 }
 
+/** Said on this page when the months list answers a month, or keeps one as not answered. */
+const SETTLED_EVENT = 'lyra:goal-month-settled';
+/** The months list has settled this month: a question still up for it on this page goes, so it cannot write over what the list kept. */
+export function monthSettledHere(month: string): void {
+  try {
+    window.dispatchEvent(new CustomEvent<string>(SETTLED_EVENT, { detail: month }));
+  } catch {
+    /* A browser with no events of its own: the page is read again after the change, which is what matters. */
+  }
+}
+
 /**
  * The monthly question (goal-monthly-v3.html, frames 1 to 3c), in the goal card on Home and, the same piece, at the
  * top of Your goal. Lyra cannot see a bank account, so the day after the reader's own day it asks, one time across
@@ -57,6 +68,17 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   // Before the first paint, so a page kept from before the answer never shows the question again.
   useLayoutEffect(() => {
     if (month && answeredHere(month)) setGone(true);
+  }, [month]);
+  // The months list on this page answered this month, or cleared down to it: the question goes, here and on a kept copy.
+  useEffect(() => {
+    if (!month) return;
+    const settled = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== month) return;
+      rememberAnswered(month);
+      setGone(true);
+    };
+    window.addEventListener(SETTLED_EVENT, settled);
+    return () => window.removeEventListener(SETTLED_EVENT, settled);
   }, [month]);
   // Asked means seen: the route is told once at least half of the question is on the screen, and keeps the month as asked.
   useEffect(() => {

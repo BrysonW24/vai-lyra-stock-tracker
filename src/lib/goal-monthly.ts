@@ -82,8 +82,8 @@ export const latestMonth = <Kept extends Pick<DepositMonth, 'month'>>(months: re
 export const canClear = (months: readonly DepositMonth[]): boolean => months.length > 1 || months.some((kept) => kept.answer !== null);
 
 /** What "Clear these months?" says before the press: what goes for good, the one month that stays listed, and what stays. */
-export function clearWords(months: readonly DepositMonth[], usual: string): { headline: string; lines: string[] } {
-  const latest = latestMonth(months);
+export function clearWords(months: readonly DepositMonth[], usual: string, /** The month being asked about now, when it is not among them yet. */ asked: Pick<DepositMonth, 'month'> | null = null): { headline: string; lines: string[] } {
+  const latest = latestMonth<Pick<DepositMonth, 'month'>>(asked ? [asked, ...months] : months);
   return {
     headline: months.length === 1 ? 'Your answer and your reason go for good.' : `Your answers for all ${months.length} months and your reasons go for good.`,
     lines: [...(latest ? [`${monthName(latest.month)} stays as Not answered, so Lyra does not ask again.`] : []), `Your goal and your ${usual} a month stay.`],
