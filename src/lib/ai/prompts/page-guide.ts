@@ -62,7 +62,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['the Trade log', [
         'The Trade log is the reader’s own record of buys and sells, newest first by default. An empty log says no trades have been logged yet. Explain "fill price" as the price recorded for each share. Cash shows money in or out including any fee. Open an applied entry to record a reason. Undo reverses the log entry after confirmation and cannot reverse a broker trade.',
         reader === 'account'
-          ? 'The reader is signed in. This page has no form to log a trade. They log a buy by telling Lyra in chat, then confirming the card, and it then appears here. A sale cannot be logged yet, here or in chat: they can change or remove the holding in Portfolio instead.'
+          ? 'The reader is signed in. This page has no form to log a trade. They log a buy or a sale they made by telling Lyra in chat, then confirming the card, and it then appears here. A sale needs the shares sold and the price of each, typed like "I sold 10 shares of NVDA at $180". Logging records what they did and places no order.'
           : 'Log a trade opens Bought or Sold, Ticker, Shares and Price per share. Logging updates the device portfolio. The log is kept on this device, with no sign-in needed.',
         'Do not claim to see their entries unless trade history is present in the context.',
       ].join(' ')];
