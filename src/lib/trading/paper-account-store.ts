@@ -156,7 +156,11 @@ export interface PaperAccountSummary {
     /** The currency its two prices are in. Null when Lyra cannot name it. The value and profit are in the account's. */
     currency?: 'USD' | 'AUD' | null;
     /** No rate into the account's currency: listed, its value and profit are in its own currency, and no total holds it. */
-    notCounted?: boolean }>;
+    notCounted?: boolean;
+    /** Bought before practice trades paid the currency cost, so that part of its profit has none in it. */
+    beforeCurrencyCost?: 'all' | 'some';
+    /** What selling it all would cost in changing money, in the share's own currency. Absent when nothing. */
+    saleCurrencyCost?: number }>;
   totalInvested: number;
   marketValue: number;
   unrealisedPnl: number;
@@ -173,6 +177,8 @@ export interface PaperAccountSummary {
   avgWin: number;
   avgLoss: number;
   expectancy: number;
+  /** How many closed trades hold shares bought before practice trades paid the currency cost. */
+  closedBeforeCurrencyCost?: number;
   // 'persisted' = durable per-user Supabase data; 'demo' = in-memory session (no auth / not configured).
   dataSource: 'persisted' | 'demo';
   /** The currency every total here is in. Absent for a session with no account of its own. */

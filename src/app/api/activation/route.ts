@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const EVENTS = new Set(['onboarding_started', 'path_chosen', 'step_completed', 'step_skipped', 'onboarding_finished']);
@@ -10,7 +12,9 @@ const EVENTS = new Set(['onboarding_started', 'path_chosen', 'step_completed', '
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as { event?: string; step?: number; path?: string };
+    const { body, tooLarge } = await readJsonCapped<{ event?: string; step?: number; path?: string }>(request, SETTINGS_SAVE_BYTES);
+    if (tooLarge) return tooLargeAnswer('That is too much to send at once, so nothing was kept.');
+    if (!body) return NextResponse.json({ ok: false });
     if (!body.event || !EVENTS.has(body.event)) {
       return NextResponse.json({ ok: false, error: 'Unknown event.' }, { status: 400 });
     }

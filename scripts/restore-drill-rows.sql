@@ -34,6 +34,8 @@ insert into made_up values
   ('account_goals', 'currency', $v$'AUD'$v$),
   ('account_goals', 'target_date', $v$date '2036-01-01' + {i}$v$),
   ('holding_plans', 'symbol', $v$'TST{i}'$v$),
+  ('indicator_connections', 'kind', $v$'link'$v$),
+  ('indicator_connections', 'facts', $v$'{"a": "made up {i}"}'$v$),
   ('indicator_days', 'changed_today', $v$'["made up {i}"]'$v$),
   ('indicator_summaries', 'charts', '10'),
   ('insider_buys', 'accession', $v$'0000000000-26-00000{i}'$v$),

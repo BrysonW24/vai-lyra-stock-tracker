@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import TickerPage from './page';
 
-const mocks = vi.hoisted(() => ({ news: vi.fn(), refresh: vi.fn(), dashboard: vi.fn(), detail: vi.fn() }));
+const mocks = vi.hoisted(() => ({ news: vi.fn(), refresh: vi.fn(), dashboard: vi.fn(), detail: vi.fn(), book: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
   redirect: (url: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { url }); },
@@ -17,7 +17,7 @@ vi.mock('@/lib/data', async () => {
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('@/components/twin/TwinCaptureBeacon', () => ({ TwinCaptureBeacon: () => null }));
-vi.mock('@/components/YourBookOnName', () => ({ YourBookOnName: () => null }));
+vi.mock('@/components/YourBookOnName', () => ({ YourBookOnName: (props: object) => { mocks.book(props); return null; } }));
 vi.mock('@/components/TickerDetail', async () => {
   const { TickerNews } = await import('@/components/tickers/TickerNews');
   type Props = React.ComponentProps<typeof TickerNews>;
@@ -140,4 +140,20 @@ it('hands an account holder the Your position card with their figures, and a vis
   render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
   const none = render(mocks.detail.mock.calls.at(-1)?.[0].book);
   expect(none.queryByTestId('your-position')).toBeNull();
+});
+
+it('tells the holding line when the reader is a visitor, whose book is on this device, and not when they are signed in', async () => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const symbol = demoDashboardData.signals[0]!.symbol;
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  const stored = { ...demoDashboardData.signals[0]!, sample: false, priceChange1d: Number.NaN };
+  const read = { ...demoDashboardData, mode: 'supabase' as const, signals: [stored], portfolio: [], watchlist: [] };
+  const passed = async (data: object) => {
+    mocks.dashboard.mockResolvedValueOnce(data);
+    render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
+    render(mocks.detail.mock.calls.at(-1)?.[0].book);
+    return mocks.book.mock.calls.at(-1)?.[0];
+  };
+  expect(await passed({ ...read, lookAround: true })).toMatchObject({ mode: 'supabase', lookAround: true, heldLots: 0 });
+  expect(await passed(read)).toMatchObject({ mode: 'supabase', lookAround: false });
 });

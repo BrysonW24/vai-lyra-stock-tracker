@@ -101,7 +101,8 @@ jobs:
 
   notify:
     needs: [which, walk]
-    if: failure() && github.event_name == 'schedule'
+    # Anything but a pass, so a part that is stopped at its time limit pages too.
+    if: always() && github.event_name == 'schedule' && (needs.which.result != 'success' || needs.walk.result != 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -62,20 +62,23 @@ export function FindingCard({ finding, onOpen, sample = false }: { finding: Find
           <FileSearch size={18} strokeWidth={1.75} />
         </span>
       )}
-      <span className="min-w-0 flex-1">
-        <span className="block break-words text-body font-semibold leading-[1.25] text-ink">{finding.title}</span>
-        {about ? <span className="mt-0.5 block break-words text-xs text-ink-3">{about}</span> : null}
-        {/* Not in the render, which draws examples only: a reader's own finding keeps its day, so an earlier one never reads as current. */}
-        {!sample && finding.createdAt ? (
-          <span className="mt-1 block text-xs text-ink-3">
-            {finding.replacedOn ? earlierWords(finding.createdAt, finding.replacedOn) : `Found ${day(finding.createdAt)}`}
-          </span>
-        ) : null}
-      </span>
-      {/* The status at the end, as drawn; an example also says it is one. The score is in the opened finding. */}
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <StateTag state={finding.state} />
-        {sample && <DataMark kind="example" />}
+      {/* The words keep 100px, or their longest word if it is wider: with less room than that the status goes under them. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[12px] gap-y-[6px]">
+        <span className="min-w-min flex-[1_1_100px]">
+          <span className="block break-words text-body font-semibold leading-[1.25] text-ink">{finding.title}</span>
+          {about ? <span className="mt-0.5 block break-words text-xs text-ink-3">{about}</span> : null}
+          {/* Not in the render, which draws examples only: a reader's own finding keeps its day, so an earlier one never reads as current. */}
+          {!sample && finding.createdAt ? (
+            <span className="mt-1 block text-xs text-ink-3">
+              {finding.replacedOn ? earlierWords(finding.createdAt, finding.replacedOn) : `Found ${day(finding.createdAt)}`}
+            </span>
+          ) : null}
+        </span>
+        {/* The status at the end, as drawn; an example also says it is one. The score is in the opened finding. */}
+        <span className="ml-auto flex shrink-0 flex-col items-end gap-1">
+          <StateTag state={finding.state} />
+          {sample && <DataMark kind="example" />}
+        </span>
       </span>
     </button>
   );

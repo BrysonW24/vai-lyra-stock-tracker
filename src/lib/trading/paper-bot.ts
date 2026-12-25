@@ -68,7 +68,8 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
     aiExplanation: (verdict.reasons ?? []).join(' '),
   });
 
-  const report = checkPracticeBuy(intent, simulatePaperFill(intent, referencePrice), room);
+  const fill = simulatePaperFill(intent, referencePrice, room.accountCurrency);
+  const report = checkPracticeBuy(intent, fill, room);
   if (!report.passed) {
     recordFlag(params.owner, { kind: 'risk_blocked', symbol: params.symbol.toUpperCase(), message: `${params.symbol.toUpperCase()} blocked by the risk gate - not paper-eligible` });
     return { status: 'blocked_by_risk', verdict, intent: { ...intent, status: 'blocked' }, report };
@@ -79,6 +80,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
     verdict,
     intent: { ...intent, status: report.requiresApproval ? 'pending_approval' : 'approved' },
     report,
+    costs: { simulatedFee: fill.simulatedFee, currencyCost: fill.currencyCost, currency: fill.currency },
     requiresApproval: report.requiresApproval,
   };
 }

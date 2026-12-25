@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 // @ts-expect-error a plain Node module, run as it is by the picture job
 import { read, startStandIn, tokenFor } from './stand-in.mjs';
@@ -29,6 +30,13 @@ describe('the stand-in for Supabase', () => {
     expect(unknown.data.user).toBeNull();
   });
 
+  it('names each table of sample rows once: joining two branches can name one twice, and the first list is then lost', () => {
+    const text = readFileSync('tests/signed-in/rows.json', 'utf8');
+    const named = [...text.slice(text.indexOf('\n "tables": {')).matchAll(/^ {2}"(\w+)": /gm)].map((found) => found[1]);
+    expect(new Set(named)).toEqual(new Set(Object.keys(JSON.parse(text).tables)));
+    expect(named.filter((name, i) => named.indexOf(name) !== i)).toEqual([]);
+  });
+
   it('gives each reader their own row: one with stock alerts, one in Briefs only', async () => {
     const alerts = await as(ALERTS).from('user_alert_preferences').select('*').eq('user_id', ALERTS).maybeSingle();
     const briefs = await as(BRIEFS).from('user_alert_preferences').select('*').eq('user_id', BRIEFS).maybeSingle();
@@ -49,6 +57,20 @@ describe('the stand-in for Supabase', () => {
     await as(ALERTS).from('profiles').update({ display_name: 'Changed' }).eq('id', ALERTS);
     const after = await as(ALERTS).from('profiles').select('display_name').eq('id', ALERTS).maybeSingle();
     expect(after.data?.display_name).toBe('Sample Reader');
+  });
+
+  it('keeps a pretend buy once, with its idea, and shows one reader the scan only they have', async () => {
+    const TRYING = '00000000-0000-4000-8000-0000000771e5';
+    const buy = { p_account_id: '80000000-0000-4000-8000-0000000771e5', p_order_id: 'intent_KO_1', p_symbol: 'KO', p_quantity: 7, p_fill_price: 70.04, p_fee: 3, p_idea: { came_from: 'plan', reason: null, stop_price: 65, target_price: null } };
+    const first = await as(TRYING).rpc('save_paper_fill', buy);
+    expect(first.data).toEqual([{ saved_trade_id: expect.any(String), already_saved: false }]);
+    expect((await as(TRYING).rpc('save_paper_fill', buy)).data).toEqual([{ saved_trade_id: first.data[0].saved_trade_id, already_saved: true }]);
+    await as(TRYING).from('paper_trade_ideas').update({ currency: 'USD', entry_price: 70.04 }).eq('paper_trade_id', first.data[0].saved_trade_id);
+    const kept = await as(TRYING).from('paper_trade_ideas').select('*').eq('user_id', TRYING);
+    expect(kept.data).toMatchObject([{ symbol: 'KO', stop_price: 65, entry_price: 70.04, paper_trades: { entry_price: 70.04, exit_time: null } }]);
+    const seen = async (reader: string) => ((await as(reader).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol);
+    expect(await seen(TRYING)).toContain('KO');
+    expect(await seen(ALERTS)).not.toContain('KO');
   });
 
   it('filters, orders and limits rows', () => {

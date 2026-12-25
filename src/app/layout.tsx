@@ -67,7 +67,7 @@ export const viewport: Viewport = {
 // Per-visitor state belongs in the component that needs it (see components/AppShell.tsx).
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* No-FOUC theme: light is served; this takes it off before paint for someone who chose
             dark. Runs synchronously in <head>. */}

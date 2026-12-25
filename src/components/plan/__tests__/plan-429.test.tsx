@@ -47,6 +47,25 @@ describe('any ticker can be planned (V4-039)', () => {
     expect(screen.getByText('Example size')).toBeTruthy();
   });
 
+  it('says why a name with no scan can\'t be tried with pretend money, where the button would be', async () => {
+    const words = "You can't try this one with pretend money yet, because Lyra has no scan of it.";
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ valid: false, price: null, notFound: true })));
+    card();
+    chooseAmd();
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '150' } });
+    expect(screen.getByRole('button', { name: 'Try it with pretend money' })).toBeTruthy();
+    expect(screen.queryByText(words)).toBeNull();
+    cleanup();
+    card();
+    fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'bhp.ax' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan it' }));
+    await screen.findByText('Lyra has no price for this name.');
+    fireEvent.change(entryBox(), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '36' } });
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try it with pretend money' })).toBeNull();
+  });
+
   it('a typed ticker Lyra does scan opens at its scanned price, with no unscored note', () => {
     card();
     fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'nvda' } });
