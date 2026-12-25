@@ -85,6 +85,10 @@ describe('a name that ends the sentence', () => {
     expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: 'Your watchlist is empty.', wrong: ['HRWU'] });
   });
 
+  it('is corrected with nothing else in the answer: Your watchlist now holds CNDL.', () => {
+    expect(guardWatchlistClaims('Your watchlist now holds CNDL.', 'WATCHLIST: none\n\nTOP SIGNALS:\n- CNDL: score 70')).toEqual({ text: 'Your watchlist is empty.', wrong: ['CNDL'] });
+  });
+
   it.each(['Your watchlist is quoted on the ASX.', 'Watchlist names are scored on RSI and MACD.'])('is not any capitals: %s', (said) => {
     expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
   });
