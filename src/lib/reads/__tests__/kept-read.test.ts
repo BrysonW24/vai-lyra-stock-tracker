@@ -64,4 +64,13 @@ describe('a read that now and then is not answered', () => {
     expect(await kept.ask(answers([]), { now: NOW })).toEqual({ status: 'new', value: [] });
     expect(await kept.ask(answers(['a']), { now: NOW })).toEqual({ status: 'new', value: ['a'] });
   });
+
+  it('lets an answer not worth keeping clear the one before it, for that question only', async () => {
+    const kept = keptRead<string[]>({ freshMs: 0, pauseMs: 1, keep: (list) => list.length > 0 });
+    await kept.ask(answers(['a']), { now: NOW, key: 'A' });
+    await kept.ask(answers(['b']), { now: NOW, key: 'B' });
+    expect(await kept.ask(answers([]), { now: NOW + MINUTE, key: 'A' })).toEqual({ status: 'new', value: [] });
+    expect(await kept.ask(answers(null), { now: NOW + 2 * MINUTE, key: 'A' })).toEqual({ status: 'failed' });
+    expect(await kept.ask(answers(null), { now: NOW + 2 * MINUTE, key: 'B' })).toEqual({ status: 'old', value: ['b'] });
+  });
 });

@@ -126,6 +126,17 @@ describe('when the newest rows do not come back', () => {
     expect(await eventsFor(down, 'NWR', new Date(NOW.getTime() + 2 * 86_400_000), last)).toMatchObject({ items: [], failed: ['insider purchases', 'contracts'] });
   });
 
+  it('never brings back rows that a later read found gone, and leaves another company\u2019s alone', async () => {
+    const last = eventRows();
+    const both = { insider_buys: [buy('2026-12-10'), buy('2026-12-11', { symbol: 'EXA' })], gov_awards: [] };
+    await eventsFor(database(both), 'NWR', NOW, last);
+    await eventsFor(database(both), 'EXA', NOW, last);
+    await eventsFor(database({}), 'NWR', LATER, last);
+    const down = database({ insider_buys: 'broken' });
+    expect(await eventsFor(down, 'NWR', LATER, last)).toMatchObject({ items: [], failed: ['insider purchases'] });
+    expect(await eventsFor(down, 'EXA', LATER, last)).toMatchObject({ items: [{ kind: 'insider' }], failed: [] });
+  });
+
   it('has the last rows for the next reader of the page', async () => {
     server.db = database(stored);
     await eventsNow('NWR');

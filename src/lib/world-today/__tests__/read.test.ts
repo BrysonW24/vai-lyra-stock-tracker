@@ -80,4 +80,12 @@ describe('the stored market charts', () => {
     const down = vi.fn(async () => new Response('', { status: 500 }));
     expect(await ask(down, ['A', 'B'], NOW + 11 * 60_000)).toMatchObject({ status: 'ok', old: true, latest: { summary: { as_of: '2026-12-24' } } });
   });
+
+  it('still has the last good read after several failures, and lets it go only when the tables answer that they are empty', async () => {
+    const down = vi.fn(async () => new Response('', { status: 503 }));
+    await ask(database([summary()], [row('A'), row('B')]));
+    for (const minutes of [11, 12, 13]) expect(await ask(down, ['A', 'B'], NOW + minutes * 60_000)).toMatchObject({ status: 'ok', old: true });
+    expect(await ask(database([], []), ['A', 'B'], NOW + 14 * 60_000)).toEqual({ status: 'empty' });
+    expect(await ask(down, ['A', 'B'], NOW + 15 * 60_000)).toEqual({ status: 'failed' });
+  });
 });

@@ -18,7 +18,7 @@ const MOST_KEPT = 100;
 export function keptRead<T>({ freshMs, keep = () => true, pauseMs = SECOND_TRY_MS }: {
   /** A good answer is given again without asking for this long. */
   freshMs: number;
-  /** An answer that is true now but not worth keeping, such as "nothing stored yet". */
+  /** False for an answer that is true now but not worth keeping, such as "nothing stored yet". It still clears the one kept before. */
   keep?: (value: T) => boolean;
   pauseMs?: number;
 }) {
@@ -30,8 +30,9 @@ export function keptRead<T>({ freshMs, keep = () => true, pauseMs = SECOND_TRY_M
       if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
       try {
         const value = await read();
+        // An answer replaces the one before it, also when it is not itself kept: what it no longer holds must not come back.
+        good.delete(key);
         if (keep(value)) {
-          good.delete(key);
           good.set(key, { at: now, value });
           if (good.size > MOST_KEPT) good.delete(good.keys().next().value!);
         }
