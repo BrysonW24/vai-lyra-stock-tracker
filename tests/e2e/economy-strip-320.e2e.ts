@@ -13,7 +13,7 @@ test('at 320 the Australia tape shows each label and its figure whole, standing 
   await page.goto('/');
   const tape = page.locator('.tape[data-tape="Australia"]');
   // To the middle of the screen: scrolled only as far as needed, it can sit under the fixed bottom bar.
-  await tape.evaluate((box) => box.scrollIntoView({ block: 'center' }));
+  await tape.evaluate((box) => box.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const figures = tape.getByRole('list', { name: 'Australia figures' }).getByRole('link');
   await expect(figures).toHaveCount(2);
 
@@ -93,7 +93,7 @@ test('at 375 the Australia tape is still one row beside its name', async ({ page
   await page.goto('/');
   const tape = page.locator('.tape[data-tape="Australia"]');
   // To the middle of the screen: scrolled only as far as needed, it can sit under the fixed bottom bar.
-  await tape.evaluate((box) => box.scrollIntoView({ block: 'center' }));
+  await tape.evaluate((box) => box.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const shape = await tape.evaluate((box) => ({
     height: box.getBoundingClientRect().height,
     nameBesideRow: box.querySelector('a[href="/economy"]')!.getBoundingClientRect().width < box.getBoundingClientRect().width / 2,
