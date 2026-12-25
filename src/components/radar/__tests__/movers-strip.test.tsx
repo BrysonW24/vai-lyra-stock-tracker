@@ -111,7 +111,8 @@ describe('on Today\'s scan', () => {
   it('leads with the counts, the middle move, the day and the source', () => {
     render(page());
     const card = within(screen.getByRole('region', { name: 'Movers strip' }));
-    expect(card.getByText('13 up · 6 down')).toBeTruthy();
+    // Non-breaking spaces keep each count with its word where the line has to break.
+    expect(card.getByText('13 up · 6 down').textContent).toBe('13\u00a0up\u00a0· 6\u00a0down');
     expect(card.getByText('1 did not move · 1 name not read')).toBeTruthy();
     expect(card.getByText('Median +0.3%')).toBeTruthy();
     expect(card.getByText(/Wed 23 Dec close$/)).toBeTruthy();

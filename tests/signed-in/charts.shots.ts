@@ -33,6 +33,8 @@ const toDots = async (page: Page) => {
 };
 /** A press a finger's width off the dot, as a thumb lands. */
 const pressDot = async (page: Page, symbol: string) => {
+  // Brought to the middle of the screen first, as a reader scrolls to it: the Movers strip sits above the dots.
+  await page.locator(`[data-dot="${symbol}"]`).evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const dot = (await page.locator(`[data-dot="${symbol}"]`).boundingBox())!;
   await page.mouse.click(dot.x + dot.width / 2 + 3, dot.y + dot.height / 2 + 3);
   await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();

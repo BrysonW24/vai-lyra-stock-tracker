@@ -57,7 +57,8 @@ export function MoversStrip({ signals, own, waits }: { signals: readonly SignalR
       <h2 className="px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">Movers strip</h2>
       <p className="px-[16px] pb-[12px] text-sub text-ink-2">{`One dot a name, placed by its day's move · ${day}`}</p>
       <div className="px-[16px] pb-[8px]">
-        <HeadlineFigure label={`The ${total} names Lyra scans`} value={`${up} up · ${down} down`} />
+        {/* A narrow phone may need two lines: each count stays with its own word. */}
+        <HeadlineFigure label={`The ${total} names Lyra scans`} value={`${up}\u00a0up\u00a0· ${down}\u00a0down`} />
         {aside ? <p className="mt-[2px] text-sub text-ink-2">{aside}</p> : null}
       </div>
       <div className="px-[24px] [--dot:5px] [--pitch:5.2px] [@container_(min-width:640px)]:[--dot:8px] [@container_(min-width:640px)]:[--pitch:9px]">
