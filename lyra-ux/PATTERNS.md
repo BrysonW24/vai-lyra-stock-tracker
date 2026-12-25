@@ -374,6 +374,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   or fell, and every figure keeps its sign: the tint says which way, never how far, and never buy or sell.
   `TickerRow picked` and `PlainRow picked`: the row whose view is open, tinted blue to the card's edges. One a
   list, at every width: on a phone the sheet opens at half height with the list still in view.
+  `PayoffChart` (`src/components/ScreenKitShaded.tsx`, kit-charts-payoff-and-band-lyra-draw-7-v3.html, 25 Dec 2026):
+  what a trade makes or loses at each price a share could end on. Give it the line's corners; it works out the
+  break-even itself. Use it when the result depends on where a price ends, never for a price over time.
+  `BandChart` (same file): a price inside a shaded band, for how far it usually strays. Never call the band a limit: a
+  price can leave it and stay out. `ChartKeys` under it names the price (`own`) and the band (slot 0).
   `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
   From three names it starts with a back arrow, one step back.
   In a `Sheet`, rows go in a plain `ul`, and a chart goes in as it is: neither has sides of its own, so they
