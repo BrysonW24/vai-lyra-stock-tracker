@@ -17,6 +17,7 @@ const PAGES = {
   'account-advanced': '/account/advanced',
   'account-knows': '/account/knows',
   'account-data': '/account/data',
+  'account-ai': '/account/ai',
   'account-activity': '/usage',
   'account-scan-list': '/settings',
   'account-strategy-rules': '/settings/rules',
