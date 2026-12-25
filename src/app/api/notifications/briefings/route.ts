@@ -3,6 +3,7 @@ import { asxFeedPair } from '@/lib/circle/full-read-data';
 import { livePulse } from '@/lib/circle/pulse-live';
 import { sendEdition } from '@/lib/circle/send-edition';
 import { getEconomySnapshot } from '@/lib/economy/snapshot';
+import { checkScanIsCurrent } from '@/lib/notifications/scan-late';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { readSecFilings } from '@/lib/sec/filings-live';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
@@ -45,8 +46,11 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   if (!authorized(req)) return reply('unauthorized', 401);
+  // Runs beside the briefing, whatever the briefing does. It never rejects, ends within seconds, and changes no reply.
+  let scanCheck: Promise<unknown> | undefined;
   try {
     const client = createSupabaseServiceClient();
+    if (client) scanCheck = checkScanIsCurrent(client, Date.now());
     if (!client || !process.env.TELEGRAM_BOT_TOKEN) return reply('unconfigured', 503);
     const result = await sendEdition({
       client,
@@ -65,5 +69,7 @@ export async function GET(req: Request) {
     return reply(result, result === 'unavailable' ? 503 : 200);
   } catch {
     return reply('check_delivery', 503);
+  } finally {
+    await scanCheck;
   }
 }

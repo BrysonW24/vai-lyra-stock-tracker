@@ -6,8 +6,8 @@ job: when the scheduler never fires, nothing is there to notice. This runs insid
 then fails the run - so the notify-failure page fires - when a watched job has no row inside its window.
 
 What it can and cannot see: it catches a job that stopped firing for a day or more. It cannot catch a
-GitHub-wide outage (this job would not run either), and it is not a per-slot check. That needs a heartbeat
-from outside GitHub - a choice for the founder, not made here.
+GitHub-wide outage (this job would not run either), and it is not a per-slot check. The app asks about the
+scan from its own host, at each start of the briefings job: src/lib/notifications/scan-late.ts.
 
 Windows: the hourly scanner runs round the clock, so it must have a row inside 27 hours. The morning guide
 is different: it fires Mon-Fri at 21:41 UTC (the Sydney morning after a US session) and writes its row only
