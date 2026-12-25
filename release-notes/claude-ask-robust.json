@@ -1,0 +1,10 @@
+{
+  "title": "Ask keeps working when things go wrong",
+  "highlights": [
+    "A long chat in Ask no longer stops working after many questions.",
+    "If an answer never arrives, Ask now says so after about a minute and offers Try again.",
+    "Ask says when your device is offline, when a question is too long, and when to wait a minute.",
+    "When Lyra can only give figures, a ticker it does not have is named as missing, and your own holdings are not shown in its place."
+  ],
+  "bump": "patch"
+}

@@ -32,6 +32,11 @@ vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
 vi.mock('@/lib/ai/audit', () => ({ recordAiRun: vi.fn(), hashInput: () => 'hash' }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, buildConstraintsBlock: () => '' }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => mocks.quote }));
+// No live prices: whether a price source answers GitHub must not decide which answer these get. Every row is an example, as when none answers.
+vi.mock('@/lib/data', async () => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  return { getDashboardData: async () => ({ ...demoDashboardData, mode: 'solo', signals: demoDashboardData.signals.map((row) => ({ ...row, sample: true })) }) };
+});
 
 import { asksForAdvice } from '@/lib/ai/advice-question';
 import { guardProse } from '@/lib/ai/guardrails/prose';

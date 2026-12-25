@@ -4,9 +4,9 @@
  * given. Every page draws its own Ask, so the sheet alone would forget it. Nothing is written to the device. It goes
  * with a reload, a new day, a new chat, and when the reader signs in or out: an answer can quote their portfolio.
  */
-import type { AiFailureReason } from '@/lib/ai/failures';
 import type { CardAsk } from '@/lib/launcher-events';
 import { localDayIso } from '@/lib/local-day';
+import type { AskFailure } from './ask-request';
 import type { ChatMessage, CodeNext } from './ChatWidget';
 
 export interface CardChat {
@@ -15,7 +15,7 @@ export interface CardChat {
   codeNext: CodeNext;
   nextLink: { href: string; label: string } | null;
   /** Set when no answer came: the question is kept with Try again, and is not asked by itself. */
-  failed: AiFailureReason | null;
+  failed: AskFailure | null;
   /** The conversation carried the reader's device-held book, so it is never continued by a question that withholds it. */
   bookInChat: boolean;
 }
