@@ -9,7 +9,7 @@ const PAGES = [
   '/',
   '/account', '/account/advanced', '/account/ai', '/account/appearance', '/account/changes', '/account/data', '/account/data/handling',
   '/account/how-it-works', '/account/knows', '/account/knows/where', '/account/messages', '/account/notifications', '/account/profile', '/account/schedule',
-  '/ai-ops', '/ai-ops/pilot-gates', '/auth/login', '/auth/signup', '/awards', '/briefing', '/calculators', '/calendar', '/charts',
+  '/ai-ops', '/ai-ops/pilot-gates', '/auth/forgot-pin', '/auth/login', '/auth/new-pin', '/auth/signup', '/awards', '/briefing', '/calculators', '/calendar', '/charts',
   '/commodities', '/commodities/[slug]', '/comparison', '/data', '/disclaimer', '/economy', '/economy/chart-pack', '/economy/how-to-read', '/economy/[figure]',
   '/education', '/education/glossary', '/education/lesson/[track]/[n]', '/education/path', '/education/practice', '/education/progress', '/education/topics',
   '/education/topics/[id]', '/education/tracks', '/education/tracks/[track]', '/emerging-winners', '/emerging-winners/[symbol]', '/feedback', '/filings', '/filings/[accession]',
