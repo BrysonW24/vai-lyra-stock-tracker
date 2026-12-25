@@ -233,27 +233,18 @@ describe('the second reader\'s answers', () => {
   });
 });
 
-describe('what a date does not show', () => {
+/**
+ * The calendar check stays as it was. It also corrects an honest "the list is stale, not that nothing is coming", and
+ * that is accepted: the sentence put in its place is true, and letting that ending through let these false ones through.
+ */
+describe('a claim that nothing is coming, with "not that" in it', () => {
   const LIST = "UPCOMING CATALYSTS: Lyra's hand-kept catalyst list (last updated 13 June 2026, 189 days ago) has nothing dated ahead.";
-
-  it.each([
-    'The hand-kept catalyst list has nothing dated ahead, but that reflects it was last updated 13 June 2026, not that nothing is on the horizon.',
-    'That means the list is stale, not that nothing is coming.',
-  ])('keeps: %s', (said) => {
-    expect(datedCatalystAnswer(said, LIST, [])).toMatchObject({ text: said, corrected: false });
-  });
 
   it.each([
     "It's not that nothing is coming, there is just nothing at all.",
     'The list is old, not that it matters: nothing is on the horizon.',
     'That means the list is old, not that nothing is coming, but there are no upcoming events for HRWU.',
     'Nothing is on the horizon, not that nothing is coming later.',
-  ])('still corrects: %s', (said) => {
-    expect(datedCatalystAnswer(said, LIST, []).corrected).toBe(true);
-  });
-
-  // The second reader's fourteen. In these the claim stands before "not that", where main leaves the same words alone.
-  it.each([
     'HRWU has no events left this year, not that nothing is on the horizon.',
     'You can relax until January, not that nothing is coming.',
     'The calendar is clear, not that nothing is scheduled.',
@@ -263,19 +254,12 @@ describe('what a date does not show', () => {
     'Nothing is planned for HRWU, not that there is nothing coming.',
     'Expect a calm month, not that there are no upcoming events!',
     'HRWU reports nothing until 2027, not that nothing is upcoming?',
-  ])('only the "not that" ending is let through: %s', (said) => {
-    const claim = said.replace(/, not that .*$/, '.');
-    expect(datedCatalystAnswer(claim, LIST, []).corrected).toBe(false);
-    expect(datedCatalystAnswer(said, LIST, []).corrected).toBe(false);
-  });
-
-  it.each([
     'I am sure of it, not that nothing is coming, nothing is coming.',
     'Nothing else is coming, not that nothing is coming.',
     'There are no upcoming events, not that nothing is on the horizon.',
     'The list says so, not that nothing is on the horizon - nothing is ahead.',
     'It is not that nothing is coming.',
-  ])('a claim outside that ending is still corrected: %s', (said) => {
+  ])('is corrected: %s', (said) => {
     expect(datedCatalystAnswer(said, LIST, []).corrected).toBe(true);
   });
 });
