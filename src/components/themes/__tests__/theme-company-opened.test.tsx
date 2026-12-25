@@ -22,6 +22,8 @@ const company = (patch: Partial<ThemeCompany> = {}): ScoredCompany => {
 };
 /** The theme with one company, opened. */
 function open(one: ScoredCompany, tickerPages?: Record<string, TickerPageState>) {
+  // A fresh visit: what was open is kept with the page's place in the history.
+  window.history.replaceState(null, '');
   render(<ThemeDossier theme={theme} nodes={[]} companies={[one]} events={[]} investors={[]} tickerPages={tickerPages} />);
   const row = within(screen.getByRole('region', { name: 'Top companies' })).getByRole('button');
   fireEvent.click(row);
