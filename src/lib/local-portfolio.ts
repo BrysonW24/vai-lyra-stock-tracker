@@ -24,6 +24,9 @@ export interface LocalHolding {
   countedOn?: string;
 }
 
+/** The longest note kept with a holding on this device. */
+export const NOTE_LIMIT = 500;
+
 const KEY = 'lyra.portfolio.holdings';
 const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 
@@ -65,7 +68,7 @@ function normaliseHolding(input: unknown): LocalHolding | null {
     averageBuyPrice,
     ...(Number.isFinite(brokerageFee) && brokerageFee > 0 ? { brokerageFee } : {}),
     ...(typeof raw.purchaseDate === 'string' ? { purchaseDate: raw.purchaseDate.slice(0, 32) } : {}),
-    ...(typeof raw.notes === 'string' ? { notes: raw.notes.slice(0, 500) } : {}),
+    ...(typeof raw.notes === 'string' ? { notes: raw.notes.slice(0, NOTE_LIMIT) } : {}),
     ...(typeof raw.countedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.countedOn) ? { countedOn: raw.countedOn } : {}),
   };
 }

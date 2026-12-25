@@ -1,5 +1,5 @@
 import { holdingSplit, inNewShares, type HoldingSplit, type SplitActions } from '@/lib/holding-splits';
-import type { LocalHolding } from '@/lib/local-portfolio';
+import { NOTE_LIMIT, type LocalHolding } from '@/lib/local-portfolio';
 
 /**
  * Two parcels of one name, as one holding: the shares add and the average cost is weighted by shares.
@@ -16,12 +16,18 @@ export function mergeLots(
   return { quantity, averageBuyPrice: Math.round(average * 1_000_000) / 1_000_000 };
 }
 
+/** Both notes as one, or null when they are too long to keep together: the saved one then stays as it is. */
+export function joinNotes(saved: string | undefined, typed: string | undefined): string | null {
+  const both = [saved, typed].filter(Boolean).join('; ');
+  return saved && typed && both.length > NOTE_LIMIT ? null : both;
+}
+
 /** The two as one holding, or whose shares cannot be told from before the split. `split` is the one that was counted. */
 export type AddedTo = { holding: LocalHolding; split: HoldingSplit | null } | { unclear: 'held' | 'added'; split: HoldingSplit };
 
 /**
- * More shares of a holding kept on this device. Nothing saved is lost: the fees add, both notes stay, and the
- * purchase day only moves earlier, the rules a logged buy follows. Shares held with no day keep none, as the day of
+ * More shares of a holding kept on this device. Nothing saved is lost: the fees add, both notes stay when they
+ * fit, and the purchase day only moves earlier, the rules a logged buy follows. Shares held with no day keep none, as the day of
  * the new ones is not theirs.
  *
  * Each side is in the shares of its own day, so where a split came between them both are brought into today's first,
@@ -37,7 +43,7 @@ export function addToHolding(held: LocalHolding, added: LocalHolding, splits: Sp
   const split = heldSplit ?? addedSplit;
   const fee = Math.round(((held.brokerageFee ?? 0) + (added.brokerageFee ?? 0)) * 100) / 100;
   const earlier = held.purchaseDate && added.purchaseDate && added.purchaseDate < held.purchaseDate;
-  const notes = [held.notes, added.notes].filter(Boolean).join('; ');
+  const notes = joinNotes(held.notes, added.notes);
   const holding = {
     ...held,
     ...mergeLots(inToday(held, heldSplit), inToday(added, addedSplit)),

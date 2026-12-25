@@ -8,7 +8,7 @@ import { longDate } from '@/lib/holding-splits';
 import { addLocalHolding, loadLocalHoldings, type LocalHolding } from '@/lib/local-portfolio';
 import { formatShares } from '@/lib/format';
 import { readSplits } from '@/lib/local-trades';
-import { addToHolding } from '@/lib/merge-lots';
+import { addToHolding, joinNotes } from '@/lib/merge-lots';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Action } from '@/components/ScreenKit';
 import { compactFieldClass as FIELD, fieldLabelClass as LABEL } from '@/components/ScreenKitForms';
@@ -68,7 +68,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
   const [lookupError, setLookupError] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   // A name already in the book: ask whether the new shares are added to it or replace it.
-  const [pending, setPending] = useState<{ held: number; noDay: boolean } | null>(null);
+  const [pending, setPending] = useState<{ held: number; noDay: boolean; notes?: string } | null>(null);
   // A number box holds '' for a half-typed value such as "1e" (validity.badInput). That is not a blank: remember it.
   const badInput = useRef<Record<string, boolean>>({});
   const [pasted, setPasted] = useState<Record<string, string | null>>({});
@@ -134,7 +134,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
     if (canSkipCost && !decision) {
       const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
       if (held) {
-        setPending({ held: held.quantity, noDay: !held.purchaseDate });
+        setPending({ held: held.quantity, noDay: !held.purchaseDate, notes: held.notes });
         return;
       }
     }
@@ -181,7 +181,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
           // A save here takes the place of the name's record. Solo asked before sending; a tour is asked now.
           const held = loadLocalHoldings().find((h) => h.symbol === symbol);
           if (held && !decision) {
-            setPending({ held: held.quantity, noDay: !held.purchaseDate });
+            setPending({ held: held.quantity, noDay: !held.purchaseDate, notes: held.notes });
             setStatus({ type: 'idle' });
             return;
           }
@@ -435,6 +435,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
         <div role="group" aria-label="This name is already in your book" className="grid gap-2 rounded-cell border border-accent-border/60 bg-accent-tint/50 p-2 text-sm text-ink-title">
           <p>You hold {pending.held} {formData.symbol.trim().toUpperCase()}. Add {formData.quantity} more, or replace with {formData.quantity}?</p>
           {pending.noDay && formData.purchaseDate && <p>The {pending.held} you hold have no purchase date saved, so adding will not save the date you typed.</p>}
+          {joinNotes(pending.notes, formData.notes) === null && <p>Your saved note and the one you typed are too long to keep together, so adding will keep only the saved one.</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="min-h-[44px] rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold text-accent" onClick={(e) => void handleSubmit(e as unknown as React.FormEvent<HTMLFormElement>, 'add')}>
               Add {formData.quantity} more

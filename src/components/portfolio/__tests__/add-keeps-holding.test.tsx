@@ -103,6 +103,28 @@ describe('a day typed for more of a holding that has none', () => {
   });
 });
 
+describe('two notes too long to keep together', () => {
+  const NOTE_NOT_ADDED = 'Your saved note and the one you typed are too long to keep together, so adding will keep only the saved one.';
+  const typed = (notes: string) => ({ averageBuyPrice: '200', notes });
+
+  it('keep the saved one whole, and the reader is told before choosing', async () => {
+    const saved = { ...HELD, notes: 'a'.repeat(480) };
+    saveLocalHoldings([saved]);
+    const { container } = render(<AddHoldingForm />);
+    for (const [name, value] of Object.entries({ symbol: 'NVDA', quantity: '3', ...typed('b'.repeat(19)) })) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(NOTE_NOT_ADDED)).toBeTruthy();
+    fireEvent.click(screen.getByText('Add 3 more'));
+    await waitFor(() => expect(loadLocalHoldings()[0]).toMatchObject({ quantity: 8, notes: saved.notes }));
+  });
+
+  it('are both kept, with nothing said, when they just fit', async () => {
+    const now = await answer({ ...HELD, notes: 'a'.repeat(480) }, typed('b'.repeat(18)), 'Add 3 more');
+    expect(now.notes).toBe(`${'a'.repeat(480)}; ${'b'.repeat(18)}`);
+    expect(screen.queryByText(NOTE_NOT_ADDED)).toBeNull();
+  });
+});
+
 it('Replace still puts what was typed in place of the whole record', async () => {
   const now = await answer(HELD, { averageBuyPrice: '200' }, 'Replace with 3');
   expect(now).toEqual({ symbol: 'NVDA', quantity: 3, averageBuyPrice: 200 });
