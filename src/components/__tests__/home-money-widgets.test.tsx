@@ -77,7 +77,7 @@ describe('a level in its listing currency', () => {
     expect(html).toContain('A$45.00');
     expect(html).toContain('>72.5<');
     expect(html).not.toContain('$72.5');
-    expect(html).toContain('$170.00');
+    expect(html).toContain('US$170.00');
   });
 
   it('the old board on /today names the level and the price now the same way', () => {
@@ -95,15 +95,15 @@ describe('a level in its listing currency', () => {
     expect(html).not.toContain('$72.5');
     expect(html).not.toContain('$71.25');
   });
-  it('the old board on /today shows a US name in $ and an ASX name in A$, for the level and the price now', () => {
+  it('the old board on /today shows a US name in US$ and an ASX name in A$, for the level and the price now', () => {
     const html = renderToStaticMarkup(
       <WatchlistTriggerBoard rows={[
         row('NVDA', { targetBuyZone: 170, currentPrice: 171.5, distanceToTarget: 1, triggerState: 'approaching' }),
         row('BHP.AX', { targetBuyZone: 45, currentPrice: 44.1, distanceToTarget: 1, triggerState: 'approaching' }),
       ]} />,
     );
-    expect(html).toContain('your $170.00 buy zone');
-    expect(html).toContain('$171.50');
+    expect(html).toContain('your US$170.00 buy zone');
+    expect(html).toContain('US$171.50');
     expect(html).not.toContain('A$171.50');
     expect(html).toContain('your A$45.00 buy zone');
     expect(html).toContain('A$44.10');

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { ownedLine, type OwnedLine } from '@/components/OwnedNotScored';
 import { requestTickerLookup } from '@/lib/request-quote';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import { dayInWords } from '@/lib/local-day';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
@@ -66,7 +66,7 @@ export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { 
           `Reading the price of ${symbol}...`
         ) : price !== null ? (
           <>
-            {quote?.name ? `${quote.name} (${symbol})` : symbol} is {formatCurrency(price, quote!.currency!)}.
+            {quote?.name ? `${quote.name} (${symbol})` : symbol} is {formatSharePrice(price, quote!.currency!)}.
           </>
         ) : (
           `${symbol}'s price could not be read just now.`
