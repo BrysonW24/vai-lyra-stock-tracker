@@ -15,6 +15,15 @@ export const metadata = { title: TITLE, description: "The world's markets by dir
 
 export const dynamic = 'force-dynamic';
 
+/** The closing day, and on a laptop, which has no "charts changed" row, how many changed before it. */
+const withCount = (closes: string, changed: number) =>
+  changed === 0 ? closes : (
+    <>
+      <span className="xl:hidden">{closes}</span>
+      <span className="hidden xl:inline">{`${changed} ${changed === 1 ? 'chart' : 'charts'} changed · ${closes.replace(/^C/, 'c')}`}</span>
+    </>
+  );
+
 /** Calendar days without a new run before the page says so: more than a long weekend. */
 const QUIET_DAYS = 5;
 
@@ -31,7 +40,7 @@ export default async function WorldPage() {
   const sunday = new Date(`${today}T12:00:00Z`).getUTCDay() === 0;
   const closes = run && `Closes to ${dayLabel(closesTo(run))}`;
   const next = run && !quiet ? nextRead(now) : null;
-  const sub = read.status === 'failed' ? 'Could not load' : few ? dayLabel(latest.as_of) : closes ? (sunday ? `${dayLabel(today)} · markets closed` : closes) : `${CHARTS.length} charts`;
+  const sub = read.status === 'failed' ? 'Could not load' : few ? dayLabel(latest.as_of) : closes ? (sunday ? `${dayLabel(today)} · markets closed` : withCount(closes, world?.changed.charts ?? 0)) : `${CHARTS.length} charts`;
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:max-w-[1160px] xl:pb-6">

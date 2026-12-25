@@ -102,6 +102,21 @@ describe('the page', () => {
     expect(screen.getByText('Thu 24 Dec · 97 of 100 charts')).toBeTruthy();
   });
 
+  it('says how many charts changed beside the closing day, for a laptop, and nothing about it on a day none did', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T01:00:00Z') });
+    try {
+      const day = (rows: Parameters<typeof run>[0]) => page({ status: 'ok', latest: run(rows), full: run(rows) });
+      await day([row('EQ01', { changed_today: [{ event: 'weekly_trend_up', dir: 'up', record: null }] })]);
+      expect(screen.getByText('1 chart changed · closes to Thu 24 Dec').className).toContain('xl:inline');
+      expect(screen.getByText('Closes to Thu 24 Dec').className).toContain('xl:hidden');
+      cleanup();
+      await day([row('EQ01')]);
+      expect(screen.queryByText(/changed ·/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('names a source that was shut, and is silent about it on a normal day', async () => {
     const shut = summary({}, { sources_down: [{ source: 'European Central Bank', charts: 20 }] });
     await page({ status: 'ok', latest: run([], shut), full: run([], shut) });

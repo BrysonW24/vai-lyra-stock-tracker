@@ -312,7 +312,7 @@ give you.
 A nightly Python worker turns the outside world into evidence-linked ideas - **deterministically**
 (`workers/scout/main.py`). It pulls a registry of **37 free sources**
 (`content/scout-sources.jsonl`: 36 open RSS and 1 API on a free Finnhub key), **attaches** each item
-to the vertical map by pure keyword/entity matching, **clusters** the unmapped remainder, and
+to a theme by whole names and phrases, **clusters** the stories that touch nothing on the map, and
 files idea cards.
 
 **The promotion bar (why it is trustworthy, not noisy):** an entity is promoted only when it

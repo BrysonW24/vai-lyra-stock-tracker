@@ -14,7 +14,7 @@
  * Portfolio's pictures (portfolio-v3.html) close the file: marks on your line with the label a touch opens,
  * a tile a holding, dates along a line, and a dot a check.
  */
-import { Fragment, useId } from 'react';
+import { Fragment, useId, type CSSProperties, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
 import { loadsAhead } from '@/components/kitLink';
@@ -81,6 +81,24 @@ function scaleFor(low: number, high: number): { marks: number[]; top: number; bo
   const marks: number[] = [];
   for (let value = firstMark; value >= lastMark - step / 2; value = tidy(value - step)) marks.push(value);
   return { marks, top: Math.max(firstMark, ceiling), bottom: Math.min(lastMark, floor) };
+}
+
+/**
+ * The days along the foot of a chart, each at its own place in the period. Under 400 wide "Dec 2025" and the
+ * "Apr 2026" after it met, or all but met in a wider font, so there a year goes under its month, in the room the chart
+ * already keeps below it.
+ */
+function FootDays({ days }: { days: string[] }) {
+  return days.map((day, position) => {
+    const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
+    const lean = at === 0 ? '' : at === 100 ? '-translate-x-full text-right' : '-translate-x-1/2 text-center';
+    const [, month, year] = /^(\D+) (\d{4})$/.exec(day) ?? [];
+    return (
+      <span key={`${day}-${position}`} data-foot-day aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 max-[399px]:mt-[3px] max-[399px]:leading-[12px] ${lean}`} style={{ left: `${at}%` }}>
+        {year ? <>{month} <span className="max-[399px]:block">{year}</span></> : day}
+      </span>
+    );
+  });
 }
 
 const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value}%`;
@@ -186,15 +204,7 @@ export function LinesChart({
             {format(mark)}
           </span>
         ))}
-        {days.map((day, position) => {
-          const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
-          const lean = at === 0 ? '' : at === 100 ? '-translate-x-full' : '-translate-x-1/2';
-          return (
-            <span key={`${day}-${position}`} aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${at}%` }}>
-              {day}
-            </span>
-          );
-        })}
+        <FootDays days={days} />
       </div>
     </div>
   );
@@ -202,9 +212,10 @@ export function LinesChart({
 
 /**
  * One name in a chart's legend. `slot="index"` is the dashed index and `slot="own"` your own ink line in
- * `AgainstIndexChart` ("You +18.4%"); `value` is its figure, sign included ("+38%").
+ * `AgainstIndexChart` ("You +18.4%"); `value` is its figure, sign included ("+38%"). `slot="number"` is a
+ * numbered dot and what it stands for ("Its row under What is new"): pass a `number` that is on the line.
  */
-export type ChartKey = { name: string; value?: string; slot: SeriesSlot | 'index' | 'own' };
+export type ChartKey = { name: string; value?: string } & ({ slot: SeriesSlot | 'index' | 'own' } | { slot: 'number'; number: number });
 
 /**
  * The legend under a chart, as the renders' `.keys` draw it: a dot in the line's colour (ink for your own
@@ -215,17 +226,22 @@ export function ChartKeys({ keys, label }: { keys: ChartKey[]; label: string }) 
   if (keys.length === 0) return null;
   return (
     <ul aria-label={label} className="flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
-      {keys.map(({ name, value, slot }) => (
+      {keys.map((key) => {
+        const { name, value, slot } = key;
+        return (
         <li key={name} className="inline-flex min-h-[24px] items-center gap-[6px]">
-          {slot === 'index' ? (
+          {key.slot === 'number' ? (
+            <NumberDot number={key.number} />
+          ) : slot === 'index' ? (
             <span aria-hidden className="w-[16px] shrink-0 border-t-2 border-dashed border-ink-3" />
           ) : (
-            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${slot === 'own' ? 'bg-ink' : look(slot).bg}`} />
+            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${key.slot === 'own' ? 'bg-ink' : look(key.slot as SeriesSlot).bg}`} />
           )}
-          <span className={slot === 'index' ? undefined : 'font-semibold text-ink'}>{name}</span>
+          <span className={slot === 'index' || slot === 'number' ? undefined : 'font-semibold text-ink'}>{name}</span>
           {value ? <span className="tabular-nums">{value}</span> : null}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -446,6 +462,10 @@ export function TilesOutline({ count = 4, lines = true }: { count?: number; line
   );
 }
 
+/** A numbered dot's press area: 22px either side of the dot (`--at`), or less where it meets a neighbour's (`--from`, `--to`). */
+const PRESS_AREA =
+  'absolute z-10 -mt-[22px] h-[44px] rounded-control left-[max(calc(var(--at)-22px),var(--from))] right-[max(calc(100%-var(--at)-22px),calc(100%-var(--to)))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
+
 /**
  * Yours against the index, as home-v3.html draws "Your portfolio today": your line in ink, the index dashed
  * in grey, and the space between them washed green wherever you are ahead and red wherever you are behind.
@@ -462,6 +482,12 @@ export function TilesOutline({ count = 4, lines = true }: { count?: number; line
  * reach past the plot. Without `onPin` the marks are silent shapes, so `label` must say them. Marks
  * closer together than 44px would sit on each other, so the caller thins them first. A pin on a day with
  * no figure is left out.
+ *
+ * Numbered marks keep the same 44px floor, with no exception (Lyra-comms, 25 Dec 2026): the caller lets marks
+ * that would sit closer than 44px on a 320px phone share one number (`numberDots`). As a safeguard, an area
+ * stops halfway to the next dot and a press opens the dot whose centre is nearest, so no press is ever taken
+ * by the wrong mark. Number a mark only when a row under the chart says the same words at full size. The
+ * keyboard reaches the numbered marks in date order.
  */
 export function AgainstIndexChart({
   own,
@@ -513,6 +539,33 @@ export function AgainstIndexChart({
     const value = own[position];
     if (finite(value)) end = { left: `${x(position).toFixed(1)}%`, top: `${y(value).toFixed(1)}%` };
   }
+  // Numbered dots in date order, each where it is drawn: the ends of its press area and the nearest one to a press come from these.
+  const dots = pins
+    .flatMap((pin, place) => (pin.number !== undefined && finite(own[pin.at]) ? [{ place, left: x(pin.at), down: y(own[pin.at] as number) }] : []))
+    .sort((a, b) => a.left - b.left);
+  const inOrder = pins.map((pin, place) => ({ pin, place }));
+  if (dots.length > 0) inOrder.sort((a, b) => a.pin.at - b.pin.at);
+  const pressArea = (place: number) => {
+    const found = dots.findIndex((dot) => dot.place === place);
+    const { left, down } = dots[found]!;
+    const before = dots[found - 1];
+    const after = dots[found + 1];
+    // Halfway to each neighbour, or well past the plot where there is none. PRESS_AREA keeps whichever end is nearer the dot.
+    return {
+      '--at': `${left.toFixed(2)}%`,
+      '--from': before ? `${((before.left + left) / 2).toFixed(2)}%` : '-100%',
+      '--to': after ? `${((left + after.left) / 2).toFixed(2)}%` : '200%',
+      top: `${down.toFixed(1)}%`,
+    } as CSSProperties;
+  };
+  /** The dot nearest a press. A keyboard or a screen reader presses with no point on the screen, so it opens its own. */
+  const nearest = (event: MouseEvent<HTMLButtonElement>, place: number) => {
+    // The button sits in the plot itself, so the plot is its parent.
+    const box = event.currentTarget.parentElement?.getBoundingClientRect();
+    if (event.detail === 0 || !box || box.width === 0) return place;
+    const away = (dot: (typeof dots)[number]) => Math.hypot(event.clientX - box.left - (dot.left / 100) * box.width, event.clientY - box.top - (dot.down / 100) * box.height);
+    return dots.reduce((best, dot) => (away(dot) < away(best) ? dot : best)).place;
+  };
   return (
     <div className="pb-[24px] pr-[48px]">
       <div className="relative h-[112px]">
@@ -545,16 +598,8 @@ export function AgainstIndexChart({
             {format(mark)}
           </span>
         ))}
-        {days.map((day, position) => {
-          const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
-          const lean = at === 0 ? '' : at === 100 ? '-translate-x-full' : '-translate-x-1/2';
-          return (
-            <span key={`${day}-${position}`} aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${at}%` }}>
-              {day}
-            </span>
-          );
-        })}
-        {pins.map((pin, place) => {
+        <FootDays days={days} />
+        {inOrder.map(({ pin, place }) => {
           const value = own[pin.at];
           if (!finite(value)) return null;
           const left = x(pin.at);
@@ -572,9 +617,23 @@ export function AgainstIndexChart({
           const shape = pin.number !== undefined ? <NumberDot number={pin.number} /> : pin.kind ? <PinShape kind={pin.kind} /> : null;
           return (
             <Fragment key={`${pin.kind ?? pin.number}-${pin.at}-${place}`}>
-              <span data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
-                {onPin ? (
-                  <button type="button" aria-label={pin.number !== undefined ? `${pin.number}. ${words}` : words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
+              {onPin && pin.number !== undefined ? (
+                <button
+                  type="button"
+                  data-pin-press={pin.number}
+                  aria-label={`${pin.number}. ${words}`}
+                  aria-pressed={open}
+                  onClick={(event) => {
+                    const pressed = nearest(event, place);
+                    onPin(openPin === pressed ? null : pressed);
+                  }}
+                  className={PRESS_AREA}
+                  style={pressArea(place)}
+                />
+              ) : null}
+              <span data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${pin.number !== undefined ? 'pointer-events-none' : ''} ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
+                {onPin && pin.number === undefined ? (
+                  <button type="button" aria-label={words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
                     {shape}
                   </button>
                 ) : (

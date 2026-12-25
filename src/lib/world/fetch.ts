@@ -17,12 +17,12 @@
  * while the others wait for its copy - or, if none comes, serve the last one.
  */
 import { cacheGet, cacheSet, sharedStoreConfigured, storePrefix, upstashCommand } from '@/lib/cache';
+import { chartAddress } from '@/lib/market/chart-address';
 import { isRetired } from '@/lib/retired-symbols';
 import { buildWorldSnapshot, dayIn, describeMove, type DailyBars, type InstrumentMove, type WorldSnapshot } from './compute';
 import { BOARD_INSTRUMENTS, isOffBoard, WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
 import { isCurrent, readStoredSessions } from './stored';
 
-const YAHOO_CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
 const SYMBOL_TIMEOUT_MS = 8_000;
 const CONCURRENCY = 8;
 /** The whole board is read within this: a symbol not answered by then is missing. */
@@ -122,7 +122,7 @@ export function parseChart(json: unknown): DailyBars | null {
 /** About six months of daily bars for one symbol, or null when the source did not answer usefully in time. */
 export async function fetchDailyBars(symbol: string, fetchImpl: typeof fetch = fetch, timeoutMs: number = SYMBOL_TIMEOUT_MS): Promise<DailyBars | null> {
   try {
-    const res = await fetchImpl(`${YAHOO_CHART}${encodeURIComponent(symbol)}?range=6mo&interval=1d`, {
+    const res = await fetchImpl(chartAddress(symbol, 'range=6mo&interval=1d'), {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       cache: 'no-store',
       signal: AbortSignal.timeout(Math.max(1, Math.round(timeoutMs))),

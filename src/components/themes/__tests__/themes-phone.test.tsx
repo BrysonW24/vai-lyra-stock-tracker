@@ -26,6 +26,8 @@ vi.mock('next/link', () => ({
 }));
 
 beforeEach(() => {
+  // A fresh visit: what was open is kept with the page's place in the history.
+  window.history.replaceState(null, '');
   installMemoryStorage();
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
 });

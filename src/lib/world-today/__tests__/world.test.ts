@@ -137,8 +137,8 @@ describe('the words', () => {
   it('claims a record only when the strict rule does', () => {
     expect([record('too_few_cases', 17), record('better_than_usual'), record('worse_than_usual'), record('no_better_than_usual'), record('no_better_than_usual', 44, 30, 68, 68)].map(recordWords)).toEqual(['Too few to say', 'More often than usual', 'Less often than usual', 'No better than usual', 'Same as usual']);
     expect(recordNotice({ charts: 0, better: [], worse: [] })).toBeNull();
-    expect(recordNotice({ charts: 3, better: [], worse: ['US highs'] })).toEqual({ headline: 'None beats its usual record', lines: ['US highs carried on less often than usual.'] });
-    expect(recordNotice({ charts: 3, better: ['Gold', 'Corn'], worse: [] })!.headline).toBe('Gold and Corn beat their usual record');
+    expect(recordNotice({ charts: 3, better: [], worse: ['US highs'] })).toEqual({ headline: 'No turn here beats its usual record', lines: ['After past turns like these, prices did not clearly keep going more often than usual.', 'US highs carried on less often than usual.'] });
+    expect(recordNotice({ charts: 3, better: ['Gold', 'Corn'], worse: [] })).toMatchObject({ headline: 'Gold and Corn beat their usual record', lines: ['After past turns like this, prices kept going more often than usual.', expect.stringContaining('by luck')] });
   });
   it('has no words for an event it does not know', () => {
     expect(changeWords({ event: 'volume_spike', dir: 'up' })).toBeNull();

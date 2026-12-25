@@ -29,6 +29,12 @@ const USED = /^lyra\.(holding\.plans|trade\.reasons):./;
 
 type Account = { id: string; email: string };
 
+/** The mark Sign out leaves in this browser, or null when it was never pressed here. */
+function signOutMark(): string | null {
+  const start = `${SIGNED_OUT}=`;
+  return typeof document === 'undefined' ? null : document.cookie.split('; ').find((part) => part.startsWith(start))?.slice(start.length) || null;
+}
+
 /** The account named by the saved sign-in. Null: nobody is signed in. 'unknown': there is a sign-in nobody can read. */
 function savedAccount(): Account | null | 'unknown' {
   const address = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -43,6 +49,8 @@ function savedAccount(): Account | null | 'unknown' {
 
 /** Who this page was opened for: an account's id, or null for nobody. Undefined until it is first asked. */
 let page: string | null | undefined;
+/** The Sign out mark as it was when this page was opened. */
+let markAtOpen: string | null = null;
 /** Sign out was pressed and its screen is still up: what is typed there is nobody's to keep. */
 let closing = false;
 
@@ -53,6 +61,7 @@ function owner(): string | null | 'unknown' {
   if (saved === 'unknown') return page ?? 'unknown';
   if (page === undefined) {
     page = saved?.id ?? null;
+    markAtOpen = signOutMark();
     if (process.env.NEXT_PUBLIC_SUPABASE_URL) sortEarlier(saved);
   }
   // A sign-in that ended by itself leaves the page with the person it was opened for. So whatever opens Look around
@@ -83,6 +92,15 @@ export function openedForAnother(): boolean {
 
 /** True when this page was opened for an account and nobody is signed in now. */
 export const ownerHasLeft = (): boolean => typeof page === 'string' && savedAccount() === null;
+
+/**
+ * True when Sign out was pressed in another tab after this page was opened for an account. A sign-in that ended by itself
+ * leaves no mark, so its page stays up with whatever its owner was typing.
+ */
+export function signedOutElsewhere(): boolean {
+  const mark = signOutMark();
+  return ownerHasLeft() && mark !== null && mark !== markAtOpen;
+}
 
 /** True on a site with accounts when this page was opened by someone who is not signed in. */
 export const isVisitor = (): boolean => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) && owner() === null;
@@ -173,7 +191,7 @@ function usedBefore(store: Storage): boolean {
   const names = Array.from({ length: store.length }, (_, i) => store.key(i) ?? '');
   return (
     names.some((name) => name === ASIDE || name === EARLIER || USED.test(name) || OWN_NAMES.some((own) => name.startsWith(`${own}:`))) ||
-    document.cookie.split('; ').some((part) => part.startsWith(`${SIGNED_OUT}=`))
+    signOutMark() !== null
   );
 }
 
