@@ -5,7 +5,7 @@
  * unread; the live prices are what read it. Only the database and the price source are stand-ins. The twin of
  * simple/__tests__/book-live-scan.test.tsx, which does this for Home.
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -66,6 +66,31 @@ describe('Portfolio’s figures, from the stored scan to the tiles', () => {
     await waitFor(() => expect(total.textContent).toContain('+2.0%'));
     expect(total.textContent).toContain('Worth');
     expect(total.textContent).not.toMatch(/not known|leaves out|of 2 holdings/i);
+  });
+
+  it("puts the same move on each holding's tile, and keeps its price when the daily closes were not read", async () => {
+    priceSource(true);
+    tables.stock_tickers = { data: [storedRow('NVDA'), storedRow('AMD')], error: null };
+    tables.portfolio_positions = { data: [held('NVDA'), held('AMD')], error: null };
+    render(<PortfolioView data={await getDashboardData()} firstView />);
+    const tiles = within(await screen.findByRole('list', { name: 'A small chart for each holding' })).getAllByRole('listitem');
+    expect(tiles).toHaveLength(2);
+    for (const tile of tiles) {
+      expect(tile.textContent).toContain('+2.0%');
+      expect(tile.textContent).toContain('No daily prices read');
+      expect(tile.textContent).toMatch(/\$10[12]\.00/);
+    }
+  });
+
+  it('says on the tile that the day is not known when no move came back, never a flat day', async () => {
+    priceSource(false);
+    tables.stock_tickers = { data: [storedRow('MSFT')], error: null };
+    tables.portfolio_positions = { data: [held('MSFT')], error: null };
+    render(<PortfolioView data={await getDashboardData()} firstView />);
+    const list = await screen.findByRole('list', { name: 'A small chart for each holding' });
+    // No move and no day for the price came back: the tile says the day is not known, and prints no percent for it.
+    expect(list.textContent).toContain('$101.00Day not known');
+    expect(list.textContent).not.toMatch(/0\.0%/);
   });
 
   it('gives no move for shares whose splits could not be read: the count behind the money is in doubt', async () => {

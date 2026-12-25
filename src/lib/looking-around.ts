@@ -16,3 +16,18 @@ export function lookingAround(cookie: (name: string) => string | undefined, solo
   if (!solo) return has('lyra_demo') ? 'demo' : null;
   return has('lyra_explore') && !has('lyra_onboarded') ? 'setup' : null;
 }
+
+/**
+ * What a visitor's page last showed: the sample, or what they keep on this device. A cookie, so the server's
+ * first page is already the right one and nothing is swapped once it is drawn. It says which of the two and
+ * nothing of what is held or watched.
+ */
+export type TourShown = 'sample' | 'mine';
+export const TOUR_BOOK_COOKIE = 'lyra_tour_book';
+export const TOUR_NAMES_COOKIE = 'lyra_tour_names';
+
+export const tourShown = (cookie: string | undefined): TourShown => (cookie === 'mine' ? 'mine' : 'sample');
+
+export function rememberTour(cookie: typeof TOUR_BOOK_COOKIE | typeof TOUR_NAMES_COOKIE, shown: TourShown): void {
+  document.cookie = `${cookie}=${shown}; path=/; samesite=lax; max-age=31536000`;
+}

@@ -1,6 +1,6 @@
 import { compareWithIndex, leftOutWords, notCompared, notComparedWords, sameMoneyLines, type Comparison } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, timeWeightedLine, type ClosesBySymbol, type LeftOutOfLine, type LineSpan, type NotInLine, type PeriodSpan } from '@/lib/portfolio-lines';
-import { currencyOf } from '@/lib/portfolio-totals';
+import { currencyOf, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { FrameMarket } from '@/lib/request-portfolio-frame';
 import { dayWords } from '@/lib/track-record';
@@ -33,6 +33,14 @@ export interface CardLabels {
   part: string;
   /** The switch to the one line. */
   one: string;
+  /** Before the days, on a line for each holding since its own purchase. */
+  bought: string;
+  /** "the daily prices of your holdings could not be read". */
+  held: string;
+  /** Whose purchase: "the day you bought". */
+  buyDay: string;
+  /** Only a line for each holding: nobody holds these, so there is no one line of theirs. */
+  eachOnly?: boolean;
 }
 
 export const YOUR_LABELS: CardLabels = {
@@ -40,6 +48,21 @@ export const YOUR_LABELS: CardLabels = {
   period: 'Your holdings against the S&P 500',
   part: 'Part of your holdings against the S&P 500',
   one: 'You',
+  bought: 'Since you bought',
+  held: 'your holdings',
+  buyDay: 'the day you bought',
+};
+
+/** Look around's sample (look-around-v3.html, frame 2). */
+export const SAMPLE_LABELS: CardLabels = {
+  since: 'A sample against the S&P 500',
+  period: 'A sample against the S&P 500',
+  part: 'Part of the sample against the S&P 500',
+  one: 'Together',
+  bought: 'Since each was bought',
+  held: 'the sample holdings',
+  buyDay: 'the day it was bought',
+  eachOnly: true,
 };
 
 type Tone = 'up' | 'down' | 'flat';
@@ -58,9 +81,14 @@ export interface CardHead {
 export interface YouCard {
   head: CardHead;
   /** Null when no line can be drawn: `facts` then says why. */
-  chart: { own: Array<number | null>; index: Array<number | null> | null; days: string[]; label: string } | null;
+  /** `days` are the few dates along its foot, and `dates` every day drawn, one for each figure. */
+  chart: { own: Array<number | null>; index: Array<number | null> | null; days: string[]; dates: string[]; label: string } | null;
   /** The index's entry in the legend. Your own figure is in the head. */
   indexKey: { name: string; value: string } | null;
+  /** Your own change over the line, sign included, for a legend that names both lines. Null with no figure. */
+  yours: string | null;
+  /** The last day the figures reach, in words: "Wed 23 Dec". Null with no figure. */
+  to: string | null;
   /** Sentences under the picture: how the line is measured, what was left out and why. */
   facts: string[];
   /** Holdings with something missing that the reader can add, to open from the card. */
@@ -102,10 +130,10 @@ const weekday = (day: string) => {
   return WEEKDAYS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()]!;
 };
 /** "Wed 23 Dec" */
-const dayOfWeekWords = (day: string) => `${weekday(day)} ${parts(day)[2]} ${MONTHS[parts(day)[1] - 1]}`;
+export const dayOfWeekWords = (day: string) => `${weekday(day)} ${parts(day)[2]} ${MONTHS[parts(day)[1] - 1]}`;
 /** More names than this and the sentence gives the first three and counts the rest: a broker file can bring thirty with no date. */
 const NAMED = 4;
-const list = (names: string[]) => {
+export const nameList = (names: string[]) => {
   if (names.length > NAMED) return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 };
@@ -165,7 +193,7 @@ export function canDrawYou(holdings: PortfolioHolding[]): boolean {
   return holdings.length > 0 && holdings.every((holding) => currencyOf(holding) === 'USD');
 }
 
-const WHY: Record<NotInLine, string> = {
+export const WHY: Record<NotInLine, string> = {
   price: 'no price',
   rate: 'no exchange rate',
   closes: 'no daily prices read',
@@ -175,6 +203,7 @@ const WHY: Record<NotInLine, string> = {
   cost: 'no cost saved',
   early: 'bought before the daily prices start',
   new: 'bought too recently for a line',
+  unclear: SHARES_UNCLEAR,
 };
 
 /** "AMD (no price); part of TSLA (no purchase date)": each reason once, with the names it holds for. */
@@ -185,7 +214,7 @@ export function whyWords(rows: Array<LeftOutOfLine & { partly?: boolean }>): str
     if (group) group.names.push(symbol);
     else groups.push({ reason, partly, names: [symbol] });
   }
-  return groups.map((g) => `${g.partly ? 'part of ' : ''}${list(g.names)} (${WHY[g.reason]})`).join('; ');
+  return groups.map((g) => `${g.partly ? 'part of ' : ''}${nameList(g.names)} (${WHY[g.reason]})`).join('; ');
 }
 
 const toOpen = (rows: Array<{ symbol: string; reason: string }>) => rows.filter((row) => row.reason === 'date').map((row) => row.symbol);
@@ -211,6 +240,8 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
       head: { label: labels.since, notes: ['Since you bought.'] },
       chart: null,
       indexKey: null,
+      yours: null,
+      to: null,
       facts: why.filter((line): line is string => Boolean(line)),
       open: missing ? toOpen(missing.leftOut) : [],
       overLines: [],
@@ -239,10 +270,13 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
           own: lines.yours,
           index: lines.index,
           days: footDays(lines.days),
+          dates: lines.days,
           label: `Your return since you bought, ${signedPct(row.yoursPct)}, against the same money in the ${INDEX}, ${signedPct(row.indexPct)}`,
         }
       : null,
     indexKey: { name: `${INDEX}, same money`, value: signedPct(row.indexPct) },
+    yours: signedPct(row.yoursPct),
+    to: dayOfWeekWords(row.indexDate),
     facts: facts.filter((line): line is string => Boolean(line)),
     open: toOpen(row.leftOut),
     overLines: [...(part ? [dividends] : []), ...(row.withDividends ? ['The lines are prices, without dividends.'] : [])],
@@ -257,6 +291,8 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
       head: { label: labels.period, notes: [`The ${period}.`] },
       chart: null,
       indexKey: null,
+      yours: null,
+      to: null,
       facts: ['No line is drawn: the daily prices of your holdings could not be read.'],
       open: [],
       overLines: [],
@@ -266,7 +302,7 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
   const left = line.leftOut.length ? `Left out: ${whyWords(line.leftOut)}.` : null;
   const toEnd = end ? `The ${period} to ${dayOfWeekWords(end)}.` : `The ${period}.`;
   if (line.changePct === null || line.from === null) {
-    return { head: { label: labels.period, notes: [toEnd] }, chart: null, indexKey: null, facts: ['No line is drawn.', ...(left ? [left] : [])], open: toOpen(line.leftOut), overLines: [] };
+    return { head: { label: labels.period, notes: [toEnd] }, chart: null, indexKey: null, yours: null, to: null, facts: ['No line is drawn.', ...(left ? [left] : [])], open: toOpen(line.leftOut), overLines: [] };
   }
   // The whole period stays on the axis: a line that starts part way starts part way along it, and is never stretched.
   const dates = line.from > line.days[0]! ? `From ${dayOfWeekWords(line.from)}, the first day you held, to ${dayOfWeekWords(end!)}.` : toEnd;
@@ -284,11 +320,14 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
       own: line.points,
       index: line.index?.points ?? null,
       days: footDays(line.days),
+      dates: line.days,
       label: line.index
         ? `Your holdings over the ${period}, ${signedPct(line.changePct)}, against the ${INDEX}, ${signedPct(line.index.changePct)}`
         : `Your holdings over the ${period}, ${signedPct(line.changePct)}`,
     },
     indexKey: line.index ? { name: INDEX, value: signedPct(line.index.changePct) } : null,
+    yours: signedPct(line.changePct),
+    to: dayOfWeekWords(end!),
     facts: facts.filter((fact): fact is string => Boolean(fact)),
     open: toOpen(line.leftOut),
     overLines: left ? [left] : [],
@@ -306,18 +345,18 @@ export function youCard(holdings: PortfolioHolding[], market: CardMarket, closes
  * day the share was bought and is measured from the average price paid; over a period it is the share's price
  * over those days, or from the day it was bought when that is later. The index is measured from the first day drawn.
  */
-export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, span: LineSpan): HoldingsCard {
+export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, span: LineSpan, labels: CardLabels = YOUR_LABELS): HoldingsCard {
   const read = closes ? holdingLines(holdings, closes, market.audPerUsd, span) : null;
   const period = span === 'Bought' ? null : PERIOD[span];
   const left = read?.leftOut ?? [];
   const noLine = left.length ? `No line for ${whyWords(left)}.` : null;
   if (!read || read.lines.length === 0) {
     return {
-      notes: [period ? `The ${period}.` : 'Since you bought.'],
+      notes: [period ? `The ${period}.` : `${labels.bought}.`],
       chart: null,
       keys: [],
       indexKey: null,
-      facts: [noLine ?? 'No line is drawn: the daily prices of your holdings could not be read.'],
+      facts: [noLine ?? `No line is drawn: the daily prices of ${labels.held} could not be read.`],
       open: toOpen(left),
     };
   }
@@ -336,20 +375,20 @@ export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, c
     ...lines.filter((line) => line.late === 'listed').map((line) => `${line.symbol} starts on ${dayWords(line.from)}, the first day it has a price.`),
     lines.some((line) => line.lastDayOpen) ? 'The last day is still trading, so its point is the day so far.' : null,
     indexTo && indexTo < end ? `${INDEX}: last close ${dayOfWeekWords(indexTo)}.` : null,
-    latest ? `${list(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: last close ${dayOfWeekWords(latest)}.` : null,
+    latest ? `${nameList(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: last close ${dayOfWeekWords(latest)}.` : null,
     ...behind.filter((line) => line.to !== latest).map((line) => `${line.symbol}: last close ${dayOfWeekWords(line.to)}.`),
     noLine,
   ];
   return {
     notes: [...(period
-      ? [`The ${period} to ${dayOfWeekWords(end)}.`, `Each line is that share's price${lines.some((line) => line.late === 'bought') ? ', from the day you bought it if later' : ` over the ${period}`}.`]
-      : [`Since you bought, to ${dayOfWeekWords(end)}.`, 'Each line starts on the day you bought.']),
+      ? [`The ${period} to ${dayOfWeekWords(end)}.`, `Each line is that share's price${lines.some((line) => line.late === 'bought') ? `, from ${labels.eachOnly ? labels.buyDay : `${labels.buyDay} it`} if later` : ` over the ${period}`}.`]
+      : [`${labels.bought}, to ${dayOfWeekWords(end)}.`, `Each line starts on ${labels.buyDay}.`]),
       ...(index && apart ? [`The ${INDEX} is measured from ${dayWords(index.from)}, the first day drawn.`] : [])],
     chart: {
       lines: lines.map((line) => ({ name: line.symbol, points: line.points })),
       index: index?.points ?? null,
       days: footDays(days),
-      label: `${period ? `Each holding over the ${period}` : 'Each holding since you bought it'}: ${lines.map((line) => `${line.symbol} ${signedPct(line.changePct)}`).join(', ')}${index ? `. The ${INDEX} ${signedPct(index.changePct)}` : ''}`,
+      label: `${period ? `Each holding over the ${period}` : labels.eachOnly ? 'Each holding since it was bought' : 'Each holding since you bought it'}: ${lines.map((line) => `${line.symbol} ${signedPct(line.changePct)}`).join(', ')}${index ? `. The ${INDEX} ${signedPct(index.changePct)}` : ''}`,
     },
     keys: lines.map((line) => ({ name: line.symbol, value: signedPct(line.changePct) })),
     indexKey: index ? { name: INDEX, value: signedPct(index.changePct) } : null,

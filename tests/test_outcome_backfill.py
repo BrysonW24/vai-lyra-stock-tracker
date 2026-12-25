@@ -88,6 +88,9 @@ class JobRepo:
     def load_active_tickers(self):
         return []
 
+    def load_saved_outcomes(self, since):
+        return []
+
     def load_outcomes_without_yardsticks(self):
         return self.older
 

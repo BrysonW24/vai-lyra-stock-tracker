@@ -5,7 +5,8 @@ import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
-import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { NextForYou } from '@/components/simple/NextForYou';
+import { getNextReader } from '@/lib/next-reader';
 import { SimpleNotLoaded } from '@/components/simple/SimpleNotLoaded';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { HomeEveningBriefing } from '@/components/simple/SimpleEveningBriefing';
@@ -31,7 +32,7 @@ import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayo
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
-import { goalCardPlan } from '@/lib/goal-now';
+import { goalCardPlan, leftOutNote, noneCounted } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
@@ -41,7 +42,11 @@ import { callsFrom, recordCalls } from '@/lib/calls/record';
 import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/server';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
-import { getDashboardData } from '@/lib/data';
+import { cookies } from 'next/headers';
+import { HOME_WIDE_COOKIE, parseHomeWide } from '@/lib/home-width';
+import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
+import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
+import { TourHomeBook, TourHomeDate, TourHomeFoot, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { onTourNow } from '@/lib/looking-around-server';
@@ -51,6 +56,7 @@ import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { SimpleSetupsLines } from '@/components/simple/SimpleSetupsLines';
+import { readHomeWatchReasons } from '@/components/simple/read-watch-reasons';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
@@ -59,6 +65,8 @@ import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
+import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
+import { SimpleThemesLoader, SimpleThemesPending } from '@/components/simple/SimpleThemes';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -88,8 +96,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal] = await Promise.all([
-    getDashboardData(),
+  const dashboard = getDashboardData();
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next, watchReasons] = await Promise.all([
+    dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
     getSetupStatus(),
@@ -106,7 +115,17 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getFxRatesLive().catch(() => null),
     getHomeAccount(),
     readSavedGoal(),
+    getNextReader(),
+    // The contracts and insider purchases behind Ones to watch. Read before the page is drawn, so no row grows later.
+    dashboard.then((read) => readHomeWatchReasons(read)),
   ]);
+  // Only a visitor on Look around has these: their Home opens on the sample.
+  const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
+  // The app's frame reads cookies on every page it draws, so this makes no page slower.
+  const jar = await cookies();
+  const tour = tourShown(sampleBook ? jar.get(TOUR_BOOK_COOKIE)?.value : undefined);
+  const tourNames = tourShown(sampleBook ? jar.get(TOUR_NAMES_COOKIE)?.value : undefined);
+  const startWide = parseHomeWide(jar.get(HOME_WIDE_COOKIE)?.value);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
@@ -155,9 +174,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // on the demo tour - fabricated headlines never touch a real holding.
   const intelIsLive = intel?.source === 'live';
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
+  const uncounted = noneCounted(data.portfolio, book);
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
-  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, today: localDayIso(new Date()) });
+  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, uncounted, today: localDayIso(new Date()) });
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
@@ -176,8 +196,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} unavailable={!calendar || Boolean(calendar.unavailable)} />,
       // The card is drawn at once without its small lines; they join it when the 30 days of closes are read.
       setupsSlot: (
-        <Suspense fallback={<SimpleSetups data={data} />}>
-          <SimpleSetupsLines data={data} />
+        <Suspense fallback={<SimpleSetups data={data} sourced={watchReasons.bySymbol} />}>
+          <SimpleSetupsLines data={data} sourced={watchReasons.bySymbol} />
         </Suspense>
       ),
     }).map((widget) => [widget.id, widget]),
@@ -187,27 +207,42 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // One gradient button on Home: the first day's setup row, else Connect Telegram while it is offered.
   const gradientHolder = homeGradientHolder(setupStatus, Boolean(user) && !soloMode && account.telegramConnected === false);
 
+  const nextShared = {
+    reader: next.reader,
+    away: next.away,
+    nowIso: new Date().toISOString(),
+    events: calendar?.events ?? [],
+    calendarSource: calendar?.source ?? ('sample' as const),
+    calendarUnavailable: !calendar || Boolean(calendar.unavailable),
+  };
+
   // The order here is the DEFAULT order; the reader reorders, adds and removes in Customise.
   // First the widgets that are on before the reader has chosen, then the ones that wait there.
   const sections: CommandSectionNode[] = [
     // Your own money first, then what needs you, then the market (founder, 24 Dec).
-    calmWidget('book'),
+    sampleBook ? { id: 'book', node: <TourHomeBook data={data} sample={sampleBook} market={marketContext} start={tour} /> } : calmWidget('book'),
     {
       id: 'needs-you',
       node: (
         <>
           {currencyNotice}
-          <SimpleNeedsYou
-            mode={data.mode}
-            unavailable={data.unavailable}
-            holdings={data.portfolio}
-            watchlist={data.watchlist}
-            watchedSymbols={data.watchlist.map((row) => row.symbol)}
-            signals={data.signals}
-            riskComfort={constraints?.riskComfort ?? null}
-            maxPositionPct={constraints?.maxPositionSizePct ?? null}
-            nowIso={new Date().toISOString()}
-          />
+          {sampleBook ? <TourHomeNext data={data} {...nextShared} start={tour} /> : (
+            <NextForYou
+              {...nextShared}
+              place={data.mode === 'demo' ? 'sample' : user ? 'account' : 'visitor'}
+              mode={data.mode}
+              unavailable={data.unavailable}
+              holdings={data.portfolio}
+              watchlist={data.watchlist}
+              watchedSymbols={data.watchlist.map((row) => row.symbol)}
+              signals={data.signals}
+              fx={data.fx}
+              riskComfort={next.limits?.riskComfort ?? null}
+              maxPositionPct={next.limits?.maxPositionPct ?? null}
+              limitsUnread={Boolean(user) && next.limits === null}
+              account={{ telegramConnected: account.telegramConnected, setupDone: next.setupDone, failedMessage: next.failedMessage }}
+            />
+          )}
         </>
       ),
     },
@@ -222,11 +257,15 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </Suspense>
       ) : null,
     },
-    calmWidget('watching'),
+    sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourNames} /> } : calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
     calmWidget('movers'),
+    // Counted from Lyra's own stored reads, so only an account that has them gets the card.
+    { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
+    // The closes are recorded in the database, so Solo and the sample have none.
+    { id: 'themes-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleThemesPending />}><SimpleThemesLoader /></Suspense> : null },
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
     // passing the raw sample feed here serialized fabricated Goldman headlines into the live
     // page payload even though the tape never drew them.
@@ -234,7 +273,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },
@@ -273,15 +312,16 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
   const issuesOn = issuesAreOn();
   const header = {
-    leading: <HomeDate sample={data.mode === 'demo'} />,
+    leading: sampleBook ? <TourHomeDate start={tour} /> : <HomeDate sample={data.mode === 'demo'} />,
     afterHeader: (
       <>
         <AlertsMutedNotice alerts={setupStatus.alerts} />
+        {sampleBook ? <TourHomeSwitch start={tour} /> : null}
       </>
     ),
     // The setup row sits under Your book, as the slim row it is.
     // Drawn here for everyone, and hidden before the first paint for whoever put it away or finished it.
-    afterBook: <GettingStartedBanner status={setupStatus} visitor={await onTourNow()} />,
+    afterBook: <GettingStartedBanner status={setupStatus} visitor={await onTourNow()} tour={sampleBook ? tour : undefined} />,
   };
 
   return (
@@ -295,17 +335,33 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             market={marketContext}
             sections={availableSections}
             reportDates={reportDates}
+            calendarUnavailable={nextShared.calendarUnavailable}
+            nextAway={next.away}
             asked={asked}
+            startWide={startWide}
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} startWide={startWide} {...header} />
         )}
 
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}
         {issuesOn ? <FeedbackCard /> : null}
 
-        <HomeFootLink data={data} />
+        {sampleBook ? (
+          <TourHomeFoot
+            book={tour}
+            names={tourNames}
+            feet={{
+              sample: <HomeFootLink data={data} also={watchReasons.sources} shown={[...sampleBook, ...(sampleNames ?? [])]} />,
+              sampleBook: <HomeFootLink data={data} also={watchReasons.sources} shown={sampleBook} onDevice />,
+              sampleNames: <HomeFootLink data={data} also={watchReasons.sources} shown={sampleNames ?? []} onDevice />,
+              mine: <HomeFootLink data={data} also={watchReasons.sources} onDevice />,
+            }}
+          />
+        ) : (
+          <HomeFootLink data={data} also={watchReasons.sources} />
+        )}
       </div>
     </AppShell>
   );

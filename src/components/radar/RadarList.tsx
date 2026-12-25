@@ -28,6 +28,7 @@ import { useCompanyTiers } from '@/lib/use-company-tiers';
 import type { SignalRow } from '@/types/scanner';
 import { byChangeDesc, byScoreDesc, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { parseScoreBand, scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/lib/score-bands';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /**
  * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
@@ -523,6 +524,7 @@ export function RadarList({
       ) : signals.length > 0 ? (
         <div className={`${panelClass} p-4`}>
           <HeadlineFigure label={scoredLabel(signals, readToday)} value={total} note={`${strong} strong · ${forming} forming`} />
+          <ScoreLabel />
         </div>
       ) : null}
 

@@ -19,7 +19,7 @@ import { dayMove } from '@/lib/day-move';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { pickLatestRun } from '@/lib/latest-run';
 import { readScanCoverage } from '@/lib/scan-coverage';
-import { SAMPLE_LOTS } from '@/lib/sample-book';
+import { SAMPLE_LOTS, SAMPLE_WATCH } from '@/lib/sample-book';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import { momentumWords } from '@/lib/ticker-screen';
@@ -1006,5 +1006,21 @@ export const getSampleBook = cache(async (): Promise<PortfolioHolding[] | null> 
   const quotes = await quoteUnscanned(lots.map((lot) => lot.symbol), signalsBySymbol, retired);
   const rows = await withSplits(mapPortfolio(lots, [], signalsBySymbol, quotes), retired);
   // No row id: there is no stored row for a page to change or remove.
-  return rows.map((holding) => ({ ...holding, id: null }));
+  // Nobody bought these, so a split's note never says "you" or "your shares".
+  return rows.map((holding) => ({ ...holding, id: null, ...(holding.splitNote ? { splitNote: `${holding.symbol} has split since it was bought.` } : {}) }));
+});
+
+/**
+ * The sample watchlist for a visitor on Look around, and null for everyone else: a few real names at Lyra's own
+ * prices and scores, with no level of anyone's. Kept apart from `data.watchlist` as the sample portfolio is from the book.
+ */
+export const getSampleWatchlist = cache(async (): Promise<WatchlistRow[] | null> => {
+  const data = await getDashboardData();
+  if (!data.lookAround) return null;
+  const signalsBySymbol = new Map(data.signals.map((signal) => [signal.symbol, signal]));
+  const retired = new Set(data.retiredSymbols ?? []);
+  // With no row id, a page has nothing to edit or remove.
+  const items = SAMPLE_WATCH.filter((symbol) => !retired.has(symbol)).map((symbol): WatchlistItemRecord => ({ id: '', symbol, target_price: null, target_signal_score: null, notes: null, is_active: true }));
+  const quotes = await quoteUnscanned(items.map((item) => item.symbol), signalsBySymbol, retired);
+  return mapWatchlist(items, [], data.tickers, signalsBySymbol, quotes, new Map());
 });

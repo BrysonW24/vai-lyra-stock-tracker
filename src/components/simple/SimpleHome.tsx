@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowUpDown, CalendarDays } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { SourceLine } from '@/components/ScreenKit';
 import { dayLabel } from '@/lib/local-day';
 import { priceSources } from '@/lib/price-as-of';
@@ -9,14 +9,14 @@ import type { DashboardData } from '@/types/scanner';
 import type { SetupStatus } from '@/lib/setup-status';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SimpleGovernment } from '@/components/simple/SimpleGovernment';
+import { askWhatMoved } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
-import { industryOf, latestSession, moveDayWords, sharedSession } from '@/lib/home-words';
-import { MoverPair, type Mover } from '@/components/ScreenKitCards';
-import { formatMove, moveSide } from '@/lib/updates/flat-band';
+import { marketSessions, moveSession, sessionWords } from '@/lib/home-words';
+import { SimpleBiggestMoves, biggestMoves } from '@/components/simple/SimpleBiggestMoves';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 
 /**
@@ -31,49 +31,70 @@ import { SimpleSetup } from '@/components/simple/SimpleSetup';
  * on the demo tour under a label, and a live surface with no feed says so instead of inventing one.
  */
 
-/**
- * Row 519, audit A2, drawn as revision 3: "what moved" as the two biggest rises beside the two
- * biggest falls, from the scan's own quotes. Only a real read counts: a database scan, or a Solo row
- * recomputed from public daily prices. An authored row (the demo set, or a Solo row whose refresh
- * failed) never does, nor a move inside the flat band.
- */
-export function topMovers(data: DashboardData, each = 2) {
-  if (data.unavailable) return { up: [], down: [] };
-  const realRead = (signal: DashboardData['signals'][number]) =>
-    !signal.sample && (data.generatedFrom === 'supabase' || signal.scoredOn === 'daily');
-  const moved = data.signals.filter((signal) => realRead(signal) && Number.isFinite(signal.priceChange1d));
-  const side = (which: 'up' | 'down') => moved.filter((signal) => moveSide(signal.priceChange1d) === which);
-  return {
-    up: side('up').sort((a, b) => b.priceChange1d - a.priceChange1d).slice(0, each),
-    down: side('down').sort((a, b) => a.priceChange1d - b.priceChange1d).slice(0, each),
-  };
+/** A price on Home that is not one of the scan's own rows: a holding, a watched name, a sample row. */
+type PricedRow = { priceSource?: string | null };
+
+export interface HomeSourceOptions {
+  now?: Date;
+  /**
+   * Prices on the page that `data` does not hold: Look around keeps its sample holdings and sample names apart from
+   * the visitor's own, so the page passes the ones it is showing.
+   */
+  shown?: readonly PricedRow[];
+  /**
+   * Some prices on the page are read in the browser (Solo's book, "Mine" on Look around), where the server cannot
+   * name their source. The line then speaks for the scanned prices alone and claims no others; with a sample's
+   * rows shown beside them (`shown`), for the scan and the sample.
+   */
+  onDevice?: boolean;
 }
 
 /**
- * Where Home's figures are from and which close: "Prices: Yahoo Finance, scores: Lyra, Friday's close". The scores
- * are named with the prices only when every one is from that same close. While a session is open they are not, so
- * they say their own. Solo's book is priced on the device, so there the line speaks for the scanned names alone.
+ * What Home's foot says about its figures, as short lines that each fit one line of a 320 phone while the scan holds
+ * two exchanges, as it does (a third would make the closes line wrap, still true), so the foot is one height whatever
+ * the markets are doing:
+ *   "Prices: Yahoo Finance and EODHD"      every source of a price on the page
+ *   "Closes: US Thursday, ASX Friday"      each exchange's session once, on its own clock (home-words.ts)
+ *   "Scores: Lyra"                         always, while a score is shown; with their close when it is not the prices'
+ * Nothing at all over samples or a failed read: no source is claimed for figures that are not there.
  */
-export function homeSource(data: DashboardData, now?: Date): string | undefined {
-  const session = latestSession(data, now);
-  if (!session) return undefined;
+export function homeSourceLines(data: DashboardData, { now, shown = [], onDevice = data.mode === 'solo' }: HomeSourceOptions = {}): string[] {
+  const sessions = marketSessions(data);
+  const closes = sessionWords(sessions, now);
+  if (!closes) return [];
   const real = data.signals.filter((signal) => !signal.sample);
-  const prices = `${data.mode === 'solo' ? 'Scanned prices' : 'Prices'}: ${priceSources([...real.map(() => ({})), ...data.portfolio, ...data.watchlist])}`;
+  // Named for what the sources are of: the scan's prices alone, or the scan's and a sample's shown beside them.
+  const label = !onDevice ? 'Prices' : shown.length > 0 ? 'Scan and sample' : 'Scanned prices';
+  const prices = `${label}: ${priceSources([...real.map(() => ({})), ...data.portfolio, ...data.watchlist, ...shown])}`;
   const scored = real.filter((signal) => isKnown(signal.score));
-  if (session.open) {
-    const days = new Set(scored.map((signal) => signal.scoredDay ?? null));
-    const [day] = days;
-    return `${prices}, session open${days.size === 1 && day ? `, scores: Lyra, ${dayLabel(day)} close` : ''}`;
-  }
-  const together = scored.length > 0 && scored.every((signal) => signal.scoredDay && signal.scoredDay === signal.priceDay);
-  return `${prices}${together ? ', scores: Lyra' : ''}, ${session.day}'s close`;
+  if (scored.length === 0) return [prices, closes];
+  const scoredDays = new Set(scored.map((signal) => signal.scoredDay ?? null));
+  const [oneDay] = scoredDays;
+  const withPrices = scored.every((signal) => signal.scoredDay && signal.scoredDay === moveSession(signal)?.day);
+  const scores = withPrices
+    ? 'Scores: Lyra'
+    : scoredDays.has(null)
+      ? 'Scores: Lyra, close not recorded'
+      : scoredDays.size === 1 && oneDay
+        ? `Scores: Lyra, ${dayLabel(oneDay)} close`
+        : 'Scores: Lyra, not all from one close';
+  return [prices, closes, scores];
 }
 
-/** The one small line under the widgets: where the figures are from and which close, that this is research, and how it works. */
-export function HomeFootLink({ data }: { data?: DashboardData }) {
+/** Only while Ones to watch is on Home. Which cards are on is known in the browser alone, so the style sheet decides. */
+const WITH_SETUPS = '[body:not(:has([data-widget=setups]))_&]:hidden';
+
+/**
+ * The small lines under the widgets: where the figures are from and which close, the sources of Ones to watch's
+ * reasons (`also`, written as on the stock page: "Contracts: USAspending"), that this is research, and how it works.
+ * Each is one line at 320, and the same lines are there in every state of the markets, so the foot is one height.
+ */
+export function HomeFootLink({ data, also = [], ...options }: { data?: DashboardData; also?: readonly string[] } & HomeSourceOptions) {
+  const lines = (data ? homeSourceLines(data, options) : []).map((text) => ({ text }));
+  const reasons = also.length ? [{ text: also.map((source) => source.replace(/ /g, '\u00a0')).join(' · '), className: WITH_SETUPS }] : [];
   return (
-    <div className="px-1 pt-1">
-      <SourceLine source={data ? homeSource(data) : undefined} />
+    <div className="px-1 pt-1" data-home-foot>
+      <SourceLine lines={[...lines, ...reasons]} />
     </div>
   );
 }
@@ -116,33 +137,14 @@ export function homeWidgets({
   setupsSlot,
   market,
 }: SimpleHomeProps): CommandSectionNode[] {
-  const movers = topMovers(data);
-  // The card names one day only when every row shown is from it; otherwise each row says its own.
-  const session = sharedSession([...movers.up, ...movers.down]);
-  const mover = (signal: DashboardData['signals'][number]): Mover => ({
-    symbol: signal.symbol,
-    move: formatMove(signal.priceChange1d),
-    tone: signal.priceChange1d > 0 ? 'up' : 'down',
-    company: signal.companyName === signal.symbol ? undefined : signal.companyName,
-    group: [industryOf(data, signal.symbol), session ? null : moveDayWords([signal])].filter(Boolean).join(' · ') || undefined,
-    href: `/tickers/${signal.symbol}`,
-  });
+  const moves = biggestMoves(data);
 
   return [
     { id: 'book', node: <CardErrorBoundary><SimpleBook data={data} market={market} /></CardErrorBoundary> },
     { id: 'watching', node: <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary> },
     { id: 'setups', node: <CardErrorBoundary>{setupsSlot ?? <SimpleSetups data={data} />}</CardErrorBoundary> },
-    {
-      // With no real move to show there is no card at all: an empty box only said it was empty.
-      id: 'movers',
-      node: movers.up.length + movers.down.length === 0 ? null : (
-        <SimpleSection title="What moved" icon={ArrowUpDown} group="discover" sub={session ? (session.open ? 'Moving in the session now' : session.day) : undefined} href="/radar" linkLabel="Open radar" bare>
-          <div data-movers>
-            <MoverPair up={movers.up.map(mover)} down={movers.down.map(mover)} />
-          </div>
-        </SimpleSection>
-      ),
-    },
+    // With no real move to show there is no card at all: an empty box only said it was empty.
+    { id: 'movers', node: moves.length ? <CardErrorBoundary><SimpleBiggestMoves moves={moves} ask={askWhatMoved(data)} /></CardErrorBoundary> : null },
     {
       id: 'coming-up',
       node: comingUpSlot ?? (

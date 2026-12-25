@@ -3,7 +3,7 @@
  * `keptQuarters` returns: figures as first reported, a restatement listed beside them.
  */
 import { describe, expect, it } from 'vitest';
-import { resultsItem, type KeptQuarters } from '@/components/tickers/results-item';
+import { olderResults, resultsItem, type KeptQuarters } from '@/components/tickers/results-item';
 import { whereADotSits } from '@/components/tickers/where-a-dot-sits';
 import type { IndexedFiling } from '@/lib/sec/filing-index';
 import type { Quarter, QuarterFigure } from '@/lib/sec/quarters';
@@ -66,5 +66,27 @@ describe('the results row', () => {
   it('has no dot: a filing day with no time is not placed by guess', () => {
     const item = resultsItem(kept(LATEST), [], NOW)!;
     expect(whereADotSits(item.dated!, { dates: ['2026-11-11', '2026-11-12', '2026-11-13'] }, 'NWR')).toEqual({ placed: false, why: 'no-time' });
+  });
+});
+
+describe('the results of earlier quarters', () => {
+  const from = (periodEnd: string, value: number, filed: string, n: number) => quarter(periodEnd, figure(value, filed, { accession: `0000000001-26-00000${n}` }));
+  const quarters = [
+    from('2024-12-31', 100_000_000, '2025-02-12', 1), from('2025-06-30', 200_000_000, '2025-08-12', 2), from('2025-09-30', 338_000_000, '2025-11-13', 3),
+    from('2025-12-31', 150_000_000, '2026-02-12', 4), from('2026-06-30', 180_000_000, '2026-08-12', 5), from('2026-09-30', 412_000_000, '2026-11-12', 6),
+  ];
+
+  it('sets each beside its own year before, newest first, without the newest, and names a year that is not the filing\u2019s', () => {
+    const rows = olderResults({ cik: 1, newestEnd: '2026-09-30', quarters }, []);
+    expect(rows.map((row) => [row.title, row.meta, row.value])).toEqual([
+      ['Sales down 10% on a year earlier', 'Results to 30 Jun · filed 12 Aug', 'US$180m'],
+      ['Sales up 50% on a year earlier', 'Results to 31 Dec 2025 · filed 12 Feb', 'US$150m'],
+    ]);
+  });
+
+  it('leaves out a quarter only seen beside a later one, and has none when nothing is kept', () => {
+    const seenLater = quarters.map((one) => (one.periodEnd === '2025-12-31' ? { ...one, fiscalYear: null, fiscalQuarter: null } : one));
+    expect(olderResults({ cik: 1, newestEnd: '2026-09-30', quarters: seenLater }, []).map((row) => row.day)).toEqual(['2026-08-12']);
+    expect(olderResults(null, [])).toEqual([]);
   });
 });

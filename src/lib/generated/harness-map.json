@@ -129,6 +129,7 @@
         "src/lib/strong-setups.ts",
         "src/lib/setup-changes.ts",
         "src/lib/score-breakdown.ts",
+        "src/lib/score-label.ts",
         "src/lib/score-model.ts",
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
@@ -452,6 +453,7 @@
         "src/lib/today-here.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
+        "src/lib/new-this-week.ts",
         "src/lib/demo-data.ts",
         "src/lib/sample-book.ts",
         "src/lib/ingestion/",
@@ -546,7 +548,9 @@
         "src/lib/request-holding-closes.ts",
         "src/lib/request-portfolio-frame.ts",
         "src/lib/portfolio-first-card.ts",
+        "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
+        "src/lib/portfolio-tiles.ts",
         "src/lib/fair-value/"
       ],
       "chains": [
@@ -779,6 +783,8 @@
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
         "src/lib/next-rows.ts",
+        "src/lib/next-away.ts",
+        "src/lib/next-reader.ts",
         "src/lib/goal.ts",
         "src/lib/goal-input.ts",
         "src/lib/goal-backwards.ts",
@@ -795,7 +801,9 @@
         "src/lib/orientation.ts",
         "src/app/findings/",
         "src/app/api/findings/",
-        "src/lib/goal-range.ts"
+        "src/lib/goal-range.ts",
+        "src/lib/goal-road.ts",
+        "src/lib/goal-road-read.ts"
       ],
       "chains": [
         "logs-to-genui"
@@ -931,6 +939,7 @@
         "src/lib/looking-around-server.ts",
         "src/lib/price-range.ts",
         "src/lib/portfolio-map.ts",
+        "src/lib/portfolio-look.ts",
         "src/lib/tree-map.ts",
         "src/lib/market-calendar.ts",
         "src/lib/tape.ts",
@@ -947,6 +956,8 @@
         "src/lib/command-layout.ts",
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
+        "src/lib/home-width.ts",
+        "src/lib/setup-first-draw.ts",
         "src/lib/home-words.ts",
         "src/lib/watch-lines.ts",
         "src/lib/watch-reasons.ts",
@@ -969,7 +980,6 @@
         "src/lib/scan-health.ts",
         "src/lib/surfaces.ts",
         "src/lib/theme.ts",
-        "src/lib/setup-first-draw.ts",
         "src/lib/ticker-logos.ts",
         "src/lib/use-relative-time.ts",
         "src/lib/ui.ts",

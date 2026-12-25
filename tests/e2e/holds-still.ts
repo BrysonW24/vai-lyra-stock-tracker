@@ -27,6 +27,8 @@ export interface Reader {
   row: boolean;
   /** Whether the Telegram card is on Home for them. Left out where Home has none to draw. */
   telegram?: boolean;
+  /** Holdings and names were kept in this browser, so on the main site it opens on Mine. */
+  mine?: true;
   /** Signs them in. Left out for a visitor. */
   signIn?: (page: Page) => Promise<void>;
 }
@@ -42,6 +44,7 @@ export const READERS: Reader[] = [
       'lyra.watchlist.items': JSON.stringify([{ symbol: 'AMD' }]),
     },
     row: false,
+    mine: true,
   },
   { who: 'someone whose browser keeps nothing', kept: 'blocked', row: true },
 ];
@@ -103,12 +106,13 @@ function watch(part: Watched) {
 }
 
 /** Opens Home as `reader` in a browser of their own, and stops at the first drawing. `start` lets the app's files through. */
-export async function openHome(browser: Browser, reader: Reader, width: number, build: Build) {
+export async function openHome(browser: Browser, reader: Reader, width: number, build: Build, ready?: (page: Page) => Promise<void>) {
   const laptop = width >= 1100;
   const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: !laptop, isMobile: false, timezoneId: 'Australia/Sydney', locale: 'en-AU' });
   const page = await context.newPage();
   if (reader.signIn) await reader.signIn(page);
   else await context.addCookies([{ name: COOKIE[build], value: '1', domain: 'localhost', path: '/' }]);
+  if (reader.mine) await context.addCookies(['lyra_tour_book', 'lyra_tour_names'].map((name) => ({ name, value: 'mine', domain: 'localhost', path: '/' })));
   await page.addInitScript((kept) => {
     if (kept === 'blocked') {
       Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
@@ -121,6 +125,7 @@ export async function openHome(browser: Browser, reader: Reader, width: number, 
   const started = new Promise<void>((resolve) => { start = resolve; });
   await page.route((url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1', (route) => route.fulfill({ status: 200, body: '', contentType: 'text/plain' }));
   await page.route('**/_next/static/chunks/**/*.js*', async (route) => { await started; await route.continue(); });
+  await ready?.(page);
   const sent = await (await page.goto('/', { waitUntil: 'domcontentloaded' }))!.text();
   await expect(page.locator('[data-home-widgets] [data-widget="book"]')).toBeVisible();
   // A card sent late is held back for a moment after it arrives, so being sent is not being on screen. React marks the
@@ -151,38 +156,10 @@ const telegram = (page: Page) => page.evaluate(() => {
   return { height: Math.round(cards[at]?.box.height ?? 0), above: above?.id, under: under?.id, room: above && under ? Math.round(under.box.top - above.box.bottom) : null };
 });
 
-const FINISHED = READERS.find((reader) => reader.who === 'someone who finished setup')!;
-/**
- * A KNOWN GAP, not how Home should behave. Without accounts, holdings are kept in the browser and the server cannot draw
- * them, so for someone who has some, Your book still changes once after the first drawing: its "Add purchase date" link
- * arrives, and on a laptop the book narrows as Needs you arrives beside it. The fix is to keep room for both before the
- * first paint, from what the browser already holds, as the setup row does. Take this out with that change.
- *
- * Only those two, once each, for that reader in that build: the link under the top of the book, and the book's own link
- * going left on its own line at 1280. Whatever is left in the answer fails the test, as it does for everyone else.
- */
-function besidesTheKnownGap(moved: string[], first: Seen, reader: Reader, width: number, build: Build): string[] {
-  if (reader !== FINISHED || build !== 'solo') return moved;
-  const BOOK_LINK = 'a /portfolio #1';
-  const top = first[BOOK_LINK]!.top;
-  let link = 0;
-  let narrower = 0;
-  return moved.filter((what) => {
-    const arrived = /^a \/holdings #1 arrived at (\d+)$/.exec(what);
-    if (arrived && Number(arrived[1]) > top) return ++link > 1;
-    const went = /^a \/portfolio #1 went from ([\d.]+), ([\d.]+) to ([\d.]+), ([\d.]+)$/.exec(what);
-    if (went && width === 1280) {
-      const [left, was, now, is] = went.slice(1).map(Number) as [number, number, number, number];
-      if (now < left && Math.abs(was - is) < 1) return ++narrower > 1;
-    }
-    return true;
-  });
-}
-
-async function expectStill(page: Page, reader: Reader, width: number, build: Build) {
+async function expectStill(page: Page, reader: Reader) {
   expect(Object.keys(await page.evaluate(() => window.holdsStill.first)).length, 'things to press were watched').toBeGreaterThan(1);
-  const { moved, first } = await page.evaluate(() => ({ moved: window.holdsStill.moved, first: window.holdsStill.first }));
-  expect(besidesTheKnownGap(moved, first, reader, width, build), `Home moved under ${reader.who}`).toEqual([]);
+  const moved = await page.evaluate(() => window.holdsStill.moved);
+  expect(moved, `Home moved under ${reader.who}`).toEqual([]);
   // Nothing they could have been reaching for has gone.
   expect(await page.evaluate(() => {
     const left = window.holdsStill.now();
@@ -202,7 +179,7 @@ export async function homeHoldsStill(browser: Browser, reader: Reader, width: nu
   await page.waitForTimeout(1500);
   await expectNoCrash(page);
   await expect(row(page)).toHaveCount(reader.row ? 1 : 0);
-  await expectStill(page, reader, width, build);
+  await expectStill(page, reader);
   // A laptop sets these cards in two columns once the app starts, so the room between them is a phone's to keep.
   if (card && width < 1100) expect(await telegram(page), 'the Telegram card and its room').toEqual(card);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing scrolls sideways').toBeLessThanOrEqual(0);
@@ -225,5 +202,76 @@ export async function pressAsTheTourCloses(browser: Browser, width: number, buil
   if (width >= 1100) await page.mouse.click(...at);
   else await page.touchscreen.tap(...at);
   await expect(page).toHaveURL(/\/education\?track=beginner$/);
+  await close();
+}
+
+const dated = (who: string, ...symbols: string[]): Reader => ({
+  who,
+  kept: {
+    ...TOUR_SEEN,
+    'lyra.onboarding.summary': SETUP,
+    'lyra.gettingStartedDismissed': 'true',
+    'lyra.portfolio.holdings': JSON.stringify(symbols.map((symbol) => ({ symbol, quantity: 10, averageBuyPrice: 100, purchaseDate: '2026-01-05' }))),
+  },
+  row: false,
+});
+const IN_US_DOLLARS = dated('someone with US shares', 'NVDA', 'MSFT');
+/** Two kinds of holdings, each bought on a known day: the first card draws a chart for one and says why not for the other. */
+export const DATED = [IN_US_DOLLARS, dated('someone with US and Australian shares', 'NVDA', 'CBA.AX')];
+
+/** Every price the card reads, made up, rising a little each day to yesterday. */
+async function madeUpPrices(page: Page) {
+  const dates = Array.from({ length: 400 }, (_, at) => new Date(Date.now() - (400 - at) * 86_400_000).toISOString().slice(0, 10));
+  const rising = (from: number, by: number) => ({ dates, closes: dates.map((_, at) => from + at * by) });
+  const asked = (body: string | null) => (JSON.parse(body ?? '{}') as { symbols: string[] }).symbols;
+  await page.route('**/api/portfolio/frame', (route) => route.fulfill({ json: { audPerUsd: 1.5, rateSession: dates.at(-1), indices: { USD: rising(100, 0.05), AUD: rising(100, 0.02) }, funds: { USD: null, AUD: null } } }));
+  await page.route('**/api/holdings/closes', (route) => route.fulfill({ json: { closes: Object.fromEntries(asked(route.request().postData()).map((symbol) => [symbol, rising(100, 0.1)])) } }));
+  await page.route('**/api/holdings/actions', (route) => route.fulfill({ json: { actions: Object.fromEntries(asked(route.request().postData()).map((symbol) => [symbol, { currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', splits: [], dividends: [], closes: {} }])) } }));
+  await page.route('**/api/ticker-lookup*', (route) => {
+    const symbol = ((route.request().postDataJSON() as { symbol?: string } | null)?.symbol ?? new URL(route.request().url()).searchParams.get('symbol') ?? '').toUpperCase();
+    return route.fulfill({ json: { valid: true, symbol, price: 140, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', changePercent: 0.7, asOf: new Date(Date.now() - 86_400_000).toISOString() } });
+  });
+}
+
+/** Home's first card: nothing moves as its figures and its chart arrive, nor when another span is picked, and it fits. */
+export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, width: number) {
+  const charted = reader === IN_US_DOLLARS;
+  const { page, start, close } = await openHome(browser, reader, width, 'solo', madeUpPrices);
+  const card = page.locator('[data-home-portfolio]').filter({ visible: true });
+  const total = card.locator('a[href="/portfolio"]');
+  const top = async () => Math.round((await total.boundingBox())!.y + (await page.evaluate(() => scrollY)));
+  const first = await top();
+  start();
+  await started(page);
+  if (charted) await expect(card.getByRole('list', { name: 'Lines in the chart' }).getByRole('listitem')).toHaveText([/^Your portfolio[+-]?\d+\.\d%$/, /^S&P 500[+-]?\d+\.\d%$/]);
+  else await expect(card).toContainText('Not set against the S&P 500 yet');
+  // This build has no exchange rate, so the Australian share is in no total, and the row says so with its count.
+  await expect(total).toContainText(charted ? /\$[\d,]+In 2 holdings/ : /\$[\d,]+In 1 of 2 holdings/);
+  await expectStill(page, reader);
+  expect(await top(), 'the total is where it was in the first drawing').toBe(first);
+
+  await expect(card.getByRole('radio')).toHaveCount(charted ? 4 : 0);
+  for (const span of charted ? ['1W', '1Y', 'Since bought', '1M'] : []) {
+    await card.getByRole('radio', { name: span, exact: true }).click();
+    await expect(card.getByRole('img')).toHaveAttribute('aria-label', { '1W': /the week/, '1M': /the month/, '1Y': /the year/, 'Since bought': /since you bought/ }[span]!);
+    expect(await top(), `the total under ${span}`).toBe(first);
+  }
+  const box = (await card.boundingBox())!;
+  const fits = await card.evaluate((node) => {
+    const edge = node.getBoundingClientRect();
+    return {
+      past: [...node.querySelectorAll('*')].filter((part) => part.getBoundingClientRect().right > edge.right + 0.5).map((part) => part.textContent),
+      small: [...node.querySelectorAll('a, button, summary')].filter((part) => { const at = part.getBoundingClientRect(); return at.height < 44 || at.width < 44; }).map((part) => part.textContent),
+    };
+  });
+  expect(fits, 'nothing runs off the card, and every press area is 44 or more').toEqual({ past: [], small: [] });
+  expect(box.x + box.width, 'the card is on the screen').toBeLessThanOrEqual(width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing scrolls sideways').toBeLessThanOrEqual(0);
+
+  // Its pictures. Dark is the page with no data-theme, as the app itself switches.
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((name) => (name === 'light' ? document.documentElement.setAttribute('data-theme', name) : document.documentElement.removeAttribute('data-theme')), theme);
+    await page.screenshot({ path: `import-shots/home-portfolio-card-${charted ? 'chart' : 'no-chart'}-${browser.browserType().name()}-${width}-${theme}.png`, animations: 'disabled' });
+  }
   await close();
 }

@@ -6,10 +6,13 @@ import { ChartKeys, SplitBar } from '@/components/ScreenKitCharts';
 import type { CompanyFacts } from '@/lib/ingestion/company-facts';
 import { writtenDay } from '@/lib/local-day';
 import { CompanyCard } from './CompanyCard';
+import type { BigInvestorsRead } from './read-big-investors';
 import { BOUGHT, SOLD, footnoteLines, initials, linkedIn, monthStrip, readSpan, spanWords, tradeRows } from './who-runs-it';
 
 const RUNS_TITLE = 'Who runs it';
 const TRADES_TITLE = 'Who is buying and selling';
+
+const NO_BIG: BigInvestorsRead = { rows: [], failed: false };
 
 type Runs = NonNullable<CompanyFacts['runs']>;
 type Insiders = NonNullable<CompanyFacts['insiders']>;
@@ -44,6 +47,17 @@ function Person({ runs, companyName }: { runs: Runs; companyName: string }) {
   );
 }
 
+/** The last rows of the card: each big investor that holds the company, and its filing with SEC. */
+function BigInvestors({ rows, failed }: BigInvestorsRead) {
+  if (failed) return <p className="text-small text-ink-3">What big investors hold did not load.</p>;
+  if (rows.length === 0) return null;
+  return (
+    <ul aria-label="Big investors">
+      {rows.map(({ id, title, meta, value, href }) => <HeadlineRow key={id} whole title={title} meta={meta} value={value} href={href} external />)}
+    </ul>
+  );
+}
+
 function Trades({ insiders }: { insiders: Insiders }) {
   const rows = tradeRows(insiders);
   if (rows.length === 0 && insiders.months.length === 0) {
@@ -73,14 +87,16 @@ function Trades({ insiders }: { insiders: Insiders }) {
 
 /**
  * "Who runs it" with "Who is buying and selling", one card (mockups/ticker-v3.html, frames 1b and 3b). Either half
- * is left out when it is not known. Initials stand beside the name for now: no picture is loaded.
+ * is left out when it is not known. The big investors that hold it end the second half. Initials stand beside the name for now: no picture is loaded.
  */
-export function WhoRunsItCard({ companyName, runs, insiders }: { companyName: string; runs?: Runs; insiders?: Insiders }) {
+export function WhoRunsItCard({ companyName, runs, insiders, big = NO_BIG }: { companyName: string; runs?: Runs; insiders?: Insiders; big?: BigInvestorsRead }) {
+  const trades = Boolean(insiders) || big.rows.length > 0 || big.failed;
   return (
     <CompanyCard title={runs ? RUNS_TITLE : TRADES_TITLE}>
       {runs ? <Person runs={runs} companyName={companyName} /> : null}
-      {runs && insiders ? <h2 className="pt-[8px] text-body font-[650] text-ink">{TRADES_TITLE}</h2> : null}
+      {runs && trades ? <h2 className="pt-[8px] text-body font-[650] text-ink">{TRADES_TITLE}</h2> : null}
       {insiders ? <Trades insiders={insiders} /> : null}
+      {trades ? <BigInvestors {...big} /> : null}
     </CompanyCard>
   );
 }

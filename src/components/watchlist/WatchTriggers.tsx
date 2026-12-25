@@ -31,12 +31,15 @@ import { companyLine } from '@/lib/group-names';
 import { dayLabel } from '@/lib/local-day';
 import { scanTimeWords, priceSources, sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 interface Props {
   /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
   rows: WatchlistRow[];
   signals: SignalRow[];
   soloMode: boolean;
+  /** The names are this device's, but the scores are the scan's: a visitor on Look around. */
+  hostedScores?: boolean;
   simple?: boolean;
   /** Each scanned name's industry group, where the worker has one (src/lib/group-names.ts). */
   groups?: Readonly<Record<string, string>>;
@@ -52,6 +55,7 @@ function Card({ children, closeDay, from, soloMode, awayWhileAdding = false }: {
   return (
     <>
       {awayWhileAdding && adding ? null : <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>}
+      <ScoreLabel />
       <WatchlistSource closeDay={closeDay} from={from} soloMode={soloMode} />
     </>
   );
@@ -254,6 +258,7 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 }
 
 export function WatchTriggers(props: Props) {
+  const soloScores = props.soloMode && !props.hostedScores;
   const bell = useBookBell();
   const { rows: watchlist, items, loading } = useTriggerRows(props);
   const dayWords = (item: Row) => moveDayWords([item.moveDay ? { symbol: item.symbol, ...item.moveDay } : {
@@ -298,7 +303,7 @@ export function WatchTriggers(props: Props) {
 
   if (watchlist.length === 0) {
     return (
-      <Card closeDay={null} soloMode={props.soloMode} awayWhileAdding>
+      <Card closeDay={null} soloMode={soloScores} awayWhileAdding>
         <div data-watchlist-empty>
           <EmptyState line="Not watching anything yet." second="Add a ticker above." />
         </div>
@@ -316,7 +321,7 @@ export function WatchTriggers(props: Props) {
     ) : null;
 
   return (
-    <Card closeDay={closeDay} from={priced.length > 0 ? priceSources(priced) : undefined} soloMode={props.soloMode}>
+    <Card closeDay={closeDay} from={priced.length > 0 ? priceSources(priced) : undefined} soloMode={soloScores}>
       {/* Row 615: the table fits its box at laptop and tablet widths. It used to be 14 columns and at least
           1120px, so at 1280 (797px beside the watch rule form) and 768 (721px) the last columns sat behind a
           sideways scroll. The columns that judge a trigger stay; Category, the three technicals, the level

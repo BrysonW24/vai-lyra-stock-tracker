@@ -8,7 +8,7 @@ import { SourcedSourceLine } from '../SourcedSourceLine';
 const mocks = vi.hoisted(() => ({ money: vi.fn(), company: vi.fn(), rows: vi.fn() }));
 vi.mock('@/lib/sec/read', () => ({ readCompanyMoney: mocks.money }));
 vi.mock('@/components/tickers/read-company', () => ({ readCompany: mocks.company }));
-vi.mock('@/components/tickers/read-new', () => ({ readNewRows: mocks.rows }));
+vi.mock('@/components/tickers/read-new', () => ({ readNewRows: mocks.rows, readRowsWithResults: mocks.rows, resultsMayCome: async () => false }));
 
 const OK: CompanyMoney = {
   state: 'ok', symbol: 'NWR', cik: 11, readAt: '2026-12-25T00:00:00Z',

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useDemoTour } from '@/components/DemoConversionCta';
 import { CONTINUE_BASICS, SimpleSetup } from '@/components/simple/SimpleSetup';
+import { TourAccountWords } from '@/components/simple/TourHome';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
+import type { TourShown } from '@/lib/looking-around';
 import type { SetupStatus } from '@/lib/setup-status';
 
 const DISMISS_KEY = 'lyra.gettingStartedDismissed';
@@ -95,7 +97,7 @@ function BasicsRow({ onHide, ...marks }: { onHide: () => void; 'data-setup-if'?:
  * when the app starts or the tour closes. Until the browser has been read it is drawn for someone new, with marks that
  * hide it before the first paint for whoever put it away or finished it (lib/setup-first-draw).
  */
-export function GettingStartedBanner({ status = NOBODY, visitor = false }: { status?: SetupStatus; /** The server saw a visitor on the tour. */ visitor?: boolean }) {
+export function GettingStartedBanner({ status = NOBODY, visitor = false, tour }: { status?: SetupStatus; /** The server saw a visitor on the tour. */ visitor?: boolean; /** Look around's Home, and what it opened on. */ tour?: TourShown }) {
   const demo = useDemoTour(visitor);
   const [reader, hide] = useReader(status.signedIn);
 
@@ -105,7 +107,7 @@ export function GettingStartedBanner({ status = NOBODY, visitor = false }: { sta
 
   const account = demo ? (
     <p className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line/70 px-4 text-sm text-ink-2 first:border-t-0">
-      <span>A free account keeps your setup.</span>
+      <span>{tour ? <TourAccountWords start={tour} /> : 'A free account keeps your setup.'}</span>
       <span className="flex gap-x-4">
         <Link href="/auth/login" className="flex min-h-11 items-center font-medium text-ink-2">
           Sign in

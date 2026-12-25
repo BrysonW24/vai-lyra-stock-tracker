@@ -4,6 +4,7 @@ import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { SKELETON } from '@/components/phone/Figure';
 import { kitLabelClass, ListCard, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { moveWithDay } from '@/lib/home-words';
 import { missingLines, moveTogether, rowDay, shadeOf } from '@/lib/market/heat-words';
 import { currencyOf, uniqueNames, type ListedWeight } from '@/lib/portfolio-totals';
 import { largestOf, type HeldName, type holdingsMap } from '@/lib/portfolio-map';
@@ -23,7 +24,9 @@ const BESIDE = 6;
 
 const CARD = 'terminal-panel min-w-0 overflow-hidden rounded-panel';
 /** "40% of yours", or "62% of your AUD" when two currencies are held, as the list counts it. */
-const shareWords = ({ pct, of }: ListedWeight) => `${Math.round(pct) || 'under 1'}%${of === null ? ' of yours' : of === 'unknown' ? '' : ` of your ${of}`}`;
+const shareWords = ({ pct, of }: ListedWeight, sample: boolean) => `${Math.round(pct) || 'under 1'}%${of === null ? (sample ? ' of the sample' : ' of yours') : of === 'unknown' ? '' : ` of ${sample ? 'the sample\'s' : 'your'} ${of}`}`;
+/** A row's move with its day cut short, or that the day is not known. */
+const placed = (move: number, when: string | null) => moveWithDay(formatMove(move), when === null ? null : rowDay(when));
 const moveText = (move: number | null) => (move === null ? 'No price' : formatMove(move));
 
 /**
@@ -40,19 +43,24 @@ export function HoldingsMapCard({
   onOpen,
   onRest,
   source,
+  sample = false,
 }: {
   holdings: PortfolioHolding[];
   read: ReturnType<typeof holdingsMap>;
   /** "Wed 23 Dec" when every move is from that day, else "last session". Null with no move read. */
   day: string | null;
-  whenOf: (holding: PortfolioHolding) => string;
+  /** The day one holding's move is from, or null when no day came with it. */
+  whenOf: (holding: PortfolioHolding) => string | null;
   hrefOf: (holding: PortfolioHolding) => string | undefined;
   /** On a phone a press opens the holding in the page. */
   onOpen?: (holding: PortfolioHolding) => void;
   /** The "N smaller" tile: the page's own list, where each of them is. */
   onRest: () => void;
   source: string;
+  /** Look around's sample: nobody holds these, so no word here says "you". */
+  sample?: boolean;
 }) {
+  const what = sample ? 'The sample' : 'What you hold';
   const held = uniqueNames(holdings).length;
   if (maps.length === 0) {
     return (
@@ -75,19 +83,19 @@ export function HoldingsMapCard({
   return (
     <div data-holdings-map className="[container-type:inline-size]">
       <div className="grid gap-[12px] [@container_(min-width:900px)]:grid-cols-[3fr_2fr] [@container_(min-width:900px)]:items-start [@container_(min-width:900px)]:gap-[16px]">
-        <section aria-label="What you hold, by size" className={CARD}>
+        <section aria-label={`${what}, by size`} className={CARD}>
           <p className="px-[16px] pt-[16px] text-sub text-ink-2">
-            Sized by how much you hold{day ? <> · <span className="whitespace-nowrap">{day}</span></> : null}
+            {sample ? 'The sample, sized by how much is held' : 'Sized by how much you hold'}{day ? <> · <span className="whitespace-nowrap">{day}</span></> : null}
             {[...missingLines(every, 0), ...notes].map((line) => <span key={line} className="block">{line}</span>)}
           </p>
           {maps.map(({ currency, names }) => (
             <div key={currency} className="mx-[16px] mt-[12px]">
               {maps.length > 1 ? <h3 className={`mb-[4px] ${kitLabelClass}`}>{currency}</h3> : null}
               <div data-map="phone" className={`${phoneHeight(names.length)} [@container_(min-width:900px)]:hidden`}>
-                <HeatTiles tiles={tilesOf(names, phoneSize(names.length))} label={maps.length > 1 ? `What you hold in ${currency}` : 'What you hold'} />
+                <HeatTiles tiles={tilesOf(names, phoneSize(names.length))} label={maps.length > 1 ? `${what} in ${currency}` : what} />
               </div>
               <div data-map="laptop" className="hidden h-[300px] [@container_(min-width:900px)]:block">
-                <HeatTiles tiles={tilesOf(names, LAPTOP)} label={maps.length > 1 ? `What you hold in ${currency}` : 'What you hold'} />
+                <HeatTiles tiles={tilesOf(names, LAPTOP)} label={maps.length > 1 ? `${what} in ${currency}` : what} />
               </div>
             </div>
           ))}
@@ -101,7 +109,7 @@ export function HoldingsMapCard({
           </div>
         </section>
         <div className="hidden min-w-0 gap-[12px] [@container_(min-width:900px)]:grid">
-          <ListCard label="Your largest names">
+          <ListCard label={sample ? 'Largest in the sample' : 'Your largest names'}>
             {largestOf(maps, BESIDE).map(({ symbol, holding, weight, share, move }) => {
               const currency = maps.find((map) => map.names.some((name) => name.symbol === symbol))!.currency;
               return (
@@ -110,15 +118,15 @@ export function HoldingsMapCard({
                   symbol={symbol}
                   href={hrefOf(holding)}
                   prefetch={false}
-                  note={<span className="block text-xs text-ink-3">{[formatWholeCurrency(weight, currency), ...(share ? [shareWords(share)] : [])].join(' · ')}</span>}
+                  note={<span className="block text-xs text-ink-3">{[formatWholeCurrency(weight, currency), ...(share ? [shareWords(share, sample)] : [])].join(' · ')}</span>}
                   value={formatCurrency(holding.currentPrice, currencyOf(holding))}
-                  sub={move === null ? 'No price yet' : `${formatMove(move)} ${rowDay(whenOf(holding))}`}
-                  subTone={move === null ? 'flat' : moveSide(move)}
+                  sub={move === null ? 'No price yet' : placed(move, whenOf(holding)).text}
+                  subTone={move === null || !placed(move, whenOf(holding)).known ? 'flat' : moveSide(move)}
                 />
               );
             })}
           </ListCard>
-          {every.length > BESIDE ? <p className="text-small text-ink-2">{`${every.length - BESIDE} more in your holdings below`}</p> : null}
+          {every.length > BESIDE ? <p className="text-small text-ink-2">{`${every.length - BESIDE} more in ${sample ? 'the sample' : 'your holdings'} below`}</p> : null}
         </div>
       </div>
       <div className="mt-[12px]">

@@ -161,9 +161,10 @@ it.each([
   mocks.news.mockResolvedValue({ source: 'live', feed: [] });
   mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, ...data, portfolio: [], watchlist: [], signals: [signal] });
   await TickerPage({ params: Promise.resolve({ symbol: signal.symbol }), searchParams: Promise.resolve({}) }).then((page) => render(page));
-  const slots = mocks.detail.mock.calls.at(-1)![0] as { whatItDoes?: unknown; whoRunsIt?: unknown; money?: unknown };
+  const slots = mocks.detail.mock.calls.at(-1)![0] as { whatItDoes?: unknown; whoRunsIt?: unknown; whereItSits?: unknown; money?: unknown };
   expect(Boolean(slots.whatItDoes)).toBe(does);
   expect(Boolean(slots.whoRunsIt)).toBe(filings);
+  expect(Boolean(slots.whereItSits)).toBe(filings);
   expect(Boolean(slots.money)).toBe(filings);
 });
 

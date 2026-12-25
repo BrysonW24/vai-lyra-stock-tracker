@@ -29,7 +29,7 @@ const holding = (symbol: string): PortfolioHolding => ({ ...demoDashboardData.po
 const account = (signals: SignalRow[], watch: string[] = [], held: string[] = []): DashboardData =>
   ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: watch.map(watched), portfolio: held.map(holding) }) as DashboardData;
 /** The rows that are names, without the card's last row, which opens the radar. */
-const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
+const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText(/^(Open radar|Ask about this)$/));
 
 it('says nothing is new to watch on a quiet day, and offers the radar', () => {
   render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal')])} />);

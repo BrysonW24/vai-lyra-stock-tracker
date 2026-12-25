@@ -222,6 +222,103 @@ describe('the second tap', () => {
     expect(buyButton(sheet)).toHaveProperty('disabled', true);
   });
 
+  const ABOVE = 'Needs to be above the price.';
+  const targetOf = (sheet: ReturnType<typeof within>) => sheet.getByRole('textbox', { name: 'Target (US$)' });
+  const type = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
+
+  const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  it.each([[84.1, ['1', '10', '100']], [5.2, ['1', '12']]])('at %s, does not call a target wrong while it is typed, and keeps Buy off until it is right', async (price, keys) => {
+    const sheet = await open({ ...OFFER, price });
+    for (const text of keys) {
+      type(targetOf(sheet), text);
+      expect(sheet.queryByRole('alert')).toBeNull();
+      expect(buyButton(sheet)).toHaveProperty('disabled', text !== keys.at(-1));
+    }
+  });
+
+  it('says so when the box is left', async () => {
+    const sheet = await open();
+    type(targetOf(sheet), '80');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    fireEvent.blur(targetOf(sheet));
+    expect(sheet.getByText(ABOVE)).toBeTruthy();
+  });
+
+  it('says so a second after the last key, counted again from each key', async () => {
+    const sheet = await open();
+    vi.useFakeTimers();
+    type(targetOf(sheet), '1');
+    await pause(900);
+    type(targetOf(sheet), '10');
+    await pause(900);
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    await pause(100);
+    expect(sheet.getByText(ABOVE)).toBeTruthy();
+    type(targetOf(sheet), '100');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    expect(buyButton(sheet)).toHaveProperty('disabled', false);
+  });
+
+  it('is heard once by a screen reader, however many times the person pauses', async () => {
+    const sheet = await open();
+    vi.useFakeTimers();
+    // An alert is read out when it appears and when its words change, so both are counted.
+    const heard: string[] = [];
+    const watch = new MutationObserver((changes) => {
+      for (const { type: kind, target, addedNodes } of changes) {
+        const node = kind === 'characterData' ? target.parentElement : [...addedNodes].map((added) => (added instanceof Element ? added : added.parentElement)).find((part) => part?.closest('[role="alert"]') || part?.querySelector('[role="alert"]'));
+        const alert = node?.closest('[role="alert"]') ?? node?.querySelector('[role="alert"]');
+        if (alert) heard.push(alert.textContent!);
+      }
+    });
+    watch.observe(document.body, { childList: true, characterData: true, subtree: true });
+    for (const text of ['1', '10', '1', '10']) {
+      type(targetOf(sheet), text);
+      await pause(1500);
+    }
+    fireEvent.blur(targetOf(sheet));
+    await pause(1500);
+    expect(heard).toEqual([ABOVE]);
+    type(targetOf(sheet), '100');
+    await pause(1500);
+    watch.disconnect();
+    expect(heard).toEqual([ABOVE]);
+  });
+
+  it('keeps saying so until the number is right, then stops at once', async () => {
+    const sheet = await open();
+    type(targetOf(sheet), '80');
+    fireEvent.blur(targetOf(sheet));
+    type(targetOf(sheet), '8');
+    expect(sheet.getByText(ABOVE)).toBeTruthy();
+    type(targetOf(sheet), '85');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    expect(buyButton(sheet)).toHaveProperty('disabled', false);
+    // Typed again from the start, it waits again.
+    type(targetOf(sheet), '');
+    type(targetOf(sheet), '9');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+  });
+
+  it('lets a price under a dollar be typed, and takes "90." as 90', async () => {
+    const sheet = await open({ ...OFFER, price: 0.045 });
+    for (const start of ['0', '0.', '0.0']) {
+      type(targetOf(sheet), start);
+      expect(sheet.queryByText('Enter a price.')).toBeNull();
+      expect(buyButton(sheet)).toHaveProperty('disabled', true);
+    }
+    fireEvent.blur(targetOf(sheet));
+    expect(sheet.getByText('Enter a price.')).toBeTruthy();
+    type(targetOf(sheet), '0.5');
+    expect(sheet.queryByText('Enter a price.')).toBeNull();
+    cleanup();
+    const dearer = await open();
+    type(targetOf(dearer), '90.');
+    expect(dearer.queryByText('Enter a price.')).toBeNull();
+    expect(buyButton(dearer)).toHaveProperty('disabled', false);
+  });
+
   it('promises no result on a copy of Lyra that keeps none', async () => {
     const sheet = await open();
     answers.push({ body: { ...BOUGHT, checks: null } });
@@ -246,6 +343,12 @@ describe('from a plan', () => {
     fireEvent.click(buyButton(sheet)!);
     await sheet.findByText('2 NWR bought with pretend money');
     expect(sent[1].body).toMatchObject({ quantity: 2, upTo: planned(2, 263.64).sizes[0].costOwn, idea: { cameFrom: 'plan', stopPrice: 77.4, targetPrice: 98 } });
+  });
+
+  it("says at once that the plan's own target is no longer above the price", async () => {
+    const sheet = await open(planned(2, 263.64), { ...PLAN, target: 8 });
+    expect(sheet.getByText('Needs to be above the price.')).toBeTruthy();
+    expect(buyButton(sheet)).toHaveProperty('disabled', true);
   });
 
   it('prices a changed number of shares before it can be bought', async () => {

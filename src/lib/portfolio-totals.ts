@@ -108,6 +108,12 @@ export const uniqueNames = (holdings: PortfolioHolding[]): string[] => [...new S
 /** A holding with no value because its share count cannot be told across a split. */
 export const splitUnresolved = (holding: PortfolioHolding): boolean => !isPriced(holding) && Boolean(holding.splitUnclear);
 
+/** The reason beside a name left out for that, the same on every card: "Left out: AMD (share count unclear after a split)". */
+export const SHARES_UNCLEAR = 'share count unclear after a split';
+
+/** Why a holding has no value: its share count cannot be told across a split, or its price was not read. */
+export const noWorth = (holding: PortfolioHolding): 'unclear' | 'price' => (splitUnresolved(holding) ? 'unclear' : 'price');
+
 /**
  * What settles an unclear share count, one line per case. Without a purchase date Lyra cannot tell
  * whether a split came before or after the purchase, and the date is what tells it. With a date and
@@ -362,6 +368,26 @@ export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHol
 
 /** " of AUD" after a weight within one currency; nothing when Lyra cannot tell which, so no "of unknown". */
 const ofCurrency = (holding: { symbol?: string; currency?: string }) => (currencyOf(holding) === 'unknown' ? '' : ` of ${currencyOf(holding)}`);
+
+/**
+ * Each holding's share of everything held. One currency: as it came. Two: worked out at the day's exchange rate, or
+ * null when there is no rate between them, so a size is never guessed.
+ */
+export function sharesOfAll(holdings: PortfolioHolding[], fx: FxRates | null): PortfolioHolding[] | null {
+  const priced = holdings.filter(isPriced);
+  if (new Set(priced.map(currencyOf)).size < 2) return holdings;
+  const worth = new Map(priced.map((holding) => [holding, convert(holding.marketValue, currencyOf(holding), 'USD', fx)]));
+  if ([...worth.values()].includes(null)) return null;
+  const total = [...worth.values()].reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  return holdings.map((holding) => (worth.has(holding) ? { ...holding, portfolioWeight: ((worth.get(holding) ?? 0) / total) * 100 } : holding));
+}
+
+/** The day of the exchange rate behind those shares, or null where one currency needed none or there was no rate. */
+export const shareRateDay = (holdings: PortfolioHolding[], fx: FxRates | null | undefined): string | null =>
+  fx && sharesOfAll(holdings, null) === null && sharesOfAll(holdings, fx) !== null ? fx.asOf : null;
+
+/** "the exchange rate of 24 Dec", or "the exchange rate read 10 Dec" when only the day it was read is known. */
+export const rateInWords = (asOf: string): string => `the exchange rate ${asOf.startsWith('read ') ? asOf : `of ${asOf}`}`;
 
 /** The weight as shown: "40.0%", or "62.0% of USD" when two currencies are held, or "-". */
 export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | 'currencyWeight' | 'currency'> & { symbol?: string } & { splitCheck?: PortfolioHolding['splitCheck'] }): string {

@@ -52,7 +52,7 @@ export function daySteps(day: DayFigure, pushes: DayPush[], ownLabel = false): D
     notes.push(`${which} holdings${inOwn} ${total > 0 ? 'rose' : 'fell'}`);
   }
   return {
-    label: `Your portfolio ${day.when}${ownLabel ? `, ${day.currency}` : ''}`,
+    label: `What moved your portfolio ${day.when}${ownLabel ? `, ${day.currency}` : ''}`,
     figure: words(total),
     tone: total > 0 ? 'up' : total < 0 ? 'down' : 'flat',
     second: day.pct === null ? `${day.read} of ${day.of} holdings` : formatSignedPercent(day.pct),

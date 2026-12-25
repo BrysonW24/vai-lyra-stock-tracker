@@ -43,8 +43,9 @@ function notNow() {
 export function DemoConversionCta({ start = null }: { start?: LookingAround }) {
   const show = useSyncExternalStore(subscribe, inThisBrowser, () => start);
   const pathname = usePathname() ?? '';
-  if (!show || pathname === '/' || pathname.startsWith('/onboarding')) return null;
   const showDemo = show === 'demo';
+  // Home carries the invitation in its own row. So does Portfolio on Look around, under a visitor's own holdings.
+  if (!show || pathname === '/' || pathname.startsWith('/onboarding') || (showDemo && pathname === '/portfolio')) return null;
 
   return (
     // At 375 the walk (17 Dec) found two text buttons squeezed the words into four lines, about 100px. On a

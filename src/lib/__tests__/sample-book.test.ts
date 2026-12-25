@@ -16,9 +16,9 @@ vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: unknown
 vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async (symbols: string[]) => Object.fromEntries(symbols.map((symbol) => [symbol, { splits: [], dividends: [], currency: null }])), readActions: async () => ({ splits: [] }) }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote }));
 
-import { getDashboardData, getSampleBook } from '@/lib/data';
+import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { compareWithIndex } from '@/lib/portfolio-frame';
-import { SAMPLE_LOTS, SAMPLE_SALES } from '@/lib/sample-book';
+import { SAMPLE_LOTS, SAMPLE_SALES, SAMPLE_WATCH } from '@/lib/sample-book';
 
 /** Every price the test needs, in the currency each share trades in. */
 const PRICES: Record<string, number> = { 'CBA.AX': 160, 'CSL.AX': 200, NVDA: 140, 'BHP.AX': 58 };
@@ -48,6 +48,15 @@ describe('the sample portfolio on Look around', () => {
     visit.cookie = undefined;
     expect(await getSampleBook()).toBeNull();
     expect(lookupMarketQuote).not.toHaveBeenCalled();
+  });
+
+  it('has a watchlist too: real names at their own price, with no level or note, for a visitor and nobody else', async () => {
+    lookupMarketQuote.mockImplementation(async () => ({ valid: true, price: 500, currency: 'USD' }));
+    const names = await getSampleWatchlist();
+    expect(names?.map((row) => [row.symbol, row.currentPrice, row.targetBuyZone, row.id])).toEqual(SAMPLE_WATCH.map((symbol) => [symbol, 500, null, undefined]));
+    expect((await getDashboardData()).watchlist).toEqual([]);
+    visit.user = { id: 'u1' };
+    expect(await getSampleWatchlist()).toBeNull();
   });
 
   it('leaves out the price of a share that could not be read, and never makes one up', async () => {

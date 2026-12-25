@@ -1,6 +1,8 @@
 import { formatRate, pathLines, standingOn } from '@/lib/goal';
+import type { SavedGoal } from '@/lib/goal-input';
 import type { SavedGoalRead } from '@/lib/goal-saved';
-import { bookTotals } from '@/lib/portfolio-totals';
+import { currencyWord } from '@/lib/money-named';
+import { bookTotals, type Book } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** What the reader has today for their goal: their priced holdings and saved cash, added up as Home does. */
@@ -11,7 +13,16 @@ export interface GoalNow {
   note: string | null;
   /** Nothing is saved in Lyra: no holdings and no cash. */
   empty: boolean;
+  /** There are holdings and none is in the total, so the amount is not what they have. */
+  uncounted: boolean;
 }
+
+/** Holdings, but none with a price (or a rate into the book's currency): the total is then cash alone, or nothing, and says nothing about the reader. */
+export const noneCounted = (holdings: PortfolioHolding[], book: Pick<Book, 'valued'>): boolean => holdings.length > 0 && book.valued.length === 0;
+/** With no total on the screen there is nothing for "Not in this total" to point to. */
+export const leftOutNote = (note: string | null, uncounted: boolean): string | null => (uncounted && note ? note.replace('Not in this total:', 'Left out:') : note);
+const NONE_COUNTED = 'None of your holdings could be added up yet.';
+const NO_ROAD = 'The road starts from what you have now, so none is drawn.';
 
 export function goalNow(
   holdings: PortfolioHolding[],
@@ -21,7 +32,17 @@ export function goalNow(
   const base = money?.baseCurrency ?? null;
   const cash = base !== null && typeof money?.cashAvailable === 'number' ? money.cashAvailable : 0;
   const book = bookTotals(holdings, base, cash, fx);
-  return { amount: Math.max(0, book.value + cash), currency: book.currency, note: book.note, empty: holdings.length === 0 && cash <= 0 };
+  return { amount: Math.max(0, book.value + cash), currency: book.currency, note: book.note, empty: holdings.length === 0 && cash <= 0, uncounted: noneCounted(holdings, book) };
+}
+
+export type RoadStart = { amount: number; /** Nothing is saved in Lyra, so it is the amount they gave with the goal. */ given: boolean } | { lines: string[]; /** What would let it be drawn. */ fix: 'holdings' | 'goal' };
+
+/** Where the road starts, or why it can't be drawn from here. */
+export function roadStart(goal: SavedGoal, now: GoalNow): RoadStart {
+  if (now.empty) return { amount: goal.startAmount, given: true };
+  if (now.uncounted) return { lines: [NONE_COUNTED, NO_ROAD], fix: 'holdings' };
+  if (now.currency === goal.currency) return { amount: now.amount, given: false };
+  return { lines: [`Your goal is in ${currencyWord(goal.currency)}.`, `Your holdings are added up in ${currencyWord(now.currency)}, so no road is drawn.`], fix: 'goal' };
 }
 
 /**
@@ -41,18 +62,24 @@ export type GoalCardPlan =
       rate: string | null;
       /** Ahead or behind the plan's own path, one sentence a line. Empty when what they have now is not known, or is in another currency. */
       standing: string[];
+      /** What "To 2034" needs: the year of its date, where its road starts, in the goal's own currency, and what that leaves out. Null when there is none to offer. */
+      road: { year: string; amountNow: number; currency: string; note: string | null } | null;
     };
 
-/** `live` is the reader's own data, not the sample or Solo; `equity` is null when there is no book to compare. */
-export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, today }: { saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; today: string }): GoalCardPlan | undefined {
+/** `live` is the reader's own data, not the sample or Solo; `equity` is null when there is no book to compare; `uncounted` is `noneCounted`. */
+export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, note, uncounted, today }: { saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; note: string | null; uncounted: boolean; today: string }): GoalCardPlan | undefined {
   if (!live) return undefined;
   if (saved.state !== 'saved') return saved.state === 'none' ? { state: 'none' } : undefined;
   const { goal } = saved;
-  const known = equity !== null && !moneyUnread(saved, baseCurrency) && goal.currency === bookCurrency;
+  const read = !moneyUnread(saved, baseCurrency);
+  const known = read && !uncounted && equity !== null && goal.currency === bookCurrency;
+  // Nothing saved in Lyra: the road starts from the amount they gave with the goal, as `roadStart` has it.
+  const amountNow = known ? equity : read && !uncounted && equity === null ? goal.startAmount : null;
   return {
     state: 'saved',
     noDate: goal.targetDate === null,
     rate: goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : null,
-    standing: known ? pathLines(standingOn(goal, today, equity)) : [],
+    standing: known ? pathLines(standingOn(goal, today, equity)) : read && uncounted ? [NONE_COUNTED, ...(goal.targetDate ? [NO_ROAD] : [])] : [],
+    road: amountNow !== null && goal.targetDate !== null ? { year: goal.targetDate.slice(0, 4), amountNow, currency: goal.currency, note: known ? note : null } : null,
   };
 }

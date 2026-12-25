@@ -10,6 +10,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RootLayout from '@/app/layout';
 import { GettingStartedBanner } from '@/components/GettingStartedBanner';
+import { SimpleBook } from '@/components/simple/SimpleBook';
+import { demoDashboardData } from '@/lib/demo-data';
 import { TELEGRAM_OFFER_KEY, TelegramOffer } from '@/components/simple/TelegramOffer';
 import { forgetOwner } from '@/lib/device-owner';
 import { SETUP_FIRST_DRAW_SCRIPT } from '@/lib/setup-first-draw';
@@ -253,6 +255,44 @@ describe('signed in, only the answers under the account\'s own id count', () => 
     document.cookie = 'sb-x-auth-token=base64-%%%; path=/';
     alex();
     expect(words()).toBeNull();
+  });
+});
+
+describe("Solo's first card, before the app starts", () => {
+  const solo = { ...demoDashboardData, mode: 'solo' as const, signals: [], portfolio: [], watchlist: [], unavailable: false };
+  /** What can be pressed on the card, before and after the app has read this browser. */
+  const card = () => {
+    configured = false;
+    const pressed = (root: Element) => seen(root).filter((part) => part !== 'Done');
+    const sent = document.createElement('div');
+    document.body.append(sent);
+    sent.innerHTML = renderToStaticMarkup(<SimpleBook data={solo} />);
+    new Function(SETUP_FIRST_DRAW_SCRIPT)();
+    const before = pressed(sent);
+    sent.remove();
+    return { before, after: pressed(render(<SimpleBook data={solo} />).container) };
+  };
+
+  it('keeps the whole card, chart and all, for someone who owns something here', () => {
+    store.set('lyra.portfolio.holdings', OWNED);
+    const { before, after } = card();
+    expect(before).toEqual(['1W', '1M', '1Y', 'Since bought', 'row', '/portfolio']);
+    expect(after).toEqual(before);
+  });
+
+  it('keeps no room for a chart it will not draw, for someone who owns something listed outside the US', () => {
+    store.set('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }, { symbol: 'BHP.AX', quantity: 1, averageBuyPrice: 40 }]));
+    expect(card()).toEqual({ before: ['/portfolio'], after: ['/portfolio'] });
+  });
+
+  it('is the one short line for someone who owns nothing, watches only, or keeps nothing', () => {
+    expect(card()).toEqual({ before: ['/portfolio'], after: ['/portfolio'] });
+    cleanup();
+    store.set('lyra.watchlist.items', WATCHED);
+    expect(card()).toEqual({ before: ['/portfolio'], after: ['/portfolio'] });
+    cleanup();
+    blocked = true;
+    expect(card()).toEqual({ before: ['/portfolio'], after: ['/portfolio'] });
   });
 });
 

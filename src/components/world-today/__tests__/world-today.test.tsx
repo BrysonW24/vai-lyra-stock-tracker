@@ -33,6 +33,17 @@ describe('the wall', () => {
     expect(countTrends(world.markets[2]!, 'w')).toEqual({ up: 0, flat: 0, down: 0, off: 1 });
   });
 
+  it('says how many charts the arrows count, and why the rest are out', () => {
+    const view = render(<WorldWall world={world} />);
+    expect(screen.getByText('The arrows count 4 of 5 charts')).toBeTruthy();
+    expect(screen.getByText('The other one is late')).toBeTruthy();
+    view.rerender(<WorldWall world={worldOf(run(rows.slice(0, 1)), charts, classes)} />);
+    expect(screen.getByText('The arrows count 1 of 5 charts')).toBeTruthy();
+    expect(screen.getByText('The other 4 are not read yet')).toBeTruthy();
+    view.rerender(<WorldWall world={worldOf(run(charts.map(({ id }) => row(id))), charts, classes)} />);
+    expect(screen.queryByText(/The arrows count/)).toBeNull();
+  });
+
   it('opens a market’s tiles under its bar, and each tile opens its chart', () => {
     render(<WorldWall world={world} />);
     const bonds = screen.getByRole('button', { name: /^Bonds/ });
@@ -55,6 +66,16 @@ describe('what changed', () => {
     view.rerender(<WhatChanged world={worldOf(run([row('A')]), charts, classes)} page />);
     expect(screen.getByText('Nothing turned today')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See all 5' }).getAttribute('href')).toBe('/world');
+  });
+});
+
+describe('the page of what changed', () => {
+  it('counts out of the charts read that day, as the wall does, not every chart followed', async () => {
+    const day = run([row('EQ01', { changed_today: [{ event: 'weekly_trend_up', dir: 'up', record: null }] }), row('EQ02')]);
+    vi.spyOn(reader, 'readWorldToday').mockResolvedValue({ status: 'ok', latest: day, full: day });
+    const { default: Page } = await import('@/app/world/changed/page');
+    const view = render(await Page());
+    expect(view.container.textContent).toContain('1 changed of 2 charts read · to Thu 24 Dec');
   });
 });
 

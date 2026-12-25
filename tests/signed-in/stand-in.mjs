@@ -8,10 +8,10 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json, world-rows.mjs and goal-rows.mjs, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json and the *-rows.mjs files, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
- * It keeps three kinds of write for as long as it runs: a pretend buy and Lyra's note on it (pretend-trade.shots.ts
- * buys one and then looks for it on Track Record), a goal set, changed or cleared (goal-setup.shots.ts), and a buy the
+ * It keeps three kinds of write for as long as it runs: a pretend buy with Lyra's note and results on it (pretend-trade.shots.ts
+ * buys one and then looks for it on Track Record, and nightly-result.loop.ts has the nightly job work its result out), a goal set, changed or cleared (goal-setup.shots.ts), and a buy the
  * reader logs (buy-day.loop.ts). The loop tests have their own rows (ROWS_FILE) and start again before each one
  * (/start-again). Every request is listed in REQUEST_LOG, so a screen that asks for a table
  * with no sample rows can be seen.
@@ -21,10 +21,13 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { goalRows } from './goal-rows.mjs';
+import { themeRows } from './theme-rows.mjs';
 import { worldRows } from './world-rows.mjs';
+import { companyRows } from './company-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const STAND_IN_PORT = 54399;
+// Under 32768: Linux and macOS give the ports above it to any program that asks for a free one.
+export const STAND_IN_PORT = 24399;
 
 /** A token shaped like a real one (three parts) that nothing can verify, because nothing here is real. */
 export function tokenFor(userId) {
@@ -88,6 +91,30 @@ function passes(cell, filter) {
   return negate ? !ok : ok;
 }
 
+/** The parts of a PostgREST list, split at the commas that are not inside brackets. */
+function parts(text) {
+  const out = [''];
+  let depth = 0;
+  for (const letter of text) {
+    if (letter === ',' && depth === 0) {
+      out.push('');
+      continue;
+    }
+    if (letter === '(') depth += 1;
+    if (letter === ')') depth -= 1;
+    out[out.length - 1] += letter;
+  }
+  return out;
+}
+
+/** One part of an `or`, such as a.is.null or and(a.not.is.null,b.is.null). */
+export function holds(row, part) {
+  const group = /^(and|or)\((.*)\)$/.exec(part);
+  if (group) return parts(group[2])[group[1] === 'and' ? 'every' : 'some']((each) => holds(row, each));
+  const dot = part.indexOf('.');
+  return passes(row[part.slice(0, dot)], part.slice(dot + 1));
+}
+
 /** Rows of one table after the request's filters, order and limit. A filter on a column no sample row has is ignored. */
 export function read(rows, params) {
   let out = rows;
@@ -107,7 +134,8 @@ export function read(rows, params) {
 
 /**
  * What `save_paper_fill` does (migration 134), as far as the app can see: the trade, the position and the idea in one
- * step, and the same order never twice. The idea carries its trade, as the app's own read of it embeds one.
+ * step, and the same order never twice. The idea carries its trade, as the app's own read of it embeds one, with the day
+ * its price is from under the name that read gives it.
  */
 function savePretendBuy(tables, userId, asked) {
   const before = tables.paper_trades.find((trade) => trade.user_id === userId && trade.source_order_id === asked.p_order_id);
@@ -115,7 +143,7 @@ function savePretendBuy(tables, userId, asked) {
   const trade = {
     id: `90000000-0000-4000-8000-${String(tables.paper_trades.length + 1).padStart(12, '0')}`, user_id: userId, paper_account_id: asked.p_account_id,
     source_order_id: asked.p_order_id, symbol: asked.p_symbol, quantity: asked.p_quantity, entry_price: asked.p_fill_price, fees: asked.p_fee,
-    exit_time: null, exit_price: null, realised_pnl: null,
+    exit_time: null, exit_price: null, realised_pnl: null, price_day: asked.p_signal?.priceDay ?? null,
   };
   tables.paper_trades.push(trade);
   tables.paper_positions.push({ paper_account_id: asked.p_account_id, user_id: userId, symbol: asked.p_symbol, quantity: asked.p_quantity, average_price: asked.p_fill_price });
@@ -165,6 +193,7 @@ export function openScan(tables, scan, now) {
       });
     }
   }
+  Object.assign(tables, companyRows(scan, now));
   tables.company_values = scan.names.map(([symbol, , price, , , worth, perDollar]) => {
     const shares = (worth ?? 100) * 1e9 / price;
     const loss = perDollar === 'loss';
@@ -223,7 +252,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
       return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
     });
     if (rows.scan) openScan(rows.tables, rows.scan, started);
-    Object.assign(rows.tables, worldRows(started));
+    Object.assign(rows.tables, worldRows(started), themeRows(started));
     for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
     return rows;
   };
@@ -288,13 +317,17 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
         const rows = read(data.tables[table], url.searchParams);
         for (const row of rows) Object.assign(row, JSON.parse(body));
         note(`write ${table} (kept, ${rows.length})`);
-        return send(204);
+        // The nightly job's client asks for the rows back, and the app's does not.
+        return (request.headers.prefer ?? '').includes('return=representation') ? send(200, rows) : send(204);
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
       }
-      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && ![row.not_for ?? []].flat().includes(reader)), url.searchParams);
+      // The nightly job asks which pretend buys are still open with an `or`. On every other table one is still ignored.
+      const either = table === 'paper_trade_ideas' ? url.searchParams.get('or') : null;
+      const seen = (data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && ![row.not_for ?? []].flat().includes(reader));
+      const rows = read(either ? seen.filter((row) => holds(row, `or${either}`)) : seen, url.searchParams);
       note(`read ${table} ${url.search} -> ${rows.length} of ${(data.tables[table] ?? []).length}${known ? '' : ' NO SAMPLE ROWS'}`);
       const range = { 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${rows.length}` };
       if ((request.headers.accept ?? '').includes('vnd.pgrst.object')) {
@@ -307,7 +340,13 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     note(`other ${request.method} ${url.pathname} (answered empty)`);
     return send(200, {});
   });
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
+  return new Promise((resolve, reject) => {
+    server.once('error', reject); // a port already taken, say
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

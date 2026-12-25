@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { haveItMeasured, report } from '../../track-record-measured.mjs';
+import { haveItMeasured, report, staleLabel } from '../../track-record-measured.mjs';
 
 const START = Date.parse('2026-12-28T22:30:00Z');
 const MINUTE = 60_000;
@@ -52,5 +52,18 @@ describe('having the Track Record measured', () => {
     expect(report(await haveItMeasured(missed), missed.now())).toBe('Track Record measured 2026-12-27T22:30:00.000Z');
     const down = { now: () => START, wait: async () => {}, ask: async () => null };
     expect(report(await haveItMeasured(down), START)).toMatch(/^::warning .*did not say when/);
+  });
+});
+
+describe('the line the messages carry about the score', () => {
+  const LINE = 'A reading list: not yet shown to beat the average stock.';
+
+  it('is an error on the run the night the score passes with the line still there', () => {
+    expect(staleLabel('passed', LINE)).toMatch(/^::error title=Score label::The score has passed its market test, and every message still says "A reading list: not yet shown to beat the average stock\."/);
+  });
+
+  it('says nothing while the score has not passed, when the verdict was not read, or once the line is gone', () => {
+    for (const mark of ['too_early', 'not_passed', null, undefined]) expect(staleLabel(mark, LINE), String(mark)).toBeNull();
+    for (const line of ['', '  ', null, undefined]) expect(staleLabel('passed', line), String(line)).toBeNull();
   });
 });

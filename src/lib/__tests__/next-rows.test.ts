@@ -41,7 +41,7 @@ describe('a quiet day', () => {
   it('is said only when every fact was read and none needs the reader', () => {
     expect(nextRows(input())).toEqual({
       rows: [], more: 0, putAway: 0, quiet: true, unread: [], keys: [],
-      checked: ['your holdings', 'your watchlist', 'the calendar', 'your messages', 'your Telegram connection', 'your setup answers'],
+      checked: ['your holdings', 'your watchlist', 'the calendar', 'your limits', 'your messages', 'your Telegram connection', 'your setup answers'],
     });
   });
 
@@ -50,6 +50,7 @@ describe('a quiet day', () => {
     ['the calendar', { calendarUnavailable: true }, ['the calendar']],
     ['a calendar with no dates in it', { events: [] }, ['the calendar']],
     ['a calendar that fell back to sample dates', { calendarSource: 'sample' as const }, ['the calendar']],
+    ['the limits', { limitsUnread: true }, ['your limits']],
     ['the messages', { account: { ...DONE, failedMessage: null } }, ['your messages']],
     ['Telegram', { account: { ...DONE, telegramConnected: null } }, ['your Telegram connection']],
     ['the setup', { account: { ...DONE, setupDone: null } }, ['your setup answers']],
@@ -76,7 +77,6 @@ describe('the rows as drawn', () => {
       key: 'size:CBA.AX:25:35', kind: 'look', text: 'CBA.AX is 38% of your portfolio', detail: 'Above your limit of 25% in one name · Wed 23 Dec', date: '2026-12-23',
       action: { label: 'Open the trade check', href: '/portfolio#check-buy', handsOver: { to: 'trade-check', symbol: 'CBA.AX' } },
     });
-    expect(first({ holdings: heavy, maxPositionPct: null })?.detail).toBe('Above 20% in one name, the limit until you set yours · Wed 23 Dec');
     expect(first({ holdings: [holding('CBA.AX', 25.3), ...BOOK.slice(0, 4)] })?.text).toBe('CBA.AX is 25.3% of your portfolio');
   });
 
@@ -177,6 +177,30 @@ describe('the ranking', () => {
     expect(next.more).toBe(7);
   });
 
+  it('with no limit of their own it names the largest holding and where to set one, and shows no number as a limit', () => {
+    const none = (holdings: PortfolioHolding[]) => nextRows(input({ holdings, maxPositionPct: null })).rows.filter((row) => row.key.startsWith('size:'));
+    // BHP.AX, at 22%, is over Lyra's own line too, and is not the largest.
+    expect(none(heavy)).toEqual([{
+      key: 'size:CBA.AX:20:35', kind: 'look', text: 'Your largest holding is CBA.AX, 38% of your portfolio', detail: 'You have not set a limit for one name · Wed 23 Dec', date: '2026-12-23',
+      action: { label: 'Set your own limit', href: '/onboarding?beat=capital&only=1' },
+    }]);
+    expect(none([holding('CBA.AX', 40), holding('BHP.AX', 40), holding('CSL.AX', 20)]).map((row) => row.text)).toEqual(['CBA.AX is one of your largest holdings, 40% of your portfolio']);
+    // One holding is the whole portfolio, which says nothing.
+    expect(none([holding('CBA.AX', 100)])).toEqual([]);
+    // One with no price has no size to compare, wherever it sits in the list.
+    const noPrice = holding('BHP.AX', Number.NaN, { marketValue: Number.NaN });
+    const [a, b] = [holding('CBA.AX', 60), holding('CSL.AX', 40)];
+    for (const list of [[a, noPrice, b], [noPrice, a, b]]) expect(none(list).map((row) => row.text)).toEqual(['Your largest holding is CBA.AX, 60% of your portfolio']);
+    expect(none([holding('CBA.AX', 100), noPrice])).toEqual([]);
+  });
+
+  it('sizes a portfolio in two currencies at the day\'s rate, with the rate\'s day', () => {
+    const held = [holding('CBA.AX', Number.NaN, { marketValue: 1000 }), holding('NVDA', Number.NaN, { marketValue: 1000, currency: 'USD' })];
+    const sizes = (fx: NextInput['fx']) => nextRows(input({ holdings: held, fx })).rows.filter((row) => row.key.startsWith('size:')).map((row) => `${row.text} | ${row.detail}`);
+    expect(sizes({ asOf: '24 Dec', usdPer: { AUD: 0.25 } })).toEqual([expect.stringMatching(/^NVDA is 80% of your portfolio \| .* · rate 24 Dec$/)]);
+    expect(sizes(null)).toEqual([]);
+  });
+
   it('never gives the score as a reason, and what it hides does not hide the size limit behind it', () => {
     const holdings = [holding('CBA.AX', 38, { riskState: 'elevated_risk' }), holding('BHP.AX', 22, { riskState: 'invalidated' }), holding('CSL.AX', 20), holding('WDS.AX', 20)];
     expect(said({ holdings, watchlist: [watch('CBA.AX', 90, 110)] })).toEqual(['CBA.AX is 38% of your portfolio']);
@@ -209,6 +233,19 @@ describe('by whose names they are', () => {
   it('an install with no accounts is asked for nothing it cannot have, and names no calendar it does not keep', () => {
     const next = nextRows(input({ place: 'solo', mode: 'solo', account: undefined, events: [], calendarSource: 'sample' }));
     expect(next).toMatchObject({ rows: [], quiet: true, checked: ['your holdings', 'your watchlist'], unread: [] });
+  });
+
+  it('an install whose calendar was asked for and did not answer names it, and is not told all is quiet', () => {
+    const next = nextRows(input({ place: 'solo', mode: 'solo', account: undefined, events: [], calendarSource: 'sample', calendarUnavailable: true }));
+    expect(next).toMatchObject({ rows: [], quiet: false, checked: ['your holdings', 'your watchlist'], unread: ['the calendar'] });
+  });
+
+  it('limits that could not be read are not replaced by Lyra\'s own: no size row and no loss row, where none saved has both', () => {
+    const holdings = heavy.map((holding, at) => (at === 0 ? { ...holding, unrealisedPnlPercent: -60 } : holding));
+    const kinds = (over: Partial<NextInput>) => new Set(nextRows(input({ holdings, maxPositionPct: null, ...over })).keys.map((key) => key.split(':')[0]));
+    expect([...kinds({})]).toEqual(expect.arrayContaining(['loss', 'size']));
+    const unread = kinds({ limitsUnread: true });
+    expect(unread.has('loss') || unread.has('size')).toBe(false);
   });
 
   it('an account whose holdings could not be read is never told that nothing is added', () => {

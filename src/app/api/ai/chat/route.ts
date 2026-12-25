@@ -582,7 +582,7 @@ export async function POST(request: NextRequest) {
     const [ipoRead, calendarRead, economyRead, evidence] = await Promise.all([
       readIposForAi(), readCalendarForAi(), readEconomyForAi(screen),
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
-      addStoredResearch(entries, new Date()).catch(() => entries),
+      addStoredResearch(entries, new Date(), questions.at(-1)).catch(() => entries),
     ]);
     const research = evidence.filter((entry) => entry.lines.length);
     const completion = await askModel(

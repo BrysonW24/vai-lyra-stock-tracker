@@ -1,0 +1,8 @@
+{
+  "title": "Where a company sits, on the stock page",
+  "highlights": [
+    "A US company's page now shows its home town and the exchange it trades on.",
+    "It also shows its place by size among the companies Lyra scans in the same industry, once Lyra has read them all. Size is the shares the company reported to SEC times its latest price."
+  ],
+  "bump": "minor"
+}

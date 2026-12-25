@@ -13,14 +13,14 @@ import { INSIDER_WINDOW_DAYS } from '@/lib/ingestion/sourced-reasons';
 import { closeOn, exchangeOf, isTradingDayOn, nyParts, tradingDaysBetween } from '@/lib/market-calendar';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import { againstYearEarlier } from '@/lib/sec/quarters';
-import { keptQuarters } from '@/lib/sec/read';
+import { keptQuartersOrThrow } from '@/lib/sec/read';
 import { YARDSTICK_COLUMNS, type ScoreTestRow } from '@/lib/score-test';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { fetchAllRows, SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
-import { addDays, finite, type Company } from './briefing-edition';
+import { addDays, finite, type Company, type Scan } from './briefing-edition';
 import { sourceName, type GoalIdeaRows, type InsiderRow, type QuarterSales } from './goal-ideas';
 import { isWeekend, type GoalSet } from './goal-note';
-import { recentScan, rows, scanAt } from './read-sources';
+import { recentScan, rows } from './read-sources';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -46,11 +46,12 @@ async function priceSourceOf(client: SupabaseLike): Promise<string | null> {
 
 /**
  * The newest quarter's sales against the year before, as each company filed them with the SEC and as Lyra already keeps
- * them: SEC is never asked here. A company with none kept has no line. Nor has one whose figures were restated since,
- * because the first two may no longer compare.
+ * them: SEC is never asked here. Left out when none are kept, or when either figure was restated since, because the
+ * first two may no longer compare: the message then says that its sales could not be checked. A read that fails is a
+ * throw, so no company is chosen.
  */
 async function salesOf(symbols: string[]): Promise<QuarterSales[]> {
-  const kept = await Promise.all(symbols.map(async (symbol) => ({ symbol, read: await keptQuarters(symbol) })));
+  const kept = await Promise.all(symbols.map(async (symbol) => ({ symbol, read: await keptQuartersOrThrow(symbol) })));
   return kept.flatMap(({ symbol, read }) => {
     const pair = read && againstYearEarlier(read.quarters, read.newestEnd);
     const [now, before] = [pair?.latest.sales, pair?.yearEarlier.sales];
@@ -59,18 +60,42 @@ async function salesOf(symbols: string[]): Promise<QuarterSales[]> {
   });
 }
 
+/** A market shut for a long weekend and a holiday is four days without a bar. Older than this is not "a month before". */
+const MONTH_SLACK_DAYS = 5;
+
+/**
+ * These companies' prices at the last hourly bar about 30 days before the scan's last one, from the hourly prices Lyra
+ * already stores. A scan row that old is kept for only some names and no longer holds a price, so it cannot say how far
+ * a company has run. A price from another source than the one the message names, or with none, is left out, and so is
+ * every price when the nearest bar is days older than that: the run is then not told, never told from a stale price.
+ * It throws when the prices' source could not be read, so that a failed read is tried again and not told as no run.
+ */
+async function monthBefore(client: SupabaseLike, last: string, symbols: string[], priceSource: string | null): Promise<Scan[]> {
+  if (!symbols.length) return [];
+  // No source at all is a failed read of the prices, which is unknown and never "no price a month ago".
+  if (priceSource === null) throw new Error('the source of the prices could not be read');
+  const named = sourceName(priceSource);
+  if (!named) return [];
+  const hourly = (columns: string) => client.from('stock_candles').select(columns).eq('timeframe', '1h').in('symbol', symbols);
+  // Three hours past the same time of day, so that a clock change in between still finds that day's last bar.
+  const before = Date.parse(last) - 30 * DAY + 3 * HOUR;
+  const [bar] = await rows<{ candle_time: string }>(
+    hourly('candle_time').lt('candle_time', new Date(before).toISOString()).gte('candle_time', new Date(before - MONTH_SLACK_DAYS * DAY).toISOString()).order('candle_time', { ascending: false }).limit(1),
+  );
+  if (!bar) return [];
+  const closes = await rows<{ symbol: string; close: number | string | null; source: string | null }>(hourly('symbol,close,source').eq('candle_time', bar.candle_time).limit(1000));
+  return closes.flatMap(({ symbol, close, source }) => {
+    const price = finite(close);
+    return price === null || price <= 0 || sourceName(source) !== named ? [] : [{ symbol, candle_time: bar.candle_time, signal_status: '', signal_score: null, raw_payload: { close: price } }];
+  });
+}
+
 /** Everything a company is chosen from. Each part is read on its own, so one failure is told apart from another. */
 export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: string): Promise<GoalIdeaRows> {
   // No company is shown at a weekend, so only what the total needs is read.
   if (isWeekend(date)) return { date, scans: null, prior: null, month: null, priceSource: await orNull(priceSourceOf(client)), companies: null, insiders: null, sales: null, earnings: null, outcomes: null, labelledOn: null };
   const [recent, priceSource, companies, insiders, outcomes, labelled] = await Promise.all([
-    orNull(
-      recentScan(client, ms).then(async ({ scans, prior }) => {
-        const last = scans[0]?.candle_time;
-        // Three hours past the same time of day, so that a clock change in between still finds that day's last bar.
-        return { scans, prior, month: last ? await scanAt(client, Date.parse(last) - 30 * DAY + 3 * HOUR) : [] };
-      }),
-    ),
+    orNull(recentScan(client, ms)),
     orNull(priceSourceOf(client)),
     orNull(every<Company>(() => client.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).order('symbol'))),
     // Planned purchases too: a correction can be the filing that says a purchase was planned.
@@ -92,12 +117,13 @@ export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: s
   const labelledAt = labelled?.[0]?.created_at;
   // Only a company with something new about it can be chosen, so only those are looked up.
   const fresh = new Set([...(insiders ?? []).map((row) => String(row.symbol ?? '')), ...(recent?.scans ?? []).flatMap((scan) => (scan.signal_status === 'strong_setup' ? [scan.symbol] : []))].map((symbol) => symbol.trim().toUpperCase()).filter(Boolean));
-  const sales = await orNull(salesOf([...fresh]));
+  const last = recent?.scans[0]?.candle_time;
+  const [sales, month] = await Promise.all([orNull(salesOf([...fresh])), recent ? orNull(last ? monthBefore(client, last, [...fresh], priceSource) : Promise.resolve([])) : null]);
   return {
     date,
     scans: recent?.scans ?? null,
     prior: recent?.prior ?? null,
-    month: recent?.month ?? null,
+    month,
     priceSource,
     companies,
     insiders,

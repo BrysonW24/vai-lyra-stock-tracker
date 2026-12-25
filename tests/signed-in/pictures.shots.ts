@@ -3,6 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
+import { LINE_STATES } from './line-states';
+import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
@@ -68,6 +70,8 @@ const SCREENS: Screen[] = [
   },
   { name: 'watchlist', path: '/watchlist' },
   { name: 'home', path: '/' },
+  // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
+  { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
   { name: 'portfolio', path: '/portfolio' },
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.
@@ -78,7 +82,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       // The row takes the tap. On a touch phone its press area lies over the name, which Playwright reads as covered.
       await page.locator('summary').filter({ hasText: 'Your pretend trades' }).click();
-      await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
+      await expect(page.getByText(/^(Against the .+, same days|No pretend trades yet)$/)).toBeVisible();
     },
   },
 ];
@@ -91,6 +95,12 @@ const pairing = (lastsMs: number) => async (page: Page) => {
   await page.route('**/api/notifications/telegram/pair', (route) =>
     route.fulfill({ json: { ok: true, url: 'https://t.me/sample_lyra_bot?start=sample-token', expiresAt: new Date(Date.now() + lastsMs).toISOString() } }));
   await page.addInitScript(() => { window.open = () => null; });
+};
+/** The road is drawn from a library's own file, read by the build under test. When that is down the card says so, which is a screen too. */
+const ROAD_OR_FAILED = /^(Would have reached |Where those stretches ended$|The market history did not load)/;
+const toTheGoal = async (page: Page) => {
+  await page.getByRole('radio', { name: /^To 20\d\d$/ }).click();
+  await expect(page.getByText(ROAD_OR_FAILED).first()).toBeVisible({ timeout: 30_000 });
 };
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
@@ -117,9 +127,10 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     },
   },
   // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
-  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test') },
-  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test') },
-  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test') },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test'), open: toTheGoal },
+  { name: 'goal', path: '/goal', user: reader('goal-behind-reader@example.test'), open: async (page) => { await expect(page.getByText(ROAD_OR_FAILED).first()).toBeAttached({ timeout: 30_000 }); } },
   { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
@@ -174,6 +185,10 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
+  // The marks on your line and the list under it.
+  ...LINE_STATES,
+  // A small chart for each holding.
+  ...TILE_STATES,
 ];
 
 /** A finger needs 44px. */

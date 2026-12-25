@@ -48,4 +48,9 @@ describe('the fixed day', () => {
     const jan = 1767225600000;
     expect(JSON.parse(said)).toEqual([true, '2026-12-23T23:00', '2026-12-23T23:00', jan, jan, 0, '2026']);
   });
+
+  it('starts later when it is given an instant, for the evening a result is read', () => {
+    const said = execFileSync(process.execPath, ['--require', join(__dirname, 'fixed-day.cjs'), '-e', 'console.log(new Date().toISOString().slice(0, 16))'], { env: { ...process.env, LYRA_FIXED_DAY: '2027-01-06T23:00:00Z' }, encoding: 'utf8' });
+    expect(said.trim()).toBe('2027-01-06T23:00');
+  });
 });
