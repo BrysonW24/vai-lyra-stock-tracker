@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { HEIGHT_TILES, HomeMarkets, LINES_WAIT_MS, marketTiles, ownDay, sameSpan, shortIndex, SimpleMarkets, type RegionLines } from '@/components/simple/SimpleMarkets';
+import { HEIGHT_TILES, HomeMarkets, LAST_LINE_LETTERS, lastLine, LINES_WAIT_MS, marketTiles, ownDay, sameSpan, shortIndex, SimpleMarkets, type RegionLines } from '@/components/simple/SimpleMarkets';
 import { HOME_WIDGETS, saveCommandLayout } from '@/lib/command-layout';
 import { BOARD_INSTRUMENTS } from '@/lib/world/instruments';
 import { recordedWorldCard, WORLD_CARD_INDEX_SYMBOLS, type WorldCard, type WorldCardRow } from '@/lib/world/text';
@@ -101,7 +101,7 @@ describe('Markets on Home', () => {
     expect(tiles()).toHaveLength(4);
     for (const tile of tiles()) expect(tile.querySelector('svg')).toBeNull();
     // No lines drawn, so nothing is said about lines.
-    expect(foot()).toBe('Read while trading: Australia · Source: Yahoo Finance');
+    expect(foot()).toBe('Was open: Australia · Source: Yahoo Finance');
   });
 
   it('says it could not read, never that nothing is stored, and Try again asks again', async () => {
@@ -185,10 +185,10 @@ describe('the Markets card', () => {
   it('says a market is trading now only while the board is fresh, under the tiles', () => {
     // Read at 21:05 UTC and fresh until 21:15: four minutes later the market is trading now.
     const { rerender } = draw(ROWS, LINES, Date.parse('2026-12-17T21:09:00Z'));
-    expect(foot()).toBe('Trading now: Australia · Lines show 30 closes · Source: Yahoo Finance');
+    expect(foot()).toBe('Open now: Australia · Lines show 30 closes · Source: Yahoo Finance');
     // Six hours later the stored board cannot say what the market is doing now.
     rerender(<SimpleMarkets read={{ status: 'stored', card: CARD }} lines={LINES} nowMs={Date.parse('2026-12-18T03:05:00Z')} />);
-    expect(foot()).toBe('Read while trading: Australia · Lines show 30 closes · Source: Yahoo Finance');
+    expect(foot()).toBe('Was open: Australia · Lines show 30 closes · Source: Yahoo Finance');
   });
 
   it('when every market read was trading, the second line says so only while the board is fresh', () => {
@@ -197,17 +197,17 @@ describe('the Markets card', () => {
     expect(screen.getByText('Trading now')).toBeTruthy();
     // 21:30, with the board fresh until 21:15: the header and the last line agree that it is not now.
     rerender(<SimpleMarkets read={{ status: 'stored', card: { ...CARD, rows } }} lines={LINES} nowMs={Date.parse('2026-12-17T21:30:00Z')} />);
-    expect(container.textContent).not.toMatch(/trading now/i);
+    expect(container.textContent).not.toMatch(/trading now|open now/i);
     expect(screen.getByText('Fri 18 Dec, while trading')).toBeTruthy();
-    expect(foot()).toBe('Read while trading: Australia, United States · Lines show 30 closes · Source: Yahoo Finance');
+    expect(foot()).toBe('Was open: Australia, United States · Lines show 30 closes · Source: Yahoo Finance');
   });
 
   it('a close from another day says its own day under the tiles: the weekday this week, the date once older', () => {
     const rows = [{ ...ROWS[0]!, day: 'Wed 16 Dec close', session: '2026-12-16' }, ...ROWS.slice(1)];
     const { rerender } = draw(rows);
-    expect(foot()).toContain('Asia: Wed close · ');
+    expect(foot()).toBe('Was open: Australia · Asia Wed · Lines show 30 closes · Source: Yahoo Finance');
     rerender(<SimpleMarkets read={{ status: 'stored', card: { ...CARD, rows } }} lines={LINES} nowMs={Date.parse('2026-12-30T05:00:00Z')} />);
-    expect(foot()).toContain('Asia: 16 Dec close · ');
+    expect(foot()).toBe('Was open: Australia · Asia 16 Dec · Lines show 30 closes · Source: Yahoo Finance');
   });
 
   it('a move measured from an earlier close than the day before says since when, comma or not', () => {
@@ -220,11 +220,42 @@ describe('the Markets card', () => {
     expect(document.body.textContent).not.toMatch(/trading/i);
   });
 
+  it('keeps the last line to the letters three lines hold at 320, whatever the board gives', () => {
+    const lines = 'Lines show 30 closes';
+    // Regions on the same other day are named together; one on its own is named with its day.
+    expect(lastLine(null, [['Asia', 'since Mon'], ['Europe', 'since Mon'], ['United States', 'Wed']], lines)).toBe('Since Mon: Asia, Europe · United States Wed · Source: Yahoo Finance');
+    expect(lastLine(null, [['Asia', 'since Mon'], ['Europe', 'since Mon']], lines)).toBe('Since Mon: Asia, Europe · Lines show 30 closes · Source: Yahoo Finance');
+    expect(lastLine(null, [], lines)).toBe('Lines show 30 closes · Source: Yahoo Finance');
+    // Too long with the words about the lines: what must be said stays, and they go.
+    expect(lastLine('Was open: United States', [['Australia', '16 Dec'], ['Asia', '15 Dec']], lines)).toBe('Was open: United States · Australia 16 Dec · Asia 15 Dec · Source: Yahoo Finance');
+    // The longest there can be: Australia open, and the two longest names on two other days.
+    expect(lastLine('Was open: Australia', [['Europe', 'since Mon'], ['United States', '16 Dec']], lines)).toHaveLength(LAST_LINE_LETTERS);
+    // Every case four regions can give: any of them trading, the rest on up to three other days, fresh or not.
+    const regions = ['Australia', 'Asia', 'Europe', 'United States'];
+    const days = ['since Mon', '16 Dec', '15 Dec'];
+    let longest = 0;
+    for (let mask = 0; mask < 16; mask += 1) {
+      const open = regions.filter((_, at) => mask & (1 << at));
+      const shut = regions.filter((_, at) => !(mask & (1 << at)));
+      // One of the shut regions gives the card its day; the others each have another.
+      for (const all of [shut.slice(1).map((region, at) => [region, days[at]!] as const), shut.map((region) => [region, 'since Mon'] as const)]) {
+        for (const head of ['Open now', 'Was open']) {
+          const line = lastLine(open.length ? `${head}: ${open.join(', ')}` : null, all, 'Lines start 12 Dec');
+          expect(line.endsWith('Source: Yahoo Finance'), line).toBe(true);
+          longest = Math.max(longest, line.length);
+        }
+      }
+    }
+    expect(longest).toBeLessThanOrEqual(LAST_LINE_LETTERS);
+  });
+
   it('keeps room for its last line in every state, so words about a region move nothing', () => {
     const { rerender } = render(<SimpleMarkets read={{ status: 'loading' }} />);
     const room = () => document.querySelector('[data-markets-foot]')?.className;
     const kept = room();
-    expect(kept).toContain('min-h-[3lh]');
+    // Three lines and the 4px above and below them: the padding is inside the kept height.
+    expect(kept).toContain('min-h-[calc(3lh+8px)]');
+    expect(kept).toContain('min-[440px]:min-h-[calc(2lh+8px)]');
     for (const read of [{ status: 'failed' }, { status: 'empty' }, { status: 'stored', card: CARD }] as const) {
       rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} />);
       expect(room()).toBe(kept);
