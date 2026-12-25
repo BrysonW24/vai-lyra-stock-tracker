@@ -151,7 +151,53 @@ describe('what it does not know is blanked', () => {
   });
 
   it('refuses a private detail that is also somewhere it would be kept', () => {
-    expect(() => blankCsv(`Trade Date,Symbol,Side,Units,Price,Quentin Units\n2025-02-03,CBA,Buy,10,100,Quentin`)).toThrow(BlankError);
+    // The number in the last column is part of the option's own code.
+    expect(() => blankCsv(`Trade Date,Symbol,Side,Units,Price,Ref No\n2025-02-03,AAPL  250117C00150000,Buy,10,100,250117`)).toThrow(BlankError);
+  });
+
+  it('a column name it does not know, which is shown to the person instead', () => {
+    const { data, newNames } = blankCsv('Trade Date,Symbol,Side,Units,Avg. Price ($),Jane Citizen HIN 123,Total 王小明\n2025-02-03,CBA,Buy,10,100,x,1000');
+    expect(cellsOf(data)[0]).toEqual(['Trade Date', 'Symbol', 'Side', 'Units', 'Avg. Price ($)', BLANK, BLANK]);
+    expect(newNames).toEqual(['Jane Citizen HIN 123', 'Total 王小明']);
+  });
+
+  it('a name in letters outside A to Z, beside words it knows', () => {
+    const { data } = blankCsv([
+      '王小明 Statement', 'Account Name 王小明: 1', 'Trade Date,Symbol,Side,Units,Price,Market,Trade ID',
+      '2025-02-03,CBA,Buy,10,100,ASX 王小明,Łukasz 12345',
+    ].join('\n'));
+    expect(data).not.toMatch(/[王小明Ł]|ukasz/);
+    const ledger = blankCsv('Date,Reference,Details,Debit($),Credit($),Balance($)\n15/04/2025,P0001,Direct Credit 王小明 Łukasz,,10.00,10.00');
+    expect(cellsOf(ledger.data)[1][2]).toBe(`Direct Credit ${BLANK}`);
+  });
+
+  it('a sheet named after somebody, in any letters', async () => {
+    const file = xlsxFile({ '王小明 Statement': [['Trade Date', 'Symbol', 'Side', 'Units', 'Price'], ['2025-02-03', 'CBA', 'Buy', 10, 100]] });
+    const [sheet] = await readWorkbook(exact(blankWorkbook(new Uint8Array(file)).data));
+    expect(sheet.name).toBe('Sheet 1');
+  });
+
+  it.each([
+    ['no price for the part', 'Side,Symbol,Filled@Avg Price,Order Time,Fill Qty,Fill Price,Fill Amount', 'Buy,ACME,17@101.23,"Jun 8, 2026 04:57:06 ET",17,,1720.91'],
+    ['no column for the part', 'Side,Symbol,Filled@Avg Price,Order Time,Fill Amount', 'Buy,ACME,17@101.23,"Jun 8, 2026 04:57:06 ET",1720.91'],
+    ['a part above the first order', 'Side,Symbol,Filled@Avg Price,Order Time,Fill Qty,Fill Price,Fill Amount', ',,,,17,101.23,1720.91\nBuy,ACME,5@9.99,"Jun 8, 2026 04:57:06 ET",5,9.99,49.95'],
+    ['Webull with columns of parts', 'Symbol,Side,Status,Filled,Total Qty,Avg Price,Filled Time,Fill Qty,Fill Amount', 'ACME,Buy,Filled,17,17,101.23,02/04/2025 09:53:38 EST,17,1720.91'],
+  ])('the real amount of an order\'s part, with %s', (_, header, rows) => {
+    const cells = cellsOf(blankCsv(`${header}\n${rows}`).data).flat();
+    for (const real of ['17', '101.23', '1720.91', '17@101.23']) expect(cells).not.toContain(real);
+  });
+
+  it.each([
+    ['words beside it', 'Account holder,NGUYEN,JOHN,,'],
+    ['a number beside it', 'Account holder,NGUYEN,,8675309,'],
+  ])('a surname in the code column with %s', (_, line) => {
+    const { data } = blankCsv(`Trade Date,Symbol,Side,Units,Price\n2025-02-03,CBA,Buy,10,100\n${line}`);
+    expect(data).not.toMatch(/NGUYEN|JOHN|8675309/);
+  });
+
+  it('but keeps the code of a dividend with no figures, when a trade shows it is a share', () => {
+    const { data } = blankCsv('Trade Date,Symbol,Side,Units,Price\n2025-02-03,CBA,Buy,10,100\n2025-09-26,CBA,Dividend,-,-');
+    expect(cellsOf(data)[2]).toEqual(['2025-09-26', 'CBA', 'Dividend', '-', '-']);
   });
 
   it('refuses a file with no table of shares', () => {

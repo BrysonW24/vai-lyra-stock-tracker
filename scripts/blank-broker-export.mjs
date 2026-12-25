@@ -63,6 +63,22 @@ const WORDS = new Set((
   + 'execution executions summary lot lots closed order orders trade trades stk stock stocks opt options equity equities etf etfs fut cash fund shares forex and index '
   + 'aud usd nzd gbp eur cad hkd sgd jpy asx aus xasx nasdaq nyse arca amex bats cboe iex nzx us au nz smart total subtotal'
 ).split(' '));
+/** Words a column's name may be made of. A name with any other word in it is blanked, and shown to the person instead. */
+const HEADER_WORDS = new Set((
+  'date time trade purchase settlement payment transaction completed created as at order placed filled fill report settle qty quantity units unit volume avail average avg '
+  + 'price cost base basis per share symbol ticker code stock security securities asx instrument company name description detail details comment comments notes remarks '
+  + 'type side buy sell action activity status market markets exchange listing currency aud usd nzd rate exch account number id identifier reference contract note '
+  + 'confirmation no reverse brokerage inc gst fee fees commission comm tax stampduty stamp duty application other charge charges discount total value amount net gross '
+  + 'proceeds consideration settl mkt profit loss change chg last close t c p l realized unrealized mtm debit credit balance mult multiplier asset category class level of '
+  + 'in force allow pre session trigger position opening source counterparty platform audit trail consolidated sec trading portfolio initiated by method transacted '
+  + 'dividend dividends field s'
+).split(' '));
+/** Names written as one word, as Interactive Brokers does. */
+const HEADER_KEYS = new Set([
+  ...SYMBOL, ...QUANTITY, ...PRICE, ...DATES, ...WORDS_IN, ...IDS, ...WORKED_OUT, ...OTHER_PRICE, ...RATE, ...CHARGE,
+  'clientaccountid', 'conid', 'orderreference', 'levelofdetail', 'filledavgprice', 'markprice', 'asxcode',
+]);
+
 /** Words a title, a sheet or a line outside the table may hold. No word here is a common surname. */
 const TITLES = new Set((
   'transaction transactions statement report type investment activity account number name holdings as at from to period australian aus us wall st equities '
@@ -76,7 +92,9 @@ const LEDGER_WORDS = new Set((
 const LEDGER_UNDONE = /revers|cancel|correct|adjust|amend|refund|void/i;
 
 const tokens = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-const allIn = (text, words) => tokens(text).length > 0 && tokens(text).every((word) => words.has(word));
+/** A letter or a number outside A to Z and 0 to 9. No list of words here has one, so it is always part of something unknown. */
+const OTHER_LETTER = /(?![A-Za-z0-9])[\p{L}\p{M}\p{N}]/u;
+const allIn = (text, words) => !OTHER_LETTER.test(text) && tokens(text).length > 0 && tokens(text).every((word) => words.has(word));
 const nothing = (text) => /^[\s-]*$/.test(text);
 
 const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}';
@@ -200,13 +218,14 @@ class Invented {
     }
     const made = this.ids.get(known);
     let put = false;
-    const shaped = text.replace(/\d+|[A-Za-z]+/g, (run) => {
-      if (/\d/.test(run)) {
+    const shaped = text.replace(/[0-9]+|[\p{L}\p{M}\p{N}]+?(?=[0-9]|[^\p{L}\p{M}\p{N}]|$)/gu, (run) => {
+      if (/^\d/.test(run)) {
         if (run !== longest || put) return '0'.repeat(run.length);
         put = true;
         return made;
       }
-      return run.length === 1 ? run : 'X'.repeat(run.length);
+      // One letter is a mark such as the N of an order. Beside a space it may be an initial.
+      return /^[A-Za-z]$/.test(run) && !/\s/.test(text) ? run : 'X'.repeat(run.length);
     });
     return put ? shaped : `X${made}`;
   }
@@ -320,8 +339,8 @@ function roleOf(table, at) {
   if (at === columns.side) return 'word';
   if (at === columns.fee) return 'fee';
   if (DATES.has(name)) return 'date';
-  if (orders && name === 'fillqty') return 'part';
-  if (orders && name === 'fillamount') return 'partWorth';
+  if (orders === 'moomoo' && name === 'fillqty') return 'part';
+  if (orders === 'moomoo' && name === 'fillamount') return 'partWorth';
   if (orders && ['orderqty', 'totalqty'].includes(name)) return 'asked';
   if (orders && ['orderprice', 'price', 'fillprice', 'triggerprice'].includes(name)) return 'nearPrice';
   if (orders === 'moomoo' && /fees$/.test(name)) return 'charge';
@@ -357,6 +376,8 @@ class Blanker {
     /** Text that was taken out. None of it may be in what is written. */
     this.secrets = new Set();
     this.codes = new Set();
+    /** Column names that were blanked, for the person's own screen. */
+    this.newNames = new Set();
     this.columns = [];
     this.unexplained = 0;
     this.trades = [];
@@ -402,7 +423,7 @@ class Blanker {
       row.p = figure(priceText ?? '');
       row.code = isCode(cell('symbol')) || / - /.test(cell('symbol')) ? cell('symbol').split(' - ')[0] : '';
       row.day = sortable(cell('date') || (table.orders ? (row.cells[table.names.indexOf('ordertime')] ?? '').trim() : ''));
-      if (row.code) this.codes.add(row.code);
+      if (row.code && this.isShareLine(table, row, cell)) this.codes.add(row.code);
       // A statement says which lines are its totals.
       row.sum = !!table.statement && row.cells[1] !== 'Data';
       row.coarse = finest ? !finest.test(row.cells[level] ?? '') : false;
@@ -416,6 +437,17 @@ class Blanker {
       const ids = table.names.flatMap((name, at) => (IDS.has(name) && name !== 'reverseconfirmationnumber' ? [(row.cells[at] ?? '').trim()] : [])).filter(Boolean).join('|');
       this.addTrade(row, { code: row.code, day: row.day, sell, q: row.q.size, p: row.p.size, places: row.p.decimals || (table.numbers ? 2 : 0), fee: figure(cell('fee')), ids, seen });
     }
+  }
+
+  /**
+   * Whether a line is about a share, so that what is in its code column is a code and not somebody's surname: it has
+   * a quantity and a price, or one of them beside a day or a word like Buy.
+   */
+  isShareLine(table, row, cell) {
+    if (row.sum) return false;
+    if (row.q && row.p) return true;
+    const some = row.q || row.p || table.roles.some((role, at) => ['asked', 'nearPrice'].includes(role) && figure(row.cells[at] ?? ''));
+    return !!some && (keptDate(cell('date')) !== null || allIn(cell('side'), WORDS));
   }
 
   /** The same trade on two sheets, or listed twice under one number, is one trade and gets one set of figures. */
@@ -452,7 +484,10 @@ class Blanker {
       row.out = this.row(table, row, { shape, total, done, order, isPart });
       if (!total) done.push(row);
     }
-    if (table.orders === 'moomoo') this.shareParts(table, shape);
+    if (table.orders === 'moomoo') {
+      this.shareParts(table, shape);
+      for (const { out } of rows) this.unexplained += out.filter((text, at) => text === BLANK && ['part', 'partWorth'].includes(roles[at])).length;
+    }
     const listed = names.flatMap((name, at) => (roles[at] !== 'lead' && (name || rows.some(({ cells }) => !nothing(cells[at] ?? ''))) ? [{ name: table.header[at] || `Column ${at + 1}`, what: KEPT[roles[at]] ?? 'made up' }] : []));
     this.columns.push({ place: table.place, columns: listed });
   }
@@ -531,7 +566,8 @@ class Blanker {
         if (id !== bare && /\d{6}/.test(bare)) this.secrets.add(bare);
         return id;
       }
-      if (role === 'code') return keptCode(bare) ?? this.hide(text);
+      // A line with no figures keeps its code when another line of the file shows that it is one.
+      if (role === 'code') return (this.codes.has(bare.split(' - ')[0]) ? keptCode(bare) : null) ?? this.hide(text);
       if (role === 'date') return keptDate(bare) ?? this.hide(text);
       if (role === 'word') return allIn(bare, WORDS) ? text : this.hide(text);
       if (role === 'filledAt') {
@@ -547,7 +583,8 @@ class Blanker {
         return written(one, row.made[i], { places: digits, fixed });
       };
       if (role === 'mult') return /^10*$/.test(bare) ? text : this.hide(text);
-      if (role === 'part' || role === 'partWorth') return text; // shareParts writes it once every part of the order is known.
+      // Blank unless shareParts makes one up, which it can only do once every part of the order is known.
+      if (role === 'part' || role === 'partWorth') return figure(bare)?.size === 0 ? text : BLANK;
       if (total) return this.total(table, row, i, one, done, shape[i]) ?? this.unknown(text);
       if (role === 'worked') {
         if (!one.size) {
@@ -627,7 +664,7 @@ class Blanker {
       else orders.at(-1)?.push(row);
     }
     for (const lines of orders) {
-      const parts = lines.filter(({ cells }) => figure(cells[partAt] ?? ''));
+      const parts = lines.filter(({ cells }) => figure(cells[partAt] ?? '')?.size);
       const real = parts.reduce((sum, { cells }) => sum + figure(cells[partAt]).size, 0);
       let left = lines[0].trade?.newQ ?? NaN;
       const agrees = lines[0].trade && near(real, lines[0].trade.q, 1e-6);
@@ -638,7 +675,7 @@ class Blanker {
         row.out[partAt] = written(figure(row.cells[partAt]), size, { places: 8 });
         const price = figure(row.out[priceAt] ?? '');
         const worth = figure(row.cells[worthAt] ?? '');
-        if (worth && price) row.out[worthAt] = written({ ...worth, columnCommas: shape[worthAt].commas }, tidy(size * price.size, 2), { places: 2, fixed: true });
+        if (worth?.size && price) row.out[worthAt] = written({ ...worth, columnCommas: shape[worthAt].commas }, tidy(size * price.size, 2), { places: 2, fixed: true });
       });
     }
   }
@@ -692,7 +729,7 @@ class Blanker {
         if (i !== c.details) return this.hide(text);
         // On a line that is not a trade a single letter may be an initial, and a code may be a name.
         const share = m || LEDGER_UNDONE.test(bare) || /dividend|distribution|drp/i.test(bare);
-        const say = (part) => part.replace(/[A-Za-z0-9]+/g, (word) => {
+        const say = (part) => part.replace(/[\p{L}\p{M}\p{N}]+/gu, (word) => {
           if (LEDGER_WORDS.has(word.toLowerCase()) && (m || word.length > 1)) return word;
           if (share && this.codes.has(word)) return word;
           if (/^[A-Z]?\d{5,}$/.test(word) && numbers.has(word.replace(/\D/g, ''))) return invented.id(word);
@@ -747,9 +784,12 @@ class Blanker {
 
   // -------------------------------------------------------------- one sheet or one CSV
 
-  /** A column's name is kept, since the names are what the readers go by. One that holds a number or an address is not a name. */
+  /** A column's name is kept when every word of it is one a column is named with, since the readers go by them. */
   header(text) {
-    return /\d{4}|@/.test(text) && !/filled@avg/i.test(text) ? this.hide(text) : text;
+    if (nothing(text) || !/[\p{L}\p{N}]/u.test(text)) return text;
+    if (allIn(text, HEADER_WORDS) || (HEADER_KEYS.has(key(text)) && /^[A-Za-z /]+$/.test(text) && !/\s/.test(text.trim()))) return text;
+    this.newNames.add(text.trim());
+    return BLANK;
   }
 
   /** Finds the tables in one source. What it returns finishes the source once every trade in the file is known. */
@@ -855,12 +895,12 @@ export function blankSources(sources, pick = randomInt) {
 
   // The last check, on the finished lines: nothing that was taken out of one place is still there in another.
   for (const secret of blanker.secrets) {
-    if (blanker.codes.has(secret) || allIn(secret, WORDS) || allIn(secret, TITLES) || DAYS_ONLY.test(secret) || LEDGER_WORDS.has(secret.toLowerCase())) continue;
+    if (blanker.codes.has(secret) || allIn(secret, WORDS) || allIn(secret, TITLES) || allIn(secret, HEADER_WORDS) || DAYS_ONLY.test(secret) || LEDGER_WORDS.has(secret.toLowerCase())) continue;
     out.forEach((lines, i) => lines.forEach((cells, n) => cells.forEach((cell) => {
       if (cell.includes(secret)) throw new BlankError(`Something blanked in one place is still on line ${n + 1}${sources[i].name ? ` of sheet ${i + 1}` : ''}, so nothing was written. Take that line out of a copy of your file and try the copy.`);
     })));
   }
-  return { lines: out, columns: blanker.columns, unexplained: blanker.unexplained };
+  return { lines: out, columns: blanker.columns, unexplained: blanker.unexplained, newNames: [...blanker.newNames] };
 }
 
 // ---------------------------------------------------------------- CSV
@@ -1097,7 +1137,7 @@ It runs on this computer only. It sends nothing anywhere and never changes your 
   Blanked:  account numbers, names, emails, addresses, notes, and any column it does not know.
             Trade and order numbers become made-up ones.
   Made up:  every quantity, price, fee and total. They still add up.
-  Kept:     column names, share codes, dates, currencies, and words like Buy and Sell.
+  Kept:     column names it knows, share codes, dates, currencies, and words like Buy and Sell.
 
 The share codes and dates are your real ones. If you would not want someone to know which
 shares you traded and when, do not give the file to them.
@@ -1108,7 +1148,7 @@ Look at every column, and at the lines above and below the table.
 
 const LOOK = 'Open the new file and check every column before you give it to anyone.';
 
-function report({ columns, unexplained }) {
+function report({ columns, unexplained, newNames }) {
   const lines = [];
   for (const { place, columns: all } of columns) {
     lines.push('', place ? `${place}:` : 'Columns:');
@@ -1116,6 +1156,10 @@ function report({ columns, unexplained }) {
       const names = all.filter((column) => column.what === what).map(({ name }) => name);
       if (names.length) lines.push(`  ${label}  ${names.join(', ')}`);
     }
+  }
+  if (newNames.length) {
+    lines.push('', `These column names are blanked in the new file, as Lyra does not know them: ${newNames.join(', ')}.`);
+    lines.push('If a name is not private, tell us what it is. It helps Lyra read files like yours.');
   }
   if (unexplained) lines.push('', `${unexplained} figure${unexplained === 1 ? ' was' : 's were'} blanked because no sum of the others gave ${unexplained === 1 ? 'it' : 'them'}.`);
   return lines.join('\n');
@@ -1141,7 +1185,6 @@ export function blankFile(path, { pick, say = console.log } = {}) {
     say(`Wrote ${basename(out)} beside your file. Your own file was not changed.`);
     say(report(done));
     say('');
-    say('The names of the columns are as your file has them.');
     say('The share codes and dates are your real ones.');
     say(LOOK);
     return out;
