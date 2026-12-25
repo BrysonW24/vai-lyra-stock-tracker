@@ -4,6 +4,7 @@
  * Back and Forward themselves are proved in real browsers: tests/e2e/back-after-hash.e2e.ts.
  * So is a copied # link opening at its section; here, when the page is and is not moved for the reader.
  */
+import { readFileSync } from 'node:fs';
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -191,7 +192,7 @@ describe('a copied # link whose section is shown after the browser has stopped l
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
-  it('is kept in place while the page above it grows, until the page goes', async () => {
+  it.each([['is kept in place while the page above it grows, until the page goes, when it is marked', true], ['is scrolled to once and not held when it has no mark', false]])('%s', async (_name, marked) => {
     let grow = () => {};
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: () => void) { grow = callback; }
@@ -201,20 +202,33 @@ describe('a copied # link whose section is shown after the browser has stopped l
     });
     try {
       const section = arrive();
+      section.toggleAttribute('data-holds-place', marked);
       const page = document.createElement('main');
       document.body.append(page);
       stop = open('navigate');
       section.getClientRects = () => [{}] as unknown as DOMRectList;
       page.append(section);
       await Promise.resolve();
+      expect(scrolled).toHaveBeenCalledTimes(1);
       grow();
-      expect(scrolled).toHaveBeenCalledTimes(2);
+      expect(scrolled).toHaveBeenCalledTimes(marked ? 2 : 1);
       stop();
       grow();
-      expect(scrolled).toHaveBeenCalledTimes(2);
+      expect(scrolled).toHaveBeenCalledTimes(marked ? 2 : 1);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it.each([
+    ['src/app/watchlist/page.tsx', 'watch-rule', 1],
+    ['src/components/watchlist/TourWatchlist.tsx', 'watch-rule', 1],
+    ['src/components/GoalCockpit.tsx', 'goal', 1],
+    ['src/components/simple/SimpleGoal.tsx', 'goal', 2],
+  ])('is marked to be held everywhere it is drawn below late cards: %s', (file, id, times) => {
+    const source = readFileSync(file, 'utf8');
+    expect(source.split(`<section id="${id}"`).length + source.split(`<div id="${id}"`).length - 2).toBe(times);
+    expect(source.split(` id="${id}" data-holds-place`).length - 1).toBe(times);
   });
 
   it('is scrolled to at once when it is already drawn and the page is still at the top', async () => {

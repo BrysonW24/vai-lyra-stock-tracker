@@ -6,6 +6,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useOpenedHolding } from '@/components/portfolio/HoldingPage';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
@@ -121,13 +122,17 @@ describe('Portfolio while its cards fill in', () => {
 describe('Back from a holding opened on a phone', () => {
   /** Where the holding's row is on the screen, and where the page was last told to go. */
   let top = 0;
+  /** Whether the holding's small chart is on the screen too, above its row. */
+  let chartShows = false;
   let wentTo: number | undefined;
   beforeEach(() => {
     phone = true;
     wentTo = undefined;
+    chartShows = false;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const row = this instanceof HTMLElement && this.dataset.openHolding === 'lot-nvda' && !this.closest('[data-holding-tiles]');
-      return (row ? { top, bottom: top + 64, height: 64 } : { top: 0, bottom: 0, height: 0 }) as DOMRect;
+      const way = this instanceof HTMLElement && this.dataset.openHolding === 'lot-nvda';
+      if (way && this.closest('[data-holding-tiles]')) return (chartShows ? { top: 40, bottom: 140, height: 100 } : { top: 0, bottom: 0, height: 0 }) as DOMRect;
+      return (way ? { top, bottom: top + 64, height: 64 } : { top: 0, bottom: 0, height: 0 }) as DOMRect;
     });
     document.documentElement.scrollBy = ((how: ScrollToOptions) => { top -= how.top ?? 0; }) as typeof document.documentElement.scrollBy;
     document.documentElement.scrollTo = ((how: ScrollToOptions) => { wentTo = how.top; }) as typeof document.documentElement.scrollTo;
@@ -152,6 +157,68 @@ describe('Back from a holding opened on a phone', () => {
     grow(container);
     expect(top).toBe(300);
     expect(wentTo).toBeUndefined();
+  });
+
+  it('puts back the row that was tapped, not the small chart of the same holding that is on the screen above it', async () => {
+    const { container } = render(<PortfolioView data={book} />);
+    const chart = () => document.querySelector('[data-holding-tiles] button[data-open-holding="lot-nvda"]');
+    await waitFor(() => expect(chart()).not.toBeNull());
+    top = 300;
+    chartShows = true;
+    expect(document.activeElement).toBe(document.body);
+    await openAndBack(() => { top = -420; });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'NVDA details' }));
+    expect(top).toBe(300);
+    top += 180;
+    grow(container);
+    expect(top).toBe(300);
+  });
+
+  it('holds no row after the Portfolio tab, and goes to the place the page was at', async () => {
+    const { container } = render(
+      <>
+        <PortfolioView data={book} />
+        <a href="/portfolio" onClick={(event) => event.preventDefault()}>Portfolio tab</a>
+      </>,
+    );
+    top = 300;
+    fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));
+    top = -420;
+    wentTo = undefined;
+    fireEvent.click(screen.getByText('Portfolio tab'));
+    expect(document.querySelector('[data-holding-page]')).toBeNull();
+    grow(container);
+    expect(top).toBe(-420);
+    expect(wentTo).toBe(0);
+  });
+
+  it('forgets the row pressed last time when the holding is opened from something that is no way back', async () => {
+    function Ways() {
+      const { openedKey, openHolding, closeHolding } = useOpenedHolding();
+      const open = () => openHolding('lot-nvda');
+      return (
+        <>
+          <button type="button" onClick={open}>Largest holding</button>
+          {openedKey ? <button type="button" onClick={closeHolding}>Close</button> : <button type="button" data-open-holding="lot-nvda" onClick={open}>Row</button>}
+        </>
+      );
+    }
+    render(<Ways />);
+    const openFrom = async (name: string) => {
+      top = 300;
+      fireEvent.click(screen.getByRole('button', { name }));
+      top = -420;
+      wentTo = undefined;
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      // The browser steps back a moment later.
+      await waitFor(() => expect(window.history.state).toBeNull());
+    };
+    await openFrom('Row');
+    expect(top).toBe(300);
+    expect(wentTo).toBeUndefined();
+    await openFrom('Largest holding');
+    expect(top).toBe(-420);
+    expect(wentTo).toBe(0);
   });
 
   it('goes to the place the page was at when the row it was opened from is not on the screen', async () => {

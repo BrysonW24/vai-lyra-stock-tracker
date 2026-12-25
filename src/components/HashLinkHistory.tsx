@@ -53,8 +53,9 @@ const READER_MOVES = ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown']
  * The browser looks for the section while the page loads, and stops when loading ends. A page that arrives behind
  * the loading screen keeps its text hidden until React shows it, at the earliest 0.3 seconds after first paint.
  * On a fast load that is after the browser has stopped looking, and the reader is left at the top of the page.
- * So when the section is drawn, and nobody has moved the page yet, it is scrolled to as the browser would have, and
- * stays there while what is above it is still arriving.
+ * So when the section is drawn, and nobody has moved the page yet, it is scrolled to as the browser would have.
+ * One marked `data-holds-place` also stays there while what is above it is still arriving. The mark is only for a
+ * section below late cards or prices: a hold does not hear a dragged scroll bar or a screen reader's own scrolling.
  * Only for an address that was opened: after Reload, Back or Forward the browser puts the reader where they were.
  */
 export function landOnSection({ document, location, performance }: Pick<Window, 'document' | 'location' | 'performance'>): () => void {
@@ -80,7 +81,8 @@ export function landOnSection({ document, location, performance }: Pick<Window, 
     const section = document.getElementById(id);
     if (!section || section.getClientRects().length === 0) return;
     stop();
-    release = holdInView(section);
+    if (section.hasAttribute('data-holds-place')) release = holdInView(section);
+    else section.scrollIntoView();
   };
   watcher.observe(document.body, { childList: true, subtree: true });
   for (const move of READER_MOVES) view.addEventListener(move, stop, { passive: true });
