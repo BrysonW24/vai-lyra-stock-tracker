@@ -72,6 +72,24 @@ export const dueLine = (kept: DepositMonth): string => `${money(kept.agreedAmoun
 export const ANSWER_NOT_SAVED = { headline: 'Your answer was not saved.', lines: ['Pick it again, or answer later on Your goal.'] } as const;
 /** The words when the months could not be read, as drawn. */
 export const MONTHS_NOT_LOADED = { headline: 'Your months did not load.', lines: ['Nothing is shown in their place.'] } as const;
+/** A month Lyra is asking about now, as it is listed before its row is kept: not answered. */
+export const askedMonth = (ask: DepositDue, today: string): DepositMonth => ({ month: ask.month, agreedAmount: ask.amount, currency: ask.currency, dueOn: ask.dueOn, askedOn: today, answer: null, reason: null, answeredOn: null });
+
+/** The latest month Lyra asked about. Clearing keeps it, as not answered, so the question does not come back. */
+export const latestMonth = <Kept extends Pick<DepositMonth, 'month'>>(months: readonly Kept[]): Kept | null => months.reduce<Kept | null>((latest, kept) => (latest === null || kept.month > latest.month ? kept : latest), null);
+
+/** There is something to clear: an answer, or a month other than the latest. */
+export const canClear = (months: readonly DepositMonth[]): boolean => months.length > 1 || months.some((kept) => kept.answer !== null);
+
+/** What "Clear these months?" says before the press: what goes for good, the one month that stays listed, and what stays. */
+export function clearWords(months: readonly DepositMonth[], usual: string): { headline: string; lines: string[] } {
+  const latest = latestMonth(months);
+  return {
+    headline: months.length === 1 ? 'Your answer and your reason go for good.' : `Your answers for all ${months.length} months and your reasons go for good.`,
+    lines: [...(latest ? [`${monthName(latest.month)} stays as Not answered, so Lyra does not ask again.`] : []), `Your goal and your ${usual} a month stay.`],
+  };
+}
+
 /** Before Lyra has asked about any month: "Nothing asked yet", and when it first will. */
 export const nothingAsked = (next: Pick<DepositDue, 'dueOn'> | null): { line: string; second?: string } => ({ line: 'Nothing asked yet', ...(next ? { second: `Lyra asks the day after ${shortDay(next.dueOn)}.` } : {}) });
 

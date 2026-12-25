@@ -5,6 +5,7 @@ import {
   type DepositDue, type DepositMonth,
 } from '@/lib/goal-deposits';
 import { GOAL_COLUMNS, planFromRow, type SavedGoal } from '@/lib/goal-input';
+import { latestMonth } from '@/lib/goal-monthly';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,8 @@ export const dynamic = 'force-dynamic';
 /**
  * The signed-in reader's monthly amount (account_deposits, migration 133). GET answers what to ask, what
  * is next and their history. POST says the question has been shown, so it is not shown again. PUT keeps
- * an answer, from the question or later from the history. DELETE removes their whole history.
+ * an answer, from the question or later from the history. DELETE clears their history: every answer and reason
+ * goes, and the latest month asked about stays, as not answered, so the question does not come back.
  *
  * Every call runs under the reader's own session, so row access holds them to their own rows. The amount
  * and the day are worked out here from their saved goal, never taken from the browser. `unavailable`
@@ -134,9 +136,15 @@ export async function DELETE() {
   try {
     const session = await open();
     if (session instanceof NextResponse) return session;
-    const { error } = await session.supabase.from('account_deposits').delete().eq('user_id', session.userId);
-    if (error) return notApplied(error.code) ? unavailable() : failed();
-    return NextResponse.json({ ok: true });
+    const held = await read(session);
+    if (held instanceof NextResponse) return held;
+    // The latest month Lyra asked about stays, as not answered and still listed, so the question does not come back.
+    const latest = latestMonth(held.months);
+    if (!latest) return NextResponse.json({ ok: true });
+    const gone = await session.supabase.from('account_deposits').delete().eq('user_id', session.userId).neq('month', latest.month);
+    if (gone.error) return failed();
+    const { data, error } = await session.supabase.from('account_deposits').update({ answer: null, reason: null, answered_on: null }).eq('user_id', session.userId).eq('month', latest.month).select('month');
+    return error || data?.length !== 1 ? failed() : NextResponse.json({ ok: true });
   } catch {
     return failed();
   }
