@@ -631,14 +631,14 @@ export const STATE_WORDS: Record<OpportunityState, string> = {
 
 /**
  * What a company's score is made of, each figure out of 100 under a name that says what it measures. A name the scan
- * does not cover carries a stand-in 50 for momentum, which is never shown: the words say why, as Small Caps does.
+ * does not cover carries a stand-in 50 for momentum, which is never shown: the words say why, the same words as its own page under Small companies.
  */
 export function scoreParts(score: OpportunityBreakdown, scanFailed = false): { label: string; value: string }[] {
   return [
     { label: 'Fit with the theme', value: String(score.themeFit) },
     { label: 'How hard its part is to replace', value: String(score.bottleneck) },
     { label: 'Strength of the evidence', value: String(score.evidence) },
-    { label: 'Momentum', value: score.momentumMeasured ? String(score.momentum) : scanFailed ? 'Data unavailable' : 'Not measured' },
+    { label: 'Momentum', value: score.momentumMeasured ? String(score.momentum) : scanFailed ? 'Data unavailable' : 'Not scanned yet' },
     { label: 'Financial strength', value: String(score.financialQuality) },
     { label: 'Money going into the theme', value: String(score.capitalFlow) },
     { label: 'Easy to buy and sell', value: String(score.liquidity) },
