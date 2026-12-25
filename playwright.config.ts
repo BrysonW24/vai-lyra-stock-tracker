@@ -35,8 +35,8 @@ export default defineConfig({
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
-    // Safari's engine, for the few checks where it differs from Chrome's: its own file, how it keeps history, the laptop bar, the pretend trade's pinned part, page files stopped by leaving, a theme's parts, a card's question in Ask, and Home's first drawing on a laptop.
-    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/back-while-loading.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/pretend-trade.e2e.ts', '**/stopped-file.e2e.ts', '**/theme-parts.e2e.ts', '**/ask-from-a-card.e2e.ts', '**/home-wide-first-paint.e2e.ts'] },
+    // Safari's engine, for the few checks where it differs from Chrome's: its own file, how it keeps history, the laptop bar, the pretend trade's pinned part, page files stopped by leaving, a theme's parts, a card's question in Ask, Home's first drawing on a laptop, and the Australia tape at 320.
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/back-while-loading.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/pretend-trade.e2e.ts', '**/stopped-file.e2e.ts', '**/theme-parts.e2e.ts', '**/ask-from-a-card.e2e.ts', '**/home-wide-first-paint.e2e.ts', '**/economy-strip-320.e2e.ts'] },
   ],
   webServer: [
     {
