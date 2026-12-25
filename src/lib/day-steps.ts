@@ -2,6 +2,7 @@
 import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 import type { DayFigure } from '@/lib/portfolio-figures';
 import type { DayPush } from '@/lib/portfolio-lines';
+import { currencyWords } from '@/lib/money-named';
 import { addUp, type StepRow } from '@/lib/steps';
 
 /** More names than this and the smallest become one bar. */
@@ -38,13 +39,17 @@ export function daySteps(day: DayFigure, pushes: DayPush[], ownLabel = false): D
   const words = (units: number) => `${units > 0 ? '+' : ''}${cents ? formatCurrency(units * unit, day.currency) : formatWholeCurrency(units, day.currency)}`;
   const total = added.total;
   const whole = day.leftOut.length === 0;
+  // With a card for each currency, a count is of that currency's holdings and says so.
+  const inOwn = ownLabel ? ` in ${(currencyWords(day.currency) ?? day.currency).replace(/ \(.*\)$/, '')}` : '';
   const notes: string[] = [];
-  if (!whole) notes.push(`No price yet for ${listed(day.leftOut)}, so ${day.leftOut.length > 1 ? 'they are' : 'it is'} left out`);
-  else if (pushes.length === 1) notes.push('You hold 1 name, so it is the whole day');
+  // A holding can have a price and no move to count, while a split is being checked.
+  if (!whole) notes.push(`No move to count for ${listed(day.leftOut)}, so ${day.leftOut.length > 1 ? 'they are' : 'it is'} left out`);
+  else if (pushes.length === 1) notes.push(`You hold 1 name${inOwn}, so it is the whole day`);
   else if (total > 0 && pushes[0]!.money > day.money / 2) notes.push(`${pushes[0]!.symbol} did most of it`);
   else if (total !== 0) {
     const same = pushes.filter(({ money }) => Math.sign(money) === Math.sign(total)).length;
-    notes.push(`${same === pushes.length ? `All ${same}` : `${same} of your ${pushes.length}`} holdings ${total > 0 ? 'rose' : 'fell'}`);
+    const which = same < pushes.length ? `${same} of your ${pushes.length}` : same === 2 ? 'Both' : `All ${same}`;
+    notes.push(`${which} holdings${inOwn} ${total > 0 ? 'rose' : 'fell'}`);
   }
   return {
     label: `Your portfolio ${day.when}${ownLabel ? `, ${day.currency}` : ''}`,

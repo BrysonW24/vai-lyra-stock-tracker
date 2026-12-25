@@ -58,6 +58,8 @@ describe('your day in steps', () => {
 
   it('counts what fell on a day it fell', () => {
     expect(shown([95, -60, -140, -395], { pct: -0.6 })).toMatchObject({ figure: '-A$500', tone: 'down', notes: ['3 of your 4 holdings fell'] });
+    expect(shown([-60, -140]).notes).toEqual(['Both holdings fell']);
+    expect(shown([-60, -140, -395]).notes).toEqual(['All 3 holdings fell']);
   });
 
   it('keeps the six largest of more than eight and adds the rest into one', () => {
@@ -68,7 +70,7 @@ describe('your day in steps', () => {
 
   it('names what was left out, and says "So far"', () => {
     const { rows, second, notes } = shown([410, 265, 40], { pct: null, read: 3, of: 4, leftOut: ['BHP.AX'] });
-    expect([second, ...notes, rows.at(-1)!.name]).toEqual(['3 of 4 holdings', 'No price yet for BHP.AX, so it is left out', 'So far']);
+    expect([second, ...notes, rows.at(-1)!.name]).toEqual(['3 of 4 holdings', 'No move to count for BHP.AX, so it is left out', 'So far']);
   });
 
   it('draws no steps for one holding, and nothing when no move was read', () => {
