@@ -10,12 +10,12 @@ import type { SignalRow } from '@/types/scanner';
 
 const base = demoDashboardData.signals[0]!;
 const strong = (symbol: string, extra: Partial<SignalRow> = {}): SignalRow => ({
-  ...base, volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, scoredOn: 'daily', scoredDay: '2026-12-23', priceFinal: true, sample: false, close: 118.4, symbol, score: 90, status: 'strong_setup', ...extra,
+  ...base, volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, scoredOn: 'daily', scoredDay: '2026-12-24', priceDay: '2026-12-24', priceFinal: true, sample: false, close: 118.4, symbol, score: 90, status: 'strong_setup', ...extra,
 });
 const results = (ticker: string, date: string, type: CalendarEvent['type'] = 'earnings'): CalendarEvent => ({ id: `${ticker}-${date}`, date, type, ticker, title: 'Results', importance: 'high' });
 const counted = { state: 'counted' as const, measured: 58, rose: 41, median: 2, mean: 3, newest: '2026-12-01' };
 const pick = (extra: Partial<Parameters<typeof goalIdea>[0]> = {}) =>
-  goalIdea({ data: { mode: 'supabase', unavailable: false, signals: [strong('LOW', { score: 80 }), strong('TOP')], watchlist: [], portfolio: [] }, sourced: {}, history: counted, events: null, today: '2026-12-25', ...extra });
+  goalIdea({ data: { mode: 'supabase', unavailable: false, signals: [strong('LOW', { score: 80 }), strong('TOP')], watchlist: [], portfolio: [] }, sourced: {}, history: counted, events: null, today: '2026-12-25', now: new Date('2026-12-25T02:00:00Z'), ...extra });
 
 describe('the count beside the idea', () => {
   it('is put into words only when past setups were really counted', () => {
@@ -58,6 +58,13 @@ describe('the idea', () => {
   it('skips a name that cannot be tried with pretend money: no price, or a market practice money is not kept in', () => {
     const signals = [strong('TOP', { close: Number.NaN }), strong('MID.L', { score: 85 }), strong('LOW', { score: 80 })];
     expect(pick({ data: { mode: 'supabase', unavailable: false, signals, watchlist: [], portfolio: [] } })?.signal.symbol).toBe('LOW');
+  });
+
+  it('passes over a name whose price is older than the last finished session, since that trade would be refused', () => {
+    const signals = [strong('TOP', { priceDay: '2026-12-23' }), strong('LOW', { score: 80 })];
+    const data = { mode: 'supabase' as const, unavailable: false, signals, watchlist: [], portfolio: [] };
+    expect(pick({ data })?.signal.symbol).toBe('LOW');
+    expect(pick({ data: { ...data, signals: [signals[0]!] } })).toBeNull();
   });
 
   it('is nothing for the sample, for Solo, when the rows were not read, and on a day with no such name', () => {

@@ -45,6 +45,12 @@ describe('the goal card', () => {
     expect(read(40_000, { live: false })).toEqual({ state: 'signed_out' });
   });
 
+  it('is not ahead or behind for someone with no holdings and no cash saved, on the first day or years later', () => {
+    for (const today of [TODAY, '2029-06-23']) {
+      expect(read(0, { now: now(0, { empty: true }), today })).toEqual({ state: 'no_standing', lines: ['No holdings or cash saved yet, so there is nothing to compare with your path.'] });
+    }
+  });
+
   it('gives the reason and no figure when holdings could not be added up, or are in another currency', () => {
     const uncounted = read(0, { now: now(0, { uncounted: true }) });
     const other = read(0, { now: now(40_000, { currency: 'USD' }) });
@@ -91,16 +97,14 @@ describe('where the goal card\'s amount comes from', () => {
     ]);
   });
 
-  it('says so when the day of the prices is not known, and names no price source for cash alone or an amount they gave', () => {
+  it('says so when the day of the prices is not known, and names no price source for cash alone', () => {
     const unknown = read(40_000, { priced: 'unknown' });
     const cashOnly = read(40_000, { cash: true });
     const noCash = read(40_000, { priced: holdingsPriced([nvda]) });
-    const given = read(0, { now: now(0, { empty: true }), priced: null });
-    for (const shown of [unknown, cashOnly, given]) if (shown.state !== 'standing') throw new Error('no standing');
+    for (const shown of [unknown, cashOnly]) if (shown.state !== 'standing') throw new Error('no standing');
     expect(unknown.state === 'standing' && unknown.sources[0]).toEqual({ text: 'Holdings: the day of their prices is not known' });
     expect(cashOnly.state === 'standing' && cashOnly.sources).toEqual([{ text: 'Cash: the amount you saved' }]);
     // With no cash saved, no cash is named.
     expect(noCash.state === 'standing' && noCash.sources).toEqual([{ text: 'Holdings: Yahoo Finance prices', from: '2026-12-22', to: '2026-12-22' }]);
-    expect(given.state === 'standing' && given.sources).toEqual([{ text: 'What you have: the amount you gave with your goal' }]);
   });
 });

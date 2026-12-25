@@ -25,4 +25,19 @@ describe('the setup count draws once for a signed-in reader', () => {
     render(<SimpleSetup status={signedIn} />);
     expect(screen.getByText(/of 7 done/)).toBeTruthy();
   });
+
+  it('offers the first money goal, counts it once saved, and leaves it out when it was not read', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    const done = { signedIn: true, profileComplete: true, hasPortfolio: true, hasWatchlist: true, hasNotifications: true };
+    // Everything else is set up: the row is still there, in the first drawing too, because there is no goal.
+    expect(renderToStaticMarkup(<SimpleSetup status={{ ...done, goal: 'none' }} />)).not.toContain('data-setup-if="skipped"');
+    render(<SimpleSetup status={{ ...done, goal: 'none' }} />);
+    expect(screen.getByRole('link', { name: /Set a money goal/ }).getAttribute('href')).toBe('/goal/set');
+    expect(screen.getByText('4 of 5 done')).toBeTruthy();
+    cleanup();
+    expect(render(<SimpleSetup status={{ ...done, goal: 'saved' }} />).container.innerHTML).toBe('');
+    cleanup();
+    render(<SimpleSetup status={signedIn} />);
+    expect(screen.queryByText('Set a money goal')).toBeNull();
+  });
 });

@@ -207,12 +207,14 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
+  // The setup row offers the first goal, since the goal card is not on Home until there is one.
+  const setupWithGoal = setupStatus.signedIn && (savedGoal.state === 'none' || savedGoal.state === 'saved') ? { ...setupStatus, goal: savedGoal.state } : setupStatus;
   const calm = new Map(
     homeWidgets({
       data,
       governmentBacked: governmentBackedCount(),
       leadingThemes: leadingThemes(),
-      setupStatus,
+      setupStatus: setupWithGoal,
       market: marketContext,
       economySlot: (
         <Suspense fallback={<SimpleEconomyPending />}>
@@ -232,7 +234,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
   // The goal card ends on one idea to try: the first of Ones to watch, for a signed-in reader with a goal. Its results day comes only from a calendar that was really read.
   const nextIdea = savedGoal.state === 'saved' && setupStatus.signedIn && setupHistory
-    ? goalIdea({ data, sourced: watchReasons.bySymbol, history: setupHistory[STRONG_STATUS], events: calendar && !calendar.unavailable && calendar.source === 'live' ? calendar.events : null, today: localDayIso(new Date()) })
+    ? goalIdea({ data, sourced: watchReasons.bySymbol, history: setupHistory[STRONG_STATUS], events: calendar && !calendar.unavailable && calendar.source === 'live' ? calendar.events : null, today: localDayIso(new Date()), now: new Date() })
     : null;
 
   // One gradient button on Home: the first day's setup row, else Connect Telegram while it is offered.
@@ -358,7 +360,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     ),
     // The setup row sits under Your book, as the slim row it is.
     // Drawn here for everyone, and hidden before the first paint for whoever put it away or finished it.
-    afterBook: <GettingStartedBanner status={setupStatus} visitor={await onTourNow()} tour={sampleBook ? tour : undefined} />,
+    afterBook: <GettingStartedBanner status={setupWithGoal} visitor={await onTourNow()} tour={sampleBook ? tour : undefined} />,
   };
 
   return (
