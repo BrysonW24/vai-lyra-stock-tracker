@@ -26,7 +26,7 @@ import { alertReply, alertRequest } from '@/lib/ai/alert-request';
 import { LEVEL_HELD } from '@/lib/alert-status';
 import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
-import { buyReply, newIdeaReply, notScannedReply } from '@/lib/ai/idea-answer';
+import { buyReply, newIdeaReply, nothingNewReply, notScannedReply } from '@/lib/ai/idea-answer';
 import { asksForIdeas, buyAsk, buyName, notScannedName } from '@/lib/ai/idea-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
@@ -308,13 +308,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // "What is new on the radar?": one name leads, from Home's own ones to watch. With none today, the model answers as before.
+    // "What is new on the radar?": one name leads, from Home's own ones to watch. With none today it says so. The model answers only when neither can be told.
     if (last?.role === 'user' && asksForIdeas(last.content)) {
       const data = await getDashboardData().catch(() => null);
       // What the reader holds and watches is known for an account, and for a device that sent its book.
       const mine = !data || !(authenticated || (soloContext && !soloContext.withheld)) ? null
         : [...(authenticated ? [...data.portfolio, ...data.watchlist] : []), ...(soloContext?.holdings ?? []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol);
-      const reply = data ? await newIdeaReply(data, mine) : null;
+      const reply = data ? (await newIdeaReply(data, mine)) ?? nothingNewReply(data, mine) : null;
       if (reply) {
         if (authenticated) recordQuestionSignal(last.content);
         return NextResponse.json({ ok: true, ...reply });
