@@ -51,7 +51,7 @@ import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } f
 import { ASK_PATH, rememberPage } from '@/components/chat/ask-from';
 import type { CameFrom } from '@/components/chat/came-from';
 import { forgetChat, joinChat, keepChat, keptChat, newChatId, onKeptChat, reopenChat, settleChat, withLate, type KeptChat } from '@/components/chat/kept-chat';
-import { starterQuestions } from '@/components/chat/starters';
+import { pageStarters, starterQuestions } from '@/components/chat/starters';
 import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
 import { IdeaEvidence } from '@/components/chat/IdeaEvidence';
@@ -999,9 +999,9 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
       <span>{answersFrom}</span>. Research, not advice.
     </>
   );
-  // Three to start with; the rest of the questions, and the saved ones, sit in the How it works fold. An account
+  // Three to start with, five on the Ask page; the rest of the questions, and the saved ones, sit in the How it works fold. An account
   // whose watchlist could not be read is still offered that question: "nothing watched" is never assumed.
-  const starters = starterQuestions(
+  const starters = (onPage ? pageStarters : starterQuestions)(
     bookless
       ? { watches: false }
       : soloMode
@@ -1493,13 +1493,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                 <>
                   <GroupLabel>Try one</GroupLabel>
                   <div className={`${panelClass} overflow-hidden`}>
-                    <ul aria-busy={!connected}>
+                    <ul aria-busy={!known}>
                       {starters.map(({ q, icon, group }) => (
                         <li key={q} className="border-b border-line">
-                          <button type="button" disabled={!connected} onClick={() => send(q)} className="flex min-h-[60px] w-full items-center gap-[12px] px-[16px] py-[8px] text-left transition hover:bg-blue-tint">
+                          <button type="button" disabled={!known} onClick={() => send(q)} className="flex min-h-[60px] w-full items-center gap-[12px] px-[16px] py-[8px] text-left transition hover:bg-blue-tint">
                             <IconTile icon={icon} group={group} />
                             {/* Which questions a reader is offered is known once Lyra has looked up what they hold: grey until then. */}
-                            {connected ? <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink">{q}</span> : <span className="h-3 flex-1 rounded-full bg-well motion-safe:animate-pulse"><span className="sr-only">Loading a question</span></span>}
+                            {known ? <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink">{q}</span> : <span className="h-3 flex-1 rounded-full bg-well motion-safe:animate-pulse"><span className="sr-only">Loading a question</span></span>}
                             <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
                           </button>
                         </li>

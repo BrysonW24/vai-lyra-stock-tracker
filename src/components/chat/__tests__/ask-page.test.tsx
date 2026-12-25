@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Ask as a page: where it was opened from, a chat that survives leaving it, and who may see that chat. */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { MouseEvent, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AskTab } from '@/components/AskTab';
@@ -145,6 +145,31 @@ describe('opening it', () => {
     await act(async () => known());
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.messages.map((m) => m.content)).toEqual(['What is RSI?']);
+  });
+});
+
+describe('the questions to start from', () => {
+  const offered = () => within(screen.getByText('Try one').nextElementSibling!.querySelector('ul')!).getAllByRole('button').map((row) => row.textContent);
+
+  it('are five, asked as they are written, and never the watchlist to someone signed out', async () => {
+    status = signedIn(false);
+    render(<AskPage />);
+    await starters();
+    expect(offered()).toEqual(['What small companies stand out today?', 'What moved the market today?', 'What is on the calendar this week?', 'What is new on the radar today?', 'What does RSI mean?']);
+    fireEvent.click(screen.getByRole('button', { name: 'What small companies stand out today?' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.messages.map((m) => m.content)).toEqual(['What small companies stand out today?']);
+  });
+
+  it('do not change under the reader: with an own key too, none is named until Lyra knows who is reading', async () => {
+    localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'test-key', model: 'test-model' }));
+    let known: () => void = () => {};
+    status = () => new Promise((done) => { known = () => done(Response.json({ freeAvailable: true, authenticated: false })); });
+    render(<AskPage />);
+    await act(async () => {});
+    expect(offered()).toEqual(['', '', '', '', '']);
+    await act(async () => known());
+    expect(offered()[4]).toBe('What does RSI mean?');
   });
 });
 
