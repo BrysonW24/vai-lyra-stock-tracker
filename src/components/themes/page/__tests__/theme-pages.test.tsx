@@ -37,10 +37,10 @@ describe('the ten tiles', () => {
   });
 
   it('leaves a theme with no approved facts on its own page', async () => {
-    render(await ThemeDetailPage({ params: Promise.resolve({ slug: 'robotics-automation' }) }));
+    render(await ThemeDetailPage({ params: Promise.resolve({ slug: 'fusion-energy' }) }));
     expect(screen.getByText('The idea')).toBeTruthy();
-    await expect(PartPage(params('funds', 'robotics-automation'))).rejects.toBeInstanceOf(NotAPage);
-    await expect(ThemeIdeaPage({ params: Promise.resolve({ slug: 'robotics-automation' }) })).rejects.toBeInstanceOf(NotAPage);
+    await expect(PartPage(params('funds', 'fusion-energy'))).rejects.toBeInstanceOf(NotAPage);
+    await expect(ThemeIdeaPage({ params: Promise.resolve({ slug: 'fusion-energy' }) })).rejects.toBeInstanceOf(NotAPage);
   });
 });
 
@@ -203,6 +203,47 @@ describe('semiconductors, on the same page', () => {
     expect(screen.getByRole('img', { name: /2023: 526\.9B, down\..*2026, ten months: 1\.4T\./ })).toBeTruthy();
     cleanup();
     await openPart('where-it-could-go', slug);
-    expect(screen.getByRole('img', { name: /Guesses for 2030: PwC 2\.7T, McKinsey 2\.3T, McKinsey, Jan 1\.6T, PwC, last year 1\.0T\. No line after 2030\./ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Guesses for 2030: PwC 2\.7T, McKinsey 2\.3T, McKinsey, Jan 1\.6T, PwC, last year 1T\. No line after 2030\./ })).toBeTruthy();
+  });
+});
+
+describe('robotics, on the same page', () => {
+  const slug = 'robotics-automation';
+  it("counts the app's own companies, and says nothing of robots where the company does not", async () => {
+    render(await ThemeDetailPage({ params: Promise.resolve({ slug }) }));
+    expect(screen.getByText(`${getThemeCompanies(slug).length} companies · 11 funds`)).toBeTruthy();
+    cleanup();
+    await openAll('companies', slug);
+    expect(screen.getByText('RRX · Motors and controls for automated factories')).toBeTruthy();
+  });
+
+  it('puts every loss at one end, names no best where all lose, and still reads each out', async () => {
+    const { container } = await openPart('where-the-money-is', slug);
+    const line = (name: string) => [...container.querySelectorAll('li')].find((item) => item.textContent?.startsWith(name))!;
+    expect(line('Robot cars').textContent).toBe('Robot carsLoses moneyPony AI \u2212$290, Aurora lost US$901M on sales of US$3M');
+    expect(line('Factory arms').textContent).toBe('Factory armsFanuc $21ABB Robotics $13, Yaskawa $8, KUKA $1.50, Teradyne Robotics \u2212$32, Doosan Robotics \u2212$180');
+    const lost = [...container.querySelectorAll<HTMLElement>('[data-dot="lost"]')];
+    expect(lost).toHaveLength(5);
+    expect(new Set(lost.map(({ style }) => style.left))).toEqual(new Set(['0%']));
+    expect([...container.querySelectorAll<HTMLElement>('[data-dot="kept"]')].every(({ style }) => parseFloat(style.left) >= 12 && parseFloat(style.left) <= 100)).toBe(true);
+  });
+
+  it('reads out the few sold today beside the guesses, with no forecast nobody made', async () => {
+    await openPart('where-it-could-go', slug);
+    expect(screen.getByRole('img', { name: 'Sold 7k in 2025. Guesses for 2035: Roland Berger 30M, Two firms 10M, Goldman Sachs 6.5M, Interact 0.7M. No line after 2035.' })).toBeTruthy();
+    expect(screen.queryByText('Sold, then forecast')).toBeNull();
+  });
+
+  it('writes each deal with its month, and two in one month one under the other', async () => {
+    const { container } = await openPart('money-going-in', slug);
+    const deal = (name: string) => [...container.querySelectorAll('li')].find((item) => item.textContent?.includes(name))!;
+    expect(deal('SoftBank for ABB').textContent).toBe('$5.4B SoftBank for ABB robots, not finished, Oct 2025');
+    const middle = (name: string) => parseFloat((deal(name).firstElementChild as HTMLElement).style.top);
+    expect(middle('Wayve')).toBeGreaterThan(middle('Waymo'));
+  });
+
+  it('says Tesla was not read, and never that it has no chief', async () => {
+    await openAll('who-runs-them', slug);
+    expect(screen.getByText('Tesla: not read.')).toBeTruthy();
   });
 });

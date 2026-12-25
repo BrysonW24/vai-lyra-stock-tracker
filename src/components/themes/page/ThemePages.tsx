@@ -33,7 +33,7 @@ function TilePicture({ facts, part, companies, narrow = false }: { facts: ThemeF
   switch (block?.kind) {
     case 'picture': { const Picture = PICTURES[block.picture]; return <Picture small />; }
     case 'card': return block.chart ? <FactChart chart={block.chart} small /> : null;
-    case 'spread': return <SpreadSmall rows={block.rows} reach={block.reach} />;
+    case 'spread': return <SpreadSmall rows={block.rows} reach={block.reach} losses={block.losses} />;
     case 'people': return <span aria-hidden className="flex max-[359px]:[&>*:nth-child(4)]:hidden [&>*+*]:-ml-[6px]">{block.people.slice(0, narrow ? 2 : 4).map(({ name }, at) => <Face key={name} name={name} at={at} small />)}</span>;
     case 'funds': return <FundsSmall funds={block.funds} />;
     default: return null;

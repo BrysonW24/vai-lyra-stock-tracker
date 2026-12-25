@@ -96,5 +96,29 @@ export function ChipDisc({ small = false }: { small?: boolean }) {
   );
 }
 
+/** A robot arm picking boxes off a belt: its brain in the cabinet, muscles in the joints, eyes above the hand. */
+export function RobotArm({ small = false }: { small?: boolean }) {
+  return (
+    <svg viewBox="0 0 310 160" aria-hidden className={`block w-full ${small ? TILE : 'h-[160px] lg:h-[210px]'}`}>
+      <path d="M2 156 H308" className="stroke-line-strong" strokeWidth={3} strokeLinecap="round" />
+      <rect x={8} y={100} width={42} height={55} rx={5} className="fill-series-7" />
+      <path d="M16 112 H42 M16 121 H42 M16 130 H42" className="stroke-panel" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
+      <circle cx={20} cy={145} r={3} className="fill-panel" /><circle cx={30} cy={145} r={3} className="fill-panel" opacity={0.6} />
+      <path d="M50 146 C62 146 62 150 74 150" className="stroke-series-7" strokeWidth={3} strokeLinecap="round" fill="none" />
+      <path d="M178 80 L186 80 L230 138 L188 138 Z" className="fill-series-3" opacity={0.2} />
+      <rect x={68} y={138} width={52} height={17} rx={5} className="fill-series-1" />
+      <path d="M94 146 V112" className="stroke-series-1" strokeWidth={26} />
+      <path d="M94 112 L140 44 L214 66" className="stroke-series-1" strokeWidth={17} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M94 112 L140 44 L214 66" className="stroke-panel" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.35} />
+      {([[94, 112, 16], [140, 44, 14], [214, 66, 10]] as const).map(([cx, cy, r]) => <g key={cx}><circle cx={cx} cy={cy} r={r} className="fill-series-2" /><circle cx={cx} cy={cy} r={r * 0.42} className="fill-panel" /></g>)}
+      <rect x={170} y={68} width={20} height={15} rx={4} className="fill-ink" /><circle cx={180} cy={76} r={4.5} className="fill-series-3" />
+      <path d="M214 72 V92" className="stroke-ink" strokeWidth={6} strokeLinecap="round" /><path d="M202 104 V94 H226 V104" className="stroke-ink" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <rect x={204} y={100} width={20} height={20} rx={3} className="fill-series-4" /><rect x={254} y={118} width={22} height={20} rx={3} className="fill-series-4" opacity={0.6} />
+      <rect x={168} y={139} width={134} height={8} rx={4} className="fill-line-strong" />
+      {[180, 206, 232, 258, 284].map((cx) => <circle key={cx} cx={cx} cy={151} r={4.5} className="fill-line-strong" />)}
+    </svg>
+  );
+}
+
 /** The picture a facts file names for what its theme is. */
-export const PICTURES = { shield: Shield, bits: Bits, chip: ChipDisc };
+export const PICTURES = { shield: Shield, bits: Bits, chip: ChipDisc, arm: RobotArm };

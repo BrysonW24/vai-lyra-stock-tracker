@@ -1,5 +1,6 @@
 import { cybersecurity } from './cybersecurity';
 import { quantum } from './quantum';
+import { robotics } from './robotics';
 import { semiconductors } from './semiconductors';
 import { PARTS, type Block, type Part, type PartId, type Said, type Source, type ThemeFacts } from './types';
 
@@ -7,7 +8,7 @@ import { PARTS, type Block, type Part, type PartId, type Said, type Source, type
  * The themes the founder has approved the facts of. A theme that is not here keeps today's page, so a
  * new facts file changes nothing until it is added to this list.
  */
-const APPROVED: readonly ThemeFacts[] = [cybersecurity, quantum, semiconductors];
+const APPROVED: readonly ThemeFacts[] = [cybersecurity, quantum, semiconductors, robotics];
 
 export function getThemeFacts(slug: string): ThemeFacts | undefined {
   return APPROVED.find((facts) => facts.slug === slug);

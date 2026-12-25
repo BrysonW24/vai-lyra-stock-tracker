@@ -73,6 +73,10 @@ function Key({ items }: { items: readonly (readonly [string, string])[] }) {
   return <ul className="flex flex-wrap gap-x-[14px] gap-y-[4px] text-small text-ink-2">{items.map(([colour, words]) => <li key={words} className="inline-flex items-center gap-[6px]"><span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${colour}`} />{words}</li>)}</ul>;
 }
 
+const SMALLER: Record<string, string> = { T: 'B', B: 'M', M: 'k' };
+/** One decimal at most, and a figure too small for its unit in the next one down: 0.007M is "7k". */
+const said1 = (value: number, unit: string) => (value > 0 && value < 0.1 && SMALLER[unit] ? `${Math.round(value * 1000)}${SMALLER[unit]}` : `${Number(value.toFixed(1))}${unit}`);
+
 export function Guesses({ chart, small }: { chart: Of<'guesses'>; small: boolean }) {
   const { years: [from, to], at: guessed, top, unit, sold, ahead, guesses } = chart;
   const x = (year: number) => ((year - from) / (to - from)) * 100;
@@ -81,10 +85,10 @@ export function Guesses({ chart, small }: { chart: Of<'guesses'>; small: boolean
   const last = sold[sold.length - 1]!;
   const end = ahead[ahead.length - 1];
   const values = guesses.map(({ value }) => value);
-  const said = `Sold ${last[1].toFixed(1)}${unit} in ${last[0]}.${end ? ` Forecast ${end[1].toFixed(1)}${unit} in ${end[0]}.` : ''} Guesses for ${guessed}: ${guesses.map(({ name, value }) => `${name} ${value.toFixed(1)}${unit}`).join(', ')}.`;
+  const said = `Sold ${said1(last[1], unit)} in ${last[0]}.${end ? ` Forecast ${said1(end[1], unit)} in ${end[0]}.` : ''} Guesses for ${guessed}: ${guesses.map(({ name, value }) => `${name} ${said1(value, unit)}`).join(', ')}.`;
   return (
-    <div>
-      <div role={small ? undefined : 'img'} aria-label={small ? undefined : `${said} No line after ${guessed}.`} aria-hidden={small || undefined} className={small ? `relative ${TILE}` : 'relative mb-[24px] mr-[32px] mt-[8px] h-[200px] lg:h-[240px]'}>
+    <div className={small ? `py-[5px] ${TILE}` : undefined}>
+      <div role={small ? undefined : 'img'} aria-label={small ? undefined : `${said} No line after ${guessed}.`} aria-hidden={small || undefined} className={small ? 'relative h-full' : 'relative mb-[24px] mr-[32px] mt-[8px] h-[200px] lg:h-[240px]'}>
         <span className="absolute inset-y-0 right-0" style={{ ...HATCH, left: `calc(${x(guessed)}% + 4px)` }} />
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
           {(small ? [0] : [0, 1, 2, 3].map((step) => (top / 3) * step)).map((value) => <path key={value} d={`M0 ${y(value)} H100`} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" fill="none" />)}
@@ -92,12 +96,13 @@ export function Guesses({ chart, small }: { chart: Of<'guesses'>; small: boolean
           <path d={line(sold)} className="stroke-series-1" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" fill="none" />
           {ahead.length > 0 && !small ? <path d={line([last, ...ahead])} className="stroke-series-1" strokeWidth={2} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" fill="none" /> : null}
         </svg>
+        {sold.length === 1 && !small ? <span className="absolute h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel bg-series-1" style={{ left: `${x(last[0])}%`, top: `${y(last[1])}%` }} /> : null}
         {small ? null : ahead.map(([year, value]) => <span key={year} className="absolute h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel bg-series-1" style={{ left: `${x(year)}%`, top: `${y(value)}%` }} />)}
         {guesses.map(({ name, value, older }) => <span key={name} className={`absolute h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full ${older ? 'border-2 border-series-2 bg-panel' : 'bg-series-2'}`} style={{ left: `${x(guessed)}%`, top: `${y(value)}%` }} />)}
         {small ? null : (
           <>
-            {guesses.map(({ name, value }) => <span key={name} className="absolute ml-[10px] -translate-y-1/2 whitespace-nowrap rounded-[4px] bg-panel px-[4px] py-px text-small text-ink-2" style={{ left: `${x(guessed)}%`, top: `${y(value)}%` }}><b className="text-ink">{`${value.toFixed(1)}${unit}`}</b> {name}</span>)}
-            {end ? <span className="absolute -translate-x-full -translate-y-1/2 pr-[9px] text-right text-small leading-[1.25] text-ink-2" style={{ left: `${x(end[0])}%`, top: `${y(end[1])}%` }}><b className="block text-ink">{`${end[1].toFixed(1)}${unit}`}</b>{end[0]}</span> : null}
+            {guesses.map(({ name, value }) => <span key={name} className="absolute ml-[10px] -translate-y-1/2 whitespace-nowrap rounded-[4px] bg-panel px-[4px] py-px text-small text-ink-2" style={{ left: `${x(guessed)}%`, top: `${y(value)}%` }}><b className="text-ink">{said1(value, unit)}</b> {name}</span>)}
+            {end ? <span className="absolute -translate-x-full -translate-y-1/2 pr-[9px] text-right text-small leading-[1.25] text-ink-2" style={{ left: `${x(end[0])}%`, top: `${y(end[1])}%` }}><b className="block text-ink">{said1(end[1], unit)}</b>{end[0]}</span> : null}
             {[0, 1, 2, 3].map((step) => <span key={step} className="absolute left-full ml-[8px] -translate-y-1/2 text-small tabular-nums text-ink-3" style={{ top: `${y((top / 3) * step)}%` }}>{step === 0 ? '0' : `${(top / 3) * step}${unit}`}</span>)}
             <span className="absolute left-0 top-full mt-[6px] text-small text-ink-3">{from}</span>
             <span className="absolute top-full mt-[6px] -translate-x-1/2 text-small text-ink-3" style={{ left: `${x(guessed)}%` }}>{guessed}</span>
@@ -105,7 +110,7 @@ export function Guesses({ chart, small }: { chart: Of<'guesses'>; small: boolean
           </>
         )}
       </div>
-      {small ? null : <Key items={[['bg-series-1', 'Sold, then forecast'], ['bg-series-2', 'Guesses'], ['border-2 border-series-2', "The same firm's older guess"]]} />}
+      {small ? null : <Key items={[['bg-series-1', end ? 'Sold, then forecast' : 'Sold'], ['bg-series-2', 'Guesses'], ...(guesses.some(({ older }) => older) ? [['border-2 border-series-2', "The same firm's older guess"] as const] : [])]} />}
     </div>
   );
 }

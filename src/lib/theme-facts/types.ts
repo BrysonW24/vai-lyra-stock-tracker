@@ -24,7 +24,7 @@ export type From<K extends string> = readonly [K, ...K[]];
 export type Slot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 'quiet';
 
 export type FactIcon =
-  | 'atom' | 'backup' | 'box' | 'broken-lock' | 'bulb' | 'calendar' | 'chip' | 'clock' | 'cloud' | 'cog' | 'cross' | 'disc' | 'down' | 'eye' | 'factory' | 'globe' | 'landmark' | 'laptop' | 'link' | 'lock' | 'mail' | 'memory' | 'page' | 'pen' | 'people' | 'spark' | 'switch' | 'up' | 'warning' | 'wave';
+  | 'atom' | 'backup' | 'box' | 'broken-lock' | 'bulb' | 'calendar' | 'car' | 'chip' | 'clock' | 'cloud' | 'cog' | 'cross' | 'disc' | 'down' | 'eye' | 'factory' | 'globe' | 'landmark' | 'laptop' | 'link' | 'lock' | 'mail' | 'medical' | 'memory' | 'page' | 'pen' | 'people' | 'plus' | 'robot' | 'spark' | 'switch' | 'truck' | 'unknown' | 'up' | 'warning' | 'wave';
 
 export type Chart =
   | { kind: 'split'; parts: readonly { name: string; share: number; icon: FactIcon; slot: Slot }[] }
@@ -84,6 +84,19 @@ export type Chart =
   | { kind: 'changes'; rows: readonly (readonly [number, number])[] }
   /** Out of the same number each time: in the top five of how many funds. */
   | { kind: 'counts'; of: number; rows: readonly { name: string; count: number; slot: Slot }[] }
+  /** A crowd of squares beside a few, each square the same number of things: 86 to 1. */
+  | { kind: 'crowd'; many: { name: string; count: number; slot: Slot }; few: { name: string; count: number; slot: Slot }; each: string }
+  /** Money by the month it went in, a line a kind. `at` is "2026-02"; `words` is where the name sits so none cover each other. */
+  | {
+      kind: 'timeline';
+      from: string;
+      to: string;
+      /** The months written under it. */
+      marks: readonly string[];
+      lanes: readonly { name: string; slot: Slot; items: readonly { at: string; value: number; text: string; name: string; words: 'left' | 'right' | 'over' | 'under'; finished?: false }[] }[];
+    }
+  /** Growth in per cent against the line it must stay above. A forecast is striped. */
+  | { kind: 'growth'; line: number; rows: readonly { name: string; pct: number; forecast?: true }[] }
   | { kind: 'beats'; count: number; words: string };
 
 export interface Measure { value: number; text: string }
@@ -94,6 +107,8 @@ export interface FactRow<K extends string> {
   icon?: FactIcon;
   /** The colour this row's thing has in the picture above it. */
   slot?: Slot;
+  /** So many squares of the row's colour, each worth what a square is in the picture above. */
+  squares?: number;
   /** A day tile before the name. Not `sure`: expected by then, so its edge is dashed. */
   when?: { top: string; bottom: string; sure: boolean };
   value?: string;
@@ -136,10 +151,11 @@ export interface FactFund<K extends string> {
   from: From<K>;
 }
 
-export interface SpreadDot<K extends string> { company: string; kept: number; was?: string; text?: string; from: From<K> }
+/** `whole`: the figure is for the whole company, which does much more than this theme, so its dot is hollow. */
+export interface SpreadDot<K extends string> { company: string; kept: number; was?: string; whole?: true; text?: string; from: From<K> }
 
 export type Block<K extends string = string> =
-  | { kind: 'picture'; picture: 'shield' | 'bits' | 'chip'; keys: readonly { name: string; tone: 'bad' | Slot }[]; sentence: Said; from: From<K> }
+  | { kind: 'picture'; picture: 'shield' | 'bits' | 'chip' | 'arm'; keys: readonly { name: string; tone: 'bad' | 'ink' | Slot }[]; sentence: Said; from: From<K> }
   /** The two ways on from What it is: who supplies whom, and the longer idea. */
   | { kind: 'ways' }
   | { kind: 'sentence'; text: Said; from: From<K> }
@@ -151,6 +167,8 @@ export type Block<K extends string = string> =
       title: string;
       /** The scale runs this far either side of nought. */
       reach: number;
+      /** Every loss sits at one end under "Loss", for when some are bigger than the sales themselves. The scale is then for gains only. */
+      losses?: 'edge';
       /** `was` is an earlier year of a company already on the line, drawn as a ring. `text` is said in place of a figure too small to give. */
       rows: readonly { name: string; icon: FactIcon; slot?: Slot; dots: readonly SpreadDot<K>[] }[];
     }

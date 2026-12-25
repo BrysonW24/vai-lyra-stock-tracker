@@ -9,9 +9,9 @@ const everyBlock = (slug: string): Block[] => {
 const block = <K extends Block['kind']>(kind: K, slug = 'cybersecurity') => everyBlock(slug).filter((item): item is Extract<Block, { kind: K }> => item.kind === kind);
 
 describe('the themes with approved facts', () => {
-  it('is cybersecurity, quantum and semiconductors: robotics is not in yet', () => {
-    expect(themesWithFacts()).toEqual(['cybersecurity', 'quantum-computing', 'semiconductors']);
-    expect(getThemeFacts('robotics-automation')).toBeUndefined();
+  it('is cybersecurity, quantum, semiconductors and robotics, and no other theme', () => {
+    expect(themesWithFacts()).toEqual(['cybersecurity', 'quantum-computing', 'semiconductors', 'robotics-automation']);
+    expect(getThemeFacts('nuclear-energy')).toBeUndefined();
   });
 
   it.each(themesWithFacts())('%s: every source is a page that can be opened, with its date, and is used', (slug) => {
@@ -177,5 +177,60 @@ describe('what semiconductors says matches its own figures', () => {
     expect(bubbles!.groups.map(({ name, finished, slot, items }) => [name, finished, slot, items.length])).toEqual([['Agreed, not finished', false, undefined, 3], ['Finished', true, undefined, 3], ['A licence, not the company', true, 7, 1]]);
     const spent = chart('bars').find(({ rows }) => rows.some(({ name }) => name === 'TSMC') && rows.some(({ name }) => name === 'Intel'))!;
     expect(spent.rows.every(({ text }) => text.startsWith('US$'))).toBe(true);
+  });
+});
+
+describe('what robotics says matches its own figures', () => {
+  const slug = 'robotics-automation';
+  const facts = getThemeFacts(slug)!;
+  const chart = <K extends Chart['kind']>(kind: K) => block('card', slug).flatMap((card) => (card.chart?.kind === kind ? [card.chart as Extract<Chart, { kind: K }>] : []));
+  const number = (words: string) => Number(words.replace(/[^0-9.]/g, ''));
+
+  it("gives every company on Lyra's list a reason and a source", () => {
+    const [list] = block('app-list', slug);
+    expect(Object.keys(list!.reasons!).sort()).toEqual(getThemeCompanies(slug).map(({ symbol }) => symbol).sort());
+  });
+
+  it('draws one square for every 7,000 robots, in the picture and beside each row', () => {
+    const [crowd] = chart('crowd');
+    const [rows] = facts.parts['what-they-sell'].blocks.filter((item): item is Extract<Block, { kind: 'rows' }> => item.kind === 'rows');
+    const squares = Object.fromEntries(rows!.rows.map(({ title, value }) => [title, Math.round(number(value!) / 7000)]));
+    expect([crowd!.many.count, crowd!.few.count]).toEqual([squares['Factory arms'], squares.Humanoids]);
+    for (const row of rows!.rows) if (row.squares) expect(row.squares, row.title).toBe(squares[row.title]);
+    // Factory robots are a full count and the rest a sample, so no row is ever given a share.
+    expect(rows!.rows.some(({ value }) => value!.includes('%'))).toBe(false);
+  });
+
+  it('works out the growth it draws from the yearly robots, and marks only the forecasts as forecasts', () => {
+    const [years] = chart('years');
+    const [growth] = chart('growth');
+    const at = (year: number) => years!.rows.find(([named]) => named === year)![1];
+    // IFR's forecast: 655,000 in 2026 and 806,000 in 2029.
+    const worked = [at(2025) / at(2024) - 1, 655 / at(2025) - 1, (806 / 655) ** (1 / 3) - 1].map((share) => Math.round(share * 100));
+    expect(growth!.rows.map(({ pct }) => pct)).toEqual(worked);
+    expect(growth!.rows.map(({ forecast }) => Boolean(forecast))).toEqual([false, true, true]);
+  });
+
+  it('says every buyer is counted, the unknown ones too, and how far apart the guesses are', () => {
+    expect(chart('split')[0]!.parts.reduce((sum, { share }) => sum + share, 0)).toBe(100);
+    const values = chart('guesses')[0]!.guesses.map(({ value }) => value);
+    expect(Math.floor(Math.max(...values) / Math.min(...values) / 10) * 10).toBe(40);
+  });
+
+  it('keeps the ABB sale unfinished wherever it is drawn or written', () => {
+    const items = chart('timeline')[0]!.lanes.flatMap((lane) => lane.items);
+    expect(items.filter(({ finished }) => finished === false).map(({ name }) => name)).toEqual(['SoftBank for ABB robots, not finished']);
+    const all = flatBlocks(facts.parts['money-going-in'].all!.blocks).flatMap((item) => (item.kind === 'rows' ? item.rows : []));
+    expect(all.filter(({ title }) => title.includes('SoftBank')).map(({ tag }) => tag?.label)).toEqual(['Not finished']);
+    // The biggest is the biggest in the longer list too.
+    expect(all.find(({ title }) => title === 'Waymo')!.value).toBe('$16B');
+  });
+
+  it('names 16 people at 15 companies, counts 11 funds, and adds each top five up', () => {
+    const people = facts.parts['who-runs-them'].all!.blocks.flatMap((item) => (item.kind === 'people' ? item.people : []));
+    expect([people.length, new Set(people.map(({ company }) => company)).size, fundCount(facts)]).toEqual([16, 15, 11]);
+    const funds = facts.parts.funds.all!.blocks.flatMap((item) => (item.kind === 'funds' ? item.funds : []));
+    expect(funds.filter(({ exchange }) => exchange === 'ASX')).toHaveLength(3);
+    for (const { code, largest, topFivePct } of funds) if (topFivePct) expect(Math.abs(largest.reduce((sum, { pct }) => sum + pct, 0) - topFivePct), code).toBeLessThanOrEqual(1);
   });
 });
