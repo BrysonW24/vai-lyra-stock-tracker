@@ -9,6 +9,7 @@ import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsD
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
+import { WhereItSits, WhereItSitsLoading } from '@/components/tickers/WhereItSits';
 import { WhoRunsIt, WhoRunsItLoading } from '@/components/tickers/WhoRunsIt';
 import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
 import { priceTime } from '@/lib/ticker-screen';
@@ -129,6 +130,13 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
               <Suspense fallback={<WhoRunsItLoading />}>
                 <WhoRunsIt symbol={signal.symbol} companyName={signal.companyName} />
+              </Suspense>
+            ) : undefined
+          }
+          whereItSits={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<WhereItSitsLoading />}>
+                <WhereItSits symbol={signal.symbol} exchange={signal.exchange} tickers={data.tickers} signals={data.signals} />
               </Suspense>
             ) : undefined
           }
