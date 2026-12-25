@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('@/lib/account-save', () => ({ accountSave: async () => ({ json: async () => ({ ok: false, demo: true }) }) }));
 vi.mock('@/lib/request-quote', () => ({ requestTickerLookup: async () => new Response(JSON.stringify({ valid: true })) }));
+vi.mock('@/lib/request-holding-actions', () => ({ requestHoldingActions: async (symbol: string) => ({ [symbol]: { splits: [], closes: {} } }) }));
 
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';

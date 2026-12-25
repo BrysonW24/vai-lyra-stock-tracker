@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Data and privacy as account-data.html draws it: the title alone, three list cards (Your data,
- * Suggestions, Remove) with the delete of what was kept as a button between them, and one foot line
+ * Data and privacy as account-data-v3.html draws it: the title alone, three picture tiles (Your data),
+ * then two cards (Suggestions, Remove) with the delete of what was kept as a button between them, and one foot line
  * whose link opens the full privacy words, kept whole, on their own page.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -42,7 +42,7 @@ const saidWith = (row: HTMLElement) => document.getElementById(row.getAttribute(
 const after = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('Data and privacy layout', () => {
-  it('on Solo: the title alone, then three cards in order with their rows', async () => {
+  it('on Solo: the title alone, then the three tiles and the two cards in order', async () => {
     configured = false;
     await page();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Data and privacy');
@@ -54,17 +54,19 @@ describe('Data and privacy layout', () => {
     expect(within(yours).getByRole('link', { name: 'What Lyra knows' }).getAttribute('href')).toBe('/account/knows');
     expect(within(yours).getByRole('link', { name: 'Stored data' }).getAttribute('href')).toBe('/data');
     expect(within(yours).getByRole('button', { name: 'Download a copy' })).toBeTruthy();
+    // Each tile says the one word for what it does, over where it goes.
+    expect(within(yours).getAllByText(/^(See|Browse|Take)$/).map((word) => word.textContent)).toEqual(['See', 'Browse', 'Take']);
     const remove = screen.getByRole('region', { name: 'Remove' });
     expect(within(remove).getAllByRole('listitem')).toHaveLength(1);
-    expect(saidWith(within(remove).getByRole('button', { name: 'Clear this device' }))).toBe('This browser is the only place your Solo book lives');
+    expect(saidWith(within(remove).getByRole('button', { name: 'Clear this device' }))).toBe('Removes everything Lyra keeps here');
   });
 
-  it('ends on one line: "Private to you." and the link to how Lyra handles your data', async () => {
+  it('on Solo ends on one line: "Kept on this device only." and the link to how Lyra handles your data', async () => {
     configured = false;
     await page();
     const link = screen.getByRole('link', { name: 'How Lyra handles your data' });
     expect(link.getAttribute('href')).toBe('/account/data/handling');
-    expect(link.closest('p')?.textContent).toBe('Private to you. How Lyra handles your data');
+    expect(link.closest('p')?.textContent).toBe('Kept on this device only. How Lyra handles your data');
     // The long words are one tap deeper, and the foot makes no "never sold" promise.
     expect(document.querySelector('details')).toBeNull();
     expect(document.body.textContent).not.toContain('Solo keeps your profile');
@@ -113,6 +115,8 @@ describe('Data and privacy layout', () => {
     await page();
     fireEvent.click(screen.getByRole('button', { name: 'Clear this device' }));
     const sheet = within(screen.getByRole('alertdialog'));
+    expect(sheet.getByRole('heading', { name: 'Clear this device?' })).toBeTruthy();
+    expect(sheet.getByText('Download a copy first if you may want it back.')).toBeTruthy();
     expect(sheet.getByText('This cannot be undone. There is no other copy unless you download one first.')).toBeTruthy();
     expect(sheet.getByRole('button', { name: 'Download a copy' })).toBeTruthy();
   });
@@ -127,6 +131,58 @@ describe('Data and privacy layout', () => {
     expect(saidWith(within(remove).getByRole('button', { name: 'Clear this device' }))).toBe('Only what this browser keeps is removed');
     expect(within(remove).queryByRole('button', { name: 'Delete my account' })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Your data' })).queryByText('Download a copy')).toBeNull();
+  });
+
+  it('holds outlines until it is known whether anyone is signed in, never a clear button that may be wrong', async () => {
+    configured = true;
+    session = { user: { id: 'u1' } };
+    const { AccountSettings } = await import('@/components/AccountSettings');
+    render(<AccountSettings section="data" />);
+    expect(screen.getByRole('status', { name: 'Loading data and privacy' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clear this device' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Clear this device' })).toBeTruthy();
+    expect(screen.queryByRole('status', { name: 'Loading data and privacy' })).toBeNull();
+  });
+
+  it('says a change did not save, leaves the switch where it was, and tries the same change again', async () => {
+    configured = true;
+    session = { user: { id: 'u1' } };
+    let up = false;
+    const posts: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method !== 'POST') return Response.json({ ok: true, on: true });
+      posts.push(JSON.parse(init.body ?? '{}'));
+      return new Response('{}', { status: up ? 200 : 500 });
+    }));
+    await page();
+    const toggle = () => screen.getByRole('switch', { name: 'Keep what I open, search and ask' });
+    fireEvent.click(toggle());
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent?.replace(/\s+/g, ' ')).toBe('Not saved Check your connection and try again.');
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('link', { name: 'How Lyra handles your data' }).closest('p')?.textContent).toBe('Nothing was changed. How Lyra handles your data');
+    up = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('false'));
+    expect(posts).toEqual([{ on: false }, { on: false }]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('never draws a switch it could not read: the row says so and reads again', async () => {
+    configured = true;
+    session = { user: { id: 'u1' } };
+    let up = false;
+    vi.stubGlobal('fetch', vi.fn(async () => (up ? Response.json({ ok: true, on: false }) : new Response('{"ok":false}', { status: 500 }))));
+    await page();
+    const suggestions = await screen.findByRole('region', { name: 'Suggestions' });
+    expect(await within(suggestions).findByText('This setting could not be read just now.')).toBeTruthy();
+    expect(within(suggestions).queryByRole('switch')).toBeNull();
+    up = true;
+    fireEvent.click(within(suggestions).getByRole('button', { name: 'Try again' }));
+    expect((await within(suggestions).findByRole('switch')).getAttribute('aria-checked')).toBe('false');
+    // Off is a state, not a passing note: the two lines are there for as long as it is off.
+    expect(within(suggestions).getByRole('status').textContent).toBe('New keeping has stopped. What is already kept stays until you delete it.');
   });
 
   it('signed in: the account copy under the drawn name, and Delete my account in Remove', async () => {
