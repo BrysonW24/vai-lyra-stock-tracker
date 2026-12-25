@@ -173,6 +173,8 @@ def test_the_real_list_reads_on_the_real_markets_and_an_unlisted_one_stops_only_
     assert all(-24 < c.clock(charts[cid], CONTRACT) <= 24 for cid in c.used(connections))
     nothing_read = c.compile_connections(connections, registry, {}, CONTRACT, "2026-12-24")
     assert len(nothing_read) == 49
+    routes = [r["facts"] for r in nothing_read if r["kind"] == "route"]
+    assert routes and all(r["since"] is None and r["after_18_months"]["missing"] is True for r in routes)
     moved = copy.deepcopy(registry)
     next(chart for chart in moved["charts"] if chart["id"] == "EQ02")["exchange"] = "ZZ"
     with pytest.raises(c.ConnectionsError, match=r"EQ02 \(.*Nasdaq.*\) trades on ZZ, which the market contract does not list"):
@@ -304,6 +306,10 @@ def test_every_row_is_small_and_a_chart_not_read_is_named():
     assert slow["ahead"]["sessions"] == 126 and slow["ahead"]["verdict"] == "too_few"
     past = by_id["oil_up"]["after_18_months"]["cases"]
     assert 1 <= len(past) <= 6 and all(p["low"] <= p["end"] <= p["high"] for p in past)
+    assert "missing" not in by_id["oil_up"]["after_18_months"]
+    built["AU01"] = None
+    oil = next(r["facts"] for r in compiled(registry, built) if r["id"] == "oil_up")
+    assert oil["since"] and oil["after_18_months"] == {"chart": "AU01", "cases": [], "missing": True}
 
 
 # --- the job ----------------------------------------------------------------------------------------------

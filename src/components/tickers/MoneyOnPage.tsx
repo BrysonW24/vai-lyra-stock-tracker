@@ -3,6 +3,7 @@ import { tradingCurrency } from '@/lib/fx';
 import { readCompanyMoney, type CompanyMoney } from '@/lib/sec/read';
 import { CompanyCard } from './CompanyCard';
 import { CompanyMoneyCard } from './CompanyMoney';
+import { SalesStepsCard } from './SalesSteps';
 
 /**
  * One page view asks for a company's accounts once: the phone's place for the card, the laptop's and the source line
@@ -29,8 +30,14 @@ export function MoneyLoading() {
   );
 }
 
-/** "How it makes money" on the stock page. */
+/** "How it makes money" on the stock page, and under it what the company keeps from each $1 of sales, from the same accounts. */
 export async function MoneyOnPage({ symbol }: { symbol: string }) {
   const read = await readMoneyOnce(symbol);
-  return read ? <CompanyMoneyCard read={read} /> : null;
+  if (!read) return null;
+  return (
+    <div className="grid min-w-0 gap-[12px]">
+      <CompanyMoneyCard read={read} />
+      <SalesStepsCard read={read} />
+    </div>
+  );
 }
