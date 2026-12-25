@@ -93,6 +93,22 @@ describe('one part opened', () => {
     expect(screen.getAllByText('Finished')).toHaveLength(5);
   });
 
+  it('says which way each government went in words as well as colour, under its own headline', async () => {
+    const { container } = await openPart('money-going-in');
+    const headline = screen.getByText('2 up, 2 down');
+    const rows = [...headline.closest('section')!.querySelectorAll('li')].map((item) => item.textContent);
+    expect(rows).toEqual([expect.stringMatching(/^Up:Australia/), expect.stringMatching(/^Up:United Kingdom/), expect.stringMatching(/^Down:United States/), expect.stringMatching(/^Down:European Union/)]);
+    // Only these four rows carry a direction: no other row on the part gains an arrow by accident.
+    expect([...container.querySelectorAll('li')].filter((item) => /^(Up|Down):/.test(item.textContent ?? ''))).toHaveLength(4);
+  });
+
+  it('says once, under both years, what the counted rounds leave out', async () => {
+    await openPart('money-going-in');
+    const card = screen.getByText('Counted by Pinpoint Search Group, a recruiting firm').closest('section')!;
+    expect(card.querySelector('p:last-child')!.textContent).toContain('Only rounds with a public size.');
+    expect([...card.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['2025US$13.97B', '2026, to SeptemberUS$12.7B']);
+  });
+
   it('puts the exchange beside both funds called HACK and writes the cost in the fund’s own money', async () => {
     const { container } = await openPart('funds');
     const hacks = [...container.querySelectorAll('li')].filter((item) => /^HACK/.test(item.textContent ?? ''));
@@ -192,7 +208,7 @@ describe('what quantum says it does not know', () => {
     await openPart('companies', slug);
     expect(screen.getByText('Six of the ten mainly in quantum listed in 2026')).toBeTruthy();
     cleanup();
-    const { container } = await openAll('money-going-in', slug);
+    const { container } = await openPart('money-going-in', slug);
     const section = [...container.querySelectorAll('section')].find((item) => item.querySelector('h2')?.textContent === 'Joined a stock market in 2026')!;
     const rows = [...section.querySelectorAll('li')].map((item) => item.textContent!);
     expect(rows).toHaveLength(6);
