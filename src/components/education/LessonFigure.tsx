@@ -3,6 +3,7 @@ import { ChartKeys, LinesChart, MoveBars, PinShape, type ChartKey } from '@/comp
 import { MarkedChart } from '@/components/ScreenKitMarked';
 import { LessonSketch } from '@/components/education/LessonSketch';
 import { PriceChart } from '@/components/ScreenKitPrice';
+import { PayoffChart } from '@/components/ScreenKitShaded';
 import type { LessonPicture } from '@/lib/lessons';
 
 function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
@@ -39,11 +40,14 @@ function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
     return (
       <>
         <LessonSketch size={picture.size} parts={picture.parts} label={picture.label} />
-        {/* A sketch counts its two colours from 1, as `one` and `two`; the kit counts its slots from 0. */}
-        {picture.keys ? <div className="mt-[8px]"><ChartKeys label="Lines in the picture" keys={picture.keys.map((key) => ({ ...key, slot: key.slot - 1 }))} /></div> : null}
+        {picture.keys ? <div className="mt-[8px]"><ChartKeys label="Lines in the picture" keys={picture.keys} /></div> : null}
         {picture.note ? <p className="mt-[8px] text-small text-ink-2">{picture.note.join(' ')}</p> : null}
       </>
     );
+  }
+  if (picture.kind === 'payoff') {
+    const { even } = picture;
+    return <PayoffChart points={picture.points} label={picture.label} format={(price) => `$${price}`} result={(result) => `${result < 0 ? '-' : ''}$${Math.abs(result)}`} gain={picture.gain} lose={picture.lose} even={even ? () => even : undefined} across={picture.across} />;
   }
   if (picture.kind === 'moves') {
     return <MoveBars words label={picture.label} rows={picture.rows.map(({ name, value }) => ({ name, value, text: `${value > 0 ? '+' : ''}${value}${picture.unit ?? ''}` }))} />;

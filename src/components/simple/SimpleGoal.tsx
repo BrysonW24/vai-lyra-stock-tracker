@@ -10,6 +10,8 @@ import { useGradientTaken } from '@/components/GradientTaken';
 import { useHomeCards } from '@/components/HomeCard';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { HomeRoad } from '@/components/goal/HomeRoad';
+import { GoalColourNote } from '@/components/goal/GoalColourNote';
+import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
 import { NoGoalYet } from '@/components/goal/NoGoal';
 import type { GoalCardPlan } from '@/lib/goal-now';
 import { SimpleSection } from '@/components/simple/SimpleSection';
@@ -206,6 +208,7 @@ export function SimpleGoal({
   editing = false,
   sample = false,
   plan,
+  next,
 }: {
   goal: GoalProgress;
   actions: PortfolioAction[];
@@ -235,10 +238,16 @@ export function SimpleGoal({
   editing?: boolean;
   sample?: boolean;
   plan?: GoalCardPlan;
+  /** The card's last part: one idea to try, when Home has one for this reader. */
+  next?: React.ReactNode;
 }) {
   const [half, setHalf] = useState<'so-far' | 'ahead'>('so-far');
   const kept = plan?.state === 'saved' ? plan : null;
   const road = kept?.road ?? null;
+  // The question as first drawn. It stays while the page is open, even if the page is read again once it has been shown.
+  const [monthly] = useState(() => (kept?.monthly?.ask ? kept.monthly : null));
+  // The colour as first drawn. An answer reads the page again, and a colour must not appear or go while the card is on screen.
+  const [colour] = useState(() => kept?.colour ?? null);
   const ahead = road !== null && half === 'ahead';
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
   const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
@@ -326,6 +335,8 @@ export function SimpleGoal({
               <p>Your account currency is {currencyWord(accountCurrency)}; this total is not converted.</p>
             </div>
           ) : null}
+          {colour && !isEmptyState ? <GoalColourNote note={colour} /> : null}
+          {monthly && !isEmptyState ? <MonthlyQuestion monthly={monthly} /> : null}
           {canSetTarget ? plan ? <PlanLinks plan={plan} currentTarget={currentTarget} /> : <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
           {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}
           {isEmptyState ? (
@@ -338,6 +349,7 @@ export function SimpleGoal({
           ) : null}
         </div>
         <Flags actions={actions} />
+        {next}
       </SimpleSection>
     </div>
   );

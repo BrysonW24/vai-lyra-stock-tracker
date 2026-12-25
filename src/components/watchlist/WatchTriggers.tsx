@@ -27,7 +27,7 @@ import type { SignalRow, SignalStatus, WatchlistRow } from '@/types/scanner';
 import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
-import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
 import { dayLabel } from '@/lib/local-day';
 import { scanTimeWords, priceSources, sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
@@ -47,15 +47,13 @@ interface Props {
 }
 
 /**
- * The card the list sits in, then the one line under it. `awayWhileAdding` is for the empty list: while
- * the add form's More is open the render's "Adding" frame draws the form and the line, with no
- * "Not watching anything yet." between them.
+ * The card the list sits in, then the one line under it. The empty list's card stays while the add form's More is
+ * open: the form is under it now, so a card that went away would move More from under the finger.
  */
-function Card({ children, closeDay, from, soloMode, awayWhileAdding = false }: { children: ReactNode; closeDay: string | null; from?: string; soloMode: boolean; awayWhileAdding?: boolean }) {
-  const adding = useWatchFormMore();
+function Card({ children, closeDay, from, soloMode }: { children: ReactNode; closeDay: string | null; from?: string; soloMode: boolean }) {
   return (
     <>
-      {awayWhileAdding && adding ? null : <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>}
+      <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>
       <ScoreLabel />
       <WatchlistSource closeDay={closeDay} from={from} soloMode={soloMode} />
     </>
@@ -136,7 +134,8 @@ function useTriggerRows({ rows, signals, soloMode }: Props): { rows: Row[]; item
 /** What Edit level hands the form: a device name, or an account row with its id. */
 function editItem(item: LocalWatchItem & { id?: string }) {
   window.dispatchEvent(new CustomEvent(WATCHLIST_EDIT_EVENT, { detail: item }));
-  document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'nearest' });
+  // The form is under the list: its top goes under the page's top bar, so the bottom bar never covers its boxes.
+  document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'start' });
 }
 
 /** Change or remove a watched name. */
@@ -304,9 +303,9 @@ export function WatchTriggers(props: Props) {
 
   if (watchlist.length === 0) {
     return (
-      <Card closeDay={null} soloMode={soloScores} awayWhileAdding>
+      <Card closeDay={null} soloMode={soloScores}>
         <div data-watchlist-empty>
-          <EmptyState line="Not watching anything yet." second="Add a ticker above." />
+          <EmptyState line="Not watching anything yet." second="Add a ticker below." />
         </div>
       </Card>
     );

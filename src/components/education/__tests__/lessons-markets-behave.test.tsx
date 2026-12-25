@@ -40,7 +40,7 @@ const wordsOf = (lesson: Lesson): string[] => {
     card.line,
     ...card.lines,
     ...(card.rows ?? []).flatMap((row) => [row.name, row.second]),
-    card.tryIt.does,
+    'says' in card.tryIt ? card.tryIt.says : card.tryIt.does,
     card.picture.caption,
     card.picture.label,
     ...(card.picture.note ?? []),
@@ -274,10 +274,13 @@ describe('How markets behave, on the lesson page', () => {
     expect(list.getAllByRole('definition')).toHaveLength(6);
   });
 
-  it('paints a key the colour of what it names on the picture', () => {
-    play(9);
+  it.each([
+    [1, ['A fall of 10% or more'], ['bg-series-2']],
+    [9, ['Money added', 'Mix put back'], ['bg-series-1', 'bg-series-2']],
+  ])('lesson %i paints each key the colour of what it names on the picture', (n, names, colours) => {
+    play(n);
     const keys = within(screen.getByRole('list', { name: 'Lines in the picture' })).getAllByRole('listitem');
-    expect(keys.map((key) => key.textContent)).toEqual(['Money added', 'Mix put back']);
-    expect(keys.map((key) => key.querySelector('span')!.className.match(/bg-series-\d/)![0])).toEqual(['bg-series-1', 'bg-series-2']);
+    expect(keys.map((key) => key.textContent)).toEqual(names);
+    expect(keys.map((key) => key.querySelector('span')!.className.match(/bg-series-\d/)![0])).toEqual(colours);
   });
 });

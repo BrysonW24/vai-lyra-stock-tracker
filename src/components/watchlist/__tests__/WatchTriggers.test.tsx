@@ -51,7 +51,7 @@ describe('WatchTriggers in Solo', () => {
   it('says there is nothing rather than showing an empty table', () => {
     render(<WatchTriggers rows={[]} signals={[] as SignalRow[]} soloMode />);
     expect(screen.getByText('Not watching anything yet.')).toBeTruthy();
-    expect(screen.getByText('Add a ticker above.')).toBeTruthy();
+    expect(screen.getByText('Add a ticker below.')).toBeTruthy();
   });
 
   it('keeps a name saved with no price level on the list, with no level line', async () => {

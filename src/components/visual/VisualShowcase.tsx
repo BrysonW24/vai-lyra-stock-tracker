@@ -4,30 +4,36 @@ import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { Suspense, useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
-import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow, Trail } from '@/components/ScreenKitForms';
+import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, NewsTag, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
+import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, StepStrip, SwitchRow, TextArea, TextField, TickRow, Trail } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { SimpleBiggestMoves } from '@/components/simple/SimpleBiggestMoves';
 import { demoDashboardData } from '@/lib/demo-data';
 import { AskAboutAtFoot } from '@/components/chat/AskAbout';
 import { StepsCard } from '@/components/charts/StepBars';
-import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, KeptRoom, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, KeptRoom, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, RiskCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
 import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
+import { UpTheListBody } from '@/components/radar/UpTheList';
+import { EXAMPLE_CLOSES } from '@/components/radar/up-the-list-example';
 import type { StockDots } from '@/lib/market/dot-plot';
+import { upTheList } from '@/lib/market/up-the-list';
 import { shadeOf } from '@/lib/market/heat-words';
 import { treeMap } from '@/lib/tree-map';
 import { formatMove } from '@/lib/updates/flat-band';
 import { StepBars } from '@/components/charts/StepBars';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { ProgressTrack, TradeBar } from '@/components/ScreenKitTracks';
 import { PixelChart } from '@/components/ScreenKitPixels';
 import { MarkedChart } from '@/components/ScreenKitMarked';
 import { PriceChart } from '@/components/ScreenKitPrice';
+import { RsiReading } from '@/components/ScreenKitLevel';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
+import { BandChart, PayoffChart } from '@/components/ScreenKitShaded';
 import { DataMark } from '@/components/phone/DataLabel';
 import { HomeTape } from '@/components/HomeTape';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
@@ -245,6 +251,12 @@ export function VisualShowcase() {
           <ScanCardPending view="dots" />
         </div>
       ))}
+      {frame('The top eight over five closes, and not read', (
+        <div data-up-the-list-states className="grid gap-3">
+          <UpTheListBody list={upTheList(EXAMPLE_CLOSES)} sample />
+          <UpTheListBody list={null} />
+        </div>
+      ))}
       {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (
         <div className="grid gap-3">
           <AgainstIndexChart
@@ -271,6 +283,13 @@ export function VisualShowcase() {
           <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$14,400.00" gain="-$1,800.00" gainIsLoss />
           <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
           <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
+        </div>
+      ))}
+      {frame('A trade between its stop and its target, and a day count', (
+        <div className="grid gap-4">
+          <TradeBar label="Example: bought at US$190.00, stop US$175.00, target US$205.00, and US$208.25 on 22 Dec, past the target" paid={190} stop={{ price: 175, text: 'US$175.00' }} target={{ price: 205, text: 'US$205.00' }} mark={{ price: 208.25, name: 'Price on 22 Dec' }} notes={['Target reached 8 Dec']} />
+          <TradeBar label="Example: bought at US$500.00 with a stop at US$470.00, no target and no price now" paid={500} stop={{ price: 470, text: 'US$470.00' }} notes={['Not reached by 23 Dec']} />
+          <ProgressTrack label="Example: day 2 of 60, with results at day 5 and day 20" share={2 / 60} ticks={[5 / 60, 20 / 60]} />
         </div>
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
@@ -333,6 +352,31 @@ export function VisualShowcase() {
       {frame('A card of link chips', <ChipLinks title="Example topics" items={[{ label: 'Example topic', href: '/education?track=beginner' }, { label: 'Example longer topic', href: '/education' }, { label: 'Example third', href: '/welcome' }]} />)}
       {frame('A quiet toggle, link chips and the tall row', <div className="grid gap-3"><div className="flex flex-wrap gap-2"><Action quiet pressed={kept} onClick={() => setKept((k) => !k)}>Example: keep for research</Action><Action quiet>Example quiet</Action></div><LinkChips label="Example names" items={[{ label: 'AMD', href: '/tickers/AMD' }, { label: 'CRM', href: '/tickers/CRM' }, { label: 'ADBE', href: '/tickers/ADBE' }]} /><ListCard label="Example rows"><PlainRow tall name="Example row" second="Example second line" tag={{ label: 'Not met', kind: 'muted' }} /><PlainRow name="Example dense row" second="Example second line" /></ListCard></div>)}
       {frame('An opened name: rows that open, the score head, factor meters, one-row chips', <div className="grid gap-3"><Chips oneRow label="Example themes" value={discoverTheme} onChange={setDiscoverTheme} options={['All', 'Space', 'Power grid', 'Nuclear', 'Defence', 'Quantum', 'Fusion', 'Robotics'].map((t) => ({ value: t.toLowerCase(), label: t }))} /><ListCard label="Example names"><TickerRow symbol="NVDA" company={`Example · opened ${opens} times`} score={88} onOpen={() => setOpens((n) => n + 1)} /></ListCard><FactorCard label="Example: why it scored" head={{ value: 88, line: 'Example: strong · up 6 since yesterday' }} factors={[{ name: 'Example: selling has eased', reading: 'RSI 44', share: 0.78 }, { name: 'Example: crowding', reading: 'Low', share: 0.25 }, { name: 'Example: price momentum', reading: 'Not measured', share: null }, { name: 'Example: bottleneck', reading: 'Avionics and radiation-hardened electronics', share: 0.6 }]} /><FactorCard title="Example: how it scores" factors={[{ name: 'Example: capital going in', reading: '85', share: 0.85 }]} /></div>)}
+      {frame('What a trade makes or loses at each end price, and a price inside a band', (() => {
+        const dollars = (value: number) => `$${value}`;
+        const signed = (value: number) => (value === 0 ? '$0' : `${value > 0 ? '+' : '-'}$${Math.abs(value)}`);
+        const us = (text: string) => text.replace('$', 'US$');
+        const usual = [50, 50, 50.1, 50.1, 50.2, 50.2, 50.2, 50.3, 50.3, 50.3, 50.6, 50.7, 50.8, 50.8, 50.9, 51.1, 51.1, 51, 51.1, 51.3, 51.2, 50.9, 50.4, 50.1];
+        const spread = [0.8, 0.8, 0.7, 0.7, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 1.1, 1.1, 1.1, 1.1, 1.1, 1.3, 1.4, 1.7, 1.7, 2, 2.1, 2.6, 3.5, 3.7];
+        return (
+          <div className="grid gap-4">
+            <PayoffChart label="Example: a $50 call bought for $3 loses $3 up to $50, breaks even at $53 and gains above it" points={[{ price: 40, result: -3 }, { price: 50, result: -3 }, { price: 64, result: 11 }]} format={dollars} result={signed} marks={[8, 0, -3]} gain="Gain grows" lose="Most it can lose: $3" across="Share price on the end date" />
+            <PayoffChart label="Example: a $50 put bought for $3 gains under $47 and loses $3 above $50" points={[{ price: 20, result: 27 }, { price: 50, result: -3, says: 'Strike US$50' }, { price: 80, result: -3 }]} format={(price) => us(dollars(price))} result={(value) => us(signed(value))} marks={[20, 10, 0]} gain="Gain grows as it falls" lose="Most you can lose: the US$3 paid" across="Share price on the end date" />
+            <PayoffChart label="Example: a share sold short at $50 gains at most $50, and the loss keeps growing as the price rises" points={[{ price: 0, result: 50 }, { price: 140, result: -90 }]} format={dollars} result={signed} gain="Most it can gain: $50" lose="No limit to the loss" even={(price) => `Sold short at ${price}`} across="Share price later" />
+            <PayoffChart label="Example: a $50 call sold for $3 on a share you own gains at most $3, and a fall is still yours" points={[{ price: 30, result: -17 }, { price: 50, result: 3, says: 'Strike US$50' }, { price: 60, result: 3 }]} format={(price) => us(dollars(price))} result={(value) => us(signed(value))} gain="Gain stops at US$3" lose="A fall is still yours" across="Share price on the end date" />
+            <BandChart
+              label="Example: a made-up price in a band that is narrow at first and wide at the end, with one day outside it"
+              points={[50, 50.3, 49.9, 50.2, 50.4, 50.1, 50.5, 50.3, 50.6, 50.4, 52.1, 50.9, 51.2, 50.6, 51.5, 52.2, 51.1, 49.6, 51.8, 53.2, 50.4, 48.3, 47.2, 47.9]}
+              band={usual.map((middle, at) => ({ low: middle - spread[at]!, high: middle + spread[at]! }))}
+              middle={usual}
+              format={dollars}
+              days={['6 Oct', '23 Dec']}
+              notes={[{ says: 'Narrow: quiet weeks', at: 4, side: 'under' }, { says: 'Outside the band', at: 10, side: 'over', dot: true }, { says: 'Wide: jumpy weeks', at: 22, side: 'over' }]}
+            />
+            <ChartKeys label="Example lines, a band" keys={[{ name: 'Price', slot: 'own' }, { name: '20-day average and band', slot: 0 }]} />
+          </div>
+        );
+      })())}
       {frame('Learn progress: this week', <WeekDots days={[
         { day: 'Monday', learned: true }, { day: 'Tuesday', learned: false }, { day: 'Wednesday', learned: true },
         { day: 'Thursday', learned: true, today: true }, { day: 'Friday', learned: false }, { day: 'Saturday', learned: false }, { day: 'Sunday', learned: false },
@@ -367,6 +411,18 @@ export function VisualShowcase() {
               </>
             )}
           </PixelChart>
+        </div>
+      </div>)}
+      {frame('What could go wrong, alerts shaded on a price, an RSI reading, a run that stopped, news against usual', <div className="grid gap-3">
+        <RiskCard risks={[{ fact: 'Example: EXA reports in 5 days', from: 'You hold it · Results calendar', href: '/visual-library' }, { fact: 'Example: EXB is 26% of your money', from: 'Your own limit is 20%.' }]} />
+        <div className="terminal-panel rounded-panel p-4">
+          <PriceChart points={[172, 176, 174, 181, 186, 190, 189]} marks={[210, 200, 190, 180, 170, 160]} markWords={(mark) => `$${mark}`} levels={[{ price: 189, name: '+5%' }, { price: 180, name: 'Added' }, { price: 171, name: '-5%' }]} alerts={[{ side: 'above', price: 189 }, { side: 'below', price: 171 }]} days={['24 Nov', '23 Dec']} label="Example price from $172 to $189, with alerts from $189 up and from $171 down" />
+        </div>
+        <div className="terminal-panel rounded-panel p-4"><RsiReading reading={38} name="Example RSI reading" /></div>
+        <div className="terminal-panel grid gap-3 rounded-panel p-4">
+          <StepStrip done={2} of={6} label="Example run, going" />
+          <StepStrip done={2} of={6} stopped label="Example run, stopped" />
+          <NewsTag count={9} usual={3} from="Example, Thu 24 Dec" />
         </div>
       </div>)}
       {frame('Empty state as drawn, own source words', <div className="grid gap-3"><EmptyState line="Example: no holdings yet." second="Add one to see what it is worth." action={<Action wide>Add holding</Action>} link={{ label: 'Import from a broker', href: '/visual-library' }} /><SourceLine words="Example prices at the last close, Fri 11 Dec." /></div>)}

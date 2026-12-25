@@ -1,0 +1,7 @@
+{
+  "title": "The Movers strip shows its source on a phone",
+  "bump": "patch",
+  "highlights": [
+    "On a phone the closed Movers strip now says where its prices are from, beside the counts, so you see the source and the day without pressing."
+  ]
+}

@@ -1,10 +1,12 @@
 'use client';
 
 import type { CompanyResearch } from '@/lib/ai/company-research';
+import { AnswerMade as AnswerMadeFold } from '@/components/chat/AnswerMade';
+import { readAnswerMade, type AnswerMade } from '@/lib/ai/answer-made';
 import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
@@ -38,7 +40,7 @@ import {
   type AiFailureReason,
 } from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
-import { whoAnswers } from '@/lib/ai/who-answers';
+import { whoAnswersReader } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
@@ -46,7 +48,8 @@ import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { starterQuestions } from '@/components/chat/starters';
-import type { CardAsk } from '@/lib/launcher-events';
+import { factsAsText } from '@/components/chat/card-facts';
+import type { CardAsk, CardFacts } from '@/lib/launcher-events';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade' | 'set_level';
@@ -59,7 +62,8 @@ interface ProposedAction {
   /** The card's name row: company and industry, and the scan's score (null: not scored). */
   company?: string;
   score?: number | null;
-  side?: 'buy';
+  /** 'sell': a sale the reader says they made. It always carries the typed shares and price. */
+  side?: 'buy' | 'sell';
   notional?: number;
   typedShares?: number;
   typedPrice?: number;
@@ -112,6 +116,12 @@ function quoteTime(iso: string): string {
 export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null, entered?: { shares: number; price: number } | null): string {
   const shares = action.typedShares ?? entered?.shares;
   const price = action.typedPrice ?? entered?.price;
+  if (action.side === 'sell') {
+    if (!(shares && price && isTypedPair(shares, price))) return 'Enter the shares you sold and the price of each before confirming.';
+    const fee = action.typedFee ? `, less a $${figure(action.typedFee, 2)} fee` : '';
+    const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
+    return `Records a sale of ${figure(shares, 4)} shares at $${figure(price)}${fee}, ${day}: a sale you made, and no order is placed.`;
+  }
   if (shares && price && isTypedPair(shares, price)) {
     const base = `Records ${figure(shares, 4)} shares at $${figure(price)}`;
     // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one, or none when it has none (migration 131).
@@ -152,10 +162,26 @@ export interface CodeNext {
  * replies included, so there is nothing for the tag to mark.
  */
 
+/**
+ * The Learn links load with the first answer, not with every page: they bring the lessons and topics with
+ * them. A load that fails (offline, or an old tab after a release) draws nothing and leaves the chat as it is.
+ */
+const LearnLinks = lazy(async (): Promise<{ default: ComponentType<{ question: string | null | undefined }> }> => {
+  try {
+    return { default: (await import('@/components/chat/LearnLinks')).LearnLinks };
+  } catch {
+    return { default: () => null };
+  }
+});
+
 export interface ChatMessage {
   commandGuide?: boolean;
   rows?: AnswerRow[];
   research?: CompanyResearch[];
+  /** A card's own answer: a row for each fact with its source, the last for what could go wrong. */
+  facts?: CardFacts;
+  /** How the answer was made, as the server's code says it: what was read, and what was not checked. */
+  made?: AnswerMade;
   /** Code's lines on the names in the answer that got no row. */
   note?: string[];
   /** The first name's score at each close over 30 days, worked out by the engine. */
@@ -202,7 +228,7 @@ interface AiRuntimeStatus {
   // The free pool of open models is on for this deployment (v0.140.0): anyone can chat with no key.
   freeAvailable?: boolean;
   // Whether a session exists (the signed-in status shape). With the fields above it is what
-  // whoAnswers() needs to say, before anything is sent, who will answer this reader.
+  // whoAnswersReader() needs to say, before anything is sent, who will answer this reader.
   authenticated?: boolean;
   // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
@@ -415,12 +441,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const soloMode = !isSupabaseConfigured();
   // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
   const visitor = !soloMode && runtime != null && runtime.authenticated === false;
-  const checkingRuntime = ai != null && (ai.mode === 'free' || !ai.apiKey?.trim()) && runtime == null;
   const freeOnly = ai?.mode === 'free';
-  const hasOwnKey = !freeOnly && Boolean(ai?.apiKey?.trim());
-  const answerer = freeOnly ? (runtime?.freeAvailable ? 'free' : 'none') : whoAnswers(runtime, ai?.provider);
-  const usingFree = !hasOwnKey && answerer === 'free';
-  const figuresAvailable = runtime != null && !hasOwnKey && answerer === 'none';
+  const answerer = whoAnswersReader(runtime, ai);
+  const hasOwnKey = answerer === 'own';
+  const checkingRuntime = ai != null && !hasOwnKey && runtime == null;
+  const usingFree = answerer === 'free';
+  const figuresAvailable = runtime != null && answerer === 'none';
   const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
   const bookless = bookWithheld || visitor;
@@ -512,6 +538,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         link?: { href: string; label: string };
         rows?: AnswerRow[];
         research?: CompanyResearch[];
+        made?: unknown;
         note?: string[];
         chart?: { symbol: string; scores: number[]; lastDay: string };
         said?: string;
@@ -542,6 +569,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
             research: data.research,
+            made: readAnswerMade(data.made),
             chart: data.chart && Array.isArray(data.chart.scores) && data.chart.scores.length > 1 ? data.chart : undefined,
             said: data.said,
             action,
@@ -584,6 +612,14 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const before = keptCardChat(asked, signedIn);
     startOver();
     setCard(asked);
+    // The card holds the answer: it is drawn at once from the same figures, and no model is asked.
+    if (!before && asked.facts) {
+      const { facts } = asked;
+      setMessages([{ role: 'user', content: asked.question }, { role: 'assistant', content: facts.pulse, said: factsAsText(facts), facts }]);
+      setSuggestions(facts.asks);
+      setNextLink(facts.open);
+      return;
+    }
     if (!before) {
       void send(asked.question, [], true, asked);
       return;
@@ -706,7 +742,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       } else {
         outcome = data.code === 'currency_not_set'
           ? { actionStatus: 'failed', actionError: "Your currency isn't set, so this trade was not logged.", actionLink: { href: '/onboarding?beat=capital&only=1', label: 'Set your currency' } }
-          : { actionStatus: 'failed', actionError: data.error === NOT_COVERED || type === 'set_level' ? data.error : undefined };
+          : // A sale's refusal is written for the reader (not held, more than held, a share split in the way), so it is shown as it came.
+            { actionStatus: 'failed', actionError: data.error === NOT_COVERED || type === 'set_level' || (type === 'log_trade' && msg.action.side === 'sell') ? data.error : undefined };
       }
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, ...outcome } : x)));
     } catch {
@@ -995,12 +1032,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
               {type === 'log_trade'
                 ? m.undoId?.startsWith(LOCAL_TRADE_ID_PREFIX)
                   ? // Only what happened: the holdings moved; the cash sentence, if any, is the note (taken at a rate, or left alone).
-                    `${symbol} trade logged on this device. Holdings updated.`
-                  : `${symbol} trade logged. Cash and holdings updated.`
+                    `${symbol} ${action.side === 'sell' ? 'sale' : 'trade'} logged on this device. Holdings updated.`
+                  : `${symbol} ${action.side === 'sell' ? 'sale' : 'trade'} logged. Cash and holdings updated.`
                 : type === 'set_level'
                   ? `Price ${action.silent ? 'level saved' : 'alert set'} on ${symbol} at ${levelIn(action.level ?? 0, tradeCurrency(symbol))}.`
                   : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
-              {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
+              {m.recorded ? ` Recorded ${action.side === 'sell' ? 'a sale of ' : ''}${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
               {m.actionNote ? ` ${m.actionNote}` : ''}
               {m.undoNote ? ` ${m.undoNote}` : ''}
             </p>
@@ -1052,6 +1089,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const sharesDraft = positiveDraft(m.qty);
     const priceDraft = positiveDraft(m.price);
     const trade = type === 'log_trade';
+    const sale = trade && action.side === 'sell';
     const pairOk = sharesDraft && priceDraft ? isTypedPair(sharesDraft, priceDraft) : false;
     const asksFigures = type === 'add_portfolio' || trade;
     const ready = !asksFigures || (trade ? pairOk : Boolean(sharesDraft && priceDraft));
@@ -1059,12 +1097,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const sharesLine = !touched
       ? undefined
       : !sharesDraft
-        ? trade ? 'Enter how many shares you bought.' : 'Enter how many shares you hold.'
+        ? sale ? 'Enter how many shares you sold.' : trade ? 'Enter how many shares you bought.' : 'Enter how many shares you hold.'
         : trade && sharesDraft > 1_000_000_000 ? 'Enter at most 1 billion shares.' : undefined;
     const priceLine = !touched
       ? undefined
       : !priceDraft
-        ? 'Enter the price you paid.'
+        ? sale ? 'Enter the price you sold at.' : 'Enter the price you paid.'
         : trade && priceDraft > 100_000_000 ? 'Enter a price of at most $100,000,000.' : undefined;
     const card = (
       <div className={`${panelClass} grid gap-2.5 !border-line-strong p-3.5`}>
@@ -1076,7 +1114,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
           )}
         </ul>
-        <GroupLabel>{type === 'set_level' ? `${action.silent ? 'Save a price level' : ACTION_LABEL[type]} · ${levelIn(action.level ?? 0, tradeCurrency(symbol))}` : ACTION_LABEL[type]}</GroupLabel>
+        <GroupLabel>{type === 'set_level' ? `${action.silent ? 'Save a price level' : ACTION_LABEL[type]} · ${levelIn(action.level ?? 0, tradeCurrency(symbol))}` : sale ? 'Log a trade · sold' : ACTION_LABEL[type]}</GroupLabel>
         {asksFigures && (
           <div className="grid grid-cols-2 gap-2">
             <TextField
@@ -1245,9 +1283,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 ) : (
                   <div key={i} className="space-y-3">
                     <AnswerCard
-                      rows={m.rows?.map(({ symbol, company, score }) => (
-                        <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
-                      ))}
+                      rows={m.facts
+                        ? [...m.facts.rows.map(({ fact, source }) => <PlainRow key={fact} name={fact} second={source} />),
+                            <PlainRow key="risk" name="What could go wrong" second={`${m.facts.risk.fact} · ${m.facts.risk.source}`} />]
+                        : m.rows?.map(({ symbol, company, score }) => (
+                            <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
+                          ))}
                       note={m.note?.map((line) => <p key={line}>{line}</p>)}
                       chart={
                         m.chart && (
@@ -1262,6 +1303,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                     >
                       <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
                       {m.research?.map((entry) => <ResearchNotes key={entry.symbol} entry={entry} />)}
+                      {m.made && <AnswerMadeFold made={m.made} />}
                       {m.commandGuide && commandGuide}
                       {m.feedback?.issue && <OpenIssue issue={m.feedback.issue} />}
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
@@ -1272,6 +1314,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       )}
                     </AnswerCard>
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
+                    {/* Under the confirm card, never above it: the links load a moment after the answer, and Confirm must not move. */}
+                    {!m.feedback && !m.commandGuide && (
+                      <Suspense fallback={null}>
+                        <LearnLinks question={[...shown.slice(0, i)].reverse().find((q) => q.role === 'user')?.content} />
+                      </Suspense>
+                    )}
                     {m.feedback && (
                       <AskFeedback
                         draft={m.feedback}

@@ -349,4 +349,23 @@ export const LESSON_TILES: Record<string, TileSketch> = {
       { line: '4,16 22,6 40,18 58,9 76,22 94,14 116,27', ink: 'two', thick: 2, dash: DASH },
     ],
   },
+  // What a sold call makes without the share: a little, then a loss that keeps growing.
+  'options-selling-a-call': { parts: [NOUGHT, { line: '4,14 58,14 116,34', ink: 'ink', thick: 2.5 }, { dot: [75.4, 20], ink: 'two' }] },
+  // A deposit settled day by day until it is under nought.
+  futures: {
+    parts: [
+      { box: [8, 8, 16, 12], ink: 'one' },
+      { box: [32, 5, 16, 15], ink: 'one' },
+      { box: [56, 11, 16, 9], ink: 'one' },
+      { box: [80, 17, 16, 3], ink: 'one' },
+      { box: [104, 20, 12, 5], ink: 'negative' },
+      NOUGHT,
+    ],
+  },
+  // A small deposit at the start of a much larger position.
+  cfds: { parts: [{ box: [4, 12, 112, 12], ink: 'rule' }, { box: [4, 12, 22, 12], ink: 'one' }] },
+  // One profit: the tax already paid on it, and what is paid out.
+  'dividends-and-franking': { parts: [{ box: [4, 12, 34, 12], ink: 'quiet' }, { box: [38, 12, 78, 12], ink: 'one' }] },
+  // The same gain twice: all of it, and half of it.
+  'tax-on-a-sale': { parts: [{ box: [4, 6, 112, 9], ink: 'one' }, { box: [4, 21, 56, 9], ink: 'one' }, { box: [60, 21, 56, 9], ink: 'rule' }] },
 };

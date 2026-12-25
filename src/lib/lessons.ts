@@ -1,6 +1,9 @@
 import type { ComponentProps } from 'react';
 import type { MarkedChart } from '@/components/ScreenKitMarked';
 import type { Sketch, SketchPart } from '@/components/education/LessonSketch';
+import { DIVIDENDS_AND_TAX } from '@/lib/lessons-more-instruments';
+import type { PayoffPoint } from '@/components/ScreenKitShaded';
+import { ORDERS_AND_INSTRUMENTS } from '@/lib/lessons-orders';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 /**
@@ -29,6 +32,8 @@ export type LessonPicture = { label: string; caption: string } & (
   | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string; tone?: 'quiet' | 'accent' | 'positive' | 'negative' }>; of: number; mark?: { at: number; name: string } }
   /** A shape with its parts named on it (`MarkedChart`), and signs to tick off under it. */
   | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
+  /** What a trade makes or loses at each end price (`PayoffChart`): the line's corners, and the words for its gain, its loss, its break-even and its foot. */
+  | { kind: 'payoff'; points: PayoffPoint[]; gain?: string; lose?: string; even?: string; across: string }
   /** A drawing of its own, for an idea no chart above can show (`LessonSketch`). */
   | ({ kind: 'sketch'; /** Short sentences under the drawing that say how to read it. */ note?: string[] } & Sketch)
 );
@@ -60,6 +65,8 @@ export const TRY_SCREENS = {
   compound: { name: 'Calculators, Compound interest', href: '/calculators' },
   averaging: { name: 'Calculators, Dollar-cost averaging', href: '/calculators' },
   disclaimer: { name: 'Disclaimer', href: '/disclaimer' },
+  commodities: { name: 'Commodities', href: '/commodities' },
+  'check-a-trade': { name: 'Portfolio, Check a trade first', href: '/portfolio' },
 } as const;
 export type TryScreen = keyof typeof TRY_SCREENS;
 
@@ -69,7 +76,7 @@ export type LessonCardData =
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
-  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; /** A short list under the reading, a name and a line each: with a small silent picture (`art`), one under another; without, two across. */ rows?: Array<{ name: string; second: string; art?: Sketch }>; tryIt: { /** `none` when no screen in Lyra shows the idea: `does` then says so, and the row opens nothing. */ screen: TryScreen | 'none'; /** What to do there. Empty when the screen's name says it all. */ does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk' } }
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; /** A short list under the reading, a name and a line each: with a small silent picture (`art`), one under another; without, two across. */ rows?: Array<{ name: string; second: string; art?: Sketch }>; tryIt: { screen: TryScreen; /** What to do there. Empty when the screen's name says it all. */ does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk'; /** More lines under the row, a sentence each, for what the screen leaves out. */ note?: string[] } | { /** Lyra has nowhere to try this: one plain line that says so, and the row opens nothing. */ says: string } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -81,6 +88,7 @@ export interface Lesson {
   /**
    * A stable id, never reused or renamed: links from outside the app (the weekly note's "Worth exploring"
    * buttons) open a lesson by it, as /education/lesson/<track>/<id>, whatever its place in the track.
+   * A finished lesson is saved on the device by it too (learn-progress.ts), so no two lessons in any track share one.
    */
   id: string;
   title: string;
@@ -972,7 +980,7 @@ export const TRACKS: Track[] = [
                 { says: 'Decades ago', at: [28, 120], look: 'quiet' },
                 { says: 'Today', at: [250, 120], lean: 'end', look: 'quiet' },
               ],
-              keys: [{ name: 'A fall of 10% or more', slot: 2 }],
+              keys: [{ name: 'A fall of 10% or more', slot: 1 }],
             },
             line: 'On the American index, a 10% fall is routine.',
             lines: [
@@ -1129,7 +1137,7 @@ export const TRACKS: Track[] = [
               'Missing the 10 worst instead would have left more, not less.',
               '6 of the 10 best fell within two weeks of the 10 worst, so stepping out of one often means missing the other.',
             ],
-            tryIt: { screen: 'none', does: 'Lyra has no screen that shows this' },
+            tryIt: { says: 'Lyra has no screen that shows this' },
           },
           {
             kind: 'question',
@@ -1363,7 +1371,7 @@ export const TRACKS: Track[] = [
                 { says: 'Year 1', at: [0, 148], look: 'quiet' },
                 { says: 'Year 3', at: [256, 148], lean: 'end', look: 'quiet' },
               ],
-              keys: [{ name: 'Money added', slot: 1 }, { name: 'Mix put back', slot: 2 }],
+              keys: [{ name: 'Money added', slot: 0 }, { name: 'Mix put back', slot: 1 }],
             },
             line: 'The plan for a fall is written before the fall.',
             lines: [
@@ -1648,7 +1656,7 @@ export const TRACKS: Track[] = [
                 { line: '28,132 250,132', ink: 'rule', dash: '4 3' },
                 { says: '70', at: [0, 136], look: 'quiet' },
                 { line: '28,145.6 55.8,128.6 83.5,121.8 111.2,115 139,120.1 166.8,113.3 194.5,118.4 222.2,125.2 250,152.4', ink: 'one', thick: 2.5 },
-                { says: 'Above 70 for six weeks', at: [139, 112], lean: 'middle' },
+                { says: 'Above 70 for six weeks', at: [139, 108], lean: 'middle' },
                 { dot: [250, 152.4], ink: 'two' },
                 { says: 'Back under 70', at: [242, 168], lean: 'end' },
                 { says: 'Week 1', at: [28, 186], look: 'quiet' },
@@ -1708,7 +1716,7 @@ export const TRACKS: Track[] = [
                 { says: 'Week 10', at: [250, 184], lean: 'end', look: 'quiet' },
               ],
               label: 'The price turns in week 5 and the MACD line crosses its signal line in week 7, two weeks later',
-              keys: [{ name: 'MACD line', slot: 1 }, { name: 'Signal line', slot: 2 }],
+              keys: [{ name: 'MACD line', slot: 0 }, { name: 'Signal line', slot: 1 }],
               caption: 'A made-up share over ten weeks',
             },
             line: 'The cross comes after the turn.',
@@ -2569,6 +2577,8 @@ export const TRACKS: Track[] = [
       },
     ],
   },
+  ORDERS_AND_INSTRUMENTS,
+  DIVIDENDS_AND_TAX,
 ];
 
 export function getTrack(id: string): Track | undefined {

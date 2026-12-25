@@ -1,16 +1,24 @@
+import { DID_IT_PAY_STATES } from './did-it-pay-states';
 import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
+import { TWIN_STATES } from './twin-states';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { ASK_CARD_STATES } from './ask-card-states';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
+import { LESSON_ORDERS_STATES } from './lesson-orders-states';
 import { LESSONS_LIST_STATES } from './lessons-list-states';
 import { LINE_STATES } from './line-states';
+import { MODEL_LAB_STATES } from './model-lab-states';
+import { MOOD_STATES } from './mood-states';
 import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
+import { HOW_IT_WORKS_STATES } from './how-it-works-states';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
+import { VERDICT_STATES } from './verdict-states';
 
 /**
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
@@ -44,7 +52,7 @@ const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
 /** A screen is an address and, for a sheet or a card state, the steps that reach it. `only` names the account states it exists in. */
-type Screen = { name: string; path: string; only?: string[]; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; open?: (page: Page) => Promise<void> };
+type Screen = { name: string; path: string; only?: string[]; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; /** Dark at 320 as well, the narrowest phone, where a faint colour or a lost edge shows first. */ darkAt320?: boolean; open?: (page: Page) => Promise<void> };
 const SCREENS: Screen[] = [
   { name: 'account-notifications', path: '/account/notifications' },
   {
@@ -56,6 +64,10 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'account-messages', path: '/account/messages' },
+  {
+    name: 'practice-trade-form', path: '/paper-bot?symbol=NVDA', only: ['alerts-on'], darkToo: true,
+    open: async (page) => { await expect(page.getByRole('heading', { level: 1, name: 'Practice trade' })).toBeVisible(); },
+  },
   { name: 'telegram-connected', path: '/telegram' },
   {
     name: 'alerts-sheet-one-name', path: '/watchlist',
@@ -72,13 +84,13 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'watchlist', path: '/watchlist' },
-  { name: 'home', path: '/' },
+  { name: 'home', path: '/', darkAt320: true },
   // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
   { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
-  { name: 'portfolio', path: '/portfolio' },
+  { name: 'portfolio', path: '/portfolio', darkAt320: true },
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.
-  { name: 'stock-page', path: '/tickers/NVDA', only: ['alerts-on'] },
+  { name: 'stock-page', path: '/tickers/NVDA', only: ['alerts-on'], darkAt320: true },
   {
     // One reader has kept four pretend trades, the other none.
     name: 'track-record-pretend-trades', path: '/track-record',
@@ -106,6 +118,8 @@ const toTheGoal = async (page: Page) => {
   await expect(page.getByText(ROAD_OR_FAILED).first()).toBeVisible({ timeout: 30_000 });
 };
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
+  // Ask, opened from Ones to watch.
+  ...ASK_CARD_STATES,
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
   {
     name: 'telegram-link-waiting', path: '/telegram', user: reader('new-reader@example.test'), before: pairing(600_000),
@@ -151,6 +165,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
+  ...VERDICT_STATES,
   { name: 'stronger-flags', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN) },
   {
     name: 'stronger-flags-band', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
@@ -199,18 +214,29 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(page.getByText('Measuring the record...')).toBeVisible();
     },
   },
+  ...TWIN_STATES,
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  // How Lyra works, closed and opened.
+  ...HOW_IT_WORKS_STATES,
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
+  { name: 'all-six-measures', path: '/transparency/measures', user: reader('alerts-reader@example.test'), darkToo: true },
   // The marks on your line and the list under it.
   ...LINE_STATES,
+  // The Model Lab, from the question to a finished run.
+  ...MODEL_LAB_STATES,
   // A small chart for each holding.
   ...TILE_STATES,
   // Learn, Account, Support and Live trading as each page opens.
   ...LEARN_ACCOUNT_STATES,
+  ...LESSON_ORDERS_STATES,
   // Every lesson as a tile led by its picture.
   ...LESSONS_LIST_STATES,
   ...SPAN_STATES,
+  // One pretend trade as its own page: it paid, it did not, sold early, and no result yet.
+  ...DID_IT_PAY_STATES,
+  // Market mood: the page, each state it has, Home's row and the World board's card.
+  ...MOOD_STATES,
 ];
 
 /** A finger needs 44px. */
@@ -267,7 +293,7 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of screen.darkToo ? (['light', 'dark'] as const) : themesAt(width)) {
+    for (const theme of screen.darkToo || (screen.darkAt320 && width === 320) ? (['light', 'dark'] as const) : themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });
