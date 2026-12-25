@@ -126,7 +126,7 @@ describe('Your holdings in depth', () => {
     render(<SimpleHoldings holdings={[holding('ZZZZ', { marketValue: 500 })]} signals={[]} tickers={[]} />);
     fireEvent.click(screen.getByRole('button', { name: 'ZZZZ details' }));
     expect(screen.getByText(/Lyra does not score ZZZZ/)).toBeTruthy();
-    expect(screen.getByText('$500.00')).toBeTruthy();
+    expect(screen.getByText('US$500.00')).toBeTruthy();
   });
 
   it('keeps Home short and names how many more are on Portfolio', () => {
