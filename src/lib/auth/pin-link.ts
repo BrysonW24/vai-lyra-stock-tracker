@@ -63,10 +63,10 @@ export function takeForgotEmail(): string {
 export const SEND_GAP_MS = 60_000;
 const SENT_KEY = 'lyra_pin_link_sent';
 
-/** A link was asked for at `now`. Kept in this tab, so a reload or a different email waits the same. */
+/** A link was asked for at `now`. Kept in this browser, so a reload or a different email waits the same. It holds a time and nothing else. */
 export function noteLinkAsked(now: number): void {
   try {
-    sessionStorage.setItem(SENT_KEY, String(now));
+    window.localStorage.setItem(SENT_KEY, String(now));
   } catch {
     // A browser that keeps nothing: there is no wait to keep.
   }
@@ -75,7 +75,7 @@ export function noteLinkAsked(now: number): void {
 /** How long until the next ask may go, in ms. 0 when it may go now. */
 export function sendWaitMs(now: number): number {
   try {
-    const at = Number(sessionStorage.getItem(SENT_KEY));
+    const at = Number(window.localStorage.getItem(SENT_KEY));
     if (!Number.isFinite(at) || at <= 0 || at > now) return 0;
     return Math.max(0, at + SEND_GAP_MS - now);
   } catch {

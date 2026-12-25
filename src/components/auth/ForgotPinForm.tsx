@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mail, Search, Smartphone } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { useIsNativeShell } from '@/lib/native/platform';
 import { emailProblem } from '@/components/forms/checks';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, EmptyState, ICON, Notice } from '@/components/ScreenKit';
@@ -11,6 +12,8 @@ import { noteLinkAsked, notePinLinkAsked, plainPinError, sendWaitMs, takeForgotE
 
 /** Not in the drawing: the words for asking again too soon. */
 const WAIT = 'Wait a minute, then send it again.';
+/** The site's address, as a person types it. */
+const SITE = 'lyra.vivacityai.com.au';
 const TEXT_LINK = 'inline-flex min-h-11 items-center justify-center px-3 text-sm font-semibold text-blue-info hover:underline';
 
 /**
@@ -19,6 +22,8 @@ const TEXT_LINK = 'inline-flex min-h-11 items-center justify-center px-3 text-sm
  */
 export function ForgotPinForm() {
   const supabase = createSupabaseBrowserClient();
+  // The emailed link opens in Safari, not in the iPhone app, so the app sends none: it says where to do this.
+  const inApp = useIsNativeShell();
   const [email, setEmail] = useState('');
   const [problem, setProblem] = useState<string>();
   const [failed, setFailed] = useState<string | null>(null);
@@ -72,6 +77,13 @@ export function ForgotPinForm() {
       {!supabase ? (
         <>
           <Notice headline="Solo mode: there are no accounts here." lines={['There is no account PIN to change.']} />
+          <div className="mt-auto grid gap-2 pt-2">
+            <Action block href="/auth/login">Back to sign in</Action>
+          </div>
+        </>
+      ) : inApp ? (
+        <>
+          <Notice headline="Do this in Safari" lines={[`Open ${SITE} in Safari and press Forgot your PIN?`, 'Your new PIN then works here too.']} />
           <div className="mt-auto grid gap-2 pt-2">
             <Action block href="/auth/login">Back to sign in</Action>
           </div>

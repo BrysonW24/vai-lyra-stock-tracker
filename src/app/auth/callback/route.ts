@@ -25,7 +25,10 @@ export async function GET(request: Request) {
 
   // An old or used link comes back with no code.
   if (!code) {
-    return askedForPin ? linkDidNotWork() : NextResponse.redirect(`${origin}/auth/login?error=missing_code`);
+    if (askedForPin) return linkDidNotWork();
+    // Opened somewhere the link was not asked for: sign in says it did not work, where there is a way to ask again.
+    const expired = searchParams.get('error_code') === 'otp_expired';
+    return NextResponse.redirect(`${origin}/auth/login?error=${expired ? 'confirm_failed' : 'missing_code'}`);
   }
 
   const supabase = await createSupabaseServerClient();

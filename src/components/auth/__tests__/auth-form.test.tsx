@@ -14,6 +14,7 @@ vi.mock('@/lib/supabase/client', () => ({
 import { AuthForm, plainAuthError } from '@/components/auth/AuthForm';
 import { cardChatReader, keepCardChat, keptCardChat } from '@/components/chat/card-answers';
 import SupportPage from '@/app/support/page';
+import LoginPage from '@/app/auth/login/page';
 import { takeForgotEmail } from '@/lib/auth/pin-link';
 
 afterEach(() => {
@@ -112,6 +113,15 @@ describe('sign in', () => {
     const support = document.body.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(support).toContain('On sign in, press Forgot your PIN?');
     expect(support).not.toContain('cannot reset a PIN');
+  });
+
+  it('tells a reader whose link failed to sign in or press Forgot your PIN?', async () => {
+    render(await LoginPage({ searchParams: Promise.resolve({ error: 'confirm_failed' }) }));
+    const said = document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(said).toContain('That link did not work.');
+    expect(said).toContain('Sign in, or press Forgot your PIN?');
+    expect(said).not.toContain('sign up again');
+    expect(screen.getByRole('link', { name: 'Forgot your PIN?' })).toBeTruthy();
   });
 
   it('draws no Forgot your PIN link on create an account', () => {

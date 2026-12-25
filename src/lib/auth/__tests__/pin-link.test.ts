@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeNewPin, hasMark, keepForgotEmail, linkIsSpent, NEW_PIN_OPEN, newPinOpenCookie, noteLinkAsked, notePinLinkAsked, PIN_LINK_ASKED, pinLinkAskedCleared, plainPinError, SEND_GAP_MS, sendWaitMs, takeForgotEmail } from '@/lib/auth/pin-link';
 
-afterEach(() => sessionStorage.clear());
+afterEach(() => {
+  sessionStorage.clear();
+  window.localStorage.removeItem('lyra_pin_link_sent');
+});
 
 describe('the marks that carry a forgotten PIN between its steps', () => {
   it('reads a mark only when it is exactly on', () => {
@@ -51,7 +54,7 @@ describe('the wait between asks', () => {
   });
 
   it('ignores a note it cannot read, or one from after now', () => {
-    sessionStorage.setItem('lyra_pin_link_sent', 'soon');
+    window.localStorage.setItem('lyra_pin_link_sent', 'soon');
     expect(sendWaitMs(NOW)).toBe(0);
     noteLinkAsked(NOW + 5_000);
     expect(sendWaitMs(NOW)).toBe(0);

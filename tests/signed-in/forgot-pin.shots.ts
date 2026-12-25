@@ -59,8 +59,18 @@ for (const width of [320, 375, 1280]) {
       await page.context().addCookies([{ name: 'lyra_new_pin', value: '1', domain: 'localhost', path: '/auth' }]);
       await page.goto('/auth/new-pin');
       await expect(page.getByRole('progressbar', { name: 'Forgot your PIN' })).toHaveAttribute('aria-valuetext', '3 of 3');
-      await page.getByLabel(/^New PIN/).fill('2468');
+      // One real field drawn as six boxes: typing fills them from the left, and a paste of all six lands whole.
+      const newPin = page.getByLabel('New PIN');
+      await newPin.click();
+      await page.keyboard.type('2468');
+      await expect(page.locator('[data-pin-boxes]').first().locator('[data-pin-box="filled"]')).toHaveCount(4);
+      const boxes = await page.locator('[data-pin-boxes]').first().locator('[data-pin-box]').evaluateAll((all) => all.map((box) => box.getBoundingClientRect()).map(({ width, height }) => ({ width: Math.round(width), height: Math.round(height) })));
+      expect(boxes).toHaveLength(6);
+      for (const box of boxes) expect(box, `a PIN box at ${width}`).toMatchObject({ height: 52 });
+      expect(Math.min(...boxes.map((box) => box.width)), `the narrowest PIN box at ${width}`).toBeGreaterThanOrEqual(32);
       await shot('4-new-pin');
+      await page.keyboard.press('Backspace');
+      await expect(page.locator('[data-pin-boxes]').first().locator('[data-pin-box="filled"]')).toHaveCount(3);
 
       // Typed twice: a different second PIN saves nothing.
       await page.getByLabel(/^New PIN/).fill('246810');

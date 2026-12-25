@@ -8,15 +8,15 @@ import { forgetOwner } from '@/lib/device-owner';
 import { fillFromAccount } from '@/lib/own-from-account';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, EmptyState, ICON, Notice } from '@/components/ScreenKit';
-import { PageHeader, StepHeader, TextField } from '@/components/ScreenKitForms';
+import { PageHeader, StepHeader } from '@/components/ScreenKitForms';
+import { PinBoxes } from '@/components/auth/PinBoxes';
 import { closeNewPin, linkIsSpent, plainPinError } from '@/lib/auth/pin-link';
 
 const TEXT_LINK = 'inline-flex min-h-11 items-center justify-center px-3 text-sm font-semibold text-blue-info hover:underline';
-const digitsOnly = (typed: string) => typed.replace(/\D/g, '').slice(0, 6);
 
 /**
  * Choose a new PIN, step 3 of 3, and what follows (auth-forgot-pin-b-v3.html, frames 4, 5 and 9). `ready` is the
- * server's word that the emailed link was opened here and signed the reader in. The PIN is typed twice. Signing
+ * server's word that the emailed link was opened here and signed the reader in. The PIN is typed twice, each time in six drawn boxes over one real field. Signing
  * out other devices is offered once the PIN is saved, never done for the reader.
  */
 export function NewPinForm({ ready }: { ready: boolean }) {
@@ -118,32 +118,27 @@ export function NewPinForm({ ready }: { ready: boolean }) {
     );
   }
 
-  const type = show ? 'text' : 'password';
   return (
     <div className={frame}>
       <PageHeader large title="Choose a new PIN" mark={<BrandLogo size={32} />} />
       <StepHeader step={3} of={3} label="Forgot your PIN" />
       <form ref={box} onSubmit={save} noValidate className="flex flex-1 flex-col gap-3">
-        <TextField
-          label={<>New PIN<span className="sr-only"> (6 digits, numbers only)</span></>}
-          type={type}
-          inputMode="numeric"
-          placeholder="6 digits"
+        <PinBoxes
+          label="New PIN"
+          name="pin"
+          show={show}
           hint="6 digits, numbers only"
           value={pin}
-          onChange={(typed) => { setPin(digitsOnly(typed)); if (problems.pin) setProblems((was) => ({ ...was, pin: undefined })); }}
+          onChange={(typed) => { setPin(typed); if (problems.pin) setProblems((was) => ({ ...was, pin: undefined })); }}
           error={problems.pin}
-          input={{ name: 'pin', autoComplete: 'new-password', pattern: '[0-9]*' }}
         />
-        <TextField
+        <PinBoxes
           label="Type it again"
-          type={type}
-          inputMode="numeric"
-          placeholder="6 digits"
+          name="again"
+          show={show}
           value={again}
-          onChange={(typed) => { setAgain(digitsOnly(typed)); if (problems.again) setProblems((was) => ({ ...was, again: undefined })); }}
+          onChange={(typed) => { setAgain(typed); if (problems.again) setProblems((was) => ({ ...was, again: undefined })); }}
           error={problems.again}
-          input={{ name: 'again', autoComplete: 'new-password', pattern: '[0-9]*' }}
         />
         <div className="mt-auto grid gap-2 pt-2">
           <Action type="submit" block disabled={saving}>

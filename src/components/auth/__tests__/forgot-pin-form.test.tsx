@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const resetPasswordForEmail = vi.fn();
 let accounts = true;
+let inApp = false;
+vi.mock('@/lib/native/platform', () => ({ useIsNativeShell: () => inApp }));
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => accounts,
   createSupabaseBrowserClient: () => (accounts ? { auth: { resetPasswordForEmail } } : null),
@@ -17,7 +19,9 @@ afterEach(() => {
   cleanup();
   resetPasswordForEmail.mockReset();
   sessionStorage.clear();
+  window.localStorage.removeItem('lyra_pin_link_sent');
   accounts = true;
+  inApp = false;
 });
 
 const email = () => screen.getByLabelText('Email') as HTMLInputElement;
@@ -99,7 +103,7 @@ describe('Forgot your PIN, step 2', () => {
   });
 
   /** The tab's note of the last ask, moved back so the minute has passed. */
-  const aMinuteLater = () => sessionStorage.setItem('lyra_pin_link_sent', String(Date.now() - SEND_GAP_MS - 1));
+  const aMinuteLater = () => window.localStorage.setItem('lyra_pin_link_sent', String(Date.now() - SEND_GAP_MS - 1));
 
   it('does not ask again inside a minute, and says to wait', async () => {
     await sent();
@@ -156,6 +160,20 @@ describe('Forgot your PIN, step 2', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
     expect(email().value).toBe('sam@example.com');
     expect(screen.getByRole('button', { name: 'Email me a link' })).toBeTruthy();
+  });
+});
+
+describe('Forgot your PIN in the iPhone app', () => {
+  it('says to do it in Safari, gives the address, and sends nothing', () => {
+    inApp = true;
+    render(<ForgotPinForm />);
+    expect(words()).toContain('Do this in Safari');
+    expect(words()).toContain('lyra.vivacityai.com.au');
+    expect(words()).toContain('Your new PIN then works here too.');
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email me a link' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(resetPasswordForEmail).not.toHaveBeenCalled();
   });
 });
 

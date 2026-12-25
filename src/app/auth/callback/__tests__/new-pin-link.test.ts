@@ -62,8 +62,16 @@ describe('the page an emailed link opens', () => {
     const failed = await open();
     expect(failed.headers.get('location')).toBe('http://localhost/auth/login?error=confirm_failed');
 
-    const noCode = await open(undefined, 'http://localhost/auth/callback?error=access_denied&error_code=otp_expired');
+    const noCode = await open(undefined, 'http://localhost/auth/callback');
     expect(noCode.headers.get('location')).toBe('http://localhost/auth/login?error=missing_code');
     expect(setCookies(noCode)).not.toContain(NEW_PIN_OPEN);
+  });
+
+  it('sends an old link opened elsewhere to sign in, saying it did not work', async () => {
+    const old = await open(undefined, 'http://localhost/auth/callback?error=access_denied&error_code=otp_expired');
+    expect(old.headers.get('location')).toBe('http://localhost/auth/login?error=confirm_failed');
+    expect(setCookies(old)).not.toContain(NEW_PIN_OPEN);
+    const other = await open(undefined, 'http://localhost/auth/callback?error=access_denied&error_code=something_else');
+    expect(other.headers.get('location')).toBe('http://localhost/auth/login?error=missing_code');
   });
 });
