@@ -5,7 +5,9 @@ import { AppShell } from '@/components/AppShell';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import { SoloWatchlistMetrics } from '@/components/watchlist/LocalWatchRules';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
-import { getDashboardData } from '@/lib/data';
+import { TourWatchlist } from '@/components/watchlist/TourWatchlist';
+import { getDashboardData, getSampleWatchlist } from '@/lib/data';
+import { TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
 import { groupsBySymbol } from '@/lib/group-names';
 import { WatchlistAlerts } from '@/components/watchlist/BookAlerts';
 import { WatchlistHeading } from '@/components/watchlist/WatchlistIntro';
@@ -23,6 +25,17 @@ export default async function WatchlistPage() {
   // Static demo watchlist rows are a market showcase, not this Solo user's watchlist: Solo rows
   // are built in the browser by WatchTriggers.
   const watchlist = soloMode ? [] : data.watchlist;
+  // Only a visitor on Look around has one: their list opens on the sample.
+  const sample = data.lookAround ? await getSampleWatchlist() : null;
+  if (sample) {
+    return (
+      <AppShell data={data}>
+        <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:max-w-none xl:pb-6">
+          <TourWatchlist sample={sample} signals={data.signals} groups={groupsBySymbol(data.tickers ?? [])} simple={simple} start={tourShown((await cookies()).get(TOUR_NAMES_COOKIE)?.value)} />
+        </div>
+      </AppShell>
+    );
+  }
   return (
     <AppShell data={data}>
       {/* One order on every width: the count, one line to add a name, the list, then one muted

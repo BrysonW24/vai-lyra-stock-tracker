@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { clientIp } from '@/lib/api/ai-guard';
 import { sendEmail } from '@/lib/email/resend';
 import { confirmSubscriptionEmail } from '@/lib/email/subscribe-templates';
@@ -39,12 +40,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Too many attempts - try again in a few minutes.' }, { status: 429, headers: { 'retry-after': String(limited.retryAfterSec) } });
   }
 
-  let body: SubscribeBody;
-  try {
-    body = (await request.json()) as SubscribeBody;
-  } catch {
-    return bad('Send JSON.');
-  }
+  const { body, tooLarge } = await readJsonCapped<SubscribeBody>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return bad('That is too much to send at once, so nothing was saved.', 413);
+  if (!body) return bad('Send JSON.');
   const channel = body.channel === 'telegram' || body.channel === 'email' ? (body.channel as SubscribeChannel) : null;
   if (!channel) return bad('Choose Telegram or email.');
 

@@ -3,7 +3,7 @@ import { behindItsRegion, dayChangeSince, type InstrumentMove, type RegionMoves,
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
+import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, regionStatus, sessionLabel } from '@/lib/world/text';
 import { panelClass } from '@/lib/ui';
 import { UpdateRow } from './UpdateRow';
 import { ChevronRight } from 'lucide-react';
@@ -99,6 +99,7 @@ function Row({ move, against }: { move: InstrumentMove; against: string | null }
         <span className="block text-xs text-ink-3">
           {formatLevel(move)} · five days {formatChange(move.change5d, move.unit)} · {move.market}
           {move.trading ? ' · live' : ''}
+          {move.movingAt ? <> · at <LocalTime iso={move.movingAt} /></> : null}
           {own ? ` · ${sessionLabel(own)}` : ''}
           {since ? ` · change since ${sessionLabel(since)}` : ''}
         </span>
@@ -129,11 +130,11 @@ function RegionCard({ region, mood }: { region: RegionMoves; mood?: CryptoMood |
   const { current, earlier, futures } = regionParts(region);
   // A region read only through its futures has no close to name: the futures carry their own date.
   const cash = current.length > 0 || earlier.length > 0;
-  // The macro gauges trade on different calendars, so the card names the day its undated rows are from.
-  const status = region.region === 'macro' ? `${sessionLabel(region.session)} unless dated` : !cash ? '' : region.trading ? 'Trading now' : `${sessionLabel(region.session)} close`;
   // Do not mix yesterday's holiday closes, later sessions or overnight futures into the breadth count.
   const sameDay = current.filter((move) => move.session === region.session && move.change1d !== null);
   const index = sameDay.find((move) => move.kind === 'index');
+  // The macro gauges trade on different calendars, so the card names the day its undated rows are from.
+  const status = region.region === 'macro' ? `${sessionLabel(region.session)} unless dated` : !cash ? '' : regionStatus(region, index ? [index] : sameDay);
   const up = sameDay.filter((move) => move.change1d! > 0).length;
   const down = sameDay.filter((move) => move.change1d! < 0).length;
   const breadth = index && sameDay.length > 1 && up !== down ? `${Math.max(up, down)} of ${sameDay.length} ${up > down ? 'up' : 'down'}` : '';
@@ -146,7 +147,12 @@ function RegionCard({ region, mood }: { region: RegionMoves; mood?: CryptoMood |
       <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-1 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{region.region === 'macro' ? MACRO_TITLE : region.label}</span>
-          <span className="block text-xs text-ink-3">{[line, status].filter(Boolean).join(' · ')}</span>
+          <span className="block text-xs text-ink-3">
+            {line}
+            {lead?.movingAt ? <> at <LocalTime iso={lead.movingAt} /></> : null}
+            {line && status ? ' · ' : ''}
+            {status}
+          </span>
         </span>
         {figure && (
           <span className="max-w-[45%] text-right">

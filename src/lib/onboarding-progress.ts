@@ -2,30 +2,28 @@
  * Resumable onboarding. We checkpoint the in-progress onboarding (the chosen path, every answer
  * entered, the current step, and the phase) to localStorage on each change, so a user who leaves
  * and comes back picks up exactly where they left off instead of starting over. Cleared on
- * completion. Per-device (localStorage); the durable per-user mirror is the Supabase
+ * completion. Per account on this device (localStorage); the durable per-user mirror is the Supabase
  * onboarding_progress row written at finish.
  */
 import type { OnboardingState } from './onboarding';
 import { SETUP_PATHS } from './onboarding';
+import { accountHere, isVisitor, readOwn, removeOwn, writeOwn } from './device-owner';
 
 const KEY = 'lyra.onboarding.progress';
 
-export type OnboardingPhase = 'reveal' | 'primer' | 'questionnaire' | 'homescreen' | 'complete';
+export type OnboardingPhase = 'brought' | 'reveal' | 'primer' | 'questionnaire' | 'homescreen' | 'complete';
 
 export interface OnboardingProgress {
   state: OnboardingState;
   currentStep: number;
   phase: OnboardingPhase;
   savedAt: string;
+  /** Begun with nobody signed in. An account it came along to checks it before it resumes. */
+  visitor?: boolean;
 }
 
 export function saveOnboardingProgress(progress: OnboardingProgress): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(progress));
-  } catch {
-    /* storage unavailable - ignore */
-  }
+  writeOwn(KEY, JSON.stringify(isVisitor() ? { ...progress, visitor: true } : progress));
 }
 
 /**
@@ -34,9 +32,13 @@ export function saveOnboardingProgress(progress: OnboardingProgress): void {
  * path (so a removed step - e.g. the AI step we moved out - never strands a returning user).
  */
 export function loadOnboardingProgress(): OnboardingProgress | null {
-  if (typeof window === 'undefined') return null;
+  const saved = read();
+  return saved?.visitor && accountHere() ? null : saved;
+}
+
+function read(): OnboardingProgress | null {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = readOwn(KEY);
     if (!raw) return null;
     const p = JSON.parse(raw) as OnboardingProgress;
     if (!p?.state || p.phase === 'complete') return null;
@@ -50,10 +52,30 @@ export function loadOnboardingProgress(): OnboardingProgress | null {
 }
 
 export function clearOnboardingProgress(): void {
-  if (typeof window === 'undefined') return;
+  removeOwn(KEY);
+}
+
+/** True when a setup begun by a visitor came along to this account (device-owner.ts) and nobody has settled it. */
+export const broughtByVisitor = (): boolean => accountHere() !== null && Boolean(read()?.visitor);
+
+/**
+ * Settles that setup. An account with no setup of its own gets it, opening on what it has, and nothing is saved to the
+ * account before the reader says so. An account that has one, or cannot say, starts fresh.
+ */
+export async function settleBrought(): Promise<void> {
+  const id = accountHere();
+  let none = false;
   try {
-    window.localStorage.removeItem(KEY);
+    const response = await fetch('/api/onboarding', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
+    const body = (await response.json()) as { ok?: boolean; profile?: unknown; strategy?: unknown };
+    none = response.ok && body?.ok === true && body.profile === null && !body.strategy;
   } catch {
-    /* ignore */
+    /* not known, so it is not brought */
   }
+  if (accountHere() !== id) return;
+  const saved = read();
+  if (!saved?.visitor) return;
+  const answered = (saved.state.firstQuestion ?? 0) > 0;
+  if (none && answered) saveOnboardingProgress({ ...saved, visitor: undefined, phase: 'brought' });
+  else clearOnboardingProgress();
 }

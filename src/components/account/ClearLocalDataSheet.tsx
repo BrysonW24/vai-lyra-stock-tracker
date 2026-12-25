@@ -26,6 +26,7 @@ export function DownloadCopyButton({ className = '', row = false }: { className?
         group="discover"
         name={DOWNLOAD_COPY_LABEL}
         onClick={save}
+        chevron
         after={note ? <p role="status" className="pb-2 text-xs leading-snug text-ink-2">{note}</p> : null}
       />
     );

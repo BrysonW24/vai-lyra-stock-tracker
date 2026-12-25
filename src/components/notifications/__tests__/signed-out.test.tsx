@@ -67,6 +67,8 @@ describe('notification settings, signed out', () => {
     const switches = within(settings).getAllByRole('switch');
     // This phone and the four categories are in view, as drawn. The other switches are in the signed-in More alerts sheet.
     expect(switches.map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['This phone', 'My holdings', 'My watchlist', 'Price levels I set', 'Paper bot']);
+    // The scanner sends no watchlist moves or score rules, so the switch says so.
+    expect(within(screen.getByRole('switch', { name: 'My watchlist' }).closest('li')!).getByText('Moves and score rules, not sent yet')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'More alerts' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
     expect(screen.queryByRole('dialog')).toBeNull();

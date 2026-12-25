@@ -19,7 +19,7 @@ vi.mock('@/lib/local-day-server', () => ({ savedZone: async () => null }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const SOLO = 'Solo does not have the calendar yet.';
 const FAILED = 'The calendar could not be read just now.';
@@ -37,7 +37,8 @@ describe('/calendar', () => {
     expect(screen.queryByText('NVDA Earnings')).toBeNull();
   });
 
-  it('on the main site, a read with no rows is still an empty calendar', async () => {
+  it('on the main site, a read with no rows and no ABS or RBA date due is still an empty calendar', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2028-03-01T00:00:00Z') });
     reads.data.mockResolvedValue(dashboard('supabase'));
     reads.calendar.mockResolvedValue({ events: [], source: 'live', updatedAt: null });
     render(await CalendarPage());

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /** Portfolio's first card (portfolio-v3.html): the holdings against the S&P 500, as one line or a line for each holding. */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { takeHandOver } from '@/lib/hand-over';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { requestHoldingActions } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
@@ -48,6 +49,7 @@ describe('a book in US dollars', () => {
     expect(card.getAttribute('aria-busy')).toBe('true');
     expect(within(card).getByText('Reading the daily prices')).toBeTruthy();
     expect(within(card).queryByRole('img')).toBeNull();
+    expect(within(card).queryByText(/Yahoo/)).toBeNull();
 
     expect(await within(card).findByText('+30.0 points')).toBeTruthy();
     expect(card.getAttribute('aria-busy')).toBeNull();
@@ -55,6 +57,7 @@ describe('a book in US dollars', () => {
     expect(within(card).getByText('+50.0% against +20.0%')).toBeTruthy();
     expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Price only on both sides: no dividends in either.')).toBeTruthy();
+    expect(within(card).getByText('Daily closes: Yahoo Finance')).toBeTruthy();
     expect(radio(card, 'You').getAttribute('aria-checked')).toBe('true');
     expect(radio(card, 'Since bought').getAttribute('aria-checked')).toBe('true');
     expect(within(card).getByRole('img', { name: 'Your return since you bought, +50.0%, against the same money in the S&P 500, +20.0%' })).toBeTruthy();
@@ -144,7 +147,13 @@ describe('a book in US dollars', () => {
     expect(within(card).getByText('1 of your 2 holdings, 75% of their value.')).toBeTruthy();
     expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Left out: AMD (no purchase date).')).toBeTruthy();
-    expect(within(card).getByRole('link', { name: 'Open AMD to add its purchase date' }).getAttribute('href')).toBe('/holdings?date=AMD');
+    const way = within(card).getByRole('link', { name: 'Open AMD to add its purchase date' });
+    expect(way.getAttribute('href')).toBe('/holdings');
+    // Its own box, so the line of actions keeps its height.
+    expect(way.parentElement!.classList.contains('contents')).toBe(false);
+    document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+    fireEvent.click(way);
+    expect(takeHandOver('purchase-date')).toBe('AMD');
   });
 });
 
@@ -194,7 +203,7 @@ describe('a book with no purchase dates, as a broker file brings it', () => {
 
 describe('holdings that are not the reader\'s own', () => {
   it('takes its names from the page: the region, the figure and the switch', async () => {
-    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together' };
+    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together', bought: 'Since each was bought', held: 'the sample holdings', buyDay: 'the day it was bought' };
     render(<AgainstIndexCard holdings={[held({})]} labels={labels} />);
     const card = screen.getByRole('region', { name: 'Sample holdings against the S&P 500' });
     expect(await within(card).findByText('A sample against the S&P 500')).toBeTruthy();
@@ -209,6 +218,8 @@ describe('when the figures cannot be read', () => {
     render(<AgainstIndexCard holdings={[held({})]} />);
     const card = theCard();
     expect(await within(card).findByText('The S&P 500 could not be read just now.')).toBeTruthy();
+    // Nothing was read, so no source is named.
+    expect(within(card).queryByText(/Yahoo/)).toBeNull();
     expect(within(card).getByText('So no chart is drawn, and nothing here is a sample.')).toBeTruthy();
     expect(within(card).queryByRole('img')).toBeNull();
     expect(card.textContent).not.toMatch(/points/);
@@ -223,6 +234,26 @@ describe('when the figures cannot be read', () => {
     expect(await within(card).findByText('+30.0 points')).toBeTruthy();
     expect(within(card).getByText('No line is drawn: the daily prices of every holding counted could not be read.')).toBeTruthy();
     expect(within(card).queryByRole('img')).toBeNull();
+  });
+
+  it('names no source when the answer came back with no closes in it', async () => {
+    frame.mockResolvedValue({ audPerUsd: null, rateSession: null, indices: { USD: null, AUD: null } });
+    closes.mockResolvedValue({});
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    const card = theCard();
+    await waitFor(() => expect(card.getAttribute('aria-busy')).toBeNull());
+    expect(within(card).queryByRole('img')).toBeNull();
+    expect(within(card).queryByText(/Yahoo/)).toBeNull();
+  });
+
+  it.each([
+    ['only the index', { USD: index, AUD: null }, {}],
+    ["only a holding's closes", { USD: null, AUD: null }, { NVDA: nvda }],
+  ])('names the source when %s came back', async (_what, indices, read) => {
+    frame.mockResolvedValue({ audPerUsd: null, rateSession: null, indices });
+    closes.mockResolvedValue(read);
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    expect(await within(theCard()).findByText('Daily closes: Yahoo Finance')).toBeTruthy();
   });
 
   it('draws nothing at all for no holdings', () => {

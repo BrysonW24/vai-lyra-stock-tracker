@@ -80,9 +80,10 @@ describe('a holding opened on a phone', () => {
 
     await waitFor(() => expect(opened.textContent).toContain('$0.80 a year'));
     const words = opened.textContent!;
-    // 2,400 after a 2% day: 2,400 - 2,400 / 1.02 = 47.06.
-    const order = ['Portfolio', 'NVIDIA', 'Worth', '$2,400', '+$47 (+2.0%) last session', '+$400 (+20.0%) since you bought', 'You hold20 shares', 'Average price$100.00', 'Paid$2,000', 'Share of your book25%', 'Your plan', 'Dividends', 'Trades', 'Open NVDA', 'Edit', 'Remove'];
+    // This holding's 2% move came with no day, so the opened page prints no move for the day.
+    const order = ['Portfolio', 'NVIDIA', 'Worth', '$2,400', 'Day not known', '+$400 (+20.0%) since you bought', 'You hold20 shares', 'Average price$100.00', 'Paid$2,000', 'Share of your book25%', 'Your plan', 'Dividends', 'Trades', 'Open NVDA', 'Edit', 'Remove'];
     const places = order.map((part) => words.indexOf(part));
+    expect(words).not.toContain('(+2.0%)');
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(gradients()).toEqual(['Open NVDA']);
@@ -97,7 +98,7 @@ describe('a holding opened on a phone', () => {
     try {
       render(<PortfolioView data={book({ priceBarDay: '2026-12-11', priceFinal: true, priceAsOf: '2026-12-11T21:00:00Z' })} />);
       tapRow();
-      expect(document.querySelector('[data-portfolio-source]')!.textContent).toBe('Price at the last close, Fri 11 Dec. Gain is before tax. How it works');
+      expect(document.querySelector('[data-portfolio-source]')!.textContent).toBe('Price at the last close, Fri 11 Dec, Yahoo Finance. Gain is before tax. How it works');
     } finally {
       vi.useRealTimers();
     }
@@ -110,6 +111,32 @@ describe('a holding opened on a phone', () => {
     await waitFor(() => expect(page()).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'NVDA details' }));
     expect(screen.getByRole('heading', { name: 'Portfolio' })).toBeTruthy();
+  });
+
+  it('goes back to the small chart it was opened from, not to the row that opens the same holding', async () => {
+    render(<PortfolioView data={book()} />);
+    const charts = await screen.findByRole('list', { name: 'A small chart for each holding' });
+    const tile = () => within(screen.getByRole('list', { name: 'A small chart for each holding' })).getByRole('button', { name: /NVDA/ });
+    expect(within(charts).queryByRole('link')).toBeNull();
+    tile().focus();
+    fireEvent.click(tile());
+    expect(screen.queryByRole('list', { name: 'A small chart for each holding' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Portfolio' }));
+    await waitFor(() => expect(page()).toBeNull());
+    expect(document.activeElement).toBe(tile());
+  });
+
+  it('goes back to the row it was opened from when the small charts were drawn while it was open', async () => {
+    render(<PortfolioView data={book()} />);
+    const chart = () => document.querySelector('[data-holding-tiles] button[data-open-holding="lot-nvda"]');
+    expect(chart()).toBeNull();
+    const row = screen.getByRole('button', { name: 'NVDA details' });
+    row.focus();
+    fireEvent.click(row);
+    await waitFor(() => expect(chart()).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Portfolio' }));
+    await waitFor(() => expect(page()).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'NVDA details' }));
   });
 
   it('goes back to the list from the Portfolio tab, which leads to this same page', () => {
@@ -209,6 +236,14 @@ describe('the way on from an opened holding to its ticker page', () => {
     expect(within(opened).queryByRole('link', { name: 'Open NVDA' })).toBeNull();
     expect(plain(opened)).toContain('No longer covered, not priced');
     expect(plain(opened)).not.toMatch(/does not scan|cannot say/);
+  });
+
+  it('says what became of a name that ended, with the date and the source, and offers the new ticker', () => {
+    render(<PortfolioView data={book({ symbol: 'PSTG', retired: true })} />);
+    const opened = tapRow('PSTG');
+    expect(plain(opened)).toContain('Trades as P since 17 Apr 2026, not priced');
+    expect(plain(opened)).toContain('Your holding is kept as you saved it. To see its price here, add it as P and remove PSTG.');
+    expect(within(opened).getByRole('link', { name: /Everpure/ }).getAttribute('href')).toMatch(/^https:\/\/www\.everpuredata\.com\//);
   });
 
   it('claims neither when the scan could not be read', () => {

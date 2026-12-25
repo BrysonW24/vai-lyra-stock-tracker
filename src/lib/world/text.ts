@@ -11,6 +11,8 @@
  * -1.4%"), and index futures, which trade through the night, stand on their own line under their own
  * date - never under the cash market's close.
  */
+import { dateWords } from '@/lib/date-words';
+import { sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
 import { BOARD_INSTRUMENTS, instrumentsMentioned, REGION_LABEL, REGION_ORDER, type WorldRegion } from './instruments';
@@ -75,6 +77,43 @@ export function sessionLabel(session: string | null): string {
 }
 
 const sinceWords = (day: string) => `since the ${sessionLabel(day)} close`;
+
+/**
+ * When a gauge whose day has not finished (gold, a currency, the VIX) last traded: "at 7:58am", or "at 9:00am
+ * Sat" when that was not today, in Sydney. Never "now": a message is often read an hour after it is sent. Null
+ * when the figure is a close.
+ */
+export function unfinishedWords(move: InstrumentMove, now: Date = new Date()): string | null {
+  const at = move.movingAt ? dateWords(new Date(move.movingAt), 'Australia/Sydney') : null;
+  if (!at) return null;
+  const today = dateWords(now, 'Australia/Sydney');
+  const same = today !== null && at.day === today.day && at.month === today.month && at.year === today.year;
+  return `at ${at.clock.replace(' ', '')}${same ? '' : ` ${at.weekday}`}`;
+}
+
+/** The figures that share a time, under a lead that says it once ("At 7:58am: "), then the rest with no lead. */
+export function byTime(moves: InstrumentMove[], now: Date = new Date()): Array<{ lead: string; moves: InstrumentMove[] }> {
+  const groups = new Map<string, InstrumentMove[]>();
+  for (const move of moves) {
+    const words = unfinishedWords(move, now);
+    if (words) groups.set(words, [...(groups.get(words) ?? []), move]);
+  }
+  const shared = [...groups].filter(([, group]) => group.length > 1);
+  const rest = moves.filter((move) => !shared.some(([, group]) => group.includes(move)));
+  return [...shared.map(([words, group]) => ({ lead: `A${words.slice(1)}: `, moves: group })), ...(rest.length ? [{ lead: '', moves: rest }] : [])];
+}
+
+/** What a heading over closes adds, for the lines under it that `unfinishedFact` marks. */
+export const UNLESS_UNFINISHED = 'except where a line says it is still trading or not finished';
+
+/**
+ * The same for a model's facts line, a share or index in its open session included. '' for a close. It gives
+ * no clock time: the guard lets a model write any number that is in its facts.
+ */
+export function unfinishedFact(move: InstrumentMove): string {
+  if (move.trading) return ' - still trading';
+  return move.movingAt ? ' - its day not finished: a price so far, not a close' : '';
+}
 
 /** The period a move's first figure covers, in words: "on the day", or the close it is really measured from. */
 export function dayPeriod(move: InstrumentMove): string {
@@ -152,6 +191,18 @@ export function regionParts(region: RegionMoves): RegionParts {
   };
 }
 
+/**
+ * What a region's heading may say of the figures under it: "Trading now" only when all of them are from a session still
+ * going, "Fri 25 Dec, some still trading" when others there are, and "Fri 25 Dec close" when none is. A figure from another day says its own.
+ */
+export function regionStatus(region: RegionMoves, shown: readonly InstrumentMove[] = region.moves): string {
+  const day = sessionLabel(region.session);
+  const today = (moves: readonly InstrumentMove[]) => moves.filter((move) => move.kind !== 'future' && move.session === region.session);
+  const mine = today(shown);
+  if (mine.length > 0 && mine.every((move) => move.trading)) return 'Trading now';
+  return today(region.moves).some((move) => move.trading) ? `${day}, some still trading` : `${day} close`;
+}
+
 /** Where the facts tie a figure to its own day, when that is not the day of the block it sits in. */
 function ownSessionFact(move: InstrumentMove, against: string | null): string {
   const own = ownDay(move, against);
@@ -163,7 +214,7 @@ function moveFact(move: InstrumentMove, against: string | null): string {
   const parts = [dayFact(move), `5 sessions ${formatChange(move.change5d, move.unit)}`];
   if (move.change20d !== null) parts.push(`20 sessions ${formatChange(move.change20d, move.unit)}`);
   if (move.fromHigh !== null) parts.push(move.fromHigh >= 0 ? 'at its 3-month high' : `${Math.abs(move.fromHigh).toFixed(1)}% below its 3-month high`);
-  return `${move.label} (${move.market}) ${formatLevel(move)}${ownSessionFact(move, against)}: ${parts.join(', ')}${move.trading ? ' - still trading' : ''}`;
+  return `${move.label} (${move.market}) ${formatLevel(move)}${ownSessionFact(move, against)}: ${parts.join(', ')}${unfinishedFact(move)}`;
 }
 
 /**
@@ -172,12 +223,13 @@ function moveFact(move: InstrumentMove, against: string | null): string {
  * region's names that session, and futures are grouped apart under their own.
  */
 export function worldFactsText(snapshot: WorldSnapshot): string {
-  const lines: string[] = [`WORLD MARKETS (daily closes from Yahoo; computed ${snapshot.asOf}):`];
+  const lines: string[] = [`WORLD MARKETS (daily closes from Yahoo, ${UNLESS_UNFINISHED}; computed ${snapshot.asOf}):`];
   for (const region of snapshot.regions) {
     const { current, earlier, futures } = regionParts(region);
     const cash = [...current, ...earlier.flatMap((group) => group.moves)];
     if (cash.length) {
-      lines.push(`${region.label} - session ${region.session ?? 'unknown'}${region.trading ? ', a market is trading now' : ', closed'}:`);
+      const state = region.trading ? ', a market is trading now' : cash.some((move) => unfinishedFact(move)) ? ', not all finished: a line that says so is a price so far, not a close' : ', closed';
+      lines.push(`${region.label} - session ${region.session ?? 'unknown'}${state}:`);
       for (const move of cash) lines.push(`- ${moveFact(move, region.session)}`);
     }
     for (const group of futures) {
@@ -244,7 +296,7 @@ export function themeFactsText(snapshot: WorldSnapshot, question: string): strin
     .sort((a, b) => Math.abs(b.change5d ?? 0) - Math.abs(a.change5d ?? 0));
   const picked = [...byName, ...byTheme].slice(0, MAX_THEME_LINES);
   if (!picked.length) return '';
-  return `THEME NAMES THEY ASKED ABOUT (daily closes; each line says its session):\n${picked.map((move) => `- ${moveFact(move, null)} (session ${move.session})`).join('\n')}`;
+  return `THEME NAMES THEY ASKED ABOUT (daily closes, ${UNLESS_UNFINISHED}; each line says its session):\n${picked.map((move) => `- ${moveFact(move, null)} (session ${move.session})`).join('\n')}`;
 }
 
 // --- Telegram ---------------------------------------------------------------------------------
@@ -257,9 +309,10 @@ function chip(move: InstrumentMove, period: '1d' | '5d', against: string | null 
 }
 
 /** A macro gauge: its level and day move - "VIX volatility 18.20 (+3.1%)", with its own day when it differs. */
-function gauge(move: InstrumentMove, against: string | null): string {
+function gauge(move: InstrumentMove, against: string | null, going: string | null = unfinishedWords(move)): string {
   const own = ownDay(move, against);
-  return `${escapeHtml(move.label)} ${escapeHtml(formatLevel(move))} (${dayFigure(move)}${own ? `, ${escapeHtml(sessionLabel(own))}` : ''})`;
+  const when = going ?? (own && sessionLabel(own));
+  return `${escapeHtml(move.label)} ${escapeHtml(formatLevel(move))} (${dayFigure(move)}${when ? `, ${escapeHtml(when)}` : ''})`;
 }
 
 const REGION_EMOJI: Record<WorldRegion, string> = { asia: '🌏', europe: '🌍', us: '🌎', australia: '🇦🇺', macro: '🧭' };
@@ -273,14 +326,14 @@ export function regionHtml(region: RegionMoves): string {
   const { current, earlier, futures } = regionParts(region);
   // A region read only through its futures has no close to name: the futures line carries its own date.
   const cash = current.length > 0 || earlier.length > 0;
-  const status = region.region === 'macro' || !cash ? '' : region.trading ? ' - trading now' : ` - ${sessionLabel(region.session)} close`;
+  const status = region.region === 'macro' || !cash ? '' : ` - ${regionStatus(region).replace('Trading', 'trading')}`;
   const lines = [`${REGION_EMOJI[region.region]} <b>${escapeHtml(region.label)}</b>${escapeHtml(status)}`];
   const asOf = (group: { session: string; moves: InstrumentMove[] }, format: (move: InstrumentMove) => string) =>
     `As of ${escapeHtml(sessionLabel(group.session))}: ${group.moves.map(format).join(' · ')}`;
   if (region.region === 'macro') {
     // Its gauges trade on different calendars: once one carries its own day, the others' day is said too.
     if (current.some((move) => move.session !== region.session)) lines[0] += escapeHtml(` - ${sessionLabel(region.session)} unless dated`);
-    if (current.length) lines.push(current.map((move) => gauge(move, region.session)).join(' · '));
+    for (const group of byTime(current)) lines.push(`${escapeHtml(group.lead)}${group.moves.map((move) => gauge(move, region.session, group.lead ? '' : undefined)).join(' · ')}`);
     for (const group of earlier) lines.push(asOf(group, (move) => gauge(move, group.session)));
     return lines.join('\n');
   }
@@ -384,8 +437,8 @@ export function worldCard(snapshot: WorldSnapshot, freshUntil: string): WorldCar
         symbol: index.symbol,
         change: formatChange(change, index.unit),
         tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
-        trading: region.trading,
-        day: `${sessionLabel(region.session)} ${region.trading ? 'session' : 'close'}`,
+        trading: index.trading,
+        day: `${sessionLabel(region.session)} ${index.trading ? 'session' : 'close'}`,
         session: region.session,
         since: since ? sessionLabel(since) : null,
       };
@@ -501,6 +554,5 @@ export function closeDayWords(session: string, nowMs: number): string {
   const at = Date.parse(`${session}T00:00:00Z`);
   const dated = `${homeDay(sessionLabel(session))} close`;
   if (!Number.isFinite(at)) return dated;
-  const recent = (nowMs - at) / 86_400_000 < 6;
-  return recent ? `${new Date(at).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}'s close` : dated;
+  return withinTheWeek(session, new Date(nowMs)) ? `${sessionDayWords(session, new Date(nowMs))}'s close` : dated;
 }

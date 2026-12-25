@@ -11,6 +11,8 @@ import { demoDashboardData } from '@/lib/demo-data';
 const constraints = vi.hoisted(() => ({ value: null as null | { baseCurrency: string | null; cashAvailable?: number } }));
 
 vi.mock('next/server', () => ({ after: vi.fn() }));
+// Home reads its cookies on every visit; none is set here.
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, mode: 'supabase' }) }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => constraints.value }));
 vi.mock('@/lib/market-context-live', () => ({

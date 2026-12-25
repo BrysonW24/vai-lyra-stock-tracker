@@ -19,6 +19,7 @@ import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
+import { takeHandOver } from '@/lib/hand-over';
 import type { DashboardData } from '@/types/scanner';
 
 /**
@@ -120,19 +121,19 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     open({ name: 'form', editing: null });
   };
 
-  // Two links open one holding's form, once, when the rows are read. /holdings?date=AAPL, from Portfolio and
-  // Home when a split cannot be checked without the purchase date: the date box showing. /holdings?edit=AAPL,
-  // from Edit on an opened holding: the form as the list's own Edit opens it.
+  // Another page hands over one holding (hand-over.ts), and its form opens instead of the list. Edit on an opened
+  // holding hands over that holding. Portfolio, Home and the trade log hand over one whose purchase date is
+  // missing, and the date box shows. Once, when the rows are read.
   const askedFor = useRef(false);
   useEffect(() => {
     if (!ready || askedFor.current) return;
     askedFor.current = true;
-    const asked = new URLSearchParams(window.location.search);
-    const dateFor = normaliseSymbol(asked.get('date') ?? '');
-    const wanted = dateFor || normaliseSymbol(asked.get('edit') ?? '');
+    // Both are read, so neither is left behind for a later visit.
+    const dateFor = normaliseSymbol(takeHandOver('purchase-date') ?? '');
+    const editFor = normaliseSymbol(takeHandOver('edit-holding') ?? '');
+    const wanted = dateFor || editFor;
     // Only a name held as one row. A name bought more than once has no Edit in the list, because its
-    // form saves one row in place of the name's whole record: a link must not go around that. A name
-    // that is not held, or anything else typed into the address, stays on the list.
+    // form saves one row in place of the name's whole record: the link must not go around that.
     const held = wanted ? rows.filter((candidate) => candidate.symbol === wanted) : [];
     const row = held.length === 1 && !(dateFor && held[0].date) ? held[0] : undefined;
     if (!row) return;
@@ -162,7 +163,8 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
 
   const fee = form.noCost || !form.fee.trim() ? 0 : toNumber(form.fee);
   const editing = screen.name === 'form' ? screen.editing : null;
-  const canSkipCost = editing ? !(editing.price > 0) : soloMode;
+  // A new holding may be saved with no cost where the book is kept on this device: Solo, and a visitor on Look around.
+  const canSkipCost = editing ? !(editing.price > 0) : soloMode || data.lookAround === true;
   const wait =
     !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol) || /\s/.test(form.symbol.trim()) ? 'Type a ticker symbol, like NVDA, to go on.'
     : !editing && lots(symbol) > 0 ? `${symbol} is already in your holdings. Go back to the list and change it there.`

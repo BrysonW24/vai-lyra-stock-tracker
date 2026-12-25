@@ -1,6 +1,6 @@
 import { bookFor } from '@/lib/updates/book';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { DataUnavailable } from '@/components/DataUnavailable';
+import { TryAgain } from '@/components/TryAgain';
 import { GroupLabel, HeadlineRow, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
 import { AppShell } from '@/components/AppShell';
 import { LocalTime } from '@/components/LocalTime';
@@ -25,17 +25,21 @@ export default async function SmartMoneyPage() {
   const listed = groupsBySymbol(data.tickers ?? []);
   const groups: Record<string, string> = {};
   const scores: Record<string, number> = {};
+  const scoredDays: Record<string, string> = {};
   for (const { ticker, company } of items) {
     const signal = data.signals.find((s) => s.symbol === ticker);
     if (!sameCompany(company, signal?.companyName ?? data.tickers.find((t) => t.symbol === ticker)?.companyName)) continue;
     if (listed[ticker]) groups[ticker] = listed[ticker];
-    if (signal?.score != null && data.mode !== 'demo') scores[ticker] = signal.score;
+    if (signal?.score != null && data.mode !== 'demo') {
+      scores[ticker] = signal.score;
+      if (signal.scoredDay) scoredDays[ticker] = signal.scoredDay;
+    }
   }
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <PageHeader title="Smart Money" sub="Government and big-tech money into small companies" />
-        {read.status === 'extracted' && <SmartMoneyCard items={items} live book={bookFor(data)} groups={groups} scores={scores} readClock={readClock} />}
+        {read.status === 'extracted' && <SmartMoneyCard items={items} live book={bookFor(data)} groups={groups} scores={scores} scoredDays={scoredDays} readClock={readClock} />}
         {read.status === 'headlines' && (
           <>
             {read.headlines.length === 0 ? (
@@ -69,7 +73,13 @@ export default async function SmartMoneyPage() {
         )}
         {read.status === 'unavailable' && (data.mode === 'solo'
           ? <Notice kind="caution" headline="Solo has no headlines feed" lines={['This copy of Lyra does not read market news, so there is nothing to load or retry.']} />
-          : <DataUnavailable what="the latest headlines" />)}
+          // The render's failed frame, in its words: what could not be read, and that nothing stands in for it.
+          : (
+            <section aria-label="Data unavailable" className="space-y-3">
+              <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the latest headlines.', 'Nothing is shown in its place.']} />
+              <TryAgain />
+            </section>
+          ))}
         {read.status !== 'unavailable' && <SourceLine words={`Headlines: Finnhub, read ${readClock}, ${eventDay(read.readAt)}`} />}
       </div>
     </AppShell>

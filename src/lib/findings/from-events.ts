@@ -22,6 +22,7 @@ import type {
   FindingType,
   Relationship,
 } from './types';
+import { evidenceFreshness } from './freshness';
 
 /** A row from public.notification_events (see migration 024). */
 export interface NotificationEventRow {
@@ -39,7 +40,8 @@ export interface NotificationEventRow {
   relevance_score?: number | null;
   url?: string | null;
   payload?: Record<string, unknown> | null;
-  created_at: string;
+  /** Defaults to now() but can be null in the table. */
+  created_at: string | null;
 }
 
 /** Lifecycle override from the public.findings table (migration 028) - dismiss + state promotion. */
@@ -98,7 +100,9 @@ function severityToConfidence(severity?: string | null): Confidence {
 }
 
 /** Project one notification event into a Finding. Pure - no numbers are invented. */
-export function findingFromEvent(ev: NotificationEventRow): Finding {
+export function findingFromEvent(ev: NotificationEventRow, now: Date = new Date()): Finding {
+  // The only time stored with an event, so it is the evidence's own; one that is not a time is no date at all.
+  const foundAt = ev.created_at && Number.isFinite(Date.parse(ev.created_at)) ? ev.created_at : '';
   const type = EVENT_TYPE_TO_FINDING[ev.type] ?? 'scanner_signal';
   const payload = ev.payload ?? {};
   const symbol = ev.symbol?.toUpperCase() || undefined;
@@ -150,8 +154,9 @@ export function findingFromEvent(ev: NotificationEventRow): Finding {
       sourceType: EVENT_TYPE_TO_EVIDENCE[type],
       sourceName: type === 'scanner_signal' ? 'Lyra scanner' : 'Lyra notification',
       sourceUrl: ev.url || undefined,
-      eventDate: ev.created_at.slice(0, 10),
-      freshness: 'fresh',
+      eventDate: foundAt.slice(0, 10),
+      writtenDay: true,
+      freshness: evidenceFreshness(foundAt, now),
       confidence: severityToConfidence(ev.severity),
       summary: ev.body || ev.title,
       whyItMatters: ev.trigger_reason || 'This is why Lyra surfaced the setup.',
@@ -183,9 +188,9 @@ export function findingFromEvent(ev: NotificationEventRow): Finding {
     entities,
     relationships,
     risks: [],
-    timeline: [{ date: ev.created_at.slice(0, 10), label: ev.title }],
+    timeline: foundAt ? [{ date: foundAt.slice(0, 10), label: ev.title }] : [],
     actions,
-    createdAt: ev.created_at,
+    createdAt: foundAt,
   };
 }
 
@@ -202,12 +207,12 @@ export function isInvestigableEvent(type: string): boolean {
   return INVESTIGABLE_EVENT_TYPES.has(type);
 }
 
-export function findingsFromEvents(events: NotificationEventRow[], lifecycle: FindingLifecycle[] = []): Finding[] {
+export function findingsFromEvents(events: NotificationEventRow[], lifecycle: FindingLifecycle[] = [], now: Date = new Date()): Finding[] {
   const byKey = new Map(lifecycle.map((l) => [l.finding_key, l]));
   return events
     .filter((ev) => isInvestigableEvent(ev.type))
     .map((ev) => {
-      const f = findingFromEvent(ev);
+      const f = findingFromEvent(ev, now);
       const lc = byKey.get(ev.id);
       if (lc?.dismissed_at) return null;
       if (lc?.state) f.state = lc.state;
@@ -223,7 +228,8 @@ export function findingsFromEvents(events: NotificationEventRow[], lifecycle: Fi
  * marked. Applied to the whole set at once, because a pair can sit far apart in the list.
  */
 function markReplaced(finding: Finding, _index: number, all: Finding[]): Finding {
-  if (!finding.symbol) return finding;
+  // Without its own day a finding cannot be called the earlier one.
+  if (!finding.symbol || !finding.createdAt) return finding;
   const later = all
     .filter((other) => other !== finding && other.symbol === finding.symbol && other.type === finding.type && other.createdAt > finding.createdAt)
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))[0];

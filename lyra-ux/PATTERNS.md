@@ -19,7 +19,8 @@ not change, only the breaks. No sentence-shaped buttons.
 
 - Use `Sentences` (`src/components/Sentences.tsx`): pass `headline`, `lines` and `facts`, not one
   joined string. `SentencesText` takes a string that arrives whole, from the server.
-- The last two words of a line are joined with a no-break space, so none strands at 320.
+- A line wraps with `text-pretty`, so no word strands alone at 320. Nothing joins words with a no-break
+  space.
 - A notice that grows past two or three lines has too much in it: keep the headline and the trouble,
   and move standing detail under the box.
 - Guard: `scripts/check-sentence-lines.mjs`, run by `scripts/lib/__tests__/sentence-lines.test.mjs`.
@@ -43,9 +44,12 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   is never the gradient.
 - `HeadlineFigure`: label, big number, `sub` (what it means, 16px at 600 in ink-2, as `.hero .sub`), change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+  `valueNote` is a small quiet line under the value ("12:30am" over "Sydney"); `mark` is a small picture
+  before it (`Spark`, `CheckDots`). Both need a value.
   `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
   /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
+  `strongAt` and `watchAt` colour the chip on a list's own bands (Small caps: 72 and 58).
   A row that opens something (`href` or `onOpen`) and has neither ends in a 16px arrow in ink-3, drawn by
   the kit, as explore-graph.html and explore-supply-chain.html draw it. No arrow beside a value, a score
   or the bell. Do not draw one on the screen.
@@ -72,7 +76,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   whole row is one tap. On a card use `ReasonTags`.
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
-- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `value` is a figure
+  before the arrow, with `valueNote` small under it. `under` adds a quiet
   action below the words, outside the row's link (feedback.html's "Remove from this list").
   `GroupLabel`: a day or section name above a card.
 - `AskRow` (ask-next-steps-v3.html): the last row of a card, "Ask about this" with the question written
@@ -93,6 +98,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   between two sources, never inside a date. `href` opens the filing itself.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+  With `lines` it is a few short lines, each one line at 320 (about 40 letters), then the research line: for a screen
+  with several things to say that must stay one height in every state, as Home's foot does.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
   ("How alerts work", "How the score works", "AI system card" to /transparency).
 - `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it
@@ -126,7 +133,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
   "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
-- `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
+- `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `score` puts a score chip before
+  the chevron; `secondStays` keeps the second line while open. `value` stands in for the chevron,
   muted at 14px (a holding's Dividends, "$0.80 a year").
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen. `wide="columns"` lets it reach
   760px from a 768px screen up, for a body in two columns (feedback.html); lay the columns out with `md:`.
@@ -161,6 +169,15 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Company logos: the app shows the real logo (`TickerLogo`). Where there is none, and in every
   mockup, the two letters sit on one neutral fill. Nobody picks a colour for a company. Names are
   written as the exchange lists them ("NVIDIA Corporation").
+- The logo box is `LogoTile` (`@/components/LogoTile`): `symbol` for a company, `broker` for
+  CommSec, Stake or Interactive Brokers. Four sizes only: `small` 20 where several sit in a line,
+  `tile` 28 in a holding tile or a mover, `row` 36 in a list row, `head` 48 on a page about one
+  company. The letters are always in the box and the mark is laid over them, so the box is the same
+  with a mark, without one, while it loads and after it fails. Every mark is one of Lyra's own files:
+  the browser never asks another site for a logo. A broker shows its letters until that broker has
+  said yes in writing to its mark being shown. Company logos come from Logo.dev, fetched once by
+  `scripts/fetch-ticker-logos.mjs` (founder, 24 Dec: "yes to logos and logo.dev"). `OpeningRow
+  broker` puts a broker's box before the row's name.
 - Bottom bar: six tabs in this order: Home, Watchlist, Portfolio, Updates, Ask, Explore. The current
   one is blue text, with no ring or fill. On a phone every page keeps the bar, inner pages too, with
   the tab it belongs to lit; Account lights none. It is hidden only during first setup and behind an
@@ -333,7 +350,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   full chart sits under a span switch and passes its dates as `days`; a card of small lines says
   their span once in its second line ("lines show 30 days") and gives every line the same span.
   `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
-  solid from 1%. Here green and red do mean a rise and a fall, and every piece prints the figure.
+  solid from 1%. `tall` is 288px high, for blocks that open a page: at 120 the smallest cannot be
+  pressed on a 320 phone. Here green and red do mean a rise and a fall, and every piece prints the figure.
 - Portfolio's pictures (portfolio-v3.html), same file. Marks on your line: `AgainstIndexChart pins`,
   each on the day it happened, told apart by shape and never by colour (a triangle up for a buy,
   down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);
@@ -494,3 +512,15 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
 
 - Panels stack in role order; chip rows wrap (no horizontal page scroll); stat grids collapse to
   2 columns; tap targets >= 44px; sticky CTA only where the view's pattern already supports it.
+- Kit links wait for the tap on a ticker page (24 Dec): every kit piece that takes an address hands it to
+  next/link through `loadsAhead` (`src/components/kitLink.ts`), which turns prefetch off for `/tickers/...`
+  and leaves any other page alone. A screen cannot send a name ahead by forgetting a prop. `HoldingTiles`
+  `onOpen` makes a tile a button that opens in place.
+- Third round of row pieces (24 Dec): `KeyValueRow` (in a `ul`) is a setting and its value as a card's row
+  (48px, 16px, label in the second ink, value semibold), read and never tapped; the quiet pair inside an
+  opened row stays `KeyValueLine`. `ListCard actions` holds the card's own buttons, stacked under the last
+  row: pass `Action wide`. `Spark card` is the larger line beside a headline figure (96 by 48, 72 wide
+  under 360px); `Spark start` sets the dashed line's level (nought for gain since bought).
+  `NextStepRow` without `onNotNow` is Portfolio's "Needs a look" row: no "Not now", the one quiet button at
+  the right of the words, dropping under them where it does not fit. `kind="down"` is the red dot for a
+  holding that fell.

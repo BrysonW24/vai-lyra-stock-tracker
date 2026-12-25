@@ -21,6 +21,10 @@ if (process.env.SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_URL) {
  * when Supabase isn't configured (demo mode). Falls back to the unprefixed SUPABASE_URL
  * for the URL (the service client already does this) so server routes still work if only
  * the public URL var is missing; the anon key remains required.
+ *
+ * It never empties the saved sign-in. The sign-in library would, when a renewal is turned away for too many requests,
+ * and a page or route must not sign someone out for that. A sign-in the service clearly refuses is emptied by the
+ * middleware, which runs before every page and route, and signing out empties it itself (lib/auth/sign-out.ts).
  */
 export async function createSupabaseServerClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -35,6 +39,7 @@ export async function createSupabaseServerClient() {
         return cookieStore.getAll();
       },
       setAll(cookiesToSet) {
+        if (cookiesToSet.every(({ value }) => value === '')) return;
         try {
           cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
         } catch {
@@ -44,6 +49,17 @@ export async function createSupabaseServerClient() {
       },
     },
   });
+}
+
+/**
+ * The anon key and no sign-in, for reading public rows after a reply has gone. The client above could renew the
+ * reader's sign-in then, with no reply left to carry the new one back.
+ */
+export function createSupabasePublicClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 /** Convenience: the current authenticated user (or null). */

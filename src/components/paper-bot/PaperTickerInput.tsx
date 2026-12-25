@@ -19,6 +19,8 @@ export interface MarketQuote {
   asOf?: string | null;
   /** Exchange calendar day of a closing price that came with no instant. */
   sessionDate?: string;
+  /** Who the price came from, as the reader is told. */
+  source?: string;
   error?: string;
 }
 

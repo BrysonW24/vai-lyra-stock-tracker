@@ -5,9 +5,11 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useDemoTour } from '@/components/DemoConversionCta';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
+import { TourAccountWords } from '@/components/simple/TourHome';
 import { useTourOpen } from '@/components/useTourOpen';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
+import type { TourShown } from '@/lib/looking-around';
 import type { SetupStatus } from '@/lib/setup-status';
 
 const DISMISS_KEY = 'lyra.gettingStartedDismissed';
@@ -72,7 +74,7 @@ export function WhenNoTopRow({ children, signedIn = false }: { children: ReactNo
  * Home's one setup row, "Finish setting up", for everyone. During the demo tour it carries the
  * account line under it. Signed in, it counts the account and takes the old checklist's place.
  */
-export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: { status?: SetupStatus; waitForTour?: boolean }) {
+export function GettingStartedBanner({ status = NOBODY, waitForTour = false, tour }: { status?: SetupStatus; waitForTour?: boolean; /** Look around's Home, and what it opened on. */ tour?: TourShown }) {
   const demo = useDemoTour();
   const [reader, hide] = useReader(status.signedIn);
   const tourOpen = useTourOpen(waitForTour);
@@ -91,7 +93,7 @@ export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: {
 
   const account = demo ? (
     <p className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line/70 px-4 text-sm text-ink-2 first:border-t-0">
-      <span>A free account keeps your setup.</span>
+      <span>{tour ? <TourAccountWords start={tour} /> : 'A free account keeps your setup.'}</span>
       <span className="flex gap-x-4">
         <Link href="/auth/login" className="flex min-h-11 items-center font-medium text-ink-2">
           Sign in

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Clock, Eye, History, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
+import { forgetCardChats } from '@/components/chat/card-answers';
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { WhoCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -11,6 +12,8 @@ import { loadAi, loadProfile } from '@/lib/account';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { Schedule } from '@/lib/preferences/schedule';
 import { getStoredTheme } from '@/lib/theme';
+import { signOutOfThisDevice } from '@/lib/auth/sign-out';
+import { forgetAccount } from '@/lib/feedback/own';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
@@ -108,10 +111,12 @@ export function AccountHub({ yourFeedback = false }: { /** Feedback becomes a Gi
     };
   }, []);
 
-  async function signOut() {
+  function signOut() {
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
-    await supabase.auth.signOut();
+    signOutOfThisDevice(supabase.auth);
+    forgetAccount();
+    forgetCardChats();
     router.push('/welcome');
     router.refresh();
   }

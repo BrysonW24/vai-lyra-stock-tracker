@@ -73,6 +73,17 @@ describe('Sample or Mine on Look around', () => {
     expect(result.current).toBe('mine');
   });
 
+  it('a first holding kept here is Mine with no tap, and it stays Mine when that holding is removed', () => {
+    const { result } = renderHook(() => useTourBook());
+    act(() => void addLocalHolding(BHP));
+    expect(result.current).toBe('mine');
+    act(() => void removeLocalHolding('BHP.AX'));
+    expect(loadLocalHoldings()).toEqual([]);
+    expect(result.current).toBe('mine');
+    // The next visit opens on the same one.
+    expect(loadTourBook()).toBe('mine');
+  });
+
   it('a private window still switches the page it is on', () => {
     full = true;
     const { result } = renderHook(() => useTourBook());

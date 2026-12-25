@@ -19,6 +19,7 @@ import { dayMove } from '@/lib/day-move';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { pickLatestRun } from '@/lib/latest-run';
 import { readScanCoverage } from '@/lib/scan-coverage';
+import { SAMPLE_LOTS, SAMPLE_WATCH } from '@/lib/sample-book';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import { momentumWords } from '@/lib/ticker-screen';
@@ -572,6 +573,7 @@ function mapWatchlist(
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
         dayChangePct: dayMove(item.symbol, scanned ? { signal } : { quote: quotes.get(item.symbol) })?.pct ?? null,
+        ...(scanned && signal && overlay?.current_price != null ? { moveDay: { priceDay: signal.priceDay, priceFinal: signal.priceFinal, asOf: signal.lastUpdated } } : {}),
         distanceToTarget:
           reading?.state === 'as_set' && !moved ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' || reading?.state === 'as_set' ? distance : Number.NaN,
         // The Setup column follows the same recomputed signal as the name page. The
@@ -980,3 +982,45 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
 
 /** One read of the dashboard per request: a page and the components it renders share it. */
 export const getDashboardData = cache(loadDashboardData);
+
+/**
+ * The sample portfolio for a visitor on Look around, and null for everyone else. It is read as an account's rows are:
+ * the scan's price or a quote, the share splits, the weights. It is never put in `data.portfolio`: Ask, Updates,
+ * Calendar and Charts read that as what the reader holds, and nobody holds this. A page that draws it says it is a sample.
+ */
+export const getSampleBook = cache(async (): Promise<PortfolioHolding[] | null> => {
+  const data = await getDashboardData();
+  if (!data.lookAround) return null;
+  const signalsBySymbol = new Map(data.signals.map((signal) => [signal.symbol, signal]));
+  const retired = new Set(data.retiredSymbols ?? []);
+  const lots = SAMPLE_LOTS.map((lot): PortfolioPositionRecord => ({
+    id: `sample-${lot.symbol}`,
+    symbol: lot.symbol,
+    quantity: lot.quantity,
+    average_buy_price: lot.averageBuyPrice,
+    brokerage_fee: lot.brokerageFee,
+    purchase_date: lot.purchaseDate,
+    notes: null,
+    is_active: true,
+  }));
+  const quotes = await quoteUnscanned(lots.map((lot) => lot.symbol), signalsBySymbol, retired);
+  const rows = await withSplits(mapPortfolio(lots, [], signalsBySymbol, quotes), retired);
+  // No row id: there is no stored row for a page to change or remove.
+  // Nobody bought these, so a split's note never says "you" or "your shares".
+  return rows.map((holding) => ({ ...holding, id: null, ...(holding.splitNote ? { splitNote: `${holding.symbol} has split since it was bought.` } : {}) }));
+});
+
+/**
+ * The sample watchlist for a visitor on Look around, and null for everyone else: a few real names at Lyra's own
+ * prices and scores, with no level of anyone's. Kept apart from `data.watchlist` as the sample portfolio is from the book.
+ */
+export const getSampleWatchlist = cache(async (): Promise<WatchlistRow[] | null> => {
+  const data = await getDashboardData();
+  if (!data.lookAround) return null;
+  const signalsBySymbol = new Map(data.signals.map((signal) => [signal.symbol, signal]));
+  const retired = new Set(data.retiredSymbols ?? []);
+  // With no row id, a page has nothing to edit or remove.
+  const items = SAMPLE_WATCH.filter((symbol) => !retired.has(symbol)).map((symbol): WatchlistItemRecord => ({ id: '', symbol, target_price: null, target_signal_score: null, notes: null, is_active: true }));
+  const quotes = await quoteUnscanned(items.map((item) => item.symbol), signalsBySymbol, retired);
+  return mapWatchlist(items, [], data.tickers, signalsBySymbol, quotes, new Map());
+});

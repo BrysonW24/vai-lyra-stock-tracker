@@ -119,7 +119,7 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
     show(null);
   };
   const closeDay = signals.length ? sharedCloseDay(signals.map((signal) => ({ symbol: signal.symbol, stamp: signal.lastUpdated, priceDay: signal.priceDay, priceFinal: signal.priceFinal }))) : null;
-  const scanWords = signals.length ? `Matches from the ${closeDay ? `last scan, ${closeDay}` : 'latest scan'}.` : 'No scan yet.';
+  const scanWords = signals.length ? `Matches from the ${closeDay ? `last scan, ${closeDay}` : 'latest scan'}${signals.some((signal) => signal.sample) ? '' : ', on Yahoo Finance prices'}.` : 'No scan yet.';
   /** "Adobe · Software": the company, and what it does when that is on file. */
   const company = (signal: SignalRow) => [signal.companyName, industries[signal.symbol]].filter((part) => part && part !== 'Unknown').join(' · ') || undefined;
 

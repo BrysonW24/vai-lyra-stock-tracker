@@ -7,11 +7,17 @@ import type { HomeAccount } from '@/lib/home-account';
 import { moneyNamed } from '@/lib/money-named';
 import { currencyForSymbol } from '@/lib/symbols';
 
+/** Holdings and strong setups send alerts too, so a count of price levels alone never says that no alerts are on. */
+const NO_LEVELS = { none: 'No price levels set', off: 'Price level alerts are off', muted: 'Price levels are muted' };
+
 /** The one line, as the worker would send alerts now. */
 export function alertsLine(alerts: NonNullable<HomeAccount['alerts']>): string {
   if (alerts.state === 'off') return 'Off for every name';
   if (alerts.state === 'muted') return 'Muted for every name';
-  return alerts.names === 0 ? 'No alerts on yet' : `On for ${alerts.names} ${alerts.names === 1 ? 'name' : 'names'}`;
+  if (alerts.state === 'briefs') return 'Briefs only, no stock alerts';
+  const names = `${alerts.names} ${alerts.names === 1 ? 'name' : 'names'}`;
+  if (alerts.levels) return alerts.levels === 'on' ? `Price levels on ${names}` : NO_LEVELS[alerts.levels];
+  return alerts.names === 0 ? 'No alerts on yet' : `On for ${names}`;
 }
 
 // Use the saved alert type, and the level stored with the alert when it went out ("Below US$170.00",
@@ -32,7 +38,7 @@ function nothingAdded(data?: DashboardData): boolean {
 /**
  * Only confirmed sends for the reader's own names can unfold below the summary. Left out when it was
  * not read (signed out included), and when the reader has added nothing at all, as revision 3's First
- * day draws it. A reader with holdings only keeps it: "No alerts on yet" and any sends (Lyra-check-a, 21 Dec).
+ * day draws it. A reader with holdings only keeps it, with any sends (Lyra-check-a, 21 Dec).
  */
 export function SimpleAlerts({ alerts, data }: { alerts: HomeAccount['alerts']; data?: DashboardData }) {
   if (alerts === null || nothingAdded(data)) return null;

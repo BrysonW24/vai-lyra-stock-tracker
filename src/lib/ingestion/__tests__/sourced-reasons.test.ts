@@ -68,6 +68,15 @@ describe('sourced reasons for a list of names', () => {
     expect(Object.keys(reason).sort()).toEqual(['date', 'dateIs', 'kind', 'readAt', 'role', 'shares', 'sourceUrl', 'symbol', 'valueUsd']);
   });
 
+  it('keeps an older contract beside a run of newer purchases when each kind is counted apart', async () => {
+    const buys = Array.from({ length: 8 }, (_, i) => buy({ accession: `0000000000-26-00001${i}`, owner_cik: 100 + i, source_url: `${filing}?${i}` }));
+    const { db } = fakeDb({ insider_buys: buys, gov_awards: [won()] });
+    const kinds = async (eachKind?: boolean) => (await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5, eachKind })).NVDA.map((r) => r.kind);
+    expect(await kinds(true)).toEqual([...Array<string>(5).fill('insider_buy'), 'gov_award']);
+    // Without it, five in all, as every other caller has it.
+    expect(await kinds()).toEqual(Array<string>(5).fill('insider_buy'));
+  });
+
   it('leaves a figure out when it is not known, and never writes a zero', async () => {
     const { db } = fakeDb({
       insider_buys: [buy({ value_usd: 0, shares: null, traded_on: null })],
@@ -155,5 +164,57 @@ describe('sourced reasons for a list of names', () => {
     expect(calls).toHaveLength(0);
     expect(usSymbols(['brk-b', 'BRK-B', 'CBA.AX'])).toEqual(['BRK-B']);
     expect(usSymbols(Array.from({ length: 40 }, (_, n) => `T${n}`))).toHaveLength(MAX_NAMES);
+  });
+
+  it('says what was bought in the record\'s own words, and nothing when the record does not say', async () => {
+    const { db } = fakeDb({
+      insider_buys: [],
+      gov_awards: [
+        won({ summary: 'WAREHOUSE ROBOTS FOR THE US ARMY' }),
+        won({ id: 'usa-2', award_date: '2026-11-01', summary: 'See statement of work' }),
+        won({ id: 'usa-3', award_date: '2026-10-31', summary: null }),
+        won({ id: 'usa-4', award_date: '2026-10-30', kind: 'contract', source_url: 'https://www.usaspending.gov/award/CONT_AWD_4', summary: 'Department of Energy contract award to NVIDIA CORPORATION.' }),
+      ],
+    });
+    const { NVDA } = await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5 });
+    expect(NVDA.map((r) => (r.kind === 'gov_award' ? r.purpose : 'not an award'))).toEqual(['Warehouse robots for the US army', undefined, undefined, undefined]);
+    expect(NVDA.filter((r) => 'purpose' in r)).toHaveLength(1);
+  });
+
+  it('takes off a record\'s opening, so what was bought leads', async () => {
+    const purposeOf = async (summary: string) => {
+      const { db } = fakeDb({ insider_buys: [], gov_awards: [won({ summary })] });
+      const [award] = (await readSourcedReasons(db, ['NVDA'], { now: NOW })).NVDA;
+      return award!.kind === 'gov_award' ? award!.purpose : 'not an award';
+    };
+    // Real openings from USAspending records of 2026.
+    expect(await purposeOf('THE PURPOSE OF THIS BLANKET PURCHASE AGREEMENT (BPA) ORDER/CALL IS TO SUPPORT THE U.S. CITIZENSHIP AND IMMIGRATION SERVICES\' (USCIS) OFFICE OF INFORMATION TECHNOLOGY')).toBe('Support the U.S. citizenship and immigration services\' (USCIS) office of information technology');
+    expect(await purposeOf('THE PURPOSE OF THIS DELIVERY ORDER IS TO PURCHASE 230 CAT 2 UNITS WITH A ONE-YEAR WARRANTY.')).toBe('Purchase 230 cat 2 units with a one-year warranty.');
+    expect(await purposeOf('The purpose of this award is for repairs at the museum')).toBe('Repairs at the museum');
+    // A long record keeps every word: 219 letters here.
+    const long = `Repair ${'and overhaul '.repeat(16)}work`;
+    expect(await purposeOf(long)).toBe(long);
+    // Anything else stays as its record wrote it.
+    expect(await purposeOf('Purpose built trailers for the Navy')).toBe('Purpose built trailers for the Navy');
+    expect(await purposeOf('The purpose of this requisition is to: 1. Buy spares')).toBe('The purpose of this requisition is to: 1. Buy spares');
+  });
+
+  it('says when the date is the day work starts, and lists a contract stored twice once, by its signing date', async () => {
+    const { db } = fakeDb({
+      insider_buys: [],
+      gov_awards: [
+        won({ id: 'usa-nvda-1', kind: 'contract', award_date: '2026-11-20' }),
+        won({ id: 'new-1', award_date: '2026-11-02' }),
+        won({ id: 'usa-nvda-2', kind: 'contract', award_date: '2026-10-05', source_url: 'https://www.usaspending.gov/award/CONT_AWD_2' }),
+      ],
+    });
+    const { NVDA } = await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5 });
+    expect(NVDA.map((r) => [r.date, r.kind === 'gov_award' && r.dateIs])).toEqual([['2026-11-02', undefined], ['2026-10-05', 'started']]);
+  });
+
+  it('keeps every award that links only to the source\'s front page', async () => {
+    const front = { source_url: 'https://www.usaspending.gov/' };
+    const { db } = fakeDb({ insider_buys: [], gov_awards: [won({ ...front }), won({ ...front, id: 'usa-9', kind: 'contract', award_date: '2026-10-05' })] });
+    expect((await readSourcedReasons(db, ['NVDA'], { now: NOW })).NVDA).toHaveLength(2);
   });
 });

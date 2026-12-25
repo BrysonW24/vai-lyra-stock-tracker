@@ -1,10 +1,12 @@
 'use client';
 
+import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
-import { rowMove, scannedWords } from '@/components/radar/words';
+import { allDaily, rowMove, scannedWords, scoredLabel } from '@/components/radar/words';
+import type { StockDots } from '@/lib/market/dot-plot';
 import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, FlaskConical, RotateCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ICON, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { ChoiceList, Chips, PageHeader, Sheet, SwitchRow } from '@/components/ScreenKitForms';
@@ -26,6 +28,7 @@ import { useCompanyTiers } from '@/lib/use-company-tiers';
 import type { SignalRow } from '@/types/scanner';
 import { byChangeDesc, byScoreDesc, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { parseScoreBand, scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/lib/score-bands';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /**
  * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
@@ -112,8 +115,11 @@ interface Choices {
   sort: Sort;
   band: ScoreBand | null;
   all: boolean;
+  /** The List and Dots switch, and the dot last pressed. */
+  view: ScanView;
+  dot: string | null;
 }
-const CHOICES: ReadonlyArray<keyof Choices> = ['show', 'only', 'prime', 'setupsFromHome', 'sort', 'band', 'all'];
+const CHOICES: ReadonlyArray<keyof Choices> = ['show', 'only', 'prime', 'setupsFromHome', 'sort', 'band', 'all', 'view', 'dot'];
 
 /** The choices a history entry carries, or null when it carries none that this list offers. */
 function choicesIn(state: unknown): Choices | null {
@@ -123,7 +129,7 @@ function choicesIn(state: unknown): Choices | null {
   const only = ONLY.find((choice) => choice.value === kept.only)?.value;
   const sort = [...SORT, SORT_MINE].find((choice) => choice.value === kept.sort)?.value;
   if (!show || !only || !sort) return null;
-  return { show, only, sort, prime: kept.prime === true, setupsFromHome: kept.setupsFromHome === true, band: parseScoreBand(kept.band), all: kept.all === true };
+  return { show, only, sort, prime: kept.prime === true, setupsFromHome: kept.setupsFromHome === true, band: parseScoreBand(kept.band), all: kept.all === true, view: kept.view === 'dots' ? 'dots' : 'list', dot: typeof kept.dot === 'string' ? kept.dot : null };
 }
 
 /** Where on the list a name was opened from: its row and how far the page was scrolled. Kept on the name's history entry too. */
@@ -197,6 +203,7 @@ function FromHome({ words, clear, onClear, mark }: { words: string; clear: strin
 
 export function RadarList({
   signals,
+  dots,
   groups,
   portfolioSymbols,
   watchlistSymbols,
@@ -210,6 +217,8 @@ export function RadarList({
   bandEdges,
 }: {
   signals: SignalRow[];
+  /** The same names on two measures at once, still being read when the list is drawn. Leave out where Lyra's own scan is not running. */
+  dots?: { scan: Promise<StockDots | null>; sub: string; source: string };
   /** Each scanned name's group from the scan list, by its group name. A name without one shows its company alone. */
   groups: Record<string, string>;
   portfolioSymbols: string[];
@@ -248,6 +257,10 @@ export function RadarList({
   const [band, setBand] = useState<ScoreBand | null>(bandEdges ? initialBand ?? null : null);
   // Opened from Home's total, the whole list is out, so the count it opened with is the count in front of the reader.
   const [all, setAll] = useState(initialShow === 'setups' || Boolean(bandEdges && initialBand));
+  const [scanView, setScanView] = useState<ScanView>('list');
+  const [dot, setDot] = useState<string | null>(null);
+  // A count pressed on the chart opens the list at that group.
+  const [group, setGroup] = useState<ScanGroup | null>(null);
   const inSetups = useMemo(() => setupSymbols(signals), [signals]);
   const [sheetOpen, setSheetOpen] = useState(false);
   // How names with the same status did before: read once, when the first name is opened, never on load.
@@ -328,6 +341,8 @@ export function RadarList({
     setSort(kept.sort);
     setBand(bandEdges ? kept.band : null);
     setAll(kept.all);
+    setScanView(kept.view);
+    setDot(kept.dot);
   }, [bandEdges]);
   // The list's own entry carries the choices too, so leaving for another page and pressing Back returns to the
   // list as it was, not only after a name was opened. It waits for the restore above, so a return is never
@@ -335,7 +350,7 @@ export function RadarList({
   // after every draw and writes only on a difference, because a refresh of the page drops what an entry carried.
   useEffect(() => {
     if (!canKeep || opened || nameInAddress()) return;
-    const radarList: Choices = { show, only, prime, setupsFromHome, sort, band, all };
+    const radarList: Choices = { show, only, prime, setupsFromHome, sort, band, all, view: scanView, dot };
     const kept = choicesIn(window.history.state);
     if (kept && CHOICES.every((choice) => kept[choice] === radarList[choice])) return;
     window.history.replaceState({ ...(window.history.state as Record<string, unknown> | null), radarList }, '');
@@ -345,7 +360,7 @@ export function RadarList({
     from.current = place;
     const address = new URL(window.location.href);
     address.searchParams.set(NAME, symbol);
-    const choices: Choices = { show, only, prime, setupsFromHome, sort, band, all };
+    const choices: Choices = { show, only, prime, setupsFromHome, sort, band, all, view: scanView, dot };
     window.history.pushState({ radarName: symbol, radarList: choices, radarFrom: place }, '', address);
     setOpened(symbol);
   };
@@ -420,7 +435,7 @@ export function RadarList({
     return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
   }, [band, bandEdges, chosenSizes, held, inSetups, only, prime, saved, show, signals, sort, tiers, usdPer]);
 
-  const header = <PageHeader title="Today's scan" sub="Every scanned name, by score" backHref="/" />;
+  const header = <PageHeader title="Today's scan" sub={dots?.sub ?? 'Every scanned name, by score'} backHref="/" />;
 
   if (unavailable) {
     return (
@@ -466,15 +481,50 @@ export function RadarList({
   };
   const more = !all && rows.length > TOP;
   const bandWords = band && bandEdges ? scoreBandEdge(band, bandEdges) : null;
+  const card = dots ? (
+    <Suspense fallback={<ScanCardPending view={scanView} />}>
+      <ScanCard
+        scan={dots.scan}
+        source={dots.source}
+        signals={signals}
+        mode={mode}
+        held={held}
+        view={scanView}
+        onView={(next) => {
+          setGroup(null);
+          setScanView(next);
+        }}
+        group={group}
+        onGroup={(next) => {
+          setGroup(next);
+          setScanView('list');
+        }}
+        picked={dot}
+        onPick={setDot}
+        // A list opened from Home keeps the names it was opened for first.
+        short={Boolean(bandWords || (setupsFromHome && prime))}
+      />
+    </Suspense>
+  ) : null;
+  if (card && scanView === 'dots') {
+    return (
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
+        {header}
+        {card}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
       {header}
+      {card}
       {examples ? (
         <Notice kind="caution" icon={FlaskConical} headline="Sample data" lines={['No live scan is connected.', 'These are built-in examples.']} />
       ) : signals.length > 0 ? (
         <div className={`${panelClass} p-4`}>
-          <HeadlineFigure label={readToday ? 'Scanned today' : 'Last scan'} value={total} note={`${strong} strong · ${forming} forming`} />
+          <HeadlineFigure label={scoredLabel(signals, readToday)} value={total} note={`${strong} strong · ${forming} forming`} />
+          <ScoreLabel />
         </div>
       ) : null}
 
@@ -551,7 +601,7 @@ export function RadarList({
       )}
 
       {/* The render's own words; examples have no price source, so they keep the kit's line. */}
-      <SourceLine words={!examples && readAt ? `Prices: Yahoo Finance, scanned ${scannedWords(readAt, zone)}` : undefined} />
+      <SourceLine words={!examples && readAt ? `Prices: Yahoo Finance, ${allDaily(signals) ? 'read' : 'scanned'} ${scannedWords(readAt, zone)}` : undefined} />
 
       <Sheet open={sheetOpen} title="Filter and sort" onClose={() => setSheetOpen(false)}>
         <div className="space-y-3">

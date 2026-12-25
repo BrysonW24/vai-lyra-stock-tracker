@@ -1,8 +1,9 @@
 'use client';
 
+import { sharedCloseDay } from '@/lib/price-as-of';
 import { useEffect, useId, useState, useMemo, type ReactNode } from 'react';
 import { Clock, PieChart, Trophy } from 'lucide-react';
-import { tradeCurrency } from '@/lib/symbols';
+import { changesMoney, tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding, SignalRow } from '@/types/scanner';
 import {
   calculateScenarioOutcomes,
@@ -17,6 +18,7 @@ import { EmptyState, ListCard, Notice, PlainRow, SourceLine, Tag, TextAction } f
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { readMeasuredWinRate, type MeasuredWinRate } from '@/lib/measured-win-rate';
 import {
   loadLocalHoldings,
   PORTFOLIO_CHANGED_EVENT,
@@ -54,8 +56,25 @@ const CURRENCY_NAMES: Record<string, string> = {
 /** The currency as a reader writes it: A$, NZ$, US$, £. */
 const currencySign = (currency: string) => (currency === 'USD' ? 'US$' : formatCurrency(0, currency).replace(/[\d.,\s]/g, ''));
 
-/** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
-export const MEASURED_WIN_RATE_PCT = 50;
+/**
+ * What the reader's win rate is set beside (row 433, V4-063): Track Record's own figure, that there is none yet, or
+ * that it could not be read (undefined: still being read, when only a guess better than even is noted). Nothing is said of a guess at or under what was measured.
+ */
+export function winRateNote(assumed: number, measured: MeasuredWinRate | null | undefined): string[] | null {
+  const yours = `${assumed}% is your assumption.`;
+  if (measured === undefined) return assumed > 50 ? [yours, 'Reading what Track Record measured...'] : null;
+  if (!measured) return [yours, 'Track Record could not be read, so there is nothing measured to set it beside.'];
+  if (measured.kind === 'none') {
+    const few = measured.count > 0 ? ` (${measured.count} so far, too few to read)` : '';
+    return [yours, `Track Record has no measured rate yet${few}, so there is nothing to set it beside.`];
+  }
+  if (assumed <= measured.ratePct) return null;
+  return [
+    yours,
+    `Track Record: ${measured.ratePct}% of ${measured.count.toLocaleString('en-US')} strong setups were above costs after 20 days.`,
+    'A higher figure makes the projection look better than anything measured.',
+  ];
+}
 /** Said against THIS trade's stop and target, never the scenario's own wording: "at" only where the move is the trade's. */
 export function scenarioWords(move: number, stopPct: number, targetPct: number): string {
   const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -191,6 +210,18 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
 
   const quotes = useSoloQuotes(signals, soloMode);
 
+  // Read once, when More first opens: the win rate box is behind it. Undefined until the read answers.
+  const [measuredRate, setMeasuredRate] = useState<MeasuredWinRate | null>();
+  const [rateAsked, setRateAsked] = useState(false);
+  useEffect(() => { if (more) setRateAsked(true); }, [more]);
+  useEffect(() => {
+    if (!rateAsked) return;
+    let alive = true;
+    void readMeasuredWinRate().then((rate) => { if (alive) setMeasuredRate(rate); });
+    return () => { alive = false; };
+  }, [rateAsked]);
+  const rateNote = winRateNote(winRateAssumption, measuredRate);
+
   // Separate from the scenario seeding below, so a late quote never resets what is being typed.
   useEffect(() => {
     if (!soloMode) return;
@@ -255,6 +286,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
   // Why the price is empty, for a name Lyra knows is priced in another currency. A ticker it does not know
   // (or one still being typed) gets no claim about its currency. No-break spaces keep "US dollars" whole at 320.
   const symbol = ticker.trim();
+  // The price Lyra put in the box is not something the reader typed: said while it is still there.
+  const scan = signals.find((signal) => signal.symbol === symbol);
+  const scanDay = scan && sharedCloseDay([{ symbol, stamp: scan.lastUpdated, priceDay: scan.priceDay, priceFinal: scan.priceFinal }]);
+  const filled = scan && !scan.sample && entryPrice > 0 && entryPrice === scan.close ? ` and Yahoo Finance's ${symbol} price${scanDay ? `, ${scanDay} close` : ''}` : '';
   const heldHere = activePortfolio.find((h) => h.symbol === symbol);
   const pricedIn = tradeCurrency(symbol, heldHere?.currency);
   const known = symbol === EXAMPLE_TICKER || heldHere !== undefined || signals.some((signal) => signal.symbol === symbol);
@@ -264,6 +299,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
         second: `Enter its price in ${activeCurrency ? currencySign(activeCurrency) : 'your currency'}.`,
       }
     : null;
+
+  // With no currency saved, the figures are in the share's own money and none is changed.
+  const paysToChange = activeCurrency === '' ? false : changesMoney(heldHere?.currency ?? pricedIn, activeCurrency);
+  const crossCurrency = paysToChange ?? false;
 
   // Full analysis (recomputed on every input change)
   const analysis = useMemo(() => {
@@ -275,11 +314,12 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       stopPercent,
       targetPercent,
       holdingPeriodDays,
+      crossCurrency,
     };
 
     // Exposure is a share of cash in one currency, so only holdings in that currency count.
     return fullSimulationAnalysis(inputs, activePortfolio?.filter((h) => h.currency === activeCurrency) ?? null);
-  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, activePortfolio, activeCurrency]);
+  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, crossCurrency, activePortfolio, activeCurrency]);
 
   // Scenarios with custom bull/bear moves
   const scenarios = useMemo(() => {
@@ -296,13 +336,17 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
     return calculateCompoundingProjection(availableCash, monthlyTargetPercent, numberOfTrades);
   }, [availableCash, monthlyTargetPercent, numberOfTrades]);
 
-  // Win rate needed, for THIS trade: what its stop loses and its target makes (30% for $2,000 at a 6% stop and
-  // 14% target: 120 / (120 + 280)). With no stop or no target there is no figure, not an assumed 50%.
+  // Win rate needed, for THIS trade: what its stop loses and its target makes after costs (34% for $2,000 at a 6%
+  // stop and 14% target: 136.40 / (136.40 + 263.60)). With no stop or no target there is no figure, not an assumed 50%.
   const winRateAnalysis = useMemo(() => {
     const { riskDollar, rewardDollar } = analysis.riskReward;
     if (!(stopPercent > 0) || !(targetPercent > 0) || !(riskDollar > 0) || !(rewardDollar > 0)) return null;
     return calculateWinRate(rewardDollar, riskDollar);
   }, [analysis, stopPercent, targetPercent]);
+  // Both are set, and the cost to buy and sell takes everything the target makes.
+  const costsUseUpTarget = stopPercent > 0 && targetPercent > 0 && analysis.riskReward.rewardDollar <= 0;
+  const hasStop = stopPercent > 0;
+  const hasTarget = targetPercent > 0;
   // EV at the USER'S win-rate assumption (calculateWinRate's own EV is $0 by construction at breakeven).
   const assumptionEv = winRateAnalysis
     ? (winRateAnalysis.avgWinDollar * winRateAssumption) / 100 - winRateAnalysis.avgLossDollar * (1 - winRateAssumption / 100)
@@ -323,7 +367,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       input?.focus({ preventScroll: true });
     });
   };
-  // Money in whole dollars, as drawn ("+$400", "$14,258"); a price per share keeps its cents.
+  // Money in whole dollars, as drawn ("+$384", "$14,258"); a price per share keeps its cents.
   const whole = (value: number) => formatWholeCurrency(value, activeCurrency);
   const signedWhole = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${whole(value)}`;
   const months = compoundingData.length - 1;
@@ -375,9 +419,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
             {field('simulation-number-of-months', 'Months', <ScenarioNumber labelId="simulation-number-of-months" value={numberOfTrades} onAccept={accept(setNumberOfTrades)} whole min={1} />)}
             {field('simulation-assumed-win-rate', 'Win rate %', <ScenarioNumber labelId="simulation-assumed-win-rate" value={winRateAssumption} onAccept={accept(setWinRateAssumption)} min={0} max={100} />)}
           </div>
-          {winRateAssumption > MEASURED_WIN_RATE_PCT && (
+          {rateNote && (
             <p role="note" className={more ? 'mt-2 text-xs leading-snug text-accent' : 'hidden'}>
-              {winRateAssumption}% is your assumption. Lyra&apos;s signals have resolved near {MEASURED_WIN_RATE_PCT}% (see Track record), so a higher figure makes the projection look better than anything measured.
+              {rateNote.map((line) => <span key={line} className="block">{line}</span>)}
             </p>
           )}
           {soloMode && (
@@ -416,8 +460,13 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
               {/* The two results a reader looks for first, the largest figures on the page. */}
               <section aria-label="If the trade ends at its target or its stop" className="grid grid-cols-2 gap-2">
                 {[
-                  ['If it hits the target', signedWhole(analysis.riskReward.rewardDollar), toneClass(1), `${formatPercent((analysis.riskReward.rewardDollar / availableCash) * 100)} of cash`],
-                  ['If it hits the stop', signedWhole(-analysis.riskReward.riskDollar), toneClass(-1), `${formatPercent(analysis.riskReward.riskPercent)} of cash`],
+                  // With no target or no stop there is only the cost, which is not what hitting one would make or lose.
+                  hasTarget
+                    ? ['If it hits the target', signedWhole(analysis.riskReward.rewardDollar), toneClass(analysis.riskReward.rewardDollar), `${formatPercent((analysis.riskReward.rewardDollar / availableCash) * 100)} of cash`]
+                    : ['If it hits the target', 'n/a', 'text-ink-3', 'No target set'],
+                  hasStop
+                    ? ['If it hits the stop', signedWhole(-analysis.riskReward.riskDollar), toneClass(-1), `${formatPercent(analysis.riskReward.riskPercent)} of cash`]
+                    : ['If it hits the stop', 'n/a', 'text-ink-3', 'No stop set'],
                 ].map(([label, value, tone, share]) => (
                   <div className="terminal-panel min-w-0 rounded-panel p-3" key={label}>
                     <p className="text-small text-ink-3">{label}</p>
@@ -427,6 +476,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                   </div>
                 ))}
               </section>
+
+              <p className="text-small text-ink-3">{`Every result counts about ${cur(analysis.sizing.tradeCost)} to buy and sell.`}</p>
+              {paysToChange === null && (
+                <p className="text-small text-ink-2">{`No currency cost is counted: Lyra can't tell which currency ${symbol} is priced in.`}</p>
+              )}
 
               {/* Bull, base and bear in that order, each with the price it ends at. A row says how it ends only
                   where it reaches the stop or target. */}
@@ -471,10 +525,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                   </div>
                   <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                     {[
-                      [`Risk ${unit}`, cur(analysis.riskReward.riskDollar), toneClass(-1)],
-                      [`Reward ${unit}`, cur(analysis.riskReward.rewardDollar), toneClass(1)],
-                      ['R:R ratio', formatNumber(analysis.riskReward.riskRewardRatio, 2), 'text-ink-title'],
-                      ['Risk % capital', formatPercent(analysis.riskReward.riskPercent), toneClass(-1)],
+                      [`Risk ${unit}`, hasStop ? cur(analysis.riskReward.riskDollar) : 'n/a', hasStop ? toneClass(-1) : 'text-ink-3'],
+                      [`Reward ${unit}`, hasTarget ? cur(analysis.riskReward.rewardDollar) : 'n/a', hasTarget ? toneClass(analysis.riskReward.rewardDollar) : 'text-ink-3'],
+                      ['R:R ratio', analysis.riskReward.riskRewardRatio === null ? 'n/a' : formatNumber(analysis.riskReward.riskRewardRatio, 2), 'text-ink-title'],
+                      ['Risk % capital', hasStop ? formatPercent(analysis.riskReward.riskPercent) : 'n/a', hasStop ? toneClass(-1) : 'text-ink-3'],
                     ].map(([label, value, tone]) => (
                       <div key={label}>
                         <p className="text-xs font-medium text-ink-2">{label}</p>
@@ -503,7 +557,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                 name="Win rate needed"
                 icon={Trophy}
                 group="discover"
-                preview={winRateAnalysis ? `${formatPercent(winRateAnalysis.requiredWinRatePercent, 0)} to break even` : 'Needs a stop and a target'}
+                preview={winRateAnalysis ? `${formatPercent(winRateAnalysis.requiredWinRatePercent, 0)} to break even` : costsUseUpTarget ? 'Costs use up the target' : 'Needs a stop and a target'}
               >
                 {winRateAnalysis ? (
                   <>
@@ -526,7 +580,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs leading-5 text-ink-2">Enter a stop loss and a target profit above 0% to see the win rate this trade needs.</p>
+                  <p className="text-xs leading-5 text-ink-2">
+                    {costsUseUpTarget
+                      ? 'The cost to buy and sell uses up all this target makes, so even a win makes no money.'
+                      : 'Enter a stop loss and a target profit above 0% to see the win rate this trade needs.'}
+                  </p>
                 )}
               </OpeningRow>
             )}
@@ -541,7 +599,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
           {scenarioReady && tradeAmount > availableCash && (
             <Notice kind="caution" headline="Larger than your cash" lines={['This trade needs money you have not entered.']} />
           )}
-          <SourceLine words="Worked out from what you typed. Not a forecast." />
+          <SourceLine words={`Worked out from what you typed${filled}. Not a forecast.`} />
         </div>
       </section>
     </div>

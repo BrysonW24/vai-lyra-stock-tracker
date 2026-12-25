@@ -18,7 +18,7 @@ const events: CalendarEvent[] = [
   { id: 'rba-minutes-2026-12-22', date: '2026-12-22', type: 'macro', ticker: null, title: 'RBA Board Minutes (11:30am Sydney)', importance: 'medium', source: RBA,
     description: 'Minutes of the 08 Dec 2026 Monetary Policy Board meeting publish at 11:30am Sydney time. rba.gov.au/monetary-policy/rba-board-minutes. Source: RBA published schedule.' },
 ];
-const signals = [{ symbol: 'ADBE', companyName: 'Adobe', status: 'strong_setup', score: 81 }] as unknown as SignalRow[];
+const signals = [{ symbol: 'ADBE', companyName: 'Adobe', status: 'strong_setup', score: 81, scoredDay: '2026-12-18' }] as unknown as SignalRow[];
 const names = { ADBE: { company: 'Adobe', group: 'Software' } };
 const view = (over: Partial<Parameters<typeof CalendarView>[0]> = {}) => render(
   <CalendarView signals={signals} names={names} events={events} source="live" updatedAt="2026-12-18T22:10:00.000Z" todayIso="2026-12-19" zone="Australia/Sydney" ownSymbols={['ADBE']} watchSymbols={['ADBE']} holdingSymbols={[]} {...over} />,
@@ -47,7 +47,7 @@ describe('/calendar', () => {
 
   it('ends on one source line: where the newest read came from, the day in the reader\'s zone, and How it works', () => {
     const { container } = view();
-    expect(words(container)).toContain('Finnhub calendar, read Sat 19 Dec · How it works');
+    expect(words(container)).toContain('Finnhub calendar, read Sat 19 Dec, and published schedules · How it works');
   });
 
   it('names the source of the rows listed, never of a row it left out', () => {
@@ -112,7 +112,7 @@ describe('an event opened', () => {
     const text = words(dialog);
     expect(text).toContain('ADBE · Adobe · Software');
     expect(text).toContain('WhenMon 21 DecIn 2 days · Time not supplied');
-    expect(text).toContain('Score at last scan81');
+    expect(text).toContain('Score at last scan81At the Fri 18 Dec close');
     expect(text).toContain('In your bookOn your watchlist');
     // The stored row has no quarter, so none is shown.
     expect(text).not.toContain('Quarter');

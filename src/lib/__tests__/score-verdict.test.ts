@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { testScore, type ScoreTestRow } from '../score-test';
-import { LIST_BEAT_FUND, NOT_SHOWN_YET, READING_LIST, RECORD_NOT_PROMISE, scoreVerdict } from '../score-verdict';
+import { testScore, type PassMark, type ScoreTest, type ScoreTestRow } from '../score-test';
+import { gapShowsFrom, LIST_BEAT_FUND, NOT_SHOWN_YET, READING_LIST, RECORD_NOT_PROMISE, scoreVerdict } from '../score-verdict';
 
 /**
  * The verdict is said as plainly for a fail as for a pass (the founder, 24 December 2026: a score that fails
@@ -120,5 +120,94 @@ describe('scoreVerdict', () => {
     const said = verdictOf([]);
     expect(said.mark).toBe('too_early');
     expect(said.lines).toEqual([NOT_SHOWN_YET]);
+  });
+});
+
+/** The top of Track Record: the verdict in two or three words and the one sentence on what it means. */
+describe('the verdict in short', () => {
+  const shortOf = (rows: ScoreTestRow[]) => {
+    const test = testScore(rows);
+    const { short, say, detail } = scoreVerdict(test);
+    return { mark: test.passMark, short, say, detail };
+  };
+
+  it('says a pass in three words, as what Strong setups have done', () => {
+    const said = shortOf(run(3, 3));
+    expect(said.mark).toBe('passed');
+    expect(said.short).toBe('Passed so far');
+    expect(said.say).toBe('Strong setups have beaten the average scanned stock and a Nasdaq-100 fund, after costs.');
+    expect(said.detail).toEqual(['They were ahead when the Nasdaq-100 rose and when it fell.', RECORD_NOT_PROMISE]);
+  });
+
+  it('says a fail in two words and calls the list a reading list, once', () => {
+    const said = shortOf(run(-3, -3));
+    expect(said.mark).toBe('not_passed');
+    expect(said.short).toBe('Not passed');
+    expect(said.say).toBe('The Strong list is a reading list, not a reason to buy.');
+    // The whole sentences one tap down name what it lost to, and never repeat the sentence above them.
+    expect(said.detail).toEqual(['So far Strong setups have done worse than the average stock Lyra scans.', 'So far Strong setups have done worse than a Nasdaq-100 fund.']);
+  });
+
+  it('says the same of an untested score as of a failed one, and claims no result', () => {
+    const said = shortOf(levelWithList);
+    expect(said.mark).toBe('too_early');
+    expect(said.short).toBe('Too early to say');
+    expect(said.say).toBe('Until it passes, the Strong list is a reading list, not a reason to buy.');
+    expect(said.detail).toContain(LIST_BEAT_FUND);
+    expect(said.detail).not.toContain(NOT_SHOWN_YET);
+  });
+
+  it('has the short verdict for a record with no setups', () => {
+    const said = shortOf([]);
+    expect(said.short).toBe('Too early to say');
+    expect(said.detail).toEqual([]);
+  });
+});
+
+/**
+ * Lyra-comms's condition for keeping the first count one tap down (24 December 2026): if the two counts ever
+ * give different verdicts, the first view's one sentence says so.
+ */
+describe('when the two counts disagree', () => {
+  /** A reply whose first count carries its own mark, as the test returns it. */
+  const firstCounted = (rows: ScoreTestRow[], passMark: PassMark): ScoreTest => {
+    const test = testScore(rows);
+    return { ...test, firstCounting: { ...test.firstCounting!, passMark } as ScoreTest['firstCounting'] };
+  };
+
+  it('says a pass did not pass as first counted, in the same one sentence', () => {
+    const test = firstCounted(run(3, 3), 'not_passed');
+    expect(test.passMark).toBe('passed');
+    expect(scoreVerdict(test).say).toBe('Strong setups have beaten the average scanned stock and a Nasdaq-100 fund, after costs, though the score did not pass as the test first counted setups.');
+    expect(scoreVerdict(test).short).toBe('Passed so far');
+  });
+
+  it('keeps the reading-list sentence on a fail, and adds that the first count passed', () => {
+    const test = firstCounted(run(-3, -3), 'passed');
+    expect(test.passMark).toBe('not_passed');
+    expect(scoreVerdict(test).say).toBe('The Strong list is a reading list, not a reason to buy, though the score passed as the test first counted setups.');
+  });
+
+  it('says so while it is too early now and was not at first, and the other way round', () => {
+    expect(scoreVerdict(firstCounted(levelWithList, 'passed')).say).toBe('Until it passes, the Strong list is a reading list, not a reason to buy, though the score passed as the test first counted setups.');
+    expect(scoreVerdict(firstCounted(run(-3, -3), 'too_early')).say).toBe('The Strong list is a reading list, not a reason to buy, though it was too early to say as the test first counted setups.');
+  });
+
+  it('says nothing when both counts give the same verdict, or the reply carries no first mark', () => {
+    for (const [rows, mark] of [[run(3, 3), 'passed'], [run(-3, -3), 'not_passed'], [levelWithList, 'too_early']] as const) {
+      const same = firstCounted(rows, mark);
+      expect(same.passMark).toBe(mark);
+      expect(scoreVerdict(same).say).toBe(scoreVerdict(testScore(rows)).say);
+      expect(scoreVerdict(same).say).not.toContain('first counted');
+    }
+    // One sentence, whatever is said.
+    expect(scoreVerdict(firstCounted(run(3, 3), 'not_passed')).say.match(/\./g)).toHaveLength(1);
+  });
+});
+
+describe('gapShowsFrom', () => {
+  it('gives the day when it is within a year, and only the month when it is further off', () => {
+    expect(gapShowsFrom('2027-04-19', '2026-12-24')).toBe('A gap of 1 point would show from about 19 Apr 2027.');
+    expect(gapShowsFrom('2032-08-02', '2026-12-24')).toBe('A gap of 1 point would not show until about Aug 2032.');
   });
 });

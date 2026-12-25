@@ -13,13 +13,19 @@ export type FeedbackAnswer = {
 };
 
 /** Why it did not go up. The words are kept. */
-export type Trouble = { why: 'refused' | 'unsure' | 'limit' | 'failed'; headline: string; lines: string[] };
+export type Trouble = { why: 'refused' | 'unsure' | 'limit' | 'failed' | 'unchecked'; headline: string; lines: string[] };
 
 /** Said beside every public post before it goes up. */
 export const PUBLIC_LINES = ['Public on GitHub, and it stays there.', 'Lyra does not add your name.'] as const;
 
 const KEPT = 'Your words are still here.';
 const UNSURE: Trouble = { why: 'unsure', headline: 'GitHub did not answer.', lines: ['Lyra cannot tell whether it was posted.', KEPT] };
+/** The reader's own tickers could not be read, so one may still be in the words: nothing is sent. */
+export function notChecked(signedOut = false): Trouble {
+  return signedOut
+    ? { why: 'unchecked', headline: 'Lyra could not find your sign-in.', lines: ['Nothing was posted.', 'Sign in again, then press Try again.'] }
+    : { why: 'unchecked', headline: 'Lyra could not check for tickers you hold or watch.', lines: ['Nothing was posted.', 'Please try again.'] };
+}
 
 export function troubleFrom(answer: FeedbackAnswer, publicly: boolean): Trouble {
   if (answer.limit) {
@@ -32,13 +38,21 @@ export function troubleFrom(answer: FeedbackAnswer, publicly: boolean): Trouble 
   return { why: 'failed', headline: 'Something went wrong.', lines: [KEPT, 'Please try again.'] };
 }
 
+/** A little over the 30 seconds the route itself may take, so its own answer always comes first. */
+const POST_MS = 35_000;
+
 /** `agreedPublic` only after the reader was shown the post and pressed the button that posts it. */
 export async function postFeedback(body: { type: FeedbackType; message: string; email: string; agreedPublic?: boolean; from?: SentFrom }): Promise<FeedbackAnswer> {
   try {
-    const res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(POST_MS),
+    });
     return (await res.json()) as FeedbackAnswer;
   } catch {
-    // The connection dropped, so a public post may have gone up.
+    // The connection dropped or no answer came in time, so a public post may have gone up.
     return { unsure: true };
   }
 }

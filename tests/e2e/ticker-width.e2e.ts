@@ -1,12 +1,11 @@
 /**
- * A long one-line news summary used to widen the ticker page: at 1280 the setup read ran off screen. News now sits
- * in the left column with What moves the score (mockups/ticker.html), so a long line in either left-column cell
- * (the price card, or the block that holds What moves the score and News) must not widen the page. The block is
- * checked even where nothing in it is drawn (Solo has no live news): the line is added to it all the same.
+ * A long one-line news summary used to widen the ticker page: at 1280 the setup read ran off screen. News sits in
+ * the left column with the score and How it is doing (ticker-v3.html), so a long line in either left-column cell (the
+ * price card, or the block under it) must not widen the page.
  *
- * At 1280 the two columns also stack on their own, as the render draws them: the score card and the source line
- * under it sit 12px apart however tall the price card is, and What moves the score starts 12px under whichever of
- * the price card and the source line ends lower. Measured on the page, not read from class names.
+ * At 1280 the two columns also stack on their own, as drawn: the score starts 12px under the price card, and on the
+ * right the pretend trade sits 8px under the two buttons, then More about and the source line 12px apart, however tall
+ * the price card is. Measured on the page, not read from class names.
  */
 import { expect, test } from './support';
 
@@ -14,7 +13,7 @@ test('a long line in the left column does not widen the ticker page', async ({ p
   await page.context().addCookies(['lyra_explore', 'lyra_onboarded'].map((name) => ({ name, value: '1', url: test.info().project.use.baseURL! })));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/tickers/NVDA');
-  for (const id of ['ticker-price', 'ticker-moves-news']) {
+  for (const id of ['ticker-price', 'ticker-reading']) {
     const cell = page.getByTestId(id);
     await cell.waitFor({ state: 'attached' });
     const over = await cell.evaluate((element) => {
@@ -32,14 +31,19 @@ test('at 1280 each column stacks its cards 12px apart, whatever the other column
   await page.context().addCookies(['lyra_explore', 'lyra_onboarded'].map((name) => ({ name, value: '1', url: test.info().project.use.baseURL! })));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/tickers/NVDA');
-  const ids = ['ticker-quote', 'ticker-score', 'ticker-source', 'ticker-moves-news'] as const;
+  const ids = ['ticker-quote', 'ticker-buttons', 'ticker-actions', 'ticker-reading', 'ticker-yours', 'ticker-about-row', 'ticker-source'] as const;
   for (const id of ids) await page.getByTestId(id).waitFor({ state: 'visible' });
-  const [price, score, source, movesNews] = await Promise.all(ids.map(async (id) => (await page.getByTestId(id).boundingBox())!));
+  const [price, buttons, actions, reading, yours, more, source] = await Promise.all(ids.map(async (id) => (await page.getByTestId(id).boundingBox())!));
   const bottom = (box: { y: number; height: number }) => box.y + box.height;
-  // Two columns: the price card on the left, the score on the right, level at the top.
-  expect(price.x + price.width).toBeLessThan(score.x);
-  expect(Math.abs(price.y - score.y)).toBeLessThanOrEqual(1);
-  // A fresh browser holds no book for the name, so the source line sits right under the score.
-  expect(Math.abs(source.y - bottom(score) - 12), 'score to source line').toBeLessThanOrEqual(1);
-  expect(Math.abs(movesNews.y - Math.max(bottom(price), bottom(source)) - 12), 'price card to What moves the score').toBeLessThanOrEqual(1);
+  // Two columns: the price card on the left, the two buttons on the right, level at the top.
+  expect(price.x + price.width).toBeLessThan(actions.x);
+  expect(Math.abs(price.y - actions.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(reading.y - bottom(price) - 12), 'price card to the score').toBeLessThanOrEqual(1);
+  // The pretend trade is the last of the buttons, on its own row (mockups/pretend-trade).
+  const tryIt = (await page.getByTestId('ticker-buttons').getByRole('button', { name: 'Try it with pretend money' }).boundingBox())!;
+  expect(Math.abs(tryIt.y - bottom(actions) - 8), 'the two buttons to the pretend trade').toBeLessThanOrEqual(1);
+  expect(Math.abs(bottom(buttons) - bottom(tryIt)), 'the pretend trade ends the buttons').toBeLessThanOrEqual(1);
+  // A fresh browser holds no book for the name, so More about sits right under the buttons, then the source line.
+  expect(Math.abs(yours.y - bottom(buttons) - 12), 'buttons to More about').toBeLessThanOrEqual(1);
+  expect(Math.abs(source.y - bottom(more) - 12), 'More about to the source line').toBeLessThanOrEqual(1);
 });
