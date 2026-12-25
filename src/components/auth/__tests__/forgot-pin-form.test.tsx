@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+/** auth-forgot-pin-b-v3.html, frames 2, 3, 6, 7 and 8: ask for the link, then check the email. */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const resetPasswordForEmail = vi.fn();
+let accounts = true;
+vi.mock('@/lib/supabase/client', () => ({
+  isSupabaseConfigured: () => accounts,
+  createSupabaseBrowserClient: () => (accounts ? { auth: { resetPasswordForEmail } } : null),
+}));
+
+import { ForgotPinForm } from '@/components/auth/ForgotPinForm';
+import { keepForgotEmail } from '@/lib/auth/pin-link';
+
+afterEach(() => {
+  cleanup();
+  resetPasswordForEmail.mockReset();
+  sessionStorage.clear();
+  accounts = true;
+});
+
+const email = () => screen.getByLabelText('Email') as HTMLInputElement;
+const submit = () => fireEvent.submit(document.querySelector('form')!);
+const words = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+
+describe('Forgot your PIN, step 1', () => {
+  it('starts with the email typed on sign in, and says step 1 of 3', async () => {
+    keepForgotEmail('sam@example.com');
+    render(<ForgotPinForm />);
+    await waitFor(() => expect(email().value).toBe('sam@example.com'));
+    expect(screen.getByRole('progressbar', { name: 'Forgot your PIN' }).getAttribute('aria-valuetext')).toBe('1 of 3');
+    expect(screen.getByRole('button', { name: 'Email me a link' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to sign in' }).getAttribute('href')).toBe('/auth/login');
+  });
+
+  it('asks for an email before it sends anything', () => {
+    render(<ForgotPinForm />);
+    submit();
+    expect(words()).toContain('Type your email, like name@example.com.');
+    fireEvent.change(email(), { target: { value: 'not an email' } });
+    submit();
+    expect(words()).toContain('Type it like name@example.com.');
+    expect(resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends the link to the callback address, with no email in it', async () => {
+    resetPasswordForEmail.mockResolvedValue({ error: null });
+    render(<ForgotPinForm />);
+    fireEvent.change(email(), { target: { value: ' sam@example.com ' } });
+    submit();
+    await waitFor(() => expect(words()).toContain('Check your email'));
+    expect(resetPasswordForEmail).toHaveBeenCalledTimes(1);
+    const [to, options] = resetPasswordForEmail.mock.calls[0]!;
+    expect(to).toBe('sam@example.com');
+    expect(options.redirectTo).toBe(`${window.location.origin}/auth/callback`);
+  });
+
+  it('says the email was not sent, in its own words, and offers to try again', async () => {
+    resetPasswordForEmail.mockResolvedValue({ error: { message: 'smtp: connection refused by 10.0.0.4' } });
+    render(<ForgotPinForm />);
+    fireEvent.change(email(), { target: { value: 'sam@example.com' } });
+    submit();
+    await waitFor(() => expect(words()).toContain('The email was not sent. Nothing has changed.'));
+    expect(words()).not.toContain('smtp');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(email().value).toBe('sam@example.com');
+  });
+
+  it('says the same when the request itself breaks', async () => {
+    resetPasswordForEmail.mockRejectedValue(new Error('network down'));
+    render(<ForgotPinForm />);
+    fireEvent.change(email(), { target: { value: 'sam@example.com' } });
+    submit();
+    await waitFor(() => expect(words()).toContain('The email was not sent. Nothing has changed.'));
+  });
+});
+
+describe('Forgot your PIN, step 2', () => {
+  const sent = async () => {
+    resetPasswordForEmail.mockResolvedValue({ error: null });
+    render(<ForgotPinForm />);
+    fireEvent.change(email(), { target: { value: 'sam@example.com' } });
+    submit();
+    await waitFor(() => expect(words()).toContain('Check your email'));
+  };
+
+  it('names where it was sent and what to do, and says step 2 of 3', async () => {
+    await sent();
+    expect(words()).toContain('Sent to sam@example.com');
+    expect(words()).toContain('Open it in this browser');
+    expect(words()).toContain('Not there? Look in junk');
+    expect(screen.getByRole('progressbar', { name: 'Forgot your PIN' }).getAttribute('aria-valuetext')).toBe('2 of 3');
+  });
+
+  it('says nothing about whether that email has an account', async () => {
+    await sent();
+    expect(words()).not.toMatch(/no account|not found|does not exist|has an account/i);
+  });
+
+  it('sends it again to the same email', async () => {
+    await sent();
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+    await waitFor(() => expect(resetPasswordForEmail).toHaveBeenCalledTimes(2));
+    expect(resetPasswordForEmail.mock.calls[1]![0]).toBe('sam@example.com');
+  });
+
+  it('says to wait when asked too often, and stays on the step', async () => {
+    await sent();
+    resetPasswordForEmail.mockResolvedValue({ error: { message: 'email rate limit exceeded' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+    await waitFor(() => expect(words()).toContain('Too many tries. Wait a minute and try again.'));
+    expect(words()).toContain('Check your email');
+  });
+
+  it('goes back to the box for a different email', async () => {
+    await sent();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect(email().value).toBe('sam@example.com');
+    expect(screen.getByRole('button', { name: 'Email me a link' })).toBeTruthy();
+  });
+});
+
+describe('Forgot your PIN in Solo', () => {
+  it('says there are no accounts, and draws no box', () => {
+    accounts = false;
+    render(<ForgotPinForm />);
+    expect(words()).toContain('Solo mode: there are no accounts here.');
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to sign in' }).getAttribute('href')).toBe('/auth/login');
+  });
+});
