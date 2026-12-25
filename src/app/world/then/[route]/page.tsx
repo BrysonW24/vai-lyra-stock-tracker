@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/ScreenKitForms';
 import { NotReady } from '@/components/world-links/NotReady';
 import { RoutePage } from '@/components/world-links/RouteViews';
 import { getDashboardData } from '@/lib/data';
-import { dayLabel, localDayIso } from '@/lib/local-day';
+import { dayLabel, localDayIso, writtenDay } from '@/lib/local-day';
 import { isQuiet, readRoutes } from '@/lib/world-links/read';
 import { ROUTES, ROUTE_IDS, routeTitle, routesOf } from '@/lib/world-links/routes';
 import { NOT_CAUSE, tabOf } from '@/lib/world-links/words';
@@ -43,7 +43,7 @@ export default async function WorldRoutePage({ params, searchParams }: Props) {
             <NotReady status={read.status === 'ok' ? 'empty' : read.status} />
           </>
         )}
-        <SourceLine source={route ? `${found.publishers} · ${NOT_CAUSE}` : undefined} />
+        <SourceLine source={read.status === 'ok' && route ? `Counts from the run for ${writtenDay(read.day)} · ${found.publishers} · ${NOT_CAUSE}` : undefined} />
       </div>
     </AppShell>
   );

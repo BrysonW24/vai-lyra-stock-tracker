@@ -36,6 +36,16 @@ describe('the ten tiles', () => {
     expect(screen.getByRole('link', { name: /Companies/ }).textContent).toContain(`${listed} on Lyra's list`);
   });
 
+  it.each(themesWithFacts())('%s names the source of every tile and the day they were checked, with nothing to press first', async (slug) => {
+    const { container } = render(await ThemeDetailPage({ params: Promise.resolve({ slug }) }));
+    const facts = getThemeFacts(slug)!;
+    for (const { id } of PARTS) {
+      const tile = container.querySelector(`a[href="/themes/${slug}/${id}"]`)!;
+      expect(tile.textContent).toContain(facts.parts[id].tile ? facts.parts[id].credit : "on Lyra's list");
+    }
+    expect(screen.getByText('Sources checked 25 Dec 2026')).toBeTruthy();
+  });
+
   it('leaves a theme with no approved facts on its own page', async () => {
     render(await ThemeDetailPage({ params: Promise.resolve({ slug: 'robotics-automation' }) }));
     expect(screen.getByText('The idea')).toBeTruthy();

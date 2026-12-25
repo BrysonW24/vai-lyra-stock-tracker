@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/ScreenKitForms';
 import { NotReady } from '@/components/world-links/NotReady';
 import { RoutesList } from '@/components/world-links/RouteViews';
 import { getDashboardData } from '@/lib/data';
-import { dayLabel, localDayIso } from '@/lib/local-day';
+import { dayLabel, localDayIso, writtenDay } from '@/lib/local-day';
 import { isQuiet, readRoutes } from '@/lib/world-links/read';
 import { ROUTE_IDS, routesOf } from '@/lib/world-links/routes';
 import { NOT_CAUSE } from '@/lib/world-links/words';
@@ -31,7 +31,7 @@ export default async function WorldThenPage() {
             <NotReady status={read.status === 'ok' ? 'empty' : read.status} />
           </>
         )}
-        <SourceLine source={found ? `${found.publishers} · ${NOT_CAUSE}` : undefined} />
+        <SourceLine source={read.status === 'ok' && found ? `Counts from the run for ${writtenDay(read.day)} · ${found.publishers} · ${NOT_CAUSE}` : undefined} />
       </div>
     </AppShell>
   );
