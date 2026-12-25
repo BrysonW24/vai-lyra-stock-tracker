@@ -18,13 +18,15 @@ const percent = (tick: number) => `${tick > 0 ? '+' : ''}${tick.toLocaleString('
 /**
  * One dot a name (chart-scatter-v3.html, `dots` and `corner`): small and hollow, blue and filled for one you hold, a thick
  * ring for the one pressed. The whole plot is one button, so a small dot still takes a full finger: the nearest dot within
- * 22 points of the press is chosen, and the arrow keys go from name to name.
+ * 22 points of the press is chosen, and the arrow keys go from name to name. A plot of one name is a button only while
+ * another name is open (one from a strip under it): pressing the name already open would do nothing.
  */
 export function DotPlot({ plot, held, picked, onPick }: { plot: StockDots; held: ReadonlySet<string>; picked: string | null; onPick: (symbol: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const { dots, cost, move, middle } = plot;
   const across = (value: number) => ((value - cost.start) / (cost.end - cost.start)) * 100;
   const down = (value: number) => 100 - ((value - move.start) / (move.end - move.start)) * 100;
+  const only = dots.length === 1 ? dots[0]!.symbol : null;
   const middleAt = middle === null ? null : across(middle);
   const labels = useMemo(() => {
     const say = (size: Size, most: number) => dotLabels(dots, size, { most, held, picked, middle: middleAt });
@@ -76,13 +78,15 @@ export function DotPlot({ plot, held, picked, onPick }: { plot: StockDots; held:
         {names(labels.phone, '[@container_(min-width:900px)]:hidden')}
         {names(labels.laptop, 'hidden [@container_(min-width:900px)]:block')}
       </div>
-      <button
-        type="button"
-        onClick={press}
-        onKeyDown={step}
-        aria-label={`${dots.length} names as dots, by their move over 3 months and what they cost for each $1 of profit. The left and right arrow keys go from name to name.`}
-        className="absolute -inset-[12px] z-20 cursor-pointer rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus"
-      />
+      {only !== null && only === picked ? null : (
+        <button
+          type="button"
+          onClick={only === null ? press : () => onPick(only)}
+          onKeyDown={only === null ? step : undefined}
+          aria-label={only === null ? `${dots.length} names as dots, by their move over 3 months and what they cost for each $1 of profit. The left and right arrow keys go from name to name.` : `Choose ${only}, the one name on the chart`}
+          className="absolute -inset-[12px] z-20 cursor-pointer rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus"
+        />
+      )}
     </div>
   );
 }
