@@ -1,7 +1,0 @@
-{
-  "title": "Moving apart no longer depends on the day of the week",
-  "highlights": [
-    "When Lyra checks whether two markets that usually move together have moved apart, it now measures their link from all five weekdays, not one. No screen shows this yet."
-  ],
-  "bump": "patch"
-}

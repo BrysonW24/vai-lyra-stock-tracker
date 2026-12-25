@@ -1,8 +1,8 @@
-import Image from 'next/image';
 import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { DataMark } from '@/components/phone/DataLabel';
 import type { EngineRunState } from '@/lib/emerging-winner/load';
 import { championRead } from '@/lib/models/champion';
+import { FullSizePicture } from './FullSizePicture';
 import { OpensSheet } from './OpensSheet';
 import {
   ALL_STOCKS_BAR_PCT,
@@ -28,11 +28,11 @@ const CARD_TITLE = `text-[20px] font-bold tracking-[-0.01em] ${INK}`;
 const times = (n: number) => `${n.toFixed(2)}×`;
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
-/** A picture inside a sheet, stored already compressed and fetched only when the sheet is opened, with its words as text under it. */
-function SheetPicture({ file, width, height, alt, caption }: { file: string; width: number; height: number; alt: string; caption: string }) {
+/** A picture inside a sheet, stored already compressed and fetched only when the sheet is opened, with its words as text under it. A press opens it full size. */
+function SheetPicture({ title, file, width, height, alt, caption }: { title: string; file: string; width: number; height: number; alt: string; caption: string }) {
   return (
     <figure className="mt-4">
-      <Image src={`/landing/${file}.webp`} alt={alt} width={width} height={height} unoptimized className="h-auto w-full rounded-cell border border-line" />
+      <FullSizePicture title={title} src={`/landing/${file}.webp`} alt={alt} width={width} height={height} />
       <figcaption className="mt-2 text-xs text-ink-3">{caption}</figcaption>
     </figure>
   );
@@ -90,6 +90,7 @@ export function TheModels({ run }: { run: EngineRunState }) {
                 ]}
               />
               <SheetPicture
+                title="The recovery score"
                 file="recovery-score"
                 width={1200}
                 height={1560}
@@ -146,6 +147,7 @@ export function TheModels({ run }: { run: EngineRunState }) {
                 ]}
               />
               <SheetPicture
+                title={WINNER_TITLE}
                 file="winner-backtest"
                 width={1200}
                 height={1560}
@@ -198,7 +200,7 @@ export function TheModels({ run }: { run: EngineRunState }) {
                           <Status kind={state} sheet>{partLabel(part.key, run)}</Status>
                         </p>
                         <SheetLines lines={[part.does, 'The slide below draws the finished design.', part.today]} />
-                        <SheetPicture file={part.slide} width={1122} height={1402} alt={`The design slide for ${part.short}.`} caption={part.slideWords} />
+                        <SheetPicture title={part.short} file={part.slide} width={1122} height={1402} alt={`The design slide for ${part.short}.`} caption={part.slideWords} />
                       </>
                     }
                   >

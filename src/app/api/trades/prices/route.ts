@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { chartAddress } from '@/lib/market/chart-address';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { rateLimitShared } from '@/lib/ratelimit';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { clientIp } from '@/lib/api/ai-guard';
 import { parseChart } from '@/lib/world/fetch';
 import type { PriceSeries } from '@/lib/trade-journal';
@@ -9,12 +13,12 @@ import type { PriceSeries } from '@/lib/trade-journal';
 
 export const dynamic = 'force-dynamic';
 
-const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 const KEEP_SECONDS = 6 * 3600;
 
 /** The app asks by POST, so a ticker is not kept in host logs as part of a web address. */
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { symbol?: unknown } | null;
+  const { body, tooLarge } = await readJsonCapped<{ symbol?: unknown }>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return tooLargeAnswer('That is too long to be a ticker.');
   return closes(request, typeof body?.symbol === 'string' ? body.symbol : '');
 }
 
@@ -26,13 +30,13 @@ async function closes(request: NextRequest, asked: string) {
   const limited = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'trade-prices', capacity: 60, windowMs: 60_000 });
   if (!limited.allowed) return NextResponse.json({ ok: false }, { status: 429 });
   const symbol = asked.toUpperCase().trim();
-  if (!SYMBOL_RE.test(symbol)) return NextResponse.json({ ok: false }, { status: 400 });
+  if (!isTickerSymbol(symbol)) return NextResponse.json({ ok: false }, { status: 400 });
 
   const key = `trades:closes:${symbol}`;
   const kept = await cacheGet<PriceSeries>(key);
   if (kept) return NextResponse.json({ ok: true, series: kept });
   try {
-    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=2y&interval=1d`, {
+    const res = await fetch(chartAddress(symbol, 'range=2y&interval=1d'), {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       cache: 'no-store',
       signal: AbortSignal.timeout(6_000),

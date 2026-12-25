@@ -1,0 +1,8 @@
+{
+  "title": "One closed data source no longer costs the day's read of the markets",
+  "highlights": [
+    "If one official source, such as the European Central Bank, cannot be read, its charts are counted apart and the read says which source is missing.",
+    "At least nine in ten of the other charts must still be up to date before anything is written."
+  ],
+  "bump": "patch"
+}

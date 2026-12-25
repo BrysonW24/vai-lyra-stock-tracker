@@ -21,6 +21,7 @@ import type {
   SignalStatus,
 } from '@/types/scanner';
 import { computeLyraScore } from '@/lib/score-model';
+import { chartAddress } from '@/lib/market/chart-address';
 import { isRetired } from '@/lib/retired-symbols';
 import { macdStateOf, plainReadOf, trendStateOf } from '@/lib/engine-read';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
@@ -153,7 +154,7 @@ async function fetchOhlcv(symbol: string, { askAgain = false }: { askAgain?: boo
 
 async function readOhlcv(symbol: string, caching: Pick<RequestInit, 'cache'> & { next?: { revalidate: number } }): Promise<Ohlcv | null> {
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
+    const url = chartAddress(symbol, 'range=1y&interval=1d');
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       // Cache per symbol for 10 min so a page load never fans out fresh calls.
