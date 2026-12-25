@@ -15,13 +15,8 @@ vi.mock('@supabase/supabase-js', () => ({
           keeps.push((row) => row[column] === value);
           return chain;
         },
-        in: (column: string, values: string[]) => {
-          keeps.push((row) => values.includes(String(row[column])));
-          return chain;
-        },
         or: (filter: string) => {
-          const rest = /^currency\.is\.null,currency\.neq\.USD,exchange\.is\.null,exchange\.not\.in\.\((.+)\)$/.exec(filter);
-          if (rest) keeps.push((row) => row.currency !== 'USD' || !rest[1]!.includes(`"${row.exchange}"`));
+          if (filter === 'currency.is.null,currency.neq.USD,country.is.null,country.neq.US') keeps.push((row) => row.currency !== 'USD' || row.country !== 'US');
           return chain;
         },
         limit: async (count: number) => {
@@ -54,8 +49,8 @@ describe('GET /api/reference/stocks', () => {
   it('answers from the reference list, with size and domain, when it has rows', async () => {
     state.result = {
       data: [
-        { symbol: 'CBA.AX', name: 'Commonwealth Bank', exchange: 'ASX', currency: 'AUD', market_cap_m: 250000, domain: 'commbank.com.au' },
-        { symbol: 'CBAT', name: 'Cba Tech', exchange: 'NASDAQ NMS - GLOBAL MARKET', currency: 'USD', market_cap_m: 40, domain: null },
+        { symbol: 'CBA.AX', name: 'Commonwealth Bank', exchange: 'ASX', currency: 'AUD', country: 'AU', market_cap_m: 250000, domain: 'commbank.com.au' },
+        { symbol: 'CBAT', name: 'Cba Tech', exchange: 'NASDAQ', currency: 'USD', country: 'US', market_cap_m: 40, domain: null },
       ],
       error: null,
     };
@@ -65,9 +60,8 @@ describe('GET /api/reference/stocks', () => {
   });
 
   describe('companies that match equally well', () => {
-    const NYSE = 'NEW YORK STOCK EXCHANGE, INC.';
-    const motor = (symbol: string, currency: string | null, market_cap_m: number | null, exchange: string | null = NYSE) =>
-      ({ symbol, name: `Motor ${symbol}`, exchange, currency, market_cap_m, domain: null });
+    const motor = (symbol: string, currency: string | null, market_cap_m: number | null, country: string | null = 'US') =>
+      ({ symbol, name: `Motor ${symbol}`, exchange: null, currency, country, market_cap_m, domain: null });
     const order = async (q: string, ...rows: ReturnType<typeof motor>[]) => {
       state.result = { data: rows, error: null };
       return ((await (await ask(q)).json()).stocks as Array<{ symbol: string }>).map((stock) => stock.symbol);
@@ -75,20 +69,20 @@ describe('GET /api/reference/stocks', () => {
 
     it('puts sizes known in US dollars first, biggest first, whatever the raw figure of the others', async () => {
       expect(await order('motor',
-        motor('YENA', 'JPY', 45_000_000, 'TOKYO STOCK EXCHANGE'), motor('AAA', 'USD', 50_000), motor('BBB', 'USD', 900_000, 'BATS EXCHANGE'),
-        motor('YENB', 'JPY', 60_000_000, 'TOKYO STOCK EXCHANGE'), motor('NONE', 'USD', null), motor('CCC', null, 80_000_000),
+        motor('YENA', 'JPY', 45_000_000, 'JP'), motor('AAA', 'USD', 50_000), motor('BBB', 'USD', 900_000),
+        motor('YENB', 'JPY', 60_000_000, 'JP'), motor('NONE', 'USD', null), motor('CCC', null, 80_000_000),
       )).toEqual(['BBB', 'AAA', 'YENB', 'YENA', 'CCC', 'NONE']);
     });
 
-    it('does not believe a US dollar label on another exchange', async () => {
-      // As the list holds them: rupiah marked USD in Jakarta, and European exchanges whose names start like US ones.
+    it('does not believe a US dollar mark on a company outside the US, or one with no country', async () => {
+      // As the list holds them: rupiah and kroner, both marked USD.
       expect(await order('motor',
-        motor('RUPIAH', 'USD', 381_290_723, 'INDONESIA STOCK EXCHANGE'), motor('BRUSSELS', 'USD', 137_916, 'NYSE EURONEXT - EURONEXT BRUSSELS'), motor('AAA', 'USD', 10),
-      )).toEqual(['AAA', 'RUPIAH', 'BRUSSELS']);
+        motor('RUPIAH', 'USD', 381_290_723, 'ID'), motor('KRONER', 'USD', 305_597, 'DK'), motor('UNSAID', 'USD', 200_000, null), motor('AAA', 'USD', 10),
+      )).toEqual(['AAA', 'RUPIAH', 'KRONER', 'UNSAID']);
     });
 
     it('still finds the US company when more than forty others have a bigger raw figure', async () => {
-      const yen = Array.from({ length: 60 }, (_, index) => motor(`YEN${index}`, 'JPY', 1_000_000 + index, 'TOKYO STOCK EXCHANGE'));
+      const yen = Array.from({ length: 60 }, (_, index) => motor(`YEN${index}`, 'JPY', 1_000_000 + index, 'JP'));
       expect((await order('motor', ...yen, motor('AAA', 'USD', 50)))[0]).toBe('AAA');
     });
 
