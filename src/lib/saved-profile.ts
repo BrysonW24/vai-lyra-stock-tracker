@@ -89,7 +89,7 @@ export async function loadSavedSetup(demoTour: boolean): Promise<SavedSetup> {
     if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: UNKNOWN };
     const currency: SavedAnswer<string> =
       body.baseCurrency === undefined ? UNKNOWN : typeof body.baseCurrency === 'string' && body.baseCurrency ? { state: 'saved', value: body.baseCurrency } : NONE;
-    return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts), currency, strategy: strategyAnswer(body.strategy) };
+    return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts), currency, strategy: body.strategyUnread ? UNKNOWN : strategyAnswer(body.strategy) };
   } catch {
     return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: UNKNOWN };
   }

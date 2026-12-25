@@ -33,7 +33,7 @@ const names = () => screen.getAllByRole('listitem').filter((row) => !within(row)
 it('reads the price and the move on the day it closed, and no score anywhere on the card', () => {
   const { container } = render(<SimpleSetups data={account([strong('AAA')])} />);
   const [row] = names();
-  expect(row?.textContent).toContain('$182.40');
+  expect(row?.textContent).toContain('US$182.40');
   expect(row?.textContent).toContain('+1.2% on Friday');
   expect(container.textContent).not.toMatch(/91|Strong|out of 100|score/i);
 });

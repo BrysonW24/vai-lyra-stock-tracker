@@ -1,7 +1,7 @@
 import { isStoredRead } from '@/lib/bar-basis';
 import { dateWords } from '@/lib/date-words';
 import { moveDayWords } from '@/lib/home-words';
-import { formatCurrency, formatSignedPercent, relativeTime } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent, relativeTime } from '@/lib/format';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { listingOf, priceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { STRONG_SCORE } from '@/lib/score-bands';
@@ -30,18 +30,18 @@ export function figuresShown(signal: Pick<SignalRow, 'sample'>, mode: TickerPage
 
 /** The price, in the name's own currency, or "-". */
 export function priceText(signal: Pick<SignalRow, 'symbol' | 'close' | 'sample'>, mode: TickerPageMode): string {
-  return figuresShown(signal, mode) ? formatCurrency(signal.close, tradeCurrency(signal.symbol)) : '-';
+  return figuresShown(signal, mode) ? formatSharePrice(signal.close, tradeCurrency(signal.symbol)) : '-';
 }
 
 /**
- * "+$2.16 (+1.2%) today" while the session is open, "+$2.16 (+1.2%) on Friday" once it has closed. The dollar figure is the same move as the percent, taken back to the
+ * "+US$2.16 (+1.2%) today" while the session is open, "+US$2.16 (+1.2%) on Friday" once it has closed. The dollar figure is the same move as the percent, taken back to the
  * previous close (close / (1 + move)), so the two can never disagree.
  */
 export function dayChangeLine(signal: Pick<SignalRow, 'symbol' | 'close' | 'priceChange1d' | 'sample' | 'priceDay' | 'priceFinal' | 'lastUpdated'>, mode: TickerPageMode): { text: string; tone: Tone } {
   const pct = signal.priceChange1d;
   if (!figuresShown(signal, mode) || !Number.isFinite(pct) || !Number.isFinite(signal.close) || pct <= -100) return { text: '-', tone: 'flat' };
   const move = signal.close - signal.close / (1 + pct / 100);
-  const money = formatCurrency(Math.abs(move), tradeCurrency(signal.symbol));
+  const money = formatSharePrice(Math.abs(move), tradeCurrency(signal.symbol));
   return { text: `${move < 0 ? '-' : '+'}${money} (${formatSignedPercent(pct)}) ${moveDayWords([{ ...signal, sample: false }])}`, tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat' };
 }
 

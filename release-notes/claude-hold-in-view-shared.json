@@ -1,0 +1,7 @@
+{
+  "title": "One way to keep a place in view while a page loads",
+  "highlights": [
+    "The way the Watchlist keeps its form in view while prices load can now be used on other pages."
+  ],
+  "bump": "patch"
+}

@@ -11,9 +11,9 @@ const columns = (picture: CardPicture | null) => (picture?.kind === 'columns' ? 
 
 describe('the small print under a card worked out from the plan', () => {
   it('says whose figures they are, and when a long goal is drawn short', () => {
-    expect(arithmeticFoot(own)).toEqual(['Arithmetic on your answers at 8% a year', 'Not a forecast']);
+    expect(arithmeticFoot(own)).toEqual(['Arithmetic on your answers at 8% a year, from the day you set your goal', 'Not a forecast']);
     expect(arithmeticFoot(example)).toEqual(['An example: A$10,000 at 8% a year']);
-    expect(arithmeticFoot({ ...own, shortened: true })).toEqual(['Arithmetic on your answers at 8% a year', 'Not a forecast', 'Drawn to 30 years']);
+    expect(arithmeticFoot({ ...own, shortened: true })).toEqual(['Arithmetic on your answers at 8% a year, from the day you set your goal', 'Not a forecast', 'Drawn to 30 years']);
   });
 });
 

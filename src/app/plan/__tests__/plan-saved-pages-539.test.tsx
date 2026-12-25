@@ -63,6 +63,15 @@ describe('/plan', () => {
     expect(screen.getByRole('link', { name: 'Your money, in setup' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 
+  it('says the cash and currency could not be loaded, and opens on no example amount', async () => {
+    book.data = { ...withSignals([live]), mode: 'supabase' };
+    book.constraints = { unread: true };
+    const { container } = render(await PlanPage({}));
+    expect(container.textContent).toContain('could not load your cash and currency');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByLabelText('Ticker or company')).toBeNull();
+  });
+
   it('says why when no name is scored at all', async () => {
     book.data = withSignals([]);
     const { container } = render(await PlanPage({}));

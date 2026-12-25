@@ -3,6 +3,7 @@ import { HeadlineFigure } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { rateSourceWords } from '@/lib/mark-price';
 import { moneyNamed } from '@/lib/money-named';
+import { whyNoTotal } from '@/lib/trading/no-total-words';
 import type { PaperAccountSummary } from '@/lib/trading/paper-account-store';
 
 /** The practice account's change since it started, in its own currency and as a percentage. Null when it has no starting figure. */
@@ -26,14 +27,15 @@ export function SimplePractice({ account }: { account: PaperAccountSummary | nul
   if (!hasTraded) {
     return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="No practice trades yet" href="/paper-bot?tour=true" linkLabel="Start your first practice trade" />;
   }
-  // Money in two currencies with no rate between them has no total, so none is drawn.
+  // Money in two currencies with no rate between them has no total, nor has an account with a sale whose result is not known.
   if (account.notCounted) {
-    return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub={`No total: no exchange rate for ${account.notCounted.join(', ')}`} href="/paper-bot" linkLabel="Open practice trading" />;
+    return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub={account.splitsUnread ? `No total: Lyra ${whyNoTotal(account)}` : `No total: no exchange rate for ${account.notCounted.join(', ')}`} href="/paper-bot" linkLabel="Open practice trading" />;
   }
   // A share with no price is counted at what it was bought for, so the change is not a measurement: as on the page, it is left out.
   const missing = account.positions.some((position) => position.priceMissing);
   const change = missing ? null : practiceChange(account);
-  const notes = [...(missing ? ['A price is missing, so that position is valued at entry'] : []), ...rateSourceWords(account.rates)];
+  const splitsUnread = account.positions.some((position) => position.splitsUnread);
+  const notes = [...(splitsUnread ? ['Share splits could not be read, so that position is valued at entry'] : missing ? ['A price is missing, so that position is valued at entry'] : []), ...rateSourceWords(account.rates)];
   return (
     <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Pretend money" href="/paper-bot" linkLabel="Open practice trading">
       <div className="pb-2">

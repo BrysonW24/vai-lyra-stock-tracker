@@ -11,7 +11,6 @@ import { scoreBandEdge, scoreBandOf, type ScoreBand } from '@/lib/score-bands';
 import { scanFreshness } from '@/lib/scan-freshness';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { useRelativeTime } from '@/lib/use-relative-time';
-import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** How the names fall into bands. The edges are the engine's own thresholds, never typed here. */
 export function scoreBands(data: DashboardData) {
@@ -94,7 +93,6 @@ export function SimpleScores({ data }: { data: DashboardData }) {
       <Band band="strong" label="Strong" edge={scoreBandEdge('strong', bands.edges)} value={bands.strong} />
       <Band band="watch" label="Watch" edge={scoreBandEdge('watch', bands.edges)} value={bands.watch} />
       <Band band="below" label="Below" edge={scoreBandEdge('below', bands.edges)} value={bands.below} />
-      <ScoreLabel />
       {bands.unscored > 0 && (
         <p className="py-1.5 text-xs text-ink-3" data-unscored>
           {bands.unscored} {bands.unscored === 1 ? 'name has' : 'names have'} no score yet, so {bands.unscored === 1 ? 'it is' : 'they are'} not in a band.

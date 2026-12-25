@@ -161,6 +161,9 @@ function said(row: TrueReturn, book: Parcels, { holdings, sold, rates, now }: { 
   const hasSold = row.sold.cost > 0;
   const money = (value: number) => signedMoneyNamed(value, currency);
   const part = (gain: number, words: string) => ({ figure: money(gain), tone: toneOf(gain, 0.005), words });
+  // A name with shares still held and shares sold, both in the figure.
+  const heldNames = new Set(book.parcels.filter((parcel) => !parcel.soldOn).map((parcel) => parcel.symbol));
+  const partSold = hasHeld && hasSold && book.parcels.some((parcel) => parcel.soldOn && heldNames.has(parcel.symbol));
   const noSales = sold.parcels.length === 0 && sold.leftOut.length === 0;
   // A name held as two purchases, one of them left out, still has its price in the figure.
   const counted = inTheFigure(book.parcels, row.leftOut);
@@ -182,6 +185,8 @@ function said(row: TrueReturn, book: Parcels, { holdings, sold, rates, now }: { 
       `The same money in the ${row.indices.join(' and the ')} came to ${formatSignedPercent(row.indexPct)}.`,
       row.withDividends ? `Yours counts ${moneyNamed(total.dividends, currency)} of dividends.` : 'Dividends are on neither side, as they could not all be read.',
       ...(rates ? [`Of your return, ${money(total.currency)} is from the exchange rate moving.`] : []),
+      // Two right figures for one holding can differ, so the reader is told why before they compare them.
+      ...(partSold ? ['When you sell part of a holding, your oldest shares count as sold first here, while "Since you bought" uses the average price you paid, so the two can differ.'] : []),
       `It is not a yearly rate${hasSold ? ', and money from a sale that bought something else counts once for each purchase' : ''}.`,
     ],
     facts: [

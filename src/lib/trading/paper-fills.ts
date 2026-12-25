@@ -6,7 +6,7 @@
  */
 import type { PaperIdea } from './paper-idea';
 import { tradingCurrency } from '@/lib/fx';
-import { moneyNamed, signedMoneyNamed } from '@/lib/money-named';
+import { moneyNamed } from '@/lib/money-named';
 import { buildPaperOrderIntent } from './order-intent-builder';
 import { runPreTradeChecks } from './risk-engine';
 import { DEFAULT_TRADING_SETTINGS } from './types';
@@ -22,6 +22,7 @@ import { recordFlag } from './notifications-store';
 import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, type FillRefused, type SaveOutcome } from './paper-account-repo';
 import { costIn, currencyCostOn, isOverCash, practiceRoom, type BeforeCurrencyCost, type PracticeRoom } from './paper-money';
 import { siteHasAccounts } from './site-accounts';
+import { realisedWords } from './no-total-words';
 
 export type BotRunStatus =
   | 'research_only'
@@ -253,7 +254,8 @@ export interface CloseRun {
   status: 'closed' | 'no_position' | 'blocked_by_risk' | 'error';
   symbol?: string;
   fill?: PaperFill;
-  realisedPnl?: number;
+  /** Null: the sale is kept, and what it made is not known, as the share's splits could not be read. */
+  realisedPnl?: number | null;
   /** Set when shares in this sale were bought before practice trades paid the currency cost: they add none. */
   beforeCurrencyCost?: BeforeCurrencyCost;
   report?: PreTradeReport;
@@ -305,7 +307,7 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   recordFlag(owner, {
     kind: 'fill',
     symbol: sym,
-    message: `Paper closed ${pos.quantity} ${sym} @ ${moneyNamed(fill.fillPrice, fill.currency)} · realised ${realisedPnl !== undefined ? signedMoneyNamed(realisedPnl, fill.currency) : 'n/a'}`,
+    message: `Paper closed ${pos.quantity} ${sym} @ ${moneyNamed(fill.fillPrice, fill.currency)} · realised ${realisedWords(realisedPnl, fill.currency)}`,
   });
   return { status: 'closed', symbol: sym, fill, realisedPnl, report, ...(kept && kept.beforeCurrencyCost ? { beforeCurrencyCost: kept.beforeCurrencyCost } : {}) };
 }

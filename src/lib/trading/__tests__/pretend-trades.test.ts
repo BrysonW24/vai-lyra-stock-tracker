@@ -229,6 +229,48 @@ function database(rows: Array<IdeaRow & { user_id: string }>, { error, failFrom 
   return client as unknown as SupabaseClient;
 }
 
+describe('a share that split between the buy and the sale', () => {
+  // 10 at US$100 became 100 at US$10 on Monday 7 December, and sold at US$12: up 20%. Side by side unchanged it is down 88%.
+  const over: Partial<IdeaRow> = { entry_price: 100, index_exit_price: 609, paper_trades: { entry_price: 100, price_day: '2026-11-23', exit_time: '2026-12-11T18:00:00Z', exit_price: 12 } };
+  const tenForOne = { date: '2026-12-07', factor: 10, label: '10-for-1' };
+  const sold = (splitsOf: (symbol: string) => Array<typeof tenForOne> | null, more: Partial<IdeaRow> = {}) => pretendTrade(row({ ...over, ...more }), NOW, splitsOf).sold!;
+
+  it('is up 20%, beside the fund, and keeps the price it sold at', () => {
+    const after = sold((symbol) => (symbol === 'NVDA' ? [tenForOne] : []));
+    expect(after.move!.pct).toBeCloseTo(20, 6);
+    expect(after.move!.indexPct).toBeCloseTo(1.5, 6);
+    expect(after.priceAfterSplit).toBe(12);
+    expect(after.splitsUnread).toBeUndefined();
+  });
+
+  it('has no move, and says why, when the splits could not be read', () => {
+    expect(sold(() => null)).toEqual({ on: '2026-12-11', move: null, splitsUnread: true });
+  });
+
+  it("counts the fund's own split, and gives the fund no move when its splits were not read", () => {
+    const fund = sold((symbol) => (symbol === 'NVDA' ? [tenForOne] : [{ date: '2026-12-08', factor: 2, label: '2-for-1' }]), { index_exit_price: 304.5 });
+    expect(fund.move!.indexPct).toBeCloseTo(1.5, 6);
+    const none = sold((symbol) => (symbol === 'NVDA' ? [tenForOne] : null));
+    expect(none.move!.pct).toBeCloseTo(20, 6);
+    expect(none.move!.indexPct).toBeNull();
+  });
+
+  it('asks for the splits only of trades that were sold a day or more after the price paid', async () => {
+    const asked: string[] = [];
+    const readSplits = async (symbols: readonly string[]) => (asked.push(...symbols), () => [tenForOne]);
+    const rows = [
+      { ...row({ ...over, paper_trade_id: 'sold' }), user_id: 'reader-a' },
+      { ...row({ paper_trade_id: 'held', symbol: 'TXN' }), user_id: 'reader-a' },
+      { ...row({ paper_trade_id: 'same-day', symbol: 'AMD', paper_trades: { entry_price: 100, price_day: '2026-11-23', exit_time: '2026-11-23T20:00:00Z', exit_price: 101 } }), user_id: 'reader-a' },
+    ];
+    await readPretendTrades(database(rows), 'reader-a', NOW, readSplits);
+    expect(asked).toEqual(['NVDA', 'QQQ']);
+    // With no split record handed in, the sale is not known rather than a loss.
+    const without = await readPretendTrades(database([rows[0]!]), 'reader-a', NOW);
+    expect(without.state === 'ready' && without.trades[0]!.sold).toMatchObject({ move: null, splitsUnread: true });
+  });
+});
+
 describe('reading them', () => {
   const mine = (over: Partial<IdeaRow>) => ({ ...row(over), user_id: 'reader-a' });
 

@@ -72,6 +72,29 @@ describe('/support, as support-v3.html draws it', () => {
     }
   });
 
+  it('copies again on every press, and says so each time', async () => {
+    const copied = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copied } });
+    const press = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name })));
+    const said = () => screen.getAllByRole('status').map((status) => status.textContent);
+    try {
+      render(<SupportPage />);
+      await press('Copy the address');
+      expect(said()).toContain('Copied');
+      await press('Copied');
+      expect(said()).toContain('Copied again');
+      await press('Copied again');
+      expect(said()).toContain('Copied');
+      expect(copied).toHaveBeenCalledTimes(3);
+      copied.mockRejectedValue(new Error('blocked'));
+      await press('Copied');
+      await press('Could not copy it');
+      expect(said()).toContain('Still could not copy it');
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('draws Tell us as four pictures, none of them a control', () => {
     render(<SupportPage />);
     const card = screen.getByRole('region', { name: 'Tell us' });

@@ -45,7 +45,7 @@ describe('Set a goal', () => {
     type('By', 'Jun 2034');
     type('Add each month', '500');
     const row = screen.getByRole('link', { name: /^See it in six pictures/ });
-    expect(row.getAttribute('href')).toBe('/goal/pictures?card=1');
+    expect(row.getAttribute('href')).toBe('/goal/pictures');
     expect(row.textContent).toContain('Growth, adding, fees, spread, falls, the long run');
   });
   it('says a rate as what it would come to', () => {

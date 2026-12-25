@@ -11,6 +11,7 @@ import { daysUntil, eventRiskForTicker, macroEventMeta, stillOnItsMarketDay, tod
 import { scoredAtWords } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, sourceWords, type CalendarNames } from './words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /**
  * An event opened, as explore-calendar.html draws it: Back, "Adobe earnings" over "ADBE · Adobe · Software",
@@ -63,6 +64,7 @@ export function CalendarEventDrawer({
         {scored && <PlainRow name="Score at last scan" value={String(signal.score)} second={scoredAtWords(signal.scoredDay)} />}
         {(held || watched) && <PlainRow name="In your book" value={held && watched ? 'Held, on your watchlist' : held ? 'Held' : 'On your watchlist'} />}
       </ListCard>
+      {scored && <ScoreLabel />}
       {about && <p className="text-sub leading-relaxed text-ink-2">{about}</p>}
       {macro && (
         <section className="space-y-1">

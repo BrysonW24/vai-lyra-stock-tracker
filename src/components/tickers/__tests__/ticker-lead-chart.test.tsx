@@ -18,7 +18,7 @@ describe('the chart the stock page leads with', () => {
   it('opens on a month, with its first, middle and last day and the prices beside it', () => {
     const { container } = render(<TickerLeadChart symbol="NVDA" series={usd} />);
     expect(days(container)).toEqual(['23 Nov', '8 Dec', '23 Dec']);
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a month, from $435.00 to $465.00');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a month, from US$435.00 to US$465.00');
     expect(container.querySelector('[data-price-chart]')?.textContent).toContain('460');
     expect(screen.getAllByRole('radio').map((option) => option.textContent)).toEqual(['1M', '3M', '1Y']);
   });
@@ -28,27 +28,27 @@ describe('the chart the stock page leads with', () => {
     fireEvent.click(screen.getByRole('radio', { name: '1Y' }));
     expect(days(container)[0]).toBe('23 Dec 2025');
     expect(days(container)[2]).toBe('23 Dec');
-    expect(screen.getByRole('img').getAttribute('aria-label')).toContain('over a year, from $100.00 to $465.00');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toContain('over a year, from US$100.00 to US$465.00');
   });
 
   it('draws the level and the price paid across it and names both under it', () => {
     const { container } = render(<TickerLeadChart symbol="NVDA" series={usd} accountLevel={470} paid={440} />);
     expect(levels(container)).toEqual([470, 440]);
     const named = container.querySelector('[data-chart-lines]')?.textContent ?? '';
-    expect(named).toContain('Your level$470.00');
-    expect(named).toContain('You paid$440.00');
+    expect(named).toContain('Your levelUS$470.00');
+    expect(named).toContain('You paidUS$440.00');
     expect(named).not.toContain('off this chart');
-    expect(screen.getByRole('img').getAttribute('aria-label')).toContain('with your level $470.00, you paid $440.00');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toContain('with your level US$470.00, you paid US$440.00');
   });
 
   it('names a price far from the closes and says it is off the chart, never drawing it', () => {
     const { container } = render(<TickerLeadChart symbol="NVDA" series={usd} paid={166} />);
     expect(levels(container)).toEqual([]);
-    expect(container.querySelector('[data-chart-lines]')?.textContent).toBe('You paid$166.00 · off this chart');
+    expect(container.querySelector('[data-chart-lines]')?.textContent).toBe('You paidUS$166.00 · off this chart');
     // A year of closes reaches back to it, so there it is drawn.
     fireEvent.click(screen.getByRole('radio', { name: '1Y' }));
     expect(levels(container)).toEqual([166]);
-    expect(container.querySelector('[data-chart-lines]')?.textContent).toBe('You paid$166.00');
+    expect(container.querySelector('[data-chart-lines]')?.textContent).toBe('You paidUS$166.00');
   });
 
   it('names no line when the reader has none', () => {

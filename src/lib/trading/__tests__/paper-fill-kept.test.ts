@@ -99,6 +99,9 @@ vi.mock('@/lib/data', () => ({ getDashboardData: async () => (scan.change ? { ..
 /** The index fund's daily closes. The demo scan's prices are from 2 June 2026. */
 const index = vi.hoisted(() => ({ closes: {} as Record<string, number>, onRead: () => {} }));
 vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<object>()), fetchDailyBars: async () => (index.onRead(), { closes: Object.values(index.closes), times: Object.keys(index.closes).map((day) => Date.parse(`${day}T17:00:00Z`) / 1000), timezone: 'America/New_York', period: null }) }));
+/** The split record. Null: it could not be read. */
+const splits = vi.hoisted(() => ({ list: [] as Array<{ date: string; factor: number; label: string }> | null }));
+vi.mock('@/lib/market/corporate-actions', async (original) => ({ ...(await original<object>()), readActions: async () => splits.list && { splits: splits.list, dividends: [], closes: {} } }));
 const fx = vi.hoisted(() => ({ rate: null as null | { rate: number; from: string; to: string; session: string } }));
 vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async () => fx.rate }));
 vi.mock('@/lib/cache', async (original) => ({
@@ -143,6 +146,7 @@ const inDollars = () => ['reader-a', 'reader-b', 'alerts-a', 'alerts-b', owner].
 beforeEach(() => {
   owner = `reader-${count++}`;
   scan.change = null;
+  splits.list = [];
   fx.rate = null;
   Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: { profiles: inDollars() }, fail: {} });
   for (const name of SECRETS) vi.stubEnv(name, '');
@@ -256,6 +260,69 @@ describe('a pretend buy by nobody', () => {
     Object.assign(db, { user: null, signInError: { name: 'AuthSessionMissingError' } });
     expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
     expect(trades()).toHaveLength(0);
+  });
+});
+
+describe('a share that split after it was bought', () => {
+  // The scan's price is from 2 June 2026. The shares were bought on 4 May at ten times that, and split 10 for 1 on 18 May.
+  const tenForOne = { date: '2026-05-18', factor: 10, label: '10-for-1' };
+  const paid = cheapest.close * 10;
+  const boughtInMay = async () => {
+    await executeBotRun(order(10), owner);
+    Object.assign(trades()[0]!, { entry_price: paid, entry_time: '2026-05-04T15:00:00Z', price_day: '2026-05-04' });
+    Object.assign(position()!, { average_price: paid });
+  };
+
+  it('is held as 100 shares at a tenth of the price, with the same money paid', async () => {
+    await boughtInMay();
+    splits.list = [tenForOne];
+    const [held] = (await getPaperAccountSummaryAuthAware())!.positions;
+    expect(held).toMatchObject({ quantity: 100, currentPrice: cheapest.close });
+    expect(held!.avgEntryPrice).toBeCloseTo(cheapest.close, 2);
+    expect(held!.marketValue).toBeCloseTo(cheapest.close * 100, 1);
+    expect(held!.splitsUnread).toBeUndefined();
+    // Nothing saved is rewritten.
+    expect(position()).toMatchObject({ quantity: 10, average_price: paid });
+  });
+
+  it('is sold as 100 shares, and the profit saved is on all of them', async () => {
+    await boughtInMay();
+    splits.list = [tenForOne];
+    const run = await runClose(NAME, owner);
+    expect(run).toMatchObject({ status: 'closed', fill: { quantity: 100 } });
+    const right = run.fill!.fillPrice * 100 - paid * 10 - Number(trades()[0]!.fees) - run.fill!.simulatedFee;
+    expect(run.realisedPnl).toBeCloseTo(right, 1);
+    expect(trades()[0]).toMatchObject({ quantity: 10, entry_price: paid, realised_pnl: run.realisedPnl });
+    expect((db.tables.paper_orders ?? []).filter((each) => each.side === 'sell').map((each) => each.quantity)).toEqual([100]);
+  });
+
+  it('keeps the sale with no profit on it when the splits could not be read, and works it out once they can be', async () => {
+    await boughtInMay();
+    splits.list = null;
+    expect((await getPaperAccountSummaryAuthAware())!.positions).toMatchObject([{ quantity: 10, splitsUnread: true, unrealisedPnl: expect.any(Number) }]);
+    const run = await runClose(NAME, owner);
+    expect(run).toMatchObject({ status: 'closed', realisedPnl: null });
+    expect(position()).toBeUndefined();
+    expect(trades()[0]!.exit_time).toBeTruthy();
+    expect(trades()[0]!.realised_pnl).toBeNull();
+    expect(flags()[0]!.message).toContain('realised not known, as the share splits could not be read');
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ splitsUnread: [NAME], notCounted: [NAME] });
+
+    splits.list = [tenForOne];
+    const after = (await getPaperAccountSummaryAuthAware())!;
+    expect(after.splitsUnread).toBeUndefined();
+    // About nothing made or lost but the costs, where the old sum had lost nine tenths of it.
+    const right = Number(trades()[0]!.exit_price) * 100 - paid * 10;
+    expect(Math.abs(after.realisedPnl - right)).toBeLessThan(paid * 10 * 0.01);
+    expect(trades()[0]!.realised_pnl).toBeNull();
+  });
+
+  it('keeps no point on the account line while a share in it is not known', async () => {
+    await boughtInMay();
+    const before = (db.tables.paper_equity_snapshots ?? []).length;
+    splits.list = null;
+    await runClose(NAME, owner);
+    expect(db.tables.paper_equity_snapshots ?? []).toHaveLength(before);
   });
 });
 

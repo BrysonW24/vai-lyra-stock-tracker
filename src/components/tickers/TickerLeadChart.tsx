@@ -5,7 +5,7 @@ import { Segmented } from '@/components/ScreenKitForms';
 import { PriceChart } from '@/components/ScreenKitPrice';
 import { markWords, priceMarks } from '@/components/tickers/candles';
 import { useChartLevel } from '@/components/tickers/useChartLevel';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { PRICE_RANGES, canDrawAnyRange, rangeRead, type PriceRange } from '@/lib/price-range';
 
@@ -38,7 +38,7 @@ export function TickerLeadChart({ symbol, series, solo = false, accountLevel, pa
   if (!series || !canDrawAnyRange(series)) return null;
   const chosen = LEAD_RANGES.find((option) => option.value === range) ?? LEAD_RANGES[0]!;
   const read = rangeRead(series, chosen.days);
-  const money = (value: number) => formatCurrency(value, series.currency);
+  const money = (value: number) => formatSharePrice(value, series.currency);
   const lines = [
     ...(level != null && Number.isFinite(level) && level > 0 ? [{ name: 'Your level', value: level }] : []),
     ...(paid != null && Number.isFinite(paid) && paid > 0 ? [{ name: 'You paid', value: paid }] : []),

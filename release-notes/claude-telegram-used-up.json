@@ -1,0 +1,7 @@
+{
+  "title": "Telegram says when today's free answers are used up",
+  "highlights": [
+    "When the free answers are gone for the day, Lyra on Telegram now says so and that they come back at 11am Sydney time (10am in winter). It used to say to ask again in a few minutes. You still get the figures for what you asked about."
+  ],
+  "bump": "patch"
+}
