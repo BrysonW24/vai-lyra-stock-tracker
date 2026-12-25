@@ -591,7 +591,7 @@ export async function POST(request: NextRequest) {
       recalled = prior.filter((m) => !(m.role === 'user' && detectInjectionAttempt(m.content)));
     }
     // "What did you alert me to?" is only answerable from their own rows.
-    const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory() : '';
+    const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory(readerZone) : '';
     // Signed in: the same card a message is written from, at the rate of the total on their pages. A device-held book is its own authority.
     const card = authenticated && !soloContext ? await loadReaderCard(data.fx) : null;
     const constraintsBlock = constraints ? buildConstraintsBlock(constraints, Boolean(card?.goal)) : '';
