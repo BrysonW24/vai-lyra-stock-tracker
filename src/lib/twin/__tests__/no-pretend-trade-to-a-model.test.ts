@@ -30,7 +30,7 @@ vi.mock('@/lib/ai/model', () => ({
 import { POST } from '@/app/api/findings/genui/route';
 import { executeTool } from '@/lib/ai/tools/runtime';
 import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
-import { loadTwinReflection } from '../repo';
+import { loadTwinForModel, loadTwinReflection } from '../repo';
 
 const trades = Array.from({ length: 6 }, (_, at) => ({
   symbol: 'NVDA', entry_price: 100 * (at + 1), quantity: 10,
@@ -73,6 +73,9 @@ describe('what a model is given about a person', () => {
     practise();
     const after = await loadTwinReflection();
     expect(after).not.toEqual(before);
+    // The page lists them. A model's copy has no such field to read.
+    expect(after?.practiceTrades?.length).toBeGreaterThan(0);
+    expect(await loadTwinForModel()).not.toHaveProperty('practiceTrades');
     expect(after?.topSignalKinds.map(({ key }) => key)).toContain('momentum');
   });
 });

@@ -22,6 +22,7 @@ function drivers(explanation_version: number | undefined, moved = contributions)
   const only = { ...DEMO_QUEUE.queue[0]!, contributions: moved, explanation_version };
   const data = { signals: [], tickers: [], ew: { ...DEMO_QUEUE, queue: [only] }, watchlist: [], portfolio: [], generatedFrom: 'demo' } as unknown as RunData;
   render(<ResultsView run={buildRun(RECOMMENDED_CONFIG, data)} />);
+  fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Open finding' }));
   return screen.getByText(/^What drove the resemblance/).parentElement!.textContent!;
 }

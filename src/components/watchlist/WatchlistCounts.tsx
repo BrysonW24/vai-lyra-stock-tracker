@@ -1,6 +1,5 @@
 'use client';
 
-import { HeadlineFigure, Tag } from '@/components/ScreenKit';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { APPROACHING_RULE, nearPriceLevel } from '@/lib/watchlist-rule';
 import { isKnown } from '@/lib/score-words';
@@ -32,22 +31,26 @@ export function strongCount(rows: ReadonlyArray<{ scanned?: boolean; signalScore
   return rows.filter((row) => row.scanned !== false && isKnown(row.signalScore) && row.signalScore >= STRONG_SCORE).length;
 }
 
+/** The line under the page's name: "4 names · 1 near your level · 1 strong". A count of none is left out. */
+export function countWords(watching: number, near: number, strong: number): string {
+  return [
+    `${watching} ${watching === 1 ? 'name' : 'names'}`,
+    ...(near > 0 ? [`${near} near your level`] : []),
+    ...(strong > 0 ? [`${strong} strong`] : []),
+  ].join(' \u00b7 ');
+}
+
 /**
- * The count line: how many names, a tag for what is near your level and one for what is strong,
- * and every count with what it counts behind one tap (rows 425 and 543, audit V4-021). The tags
- * are not filters.
+ * The count line, as the v3 review draws it (money screens, 4: names before forms): one muted line
+ * under the page's name saying how many names, how many are near your level and how many are strong,
+ * with every count and what it counts behind one tap (rows 425 and 543, audit V4-021). It filters nothing.
  */
 export function CountLine({ watching, near, strong = 0, counts }: { watching: number; near: number; strong?: number; counts: Count[] }) {
   return (
     <>
       <details className="group" data-watch-counts aria-label="Your watchlist in numbers">
         <summary className="flex min-h-11 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
-          <HeadlineFigure value={String(watching)} unit="watching" tags={
-            <>
-              {near > 0 ? <Tag kind="caution">{`${near} near your level`}</Tag> : null}
-              {strong > 0 ? <Tag kind="good">{`${strong} strong`}</Tag> : null}
-            </>
-          } />
+          <span data-count-words className="min-w-0 text-sub text-ink-3">{countWords(watching, near, strong)}</span>
         </summary>
         <dl className="mt-2 space-y-2 text-sm">
           {counts.map((count) => (

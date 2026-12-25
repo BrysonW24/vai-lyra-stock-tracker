@@ -482,8 +482,8 @@ export interface SmallCapBucket {
 export function bucketSmallCaps(scored: ScoredCompany[]): SmallCapBucket[] {
   const defs: { bucket: string; blurb: string; match: (c: ScoredCompany) => boolean }[] = [
     {
-      bucket: 'Avoid - dilution/hype risk',
-      blurb: 'Narrative-heavy or balance-sheet-risky names. Listed so you do not chase them.',
+      bucket: 'Dilution or hype risk',
+      blurb: 'Narrative-heavy or balance-sheet-risky names.',
       match: (c) => c.hypeRisk >= 70 || c.dilutionRisk >= 70,
     },
     {
@@ -498,16 +498,16 @@ export function bucketSmallCaps(scored: ScoredCompany[]): SmallCapBucket[] {
     },
     {
       bucket: 'Strong fundamentals, no momentum yet',
-      blurb: 'Quality names the market has not re-rated. Patience candidates.',
+      blurb: 'Quality names the market has not re-rated.',
       match: (c) => c.financialQuality >= 60 && c.score.momentum < 55,
     },
     {
       bucket: 'Strong chart, weak fundamentals',
-      blurb: 'Momentum without financial quality. Trade-only territory; know the difference.',
+      blurb: 'Momentum without financial quality.',
       match: (c) => c.score.momentum >= 60 && c.financialQuality < 45,
     },
     {
-      bucket: 'Watch, do not chase',
+      bucket: 'Crowded or light on evidence',
       blurb: 'Interesting exposure but crowded or still light on evidence.',
       match: () => true,
     },

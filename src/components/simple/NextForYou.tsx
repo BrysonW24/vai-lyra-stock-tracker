@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { ListChecks } from 'lucide-react';
 import { Notice } from '@/components/ScreenKit';
 import { NextStepRow } from '@/components/ScreenKitCards';
+import { LimitNotChecked, PastYourLimit } from '@/components/simple/PastYourLimit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { handOver } from '@/lib/hand-over';
 import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
-import { keepPutAway, putAwayBy, putAwayNow } from '@/lib/next-away';
-import { nextRows, type NextInput, type NextRow } from '@/lib/next-rows';
+import { bringBack, keepPutAway, putAwayBy, putAwayForGood, putAwayNow } from '@/lib/next-away';
+import { nextRows, pastLimit, type NextInput, type NextRow } from '@/lib/next-rows';
+import { oneNameLimit } from '@/lib/size-limit';
 import { clockIn } from '@/lib/timezone';
 
 /**
@@ -31,6 +33,9 @@ function aboutWords(place: NextInput['place'], rows: NextRow[], holds: boolean):
  * "Next for you" on Home (ask-next-steps-v3.html): at most three facts Lyra holds about this reader, each with one
  * thing to open and "Not now". The rules are in lib/next-rows.ts. It says a fact and a place, and never what to do
  * with a holding. All is quiet only when everything was read and there is nothing; what was not read is named.
+ *
+ * Above it, "Past your limit" when a holding is past the limit this reader set. It is drawn from here so that every Home
+ * (an account, Solo, a visitor's own names) has it from the same facts and the same "Not now".
  */
 export function NextForYou({ reader, away, nowIso, reading = false, saidElsewhere = SAID_ON_HOME, ...given }: Omit<NextInput, 'now' | 'putAway' | 'saidElsewhere'> & {
   /** Whose "Not now" these are (lib/next-reader.ts), and the ones this browser already has. */
@@ -60,7 +65,12 @@ export function NextForYou({ reader, away, nowIso, reading = false, saidElsewher
   );
   if (reading) return null;
 
-  const next = nextRows({ ...given, now, putAway: putAwayBy(reader, marks), saidElsewhere });
+  const putAway = putAwayBy(reader, marks);
+  const input: NextInput = { ...given, now, putAway, saidElsewhere };
+  const past = pastLimit(input);
+  // Only a reader with a limit of their own had something to check.
+  const unchecked = Boolean(given.unavailable) && given.place !== 'sample' && !given.limitsUnread && oneNameLimit(given.maxPositionPct).own;
+  const next = nextRows(input);
   const { rows } = next;
   const notNow = (row: NextRow) => {
     setMarks(putAwayNow(reader, row.key));
@@ -82,10 +92,12 @@ export function NextForYou({ reader, away, nowIso, reading = false, saidElsewher
   ].filter((note): note is string => note !== null);
 
   // Lyra's own trouble is said, and the rows that do not need the holdings are still drawn under it.
-  const trouble = given.unavailable ? <Notice kind="trouble" headline="Your book did not load." lines={['Nothing is said about it until it does.']} /> : null;
-  if (rows.length === 0 && notes.length === 0 && !trouble && !next.quiet) return null;
+  // Where the limit card says the holdings were not read, it is not said twice.
+  const trouble = given.unavailable && !unchecked ? <Notice kind="trouble" headline="Your book did not load." lines={['Nothing is said about it until it does.']} /> : null;
+  const silent = rows.length === 0 && notes.length === 0 && !trouble && !next.quiet;
+  if (silent && past.length === 0 && !unchecked) return null;
 
-  return draw(
+  const nextCard = silent ? null : draw(
     aboutWords(given.place, rows, given.holdings.length > 0),
     <>
       {trouble}
@@ -111,5 +123,22 @@ export function NextForYou({ reader, away, nowIso, reading = false, saidElsewher
       ) : null}
       {notes.map((note) => <p key={note} className="py-1.5 text-xs text-ink-3">{note}</p>)}
     </>,
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-[12px]">
+      {unchecked ? <LimitNotChecked /> : (
+        <PastYourLimit
+          flags={past}
+          away={putAway}
+          place={given.place}
+          mode={given.mode}
+          onNotNow={(keys) => setMarks(putAwayNow(reader, ...keys))}
+          onStop={(key) => setMarks(putAwayForGood(reader, key))}
+          onShow={(keys) => setMarks(bringBack(reader, ...keys))}
+        />
+      )}
+      {nextCard}
+    </div>
   );
 }

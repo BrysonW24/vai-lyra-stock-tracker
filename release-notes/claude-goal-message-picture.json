@@ -1,0 +1,9 @@
+{
+  "title": "The daily goal message, still off, is built to lead with a picture",
+  "highlights": [
+    "Nobody receives the daily goal message yet: it stays switched off. This changes what it will look like when it is on.",
+    "On a day with a company it leads with a picture: how far ahead of or behind your path you are, and one bar for each past setup like the company's, worst to best. About a third fewer words sit under it.",
+    "If the picture cannot be made, the whole message goes as words. Quiet days and weekends stay words only."
+  ],
+  "bump": "patch"
+}

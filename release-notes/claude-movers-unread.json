@@ -1,0 +1,5 @@
+{
+  "title": "The Movers strip says when the day's moves could not be read",
+  "highlights": ["On Today's scan, the Movers strip used to disappear when too few of the day's moves were read. It now says so in its place."],
+  "bump": "patch"
+}

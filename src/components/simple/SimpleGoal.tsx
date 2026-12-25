@@ -6,11 +6,15 @@ import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
 import type { PortfolioAction } from '@/lib/portfolio-actions';
 import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { useDirectCalls } from '@/components/DirectCalls';
 import { useGradientTaken } from '@/components/GradientTaken';
 import { useHomeCards } from '@/components/HomeCard';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { HomeRoad } from '@/components/goal/HomeRoad';
+import { GoalColourNote } from '@/components/goal/GoalColourNote';
+import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
 import { NoGoalYet } from '@/components/goal/NoGoal';
+import { PathBar } from '@/components/goal/PathBar';
 import type { GoalCardPlan } from '@/lib/goal-now';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -32,9 +36,12 @@ export const FLAGS_IN_SIGHT = 3;
  * Which flags on the book the card lists, in order: every exit and urgent flag, then the opportunity
  * flags, then "Nothing flagged yet" (weights and loss lines not checked - never an all-clear). The idle
  * cash and behind-pace notes and the true all-clear are left out. `folded` are the opportunity rows past
- * the first three rows in all; exit and urgent rows never fold.
+ * the first three rows in all; exit and urgent rows never fold. A holding's size is left to the "Past your limit" card,
+ * which holds it to the reader's own limit and never to Lyra's 20%. `direct` is the founder's own account
+ * (`useDirectCalls`): its line on size says more than that card does, so it stays here.
  */
-export function goalFlags(actions: PortfolioAction[]): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+export function goalFlags(all: PortfolioAction[], direct = false): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+  const actions = direct ? all : all.filter((action) => action.kind !== 'trim_concentration');
   const protect = actions.filter((action) => PROTECT.has(action.urgency));
   const chances = actions.filter((action) => action.urgency === 'opportunity');
   const unchecked = actions.filter((action) => action.id === 'splits-unchecked');
@@ -64,7 +71,7 @@ function FlagRow({ flag }: { flag: PortfolioAction }) {
 
 function Flags({ actions }: { actions: PortfolioAction[] }) {
   const [open, setOpen] = useState(false);
-  const { shown, folded } = goalFlags(actions);
+  const { shown, folded } = goalFlags(actions, useDirectCalls());
   if (shown.length === 0 && folded.length === 0) return null;
   return (
     <div className="mt-2 border-t border-line pt-2">
@@ -206,6 +213,7 @@ export function SimpleGoal({
   editing = false,
   sample = false,
   plan,
+  next,
 }: {
   goal: GoalProgress;
   actions: PortfolioAction[];
@@ -235,10 +243,16 @@ export function SimpleGoal({
   editing?: boolean;
   sample?: boolean;
   plan?: GoalCardPlan;
+  /** The card's last part: one idea to try, when Home has one for this reader. */
+  next?: React.ReactNode;
 }) {
   const [half, setHalf] = useState<'so-far' | 'ahead'>('so-far');
   const kept = plan?.state === 'saved' ? plan : null;
   const road = kept?.road ?? null;
+  // The question as first drawn. It stays while the page is open, even if the page is read again once it has been shown.
+  const [monthly] = useState(() => (kept?.monthly?.ask ? kept.monthly : null));
+  // The colour as first drawn. An answer reads the page again, and a colour must not appear or go while the card is on screen.
+  const [colour] = useState(() => kept?.colour ?? null);
   const ahead = road !== null && half === 'ahead';
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
   const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
@@ -312,7 +326,7 @@ export function SimpleGoal({
             </div>
           ) : null}
           {!isEmptyState && !noHoldings && !uncounted ? <p className="text-xs text-ink-2">{goal.returnLine}</p> : null}
-          {(!noGoal || kept?.standing.length) && !isEmptyState
+          {kept?.path && !isEmptyState ? <PathBar path={kept.path} words={kept.standing.join(' ')} money={money} /> : (!noGoal || kept?.standing.length) && !isEmptyState
             ? (kept?.standing.length ? kept.standing : uncounted ? [] : sentences(goal.paceLine)).map((line) => (
                 <p key={line} className="text-xs text-ink-2">
                   {line}
@@ -326,6 +340,8 @@ export function SimpleGoal({
               <p>Your account currency is {currencyWord(accountCurrency)}; this total is not converted.</p>
             </div>
           ) : null}
+          {colour && !isEmptyState ? <GoalColourNote note={colour} /> : null}
+          {monthly && !isEmptyState ? <MonthlyQuestion monthly={monthly} /> : null}
           {canSetTarget ? plan ? <PlanLinks plan={plan} currentTarget={currentTarget} /> : <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
           {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}
           {isEmptyState ? (
@@ -338,6 +354,7 @@ export function SimpleGoal({
           ) : null}
         </div>
         <Flags actions={actions} />
+        {next}
       </SimpleSection>
     </div>
   );

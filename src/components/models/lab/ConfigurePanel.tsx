@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, Database, FlaskConical, Info, List, Tag as TagIcon, Target, type LucideIcon } from 'lucide-react';
-import { Action, IconTile, ICON, Tag, kitLabelClass, ListCard } from '@/components/ScreenKit';
+import { ChevronRight, Info, Play } from 'lucide-react';
+import { Action, ICON, Tag, kitLabelClass, ListCard } from '@/components/ScreenKit';
+import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
 import { Sheet } from '@/components/ScreenKitForms';
 import { LabSelect, LabOptionList, type LabOption } from '@/components/models/lab/LabSelect';
 import {
@@ -26,9 +27,9 @@ import {
 } from '@/lib/models/lab';
 
 /**
- * The question a Model Lab run asks, as learn-model-lab.html draws it: five rows (Model, Outcome,
- * Theme, Universe, Data sources), each opening a sheet that holds every control it had before, then
- * the one Run button. Every availability state shown here is read from lab.ts; nothing is invented in
+ * The question a Model Lab run asks, as learn-model-lab-v3.html draws it: five rows (Model, Outcome,
+ * Theme, Universe, Data sources), each opening a sheet that holds every control it had before, the data
+ * sources as one bar (on, limited, not connected), then the one Run button. Every availability state shown here is read from lab.ts; nothing is invented in
  * this file.
  */
 
@@ -68,32 +69,35 @@ function readsLine(model: LabModel): string {
     .join('; ');
 }
 
-/** The render's grey tag (.tag.mut): the kit's Tag has no muted kind yet. */
-const MUTED_TAG = 'inline-block whitespace-nowrap rounded-full bg-well px-[10px] py-[2px] text-xs font-semibold text-ink-2';
-
+/** A dot for a source that is on, as drawn (the key under the list says so), and a word for one that is not. */
 function SourceTag({ source }: { source: DataSource }) {
-  if (source.state === 'connected') return <Tag kind="good">On</Tag>;
+  if (source.state === 'connected') {
+    return (
+      <span className="shrink-0">
+        <span className="sr-only">On</span>
+        <CheckDots passed={1} total={1} quiet />
+      </span>
+    );
+  }
   if (source.state === 'limited') return <Tag kind="caution">Limited</Tag>;
-  return <span className={MUTED_TAG}>Not connected</span>;
+  return <Tag kind="plain">Not connected</Tag>;
 }
 
 type SheetKey = 'model' | 'outcome' | 'theme' | 'universe' | 'sources';
 
-/** One row of the question: a tile, its name, what is chosen, and the arrow to its sheet. */
+/** One row of the question: its name, what is chosen, and the arrow to its sheet. `children` sits under the row. */
 function QuestionRow({
-  icon,
-  group,
   name,
   value,
   second,
   onOpen,
+  children,
 }: {
-  icon: LucideIcon;
-  group: 'research' | 'learn' | 'desk';
   name: string;
   value: string;
   second?: string;
   onOpen: () => void;
+  children?: ReactNode;
 }) {
   return (
     <li className="border-b border-line last:border-b-0">
@@ -103,7 +107,6 @@ function QuestionRow({
         aria-label={`${name}, ${value}`}
         onClick={onOpen}
         className="flex min-h-[52px] w-full items-center gap-3 py-1.5 text-left">
-        <IconTile icon={icon} group={group} row />
         <span className="flex min-w-0 flex-1 flex-col justify-center">
           <span className="text-[16px] font-semibold leading-6 text-ink">{name}</span>
           {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
@@ -111,6 +114,7 @@ function QuestionRow({
         <span className="min-w-0 max-w-[45%] break-words text-right text-sub text-ink-2">{value}</span>
         <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
       </button>
+      {children}
     </li>
   );
 }
@@ -151,14 +155,12 @@ export function ConfigurePanel({
   data,
   onChange,
   onRun,
-  running = false,
   engineRan = false,
 }: {
   config: LabConfig;
   data: RunData;
   onChange: (patch: Partial<LabConfig>) => void;
   onRun: () => void;
-  running?: boolean;
   /** This site has a stored engine run, so the engine's models read as switched on. */
   engineRan?: boolean;
 }) {
@@ -169,7 +171,7 @@ export function ConfigurePanel({
   const model = modelOn(getModel(config.modelKey), data.ew);
   const outcome = model.outcomes.find((o) => o.key === config.outcomeKey) ?? model.outcomes[0];
   const verticals = verticalOptions(model, data);
-  const canRun = outcome.runnable && !running;
+  const canRun = outcome.runnable;
   const isEw = model.family === 'ew';
   const domains = domainOptions(data);
   const focus = config.domainFocus ?? [];
@@ -219,7 +221,8 @@ export function ConfigurePanel({
     .filter(Boolean);
   const limited = allSources.filter((s) => s.state === 'limited').length;
   const missing = allSources.filter((s) => s.state !== 'connected' && s.state !== 'limited').length;
-  const sourcesSecond = [limited ? `${limited} limited` : '', missing ? `${missing} not connected` : ''].filter(Boolean).join(', ') || 'All on';
+  const on = allSources.length - limited - missing;
+  const sourcesSecond = [`${on} on`, limited ? `${limited} limited` : '', missing ? `${missing} not connected` : ''].filter(Boolean).join(', ');
 
   function toggleVertical(label: string) {
     const next = config.verticals.includes(label)
@@ -236,32 +239,39 @@ export function ConfigurePanel({
   return (
     <div className="space-y-3">
       <ListCard title="The question" titleLook="label">
-        <QuestionRow icon={FlaskConical} group="research" name="Model" value={model.name} onOpen={() => setSheet('model')} />
-        <QuestionRow icon={Target} group="research" name="Outcome" value={outcome.label} onOpen={() => setSheet('outcome')} />
-        {/* The drawn tiles: a tag for the theme, a list for the universe. */}
-        <QuestionRow icon={TagIcon} group="learn" name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
+        <QuestionRow name="Model" value={model.name} onOpen={() => setSheet('model')} />
+        <QuestionRow name="Outcome" value={outcome.label} onOpen={() => setSheet('outcome')} />
+        <QuestionRow name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
         <QuestionRow
-          icon={List}
-          group="research"
           name="Universe"
           value={universeValue}
           second={refine.length ? refine.join(' · ') : undefined}
           onOpen={() => setSheet('universe')}
         />
         <QuestionRow
-          icon={Database}
-          group="desk"
           name="Data sources"
           value={String(allSources.length)}
           second={sourcesSecond}
           onOpen={() => setSheet('sources')}
-        />
+        >
+          <div className="pb-[12px]">
+            <SplitBar
+              label={`Data sources: ${sourcesSecond}`}
+              parts={[
+                { name: 'On', share: on, tone: 'ink' },
+                { name: 'Limited', share: limited, tone: 'other' },
+                { name: 'Not connected', share: missing, tone: 'off' },
+              ]}
+            />
+          </div>
+        </QuestionRow>
       </ListCard>
 
       {/* The one primary action, 44px as the render's .btn. Sticky above the phone's tab bar so it never scrolls away. */}
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-10 lg:static">
         <Action wide onClick={onRun} disabled={!canRun} className={canRun ? '' : 'cursor-not-allowed opacity-60'}>
-          {running ? 'Running...' : outcome.runnable ? model.cta : 'Planned - not yet buildable'}
+          {canRun ? <Play aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" /> : null}
+          {outcome.runnable ? model.cta : 'Planned - not yet buildable'}
         </Action>
       </div>
 
@@ -429,6 +439,10 @@ export function ConfigurePanel({
             );
           })}
         </ul>
+        <p aria-hidden className="mt-2 flex items-center gap-[6px] text-xs text-ink-2">
+          <CheckDots passed={1} total={1} quiet />
+          On
+        </p>
       </Sheet>
     </div>
   );
