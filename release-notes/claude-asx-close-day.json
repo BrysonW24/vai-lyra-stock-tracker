@@ -1,0 +1,8 @@
+{
+  "title": "ASX closes count on the day",
+  "bump": "patch",
+  "highlights": [
+    "After the ASX shut, Lyra could still say the session was open until late evening in Sydney, with the score a day behind.",
+    "An ASX price now counts as the day's close from 4:30pm Sydney, once the closing auction has settled, and the score is worked out from it."
+  ]
+}
