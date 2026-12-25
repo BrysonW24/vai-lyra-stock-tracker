@@ -242,10 +242,10 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/lyra_zero
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/prune-signals-news.sql
 
-  # Nothing blocks a push to main here (no branch protection - the flow is direct push behind a
-  # local pre-push gate), so a red CI on main has to reach a person some other way. It did not:
-  # 59 consecutive red runs shipped without anyone being told. Pull requests are left alone -
-  # their author is already looking at the checks.
+  # Main is protected (the ruleset main-protection), so code reaches it through a pull request. A red
+  # run on main still has to reach a person: the merge has already happened and nobody is watching
+  # that run. When main took direct pushes it did not: 59 consecutive red runs shipped without anyone
+  # being told. Pull requests are left alone - their author is already looking at the checks.
   notify:
     needs: [version-guard, frontend, worker, evals, migrations-from-zero]
     if: failure() && github.event_name == 'push'
