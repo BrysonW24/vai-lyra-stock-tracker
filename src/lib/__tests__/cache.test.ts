@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cacheWarning } from '../../../scripts/lib/shared-cache.mjs';
-import { cached, cacheGet, cacheSet, cacheBackendName, cacheBackendStatus, resetCacheForTests, storePrefix } from '@/lib/cache';
+import { cached, cacheGet, cacheGetOrThrow, cacheSet, cacheBackendName, cacheBackendStatus, resetCacheForTests, storePrefix, upstashCommand, upstashPipeline } from '@/lib/cache';
 
 /**
  * The cache contract: Redis (Upstash REST) when configured, in-process fallback otherwise,
@@ -182,6 +182,106 @@ describe('cache', () => {
     it('treats a non-OK HTTP response as a miss', async () => {
       stubUpstash((async () => new Response('nope', { status: 500 })) as unknown as typeof fetch);
       expect(await cacheGet('missing')).toBeNull();
+    });
+
+    describe('when the store is away', () => {
+      const timedOut = () => Promise.reject(new DOMException('no answer in time', 'TimeoutError'));
+      const usedUp = async () => new Response('{"error":"ERR max requests limit exceeded. Limit: 500000, Usage: 500001."}', { status: 400 });
+      const well = async () => new Response('{"result":"1"}');
+      /** The store answers with whatever `now` holds; `asked` counts what reached it. */
+      const store = (first: () => Promise<Response>) => {
+        const state = { now: first, asked: 0 };
+        stubUpstash((() => {
+          state.asked += 1;
+          return state.now();
+        }) as unknown as typeof fetch);
+        return state;
+      };
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      it('stops asking after three calls in a row with no answer, and every kind of call fails at once', async () => {
+        const state = store(timedOut);
+        for (let i = 0; i < 3; i++) await cacheGet('k');
+        expect(state.asked).toBe(3);
+        expect(await cacheGet('k')).toBeNull();
+        await expect(cacheGetOrThrow('k')).rejects.toThrow();
+        await expect(upstashCommand(['SET', 'claim', '1', 'NX', 'EX', 60])).rejects.toThrow();
+        await expect(upstashPipeline([['HINCRBY', 'u', 'calls', 1]])).rejects.toThrow();
+        expect(state.asked).toBe(3);
+      });
+
+      it('is not taken for away over one or two slow calls', async () => {
+        const state = store(timedOut);
+        await cacheGet('k');
+        await cacheGet('k');
+        state.now = well;
+        expect(await upstashCommand(['INCR', 'rl'])).toBe('1');
+        state.now = timedOut;
+        await cacheGet('k');
+        await cacheGet('k');
+        state.now = well;
+        expect(await upstashCommand(['INCR', 'rl'])).toBe('1');
+        expect(state.asked).toBe(6);
+      });
+
+      it('lets one call through after half a minute, and an answer brings everything back', async () => {
+        const state = store(timedOut);
+        for (let i = 0; i < 3; i++) await cacheGet('k');
+        vi.advanceTimersByTime(30_000);
+        await Promise.all([cacheGet('k'), cacheGet('k'), cacheGet('k')]);
+        expect(state.asked).toBe(4);
+        vi.advanceTimersByTime(30_000);
+        state.now = well;
+        expect(await upstashCommand(['INCR', 'rl'])).toBe('1');
+        expect(await upstashCommand(['INCR', 'rl'])).toBe('1');
+        expect(state.asked).toBe(6);
+      });
+
+      it('leaves a used-up plan alone for five minutes after one answer', async () => {
+        const state = store(usedUp);
+        await cacheGet('k');
+        vi.advanceTimersByTime(299_000);
+        await cacheGet('k');
+        expect(state.asked).toBe(1);
+        vi.advanceTimersByTime(1_000);
+        await cacheGet('k');
+        expect(state.asked).toBe(2);
+      });
+
+      it('goes on reading when only one command, or only storage, is refused', async () => {
+        const state = store(async () => new Response('{"error":"WRONGTYPE wrong kind of value"}', { status: 400 }));
+        for (let i = 0; i < 4; i++) await cacheGet('k');
+        state.now = async () => new Response('{"error":"ERR DB capacity quota exceeded."}', { status: 400 });
+        for (let i = 0; i < 4; i++) await cacheSet('k', 1, 60);
+        expect(state.asked).toBe(8);
+      });
+
+      it('keeps what a page worked out on this server until the store answers, and never as a shared copy', async () => {
+        const state = store(usedUp);
+        const work = vi.fn(async () => 'worked out');
+        await cacheGet('first');
+        expect(await cached('page', 3_600, work)).toBe('worked out');
+        expect(await cached('page', 3_600, work)).toBe('worked out');
+        expect(work).toHaveBeenCalledTimes(1);
+        await expect(cacheSet('page', 'again', 3_600)).resolves.toBe(false);
+        await expect(cacheGetOrThrow('page')).rejects.toThrow();
+        state.now = async () => new Response('{"result":null}');
+        vi.advanceTimersByTime(300_000);
+        expect(await cacheGet('page')).toBeNull();
+        state.now = usedUp;
+        await cacheGet('page');
+        expect(await cacheGet('page')).toBeNull();
+      });
+
+      it('health asks the store itself, whatever was remembered', async () => {
+        const state = store(usedUp);
+        await cacheGet('k');
+        expect(await cacheBackendStatus()).toBe('upstash-unreachable-over-limit');
+        state.now = well;
+        expect(await cacheBackendStatus()).toBe('upstash');
+      });
     });
   });
 });

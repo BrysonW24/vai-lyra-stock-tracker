@@ -69,21 +69,92 @@ function upstashConfig(): { url: string; token: string } | null {
   return url && token ? { url: url.replace(/\/$/, ''), token } : null;
 }
 
-function upstashBackend(cfg: { url: string; token: string }): CacheBackend {
-  // Single-command endpoint: POST the command as a JSON array, get { result } back.
-  const command = async (cmd: (string | number)[], signal?: AbortSignal): Promise<unknown> => {
-    const res = await fetch(cfg.url, {
+// --- When the store is away ----------------------------------------------------------------
+
+/**
+ * A store that has stopped answering is remembered, so a page with a dozen reads does not wait out the deadline a
+ * dozen times. While it is away a call throws at once, exactly as a failed call does, and nothing is sent. So every
+ * caller keeps the safe path it already has: the limiter counts in memory, a once-only send is not made, a member
+ * read says the store did not answer. One call in each interval still goes through, and an answer ends it.
+ *
+ * Three failures in a row mean away, so one slow call changes nothing. A used-up plan needs only one: the store
+ * itself said so, and it will not come back in seconds.
+ */
+const FAILURES_BEFORE_AWAY = 3;
+const TRY_AGAIN_MS = 30_000;
+const TRY_AGAIN_USED_UP_MS = 5 * 60_000;
+
+let failures = 0;
+let away: { why: StoreFailure; tryAt: number; everyMs: number } | null = null;
+
+function storeAnswered(): void {
+  failures = 0;
+  if (away) {
+    away = null;
+    standIn = memoryBackend();
+  }
+}
+
+function storeFailed(why: StoreFailure, usedUp: boolean): void {
+  failures += 1;
+  if (!usedUp && failures < FAILURES_BEFORE_AWAY && !away) return;
+  const everyMs = usedUp ? TRY_AGAIN_USED_UP_MS : TRY_AGAIN_MS;
+  away = { why, tryAt: Date.now() + everyMs, everyMs };
+}
+
+/** Throws while the store is away, except for the one call whose turn it is to try it. */
+function throwIfAway(): void {
+  if (!away) return;
+  const now = Date.now();
+  if (now < away.tryAt) throw new StoreError(away.why);
+  // This call is the try. The others go on being answered at once until it is done.
+  away.tryAt = now + away.everyMs;
+}
+
+/** The plan's requests are spent. Full storage is not this: it stops writes and still answers reads. */
+const usedUpPlan = (said: string): boolean => /\brequests? limit exceeded/i.test(said);
+
+/** The store turned the call away whatever it asked. Any other error is about one command, so the store is there. */
+const turnedAway = (status: number, why: StoreFailure): boolean => why === 'refused' || status === 429 || status >= 500;
+
+/** One request to the store. Every call but the health check goes through here. */
+async function send(cfg: { url: string; token: string }, path: '' | '/pipeline', body: unknown): Promise<unknown> {
+  throwIfAway();
+  let res: Response;
+  let said = '';
+  let json: unknown;
+  try {
+    res = await fetch(cfg.url + path, {
       method: 'POST',
       headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(cmd),
+      body: JSON.stringify(body),
       cache: 'no-store',
-      signal: signal ?? AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
     });
-    if (!res.ok) throw new StoreError(whyRefused(res.status, await res.text()));
-    const json = (await res.json()) as { result?: unknown; error?: string };
-    if (json.error) throw new StoreError(whyRefused(res.status, json.error));
-    return json.result;
-  };
+    if (res.ok) json = await res.json();
+    else said = await res.text();
+  } catch (error) {
+    storeFailed(error instanceof Error && error.name === 'TimeoutError' ? 'timed-out' : 'other', false);
+    throw error;
+  }
+  if (res.ok) {
+    const answers = Array.isArray(json) ? (json as { error?: string }[]) : [json as { error?: string } | null];
+    said = answers.find((item) => item?.error)?.error ?? '';
+  }
+  if (res.ok && !said) {
+    storeAnswered();
+    return json;
+  }
+  const why = whyRefused(res.status, said);
+  if (usedUpPlan(said) || turnedAway(res.status, why)) storeFailed(why, usedUpPlan(said));
+  else storeAnswered();
+  // A pipeline answers command by command, so its caller reads the ones that worked.
+  if (res.ok && Array.isArray(json) && why === 'other') return json;
+  throw new StoreError(why);
+}
+
+function upstashBackend(cfg: { url: string; token: string }): CacheBackend {
+  const command = async (cmd: (string | number)[]): Promise<unknown> => ((await send(cfg, '', cmd)) as { result?: unknown } | null)?.result;
   return {
     name: 'upstash',
     async get(key) {
@@ -95,7 +166,17 @@ function upstashBackend(cfg: { url: string; token: string }): CacheBackend {
     },
     async ping() {
       // Short deadline: health checks must stay fast even when Redis is unreachable.
-      await command(['PING'], AbortSignal.timeout(800));
+      // It always asks the store itself, so health never repeats what was remembered.
+      const res = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(['PING']),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(800),
+      });
+      if (!res.ok) throw new StoreError(whyRefused(res.status, await res.text()));
+      const json = (await res.json()) as { error?: string };
+      if (json.error) throw new StoreError(whyRefused(res.status, json.error));
     },
   };
 }
@@ -108,17 +189,8 @@ function upstashBackend(cfg: { url: string; token: string }): CacheBackend {
 export async function upstashCommand(cmd: (string | number)[]): Promise<unknown | null> {
   const cfg = upstashConfig();
   if (!cfg) return null;
-  const res = await fetch(cfg.url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmd),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`upstash ${res.status}`);
-  const json = (await res.json()) as { result?: unknown; error?: string };
-  if (json.error) throw new Error(json.error);
-  return json.result ?? null;
+  const json = (await send(cfg, '', cmd)) as { result?: unknown } | null;
+  return json?.result ?? null;
 }
 
 /**
@@ -130,15 +202,7 @@ export async function upstashPipeline(commands: (string | number)[][]): Promise<
   const cfg = upstashConfig();
   if (!cfg) return null;
   if (commands.length === 0) return [];
-  const res = await fetch(`${cfg.url}/pipeline`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(commands),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`upstash ${res.status}`);
-  const json = (await res.json()) as Array<{ result?: unknown; error?: string }>;
+  const json = (await send(cfg, '/pipeline', commands)) as Array<{ result?: unknown; error?: string }>;
   return json.map((item) => (item.error ? null : (item.result ?? null)));
 }
 
@@ -170,6 +234,12 @@ function memoryBackend(): CacheBackend {
     },
   };
 }
+
+/**
+ * What this server keeps for itself while the store is away, so a page does not fetch the same prices again for every
+ * reader. Only cacheGet reads it, only while the store is away, and it is emptied the moment the store answers.
+ */
+let standIn = memoryBackend();
 
 // --- Public API -----------------------------------------------------------------------------
 
@@ -215,17 +285,22 @@ export async function cacheBackendStatus(): Promise<'upstash' | `upstash-unreach
   }
 }
 
-/** Test seam: reset backend selection (e.g. after changing env in a test). */
+/** Test seam: reset backend selection (e.g. after changing env in a test) and what is remembered of a store that was away. */
 export function resetCacheForTests(): void {
   backend = null;
+  failures = 0;
+  away = null;
+  standIn = memoryBackend();
 }
 
-/** Read a cached JSON value. Any backend error reads as a miss, never a failure. */
+/** Read a cached JSON value. Any backend error reads as a miss, never a failure; while the store is away, this server's own copy answers. */
 export async function cacheGet<T>(key: string): Promise<T | null> {
   try {
     return await cacheGetOrThrow<T>(key);
   } catch {
-    return null;
+    if (!away) return null;
+    const own = await standIn.get(storePrefix() + key);
+    return own === null ? null : (JSON.parse(own) as T);
   }
 }
 
@@ -244,7 +319,12 @@ export async function cacheSet<T>(key: string, value: T, ttlSeconds: number): Pr
     await getBackend().set(key, JSON.stringify(value), ttlSeconds);
     return true;
   } catch {
-    return false; // Best-effort write; the caller already has the value.
+    // Best-effort write; the caller already has the value. It is not in the shared store, so this stays false.
+    if (away) {
+      const own = JSON.stringify(value);
+      if (typeof own === 'string') await standIn.set(storePrefix() + key, own, ttlSeconds);
+    }
+    return false;
   }
 }
 
