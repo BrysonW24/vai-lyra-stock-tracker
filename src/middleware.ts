@@ -37,6 +37,9 @@ import { signInOnly, wasSignedOut } from '@/lib/auth/saved-sign-in';
 // read for everyone, written with no account anywhere in the loop - a link to it must simply work.
 // /feedback is public on purpose: feedback needs no account, and someone with none sees the list their own browser kept.
 const PUBLIC_PREFIXES = ['/auth', '/api/auth', '/welcome', '/privacy', '/disclaimer', '/feedback', '/support', '/subscribe', '/terms', '/transparency', '/updates', '/whats-new'];
+// Someone who changes their mind part way through setup can still delete their account, which is done on this page.
+// It is not public: only a signed-in reader who has not finished setup is let through to it, and to no other page.
+const DELETE_PAGE = '/account/data';
 // Browser-install assets must never be caught by the first-run gate. A redirect here makes the
 // manifest invalid and prevents service-worker registration for the exact fresh visitor who needs
 // the install flow.
@@ -195,6 +198,8 @@ async function gate(request: NextRequest) {
   // round-trip to the Supabase Auth server per gated navigation, but this check adds none.
   const onboarded = Boolean(user?.user_metadata?.onboarded);
   if (user && !onboarded && !isPublic && !pathname.startsWith('/onboarding')) {
+    // Returned as it is, so a page remembered for after setup stays remembered.
+    if (pathname === DELETE_PAGE) return response;
     return rememberDestination(request, NextResponse.redirect(new URL('/onboarding', request.url)));
   }
 
