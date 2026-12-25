@@ -304,8 +304,8 @@ const LESSONS: Lesson[] = [
             { says: 'Day 6', at: [172, 134], lean: 'end', look: 'quiet' },
           ],
           keys: [
-            { name: '2x fund', slot: 1 },
-            { name: 'Inverse fund', slot: 2 },
+            { name: '2x fund', slot: 0 },
+            { name: 'Inverse fund', slot: 1 },
           ],
           label: 'An index, a 2x fund and an inverse fund over six swinging days: the index ends where it began, at 100, and both funds end near 95',
           caption: 'Made-up figures over six trading days',
