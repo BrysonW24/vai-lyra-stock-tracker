@@ -43,14 +43,16 @@ export interface HomeSourceOptions {
   shown?: readonly PricedRow[];
   /**
    * Some prices on the page are read in the browser (Solo's book, "Mine" on Look around), where the server cannot
-   * name their source. The line then speaks for the scanned prices alone and claims no others.
+   * name their source. The line then speaks for the scanned prices alone and claims no others; with a sample's
+   * rows shown beside them (`shown`), for the scan and the sample.
    */
   onDevice?: boolean;
 }
 
 /**
- * What Home's foot says about its figures, as short lines that each fit one line of a 320 phone, so the foot is one
- * height whatever the markets are doing:
+ * What Home's foot says about its figures, as short lines that each fit one line of a 320 phone while the scan holds
+ * two exchanges, as it does (a third would make the closes line wrap, still true), so the foot is one height whatever
+ * the markets are doing:
  *   "Prices: Yahoo Finance and EODHD"      every source of a price on the page
  *   "Closes: US Thursday, ASX Friday"      each exchange's session once, on its own clock (home-words.ts)
  *   "Scores: Lyra"                         always, while a score is shown; with their close when it is not the prices'
@@ -61,7 +63,9 @@ export function homeSourceLines(data: DashboardData, { now, shown = [], onDevice
   const closes = sessionWords(sessions, now);
   if (!closes) return [];
   const real = data.signals.filter((signal) => !signal.sample);
-  const prices = `${onDevice ? 'Scanned prices' : 'Prices'}: ${priceSources([...real.map(() => ({})), ...data.portfolio, ...data.watchlist, ...shown])}`;
+  // Named for what the sources are of: the scan's prices alone, or the scan's and a sample's shown beside them.
+  const label = !onDevice ? 'Prices' : shown.length > 0 ? 'Scan and sample' : 'Scanned prices';
+  const prices = `${label}: ${priceSources([...real.map(() => ({})), ...data.portfolio, ...data.watchlist, ...shown])}`;
   const scored = real.filter((signal) => isKnown(signal.score));
   if (scored.length === 0) return [prices, closes];
   const scoredDays = new Set(scored.map((signal) => signal.scoredDay ?? null));

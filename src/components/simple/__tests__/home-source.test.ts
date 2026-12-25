@@ -65,6 +65,13 @@ describe('the lines under Home', () => {
     expect(lines([row()], {}, { onDevice: true })[0]).toBe('Scanned prices: Yahoo Finance');
   });
 
+  it("names a sample's source as the sample's, never the scan's, when it is shown beside a visitor's own", () => {
+    // Look around with the sample book and the visitor's own names, or the other way round.
+    expect(lines([row()], {}, { onDevice: true, shown: [{ priceSource: 'EODHD' }, {}] })[0]).toBe('Scan and sample: Yahoo Finance and EODHD');
+    expect(lines([row()], {}, { onDevice: true, shown: [{}] })[0]).toBe('Scan and sample: Yahoo Finance');
+    expect(lines([row()], {}, { onDevice: true, shown: [] })[0]).toBe('Scanned prices: Yahoo Finance');
+  });
+
   it('names no source over samples or a failed read', () => {
     expect(lines([row({ sample: true })])).toEqual([]);
     expect(lines([row()], { unavailable: true })).toEqual([]);
@@ -75,6 +82,7 @@ describe('the lines under Home', () => {
     const us = row({ priceDay: '2026-12-02', scoredDay: '2026-12-01' });
     const worst = [
       ...lines([us, asx({ priceDay: '2026-12-03', scoredDay: '2026-11-30' })], { mode: 'solo' }, { shown: [{ priceSource: 'EODHD' }] }),
+      ...lines([us], { mode: 'solo' }),
       ...lines([row({ priceFinal: false }), asx({ priceDay: '2026-12-02' })]),
     ];
     expect(worst).toContain('Closes: US Wed 2 Dec, ASX Thu 3 Dec');
