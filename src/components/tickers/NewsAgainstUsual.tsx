@@ -1,21 +1,12 @@
+import { Suspense, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Action, HeadlineRow, ICON, Notice } from '@/components/ScreenKit';
-import { ChartKeys, ChartOutline, FootDays, scaleFor } from '@/components/ScreenKitCharts';
+import { ChartKeys, FootDays, scaleFor } from '@/components/ScreenKitCharts';
 import { dayWords, isCounted, newsAgainstUsual, noUsualWords, shortDayWords, storiesWords, usualWords, type NewsRead, type NewsWeek } from '@/lib/news/against-usual';
 import { readCompanyDays, readWeekStories, type WeekStory } from '@/lib/news/read-against-usual';
 
 const CARD = 'terminal-panel grid gap-[8px] rounded-panel p-[16px]';
 const TITLE = <h2 className="text-body font-[650] text-ink">News this week</h2>;
-
-/** What the card's place shows while the counts are read. */
-export function NewsAgainstUsualLoading() {
-  return (
-    <section aria-label="News this week" aria-busy="true" data-testid="ticker-news-usual-loading" className={CARD}>
-      {TITLE}
-      <ChartOutline />
-    </section>
-  );
-}
 
 /**
  * Thirteen weeks of stories as columns, oldest first: this week in the series colour, the weeks before in grey, and
@@ -70,9 +61,10 @@ type Counted = Extract<NewsRead, { state: 'counted' }>;
 /**
  * "News this week" on a stock's page, as mockups/news-against-usual-v3.html draws it: how many stories named the
  * company this week, against its own usual week. A count and nothing more: no colour for good or bad, no score, and
- * no word about the price. `stories` is the week's list, null when it could not be read.
+ * no word about the price. `stories` is the week's list, null when it could not be read. `list` is drawn in its
+ * place where the list is still being read: it sits inside the closed row, so the card's own height never waits on it.
  */
-export function NewsAgainstUsualCard({ symbol, read, stories }: { symbol: string; read: Counted; stories: readonly WeekStory[] | null }) {
+export function NewsAgainstUsualCard({ symbol, read, stories, list }: { symbol: string; read: Counted; stories?: readonly WeekStory[] | null; list?: ReactNode }) {
   if (read.count === null) {
     return (
       <section aria-label="News this week" data-testid="ticker-news-usual" className={CARD}>
@@ -104,19 +96,27 @@ export function NewsAgainstUsualCard({ symbol, read, stories }: { symbol: string
             </span>
             <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 group-open:rotate-180" />
           </summary>
-          {stories === null ? (
-            <p className="pb-[16px] text-sub text-ink-2">The stories could not be listed just now.</p>
-          ) : (
-            <ul aria-label={`This week's stories that name ${symbol}`}>
-              {stories.map((story) => (
-                <HeadlineRow key={story.id} title={story.title} meta={`${story.feeds.join(', ')} · ${dayWords(story.day)}`} href={story.href ?? undefined} external whole />
-              ))}
-            </ul>
-          )}
+          {list ?? <StoryList symbol={symbol} stories={stories ?? null} />}
         </details>
       ) : null}
     </section>
   );
+}
+
+/** The week's stories by headline, feed and day, each opening its publisher; or that they could not be listed. */
+export function StoryList({ symbol, stories }: { symbol: string; stories: readonly WeekStory[] | null }) {
+  if (stories === null) return <p className="pb-[16px] text-sub text-ink-2">The stories could not be listed just now.</p>;
+  return (
+    <ul aria-label={`This week's stories that name ${symbol}`}>
+      {stories.map((story) => (
+        <HeadlineRow key={story.id} title={story.title} meta={`${story.feeds.join(', ')} · ${dayWords(story.day)}`} href={story.href ?? undefined} external whole />
+      ))}
+    </ul>
+  );
+}
+
+async function WeekStories({ symbol, to }: { symbol: string; to: string }) {
+  return <StoryList symbol={symbol} stories={await readWeekStories(symbol, to)} />;
 }
 
 /** The count could not be read, or has not been made for days: said, with no figure. */
@@ -130,8 +130,12 @@ function NewsUnread({ symbol, lastCounted }: { symbol: string; lastCounted: stri
 }
 
 /**
- * Reads the daily counts when the page is opened and draws the card. A name that is not counted has no card, and
- * neither has a copy with no database or one where nothing has been counted yet: there is nothing to say there.
+ * Reads the daily counts and gives the finished card, or null. The page waits for this before it draws (one small
+ * read, kept for the request), so nothing below the card moves: there is no waiting card, and a name with nothing
+ * counted never holds a place. Only the week's list of stories is read later, inside its closed row.
+ *
+ * A name that is not counted has no card, and neither has a copy with no database or one where nothing has been
+ * counted yet: there is nothing to say there.
  */
 export async function NewsAgainstUsual({ symbol }: { symbol: string }) {
   if (!isCounted(symbol)) return null;
@@ -142,6 +146,10 @@ export async function NewsAgainstUsual({ symbol }: { symbol: string }) {
   if (read.state === 'not-counted') return null;
   // Never counted at all is the first days after the count began, not a fault.
   if (read.state === 'stale') return read.lastCounted ? <NewsUnread symbol={symbol} lastCounted={read.lastCounted} /> : null;
-  const stories = read.count ? await readWeekStories(symbol, read.to) : [];
-  return <NewsAgainstUsualCard symbol={symbol} read={read} stories={stories} />;
+  const list = (
+    <Suspense fallback={<p className="pb-[16px] text-sub text-ink-3">Listing the stories</p>}>
+      <WeekStories symbol={symbol} to={read.to} />
+    </Suspense>
+  );
+  return <NewsAgainstUsualCard symbol={symbol} read={read} list={read.count ? list : undefined} />;
 }

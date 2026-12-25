@@ -265,9 +265,9 @@ export function WatchTriggers(props: Props) {
   const soloScores = props.soloMode && !props.hostedScores;
   const bell = useBookBell();
   // The kit's tag draws nothing under its own thresholds; a row with no mark has no line at all.
-  const newsMark = (symbol: string) => {
+  const newsMark = (symbol: string, more = '') => {
     const mark = props.news?.marks[symbol.toUpperCase()];
-    return mark ? <span data-row-news className="mt-1 block"><NewsTag count={mark.count} usual={mark.usual} from={mark.from} /></span> : null;
+    return mark ? <span data-row-news className={`mt-1 block ${more}`.trim()}><NewsTag count={mark.count} usual={mark.usual} from={mark.from} /></span> : null;
   };
   const { rows: watchlist, items, loading } = useTriggerRows(props);
   const dayWords = (item: Row) => moveDayWords([item.moveDay ? { symbol: item.symbol, ...item.moveDay } : {
@@ -370,6 +370,7 @@ export function WatchTriggers(props: Props) {
                         <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
                         {item.symbol} <ArrowUpRight size={11} />
                       </Link>
+                      {newsMark(item.symbol, 'font-sans font-normal')}
                       <span className="block max-w-[11rem] whitespace-normal break-words font-sans font-normal text-ink-3">{item.companyName}</span>
                     </td>
                     <td className={cell}>

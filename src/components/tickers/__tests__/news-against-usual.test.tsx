@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ days: vi.fn(), stories: vi.fn() }));
 vi.mock('@/lib/news/read-against-usual', () => ({ readCompanyDays: mocks.days, readWeekStories: mocks.stories }));
 vi.mock('next/link', () => ({ default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
 
-import { NewsAgainstUsual, NewsAgainstUsualCard, NewsAgainstUsualLoading } from '@/components/tickers/NewsAgainstUsual';
+import { NewsAgainstUsual, NewsAgainstUsualCard } from '@/components/tickers/NewsAgainstUsual';
 
 afterEach(cleanup);
 beforeEach(() => void vi.resetAllMocks());
@@ -106,11 +106,5 @@ describe('reading the count for a stock page', () => {
     expect(screen.getByRole('alert').textContent).toBe("This week's news could not be read. No count is shown.");
     expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/tickers/FTNT');
     expect(mocks.stories).not.toHaveBeenCalled();
-  });
-
-  it('holds its place with a waiting shape while it reads', () => {
-    render(<NewsAgainstUsualLoading />);
-    expect(card().getAttribute('aria-busy')).toBe('true');
-    expect(card().querySelector('[data-skeleton]')).not.toBeNull();
   });
 });

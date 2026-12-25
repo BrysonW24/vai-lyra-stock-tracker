@@ -18,7 +18,8 @@ const row = (symbol: string) => ({
   explanation: { action: 'hold', triggeredBecause: [], missingConfirmation: [], riskNotes: [] },
 }) as unknown as WatchlistRow;
 const rows = ['FTNT', 'OKTA', 'BHP.AX'].map(row);
-const marks = () => [...document.querySelectorAll('[data-row-news]')].map((mark) => mark.textContent);
+/** The phone's list and the laptop's table are both in the page; CSS shows one. */
+const marks = (where: 'li' | '[data-watch-table] tr' = 'li') => [...document.querySelectorAll(`${where} [data-row-news]`)].map((mark) => mark.textContent);
 const source = () => document.querySelector('[data-watchlist-source]')!.textContent ?? '';
 const order = () => [...document.querySelectorAll('a[href^="/tickers/"]')].map((link) => link.getAttribute('href'));
 
@@ -26,7 +27,11 @@ describe('news against usual on the Watchlist', () => {
   it('marks the name well above its usual week, says who counted it and to which day, and names what is not counted', () => {
     render(<WatchTriggers rows={rows} signals={[]} soloMode={false} news={{ marks: { FTNT: { count: 9, usual: 3, from: 'CISA, Thu 24 Dec' } }, notCounted: 'News not counted for BHP.AX' }} />);
     expect(marks()).toEqual(['News 3x usualCISA, Thu 24 Dec']);
-    expect(document.querySelector('[data-row-news]')!.closest('li, tr, article, div[data-row]')?.textContent ?? document.body.textContent).toContain('FTNT');
+    expect(document.querySelector('li [data-row-news]')!.closest('li')!.textContent).toContain('FTNT');
+    // The laptop's table carries it too, in the name's own cell (frame 15 of the drawing).
+    expect(marks('[data-watch-table] tr')).toEqual(['News 3x usualCISA, Thu 24 Dec']);
+    const cell = document.querySelector('[data-watch-table] [data-row-news]')!.closest('td')!;
+    expect(cell.querySelector('a')!.getAttribute('href')).toBe('/tickers/FTNT');
     expect(source()).toContain('News not counted for BHP.AX.');
     // A count, never a verdict: the mark carries no green or red.
     expect(document.querySelector('[data-news-tag]')!.innerHTML).not.toMatch(/positive|negative/);
@@ -42,7 +47,7 @@ describe('news against usual on the Watchlist', () => {
 
   it('shows no mark and says nothing about news where nothing is counted, or under the mark\'s own floor', () => {
     const { unmount } = render(<WatchTriggers rows={rows} signals={[]} soloMode={false} />);
-    expect(marks()).toEqual([]);
+    expect([...marks(), ...marks('[data-watch-table] tr')]).toEqual([]);
     expect(source()).not.toContain('News');
     unmount();
     // 2 times the usual, and 4 stories at 4 times: neither is a mark, whatever the caller passed.

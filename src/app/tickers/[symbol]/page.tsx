@@ -7,7 +7,7 @@ import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { AskStock, AskStockLoading } from '@/components/tickers/AskStock';
 import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
-import { NewsAgainstUsual, NewsAgainstUsualLoading } from '@/components/tickers/NewsAgainstUsual';
+import { NewsAgainstUsual } from '@/components/tickers/NewsAgainstUsual';
 import { isCounted } from '@/lib/news/against-usual';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
@@ -99,6 +99,10 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
   const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} lookAround={data.lookAround === true} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
+  // News this week is read before the page is drawn (one small read, kept for the request), so what is below it
+  // never moves: a name with nothing counted has no card and no waiting shape. A sample row is not a real name's read.
+  const newsUsual = data.mode === 'supabase' && signal.sample !== true && isCounted(signal.symbol) ? await NewsAgainstUsual({ symbol: signal.symbol }) : undefined;
+
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
@@ -163,14 +167,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               </>
             ) : undefined
           }
-          // Counted from the settled feeds' stored days. Only a counted name waits for it: any other has no card and no waiting shape.
-          newsUsual={
-            data.mode === 'supabase' && signal.sample !== true && isCounted(signal.symbol) ? (
-              <Suspense fallback={<NewsAgainstUsualLoading />}>
-                <NewsAgainstUsual symbol={signal.symbol} />
-              </Suspense>
-            ) : undefined
-          }
+          // Counted from the settled feeds' stored days, and read before the page is drawn: see `newsUsual` above.
+          newsUsual={newsUsual}
           // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
           // row is not a real name's read, and a copy with no database has nothing stored.
           whatIsNew={
