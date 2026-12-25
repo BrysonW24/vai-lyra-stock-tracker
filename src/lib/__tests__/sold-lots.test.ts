@@ -28,6 +28,15 @@ describe('soldLots', () => {
   it('writes nothing for a sale no purchase matches', () => {
     expect(soldLots([sale({ pieces: [] })])).toEqual([]);
   });
+
+  it('writes one whole row, with no purchase, for a sale of a share the files sell more of than they show bought', () => {
+    const rows = soldLots([sale({ symbol: 'BHP.AX' })], [sale({ pieces: [] }), sale({ pieces: [] })]);
+    expect(rows.slice(1)).toEqual([
+      { symbol: 'CBA.AX', currency: 'AUD', quantity: 10, boughtOn: null, cost: null, soldOn: '2026-05-04', proceeds: 1490, tradeNumber: null, fingerprint: '2026-05-04|CBA.AX|sell|10|150|1', piece: 1 },
+      { symbol: 'CBA.AX', currency: 'AUD', quantity: 10, boughtOn: null, cost: null, soldOn: '2026-05-04', proceeds: 1490, tradeNumber: null, fingerprint: '2026-05-04|CBA.AX|sell|10|150|2', piece: 1 },
+    ]);
+    expect(rows.every(isSoldLot)).toBe(true);
+  });
 });
 
 describe('planSales', () => {
@@ -81,6 +90,26 @@ describe('planSales', () => {
   it('takes the exact sale before one that only rounds to it', () => {
     const two = [sale({ price: 0.05 }), sale({ price: 0.052 })];
     expect(plan([...two].reverse(), kept(...two))).toEqual({ insert: [], undo: [], added: 0, already: 2 });
+  });
+
+  it('keeps a sale with no purchase once, replaces it when a longer file shows the purchase, and not the other way', () => {
+    const bare = soldLots([], [sale({ pieces: [] })]);
+    const first = planSales(bare, []);
+    expect(first).toMatchObject({ insert: bare, undo: [], added: 1, already: 0 });
+    const stored = bare.map((lot, i) => ({ ...lot, id: `bare-${i}` }));
+    expect(planSales(bare, stored)).toEqual({ insert: [], undo: [], added: 0, already: 1 });
+    const fuller = planSales(soldLots([sale()]), stored);
+    expect(fuller.undo).toEqual(['bare-0']);
+    expect(fuller.insert).toMatchObject([{ boughtOn: '2025-02-03', cost: 1010 }]);
+    expect(planSales(bare, kept(sale()))).toEqual({ insert: [], undo: [], added: 0, already: 1 });
+  });
+
+  it('adds a later sale with no purchase beside the costed ones a longer file left, and moves none of them', () => {
+    const stored = kept(sale());
+    const later = sale({ soldOn: '2026-06-09', shares: 3, pieces: [] });
+    const { insert, undo, added, already } = planSales(soldLots([], [sale({ pieces: [] }), later]), stored);
+    expect({ undo, added, already }).toEqual({ undo: [], added: 1, already: 1 });
+    expect(insert).toMatchObject([{ soldOn: '2026-06-09', quantity: 3, boughtOn: null, cost: null }]);
   });
 
   it('replaces a sale with no purchase day once a file shows it, and not the other way', () => {
@@ -213,6 +242,11 @@ describe('isSoldLot', () => {
   it('takes a row the table would take', () => {
     expect(isSoldLot(good)).toBe(true);
     expect(isSoldLot({ ...good, boughtOn: null })).toBe(true);
+  });
+  it('takes a whole sale with no purchase at all, and not a piece of one', () => {
+    expect(isSoldLot({ ...good, boughtOn: null, cost: null })).toBe(true);
+    expect(isSoldLot({ ...good, boughtOn: null, cost: null, piece: 2 })).toBe(false);
+    expect(isSoldLot({ ...good, boughtOn: null, cost: undefined } as unknown as SoldLot)).toBe(false);
   });
   it.each<[string, Partial<Record<keyof SoldLot, unknown>>]>([
     ['no shares', { quantity: 0 }], ['words for a figure', { proceeds: '10' }], ['a day that does not exist', { soldOn: '2026-02-30' }],

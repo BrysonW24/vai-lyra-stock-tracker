@@ -27,7 +27,10 @@ export interface FileSale {
   pieces: { shares: number; boughtOn: string | null; cost: number }[];
 }
 
-/** One row of `sold_lots`. The table also takes a sale with no `cost`; an import never writes one. */
+/**
+ * One row of `sold_lots`. A sale the files show no purchase for is one row with neither `boughtOn` nor `cost`: it
+ * says what was sold and what it came to, and no gain or tax figure counts it (`soldFromLots` names it as left out).
+ */
 export interface SoldLot {
   symbol: string;
   currency: string;
@@ -46,10 +49,13 @@ export const MAX_SOLD_LOTS = 2000;
 const TINY = 1e-6;
 const round = (value: number) => Math.round(value * 1e6) / 1e6;
 
-/** The rows for every sale of the files read together. */
-export function soldLots(sales: FileSale[]): SoldLot[] {
-  const fingerprints = saleFingerprints(sales);
-  return sales.flatMap(({ symbol, currency, soldOn, shares, price, fee, tradeNumber, pieces }, i) =>
+/**
+ * The rows for every sale of the files read together. `noPurchase` is the sales of the shares the files sell more of
+ * than they show bought (`salesWithNoPurchase`): one row each, whole, with no purchase.
+ */
+export function soldLots(sales: FileSale[], noPurchase: FileSale[] = []): SoldLot[] {
+  const fingerprints = saleFingerprints([...sales, ...noPurchase]);
+  const matched = sales.flatMap(({ symbol, currency, soldOn, shares, price, fee, tradeNumber, pieces }, i) =>
     pieces.map((part, nth) => ({
       symbol,
       currency,
@@ -62,17 +68,34 @@ export function soldLots(sales: FileSale[]): SoldLot[] {
       fingerprint: fingerprints[i],
       piece: nth + 1,
     })));
+  const unmatched = noPurchase.map(({ symbol, currency, soldOn, shares, price, fee, tradeNumber }, i) => ({
+    symbol,
+    currency,
+    quantity: round(shares),
+    boughtOn: null,
+    cost: null,
+    soldOn,
+    proceeds: round(shares * price - fee),
+    tradeNumber,
+    fingerprint: fingerprints[sales.length + i],
+    piece: 1,
+  }));
+  return [...matched, ...unmatched];
 }
 
 const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value;
 const isFigure = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isWord = (value: unknown, most: number) => typeof value === 'string' && value.length > 0 && value.length <= most;
 
-/** Whether this can be kept from an import: every check of the table's own, and a cost, which only a matched sale has. */
+/**
+ * Whether this can be kept from an import: every check of the table's own, and either a cost, which a matched sale
+ * has, or no purchase at all, as one whole row. A cost with no day is a purchase whose day the file did not give.
+ */
 export function isSoldLot(lot: Partial<SoldLot> | null | undefined): lot is SoldLot {
+  const noPurchase = lot?.boughtOn === null && lot.cost === null && lot.piece === 1;
   return !!lot && typeof lot.symbol === 'string' && /^[A-Z0-9.-]{1,12}$/.test(lot.symbol) && typeof lot.currency === 'string' && /^[A-Z]{3}$/.test(lot.currency)
     && isFigure(lot.quantity) && lot.quantity > 0 && isDay(lot.soldOn) && isFigure(lot.proceeds)
-    && (lot.boughtOn === null || (isDay(lot.boughtOn) && lot.boughtOn! <= lot.soldOn!)) && isFigure(lot.cost) && lot.cost > 0
+    && (noPurchase || ((lot.boughtOn === null || (isDay(lot.boughtOn) && lot.boughtOn! <= lot.soldOn!)) && isFigure(lot.cost) && lot.cost > 0))
     && (lot.tradeNumber === null || isWord(lot.tradeNumber, 120)) && isWord(lot.fingerprint, 200) && Number.isInteger(lot.piece) && lot.piece! > 0;
 }
 

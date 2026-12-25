@@ -52,12 +52,29 @@ it('sends the sales of ticked names only: none of one unticked or left out', asy
   fireEvent.click(screen.getByRole('checkbox', { name: /ZZB\.AX/ }));
   const said = await save();
   expect(sent.holdings!.map(({ symbol }) => symbol)).toEqual(['ZZA.AX']);
-  expect(sent.sales!.map(({ symbol, cost }) => [symbol, cost])).toEqual([['ZZA.AX', 404]]);
-  expect(body).not.toMatch(/ZZB|ZZC|ZZD/);
+  // ZZD.AX has no purchase in the file: its sale goes whole, with no purchase day and no cost.
+  expect(sent.sales!.map(({ symbol, cost }) => [symbol, cost])).toEqual([['ZZA.AX', 404], ['ZZD.AX', null]]);
+  expect(sent.sales![1]).toMatchObject({ quantity: 10, boughtOn: null, soldOn: '2026-05-04', proceeds: 1490, piece: 1 });
+  expect(body).not.toMatch(/ZZB|ZZC/);
   expect(said).toContain('Saved 1 sale from the file.');
-  expect(said).toContain('The file sells more ZZD.AX than it shows bought, so those sales were not saved.');
+  expect(said).toContain('The file sells more ZZD.AX than it shows bought, so those sales are saved with no purchase and are in no gain or tax figure. Import the earlier files to add the purchases.');
   // Unticking was the reader's own choice, so it is not called a failure.
   expect(said).not.toMatch(/ZZB|ZZC|could not be saved/);
+});
+
+it('sends and says nothing of a sale with no purchase the reader unticked', async () => {
+  await open({ ...ok, sales: { added: 3, already: 0, lost: [] } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /ZZD\.AX/ }));
+  const said = await save();
+  expect(body).not.toMatch(/ZZD/);
+  expect(said).not.toMatch(/ZZD|no purchase/);
+});
+
+it('does not say a sale with no purchase was saved when the answer says it was lost', async () => {
+  await open({ ...ok, sales: { added: 3, already: 0, lost: ['ZZD.AX'] } });
+  const said = await save();
+  expect(said).toContain('Your sales of ZZD.AX could not be saved.');
+  expect(said).not.toMatch(/saved with no purchase/);
 });
 
 it('says a file read before is counted once', async () => {
@@ -65,14 +82,14 @@ it('says a file read before is counted once', async () => {
   expect(await save()).toContain('1 sale was already saved, so it is counted once.');
 });
 
-it.each([['the answer names them', { sales: { added: 0, already: 0, lost: ['ZZA.AX', 'ZZB.AX', 'ZZC.AX'] } }], ['the answer says nothing of them', {}]])(
+it.each([['the answer names them', { sales: { added: 0, already: 0, lost: ['ZZA.AX', 'ZZB.AX', 'ZZC.AX', 'ZZD.AX'] } }], ['the answer says nothing of them', {}]])(
   'says the sales could not be saved and the holdings were, when %s',
   async (_when, answer) => {
     await open({ ...ok, ...answer });
     const said = await save();
-    // Three names were ticked and one of them was all sold, so two holdings is every one.
+    // Four names were ticked and two of them have sales only, so two holdings is every one.
     expect(said).toContain('Saved 2 holdings.');
-    expect(said).toContain('Your sales of ZZA.AX, ZZB.AX, ZZC.AX could not be saved.Your holdings were.');
+    expect(said).toContain('Your sales of ZZA.AX, ZZB.AX, ZZC.AX, ZZD.AX could not be saved.Your holdings were.');
   },
 );
 
@@ -100,12 +117,13 @@ const ALL_SOLD = ['Date,Reference,Type,Code,Quantity,Unit Price,Brokerage', '03/
 
 it('offers a share the file shows all sold beside the held ones, ticked, with what was sold', async () => {
   await open({ ...ok, sales: { added: 3, already: 0, lost: [] } });
-  expect(screen.getByText('3 of 3 names selected')).toBeTruthy();
+  expect(screen.getByText('4 of 4 names selected')).toBeTruthy();
   const row = screen.getByRole('checkbox', { name: /ZZC\.AX/ }).closest('li')!;
   expect(row.textContent).toBe('ZZC.AXAll sold10 sold at AUD 150.004 May 2026 · Brokerage 10.00');
+  expect(screen.getByRole('checkbox', { name: /ZZD\.AX/ }).closest('li')!.textContent).toBe('ZZD.AXSold, purchase not in the file10 sold at AUD 150.004 May 2026 · Brokerage 10.00');
   await save();
   expect(sent.holdings!.map(({ symbol }) => symbol)).toEqual(['ZZA.AX', 'ZZB.AX']);
-  expect(sent.sales!.map(({ symbol }) => symbol).sort()).toEqual(['ZZA.AX', 'ZZB.AX', 'ZZC.AX']);
+  expect(sent.sales!.map(({ symbol }) => symbol).sort()).toEqual(['ZZA.AX', 'ZZB.AX', 'ZZC.AX', 'ZZD.AX']);
 });
 
 it('saves a file where every share was sold, and claims no holding', async () => {

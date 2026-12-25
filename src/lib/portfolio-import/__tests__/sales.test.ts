@@ -45,6 +45,23 @@ describe('the sales in a broker file', () => {
     expect(result).toMatchObject({ sales: [{ symbol: 'ZZB.AX' }], unmatchedSales: ['ZZA.AX'], unkeptSales: [] });
   });
 
+  it('lists every sale of that share with no purchase, the ones the file could have matched too', () => {
+    // The 10 bought in the file may not be the 5 sold first: the shares held before the file starts were older.
+    const result = asx('03/02/2025,N1,B,ZZA,10,100,10', '04/05/2026,N3,S,ZZA,-5,150,10', '05/05/2026,N4,S,ZZA,-9,151,12', '03/02/2025,N5,B,ZZB,2,5,0', '04/05/2026,N6,S,ZZB,-1,6,0');
+    expect(result.salesWithNoPurchase).toEqual([
+      { symbol: 'ZZA.AX', currency: 'AUD', soldOn: '2026-05-04', shares: 5, price: 150, fee: 10, tradeNumber: null, pieces: [] },
+      { symbol: 'ZZA.AX', currency: 'AUD', soldOn: '2026-05-05', shares: 9, price: 151, fee: 12, tradeNumber: null, pieces: [] },
+    ]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['ZZB.AX']);
+  });
+
+  it('lists none where every sale is matched, or where the sales cannot be kept for another reason', () => {
+    expect(asx('03/02/2025,N1,B,ZZA,10,100,10', '04/05/2026,N3,S,ZZA,-5,150,10').salesWithNoPurchase).toEqual([]);
+    // No exchange for the code: which share was sold is not known, so nothing of it is kept.
+    const placeless = read(files({}, [NO_MARKET, 'ZZB,2025-02-03,Buy,10,100', 'ZZA,2026-05-04,Sell,5,150']));
+    expect(placeless.salesWithNoPurchase).toEqual([]);
+  });
+
   it('numbers a trade by its broker, the same from either CommSec file, and not when the broker is not known', () => {
     const [one] = read(parseBrokerCsv([CONFIRMATIONS, '101,03/02/2025,B,ZZA,10,100,10,1010,05/02/2025,Confirmed', '102,04/05/2026,S,ZZA,10,150,10,1490,06/05/2026,Confirmed'].join('\n'))).sales;
     expect(one).toMatchObject({ tradeNumber: 'commsec:102', symbol: 'ZZA.AX', price: 150 });
