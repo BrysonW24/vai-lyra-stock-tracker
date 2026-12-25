@@ -16,6 +16,7 @@ import type { SignalRow, TickerSetting, PortfolioHolding, WatchlistRow } from '@
 import type { EmergingWinnerQueue, EmergingWinnerResult } from '@/lib/emerging-winner/types';
 import { isKnown } from '@/lib/score-words';
 import { runDay } from '@/lib/emerging-winner/run-time';
+import { sharedCloseDay } from '@/lib/price-as-of';
 
 // ---------------------------------------------------------------------------
 // Availability - four unambiguous states (replaces the old built/designed pair)
@@ -456,6 +457,8 @@ export interface RunSummary {
   illustrative: boolean;
   /** The Sydney day the stored run behind these names started ("19 Dec"). Absent on a sample and on a live scan. */
   ranOn?: string;
+  /** Whose figures these are and their day, for the line under them. Absent on a sample, which is marked as one instead. */
+  source?: string;
   version: string;
   marketLabel?: string;
   capBandLabel?: string;
@@ -481,7 +484,7 @@ export class RunStopped extends Error {
     readonly done: RunStage[],
     /** Companies in the run, or null when it stopped before they were counted. */
     readonly reviewed: number | null,
-    readonly about: Pick<RunSummary, 'universeLabel' | 'illustrative' | 'version'>,
+    readonly about: Pick<RunSummary, 'universeLabel' | 'illustrative' | 'version' | 'source'>,
     cause: unknown,
   ) {
     super(`The run stopped at step ${done.length + 1} of ${steps.length}`, { cause });
@@ -566,6 +569,12 @@ function marketIsEmpty(config: LabConfig): boolean {
   return key !== 'us' && key !== 'global';
 }
 
+/** Whose scores the radar shows, and the close they count to. Names scored on different days each give their own, on their card. */
+function radarSource(signals: SignalRow[]): string {
+  const day = sharedCloseDay(signals.map((s) => ({ symbol: s.symbol, stamp: s.lastUpdated, priceDay: s.scoredDay ?? s.priceDay, priceFinal: s.scoredDay ? true : s.priceFinal })));
+  return `Scores: Lyra, on Yahoo Finance prices${day ? ` to the ${day} close` : " · each name's day is on its card"}`;
+}
+
 function buildRadarRun(config: LabConfig, data: RunData): RunResult {
   const model = getModel(config.modelKey);
   const emptyMarket = marketIsEmpty(config);
@@ -573,7 +582,7 @@ function buildRadarRun(config: LabConfig, data: RunData): RunResult {
   // Demo-dataset runs are ALWAYS illustrative - signals merely existing proved nothing,
   // since the bundled sample book has signals too (2026-08-11 audit).
   const illustrative = data.generatedFrom !== 'supabase' || data.signals.length === 0;
-  const run = stepper(RADAR_STEPS, { universeLabel, illustrative, version: model.version });
+  const run = stepper(RADAR_STEPS, { universeLabel, illustrative, version: model.version, ...(illustrative ? {} : { source: radarSource(data.signals) }) });
   const sectorBySymbol = new Map<string, string>();
 
   const considered = run.next(() => {
@@ -687,6 +696,7 @@ function buildRadarRun(config: LabConfig, data: RunData): RunResult {
       surfaced: Math.min(results.length, 25),
       universeLabel,
       illustrative,
+      ...(illustrative || considered.length === 0 ? {} : { source: radarSource(considered) }),
       version: model.version,
       marketLabel: marketFor(config.market).label,
       capBandLabel: capBandFor(config.capBand).label,
@@ -717,7 +727,12 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
   const band = capBandFor(config.capBand);
   const emptyMarket = marketIsEmpty(config);
   const focus = (config.domainFocus ?? []).filter(Boolean);
-  const about = { universeLabel: modelOn(model, data.ew).universeNote, illustrative: !isStoredRun(data.ew), version: data.ew.engine_version || model.version };
+  const about = {
+    universeLabel: modelOn(model, data.ew).universeNote,
+    illustrative: !isStoredRun(data.ew),
+    version: data.ew.engine_version || model.version,
+    ...(isStoredRun(data.ew) ? { source: `Run on ${runDay(data.ew.generated_at)} · Prices and market value: Yahoo Finance` } : {}),
+  };
   const run = stepper(EW_STEPS, about);
 
   // The "Small + micro caps" universe is a REAL filter now: names under $2B market cap (where cap is sourced).
@@ -930,7 +945,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
   const surfacedListed = results.filter((r) => !r.ew?.risk.blocked);
   const weakListed = surfacedListed.filter((r) => r.tone === 'weak').length;
   if (weakListed > 0) {
-    notes.push(`Surfaced means no risk gate blocked a name, not that its result is strong: ${nf(weakListed)} of the ${nf(surfacedListed.length)} surfaced rate weak, under 40 of 100.`);
+    notes.push(`Surfaced means no risk gate blocked a name, not that its result is strong: ${nf(weakListed)} of the ${nf(surfacedListed.length)} surfaced rate weak, under 40 of 100 by Lyra's own rule.`);
   }
   if (focusLabels.length) {
     notes.push(`Ranked by your focus domains: ${focusLabels.join(', ')} - names strongest in these rise, others sink.`);

@@ -90,6 +90,7 @@ export function StoppedRun({ stopped, family, stoppedAt, onRunAgain, again: star
         <Funnel
           title={going === null ? 'How far it got' : 'So far'}
           missing={going === null ? 'Not reached' : undefined}
+          source={about.source}
           counts={funnelCounts(family, { reviewed, passed: null, surfaced: null }, (n) => (going ?? done.length) > n)}
         />
         {going === null ? (

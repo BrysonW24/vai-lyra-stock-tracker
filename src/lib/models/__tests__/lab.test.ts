@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { buildRun, modelOn, RunStopped, verticalOptions, getModel, RECOMMENDED_CONFIG, LAB_MODELS, type LabConfig, type RunData } from '../lab';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import type { SignalRow } from '@/types/scanner';
@@ -134,6 +134,26 @@ describe('buildRun - radar family (Oversold Recovery)', () => {
     expect(run.results.map((r) => r.symbol)).toEqual(['BBB']);
     expect(run.summary.reviewed).toBe(1);
   });
+
+  describe('its source line', () => {
+    afterEach(() => vi.useRealTimers());
+    const from = (signals: SignalRow[], over: Partial<LabConfig> = {}, more: Partial<RunData> = {}) => buildRun({ ...cfg, ...over }, data({ signals, ...more })).summary.source;
+
+    it('gives the close every name in the run was scored to, and says where to look when they differ', () => {
+      vi.useFakeTimers({ now: new Date('2026-12-23T23:00:00Z') });
+      const [wed, tue] = [sig('AAA', 40, { scoredDay: '2026-12-23' }), sig('BBB', 80, { scoredDay: '2026-12-22' })];
+      expect(from([wed, { ...wed, symbol: 'CCC' }])).toBe('Scores: Lyra, on Yahoo Finance prices to the Wed 23 Dec close');
+      expect(from([wed, tue])).toBe("Scores: Lyra, on Yahoo Finance prices · each name's day is on its card");
+      // Only the names in the run count, not the whole scan.
+      expect(from([wed, tue], { ticker: 'aaa' })).toContain('Wed 23 Dec');
+    });
+
+    it('claims nothing for a sample, or for a run with no company in it', () => {
+      const one = sig('AAA', 40, { scoredDay: '2026-12-23' });
+      expect(from([one], {}, { generatedFrom: 'demo' })).toBeUndefined();
+      expect(from([one], { ticker: 'zzz' })).toBeUndefined();
+    });
+  });
 });
 
 describe('buildRun - EW family (Emerging Winner)', () => {
@@ -146,6 +166,7 @@ describe('buildRun - EW family (Emerging Winner)', () => {
       const { summary } = buildRun({ ...cfg, modelKey }, data({ ew: stored }));
       expect(summary).toMatchObject({ illustrative: false, ranOn: '19 Dec' });
       expect(summary.universeLabel).toContain('Companies in the latest finished run');
+      expect(summary.source).toBe('Run on 19 Dec · Prices and market value: Yahoo Finance');
     }
     // The example library stays named as one, on a real run too.
     expect(modelOn(getModel('analogue'), stored).universeNote).toContain('illustrative library');
@@ -161,6 +182,7 @@ describe('buildRun - EW family (Emerging Winner)', () => {
       const { summary } = buildRun(cfg, data({ ew }));
       expect(summary.illustrative).toBe(true);
       expect(summary.ranOn).toBeUndefined();
+      expect(summary.source).toBeUndefined();
       expect(modelOn(getModel('emerging'), ew)).toBe(getModel('emerging'));
     }
   });
