@@ -191,7 +191,13 @@ export function PageHeader({
 
 /** How a SwitchRow ends: the switch, or a word that acts in its place. */
 type SwitchEnd =
-  | { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
+  | {
+      checked: boolean;
+      onChange: (checked: boolean) => void;
+      disabled?: boolean;
+      /** On, but doing nothing just now (alerts are paused): grey in place of blue. It still turns on and off. */
+      quiet?: boolean;
+    }
   | {
       /** A word in place of the switch, as the alerts sheet's "Connect" on a Telegram not yet joined. */
       action: { label: string; href?: string; onClick?: () => void };
@@ -214,7 +220,7 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
       {'action' in props ? (
         <TextAction label={props.action.label} href={props.action.href} onClick={props.action.onClick} />
       ) : (
-        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName={props.quiet ? 'bg-ink-3' : 'bg-blue'} offClassName="bg-line-strong" />
       )}
     </li>
   );
@@ -658,7 +664,8 @@ export function Sheet({ open, title, onClose, children, wide }: {
   if (!open) return null;
   const side = wide === 'side';
   return (
-    <div className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
+    // No margin of its own: a list with gaps (`space-y`) would push the whole cover down and leave a strip undimmed.
+    <div style={{ margin: 0 }} className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={side ? 'absolute inset-0 bg-black/40 md:bg-transparent' : 'absolute inset-0 bg-black/40'} />
       <div
         ref={container}
