@@ -293,7 +293,7 @@ describe('InvestorRadar as explore-investors.html draws it', () => {
     const text = (symbol: string) => wordsOf(within(list).getByText(symbol).closest('li')!);
     expect(text('NVDA')).toMatch(/3 of 32 added$/);
     expect(text('META')).toMatch(/2 of 31 sold$/);
-    expect(wordsOf(list)).toContain("Counts each manager's 15 largest holdings only.");
+    expect(wordsOf(list)).toMatch(/Counts each manager's 15 largest holdings only, for the quarter to \d+ \w+ \d{4}\./);
   });
 
   it('names the source at the foot: the filings, or that the list is typed by hand', () => {
