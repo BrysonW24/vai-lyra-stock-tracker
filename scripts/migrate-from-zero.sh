@@ -55,6 +55,8 @@ echo "migrate-from-zero: asserting a buy undone and logged again is saved, and t
 $PSQL -f scripts/log-again-after-undo.sql
 echo "migrate-from-zero: asserting a sale takes shares off and adds cash, never more than held, and its undo puts both back (scripts/log-a-sale.sql)"
 $PSQL -f scripts/log-a-sale.sql
+echo "migrate-from-zero: asserting trades are undone newest first, with another trade being saved at the same moment (scripts/trade-undo-order.sh)"
+bash scripts/trade-undo-order.sh
 echo "migrate-from-zero: asserting no currency is guessed: no default, a trade with none saved is refused and changes nothing (scripts/currency-not-guessed.sql)"
 $PSQL -f scripts/currency-not-guessed.sql
 echo "migrate-from-zero: asserting setup adds a ticker once under its lock and leaves lots alone (scripts/add-holdings-if-absent.sql)"
