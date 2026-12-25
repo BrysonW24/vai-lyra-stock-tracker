@@ -41,7 +41,7 @@ export default defineConfig({
     { name: 'chromium', testIgnore: '**/charts.shots.ts' },
     // What two people on one browser see, a visitor's setup and look around, the phone faults, The world today, setting a goal, Home's two columns and Past your limit are checked in WebKit, Safari's engine, as well. So is Forgot your PIN.
     // Each engine has a job of its own that installs only that engine, so no file may choose its own browser.
-    { name: 'webkit', testMatch: ['**/two-accounts.shots.ts', '**/visitor-setup.shots.ts', '**/look-around.shots.ts', '**/phone-faults.shots.ts', '**/world.shots.ts', '**/goal-setup.shots.ts', '**/goal-why.shots.ts', '**/home-holds-still.shots.ts', '**/home-columns.shots.ts', '**/past-limit.shots.ts', '**/forgot-pin.shots.ts', '**/updates-one-read.shots.ts'], use: { ...devices['Desktop Safari'] } },
+    { name: 'webkit', testMatch: ['**/two-accounts.shots.ts', '**/visitor-setup.shots.ts', '**/look-around.shots.ts', '**/phone-faults.shots.ts', '**/world.shots.ts', '**/goal-setup.shots.ts', '**/goal-why.shots.ts', '**/home-holds-still.shots.ts', '**/home-columns.shots.ts', '**/past-limit.shots.ts', '**/forgot-pin.shots.ts', '**/updates-one-read.shots.ts', '**/goal-in-setup.shots.ts'], use: { ...devices['Desktop Safari'] } },
     // The same pictures on an iPhone, at the phone widths. One pixel per pixel, so they sit beside Chromium's.
     { name: 'iphone', testMatch: '**/pictures.shots.ts', grepInvert: / at 1280 /, use: { ...devices['iPhone 15'], deviceScaleFactor: 1 } },
     // The charts, every width in both colours. A job of their own, so they take no time from the screens above.

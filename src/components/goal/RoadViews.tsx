@@ -163,12 +163,12 @@ export function NothingToDraw({ lines, button, href = '/goal/set' }: { lines: st
   );
 }
 
-export function RoadPicture({ road, tall }: { road: ReadyRoad; tall?: boolean }) {
+export function RoadPicture({ road, tall, noWayOut }: { road: ReadyRoad; tall?: boolean; /** Setup draws it with no button to another page. */ noWayOut?: boolean }) {
   return (
     <>
       <RoadLead road={road} />
       <RoadFan road={road} tall={tall} />
-      {road.monthlyAmount > 0 ? null : <div className="px-[16px] pb-[8px]"><Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action></div>}
+      {road.monthlyAmount > 0 || noWayOut ? null : <div className="px-[16px] pb-[8px]"><Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action></div>}
     </>
   );
 }
