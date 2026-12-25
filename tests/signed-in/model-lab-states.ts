@@ -62,7 +62,7 @@ const STATES: { name: string; open?: (page: Page) => Promise<void> }[] = [
   },
 ];
 
-const lab = { path: '/models', user: reader('alerts-reader@example.test'), darkAt320: true };
+const lab = { path: '/models', user: reader('alerts-reader@example.test'), darkToo: true };
 export const MODEL_LAB_STATES = [
   ...STATES.map((state) => ({ ...lab, ...state })),
   { ...lab, name: 'model-lab-not-read', user: reader('missed-reader@example.test'), open: async (page: Page) => { await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible(); } },

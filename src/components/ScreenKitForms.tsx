@@ -573,6 +573,7 @@ export function OpeningRow({
   chevron = 'down',
   value,
   openGroup,
+  onOpen,
   secondWraps = false,
   secondStays = false,
   score,
@@ -585,6 +586,8 @@ export function OpeningRow({
    * element's own name, so no script runs). Leave out for rows that open on their own.
    */
   openGroup?: string;
+  /** Called each time the row opens: for content that is read only once it is asked for. */
+  onOpen?: () => void;
   /** A preview below the header, replaced by the full content when open. */
   preview?: ReactNode;
   /** A line under the name while closed. */
@@ -621,7 +624,7 @@ export function OpeningRow({
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
-      <details open={open} name={openGroup} className="group/open peer">
+      <details open={open} name={openGroup} onToggle={onOpen ? (event) => { if (event.currentTarget.open) onOpen(); } : undefined} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon || broker ? (
             <span className="flex min-w-0 items-center gap-[12px]">
@@ -665,6 +668,53 @@ export function SheetHead({ title, sub, onBack, backRef }: { title: string; sub?
         <h2 className="break-words text-title font-bold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
         {sub ? <p className="break-words text-sub text-ink-3">{sub}</p> : null}
       </div>
+    </div>
+  );
+}
+
+/** One step of a `Trail`: the name of a place, and what goes back to it. The last step is where the reader is. */
+export type TrailStep = { name: string; onOpen?: () => void };
+
+/**
+ * The line of names at the top of a view opened from another, as kit-charts-lyra-draw-1-v3.html draws it: "Radar › NVDA ›
+ * TSM", each earlier name a way back to it and the last in ink. From three names it starts with a back arrow, which
+ * goes one step back. A long trail wraps and no name is cut. `onClose` adds
+ * Close at the right. The names only: what is under them, and how the view opens, is the screen's own.
+ */
+export function Trail({ steps, onClose }: { steps: TrailStep[]; onClose?: () => void }) {
+  if (steps.length === 0) return null;
+  const before = steps.length > 2 ? steps[steps.length - 2] : undefined;
+  return (
+    <div className="flex items-start justify-between gap-[8px]">
+      <nav aria-label="How you got here" className="flex min-w-0 flex-1 items-start">
+        {before?.onOpen ? (
+          <button type="button" aria-label={`Back to ${before.name}`} onClick={before.onOpen} className={BACK}>
+            <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+          </button>
+        ) : null}
+        <ol className="flex min-w-0 flex-wrap items-center gap-x-[8px] text-sub">
+          {steps.map(({ name, onOpen }, place) => {
+            const here = place === steps.length - 1;
+            return (
+              <li key={`${place}-${name}`} className="flex min-h-11 min-w-0 items-center gap-[8px]">
+                {here || !onOpen ? (
+                  <span aria-current={here || undefined} className={`min-w-0 break-words ${here ? 'font-semibold text-ink' : 'text-ink-2'}`}>{name}</span>
+                ) : (
+                  <button type="button" onClick={onOpen} className="min-h-11 min-w-11 break-words text-left text-blue-info underline underline-offset-2">
+                    {name}
+                  </button>
+                )}
+                {here ? null : <span aria-hidden className="text-ink-3">›</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      {onClose ? (
+        <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2">
+          <X aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+        </button>
+      ) : null}
     </div>
   );
 }

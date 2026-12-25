@@ -48,5 +48,6 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
     const words = period ? `${source}, ${period}` : readLine(source, readAt, zone);
     return words ? [`${label}: ${words}`] : [];
   });
-  return <HomeTape name={name} href="/economy" entries={entries} read={read.join(' · ') || null} />;
+  // Two figures do not fit beside the name on a 320 phone: there the tape stands still, each name over its figure.
+  return <HomeTape name={name} href="/economy" entries={entries} stack read={read.join(' · ') || null} />;
 }
