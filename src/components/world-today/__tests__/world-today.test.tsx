@@ -1,17 +1,27 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }), usePathname: () => '/world', useSearchParams: () => new URLSearchParams() }));
+
 import { ChartPage } from '@/components/world-today/ChartPage';
 import { WhatChanged } from '@/components/world-today/WhatChanged';
 import { WorldWall, countTrends } from '@/components/world-today/WorldWall';
 import * as reader from '@/lib/world-today/read';
 import { factsOf, worldOf } from '@/lib/world-today/world';
-import { charts, classes, funds, record, row, run, summary } from '@/lib/world-today/__tests__/fixtures';
+import { charts, classes, record, row, run, summary } from '@/lib/world-today/__tests__/fixtures';
 
 const late = summary({}, { not_current: [{ chart: 'Ten year yield', why: 'behind' }] });
 const rows = [row('A', { changed_today: [{ event: 'monthly_trend_up', dir: 'up', record: record('no_better_than_usual') }] }), row('B', { trend_w: 'down' }), row('C', { trend_w: 'up' }), row('D', { as_of: '2026-12-16' }), row('E')];
-const world = worldOf(run(rows, late), charts, funds, classes);
+const world = worldOf(run(rows, late), charts, classes);
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('the wall', () => {
   it('counts each market by the trend chosen, and leaves a late chart out of the count', () => {
@@ -35,27 +45,20 @@ describe('the wall', () => {
     expect(tile.getAttribute('href')).toBe('/world/D');
     expect(screen.getByRole('link', { name: 'Alpha index, week trend flat' })).toBeTruthy();
   });
-
-  it('switches to the funds, by ticker', () => {
-    render(<WorldWall world={world} />);
-    fireEvent.click(screen.getByRole('radio', { name: '3 funds' }));
-    expect(screen.getByRole('button', { name: /^ASX/ })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Alpha fund, week trend flat' }).textContent).toContain('ALP');
-  });
 });
 
 describe('what changed', () => {
   it('lists the turns, and says so when there were none', () => {
     const view = render(<WhatChanged world={world} page />);
     expect(within(screen.getByRole('list', { name: 'Trend turned, Month' })).getByRole('link', { name: 'Alpha index, rising' })).toBeTruthy();
-    view.rerender(<WhatChanged world={worldOf(run([row('A')]), charts, funds, classes)} page />);
+    view.rerender(<WhatChanged world={worldOf(run([row('A')]), charts, classes)} page />);
     expect(screen.getByText('Nothing turned today')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See all 5' }).getAttribute('href')).toBe('/world');
   });
 });
 
 describe('one chart', () => {
-  const show = (id: string, ...given: Parameters<typeof run>) => render(<ChartPage facts={factsOf(id, run(...given), charts, funds)!} />);
+  const show = (id: string, ...given: Parameters<typeof run>) => render(<ChartPage facts={factsOf(id, run(...given), charts)!} />);
 
   it('asks whether a fall carried on lower, and gives the cases beside the usual', () => {
     show('A', [row('A', { changed_today: [{ event: 'weekly_trend_down', dir: 'down', record: record('no_better_than_usual') }] })]);
@@ -97,5 +100,14 @@ describe('the page', () => {
     await page({ status: 'ok', latest: run([], few), full: run([], summary({ charts: 100, current: 97 })) });
     expect(screen.getByText('Only 72 of 100 charts arrived')).toBeTruthy();
     expect(screen.getByText('Thu 24 Dec · 97 of 100 charts')).toBeTruthy();
+  });
+
+  it('names a source that was shut, and is silent about it on a normal day', async () => {
+    const shut = summary({}, { sources_down: [{ source: 'European Central Bank', charts: 20 }] });
+    await page({ status: 'ok', latest: run([], shut), full: run([], shut) });
+    expect(screen.getByText('Could not be read: European Central Bank (20 charts).')).toBeTruthy();
+    cleanup();
+    await page({ status: 'ok', latest: run([]), full: run([]) });
+    expect(screen.queryByText(/Could not be read/)).toBeNull();
   });
 });

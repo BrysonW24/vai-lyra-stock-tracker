@@ -7,7 +7,7 @@
   "src/app/api/onboarding/route.ts": 1,
   "src/app/api/portfolio/import/route.ts": 2,
   "src/app/api/portfolio/plans/route.ts": 1,
-  "src/app/api/portfolio/route.ts": 4,
+  "src/app/api/portfolio/route.ts": 2,
   "src/app/api/push/test/route.ts": 1,
   "src/app/api/subscribe/route.ts": 1,
   "src/app/api/trades/reasons/route.ts": 3,

@@ -39,6 +39,23 @@ export const ABS_CALENDAR_URL = 'https://www.abs.gov.au/release-calendar/future-
 export const ABS_HELD_FROM = '2026-12-18';
 export const ABS_HELD_TO = '2027-05-31';
 
+/**
+ * The ABS switched its website and data service off over the holidays, for everyone, "as part of precautionary
+ * measures". Its own notice, read 25 Dec 2026 (the file is dated 23 Dec, 3:54pm Sydney), expects it back at 9am on
+ * 4 January 2027. Nothing says it after that day begins, whatever the ABS does.
+ */
+export const ABS_SWITCHED_OFF = { from: '2026-12-23T04:54:00Z', until: '2027-01-03T22:00:00Z', backOn: '2027-01-04' } as const;
+
+/** Is the ABS inside the shutdown it announced? */
+export function absSwitchedOff(now: Date): boolean {
+  return now.getTime() >= Date.parse(ABS_SWITCHED_OFF.from) && now.getTime() < Date.parse(ABS_SWITCHED_OFF.until);
+}
+
+/** The day the ABS expects to be back (ISO), for a page whose day is before it; null from that day on. */
+export function absBackOn(today: string | undefined): string | null {
+  return today && today >= ABS_SWITCHED_OFF.from.slice(0, 10) && today < ABS_SWITCHED_OFF.backOn ? ABS_SWITCHED_OFF.backOn : null;
+}
+
 export type AbsRelease = 'cpi' | 'labourForce' | 'wpi' | 'nationalAccounts';
 
 export const ABS_RELEASE_DAYS: Record<AbsRelease, readonly string[]> = {
@@ -88,6 +105,17 @@ export function newerDueSince(indicatorId: string, readAt: Date, now: Date): str
   const read = sydneyClock(readAt);
   const today = sydneyClock(now);
   return days.find((day) => !passed(read, day) && passed(today, day)) ?? null;
+}
+
+/** The moment the ABS next publishes a figure (11:30am Sydney on its day), or null when no date is held. */
+export function nextAbsReleaseAt(indicatorId: string, now: Date): Date | null {
+  const release = absReleaseFor(indicatorId);
+  for (const day of release ? ABS_RELEASE_DAYS[release] : []) {
+    // 11:30am is 00:30 UTC in Sydney's summer time and 01:30 in winter: the one that reads 11:30 there.
+    const at = [`${day}T00:30:00Z`, `${day}T01:30:00Z`].map((iso) => new Date(iso)).find((d) => sydneyClock(d).minutes === 11 * 60 + 30);
+    if (at && at > now) return at;
+  }
+  return null;
 }
 
 export interface NextFigures {

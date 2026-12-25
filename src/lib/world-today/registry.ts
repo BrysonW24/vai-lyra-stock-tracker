@@ -1,5 +1,5 @@
 /**
- * The charts and funds of "The world today", from the same registry the weekday job reads
+ * The charts of "The world today", from the same registry the weekday job reads
  * (lyra-harness/indicators.json), so the page and the job cannot disagree on what there is or how many.
  * Server only: the file is large, and a screen is handed the tiles it draws.
  */
@@ -23,18 +23,7 @@ export interface ChartEntry {
   members?: string | string[];
 }
 
-export interface FundEntry {
-  id: string;
-  name: string;
-  series: string;
-  exchange: string;
-  unit: string;
-  /** The chart whose stored day stands for this fund. */
-  same_as: string | null;
-}
-
 export const CHARTS = registry.charts as ChartEntry[];
-export const FUNDS = registry.etfs as FundEntry[];
 
 const CLASS_TITLES: Record<string, string> = {
   shares: 'Shares',
@@ -62,26 +51,30 @@ export function marketsOf(charts: ChartEntry[] = CHARTS, classes: string[] = reg
   }).filter((market) => market.groups.length > 0);
 }
 
-export const FUND_MARKETS = [
-  { key: 'US', title: 'United States', short: 'United States' },
-  { key: 'AU', title: 'ASX', short: 'ASX' },
-];
+/** Each source's own name, as it asks to be named. The job's list is workers/indicators/sources.py. */
+const PUBLISHERS: Record<string, string> = {
+  yahoo: 'Yahoo',
+  ratio: 'Yahoo',
+  breadth: 'Yahoo',
+  treasury: 'US Treasury',
+  treasury_real: 'US Treasury',
+  rba: 'RBA',
+  ecb_fx: 'European Central Bank',
+  ecb_yc: 'European Central Bank',
+  mof: 'Ministry of Finance Japan',
+  boc: 'Bank of Canada',
+  norges: 'Norges Bank',
+  ofr: 'Office of Financial Research',
+};
 
-/** A fund goes by its ticker, without the exchange's ending. */
-export const fundTicker = (fund: Pick<FundEntry, 'series'>) => fund.series.replace(/\.[A-Z]+$/, '');
-
-const PUBLISHERS: Record<string, string> = { yahoo: 'Yahoo', treasury: 'US Treasury', treasury_real: 'US Treasury', rba: 'RBA' };
-
-/** Who publishes the figures behind a chart. Lyra's own sums are made from Yahoo prices, or from the charts they name. */
-export function publisherOf(chart: Pick<ChartEntry, 'source' | 'series'>, charts: ChartEntry[] = CHARTS): string {
-  if (chart.source === 'derived') {
-    const first = charts.find((other) => other.id === chart.series.split('-')[0]);
-    return first ? publisherOf(first, charts) : 'Yahoo';
-  }
-  return PUBLISHERS[chart.source] ?? 'Yahoo';
+/** Who publishes the figures behind a chart: both, for one yield less another. Empty for a source with no name here yet, never a guess. */
+export function publishersOf(chart: Pick<ChartEntry, 'source' | 'series'>, charts: ChartEntry[] = CHARTS): string[] {
+  if (chart.source !== 'derived') return PUBLISHERS[chart.source] ? [PUBLISHERS[chart.source]!] : [];
+  const parts = chart.series.split('-').map((id) => charts.find((other) => other.id === id));
+  return [...new Set(parts.flatMap((part) => (part ? publishersOf(part, charts) : [])))];
 }
 
 export const madeByLyra = (source: string) => source === 'derived' || source === 'ratio' || source === 'breadth';
 
 /** The foot of the page: every publisher the charts use, once each. */
-export const publishers = (charts: ChartEntry[] = CHARTS) => [...new Set(charts.map((chart) => publisherOf(chart, charts)))].join(', ');
+export const publishers = (charts: ChartEntry[] = CHARTS) => [...new Set(charts.flatMap((chart) => publishersOf(chart, charts)))].join(', ');

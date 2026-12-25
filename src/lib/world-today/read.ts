@@ -4,7 +4,7 @@
  * so: it is never an empty wall and never nought.
  */
 import { env } from '@/lib/env';
-import { CHARTS, FUNDS } from './registry';
+import { CHARTS } from './registry';
 
 export type Trend = 'up' | 'flat' | 'down';
 
@@ -50,7 +50,9 @@ export interface SummaryRow {
   compiled_at: string;
   summary: {
     enough_for_a_read?: boolean;
-    not_current?: { chart: string; why: string }[];
+    not_current?: { chart: string; why?: string }[];
+    /** Sources that could not be read, with how many charts each costs. Absent from a summary stored before it was kept. */
+    sources_down?: { source: string; charts: number }[];
     exchanges_closed?: { exchange: string; status: string; last_session: string }[];
   };
 }
@@ -109,7 +111,7 @@ export async function readWorldToday(
   fetchImpl: typeof fetch = fetch,
   url: string | undefined = env.NEXT_PUBLIC_SUPABASE_URL,
   key: string | undefined = env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  ids: string[] = [...CHARTS, ...FUNDS.filter((fund) => !fund.same_as)].map(({ id }) => id),
+  ids: string[] = CHARTS.map(({ id }) => id),
 ): Promise<WorldRead> {
   if (!url || !key) return { status: 'none' };
   if (memo && nowMs >= memo.at && nowMs - memo.at < MEMO_MS) return memo.read;
