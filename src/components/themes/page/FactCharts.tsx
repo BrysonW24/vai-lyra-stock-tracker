@@ -5,15 +5,15 @@
  */
 import { ICON } from '@/components/ScreenKit';
 import type { Chart, FactFund, Slot, SpreadDot } from '@/lib/theme-facts';
-import { BG, FILL, HATCH, STROKE, TILE } from './chart-look';
+import { BG, FILL, HATCH, perHundred, STROKE, TILE } from './chart-look';
 import { FACT_ICONS } from './fact-icons';
 import { Areas, Coins, Double, Falls, LostSold, Marks, Tally } from './ResultCharts';
 import { Changes, Counts, Guesses, Shares, SignedBars, Swing, Years } from './MarketCharts';
+import { Crowd, Growth, Timeline } from './MoneyCharts';
 import { RentedMachine } from './pictures';
 
-
-export function KeyDot({ slot }: { slot: Slot | 'bad' }) {
-  return <span aria-hidden className={`inline-block h-[10px] w-[10px] shrink-0 rounded-full ${slot === 'bad' ? 'bg-negative' : BG[slot]}`} />;
+export function KeyDot({ slot }: { slot: Slot | 'bad' | 'ink' }) {
+  return <span aria-hidden className={`inline-block h-[10px] w-[10px] shrink-0 rounded-full ${slot === 'bad' ? 'bg-negative' : slot === 'ink' ? 'bg-ink' : BG[slot]}`} />;
 }
 
 export function FactChart({ chart, small = false }: { chart: Chart; small?: boolean }) {
@@ -38,6 +38,9 @@ export function FactChart({ chart, small = false }: { chart: Chart; small?: bool
     case 'swing': return <Swing chart={chart} small={small} />;
     case 'changes': return <Changes chart={chart} small={small} />;
     case 'counts': return <Counts chart={chart} />;
+    case 'crowd': return <Crowd chart={chart} small={small} />;
+    case 'timeline': return <Timeline chart={chart} small={small} />;
+    case 'growth': return <Growth chart={chart} small={small} />;
     case 'drawing': return <RentedMachine small={small} />;
     case 'beats': return (
       <div role="img" aria-label={chart.words} className="flex gap-[6px]">
@@ -199,29 +202,34 @@ function Squares({ chart, small }: { chart: Extract<Chart, { kind: 'squares' }>;
   return small ? grid : <div>{grid}<p className="mt-[12px] text-small text-ink-3">{chart.each}</p></div>;
 }
 
-type Dot = Pick<SpreadDot<string>, 'company' | 'kept' | 'was'>;
-/** Red is a loss, a ring is an earlier year, and the row's own colour is only given where the page talks about that row. */
-const dotLook = ({ kept, was }: Dot, slot: Slot | undefined) => (was ? `border-2 bg-panel ${kept < 0 ? 'border-negative' : 'border-ink-3'}` : kept < 0 ? 'bg-negative' : slot ? BG[slot] : 'bg-ink-3');
+type Dot = Pick<SpreadDot<string>, 'company' | 'kept' | 'was' | 'whole'>;
+/** Red is a loss, a ring is an earlier year or a whole company that does much more, and the row's own colour is only given where the page talks about that row. */
+const dotLook = ({ kept, was, whole }: Dot, slot: Slot | undefined) => (was || (whole && kept >= 0) ? `border-2 bg-panel ${kept < 0 ? 'border-negative' : 'border-ink-3'}` : kept < 0 ? 'bg-negative' : slot ? BG[slot] : 'bg-ink-3');
 
-export function SpreadLine({ dots, reach, slot }: { dots: readonly Dot[]; reach: number; slot?: Slot }) {
+/** Nought is in the middle, or near the left where every loss sits together at the edge. */
+const EDGE = 12;
+const along = (kept: number, reach: number, losses?: 'edge') => (losses ? (kept < 0 ? 0 : EDGE + (kept / reach) * (100 - EDGE)) : 50 + (kept / reach) * 50);
+export const spreadMarks = (reach: number, losses?: 'edge') => (losses ? [[0, 'Loss'] as const, ...[1, 2, 3].map((step) => [along((reach / 3) * step, reach, losses), perHundred((reach / 3) * step)] as const)] : [-1, -0.5, 0, 0.5, 1].map((share) => [50 + share * 50, share === 0 ? '0' : perHundred(reach * share)] as const));
+
+export function SpreadLine({ dots, reach, slot, losses }: { dots: readonly Dot[]; reach: number; slot?: Slot; losses?: 'edge' }) {
   return (
     <span aria-hidden className="relative mx-[7px] mt-[2px] block h-[16px]">
-      <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-line" />
-      <span className="absolute inset-y-0 left-1/2 w-px bg-ink-3" />
-      {dots.map((dot) => <span key={`${dot.company}${dot.was ?? ''}`} data-dot={dot.kept < 0 ? 'lost' : 'kept'} className={`absolute top-1/2 h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel ${dotLook(dot, slot)}`} style={{ left: `${50 + (dot.kept / reach) * 50}%` }} />)}
+      <span className="absolute right-0 top-1/2 h-[2px] -translate-y-1/2 bg-line" style={{ left: losses ? `${EDGE}%` : 0 }} />
+      <span className="absolute inset-y-0 w-px bg-ink-3" style={{ left: `${along(0, reach, losses)}%` }} />
+      {dots.map((dot) => <span key={`${dot.company}${dot.was ?? ''}`} data-dot={dot.kept < 0 ? 'lost' : 'kept'} className={`absolute top-1/2 h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel ${dotLook(dot, slot)}`} style={{ left: `${along(dot.kept, reach, losses)}%` }} />)}
     </span>
   );
 }
 
 /** The tile's copy of the spread: a line a kind, a dot a company, red for a loss. */
-export function SpreadSmall({ rows, reach }: { rows: readonly { name: string; slot?: Slot; dots: readonly Dot[] }[]; reach: number }) {
+export function SpreadSmall({ rows, reach, losses }: { rows: readonly { name: string; slot?: Slot; dots: readonly Dot[] }[]; reach: number; losses?: 'edge' }) {
   return (
     <span aria-hidden className={`relative flex flex-col justify-between py-[3px] ${TILE}`}>
-      <span className="absolute inset-y-0 left-1/2 w-px bg-line-strong" />
+      <span className="absolute inset-x-[3px] inset-y-0"><span className="absolute inset-y-0 w-px bg-line-strong" style={{ left: `${along(0, reach, losses)}%` }} /></span>
       {rows.map(({ name, slot, dots }) => (
-        <span key={name} className="relative block h-[5px]">
+        <span key={name} className="relative mx-[3px] block h-[5px]">
           <span className="absolute inset-x-0 top-1/2 h-px bg-line" />
-          {dots.filter(({ was }) => !was).map((dot) => <span key={dot.company} className={`absolute top-1/2 h-[5px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ${dotLook(dot, slot)}`} style={{ left: `${50 + (dot.kept / reach) * 50}%` }} />)}
+          {dots.filter(({ was }) => !was).map((dot) => <span key={dot.company} className={`absolute top-1/2 h-[5px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ${dot.whole ? 'border border-ink-3 bg-panel' : dotLook(dot, slot)}`} style={{ left: `${along(dot.kept, reach, losses)}%` }} />)}
         </span>
       ))}
     </span>

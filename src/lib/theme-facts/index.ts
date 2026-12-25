@@ -1,14 +1,15 @@
 import { cybersecurity } from './cybersecurity';
 import { quantum } from './quantum';
+import { robotics } from './robotics';
 import { semiconductors } from './semiconductors';
 import { PARTS, type Block, type Part, type PartId, type Said, type Source, type ThemeFacts } from './types';
 
 /**
  * The themes with a page in ten parts. The founder approved cybersecurity and quantum on 25 December 2026.
- * Semiconductors is on the same design and is not approved by the founder. That was Lyra-comms's call.
+ * Semiconductors and robotics are on the same design and are not approved by the founder. Building them was Lyra-comms's call.
  * A theme that is not here keeps today's page, so a new facts file changes nothing until it is added.
  */
-const IN_TEN_PARTS: readonly ThemeFacts[] = [cybersecurity, quantum, semiconductors];
+const IN_TEN_PARTS: readonly ThemeFacts[] = [cybersecurity, quantum, semiconductors, robotics];
 
 export function getThemeFacts(slug: string): ThemeFacts | undefined {
   return IN_TEN_PARTS.find((facts) => facts.slug === slug);
