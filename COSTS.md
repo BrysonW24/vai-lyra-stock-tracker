@@ -178,20 +178,25 @@ fall into without someone adding a card.
 
 | Service | What it runs | Price | Limits (read 2026-11-06) |
 |---|---|---|---|
-| Groq | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` (open-weight models, hosted) | **$0** on the Free plan | Per model, per organisation: 30 requests/min, 1,000 requests/day, 8,000 tokens/min, 200,000 tokens/day. Inputs are not used for training; logs are kept up to 30 days unless zero retention is switched on |
+| Groq | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` (open-weight models, hosted) | **$0** on the Free plan | Free plan, read again 2026-12-26 on [Groq's page](https://console.groq.com/docs/rate-limits): per model, per organisation, **10 requests/min, 100 requests/day**, 8,000 tokens/min, 200,000 tokens/day. On 2026-11-06 the first two were 30 and 1,000. Groq says there may be exceptions; the account's own limits page has the exact figures, and it was not read. Inputs are not used for training; logs are kept up to 30 days unless zero retention is switched on |
 | Cloudflare Workers AI | `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b` and others | **$0** up to 10,000 "neurons" a day | Resets 00:00 UTC; 300 requests/min. Gemma 4 26B costs 9,091 neurons per 1M input tokens and 27,273 per 1M output. Over the allowance the free plan refuses, it does not bill. No training, no retention |
 | GitHub-hosted runner | Lyra's own copy of a model (llama.cpp + a 4-bit GGUF file) | **$0** in a public repository | 4 vCPUs, 16 GB, no GPU: fits a model of up to about 12 billion parameters; speed is what the bake-off measures. Actions' terms allow scheduled batch work, not serving live requests |
 | Hugging Face | The model files (Gemma 4, Qwen3.5, gpt-oss - all Apache 2.0) | **$0** | Public, ungated downloads, pinned by revision and sha256 in `.github/workflows/model-bakeoff.yml` |
 | llama.cpp | The server that runs the file | **$0** (MIT) | Pinned release, sha256-checked in `.github/actions/local-model/action.yml` |
 
-In the app (v0.140.0) the same free-tier keys answer chat for anyone with no key of their own -
-the "free pool" (`src/lib/ai/free-pool.ts`): Cloudflare first, then Groq, each caller capped at 6
-answers a minute and 40 a day and the pool at 2,000 a day. The brief and the signal explanations
-use it only when a reader taps for them, never on a page view. At roughly 40 neurons a chat answer
-on Gemma 4 26B that is about 250 answers a day from Cloudflare plus about 170 from Groq before the
-pool is out, at which point chat prints the engine's figures without commentary. A reader's own
-key is never counted against any of it. With every feature set to `open`, a key Lyra pays for is
-never used, even when the pool is busy.
+In the app (v0.140.0) the same free-tier keys answer chat for anyone with no key of their own - the
+"free pool" (`src/lib/ai/free-pool.ts`): Cloudflare first, then Groq, each caller capped at 6
+answers a minute and 40 a day and the pool at 2,000 a day. The brief and the signal explanations use
+it only when a reader taps for them, never on a page view. At roughly 40 neurons a chat answer on
+Gemma 4 26B that is about 250 answers a day from Cloudflare. Groq adds about 170 to 230 over its
+three models: an answer takes about 2,600 to 3,500 tokens, so 200,000 tokens a day run out at 57 to
+77 answers a model, before the 100 requests do. The scheduled writers share `gpt-oss-120b` with
+readers (about 40 calls on a day when they all run, going by their logs of 21 to 25 December 2026,
+at about 2,000 tokens each), and an evaluation run can use most of a day's requests on its own. So
+the pool runs out at roughly 420 to 480 answers a day, well before Lyra's own cap of 2,000, at which
+point chat prints the engine's figures without commentary. A reader's own key is never counted
+against any of it. With every feature set to `open`, a key Lyra pays for is never used, even when
+the pool is busy.
 
 **What keeps this at $0 is the plan the keys are on, not the code.** Nothing in Lyra can tell a
 free-tier key from a paid one. A Cloudflare account on Workers Paid is billed past 10,000 neurons
