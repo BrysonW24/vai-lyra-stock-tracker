@@ -13,13 +13,14 @@ export const dynamic = 'force-dynamic';
 export default function TestsPage() {
   return (
     <Frame narrow title="How it is tested" sub="How Lyra's AI works" backHref={MAP}>
-      <ListCard label="Tested today">
+      <ListCard title="Tested today" titleLook="label">
         <PlainRow tall chevron name="On every change" second="Good answers must pass, and bad ones must fail" href="/transparency/parts/watches/tests" />
         <PlainRow tall chevron name="Every week" second="The free models answer made-up questions" href="/transparency/parts/watches/weekly-test" />
         <PlainRow tall chevron name="As you open the page" second="The safety and quality checks run again" href={RULES} />
       </ListCard>
       <ListCard
-        label="How Ask did last time"
+        title="How Ask did in its last test"
+        titleLook="label"
         foot={[
           `${writtenDay(askTest.day)}: ${askTest.questions} made-up questions, each asked once.`,
           'An answer that never came back is not marked.',

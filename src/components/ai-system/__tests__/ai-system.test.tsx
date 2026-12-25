@@ -277,6 +277,7 @@ describe('the models, the tests and the limits', () => {
     for (const link of coming) expect(link.textContent).toMatch(/Not built yet|Partly in place/);
     cleanup();
     await draw((await import('@/app/transparency/tests/page')).default());
+    expect(screen.getByText('How Ask did in its last test')).toBeTruthy();
     for (const mark of askTest.models) expect(document.body.textContent).toContain(`${mark.passed} of ${mark.marked}`);
     expect(document.body.textContent).toContain(`${writtenDay(askTest.day)}: ${askTest.questions} made-up questions`);
     const open = screen.getByRole('region', { name: 'What nobody can say yet' });
