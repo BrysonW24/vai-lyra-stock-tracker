@@ -523,7 +523,7 @@ describe('a screen with no score on show has no line', () => {
     window.history.replaceState(null, '');
     render(theme({}));
     openCompany();
-    expect(document.body.textContent).toContain('Not measured');
+    expect(document.body.textContent).toContain('Not scanned yet');
     expect(labels(document.body)).toEqual([]);
   });
 

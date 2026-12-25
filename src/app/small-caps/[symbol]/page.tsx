@@ -17,7 +17,7 @@ export default async function SmallCapNamePage({ params }: { params: Promise<{ s
   const { symbol } = await params;
   const data = await getDashboardData();
   const fundRead = await getFundMovesRead();
-  const detail = buildSmallCapDetail(decodeURIComponent(symbol), data.signals, data.unavailable === true, fundRead.moves, fundRead.status);
+  const detail = buildSmallCapDetail(decodeURIComponent(symbol), data.signals, data.unavailable === true, fundRead.moves, fundRead.status, data.latestRun);
   if (!detail) notFound();
   // Open and the ticker only when the ticker page has a score to open: its own test, with the names retired by hand.
   const inScan = tickerPageState(detail.symbol, data);
