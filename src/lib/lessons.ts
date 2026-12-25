@@ -2084,7 +2084,7 @@ export function trackHref(trackId: string): string {
 }
 
 /** The picture to show for a lesson: the first its cards draw, else none. */
-export function lessonPicture(lesson: Lesson): LessonPicture | undefined {
+export function lessonPicture(lesson: Pick<Lesson, 'cards'>): LessonPicture | undefined {
   for (const card of lesson.cards) if ((card.kind === 'idea' || card.kind === 'picture') && card.picture) return card.picture;
   return undefined;
 }
