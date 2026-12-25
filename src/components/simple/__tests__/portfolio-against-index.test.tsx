@@ -18,11 +18,9 @@ vi.mock('@/lib/request-holding-actions', async (original) => ({
 
 const DAYS = ['2025-12-04', '2026-11-04', '2026-11-27', '2026-12-02', '2026-12-03', '2026-12-04'];
 const on = (closes: number[]) => ({ dates: DAYS, closes });
-// Over the month to 4 December NVDA gains a fifth, the S&P 500 a tenth and CBA nothing; the US dollar does not move.
+// Over the month to 4 December NVDA gains a fifth and the S&P 500 a tenth.
 const nvda = on([50, 100, 104, 110, 115, 120]);
 const index = on([80, 100, 101, 104, 108, 110]);
-const cba = on([150, 150, 150, 150, 150, 150]);
-const rates = on([1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
 const held = (patch: Partial<PortfolioHolding>): PortfolioHolding =>
   ({ symbol: 'NVDA', quantity: 10, averagePrice: 100, currentPrice: 120, marketValue: 1200, currency: 'USD', purchaseDate: '2025-12-04', ...patch }) as PortfolioHolding;
 const CBA = held({ symbol: 'CBA.AX', currency: 'AUD', quantity: 10, averagePrice: 150, currentPrice: 150, marketValue: 1500 });
@@ -30,11 +28,11 @@ const CBA = held({ symbol: 'CBA.AX', currency: 'AUD', quantity: 10, averagePrice
 const frame = vi.mocked(requestPortfolioFrame);
 const closes = vi.mocked(requestHoldingCloses);
 const actions = vi.mocked(requestHoldingActions);
-const market = { audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: index, AUD: on([1, 2, 4, 8, 16, 32]) }, rates };
+const market = { audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: index, AUD: on([1, 2, 4, 8, 16, 32]) } };
 
 beforeEach(() => {
   frame.mockResolvedValue(market);
-  closes.mockResolvedValue({ NVDA: nvda, 'CBA.AX': cba });
+  closes.mockResolvedValue({ NVDA: nvda });
   actions.mockResolvedValue(null);
 });
 afterEach(() => {
@@ -77,25 +75,23 @@ describe("Home's first card", () => {
     expect(plot()?.getAttribute('aria-label')).toContain('since you bought');
   });
 
-  it('gives a book in both currencies one line, both sides in Australian dollars, and never against the ASX 200', async () => {
-    const { container } = render(card([held({ marketValue: 1200 }), CBA]));
-    // A month ago: A$1,500 of each. NVDA gained a fifth, CBA nothing.
-    expect(await keys()).toEqual(['Your portfolio+10.0%', 'S&P 500+10.0%']);
-    expect(container.textContent).toContain("Both lines are in Australian dollars, at each day's exchange rate.");
+  it('sets nothing against the S&P 500 when a holding is not in US dollars, says so, and asks for no prices', () => {
+    const { container } = render(card([held({}), CBA]));
+    expect(container.textContent).toContain('Not set against the S&P 500 yet, as not every holding is in US dollars. Portfolio has a line for each one.');
+    expect(container.textContent).toContain('+0.7%');
+    expect(container.querySelector('[aria-busy]')).toBeNull();
+    // No switch that would change nothing, no empty chart, and the total still opens Portfolio.
+    expect([...container.querySelectorAll('a, button, summary, svg[role="img"]')].map((part) => part.getAttribute('href'))).toEqual(['/portfolio']);
+    expect(frame).not.toHaveBeenCalled();
+    expect(closes).not.toHaveBeenCalled();
   });
 
-  it('says why there is no chart, and draws none: no market, no rates, no purchase date', async () => {
+  it('says why there is no chart, and draws none: no market, no purchase date', async () => {
     frame.mockResolvedValue(null);
     const none = render(card([held({})]));
     expect(await screen.findByText('The S&P 500 could not be read just now, so no chart is drawn.')).toBeTruthy();
     expect(plot()).toBeNull();
     none.unmount();
-
-    frame.mockResolvedValue({ ...market, rates: null });
-    const noRates = render(card([held({}), CBA]));
-    expect(await screen.findByText("Each day's exchange rate could not be read just now, so no chart is drawn.")).toBeTruthy();
-    expect(plot()).toBeNull();
-    noRates.unmount();
 
     frame.mockResolvedValue(market);
     const { container } = render(card([held({ purchaseDate: undefined })]));

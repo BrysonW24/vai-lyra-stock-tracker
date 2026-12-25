@@ -18,6 +18,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Notice } from '@/components/ScreenKit';
 import { PortfolioAgainstIndex } from '@/components/simple/PortfolioAgainstIndex';
 import { signedPct } from '@/lib/portfolio-first-card';
+import { tradeCurrency } from '@/lib/symbols';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { moveDayWords, sharedSession } from '@/lib/home-words';
 import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
@@ -47,6 +48,9 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
     <p>Prior prices are not in the current total.</p>
   </div>;
 }
+
+/** By the symbols alone, before a price has said its currency: anything listed outside the US has a suffix. The early script asks the same. */
+const allInUsDollars = (rows: ReadonlyArray<{ symbol: string }>) => rows.every((row) => tradeCurrency(row.symbol) === 'USD');
 
 /** The widget's card: the header row, and a body only when there is something to say. */
 function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
@@ -248,16 +252,17 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
   // A share count still being checked is waited for, but never past the price wait.
   const splitsPending = !waitedLongEnough && soloMode && holdings.some((h) => h.splitCheck === 'pending');
   if (!localRead || pricesPending || refreshing || splitsPending) {
-    const waiting = (
-      <PortfolioAgainstIndex head={null} total={null} holdings={null} account={false} waiting={localRead ? 'Reading prices for your portfolio' : 'Loading your portfolio'}>
+    const waiting = (inUsDollars: boolean) => (
+      <PortfolioAgainstIndex head={null} total={null} holdings={null} inUsDollars={inUsDollars} account={false} waiting={localRead ? 'Reading prices for your portfolio' : 'Loading your portfolio'}>
         {priorRows.length ? <PriorPrices rows={priorRows} refreshing={refreshing} /> : null}
       </PortfolioAgainstIndex>
     );
-    if (localRead || !soloMode) return waiting;
-    // Only this browser knows whether anything is held, so both cards are sent and the early script's word picks one before the first paint.
+    if (localRead || !soloMode) return waiting(allInUsDollars(local?.length ? local : data.portfolio));
+    // Only this browser knows what is held, so each card is sent and the early script's word picks one before the first paint.
     return (
       <>
-        <div data-setup-if="holds">{waiting}</div>
+        <div data-setup-if="holds-us">{waiting(true)}</div>
+        <div data-setup-if="holds-other">{waiting(false)}</div>
         <div data-setup-unless="holds"><BookCard sub="Nothing added yet" /></div>
       </>
     );

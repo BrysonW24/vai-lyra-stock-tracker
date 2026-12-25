@@ -73,22 +73,3 @@ describe('the index and the funds a return is set against', () => {
     expect(source).toHaveBeenCalledTimes(asked);
   });
 });
-
-describe("each day's exchange rate, for a line over a book in both currencies", () => {
-  it('is Australian dollars for one US dollar, a figure for each day, and null when it was not read', async () => {
-    vi.setSystemTime(new Date('2026-12-23T14:00:00Z'));
-    const asked: string[] = [];
-    source.mockImplementation((async (url: string | URL | Request) => {
-      asked.push(decodeURIComponent(String(url)));
-      return Response.json(body);
-    }) as never);
-    body = chart(bars, [1.5, 1.52]);
-    const first = await route();
-    expect((await read(first)).rates).toEqual({ dates: ['2026-12-21', '2026-12-22'], closes: [1.5, 1.52] });
-    expect(asked.some((url) => url.includes('USDAUD=X'))).toBe(true);
-
-    source.mockImplementation(async () => new Response('', { status: 500 }));
-    expect((await read(await route())).rates).toBeNull();
-    source.mockImplementation(async () => Response.json(body));
-  });
-});

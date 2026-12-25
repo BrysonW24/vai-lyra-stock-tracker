@@ -4,10 +4,10 @@ import { fxRate } from '@/lib/fx';
 import { parseChart } from '@/lib/world/fetch';
 import { FUND, type IndexSeries } from '@/lib/portfolio-frame';
 import { parseAdjusted } from '@/lib/market/adjusted-closes';
-import { keepSeconds, readDailyCloses } from '@/lib/market/daily-closes';
+import { keepSeconds } from '@/lib/market/daily-closes';
 
 /**
- * Public market figures for the portfolio frame: the Australian dollar rate, today's and each day's, and five years of two
+ * Public market figures for the portfolio frame: the Australian dollar rate, and five years of two
  * index closes and of two index funds with their dividends put back in. Takes nothing from the caller, so no holding ever leaves the browser for it.
  * Each is kept as long as a holding's own closes are, so an index cannot sit hours behind the shares it is set against.
  */
@@ -56,20 +56,17 @@ async function fundSeries(symbol: string): Promise<IndexSeries | null> {
 }
 
 export async function GET() {
-  const [rate, usd, aud, usdFund, audFund, rates] = await Promise.all([
+  const [rate, usd, aud, usdFund, audFund] = await Promise.all([
     fxRate('USD', 'AUD').catch(() => null),
     indexSeries('^GSPC'),
     indexSeries('^AXJO'),
     fundSeries(FUND.USD.symbol),
     fundSeries(FUND.AUD.symbol),
-    readDailyCloses('USDAUD=X', '5y'),
   ]);
   return NextResponse.json({
     audPerUsd: rate?.rate ?? null,
     rateSession: rate?.session ?? null,
     indices: { USD: usd, AUD: aud },
     funds: { USD: usdFund, AUD: audFund },
-    // Australian dollars for one US dollar on each day, for a line over a book in both.
-    rates: rates ? { dates: rates.dates, closes: rates.closes } : null,
   });
 }

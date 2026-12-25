@@ -23,9 +23,6 @@ export type CardView = (typeof CARD_VIEWS)[number];
 /** What /api/portfolio/frame returns, as far as this card reads it. */
 export type CardMarket = Pick<FrameMarket, 'audPerUsd' | 'indices' | 'funds'>;
 
-/** The money both lines are measured in. */
-export type CardMoney = 'USD' | 'AUD';
-
 /** What the card calls the holdings it is given. A sample book, or one kept on this device, passes its own words. */
 export interface CardLabels {
   /** Over the figure, since bought. */
@@ -208,12 +205,12 @@ function coverOf(row: Comparison, holdings: PortfolioHolding[]): string {
   return `${counted} of your ${names} holdings${share === null ? '' : `, ${share < 1 ? 'under 1' : share}% of their value`}`;
 }
 
-function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, actions: ActionsBySymbol | null, labels: CardLabels, money: CardMoney): YouCard {
+function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, actions: ActionsBySymbol | null, labels: CardLabels): YouCard {
   const compared = compareWithIndex(holdings, market.indices, market.funds, actions);
-  const row = compared.find((found) => found.currency === money);
+  const row = compared.find((found) => found.currency === 'USD');
   if (!row) {
-    const missing = notCompared(holdings, compared, market.indices).find((found) => found.currency === money);
-    const why = missing ? [money === 'USD' ? notComparedWords(missing) : missing.unread ? `The ${INDEX} could not be read, so your holdings are not set against it.` : `No return against the ${INDEX}: none of your holdings could be counted.`, leftOutWords(missing.leftOut, missing.seriesFrom)] : [];
+    const missing = notCompared(holdings, compared, market.indices).find((found) => found.currency === 'USD');
+    const why = missing ? [notComparedWords(missing), leftOutWords(missing.leftOut, missing.seriesFrom)] : [];
     return {
       head: { label: labels.since, notes: ['Since you bought.'] },
       chart: null,
@@ -260,9 +257,9 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
   };
 }
 
-function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, span: PeriodSpan, labels: CardLabels, money: CardMoney): YouCard {
+function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, span: PeriodSpan, labels: CardLabels): YouCard {
   const period = PERIOD[span];
-  const line = closes ? timeWeightedLine(holdings, closes, market.indices[money], market.audPerUsd, span) : null;
+  const line = closes ? timeWeightedLine(holdings, closes, market.indices.USD, market.audPerUsd, span) : null;
   if (!line) {
     return {
       head: { label: labels.period, notes: [`The ${period}.`] },
@@ -310,12 +307,9 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
   };
 }
 
-/**
- * The "You" view: one line for your holdings against the index. Call it only when `canDrawYou`, or with `money` 'AUD' and
- * everything already restated in Australian dollars (`inAustralianDollars`), the S&P 500 included.
- */
-export function youCard(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, actions: ActionsBySymbol | null, span: LineSpan, labels: CardLabels = YOUR_LABELS, money: CardMoney = 'USD'): YouCard {
-  return span === 'Bought' ? youSinceBought(holdings, market, closes, actions, labels, money) : youOverPeriod(holdings, market, closes, span, labels, money);
+/** The "You" view: one line for your holdings against the index. Call it only when `canDrawYou`. */
+export function youCard(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, actions: ActionsBySymbol | null, span: LineSpan, labels: CardLabels = YOUR_LABELS): YouCard {
+  return span === 'Bought' ? youSinceBought(holdings, market, closes, actions, labels) : youOverPeriod(holdings, market, closes, span, labels);
 }
 
 /**

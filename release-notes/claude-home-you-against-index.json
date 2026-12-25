@@ -2,8 +2,8 @@
   "title": "Home opens on your portfolio against the S&P 500",
   "highlights": [
     "The first card on Home leads with your day: the percent, the dollars and what the S&P 500 did beside it.",
-    "Under it, your portfolio is drawn as one line against the S&P 500, over a week, a month, a year or since you bought.",
-    "If you own shares in Australia and the US, both lines are in Australian dollars at each day's own exchange rate.",
+    "When your shares are all in US dollars, your portfolio is drawn as one line against the S&P 500, over a week, a month, a year or since you bought.",
+    "With Australian shares, the card says it is not set against the S&P 500 yet. Portfolio still has a line for each holding.",
     "When a holding cannot be counted, the card says so and names it. When the prices cannot be read, it says that and draws nothing.",
     "The card keeps its room from the first moment, so nothing on Home moves as the figures arrive."
   ],

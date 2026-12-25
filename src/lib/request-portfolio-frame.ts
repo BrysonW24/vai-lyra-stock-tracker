@@ -11,8 +11,6 @@ export interface FrameMarket {
   indices: { USD: IndexSeries | null; AUD: IndexSeries | null };
   /** Index funds with dividends put back in. Left out of a reply from before they were read. */
   funds?: { USD: IndexSeries | null; AUD: IndexSeries | null };
-  /** Australian dollars for one US dollar on each day, oldest first. Left out of a reply from before it was read. */
-  rates?: IndexSeries | null;
 }
 
 const TTL_MS = 5 * 60_000;
