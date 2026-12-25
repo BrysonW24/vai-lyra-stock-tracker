@@ -59,6 +59,7 @@ import type { TourShown } from '@/lib/looking-around';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { Sentences } from '@/components/Sentences';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
+import { NewOrLasting } from '@/components/NewOrLasting';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
@@ -1285,6 +1286,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       {bookRead && holdings.length > 0 && !adding && !opened && !mineWaits && (
         <ListCard title="Look closer">
           <PlainRow name="Every holding as a list" second="Shares, cost and gain" icon={ListChecks} chevron onClick={showList} />
+          <NewOrLasting symbols={uniqueNames(holdings)} />
           {/* The whole-book view counts only priced holdings, so it waits for the prices too. The book's
               counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}
           {/* This and the trade check are about the reader's own holdings: look-around-v3.html has neither on the sample. */}

@@ -573,6 +573,7 @@ export function OpeningRow({
   chevron = 'down',
   value,
   openGroup,
+  onOpen,
   secondWraps = false,
   secondStays = false,
   score,
@@ -585,6 +586,8 @@ export function OpeningRow({
    * element's own name, so no script runs). Leave out for rows that open on their own.
    */
   openGroup?: string;
+  /** Called each time the row opens: for content that is read only once it is asked for. */
+  onOpen?: () => void;
   /** A preview below the header, replaced by the full content when open. */
   preview?: ReactNode;
   /** A line under the name while closed. */
@@ -621,7 +624,7 @@ export function OpeningRow({
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
-      <details open={open} name={openGroup} className="group/open peer">
+      <details open={open} name={openGroup} onToggle={onOpen ? (event) => { if (event.currentTarget.open) onOpen(); } : undefined} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon || broker ? (
             <span className="flex min-w-0 items-center gap-[12px]">

@@ -1,6 +1,7 @@
 'use client';
 
 import { moveDayWords } from '@/lib/home-words';
+import { NewOrLasting } from '@/components/NewOrLasting';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
@@ -485,6 +486,9 @@ export function WatchTriggers(props: Props) {
             />
           );
         })}
+      </ul>
+      <ul className="border-t border-line px-[16px]">
+        <NewOrLasting symbols={watchlist.map((item) => item.symbol)} />
       </ul>
     </Card>
   );
