@@ -16,4 +16,6 @@ def test_the_words_are_the_ones_the_app_says() -> None:
 @pytest.mark.parametrize("prompt", [daily_read.SYSTEM_PROMPT, free_read.MARKET_READ_PROMPT])
 def test_the_writer_is_not_told_a_strong_setup_is_proven(prompt: str) -> None:
     assert "conviction early-turn" not in prompt
-    assert "not yet shown to beat the average stock" in prompt
+    # The writer is given the reader's own line, from the contract, and no copy of its own.
+    assert f'the reader is told "{SCORE_UNTESTED}"' in prompt
+    assert "<<" not in prompt

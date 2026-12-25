@@ -68,7 +68,7 @@ def test_priorities_rank_what_needs_attention_and_use_words_not_scores():
     amd = next(line for line in lines if line.startswith("AMD"))
     assert amd == "AMD fell 3.0% on the session, and its strong setup failed during the session."
     nvda_move = next(line for line in lines if line.startswith("NVDA rose"))
-    assert nvda_move.endswith("and it turned into a strong setup, Lyra's highest early-turn reading.")
+    assert nvda_move.endswith("and it turned into a strong setup, a beaten-down name turning up.")
     assert lines.index(amd) < lines.index(nvda_move), "a fall in the book outranks a rise"
     assert len(lines) <= mg.MAX_PRIORITIES and not any("score" in line for line in lines)
     quiet = mg.priorities(_inputs(holdings=[mg.Holding("QQQ")], watchlist=[], earnings={}))
