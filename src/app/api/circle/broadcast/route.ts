@@ -8,6 +8,7 @@ import { sendAccountReads } from '@/lib/circle/account-reads';
 import { holdWithMemory } from '@/lib/circle/account-hold';
 import { durableReadClaims } from '@/lib/circle/read-claims';
 import { sendCircleRead } from '@/lib/circle/broadcast';
+import { ClaimUnanswered, goalChecks } from '@/lib/circle/goal-checks';
 import { drawGoalPicture } from '@/lib/circle/goal-picture';
 import { readGoalIdeaRows, readStanding } from '@/lib/circle/goal-read';
 import { sendGoalMessages } from '@/lib/circle/goal-send';
@@ -21,6 +22,7 @@ import { record } from '@/lib/messaging/ledger';
 import { sendWeeklyLoopReport } from '@/lib/messaging/loop-report';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { sendTelegramPhoto } from '@/lib/notifications/telegram-photo';
+import { GOAL_RULE_STANDS } from '@/lib/preferences/goal-message';
 import { readSecFilings } from '@/lib/sec/filings-live';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
@@ -99,13 +101,13 @@ export async function POST(request: NextRequest) {
     if (body.audience === 'goal') {
       const client = createSupabaseServiceClient();
       if (!client) return refuse('not_configured', 503);
-      const goalStore = new CircleStore();
+      const checks = goalChecks({ store: new CircleStore(), client, ownerChat: process.env.TELEGRAM_CHAT_ID, withoutStore: GOAL_RULE_STANDS });
       const sent = await sendGoalMessages(
         Date.now(),
         {
           client,
-          claims: durableReadClaims(goalStore, client),
-          ownerIds: () => goalStore.ownerIds(),
+          claims: checks.claims,
+          ownerIds: checks.ownerIds,
           send: sendTelegramMessage,
           picture: drawGoalPicture,
           sendPhoto: sendTelegramPhoto,
@@ -118,8 +120,9 @@ export async function POST(request: NextRequest) {
         { rehearsal: body.rehearsal },
       );
       // Counts and outcomes only.
-      console.info(JSON.stringify({ at: 'goal.message', ...sent }));
-      return NextResponse.json({ ok: true, ...sent });
+      const told = { ...sent, ...checks.used() };
+      console.info(JSON.stringify({ at: 'goal.message', ...told }));
+      return NextResponse.json({ ok: true, ...told });
     }
     if (body.audience === 'accounts') {
       const client = createSupabaseServiceClient();
@@ -186,6 +189,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof CircleStoreUnavailable) return refuse('not_configured', 503);
+    if (error instanceof ClaimUnanswered) {
+      console.warn(JSON.stringify({ at: 'goal.message', event: 'claim_unanswered' }));
+      return refuse('claim_unanswered', 503);
+    }
     if (error instanceof CircleStoreUnreachable) {
       // The read was not finished; some copies may have gone. `page` is true on one firing per read, so the schedule pages once (src/lib/circle/store-away.ts).
       const away = await storeAwayAnswer(body, sydneyDate(Date.now()), createSupabaseServiceClient());
