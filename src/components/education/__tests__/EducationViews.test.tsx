@@ -181,5 +181,45 @@ describe('One topic', () => {
     render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [signal('LOW', 30)])} sample />);
     expect(within(screen.getByRole('region', { name: 'Live example' })).getByText('Sample')).toBeTruthy();
   });
+
+  it('gives each topic in the list an icon for its kind', () => {
+    render(<EducationHub />);
+    const row = screen.getByRole('link', { name: /^RSI/ });
+    expect(row.querySelector('svg')).toBeTruthy();
+  });
+
+  it('leads a live example with its price and the move, and draws no score', () => {
+    const low = { ...signal('LOW', 32.4), close: 412.3, priceChange1d: -1.4, score: 81 };
+    render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [low])} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    const row = within(card).getByRole('link', { name: /LOW/ });
+    expect(row.textContent).toContain('$412.30');
+    expect(row.textContent).toContain('RSI 32');
+    expect(row.textContent).not.toContain('81');
+  });
+
+  it('draws the RSI reading where it sits between 0 and 100, with both levels, and says whose it is', () => {
+    const low = { ...signal('LOW', 32.4), rsiDelta: -2 };
+    render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [low])} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    const picture = within(card).getByRole('img', { name: /^RSI of LOW: 32 on a line from 0 to 100, between the two levels/ });
+    expect(picture.querySelector<HTMLElement>('[data-reading]')!.style.left).toBe('32.4%');
+    expect([...picture.querySelectorAll<HTMLElement>('[data-level]')].map((level) => level.style.left)).toEqual(['30%', '70%']);
+    expect(within(card).getByText('RSI of LOW at the last scan · weakening')).toBeTruthy();
+  });
+
+  it('draws a made-up reading, said to be one, when no scanned name fits RSI', () => {
+    render(<TopicView module={getModule('rsi')!} example={null} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    expect(within(card).getByRole('img', { name: /^A made-up RSI reading: 38/ })).toBeTruthy();
+    expect(within(card).getByText('RSI, a made-up reading')).toBeTruthy();
+    expect(within(card).getByText('The reading above is a sample.')).toBeTruthy();
+  });
+
+  it('draws no RSI line on a topic that is not RSI', () => {
+    const macd = getModule('macd')!;
+    render(<TopicView module={macd} example={null} />);
+    expect(screen.queryByRole('img', { name: /RSI/ })).toBeNull();
+  });
 });
 
