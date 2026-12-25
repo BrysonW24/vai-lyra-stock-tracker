@@ -53,7 +53,7 @@ export async function WhatIsNew({ symbol }: { symbol: string }) {
 async function WithResults({ symbol, numbers, olderBefore }: { symbol: string; numbers: Record<string, number>; olderBefore?: string }) {
   const items = await readRowsWithResults(symbol);
   const all = await eventsNow(symbol).catch(() => null);
-  const sure = all !== null && all.failed.length === 0;
+  const sure = all !== null && all.failed.length === 0 && !all.old;
   return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, all) ?? (sure ? undefined : olderBefore)} />;
 }
 
