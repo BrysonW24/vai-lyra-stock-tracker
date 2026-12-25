@@ -32,7 +32,7 @@ import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { researchFor, researchText } from '@/lib/ai/company-research';
 import { addStoredResearch, NO_ACCOUNTS } from '@/lib/ai/company-research-live';
-import { lookupPlan, shortlistNeeded } from '@/lib/ai/small-company-lookups';
+import { lookupPlan, LOOKUPS_UNREAD, shortlistNeeded } from '@/lib/ai/small-company-lookups';
 import { readLookups } from '@/lib/ai/small-company-lookups-live';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
@@ -611,7 +611,7 @@ export async function POST(request: NextRequest) {
     const calendar = readCalendarForAi();
     const [ipoRead, calendarRead, economyRead, lookups, evidence] = await Promise.all([
       readIposForAi(), calendar, readEconomyForAi(screen),
-      plan ? calendar.then((read) => readLookups(plan, { data, goalSaved: Boolean(card?.goal), events: read.unavailable || read.source !== 'live' ? null : read.events, solo: soloMode, now: new Date() })).catch(() => null) : null,
+      plan ? calendar.then((read) => readLookups(plan, { data, goalSaved: Boolean(card?.goal), events: read.unavailable || read.source !== 'live' ? null : read.events, solo: soloMode, now: new Date() })).catch(() => LOOKUPS_UNREAD) : null,
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
       addStoredResearch(entries, new Date(), questions.at(-1)).catch(() => entries),
     ]);

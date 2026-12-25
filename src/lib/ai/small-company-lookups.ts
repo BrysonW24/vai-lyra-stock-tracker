@@ -13,7 +13,7 @@ import { sourcedWatchReasons } from '@/components/tickers/what-is-new';
 import { askedNames } from '@/lib/ai/asked-names';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { sourceText, usdInWords } from '@/lib/ai/company-research';
-import { riskLine, smallCompanies } from '@/lib/ai/small-company-risk';
+import { meansTicker, riskLine, smallCompanies } from '@/lib/ai/small-company-risk';
 import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { goalIdea } from '@/lib/goal-next-idea';
@@ -42,19 +42,20 @@ const MOST_HEADLINES = 3;
 
 export type LookupTopic = 'standouts' | 'contracts' | 'raising' | 'news' | 'record' | 'goal';
 
-const SMALL_WORDS = /\b(?:small|micro|penny)[- ]?(?:caps?|compan(?:y|ies)|stocks?|shares?|names?)\b/i;
+const SMALL_WORDS = /\b(?:small(?:er)?|micro|tiny|penny)[- ]?(?:caps?|compan(?:y|ies)|stocks?|shares?|names?)\b/i;
 const PENNY_WORDS = /\bpenny\b/i;
 const TOPICS: Array<[LookupTopic, RegExp]> = [
-  // Not an options or futures contract, which is another thing.
-  ['contracts', /(?<!\b(?:options?|futures) )\bcontracts?\b(?! for difference)|\bgovernment (?:awards?|money|deals?|spending)\b|\busaspending\b/i],
-  ['raising', /\brais(?:e|es|ed|ing)\b[^.?!]{0,30}\b(?:money|capital|cash|funds?|funding)\b|\bfund(?:ing|[- ]?rais\w+)\b|\b(?:capital|cash) rais\w+\b|\b(?:share|stock|secondary) (?:offering|issue)s?\b|\bdilut\w+\b|\b(?:issu|sell)ing (?:new |more )?shares\b/i],
+  // Not an options or futures contract, nor an economy that is going to contract.
+  ['contracts', /(?<!\b(?:options?|futures|to) )\bcontracts?\b(?! for difference)|\b(?:government|defen[cs]e) (?:awards?|money|deals?|spending|work|orders?)\b|\busaspending\b/i],
+  ['raising', /\brais(?:e|es|ed|ing)\b[^.?!]{0,30}\b(?:money|capital|cash|funds?|funding)\b|\bfund(?:ing|[- ]?rais\w+)\b|\b(?:cap|capital|cash) rais\w+\b|\b(?:share|stock|secondary|rights?|entitlement) (?:offer(?:ing)?|issue)s?\b|\bplacements?\b|\bshare purchase plans?\b|\bdilut(?:e|es|ing|ion|ive)\b|\bdiluted\b(?! (?:eps|earnings|shares?)\b)|\b(?:issu|sell)ing (?:new |more )?shares\b/i],
   ['news', /\bnews\b|\bheadlines?\b|\bwhat (?:moved|happened)\b|\bwhy (?:is|did|has|are|was)\b[^.?!]{0,40}\b(?:up|down|mov\w+|jump\w*|fall\w*|fell|ris\w+|rose|drop\w*|surg\w+|spik\w+)\b/i],
-  ['record', /\b(?:ideas?|setups?|signals?|picks?|calls?)\b[^.?!]{0,40}\b(?:pay|paid|work(?:ed)?|win|won|ris(?:e|en)|rose|turn(?:ed)? out|perform\w*|do (?:well|badly))\b|\btrack record\b/i],
+  // What rose today is the scan's to say, not the record's.
+  ['record', /\b(?:ideas?|setups?|signals?|picks?|calls?)\b(?![^.?!]*\btoday\b(?!['’]s))[^.?!]{0,40}\b(?:pay|paid|(?:make|made|lose|lost) (?:any )?money|work(?:ed)?|win|won|ris(?:e|en)|rose|turn(?:ed)? out|perform\w*|do (?:well|badly))\b|\btrack record\b|\b(?:hit|win|success) rate\b|\bhow (?:accurate|reliable|often right)\b[^.?!]{0,30}\b(?:lyra|you|scores?|ideas?|picks?|setups?|signals?)\b/i],
   // Asking for something to look at, not how far off the goal is.
-  ['goal', /\b(?:look at|watch|ideas?|stocks?|names?|companies|start)\b[^.?!]{0,40}\bgoal\b|\bgoal\b[^.?!]{0,40}\b(?:look at|watch|ideas?)\b/i],
+  ['goal', /\b(?:look (?:at|into)|watch|ideas?|stocks?|names?|companies)\b[^.?!]{0,40}\bgoal\b|\b(?:start|help)\b[^.?!]{0,20}\b(?:for|towards?|with|reach|hit|get to)\b[^.?!]{0,10}\bgoal\b|\bgoal\b[^.?!]{0,40}\b(?:look (?:at|into)|watch|ideas?)\b/i],
 ];
-/** "What is a small cap?" asks for a meaning, not for names. */
-const ASKS_MEANING = /^\s*what(?:'s| is| are| does) (?:an? )?(?:small|micro|penny)[- ]?\w+(?: mean)?\s*\??\s*$/i;
+/** "What is a small cap?", "What is a contract?" and "What does dilution mean?" ask for a meaning, not for names. */
+const ASKS_MEANING = /^\s*what(?:(?:['’]s| is| are) (?:an? [\w-]+(?: [\w-]+)?|(?:small|micro|penny)[- ]?\w+)|(?: does| do) [^.?!]{1,40} mean)\s*\??\s*$/i;
 /** "it", "this penny stock": about the name before or the open page. "This week" is not. */
 const REFERS_BACK = /\b(?:it|its|that|them|they|this(?! (?:week|month|year|quarter|morning)))\b/i;
 
@@ -73,16 +74,17 @@ export function lookupPlan(questions: readonly string[], screen: string | null):
   // Two letters alone can be a place: "EU rules" is not enCore Energy, "EU stock" and "enCore" are.
   const meant = (symbol: string, text: string) =>
     symbol.length > 2 ||
-    new RegExp(`\\$${symbol}\\b|\\b${symbol} (?:stocks?|shares?)\\b`).test(text) ||
+    meansTicker(symbol, text) ||
     text.toLowerCase().includes(rows.find((row) => row.symbol === symbol)!.companyName.split(' ')[0]!.toLowerCase());
   const now = askedNames(rows, last, null).filter((symbol) => meant(symbol, last));
   // A typed name wins. "What could go wrong with it?" is about the name in the question before, or the open page.
   const named = now.length ? now : REFERS_BACK.test(last) ? askedNames(rows, before, screen).filter((symbol) => screen === `/tickers/${symbol}` || meant(symbol, before)) : [];
+  if (!named.length && ASKS_MEANING.test(last)) return null;
   const penny = PENNY_WORDS.test(last);
   // News on any other company is already in its own evidence (company-research.ts).
   const topics = TOPICS.filter(([topic, words]) => words.test(last) && (topic !== 'news' || named.length > 0 || penny)).map(([topic]) => topic);
   const onSmallCaps = screen?.startsWith('/small-caps') && /\b(?:stands? out|interesting|worth)\b/i.test(last);
-  if (!named.length && !ASKS_MEANING.test(last) && (SMALL_WORDS.test(last) || onSmallCaps)) topics.unshift('standouts');
+  if (!named.length && (SMALL_WORDS.test(last) || onSmallCaps)) topics.unshift('standouts');
   return topics.length || named.length ? { topics, named, penny } : null;
 }
 
@@ -197,6 +199,13 @@ export function raiseWords(filing: Pick<KeptFilings['rows'][number], 'form' | 'f
   if (/\bitem 3\.02\b/.test(filing.covers)) return `reported selling shares outside a public offering ${from}`;
   return /\bnew debt\b/.test(filing.covers) ? `reported taking on new debt ${from}` : null;
 }
+
+/** What Ask is given when the reads themselves broke, so the rule still goes with the question and nothing is answered from memory. */
+export const LOOKUPS_UNREAD: Lookups = {
+  text: "Lyra's stored records could not be read just now: what they hold for this question is unknown, not none.",
+  read: [],
+  failed: ["Lyra's stored records"],
+};
 
 export function buildLookups({ plan, data, reads, goalSaved, events, solo = false, now }: LookupInput): Lookups {
   const lines: string[] = [];

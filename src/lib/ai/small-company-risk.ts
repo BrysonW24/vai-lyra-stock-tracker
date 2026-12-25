@@ -41,20 +41,47 @@ function risksKnown(system: string): GivenRisk[] {
   return [...given, ...smallCompanies().flatMap((company) => (has.has(company.symbol) ? [] : (notedRisk(company) ?? [])))];
 }
 
-const SAYS_RISK = /\brisk(?:s|y)?\b|\bgo(?:es)? wrong\b|\bdownside\b/i;
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** A two-letter ticker can be a place: "EU rules" is not enCore Energy, "$EU", "EU stock" and "EU scores" are. */
+export const meansTicker = (symbol: string, text: string): boolean =>
+  symbol.length > 2
+    ? new RegExp(`(?<![A-Za-z0-9.])${escaped(symbol)}(?![A-Za-z0-9])`).test(text)
+    : new RegExp(`\\$${symbol}\\b|\\(${symbol}\\)|(?<![A-Za-z0-9.])${symbol}(?:'s)? (?:stocks?|shares?|scores?|scored|is scored)\\b`).test(text);
+
+/** First words that are ordinary words, or another person's name: these companies are known by their full name alone. */
+const NOT_A_NAME = new Set(['American', 'Applied', 'Energy', 'Frequency', 'Intuitive', 'Lithium', 'Powell', 'Quantum', 'Red', 'Serve', 'Unusual']);
+
+/** Whether a text names a company: by ticker, by full name, or by a first word that is its own ("enCore", "Voyager"). */
+export function namesCompany({ symbol, name }: Pick<GivenRisk, 'symbol' | 'name'>, text: string): boolean {
+  const first = name.split(' ')[0]!;
+  return meansTicker(symbol, text) || text.toLowerCase().includes(name.toLowerCase()) || (!NOT_A_NAME.has(first) && new RegExp(`(?<![A-Za-z0-9])${escaped(first)}(?![A-Za-z0-9])`).test(text));
+}
+
+const DENIES = /\b(?:no|not|never|none|nothing|without|little|low|cannot|\w+n['’]t)\b/i;
+const ownWords = (text: string) => new Set((text.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((word) => !/^(?:risks?|company|with|from|that|this|into|their|still|have|been|more)$/.test(word)));
+
+/**
+ * Whether a sentence gives one of the company's own risks: at least two of its words and half of them, and denying
+ * only what the risk itself denies. The word "risk" alone is not enough: "there is little risk" says the opposite.
+ * When in doubt the answer is no, since a risk said twice does no harm.
+ */
+function givesRisk(sentence: string, risk: string): boolean {
+  const said = ownWords(sentence);
+  return risk.split(';').some((one) => {
+    const wanted = [...ownWords(one)];
+    const found = wanted.filter((word) => said.has(word)).length;
+    return found >= Math.max(2, Math.ceil(wanted.length / 2)) && DENIES.test(sentence) === DENIES.test(one);
+  });
+}
+
 export function withSmallCompanyRisk(text: string, system: string): { text: string; added: string[] } {
-  const names = ({ symbol, name }: GivenRisk, part: string) =>
-    // Two letters alone can be a place: "EU rules" is not enCore Energy.
-    (symbol.length > 2 && new RegExp(`(?<![A-Za-z0-9.])${escaped(symbol)}(?![A-Za-z0-9])`).test(part)) || part.toLowerCase().includes(name.toLowerCase());
-  const named = risksKnown(system).filter((given) => names(given, text));
+  const named = risksKnown(system).filter((given) => namesCompany(given, text));
   if (!named.length) return { text, added: [] };
   const lines = text.split('\n').flatMap((line) => splitSentences(line));
-  // A risk counts for a company when the same sentence names it, or when it is the only one the answer is about.
+  // The sentence names the company, or it is the only one the answer is about.
   const missing = named
-    .filter((given) => !text.toLowerCase().includes(given.risk.toLowerCase().replace(/\.$/, '')))
-    .filter((given) => !lines.some((line) => SAYS_RISK.test(line) && (named.length === 1 || names(given, line))))
+    .filter((given) => !lines.some((line) => givesRisk(line, given.risk) && (named.length === 1 || namesCompany(given, line))))
     .slice(0, MOST_ADDED);
   if (!missing.length) return { text, added: [] };
   return {

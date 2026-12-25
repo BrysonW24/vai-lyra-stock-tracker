@@ -32,6 +32,25 @@ describe('which questions are looked up', () => {
     ['What should I look at for my goal?', ['goal']],
   ])('%s', (question, topics) => expect(plan(question)).toMatchObject({ topics, named: [] }));
 
+  it.each([
+    ['Any defence deals this week?', 'contracts'],
+    ['Which companies won government work this week?', 'contracts'],
+    ['Who is doing a cap raise?', 'raising'],
+    ['Has anyone announced a placement?', 'raising'],
+    ['Any rights issues this month?', 'raising'],
+    ['Do your picks make money?', 'record'],
+    ['How accurate has Lyra been?', 'record'],
+    ['What is your hit rate?', 'record'],
+    ['What should I look into for my goal?', 'goal'],
+    ['What could help me reach my goal?', 'goal'],
+    ['What tiny companies are moving?', 'standouts'],
+  ])('hears it asked another way: %s', (question, topic) => expect(plan(question)?.topics).toEqual([topic]));
+
+  it.each(['Which strong setups rose today?', 'What does diluted EPS mean?', 'What is a contract?', 'What is a rights issue?', 'Is the economy going to contract?', 'When did I start my goal?', 'What is a small cap?'])(
+    'reads nothing for: %s',
+    (question) => expect(plan(question)).toBeNull(),
+  );
+
   it('takes "it" and "this penny stock" from the open page or the question before', () => {
     expect(plan('What news moved this penny stock?', '/tickers/RDW')).toMatchObject({ named: ['RDW'], penny: true });
     expect(plan('What could go wrong with it?', null, 'How is Redwire read?')).toMatchObject({ named: ['RDW'] });
@@ -110,7 +129,8 @@ describe('what the lookups say', () => {
     expect(text).toContain('news is unknown, not absent');
     expect(text).toContain("this week's list: that is unknown, not none.");
     expect(text).toContain('the SEC filing lists to hand just now: that is unknown, not none');
-    expect(read).toEqual([]);
+    // RDW still stands out on its price, so its written risk is read.
+    expect(read).toEqual(["Lyra's written notes of June 2026"]);
     expect(failed).toEqual(['Stored headlines', 'Stored contracts and insider purchases', 'Government contracts of the last seven days', 'SEC filing lists']);
   });
 
