@@ -20,7 +20,7 @@ export function whyNoTotal({ notCounted, splitsUnread }: LeftOut): string | null
 }
 
 /** What a sale made, or why it is not known. */
-export const realisedWords = (realised: number | null | undefined, currency: string | null) =>
+export const realisedWords = (realised: number | null | undefined, currency: string | null | undefined) =>
   realised === null ? 'not known, as the share splits could not be read' : realised === undefined ? 'n/a' : signedMoneyNamed(realised, currency);
 
 /** A holding whose gain is not known because its splits could not be read. It is valued at what was paid for it. */
