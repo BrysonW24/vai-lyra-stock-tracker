@@ -279,7 +279,7 @@ export function VisualShowcase() {
       ))}
       {frame('Plan a trade: the price line and the range bar', (
         <div className="grid gap-3">
-          <PlanLine label="Example: stop US$170.00, buy US$182.40, target US$208.00, a loss of US$62.00 at the stop and a gain of US$128.00 at the target" stop={{ price: 170, text: 'US$170.00' }} buy={{ price: 182.4, text: 'US$182.40' }} target={{ price: 208, text: 'US$208.00' }} costs={{ price: 182.72, text: 'Costs covered: US$182.72' }} loss="-US$62.00" gain="+US$128.00" />
+          <PlanLine label="Example: stop US$170.00, buy US$182.40, target US$198.00, a loss of US$62.00 at the stop and a gain of US$78.00 at the target" stop={{ price: 170, text: 'US$170.00' }} buy={{ price: 182.4, text: 'US$182.40' }} target={{ price: 198, text: 'US$198.00' }} costs={{ price: 182.72, text: 'Costs covered: US$182.72' }} loss="-US$62.00" gain="+US$78.00" />
           <PlanLine label="Example: a buy at US$100.00 with no stop and no target" buy={{ price: 100, text: 'US$100.00' }} costs={{ price: 100.4, text: 'Costs covered: US$100.40' }} />
           <PlanLine label="Example: stop US$80.00, buy US$100.00, target US$101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: 'US$80.00' }} buy={{ price: 100, text: 'US$100.00' }} target={{ price: 101, text: 'US$101.00' }} costs={{ price: 104, text: 'Costs covered: US$104.00' }} loss="-US$14,400.00" gain="-US$1,800.00" gainIsLoss />
           <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
