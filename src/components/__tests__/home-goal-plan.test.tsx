@@ -81,7 +81,9 @@ describe("Home's goal card with a saved goal", () => {
     const said = await cardText();
     expect(said).toContain('Your goal is in AUD.Your book is shown in USD');
     expect(said).toContain('no progress is drawn');
-    expect(said).not.toMatch(/Towards|%|ahead|behind/);
+    // Not "%": the card still gives the gain on what they hold.
+    expect(said).not.toMatch(/Towards|ahead|behind/);
+    expect(document.querySelector('[role=progressbar]')).toBeNull();
   });
   it('shows no saved goal beside sample data', async () => {
     at.mode = 'demo';
