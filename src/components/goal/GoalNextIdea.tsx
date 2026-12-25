@@ -1,64 +1,117 @@
 'use client';
 
+import type { ReactNode } from 'react';
+import { CannotTry } from '@/components/practice/CannotTry';
 import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { Action, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
-import { dayMove } from '@/components/simple/SimpleSetups';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
+import { TryAgain } from '@/components/TryAgain';
 import { displaySymbol } from '@/lib/format';
-import type { GoalIdea } from '@/lib/goal-next-idea';
+import { LIMIT_WORDS, ideaSource, shortDay, signedPct, type LoopIdea } from '@/lib/loop/idea';
+import type { CardIdea } from '@/lib/loop/read-idea';
+import { moneyNamed } from '@/lib/money-named';
+import type { NotTried } from '@/lib/trading/can-try';
 import type { PaperIdea } from '@/lib/trading/paper-idea';
-import type { PaperRisk } from '@/lib/trading/paper-risk';
 
 /** Where a pretend trade started here is kept with it. */
 const CAME_FROM: PaperIdea['cameFrom'] = 'goal_card';
+const companies = (n: number) => `${n.toLocaleString('en-AU')} ${n === 1 ? 'company' : 'companies'}`;
 
-/**
- * The goal card's last part on Home: one idea, its evidence and one button (review fix list row 17). The row is the
- * one "Ones to watch" draws for the same name, so the two never disagree; under it sit the count from past setups
- * and the next results day, each only when it is a stored fact. With `twoTaps` the button's first tap opens the sheet
- * and the second buys with pretend money. Without it (until the table can keep a trade as started here) the button
- * opens the stock page, where the same pretend-money button is. No order is placed either way.
- */
-export function GoalNextIdea({ idea, company, price, twoTaps, risk, reached = false }: { /** What could go wrong, read before the page is drawn. */ risk: PaperRisk; /** The goal is met, so nothing is next for it: the name is only one to watch. */ reached?: boolean; idea: GoalIdea; /** The name's company line and its price, as Ones to watch writes them. */ company: string; price: string; /** The sheet opens here: only once a trade started here can be kept. */ twoTaps: boolean }) {
-  const { signal, reasons, count, countFrom, results } = idea;
-  const move = dayMove(signal);
-  const heading = reached ? 'One to watch' : 'Next for your goal';
-  const facts = [count, results].filter((fact): fact is string => fact !== null);
+/** One line on what sort of day it is, and one way on. */
+function NoIdea({ line, more = [], action }: { line: string; more?: string[]; action: ReactNode }) {
   return (
-    <section aria-label={heading} data-goal-next className="mt-[12px] grid gap-[8px] border-t border-line pt-[12px]">
-      <h3 className={kitLabelClass}>{heading}</h3>
+    <>
+      <p className="text-body font-semibold text-ink">{line}</p>
+      {more.map((each) => <p key={each} className="text-sub text-ink-2">{each}</p>)}
+      {action}
+    </>
+  );
+}
+
+interface TryProps {
+  /** The sheet opens here: only once a trade started here can be kept. */
+  twoTaps: boolean;
+  /** The reader has an open pretend trade in it already. */
+  trying: boolean;
+  /** Why the order could only be refused. Null when it can be placed. */
+  cannotTry: NotTried | null;
+}
+
+function TheIdea({ idea, twoTaps, trying, cannotTry }: { idea: LoopIdea } & TryProps) {
+  const { symbol, record, price, priced } = idea;
+  return (
+    <>
       <ul>
         <TickerRow
-          symbol={signal.symbol}
-          company={company}
-          value={price}
-          sub={move.text}
-          subTone={move.tone}
-          href={`/tickers/${signal.symbol}`}
+          symbol={symbol}
+          company={idea.company}
+          value={price ? moneyNamed(price.value, price.currency) : undefined}
+          // The move is the last session's, so it is said with its day, never as today.
+          sub={price?.change != null && priced ? `${signedPct(price.change)} on ${shortDay(priced.on)}` : undefined}
+          subTone={price?.change == null || price.change === 0 ? 'flat' : price.change > 0 ? 'up' : 'down'}
+          href={`/tickers/${symbol}`}
           prefetch={false}
-          reasons={reasons}
+          reasons={idea.reasons.map((reason) => ({ short: reason, long: reason }))}
         />
       </ul>
-      {facts.length > 0 ? (
+      {record ? (
         <p data-goal-next-facts className="text-sub text-ink-2">
-          {facts.map((fact) => <span key={fact} className="block">{fact}</span>)}
+          <span className="block">{`${record.rose} of ${record.of} setups like this rose after costs in ${record.days} trading days`}</span>
+          <span className="block">{LIMIT_WORDS[record.mark]}</span>
         </p>
       ) : null}
-      {count && countFrom ? <p data-goal-next-source className="text-small text-ink-3">{countFrom}</p> : null}
-      {/* The name is from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
+      {/* The name can be from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
       <ScoreLabel />
       <div data-goal-next-risk className="text-sub text-ink-2">
         <p className="font-semibold text-ink">What could go wrong</p>
-        <p>{risk.fact}</p>
-        <p className="text-small text-ink-3">{risk.from}</p>
+        {[...idea.risks, ...idea.cautions].map((risk) => <p key={risk}>{risk}</p>)}
       </div>
-      {twoTaps ? (
-        <TryWithPretendMoney symbol={signal.symbol} cameFrom={CAME_FROM} />
+      <ul data-goal-next-sources className="grid gap-[2px] text-small text-ink-3">
+        {idea.sources.map(ideaSource).map((line) => <li key={line} className="break-words">{line}</li>)}
+      </ul>
+      {trying ? (
+        <Action quiet wide href="/track-record#pretend-trades">See your pretend trade in it</Action>
+      ) : cannotTry ? (
+        <CannotTry why={cannotTry} />
+      ) : twoTaps ? (
+        <TryWithPretendMoney symbol={symbol} cameFrom={CAME_FROM} />
       ) : (
-        <Action quiet wide href={`/tickers/${signal.symbol}`}>{`Open ${displaySymbol(signal.symbol)} to try it with pretend money`}</Action>
+        <Action quiet wide href={`/tickers/${symbol}`}>{`Open ${displaySymbol(symbol)} to try it with pretend money`}</Action>
       )}
       <p className="text-small text-ink-3"><Sentences plain headline="No order is placed." lines={['Past results do not predict the next one.']} /></p>
+    </>
+  );
+}
+
+/**
+ * The goal card's last part on Home: one idea, its evidence, what could go wrong and one button. The company is the
+ * one Test an idea shows, chosen by the one rule (loop/read-idea.ts), so it stays the same after it is tried: the
+ * button then leads to that trade. With `twoTaps` the button's first tap opens the sheet and the second buys with
+ * pretend money. A day without an idea says which kind of day it is. No order is placed either way.
+ */
+export function GoalNextIdea({ read, reached = false, ...tryIt }: { read: CardIdea; /** The goal is met, so nothing is next for it: the name is only one to watch. */ reached?: boolean } & TryProps) {
+  const heading = reached ? 'One to watch' : 'Next for your goal';
+  const radar = <Action quiet href="/radar">Open radar</Action>;
+  return (
+    <section aria-label={heading} data-goal-next={read.state} className="mt-[12px] grid gap-[8px] border-t border-line pt-[12px]">
+      <h3 className={kitLabelClass}>{heading}</h3>
+      {read.state === 'idea' ? (
+        <TheIdea idea={read.idea} {...tryIt} />
+      ) : read.state === 'none' ? (
+        <NoIdea
+          line="Nothing new worth a look today"
+          more={[
+            ...(read.pricesOn && read.lookedAt > 0 ? [`${companies(read.lookedAt)} checked on prices from ${shortDay(read.pricesOn)}`] : []),
+            ...(read.unchecked > 0 ? [`${read.unchecked.toLocaleString('en-AU')} more could not be checked`] : []),
+          ]}
+          action={radar}
+        />
+      ) : read.state === 'weekend' ? (
+        <NoIdea line="No new idea at the weekend" more={['Lyra looks again on Monday']} action={radar} />
+      ) : (
+        <NoIdea line="Today's idea could not be read just now" action={<TryAgain />} />
+      )}
     </section>
   );
 }

@@ -69,12 +69,6 @@ describe('the idea', () => {
     expect(pick({ data: { mode: 'supabase', unavailable: false, signals, watchlist: [], portfolio: [] } })?.signal.symbol).toBe('LOW');
   });
 
-  it('passes over a name being tried with pretend money, and one the reader muted', () => {
-    expect(pick({ trying: ['TOP'] })?.signal.symbol).toBe('LOW');
-    expect(pick({ muted: (symbol) => symbol === 'TOP' })?.signal.symbol).toBe('LOW');
-    expect(pick({ trying: ['TOP'], muted: (symbol) => symbol === 'LOW' })).toBeNull();
-  });
-
   it('passes over a name whose price is older than the last finished session, since that trade would be refused', () => {
     const signals = [strong('TOP', { priceDay: '2026-12-23' }), strong('LOW', { score: 80 })];
     const data = { mode: 'supabase' as const, unavailable: false, signals, watchlist: [], portfolio: [] };

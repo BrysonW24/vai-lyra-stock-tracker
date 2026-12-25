@@ -801,7 +801,6 @@
         "src/lib/goal-chart.ts",
         "src/lib/goal-now.ts",
         "src/lib/goal-saved.ts",
-        "src/lib/muted-names.ts",
         "src/lib/goal-setup.ts",
         "src/app/goal/",
         "src/lib/below-peak.ts",

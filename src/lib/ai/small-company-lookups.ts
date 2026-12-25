@@ -360,7 +360,7 @@ export function buildLookups({ plan, data, reads, goalSaved, events, solo = fals
         ...(idea.results ? [`- ${idea.results} (stored calendar).`] : []),
       );
       risk(signal.symbol);
-      lines.push("Home's goal card can show another name: it leaves out names being tried or muted.", 'This one can be tried with pretend money from its own page.', 'Nothing here says it suits the goal or will reach it.');
+      lines.push("Home's goal card chooses by another rule, so it can show another name.", 'This one can be tried with pretend money from its own page.', 'Nothing here says it suits the goal or will reach it.');
     } else {
       lines.push(goalSaved ? 'GOAL: Lyra does not have an idea to show for today.' : 'GOAL: Lyra sees no saved goal for this reader and has no idea to show for one (a goal can be set on Home).');
     }
