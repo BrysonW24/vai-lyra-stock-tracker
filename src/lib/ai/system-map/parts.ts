@@ -41,6 +41,8 @@ export interface Item {
   seen?: string;
   /** Other parts it uses, by id. */
   uses?: string[];
+  /** The company that runs it, on a free model. */
+  by?: string;
 }
 
 export interface Group {

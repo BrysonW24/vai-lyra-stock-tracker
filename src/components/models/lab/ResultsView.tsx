@@ -32,6 +32,7 @@ import type { SignalRow } from '@/types/scanner';
 import { isStoredRead } from '@/lib/bar-basis';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { HourlyBarsMark } from '@/components/HourlyBarsMark';
+import { MarkedText } from '@/components/MarkedText';
 import type { EmergingWinnerResult, EWDomain } from '@/lib/emerging-winner/types';
 import { DomainRadar } from '@/components/models/lab/viz/DomainRadar';
 import { fmtCap } from '@/components/models/lab/viz/scale';
@@ -665,7 +666,7 @@ export function RadarDetail({ s }: { s: SignalRow }) {
       ) : null}
 
       <Section title="Provenance">
-        <p className="text-xs text-ink-3">Deterministic score (TS + Python golden-vector parity). Scored {scoredWhen(s)}{s.sample ? '' : ', on Yahoo Finance prices'}.</p>
+        <p className="text-xs text-ink-3">Deterministic score (TS + Python golden-vector parity). Scored {scoredWhen(s)}{s.sample ? '' : <MarkedText text=", on Yahoo Finance prices" />}.</p>
         <Link href={`/tickers/${s.symbol}`} className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-xs text-blue-info hover:underline">
           Open full ticker view <ArrowRight size={12} />
         </Link>

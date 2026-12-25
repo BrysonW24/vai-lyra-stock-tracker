@@ -4,6 +4,7 @@
  * said as "couldn't check", never guessed.
  */
 import components from '@/lib/ai/ai-components.json';
+import { AI_COMPANIES } from '@/lib/ai/companies';
 import { DEFAULT_POOL, parsePool, poolTargets } from '@/lib/ai/free-pool';
 import { readConfig } from '@/lib/ai/langfuse/transport';
 import { CAN_DO, MODEL_NAMES, PARTS, type Group, type Item, type LiveId, type SwitchId } from '@/lib/ai/system-map/parts';
@@ -43,6 +44,7 @@ export function modelItems(): Item[] {
       name: known?.name ?? short,
       state: at >= 0 ? ('working' as const) : ('off' as const),
       today,
+      by: AI_COMPANIES[target.provider].name,
     };
   });
 }
@@ -60,7 +62,7 @@ export function routesNow(): Route[] {
   const models = modelItems().filter((item) => item.state === 'working');
   return ROUTES.map((route) =>
     route.id === 'model-fails'
-      ? { ...route, steps: [...models.map((item, at) => ({ kind: 'model' as const, title: item.name, line: at ? 'If the one before is busy' : 'Asked first' })), ...route.steps] }
+      ? { ...route, steps: [...models.map((item, at) => ({ kind: 'model' as const, title: item.name, line: at ? 'If the one before is busy' : 'Asked first', by: item.by })), ...route.steps] }
       : route,
   );
 }

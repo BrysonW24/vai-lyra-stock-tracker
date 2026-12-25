@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { MarkedText } from '@/components/MarkedText';
 import { ICON, kitLabelClass } from '@/components/ScreenKit';
 import type { Job } from '@/lib/ai/system-map/limits';
 import { STATE_WORDS, type Group } from '@/lib/ai/system-map/parts';
@@ -12,6 +13,7 @@ const GRID = 'lg:grid lg:grid-cols-[208px_repeat(4,minmax(0,1fr))_168px] lg:item
 const Dot = ({ id }: { id: string }) => <i aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-[3px] ${COLOUR[id] ?? 'bg-ink-3'}`} />;
 const CHECKS = 'Checks what the first one wrote';
 const nameIn = (models: Group, id: string) => models.items.find((item) => item.id === id)?.name ?? id;
+const runsIt = (models: Group, id: string) => models.items.find((item) => item.id === id)?.by;
 
 /**
  * Which model does which job. On a phone each job is one row to tap, with a dot for each model it asks. On a
@@ -32,9 +34,9 @@ export function Jobs({ label, jobs, models }: { label: string; jobs: Job[]; mode
                 {job.state === 'working' ? null : <span className="flex h-[21px] items-center"><StateMark state={job.state} /></span>}
                 <span className="min-w-0">
                   <span className="block leading-[1.3]"><Link href={`${MODELS_AT}/${job.id}`} prefetch={false} className={`text-body font-semibold leading-[1.3] after:absolute after:inset-0 after:content-[''] ${job.state === 'working' ? 'text-ink' : 'text-ink-2'}`}>
-                    {job.name}{job.state === 'working' ? null : <span className="sr-only">, {STATE_WORDS[job.state].toLowerCase()}</span>}
+                    <MarkedText text={job.name} />{job.state === 'working' ? null : <span className="sr-only">, {STATE_WORDS[job.state].toLowerCase()}</span>}
                   </Link></span>
-                  <span className="block text-xs text-ink-3">{job.line}</span>
+                  <span className="block text-xs text-ink-3"><MarkedText text={job.line} /></span>
                 </span>
               </span>
               <span aria-hidden className="flex shrink-0 gap-[4px] lg:hidden">{job.order.map((id) => <Dot key={id} id={id} />)}</span>
@@ -74,7 +76,7 @@ export function JobDetail({ job, models }: { job: Job; models: Group }) {
         <span className="flex h-[24px] items-center"><StateMark state={job.state} /></span>
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">{STATE_WORDS[job.state]}</p>
-          <p className="text-sub text-ink-2">{job.line}</p>
+          <p className="text-sub text-ink-2"><MarkedText text={job.line} /></p>
         </div>
       </section>
       {job.order.length ? (
@@ -88,6 +90,7 @@ export function JobDetail({ job, models }: { job: Job; models: Group }) {
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-semibold leading-[1.3] text-ink">{nameIn(models, id)}</span>
                     <span className="block text-xs text-ink-3">{!at ? 'Asked first' : id === job.checks ? CHECKS : 'If the one before does not answer'}</span>
+                    {runsIt(models, id) ? <span className="mt-[2px] block text-xs text-ink-3"><MarkedText text={`Run by ${runsIt(models, id)}`} /></span> : null}
                   </span>
                   <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
                 </Link>

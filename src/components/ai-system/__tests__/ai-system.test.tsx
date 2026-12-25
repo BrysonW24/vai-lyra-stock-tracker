@@ -236,6 +236,23 @@ describe('the routes', () => {
     expect(steps.filter((step) => step.kind === 'model').map((step) => step.title)).toEqual(['gpt-oss 20B', 'Gemma 4']);
   });
 
+  it("puts each company's own mark beside its name, once, and runs no model under the wrong one", async () => {
+    const marks = () => [...document.querySelectorAll<HTMLElement>('[data-logo]')].map((box) => [box.parentElement!.parentElement!.textContent, box.querySelector('img')?.getAttribute('src')]);
+    await part('models', 'gemma-4');
+    expect(marks()).toEqual([['Cloudflare', '/landing/ai/cloudflare.png']]);
+    expect(screen.getByRole('region', { name: 'Today' }).textContent).toContain('The 26B size, free and open, run by Cloudflare.');
+    cleanup();
+    await part('models', 'small-gemma');
+    expect(marks()).toEqual([]);
+    cleanup();
+    vi.stubEnv('LYRA_FREE_POOL', 'groq:openai/gpt-oss-20b,cloudflare:@cf/google/gemma-4-26b-a4b-it');
+    await route('model-fails');
+    expect(marks()).toEqual([['Groq', '/landing/ai/groq.png'], ['Cloudflare', '/landing/ai/cloudflare.png']]);
+    cleanup();
+    await draw((await import('@/app/transparency/routes/page')).default());
+    expect(marks()).toEqual([['Telegram', '/logos/telegram.svg']]);
+  });
+
   it('is one tap from a part that is on it, or would change it', async () => {
     await part('reads', 'your-press');
     expect(screen.getByRole('link', { name: /Changes this route/ }).getAttribute('href')).toBe('/transparency/routes/press');
@@ -261,7 +278,7 @@ describe('the models, the tests and the limits', () => {
     for (const id of ['filing-summaries', 'what-it-does']) {
       await draw(await (await import('@/app/transparency/models/[job]/page')).default({ params: Promise.resolve({ job: id }) }));
       const asked = within(screen.getByRole('region', { name: 'Who is asked' })).getAllByRole('link').map((link) => link.textContent);
-      expect(asked).toEqual(['gpt-oss 120BAsked first', 'Gemma 4Checks what the first one wrote']);
+      expect(asked).toEqual(['gpt-oss 120BAsked firstRun by Groq', 'Gemma 4Checks what the first one wroteRun by Cloudflare']);
       expect(screen.getByRole('region', { name: 'If either does not answer' })).toBeTruthy();
       cleanup();
     }

@@ -16,6 +16,8 @@ export interface Step {
   /** Where the route stops, or what happens instead. */
   stop?: string;
   coming?: boolean;
+  /** The company that runs the model asked there. */
+  by?: string;
 }
 
 export interface Route {

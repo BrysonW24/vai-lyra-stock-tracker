@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { MarkedText } from '@/components/MarkedText';
 import { STATE_WORDS, type Item } from '@/lib/ai/system-map/parts';
 import { StateMark } from './marks';
 
@@ -8,7 +9,7 @@ export function Chip({ item, href }: { item: Item; href: string }) {
   return (
     <Link href={href} prefetch={false} className={`flex min-h-[44px] min-w-0 items-center gap-[8px] rounded-control border px-[12px] text-sub leading-[1.2] transition ${look}`}>
       <StateMark state={item.state} />
-      <span className="min-w-0">{item.name}<span className="sr-only">, {STATE_WORDS[item.state].toLowerCase()}</span></span>
+      <span className="min-w-0"><MarkedText text={item.name} /><span className="sr-only">, {STATE_WORDS[item.state].toLowerCase()}</span></span>
     </Link>
   );
 }

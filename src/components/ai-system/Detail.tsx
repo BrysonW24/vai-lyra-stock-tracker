@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Check, ChevronRight, KeyRound } from 'lucide-react';
+import { MarkedText } from '@/components/MarkedText';
 import { ICON, IconTile, kitLabelClass } from '@/components/ScreenKit';
 import { liveFact } from '@/lib/ai/system-map/now';
 import { FIRST, STATE_WORDS, findItem, type FirstId, type Group, type Item, type State } from '@/lib/ai/system-map/parts';
@@ -21,8 +22,8 @@ export function ItemRows({ items, at }: { items: Item[]; at: string }) {
           <Link href={`${at}/${item.id}`} prefetch={false} className={ROW}>
             <StateMark state={item.state} />
             <span className="min-w-0 flex-1">
-              <span className="block text-body font-semibold leading-[1.3] text-ink">{item.name}<span className="sr-only">, {STATE_WORDS[item.state].toLowerCase()}</span></span>
-              {item.later ? <span className="block text-xs text-ink-3">{item.later}</span> : null}
+              <span className="block text-body font-semibold leading-[1.3] text-ink"><MarkedText text={item.name} /><span className="sr-only">, {STATE_WORDS[item.state].toLowerCase()}</span></span>
+              {item.later ? <span className="block text-xs text-ink-3"><MarkedText text={item.later} /></span> : null}
             </span>
             <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
           </Link>
@@ -76,7 +77,7 @@ export async function Detail({ item, parts, partsAt, words = STATE_WORDS }: { it
           <span className="flex h-[24px] items-center"><StateMark state={item.state} /></span>
           <div className="min-w-0">
             <p className="text-body font-semibold text-ink">{words[item.state]}</p>
-            {item.today.map((line) => <p key={line} className="text-sub text-ink-2">{line}</p>)}
+            {item.today.map((line) => <p key={line} className="text-sub text-ink-2"><MarkedText text={line} /></p>)}
             {item.state === 'off' ? <p className="text-sub text-ink-2">It is switched off, so it does nothing today.</p> : null}
           </div>
         </div>
@@ -85,7 +86,7 @@ export async function Detail({ item, parts, partsAt, words = STATE_WORDS }: { it
             <span className="flex h-[24px] items-center"><StateMark state="planned" /></span>
             <div className="min-w-0">
               <p className="text-body font-semibold text-ink">{item.state === 'planned' ? 'What it would do' : 'Not built yet'}</p>
-              <p className="text-sub text-ink-2">{item.later}</p>
+              <p className="text-sub text-ink-2"><MarkedText text={item.later} /></p>
             </div>
           </div>
         ) : null}
@@ -96,7 +97,7 @@ export async function Detail({ item, parts, partsAt, words = STATE_WORDS }: { it
         <Link href={`${ROUTES_AT}/${route.id}`} prefetch={false} className={`${CARD} ${ROW}`}>
           <span className="min-w-0 flex-1">
             <span className="block text-body font-semibold leading-[1.3] text-ink">{item.later ? 'Changes this route' : 'The route it takes'}</span>
-            <span className="block text-xs text-ink-3">{route.name}</span>
+            <span className="block text-xs text-ink-3"><MarkedText text={route.name} /></span>
           </span>
           <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
         </Link>

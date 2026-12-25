@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { Ban, ChevronRight } from 'lucide-react';
+import { MarkedText } from '@/components/MarkedText';
 import { ICON, kitLabelClass } from '@/components/ScreenKit';
 import { KIND_WORDS, stepsToday, type Route } from '@/lib/ai/system-map/routes';
 import { ROUTES_AT } from './groups';
@@ -54,7 +55,7 @@ export function RouteRows({ routes }: { routes: Route[] }) {
                     <div className="grid min-w-0 flex-1 gap-[6px] lg:flex lg:items-center lg:gap-[16px]">
                       <div className="flex items-baseline justify-between gap-[8px] lg:w-[200px] xl:w-[236px] lg:shrink-0">
                         <Link href={`${ROUTES_AT}/${route.id}`} prefetch={false} className={`-my-[4px] py-[4px] text-body font-semibold leading-[1.3] after:absolute after:inset-0 after:content-[''] ${quiet ? 'text-ink-2' : 'text-ink'}`}>
-                          {route.name}{quiet ? <span className="sr-only">, not built yet</span> : null}
+                          <MarkedText text={route.name} />{quiet ? <span className="sr-only">, not built yet</span> : null}
                         </Link>
                         <span className="shrink-0 text-xs lg:hidden"><Today route={route} /></span>
                       </div>
@@ -85,8 +86,9 @@ export function RouteRows({ routes }: { routes: Route[] }) {
                   <div aria-live="polite" className="hidden lg:block">
                     {step ? (
                       <p className="flex flex-wrap items-baseline gap-x-[8px] pb-[12px] text-sub text-ink-2 lg:pl-[216px] xl:pl-[252px]">
-                        <b className="font-semibold text-ink">{step.title}</b>
-                        <span>{step.line}</span>
+                        <b className="font-semibold text-ink"><MarkedText text={step.title} /></b>
+                        <span><MarkedText text={step.line} /></span>
+                        {step.by ? <span><MarkedText text={`Run by ${step.by}`} /></span> : null}
                         {quiet || step.coming ? <span className="text-blue-info">Not built yet</span> : null}
                         {step.stop ? <span className="flex items-center gap-[4px] text-negative"><Ban aria-hidden size={14} strokeWidth={ICON.stroke} className="shrink-0" />{step.stop}</span> : null}
                       </p>

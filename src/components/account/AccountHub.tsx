@@ -7,6 +7,8 @@ import { Bell, ChevronRight, Clock, Eye, History, Mail, ShieldCheck, SlidersHori
 import { GitHubMark } from '@/components/GitHubMark';
 import { forgetCardChats } from '@/components/chat/card-answers';
 import { loadsAhead } from '@/components/kitLink';
+import { LogoTile } from '@/components/LogoTile';
+import { AI_COMPANIES, type AiCompany } from '@/lib/ai/companies';
 import { SKELETON } from '@/components/phone/Figure';
 import { Action, ICON, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -82,9 +84,6 @@ function SettingTile({ name, href, icon: Icon, value, under, waiting = false }: 
 
 const NOT_SET = <span className="font-normal text-ink-3">Not set</span>;
 
-/** The provider's name under "Your key". */
-const PROVIDER_WORD: Record<string, string> = { openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', openrouter: 'OpenRouter', xai: 'xAI' };
-
 /**
  * What the account button opens (account-hub-v3.html): who you are, which opens Profile, then the four
  * settings changed most as tiles, then the rest as a list. A tile says what it is set to only when this
@@ -95,7 +94,7 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
   const router = useRouter();
   const soloMode = !isSupabaseConfigured();
   // What this device holds: null until it is read, so a default is never shown as the reader's own.
-  const [device, setDevice] = useState<{ name: string; avatar: string; theme: string; keyFrom: string; day: Day; times: string } | null>(null);
+  const [device, setDevice] = useState<{ name: string; avatar: string; theme: string; keyFrom: AiCompany | null; day: Day; times: string } | null>(null);
   // 'unknown' until the read lands, so nobody is told "Not signed in" before it is known.
   const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
   // The account's own name, asked for only when this device has none.
@@ -111,7 +110,7 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
         name: saved.displayName.trim(),
         avatar: saved.avatarEmoji || '🦎',
         theme: getStoredTheme() === 'dark' ? 'Dark' : 'Light',
-        keyFrom: ai.mode === 'byo' && ai.apiKey.trim() ? (PROVIDER_WORD[ai.provider] ?? ai.provider) : '',
+        keyFrom: ai.mode === 'byo' && ai.apiKey.trim() && ai.provider in AI_COMPANIES ? ai.provider : null,
         times: messageTimes(schedule),
         day: { sent: sentAt(schedule), quiet: quiet.quietHoursEnabled ? { from: quiet.quietStart, to: quiet.quietEnd } : null },
       });
@@ -217,7 +216,7 @@ export function AccountHub({ yourFeedback = false, viewMode }: { /** Feedback be
                 value={soloMode ? device?.times || 'No times picked' : demoTour ? NOT_SET : <Tag kind="caution">Not sending yet</Tag>}
                 under={soloMode && device?.times ? <DayStrip {...device.day} /> : undefined}
               />
-              <SettingTile name="AI" href="/account/ai" icon={Sparkles} waiting={!device} value={device?.keyFrom ? 'Your key' : undefined} under={device?.keyFrom || 'Explains only'} />
+              <SettingTile name="AI" href="/account/ai" icon={Sparkles} waiting={!device} value={device?.keyFrom ? 'Your key' : undefined} under={device?.keyFrom ? <><LogoTile company={device.keyFrom} size="small" /><span className="min-w-0">{AI_COMPANIES[device.keyFrom].name}</span></> : 'Explains only'} />
               <SettingTile
                 name="Appearance"
                 href="/account/appearance"

@@ -8,6 +8,7 @@ import { Sentences } from '@/components/Sentences';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { NumberDot } from '@/components/ScreenKitCharts';
+import type { AiCompany } from '@/lib/ai/companies';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
@@ -189,6 +190,7 @@ export function PlainRow({
   href,
   onClick,
   icon,
+  company,
   lead,
   group = 'desk',
   chevron = false,
@@ -231,6 +233,8 @@ export function PlainRow({
    * render's: 52px high, a 36px tile and a 16px name.
    */
   icon?: LucideIcon;
+  /** The mark of a company the AI screens name, in place of an icon tile: the row is about that company. */
+  company?: AiCompany;
   /**
    * A chart's own mark before the name in place of a tile, as portfolio-v3.html's "On your line" starts each row with
    * the shape drawn on the chart. Say in the name what the shape says: it is silent.
@@ -269,7 +273,7 @@ export function PlainRow({
       href?: never;
     }
 )) {
-  const tiled = Boolean(icon) || number !== undefined;
+  const tiled = Boolean(icon) || Boolean(company) || number !== undefined;
   const big = tiled || tall;
   const figure = `font-mono tabular-nums ${strong ? 'text-[16px] font-semibold leading-6' : 'text-sm'} ${strong && tone === 'flat' ? 'text-ink' : TONE[tone]}`;
   // With a note or a picture the value is its own column at the right, and the second line stays under the name.
@@ -310,7 +314,7 @@ export function PlainRow({
   const rowish = tiled || Boolean(lead) || chevron || Boolean(tag);
   const inside = rowish ? (
     <>
-      {icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : lead ? <span className="grid w-[20px] shrink-0 place-items-center">{lead}</span> : null}
+      {company ? <LogoTile company={company} /> : icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : lead ? <span className="grid w-[20px] shrink-0 place-items-center">{lead}</span> : null}
       <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">

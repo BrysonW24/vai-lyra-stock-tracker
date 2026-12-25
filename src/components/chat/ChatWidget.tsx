@@ -9,6 +9,7 @@ import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
 import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, KeyRound, Loader2, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { MarkedText } from '@/components/MarkedText';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { SwitchRow, TextField } from '@/components/ScreenKitForms';
@@ -38,7 +39,7 @@ import {
   type AiFailureReason,
 } from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
-import { whoAnswers } from '@/lib/ai/who-answers';
+import { whoAnswersReader } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
@@ -202,7 +203,7 @@ interface AiRuntimeStatus {
   // The free pool of open models is on for this deployment (v0.140.0): anyone can chat with no key.
   freeAvailable?: boolean;
   // Whether a session exists (the signed-in status shape). With the fields above it is what
-  // whoAnswers() needs to say, before anything is sent, who will answer this reader.
+  // whoAnswersReader() needs to say, before anything is sent, who will answer this reader.
   authenticated?: boolean;
   // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
@@ -415,12 +416,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const soloMode = !isSupabaseConfigured();
   // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
   const visitor = !soloMode && runtime != null && runtime.authenticated === false;
-  const checkingRuntime = ai != null && (ai.mode === 'free' || !ai.apiKey?.trim()) && runtime == null;
   const freeOnly = ai?.mode === 'free';
-  const hasOwnKey = !freeOnly && Boolean(ai?.apiKey?.trim());
-  const answerer = freeOnly ? (runtime?.freeAvailable ? 'free' : 'none') : whoAnswers(runtime, ai?.provider);
-  const usingFree = !hasOwnKey && answerer === 'free';
-  const figuresAvailable = runtime != null && !hasOwnKey && answerer === 'none';
+  const answerer = whoAnswersReader(runtime, ai);
+  const hasOwnKey = answerer === 'own';
+  const checkingRuntime = ai != null && !hasOwnKey && runtime == null;
+  const usingFree = answerer === 'free';
+  const figuresAvailable = runtime != null && answerer === 'none';
   const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
   const bookless = bookWithheld || visitor;
@@ -1267,7 +1268,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
                       {m.freeStandIn && (
                         <p className="mt-1.5 text-xs text-ink-dim">
-                          The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by Cloudflare or Groq) wrote this reply.
+                          The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by <MarkedText text="Cloudflare or Groq" />) wrote this reply.
                         </p>
                       )}
                     </AnswerCard>
@@ -1354,7 +1355,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 <div className="max-h-[40vh] space-y-3 overflow-y-auto pb-2">
                   {usingFree ? (
                     <p>
-                      A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
+                      A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by <MarkedText text="Cloudflare or Groq" />. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
                       {bookChoice
                         ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on; switching it off starts a new chat.'
                         : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}

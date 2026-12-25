@@ -2,6 +2,7 @@ import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { AI_LOGO_STATES } from './ai-logo-states';
 import { FALL_STATES } from './fall-states';
 import { LINE_STATES } from './line-states';
 import { SPAN_STATES } from './span-states';
@@ -198,6 +199,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     },
   },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  // Who answers and whose key it is, each company with its mark.
+  ...AI_LOGO_STATES,
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
   // The marks on your line and the list under it.
