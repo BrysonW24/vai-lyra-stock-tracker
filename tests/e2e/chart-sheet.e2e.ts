@@ -45,3 +45,60 @@ for (const width of [320, 360, 375, 430]) {
     }
   });
 }
+
+/** The parts from the design reviews: words in a margin or on a line never meet, and an empty bar shows in dark. */
+for (const width of [320, 375, 1280]) {
+  test(`named levels, an RSI reading and a stopped run fit at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await asReturningVisitor(page);
+    await page.goto('/visual-library');
+
+    const chart = page.locator('[data-price-chart]').filter({ has: page.locator('[data-alert-area]') });
+    await expect(chart.locator('[data-level-name]')).toHaveText(['+5%', 'Added', '-5%']);
+    const margin = await chart.evaluate((node) => {
+      const words = [...node.querySelectorAll('span.pl-\\[10px\\]')].map((word) => word.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+      const card = node.closest('.terminal-panel')!.getBoundingClientRect();
+      return { apart: Math.min(...words.slice(1).map((word, at) => word.top + word.height / 2 - (words[at]!.top + words[at]!.height / 2))), over: Math.max(...words.map((word) => word.right)) - card.right };
+    });
+    expect(margin.apart, 'words in the margin keep a line apart').toBeGreaterThanOrEqual(15.5);
+    expect(margin.over, 'and stay in the card').toBeLessThanOrEqual(0);
+
+    const reading = page.locator('[data-rsi-reading]').filter({ has: page.getByRole('img', { name: /^Example RSI reading/ }) });
+    const gaps = await reading.evaluate((node) => {
+      const words = [...node.lastElementChild!.children].map((word) => word.getBoundingClientRect());
+      return words.slice(1).map((word, at) => word.left - words[at]!.right);
+    });
+    for (const gap of gaps) expect(gap, 'the words under the reading do not meet').toBeGreaterThan(2);
+
+    const strip = page.getByRole('progressbar', { name: 'Example run, stopped' });
+    const parts = await strip.locator('[data-step]').evaluateAll((steps) => steps.map((step) => step.getBoundingClientRect().width));
+    expect(parts).toHaveLength(6);
+    for (const part of parts) expect(part, 'each step can be seen').toBeGreaterThanOrEqual(10);
+  });
+}
+
+test('the empty part of a bar can be told from its card in dark', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.goto('/visual-library');
+  const strip = page.getByRole('progressbar', { name: 'Example run, going' });
+  await expect(strip).toBeVisible();
+  // The visual library opens in dark.
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'light');
+  const [track, panel] = await strip.evaluate((node) => {
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--lyra-panel)';
+    node.append(probe);
+    const colours = [getComputedStyle(node.querySelector('[data-step="waiting"]')!).backgroundColor, getComputedStyle(probe).color];
+    probe.remove();
+    return colours;
+  }) as [string, string];
+  const light = (colour: string) => {
+    const [red, green, blue] = colour.match(/[\d.]+/g)!.slice(0, 3).map((part) => {
+      const share = Number(part) / 255;
+      return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  // The well it was drawn in before is 1.05 to 1 or less.
+  expect((light(track) + 0.05) / (light(panel) + 0.05)).toBeGreaterThan(1.3);
+});
