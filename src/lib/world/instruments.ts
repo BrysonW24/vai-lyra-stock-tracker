@@ -63,6 +63,18 @@ export const BOARD_INSTRUMENTS: readonly WorldInstrument[] = WORLD_INSTRUMENTS.f
 /** Theme id -> the name a reader sees, in the order they are listed. */
 export const WORLD_THEMES: Readonly<Record<string, string>> = contract.themes;
 
+/**
+ * A theme's shorter name, for a place too narrow for its full one (a tile a third of a phone wide). By theme, beside
+ * the full names above, so every screen that needs the short one says the same word.
+ */
+export const WORLD_THEME_SHORT: Readonly<Record<string, string>> = { cybersecurity: 'Cyber' };
+
+/** A theme's label as a narrow place writes it: its shorter name when it has one, otherwise the label itself. */
+export function shortThemeLabel(label: string): string {
+  const theme = Object.keys(WORLD_THEMES).find((id) => WORLD_THEMES[id] === label);
+  return (theme && WORLD_THEME_SHORT[theme]) || label;
+}
+
 export const REGION_LABEL: Record<WorldRegion, string> = {
   asia: 'Asia',
   europe: 'Europe',

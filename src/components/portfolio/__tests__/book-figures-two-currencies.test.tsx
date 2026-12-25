@@ -60,12 +60,12 @@ it("dates the map's moves as Step by step does, and calls no session open when o
     return { map: container.querySelector('[data-holdings-map]')!.textContent!, page: container.textContent! };
   };
   const mixed = draw({});
-  expect(mixed.page).toContain('Your portfolio last session');
+  expect(mixed.page).toContain('What moved your portfolio last session');
   expect(mixed.map).toContain('Sized by how much you hold · last session');
   expect(mixed.map).not.toContain('session open');
   cleanup();
   const same = draw({ priceDay: '2026-12-24', priceFinal: true });
-  expect(same.page).not.toContain('Your portfolio last session');
+  expect(same.page).not.toContain('What moved your portfolio last session');
   expect(same.map).toContain('Sized by how much you hold · Thu 24 Dec');
   expect(same.map).toContain('Thu close');
 });

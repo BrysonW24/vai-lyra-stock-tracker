@@ -144,15 +144,13 @@ describe('the stand-in for Supabase', () => {
     expect(await priced(BRIEFS)).toEqual(['NVDA']);
   });
 
-  it('has one address for the browser tests, on a port no other program is handed', () => {
+  it('has a port for the browser tests that no other program is handed, and says it when asked the way the workflows ask', () => {
+    // Linux and macOS give the ports from 32768 up to any program that asks for a free one.
+    expect(STAND_IN_PORT).toBeGreaterThan(1024);
     expect(STAND_IN_PORT).toBeLessThan(32768);
-    for (const file of ['playwright.signed-in.config.ts', 'tests/signed-in/nightly-job.py']) {
-      expect(readFileSync(file, 'utf8').match(/127\.0\.0\.1:\d+/g), file).toEqual([`127.0.0.1:${STAND_IN_PORT}`]);
-    }
-    // The two workflows ask the code for it.
-    for (const file of ['.github/workflows/signed-in-pictures.yml', '.github/workflows/no-dead-ends.yml']) {
-      expect(readFileSync(file, 'utf8'), file).not.toMatch(/127\.0\.0\.1:\d/);
-    }
+    // The pictures and the nightly walk get the address with this line. It has to print the port and end, not start a server.
+    const asked = execFileSync(process.execPath, ['-e', "import('./tests/signed-in/stand-in.mjs').then((standIn) => console.log(standIn.STAND_IN_PORT))"], { encoding: 'utf8', timeout: 15_000 });
+    expect(asked).toBe(`${STAND_IN_PORT}\n`);
   });
 
   it('says why when it cannot listen, and does not hang', async () => {

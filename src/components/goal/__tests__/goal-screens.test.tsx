@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GoalPlan } from '@/lib/goal';
+import type { PriceHistory } from '@/lib/goal-range';
 import { goalRoad } from '@/lib/goal-road';
 
 const push = vi.fn();
@@ -13,6 +14,7 @@ const { GoalSetup } = await import('../GoalSetup');
 const history = { firstMonth: '1930-01', moves: Array.from({ length: 1163 }, (_, i) => 1.006 + 0.04 * Math.sin(i * 1.7) + 0.02 * Math.sin(i / 37)) };
 const plan = (over: Partial<GoalPlan> = {}): GoalPlan => ({ kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-24', monthlyAddition: 500, currency: 'AUD', ...over });
 const road = (over: Partial<GoalPlan> = {}, firstYears = false) => goalRoad({ plan: plan(over), amountNow: 91_400, today: '2026-12-25', firstYears }, history, null);
+const prices: PriceHistory = { firstMonth: '1929-12', levels: Array.from({ length: 1164 }, (_, i) => 17 * 1.0025 ** i), readOn: '2026-12-24' };
 const text = () => document.body.textContent ?? '';
 
 const answer = vi.fn();
@@ -53,6 +55,15 @@ describe('Your goal', () => {
     expect(screen.getAllByRole('img').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Add a monthly amount' })[0]!.getAttribute('href')).toBe('/goal/set');
   });
+  it('credits the market history where there is no range to draw, and the price index with the day it was read', () => {
+    render(<RoadPage road={road({ targetDate: '2070-12-31' })} names={4} />);
+    expect(screen.getByRole('link', { name: /French/ })).toBeTruthy();
+    cleanup();
+    render(<RoadPage road={goalRoad({ plan: plan({ targetDate: '2044-06-30' }), amountNow: 91_400, today: '2026-12-25', firstYears: false }, history, prices)} names={4} />);
+    expect(text()).toContain("In today's money.");
+    expect(text()).toContain('Prices: US Bureau of Labor Statistics, read 24 Dec 2026');
+    expect(text()).toContain('BLS.gov cannot vouch');
+  });
   it('gives no count for the first ten years of a longer goal', () => {
     render(<RoadPage road={road({ targetDate: '2070-12-31' }, true)} names={4} />);
     expect(text()).toContain('The first 10 years');
@@ -69,6 +80,17 @@ describe("Home's second half", () => {
     expect(text()).toMatch(/\d+ of 1,074past stretches this long, adding A\$500 a month/);
     expect(answer.mock.calls[0]![0]).toBe('/api/account/goal/road');
     expect(JSON.parse(answer.mock.calls[0]![1].body)).toEqual({ amountNow: 91_400, currency: 'AUD' });
+    // The range is worked out from someone else's figures, so Home says whose, as Your goal does.
+    expect(screen.getByRole('link', { name: /French/ }).getAttribute('href')).toContain('ken.french');
+    expect(text()).not.toContain('Bureau');
+  });
+  it('credits the price index too when the road is in today\'s money', async () => {
+    const long = goalRoad({ plan: plan({ targetDate: '2044-06-30' }), amountNow: 91_400, today: '2026-12-25', firstYears: false }, history, prices);
+    answer.mockResolvedValue({ ok: true, json: async () => ({ ok: true, road: long }) });
+    render(<HomeRoad amountNow={91_400} currency="AUD" />);
+    await waitFor(() => expect(text()).toContain('Prices: US Bureau of Labor Statistics, read 24 Dec 2026'));
+    expect(text()).toContain('BLS.gov cannot vouch');
+    expect(screen.getByRole('link', { name: /French/ })).toBeTruthy();
   });
   it('shows nothing in its place when it fails, and tries again', async () => {
     answer.mockResolvedValueOnce({ ok: false, status: 502 }).mockResolvedValue({ ok: true, json: async () => ({ ok: true, road: road() }) });
