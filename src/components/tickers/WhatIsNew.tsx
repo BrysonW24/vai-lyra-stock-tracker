@@ -14,14 +14,14 @@ import type { NewItem } from '@/components/tickers/what-is-new';
  * Three of the drawn kinds are read today: an insider's purchase, a US government contract and a scanned US name's
  * latest results. Deals and money raised have no source yet, so they have no row. `numbers` is the dot on the price line each
  * row starts with, by the row's id: a row without one keeps the space, and with none at all the rows start at the edge. "Everything older" ends the
- * card when the full list has something this card does not, and opens that list. A card with no row is left out.
+ * card when the full list has something this card does not, and opens that list. `foot` is a quiet note under the last row. A card with no row is left out.
  */
-export function WhatIsNewCard({ items, numbers = {}, olderHref }: { items: readonly NewItem[]; numbers?: Record<string, number>; olderHref?: string }) {
+export function WhatIsNewCard({ items, numbers = {}, olderHref, foot }: { items: readonly NewItem[]; numbers?: Record<string, number>; olderHref?: string; foot?: string[] }) {
   if (items.length === 0 && !olderHref) return null;
   const numbered = items.some((item) => numbers[item.id] !== undefined);
   return (
     <div data-testid="ticker-what-is-new">
-      <ListCard title="What is new">
+      <ListCard title="What is new" foot={foot}>
         {items.map((item) => (
           <HeadlineRow key={item.id} number={numbered ? numbers[item.id] ?? null : undefined} title={item.title} meta={item.meta} href={item.href} external whole valueUnder={Boolean(item.purpose)} value={item.value} valueNote={item.value ? item.valueNote : undefined} />
         ))}

@@ -80,6 +80,6 @@ def test_this_weeks_contract_list_does_not_count_an_award_twice():
             return type("R", (), {"data": self.rows})()
 
     award = {"id": "usa-1", "kind": "contract", "tickers": ["LMT"], "award_date": TODAY.isoformat(), "source_url": "https://example.org/a"}
-    client = type("C", (), {"table": lambda _self, name: Rows([award, {**award, "id": "new-1", "kind": "new_contract"}] if name == "gov_awards" else [])})()
+    client = type("C", (), {"table": lambda _self, name: Rows([award, {**award, "id": "new-1", "kind": "new_contract"}, {**award, "id": "small-1", "kind": "small_contract"}] if name == "gov_awards" else [])})()
     _, weights = load_readings(client, TODAY, {})
     assert len(weights["LMT"]) == 1

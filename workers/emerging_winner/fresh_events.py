@@ -21,6 +21,9 @@ logger = logging.getLogger("emerging_winner.fresh")
 # An event counts for a week, and a name read in the last week does not come forward again. The two are the same
 # length on purpose: one event moves a company forward once, and a company in the news every day once a week.
 FRESH_DAYS = 7
+# A contract a small listed company won, kept by workers/small_contracts beside the week's 25 largest. It moves nobody
+# forward here until its first night has been checked by hand; turning it on goes with SMALL_CONTRACTS_CHECKED.
+SMALL_CONTRACT_KIND = "small_contract"
 # More than any table holds for a week today (47 contracts in the busiest), and under the 1,000 rows an answer is cut at.
 _ROWS = 900
 
