@@ -56,7 +56,7 @@ describe('Your book on Home', () => {
     // NVDA: 1,800 now, 1,764.71 before a 2% rise.
     expect(container.textContent).toContain('+$35');
     expect(container.textContent).toContain('1 of 2 holdings on Wednesday+$35');
-    expect(container.textContent).toContain('No move read for MSFT.');
+    expect(container.textContent).not.toContain('No move read for');
     expect(container.textContent).not.toMatch(/Latest move not known|partial/i);
     // A part is never given as the book's percent, and the unread name is never a zero.
     expect(container.textContent).not.toMatch(/[+-]\$0\b|(?<!-)\b0\.0%|\+\d+\.\d%/);
@@ -121,7 +121,7 @@ describe('the index figure', () => {
       const { container } = render(<SimpleBook data={book} market={live} />);
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toContain('2 of 3 holdings, latest session');
-      expect(container.textContent).toContain('No move read for IVV.');
+      expect(container.textContent).not.toContain('No move read for');
       expect(container.textContent).not.toMatch(/holdings (today|on )/);
     });
 
@@ -130,7 +130,7 @@ describe('the index figure', () => {
       const { container } = render(<SimpleBook data={account([holding('VOO', 6000, 2), ...unread])} market={live} />);
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toContain('1 of 5 holdings, latest session');
-      expect(container.textContent).toContain('No move read for 4 holdings.');
+      expect(container.textContent).not.toContain('No move read for');
       expect(container.textContent).not.toContain('AAA');
     });
 
@@ -142,7 +142,7 @@ describe('the index figure', () => {
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toContain('+$100');
       expect(container.textContent).toContain('1 of 2 holdings');
-      expect(container.textContent).toContain('No move read for IVV.');
+      expect(container.textContent).not.toContain('No move read for');
       // A real flat day still counts: the whole book's move is given.
       cleanup();
       const flat = { ...book, signals: [signal('VOO', { priceChange1d: 2 }), signal('IVV', { priceChange1d: 0 })] } as DashboardData;
@@ -155,7 +155,7 @@ describe('the index figure', () => {
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toContain('+$100');
       expect(container.textContent).toContain('1 of 2 holdings');
-      expect(container.textContent).toContain('No move read for IVV.');
+      expect(container.textContent).not.toContain('No move read for');
     });
   });
 });

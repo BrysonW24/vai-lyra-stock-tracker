@@ -1,8 +1,6 @@
 'use client';
 
 import { dayLabel, sessionDayWords } from '@/lib/local-day';
-import { HandsOver } from '@/components/HandsOver';
-import { endedListing } from '@/lib/ended-listings';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
@@ -12,8 +10,7 @@ import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
-import Link from 'next/link';
-import { ADD_PURCHASE_DATE_HREF, bookOf, convert, currencyOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { bookOf, convert, currencyOf, isPriced, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Notice } from '@/components/ScreenKit';
 import { PortfolioAgainstIndex } from '@/components/simple/PortfolioAgainstIndex';
@@ -25,17 +22,8 @@ import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 
-/** Past this many unread names the card gives their count, not a list. */
-const MAX_NAMED = 3;
-
 /** How long a Solo price read may take before the book says what it could not read. */
 export const PRICE_WAIT_MS = 8000;
-
-/** "BHP.AX's price", or "prices for BHP.AX, CBA.AX". */
-function priceOf(rows: PortfolioHolding[]): string {
-  const names = uniqueNames(rows);
-  return names.length === 1 ? `${names[0]}'s price` : `prices for ${names.join(', ')}`;
-}
 
 /** The last good read of a held name, with its date: a fact about one name, never part of a total. */
 function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boolean }) {
@@ -276,36 +264,28 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   const counted = holdings.filter((h) => !splitUnresolved(h));
   const unpriced = counted.filter((h) => !isPriced(h));
   if (unpriced.length > 0 || counted.length === 0) {
-    const reading = unpriced.filter((h) => soloMode && !h.retired && !visibleQuotes[h.symbol]);
-    const retired = unpriced.filter((h) => h.retired);
-    const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
-    const unclear = splitUnclearNote(holdings);
-    // The same card as while it was being read, so nothing on it moves when a price turns out not to be there.
+    // The same card as while it was being read, at the same height: how many cannot be valued goes on the line that
+    // already has its room, and Portfolio names each one, why, and where a purchase date is added.
+    const all = uniqueNames(holdings).length;
+    const without = uniqueNames([...unpriced, ...unresolved]).length;
+    const stale = priorRows.filter((row) => !visibleQuotes[row.symbol]?.price);
+    const reading = unpriced.some((h) => soloMode && !h.retired && !visibleQuotes[h.symbol]);
     return (
       <PortfolioAgainstIndex
         name={sample ? 'Sample portfolio' : 'Your portfolio'}
         sample={sample}
         account={data.mode === 'supabase'}
         holdings={holdings}
-        head={{ label: sample ? 'A sample portfolio' : 'Your portfolio', value: 'No total yet', line: { figure: '\u00a0' } }}
-        total={null}
+        waiting={reading ? 'Still reading prices' : undefined}
+        head={{
+          label: sample ? 'A sample portfolio' : 'Your portfolio',
+          value: 'No total yet',
+          line: { figure: `${without} of ${all} holding${all === 1 ? '' : 's'}`, words: 'cannot be valued yet' },
+        }}
+        total={{ value: 'Open portfolio', second: 'Each holding, and why it has no value' }}
       >
-        <div className="space-y-1 text-sm text-accent">
-          <p>No total until every holding can be valued.</p>
-          {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
-          {failed.length > 0 && <p>Could not read {priceOf(failed)} just now.</p>}
-          {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => { const ended = endedListing(h.symbol); return ended ? `${h.symbol} (${ended.short})` : h.symbol; }).join(', ')}.</p>}
-          {unclear && <p>{unclear}.</p>}
-          {splitUnclearFix(unresolved, holdings).lines.map((line) => <p key={line}>{line}</p>)}
-          {splitUnclearFix(unresolved, holdings).needDate.map((symbol) => (
-            <HandsOver key={symbol} to="purchase-date" symbol={symbol} className="inline-flex">
-              <Link href={ADD_PURCHASE_DATE_HREF} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
-                Add purchase date for {symbol}
-              </Link>
-            </HandsOver>
-          ))}
-          <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
-        </div>
+        {/* Only after the reader's own refresh: the prices it had before, for what it could not read again. */}
+        {stale.length ? <PriorPrices rows={stale} refreshing={refreshing} /> : null}
       </PortfolioAgainstIndex>
     );
   }
@@ -317,8 +297,6 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   // Some names read and some not: the part that was read is shown as a part, with the rest named.
   const part = change ? null : bookPartMove(own, counted, soloMode ? visibleQuotes : {}, book.currency);
   const moved = change?.money ?? part?.money ?? 0;
-  const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
-  const unclearFix = splitUnclearFix(unresolved, holdings);
   // One day is named only when every move in the figure is from that day; otherwise no single date is claimed.
   const sources = bookMoveSources(data, counted, soloMode ? visibleQuotes : {});
   const day = moveDayWords(sources);
@@ -334,6 +312,7 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   const indexDay = !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
   const indexWords = index ? `· S&P 500 ${signedPct(index.pct)}${indexDay}${index.sample ? ' (sample)' : ''}` : '· S&P 500 not read';
   const names = uniqueNames(holdings).length;
+  const valued = uniqueNames(counted).length;
   const name = sample ? 'Sample portfolio' : 'Your portfolio';
 
   return (
@@ -355,25 +334,9 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
       }
       total={{
         value: change || part ? formatWholeCurrency(book.value, book.currency) : 'Open portfolio',
-        second: `In ${names}${sample ? ' sample' : ''} holding${names === 1 ? '' : 's'}`,
+        // A holding left out of the total is counted here, and named on Portfolio.
+        second: `In ${valued < names ? `${valued} of ${names}` : names}${sample ? ' sample' : ''} holding${names === 1 ? '' : 's'}`,
       }}
-    >
-      {part && <p className="text-xs text-ink-2">No move read for {part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}.</p>}
-      {book.note && <p className="text-xs text-ink-3">{book.note}</p>}
-      {unclearNote && (
-        <div className="text-xs text-accent" data-testid="book-split-unclear">
-          <p>{unclearNote}.</p>
-          {unclearFix.lines.map((line) => <p key={line}>{line}</p>)}
-          {unclearFix.needDate.map((symbol) => (
-            <HandsOver key={symbol} to="purchase-date" symbol={symbol}>
-              <Link href={ADD_PURCHASE_DATE_HREF} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
-                {unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'}
-              </Link>
-            </HandsOver>
-          ))}
-        </div>
-      )}
-      {doubted && <p className="text-xs text-accent">Portfolio names the holding whose share split is not checked.</p>}
-    </PortfolioAgainstIndex>
+    />
   );
 }

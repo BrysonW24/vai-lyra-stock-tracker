@@ -37,7 +37,7 @@ describe('Your book in Solo, in two currencies', () => {
     await waitFor(() => expect(container.textContent).toContain('A$3,700'));
     expect(container.textContent).toContain('+A$300');
     expect(container.textContent).toContain('2 of 3 holdings');
-    expect(container.textContent).toContain('No move read for CBA.AX.');
+    expect(container.textContent).not.toContain('No move read for');
   });
 
   it("counts the whole book's move in it too", async () => {

@@ -79,6 +79,9 @@ export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false,
   sample?: boolean;
   /** The day's figure. Null while it is being read. */
   head: { label: string; value: string; tone?: 'up' | 'down' | 'flat'; line: FigureLine } | null;
+  /** Under the total's row, and only for what follows the reader's own press (a refresh's earlier prices): anything
+   *  put here on a first view would arrive late and move Home. */
+  children?: ReactNode;
   /** The total's row. Null while it is being read: the row still opens Portfolio. */
   total: { value: string; second: string } | null;
   /** What the picture is of. Null while they are being read. */
@@ -88,8 +91,6 @@ export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false,
   account: boolean;
   /** What is being read, for a screen reader. */
   waiting?: string;
-  /** Anything still to say about the total, under its row. */
-  children?: ReactNode;
 }) {
   const [span, setSpan] = useState<LineSpan>('1M');
   const inDollars = holdings ? canDrawYou(holdings) : inUsDollars;

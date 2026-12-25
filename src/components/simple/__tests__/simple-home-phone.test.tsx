@@ -307,8 +307,8 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
       act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
 
       expect(container.querySelector('[data-skeleton]')).toBeNull();
-      expect(screen.getByRole('status').textContent).toBe("Reading BHP.AX's price.");
-      expect(container.textContent).toContain('No total until every holding can be valued.');
+      expect(screen.getByRole('status').textContent).toBe('Still reading prices');
+      expect(container.textContent).toContain('No total yet1 of 1 holding cannot be valued yet');
       expect(container.textContent).not.toMatch(/not priced|could not read|\$0\.00/i);
     } finally {
       vi.useRealTimers();
@@ -320,8 +320,8 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     quotes.current = { 'BHP.AX': { currency: null, splitsRead: 'failed' } };
     const { container } = render(<SimpleBook data={solo} />);
 
-    expect(screen.getByText("Could not read BHP.AX's price just now.")).toBeTruthy();
-    expect(container.textContent).toContain('No total until every holding can be valued.');
+    expect(container.textContent).toContain('No total yet1 of 1 holding cannot be valued yet');
+    expect(screen.queryByRole('status')).toBeNull();
     expect(container.textContent).not.toMatch(/holding not priced|Reading|\$0\.00/);
   });
 
@@ -337,13 +337,12 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
 
     expect(screen.getByText('No total yet')).toBeTruthy();
     expect(links()).toEqual(reading);
-    // What is wrong is said under the row, so the row itself is not pushed down.
-    const row = container.querySelector('[data-home-portfolio] ul')!;
-    const why = screen.getByText("Could not read BHP.AX's price just now.");
-    expect(row.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Nothing is added under the row: the card is the height it was while it was read.
+    expect(container.querySelector('[data-home-portfolio]')!.lastElementChild!.tagName).toBe('UL');
+    expect(container.textContent).toContain('Open portfolioEach holding, and why it has no value');
   });
 
-  it('names each holding by why it has no price, and builds no total from the rest', () => {
+  it('counts the holdings with no price, names none, and builds no total from the rest', () => {
     store([BHP, { symbol: 'CBA.AX', quantity: 2, averageBuyPrice: 100 }, { symbol: 'WES.AX', quantity: 1, averageBuyPrice: 50 }, { symbol: 'OLD', quantity: 1, averageBuyPrice: 5 }]);
     quotes.current = {
       'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' },
@@ -355,9 +354,8 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
       const { container } = render(<SimpleBook data={solo} />);
       act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
       expect(container.textContent).not.toContain('A$773');
-      expect(container.textContent).toContain("Reading WES.AX's price.");
-      expect(container.textContent).toContain("Could not read CBA.AX's price just now.");
-      expect(container.textContent).toContain('No longer covered, so not priced: OLD.');
+      expect(container.textContent).toContain('No total yet3 of 4 holdings cannot be valued yet');
+      expect(container.textContent).not.toMatch(/WES\.AX|CBA\.AX|OLD/);
       expect(container.textContent).not.toMatch(/holdings? not priced:/);
     } finally {
       vi.useRealTimers();
