@@ -76,6 +76,7 @@ describe('the yearly fee', () => {
   it('starts empty, and shows the range with the fee typed', () => {
     render(<MadeUpPage range={range()} names={4} />);
     expect(text()).toContain('Unless you add yours');
+    expect(text()).not.toContain('The past takes no fee off.');
     const box = openFee('Add your fee');
     expect(box.value).toBe('');
     fireEvent.change(box, { target: { value: '0.5' } });
@@ -94,6 +95,7 @@ describe('the yearly fee', () => {
     render(<MadeUpPage range={range({ yearlyFeePct: 1 })} names={4} />);
     expect(text()).toContain('Your 1% yearly fee is taken off.');
     expect(text()).toContain('Yours, off growth each year');
+    expect(text()).toContain('The past takes no fee off.');
     expect(text()).not.toContain('Unless you add yours');
     expect(openFee('Change your fee').value).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: 'Take no fee' }));

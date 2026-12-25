@@ -127,9 +127,9 @@ export function RoadCredits({ road, prices = road.status === 'ready' && Boolean(
 }
 
 /** Under both views of a goal (goal-range-of-outcomes-v3.html): one shows at a time, so this says why their counts differ. */
-export function WhyTwoCounts({ separate, years }: { separate: number; years: number }) {
+export function WhyTwoCounts({ separate, years, fee = false }: { separate: number; years: number; /** Whether a yearly fee is taken off the made-up markets. */ fee?: boolean }) {
   return (
-    <ListCard title="Why the past gives another count" foot={[`Both rest on the same ${years} years.`, 'More markets is not more history.']}>
+    <ListCard title="Why the past gives another count" foot={[`Both rest on the same ${years} years.`, 'More markets is not more history.', ...(fee ? ['The past takes no fee off.'] : [])]}>
       <FigureRow name="The past" second="Real stretches, in the order they happened" value={`${separate} separate`} />
       <FigureRow name="Made-up" second="The same years, dealt in new orders" value={count(MARKETS)} />
     </ListCard>

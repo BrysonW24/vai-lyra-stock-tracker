@@ -142,7 +142,7 @@ export function MadeUpPage({ range, names, beside = null }: { range: Exclude<Mad
         <div className="contents lg:grid lg:gap-[16px]">
           <div className="order-1 min-w-0 lg:order-none"><TheRange range={range} money={money} /></div>
           <div className="order-3 min-w-0 lg:order-none"><TwoRuns range={range} money={money} /></div>
-          <div className="order-5 min-w-0 lg:order-none"><WhyTwoCounts separate={separate} years={years} /></div>
+          <div className="order-5 min-w-0 lg:order-none"><WhyTwoCounts separate={separate} years={years} fee={range.yearlyFeePct > 0} /></div>
         </div>
         <div className="contents lg:grid lg:gap-[16px]">
           <div className="order-4 min-w-0 lg:order-none"><RestsOn range={range} /></div>

@@ -1,6 +1,6 @@
 import { formatDay, monthsBetween, readGoal, type GoalPlan } from '@/lib/goal';
 import { goalOutcomes, type GoalOutcomes, type RestsOn } from '@/lib/goal-outcomes';
-import { LONGEST_RANGE_YEARS, SHORTEST_RANGE_YEARS, type MarketHistory, type PriceHistory } from '@/lib/goal-range';
+import { INFLATION_BESIDE_YEARS, LONGEST_RANGE_YEARS, SHORTEST_RANGE_YEARS, type MarketHistory, type PriceHistory } from '@/lib/goal-range';
 
 /**
  * The Made-up view of a goal, as goal-range-of-outcomes-v3.html draws it: the sums of goal-outcomes.ts for the reader's
@@ -63,7 +63,9 @@ export function madeUpFor(
   if (amountNow <= 0 && monthlyAmount <= 0) return nothing('Add a monthly amount', 'With nothing saved and nothing added each month, there is no range to draw.');
 
   const run = { amountNow, monthlyAmount, goalAmount, yearlyFeePct, today, targetDate };
-  const inTodaysMoney = prices ? goalOutcomes(run, { kind: 'history', history, prices }) : null;
+  // The same rule as the road, so the two views count in the same money: today's money only from this many years on.
+  const long = Math.round(monthsBetween(today, targetDate)) >= INFLATION_BESIDE_YEARS * 12;
+  const inTodaysMoney = long && prices ? goalOutcomes(run, { kind: 'history', history, prices }) : null;
   // Prices that do not cover the history leave the answer in plain dollars, as they do for the road.
   const answer = inTodaysMoney && inTodaysMoney.status !== 'unreadable' ? inTodaysMoney : goalOutcomes(run, { kind: 'history', history });
   switch (answer.status) {
@@ -78,7 +80,10 @@ export function madeUpFor(
     case 'ready': {
       const { restsOn, past } = answer;
       if (restsOn.kind !== 'history' || !past) return { status: 'unreadable' };
-      return { ...answer, restsOn, past, goalAmount, monthlyAmount, currency, startDay: today, endDay: targetDate };
+      // The bad run and the good run are the markets at the two edges, so the range ends exactly where they do.
+      const endOf = ({ points }: typeof answer.badRun) => points[points.length - 1]!.worth;
+      const points = answer.points.map((point, i) => (i === answer.points.length - 1 ? { ...point, low: endOf(answer.badRun), high: endOf(answer.goodRun) } : point));
+      return { ...answer, points, restsOn, past, goalAmount, monthlyAmount, currency, startDay: today, endDay: targetDate };
     }
   }
 }
