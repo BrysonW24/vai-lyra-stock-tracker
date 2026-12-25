@@ -166,6 +166,7 @@ def run(client: Any, now: datetime, *, fetch=fetch_all, then: Callable[..., dict
         "sources_stuck": stuck,
         "exchanges_closed": summary["exchanges_closed"],
         "settle": settle,
+        "mood": {key: summary["mood"][key] for key in ("as_of", "reading", "parts_used", "parts_total")},
     }
 
 
@@ -189,6 +190,11 @@ def main() -> None:
         print("::notice::indicator_connections does not exist yet (migration 141 not applied), so the connections were not worked out.")
     elif not isinstance(result["connections"], int):
         print(f"::warning::connections {result['connections']}")
+    mood = result["mood"]
+    LOGGER.info("indicators market mood for %s: %s, from %s of %s parts", mood["as_of"], mood["reading"], mood["parts_used"], mood["parts_total"])
+    if mood["parts_used"] < mood["parts_total"]:
+        print(f"::warning::market mood for {mood['as_of']} had {mood['parts_used']} of {mood['parts_total']} parts"
+              + ("" if mood["reading"] is not None else ": no reading"))
     settle = result["settle"]
     LOGGER.info("indicators settle check: %s of %s stored closes differ from today's fetch", settle["differs"], settle["checked"])
     if settle["differs"]:

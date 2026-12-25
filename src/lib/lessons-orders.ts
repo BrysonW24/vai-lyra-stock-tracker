@@ -21,11 +21,6 @@ import { CFDS, FUTURES, SELLING_A_CALL } from '@/lib/lessons-more-instruments';
 /** A row that opens nothing, for the lessons Lyra has nowhere to try. */
 const NOT_HELD = { says: "Lyra's practice account does not hold these" } as const;
 
-/** Where a payoff's price sits across the sheet, for a scale from `low` to `high`. */
-const across = (low: number, high: number) => (price: number) => Math.round((10 + ((price - low) / (high - low)) * 234) * 10) / 10;
-const call = across(20, 80);
-const short = across(0, 140);
-
 const LESSONS: Lesson[] = [
   {
     id: 'order-types',
@@ -130,21 +125,12 @@ const LESSONS: Lesson[] = [
       {
         kind: 'picture',
         picture: {
-          kind: 'sketch',
-          size: [254, 140],
-          parts: [
-            { shape: `10,20 ${short(50)},55 10,55`, fill: 'positive-tint' },
-            { shape: `${short(50)},55 244,118 244,55`, fill: 'negative-tint' },
-            { line: '10,55 244,55', ink: 'rule' },
-            { line: `10,20 ${short(50)},55 244,118`, ink: 'ink', thick: 2 },
-            { dot: [short(50), 55], ink: 'ink' },
-            { says: 'Most you can gain: $50', at: [10, 12], tone: 'positive' },
-            { says: 'No limit to the loss', at: [244, 48], lean: 'end', tone: 'negative' },
-            { says: 'Sold short at $50', at: [10, 90] },
-            { says: '$0', at: [10, 136], look: 'quiet' },
-            { says: 'Share price later', at: [127, 136], lean: 'middle', look: 'quiet' },
-            { says: '$140', at: [244, 136], lean: 'end', look: 'quiet' },
-          ],
+          kind: 'payoff',
+          points: [{ price: 0, result: 50 }, { price: 50, result: 0 }, { price: 140, result: -90 }],
+          gain: 'Most you can gain: $50',
+          lose: 'No limit to the loss',
+          even: 'Sold short at $50',
+          across: 'Share price later',
           label: 'The payoff of a share sold short at $50: the most it can gain is $50, if the price falls to nought, and its loss keeps growing as the price rises',
           caption: 'Made-up figures, for one share',
         },
@@ -179,21 +165,11 @@ const LESSONS: Lesson[] = [
       {
         kind: 'picture',
         picture: {
-          kind: 'sketch',
-          size: [254, 128],
-          parts: [
-            { shape: `10,80 ${call(53)},80 ${call(50)},86.6 10,86.6`, fill: 'negative-tint' },
-            { shape: `${call(53)},80 244,20.6 244,80`, fill: 'positive-tint' },
-            { line: '10,80 244,80', ink: 'rule' },
-            { line: `10,86.6 ${call(50)},86.6 244,20.6`, ink: 'ink', thick: 2 },
-            { dot: [call(50), 86.6], ink: 'ink' },
-            { says: 'Gains above $53', at: [236, 12], lean: 'end', tone: 'positive' },
-            { says: 'Strike $50', at: [123, 70], lean: 'end' },
-            { says: 'Most you can lose: the $3 paid', at: [10, 106], tone: 'negative' },
-            { says: '$20', at: [10, 124], look: 'quiet' },
-            { says: 'Share price at the end', at: [127, 124], lean: 'middle', look: 'quiet' },
-            { says: '$80', at: [244, 124], lean: 'end', look: 'quiet' },
-          ],
+          kind: 'payoff',
+          points: [{ price: 20, result: -3 }, { price: 50, result: -3, says: 'Strike $50' }, { price: 80, result: 27 }],
+          gain: 'Gains above $53',
+          lose: 'Most you can lose: the $3 paid',
+          across: 'Share price at the end',
           label: 'The payoff of buying a $50 call for $3: below the strike the $3 paid is lost and no more, and it gains once the share is above $53',
           caption: 'Made-up figures, for one share',
         },
@@ -227,21 +203,11 @@ const LESSONS: Lesson[] = [
       {
         kind: 'picture',
         picture: {
-          kind: 'sketch',
-          size: [254, 128],
-          parts: [
-            { shape: `10,20.6 ${call(47)},80 10,80`, fill: 'positive-tint' },
-            { shape: `${call(47)},80 244,80 244,86.6 ${call(50)},86.6`, fill: 'negative-tint' },
-            { line: '10,80 244,80', ink: 'rule' },
-            { line: `10,20.6 ${call(50)},86.6 244,86.6`, ink: 'ink', thick: 2 },
-            { dot: [call(50), 86.6], ink: 'ink' },
-            { says: 'Gains below $47', at: [22, 12], tone: 'positive' },
-            { says: 'Strike $50', at: [131, 70] },
-            { says: 'Most you can lose: the $3 paid', at: [244, 106], lean: 'end', tone: 'negative' },
-            { says: '$20', at: [10, 124], look: 'quiet' },
-            { says: 'Share price at the end', at: [127, 124], lean: 'middle', look: 'quiet' },
-            { says: '$80', at: [244, 124], lean: 'end', look: 'quiet' },
-          ],
+          kind: 'payoff',
+          points: [{ price: 20, result: 27 }, { price: 50, result: -3, says: 'Strike $50' }, { price: 80, result: -3 }],
+          gain: 'Gains below $47',
+          lose: 'Most you can lose: the $3 paid',
+          across: 'Share price at the end',
           label: 'The payoff of buying a $50 put for $3: it gains once the share is below $47, and above the strike the $3 paid is lost and no more',
           caption: 'Made-up figures, for one share',
         },

@@ -231,6 +231,14 @@ describe('on Track Record', () => {
     expect(await screen.findByText('6 ideas kept')).toBeTruthy();
   });
 
+  it('calls a reply with trades and no count of them a failed read, and draws no trade from it', async () => {
+    const part = { state: 'ready', trades: [{ id: 'a', symbol: 'NVDA' }] };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/trading/pretend-trades' ? { ok: true, status: 200, json: async () => part } : { ok: false, status: 500, json: async () => ({}) })));
+    render(<TrackRecordView mine />);
+    expect(await screen.findByText('Could not be read')).toBeTruthy();
+    expect(screen.queryByText('NVDA')).toBeNull();
+  });
+
   it('still shows the public record when their own trades cannot be read', async () => {
     const horizon = { n: 40, winRatePct: 55, avgReturnPct: 1, medianReturnPct: 1 };
     const record = {

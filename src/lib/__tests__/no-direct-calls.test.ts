@@ -12,8 +12,8 @@ const DIRECTIVE =
   /\b(?:consider (?:trimming|exiting|selling|cutting|reducing|taking|banking)|bank (?:it|them|some)\b|(?:trim|exit|sell|cut|reduce|tighten) (?:it|them|now|some|your|back|or|before|the (?:position|loss|risk))\b|trimming (?:back|locks)|bank some|take (?:some )?profits?\b|(?:trim|exit|sell) (?:· )?review|exit plan|or trim|(?:time to|you should) (?:sell|trim|exit|bank)|(?:bank|take|lock in) (?:(?:the|your|some) )?(?:gains?|profits?)\b)/i;
 /** A string that opens on the order: 'Sell NVDA', `Trim ${symbol} now`, 'NVDA: sell'. */
 const ORDER = /^[`'">]\s*(?:(?:Trim|Sell|Exit|Bank)\s+\S|(?:[A-Z.]{2,6}|\$\{[^}]+\}):\s*(?:trim|sell|exit)\b)/;
-/** Four lines judged to read as instructions. Checked everywhere, lessons included. */
-const JUDGED = /\bdo not add\b|paper-test .{0,60}before risking|trimming into strength|review (?:exposure|position sizing) before adding/i;
+/** Lines judged to read as instructions. Checked everywhere, lessons included. */
+const JUDGED = /\bdo not add\b|paper-test .{0,60}before risking|trimming into strength|review (?:exposure|position sizing) before adding|\bavoid adding\b|\bbetter to wait\b|\bdo not chase\b|\bwait for a (?:dip|pull-?back|retracement)\b/i;
 /** 'Hold' as a label. Case matters: 'hold' is the engine's stored value. */
 const HOLD = /^[`'">]\s*Hold\s*[`'"<]$/;
 /** A bare label: 'Trim', 'SELL', >Exit review<. Lower-case enum values are not labels. */
@@ -137,10 +137,14 @@ describe('no direct calls outside the gate', () => {
     expect(directStrings('x.tsx', '<span>{symbol} sells chips</span>')).toEqual([]);
   });
 
-  it('catches each of the four judged lines', () => {
+  it('catches each of the judged lines', () => {
     for (const bad of ["'Do not add'", "'Hold'", '`Paper-test ${s.symbol} before risking real money`', "'flagged - review exposure before adding.'"]) {
       expect(directStrings('x.ts', bad), bad).toHaveLength(1);
     }
+    for (const bad of ["'Avoid adding until reset conditions return'", "'Watch, do not chase'", '`Cleared your ${zone} zone. Wait for a pullback.`']) {
+      expect(directStrings('x.ts', bad), bad).toHaveLength(1);
+    }
+    expect(directStrings('src/lib/education.ts', "'Better to wait for a retracement.'")).toHaveLength(1);
     const lesson = "'Trimming into strength locks in real profit instead of hoping for more.'";
     expect(directStrings('src/components/education/Lesson.tsx', lesson)).toHaveLength(1);
   });

@@ -28,6 +28,7 @@ import { PriceChart } from '@/components/ScreenKitPrice';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
+import { BandChart, PayoffChart } from '@/components/ScreenKitShaded';
 import { DataMark } from '@/components/phone/DataLabel';
 import { HomeTape } from '@/components/HomeTape';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
@@ -333,6 +334,31 @@ export function VisualShowcase() {
       {frame('A card of link chips', <ChipLinks title="Example topics" items={[{ label: 'Example topic', href: '/education?track=beginner' }, { label: 'Example longer topic', href: '/education' }, { label: 'Example third', href: '/welcome' }]} />)}
       {frame('A quiet toggle, link chips and the tall row', <div className="grid gap-3"><div className="flex flex-wrap gap-2"><Action quiet pressed={kept} onClick={() => setKept((k) => !k)}>Example: keep for research</Action><Action quiet>Example quiet</Action></div><LinkChips label="Example names" items={[{ label: 'AMD', href: '/tickers/AMD' }, { label: 'CRM', href: '/tickers/CRM' }, { label: 'ADBE', href: '/tickers/ADBE' }]} /><ListCard label="Example rows"><PlainRow tall name="Example row" second="Example second line" tag={{ label: 'Not met', kind: 'muted' }} /><PlainRow name="Example dense row" second="Example second line" /></ListCard></div>)}
       {frame('An opened name: rows that open, the score head, factor meters, one-row chips', <div className="grid gap-3"><Chips oneRow label="Example themes" value={discoverTheme} onChange={setDiscoverTheme} options={['All', 'Space', 'Power grid', 'Nuclear', 'Defence', 'Quantum', 'Fusion', 'Robotics'].map((t) => ({ value: t.toLowerCase(), label: t }))} /><ListCard label="Example names"><TickerRow symbol="NVDA" company={`Example · opened ${opens} times`} score={88} onOpen={() => setOpens((n) => n + 1)} /></ListCard><FactorCard label="Example: why it scored" head={{ value: 88, line: 'Example: strong · up 6 since yesterday' }} factors={[{ name: 'Example: selling has eased', reading: 'RSI 44', share: 0.78 }, { name: 'Example: crowding', reading: 'Low', share: 0.25 }, { name: 'Example: price momentum', reading: 'Not measured', share: null }, { name: 'Example: bottleneck', reading: 'Avionics and radiation-hardened electronics', share: 0.6 }]} /><FactorCard title="Example: how it scores" factors={[{ name: 'Example: capital going in', reading: '85', share: 0.85 }]} /></div>)}
+      {frame('What a trade makes or loses at each end price, and a price inside a band', (() => {
+        const dollars = (value: number) => `$${value}`;
+        const signed = (value: number) => (value === 0 ? '$0' : `${value > 0 ? '+' : '-'}$${Math.abs(value)}`);
+        const us = (text: string) => text.replace('$', 'US$');
+        const usual = [50, 50, 50.1, 50.1, 50.2, 50.2, 50.2, 50.3, 50.3, 50.3, 50.6, 50.7, 50.8, 50.8, 50.9, 51.1, 51.1, 51, 51.1, 51.3, 51.2, 50.9, 50.4, 50.1];
+        const spread = [0.8, 0.8, 0.7, 0.7, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 1.1, 1.1, 1.1, 1.1, 1.1, 1.3, 1.4, 1.7, 1.7, 2, 2.1, 2.6, 3.5, 3.7];
+        return (
+          <div className="grid gap-4">
+            <PayoffChart label="Example: a $50 call bought for $3 loses $3 up to $50, breaks even at $53 and gains above it" points={[{ price: 40, result: -3 }, { price: 50, result: -3 }, { price: 64, result: 11 }]} format={dollars} result={signed} marks={[8, 0, -3]} gain="Gain grows" lose="Most it can lose: $3" across="Share price on the end date" />
+            <PayoffChart label="Example: a $50 put bought for $3 gains under $47 and loses $3 above $50" points={[{ price: 20, result: 27 }, { price: 50, result: -3, says: 'Strike US$50' }, { price: 80, result: -3 }]} format={(price) => us(dollars(price))} result={(value) => us(signed(value))} marks={[20, 10, 0]} gain="Gain grows as it falls" lose="Most you can lose: the US$3 paid" across="Share price on the end date" />
+            <PayoffChart label="Example: a share sold short at $50 gains at most $50, and the loss keeps growing as the price rises" points={[{ price: 0, result: 50 }, { price: 140, result: -90 }]} format={dollars} result={signed} gain="Most it can gain: $50" lose="No limit to the loss" even={(price) => `Sold short at ${price}`} across="Share price later" />
+            <PayoffChart label="Example: a $50 call sold for $3 on a share you own gains at most $3, and a fall is still yours" points={[{ price: 30, result: -17 }, { price: 50, result: 3, says: 'Strike US$50' }, { price: 60, result: 3 }]} format={(price) => us(dollars(price))} result={(value) => us(signed(value))} gain="Gain stops at US$3" lose="A fall is still yours" across="Share price on the end date" />
+            <BandChart
+              label="Example: a made-up price in a band that is narrow at first and wide at the end, with one day outside it"
+              points={[50, 50.3, 49.9, 50.2, 50.4, 50.1, 50.5, 50.3, 50.6, 50.4, 52.1, 50.9, 51.2, 50.6, 51.5, 52.2, 51.1, 49.6, 51.8, 53.2, 50.4, 48.3, 47.2, 47.9]}
+              band={usual.map((middle, at) => ({ low: middle - spread[at]!, high: middle + spread[at]! }))}
+              middle={usual}
+              format={dollars}
+              days={['6 Oct', '23 Dec']}
+              notes={[{ says: 'Narrow: quiet weeks', at: 4, side: 'under' }, { says: 'Outside the band', at: 10, side: 'over', dot: true }, { says: 'Wide: jumpy weeks', at: 22, side: 'over' }]}
+            />
+            <ChartKeys label="Example lines, a band" keys={[{ name: 'Price', slot: 'own' }, { name: '20-day average and band', slot: 0 }]} />
+          </div>
+        );
+      })())}
       {frame('Learn progress: this week', <WeekDots days={[
         { day: 'Monday', learned: true }, { day: 'Tuesday', learned: false }, { day: 'Wednesday', learned: true },
         { day: 'Thursday', learned: true, today: true }, { day: 'Friday', learned: false }, { day: 'Saturday', learned: false }, { day: 'Sunday', learned: false },

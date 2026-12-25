@@ -14,6 +14,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { LessonPlayer } from '@/components/education/LessonPlayer';
+import { breakEvens } from '@/components/ScreenKitShaded';
 import { TRACKS, getLesson, getTrack, lessonLink, lessonNumber, shownNumber } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -52,6 +53,25 @@ describe('Orders and instruments', () => {
     expect(row.textContent).toMatch(/^Try itLyra/);
     expect(row.querySelector('a, button')).toBeNull();
     expect(screen.queryByRole('link', { name: /Try it/ })).toBeNull();
+  });
+
+  it.each([
+    [3, 50, 'Sold short at $50', ['Most you can gain: $50', 'No limit to the loss', 'Share price later']],
+    [4, 53, 'Break even, $53', ['Gains above $53', 'Most you can lose: the $3 paid', 'Strike $50', 'Share price at the end']],
+    [5, 47, 'Break even, $47', ['Gains below $47', 'Most you can lose: the $3 paid', 'Strike $50', 'Share price at the end']],
+  ])('lesson %i draws its payoff with the kit chart, breaking even at $%i as its words say', (n, even, evenWords, words) => {
+    const { container } = play(n);
+    const card = getLesson(TRACK, n)!.cards[0]!;
+    if (card.kind !== 'picture' || card.picture.kind !== 'payoff') throw new Error('a payoff picture');
+    // The break-even comes from the line's own corners, so the words on the picture cannot disagree with it.
+    expect(breakEvens(card.picture.points)).toEqual([even]);
+    const chart = container.querySelector('[data-payoff-chart]')!;
+    expect(chart.querySelector('[data-shade="gain"]')).toBeTruthy();
+    expect(chart.querySelector('[data-shade="loss"]')).toBeTruthy();
+    // The chart may break its break-even words over two lines, so the spaces are left out of the comparison.
+    const printed = chart.textContent!.replace(/\s/g, '');
+    for (const says of [evenWords, ...words]) expect(printed, says).toContain(says.replace(/\s/g, ''));
+    expect(container.querySelector('[data-sketch]')).toBeNull();
   });
 
   it('the stops lesson opens the calculator that has a stop price', () => {

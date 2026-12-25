@@ -254,6 +254,12 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (rows.scan) openScan(rows.tables, rows.scan, started);
     Object.assign(rows.tables, worldRows(started), themeRows(started));
     for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    // The loop's rows also hold the readers of the monthly goal check-in (goal-monthly.loop.ts), on the loop's fixed day.
+    if (rowsFile.endsWith('loop-rows.json')) {
+      const monthly = JSON.parse(readFileSync(join(HERE, 'goal-monthly-rows.json'), 'utf8'));
+      rows.users = [...rows.users, ...monthly.users];
+      for (const [table, more] of Object.entries(monthly.tables)) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    }
     return rows;
   };
   let data = sample();
@@ -313,6 +319,11 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (url.pathname.startsWith('/rest/v1/')) {
       const table = url.pathname.slice('/rest/v1/'.length);
       const known = table in data.tables;
+      // One reader's engine runs cannot be read, so the Model Lab's failed read has a picture too.
+      if (table === 'emerging_winner_runs' && reader === data.users.find((user) => user.email === 'missed-reader@example.test')?.id) {
+        note(`read ${table} -> failed on purpose`);
+        return send(500, { code: 'XX000', details: null, hint: null, message: 'made-up failure' });
+      }
       if (request.method === 'PATCH' && table === 'paper_trade_ideas') {
         const rows = read(data.tables[table], url.searchParams);
         for (const row of rows) Object.assign(row, JSON.parse(body));

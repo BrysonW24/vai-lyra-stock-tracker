@@ -207,7 +207,7 @@ describe('ImportHoldings', () => {
     choose(FILE);
     fireEvent.click(await screen.findByRole('checkbox', { name: /BHP\.AX/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /replace/i }));
-    expect(screen.getByText('1 of 2 names selected')).toBeTruthy();
+    expect(screen.getByText('2 of 3 names selected')).toBeTruthy();
     choose(FILE);
     expect((await screen.findByRole('checkbox', { name: /BHP\.AX/ }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByRole('checkbox', { name: /replace/i }) as HTMLInputElement).checked).toBe(false);
@@ -236,7 +236,7 @@ describe('ImportHoldings', () => {
     });
     expect(screen.queryByText('NVDA')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('2 of 2 names selected')).toBeTruthy();
+    expect(screen.getByText('3 of 3 names selected')).toBeTruthy();
     expect(sent).toEqual([]);
   });
 
@@ -247,7 +247,7 @@ describe('ImportHoldings', () => {
     choose(FILE);
     await screen.findByText('CBA.AX');
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-    expect(screen.getByText('0 of 2 names selected')).toBeTruthy();
+    expect(screen.getByText('0 of 3 names selected')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
     save();
     await screen.findByText('Saved 1 name.');
