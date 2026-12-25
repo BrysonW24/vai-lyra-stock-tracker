@@ -55,7 +55,7 @@ describe('the rows', () => {
 
   it('a contract reads "so far", because the figure is the money committed so far', () => {
     expect(whatIsNew([awarded()])).toEqual([
-      { id: `contract:2026-09-11:${AWARD}`, kind: 'contract', title: 'Department of Defense', meta: 'Contract · 11 Sep', value: 'US$48m', valueNote: 'so far', href: AWARD, day: '2026-09-11', dated: { kind: 'event', day: '2026-09-11' } },
+      { id: `contract:2026-09-11:${AWARD}`, kind: 'contract', title: 'Department of Defense', short: 'Department of Defense contract', meta: 'Contract · 11 Sep', value: 'US$48m', valueNote: 'so far', href: AWARD, day: '2026-09-11', dated: { kind: 'event', day: '2026-09-11' } },
     ]);
   });
 
