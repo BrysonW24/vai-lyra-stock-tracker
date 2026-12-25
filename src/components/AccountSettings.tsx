@@ -4,7 +4,7 @@ import { Action, IconTile, ListCard, Notice, PlainRow, SourceLine } from '@/comp
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Download, KeyRound, Trash2 } from 'lucide-react';
+import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, KeyRound, Trash2 } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
