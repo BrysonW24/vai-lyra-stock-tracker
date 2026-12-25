@@ -136,7 +136,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           whereItSits={
             data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
               <Suspense fallback={<WhereItSitsLoading />}>
-                <WhereItSits symbol={signal.symbol} exchange={signal.exchange} signals={data.signals} />
+                <WhereItSits symbol={signal.symbol} exchange={signal.exchange} tickers={data.tickers} signals={data.signals} />
               </Suspense>
             ) : undefined
           }

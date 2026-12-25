@@ -5,7 +5,7 @@ import type { CompanyFacts } from '@/lib/ingestion/company-facts';
 import { readSizeRank, type RankAnswer } from '@/lib/ingestion/size-rank';
 import { localDayIso, writtenDay } from '@/lib/local-day';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import type { SignalRow } from '@/types/scanner';
+import type { SignalRow, TickerSetting } from '@/types/scanner';
 import { CompanyCard, CompanyUnread } from './CompanyCard';
 import { readCompany } from './read-company';
 import { exchangeWords, noPlaceWords, ofWords, placeWords } from './where-it-sits';
@@ -60,15 +60,15 @@ export function WhereItSitsCard({ sits, exchange, answer }: { sits?: CompanyFact
 }
 
 /** The card is drawn twice, for a phone and for a laptop, and read once. */
-const readRank = cache(async (symbol: string, signals: readonly SignalRow[]) => readSizeRank(await createSupabaseServerClient().catch(() => null), symbol, signals));
+const readRank = cache(async (symbol: string, tickers: readonly TickerSetting[], signals: readonly SignalRow[]) => readSizeRank(await createSupabaseServerClient().catch(() => null), symbol, tickers, signals));
 
 /**
  * "Where it sits" on the stock page (mockups/ticker-v3.html, frames 1c and 3b): its town and exchange, and its place by
  * size among the companies Lyra scans in the same industry. US companies only: no source Lyra keeps gives an ASX
  * company's town. With neither a town nor a place there is no card. A failed read says so.
  */
-export async function WhereItSits({ symbol, exchange, signals }: { symbol: string; exchange?: string | null; signals: readonly SignalRow[] }) {
-  const [{ facts, unread }, answer] = await Promise.all([readCompany(symbol), readRank(symbol, signals)]);
+export async function WhereItSits({ symbol, exchange, tickers, signals }: { symbol: string; exchange?: string | null; tickers: readonly TickerSetting[]; signals: readonly SignalRow[] }) {
+  const [{ facts, unread }, answer] = await Promise.all([readCompany(symbol), readRank(symbol, tickers, signals)]);
   if (unread === 'all') return <CompanyUnread title={TITLE} message="Where this company sits did not load." />;
   if (!facts.sits && !(answer && answer !== 'unread' && 'rank' in answer)) return null;
   return <WhereItSitsCard sits={facts.sits} exchange={exchange} answer={answer} />;

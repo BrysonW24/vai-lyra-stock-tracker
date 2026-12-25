@@ -21,7 +21,7 @@ const rank: SizeRank = { place: 2, of: 6, withoutSize: 0, industry: 'Industrial 
 const show = async (company: object, answer: RankAnswer | 'unread', exchange: string | null = 'NasdaqGS') => {
   read.company.mockResolvedValue(company);
   read.rank.mockResolvedValue(answer);
-  return render(await WhereItSits({ symbol: 'NWR', exchange, signals: [] }));
+  return render(await WhereItSits({ symbol: 'NWR', exchange, tickers: [], signals: [] }));
 };
 const card = () => screen.getByRole('region', { name: 'Where it sits' }).textContent;
 
