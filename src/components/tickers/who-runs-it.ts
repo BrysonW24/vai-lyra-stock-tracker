@@ -96,19 +96,11 @@ export function footnoteLines({ latest }: Insiders): string[] {
   ];
 }
 
-/** "MH" for Marcus Hale: what stands in for a photo there is no free licence for. */
+/** "MH" for Marcus Hale: the mark beside a name. */
 export function initials(name: string): string {
   const words = name.split(/\s+/).filter((word) => /^\p{L}/u.test(word));
   return [words[0], words.length > 1 ? words[words.length - 1] : undefined].map((word) => (word ? Array.from(word)[0]!.toUpperCase() : '')).join('');
 }
-
-/** The photo, unless its licence asks for a link and there is none to give. Public domain and CC0 ask for nothing. */
-export function photoToShow(photo: NonNullable<CompanyFacts['runs']>['photo']) {
-  return photo && !(/^CC BY/i.test(photo.licence) && !photo.licenceUrl) ? photo : undefined;
-}
-
-/** The photo at the size Wikimedia keeps ready that covers 56px on the sharpest phone. */
-export const photoSrc = (file: string) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replaceAll(' ', '_'))}?width=250`;
 
 /** The person's own page when Wikidata has it, else a search for the name. Lyra never reads LinkedIn. */
 export function linkedIn(runs: NonNullable<CompanyFacts['runs']>, companyName: string): { label: string; href: string } {

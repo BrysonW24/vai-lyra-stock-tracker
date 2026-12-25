@@ -33,7 +33,8 @@ export interface CompanyFacts {
     text: string;
     /** The day the report's year ended, when SEC gives it: "Written from its annual report for the year to 31 Dec 2025". */
     yearEnded?: string;
-    filed: string;
+    /** The day the annual report was filed. Absent when the sentence is Wikipedia's own, for a company that files none in the US. */
+    filed?: string;
     sourceUrl: string;
     readAt: string;
   };
@@ -50,8 +51,6 @@ export interface CompanyFacts {
     wikipediaUrl?: string;
     /** A link only. Lyra never reads LinkedIn. */
     linkedinUrl?: string;
-    /** A free licence and its credit. Show the credit wherever the photo shows. */
-    photo?: { file: string; licence: string; licenceUrl?: string; credit?: string; pageUrl: string };
     readAt: string;
   };
   sits?: { town: string; state?: string; country: string; sourceUrl: string; readAt: string };
@@ -124,13 +123,6 @@ function linkOn(value: unknown, site: string): string | undefined {
   }
 }
 
-/** The licence's own page, from its name as Commons writes it: "CC BY-SA 3.0 de" is /licenses/by-sa/3.0/de/. */
-function licencePage(licence: string): string | undefined {
-  const cc = /^CC (BY(?:-SA)?) (\d\.\d)(?: ([a-z]{2}))?$/i.exec(licence);
-  if (cc) return `https://creativecommons.org/licenses/${cc[1].toLowerCase()}/${cc[2]}/${cc[3] ? `${cc[3].toLowerCase()}/` : ''}`;
-  return /^CC0\b/i.test(licence) ? 'https://creativecommons.org/publicdomain/zero/1.0/' : undefined;
-}
-
 /** The rows, or null when they could not be read. A table not created yet holds nothing, which is an answer. */
 async function rows(query: Query): Promise<Row[] | null> {
   try {
@@ -145,8 +137,11 @@ async function rows(query: Query): Promise<Row[] | null> {
 function whatItDoes(row: Row | undefined, now: Date): CompanyFacts['does'] {
   const value = object(row?.value);
   const sentence = text(value?.text);
-  const sourceUrl = linkOn(row?.source_url, 'www.sec.gov');
-  if (!row || !sentence || !sourceUrl || !isDay(row.as_of) || !within(row.as_of, REPORT_DAYS, now)) return undefined;
+  if (!row || !sentence) return undefined;
+  const article = linkOn(row.source_url, 'en.wikipedia.org');
+  if (article) return within(row.read_at, FACT_DAYS, now) ? { text: sentence, sourceUrl: article, readAt: String(row.read_at) } : undefined;
+  const sourceUrl = linkOn(row.source_url, 'www.sec.gov');
+  if (!sourceUrl || !isDay(row.as_of) || !within(row.as_of, REPORT_DAYS, now)) return undefined;
   return { text: sentence, ...(isDay(value?.period) ? { yearEnded: value.period } : {}), filed: row.as_of, sourceUrl, readAt: String(row.read_at) };
 }
 
@@ -160,18 +155,12 @@ function whoRunsIt(row: Row | undefined, now: Date): CompanyFacts['runs'] {
   const since = start && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(start) ? start : undefined;
   const article = text(value.wikipedia);
   const handle = text(value.linkedin);
-  const photo = object(value.photo);
-  const file = text(photo?.file);
-  const licence = text(photo?.licence);
-  const licenceUrl = licence ? licencePage(licence) : undefined;
-  const credit = text(photo?.credit);
   return {
     name, filed: row.as_of, sourceUrl, wikidataUrl: `https://www.wikidata.org/wiki/${person}`, readAt: String(row.read_at),
     ...(value.co === true ? { coChief: true as const } : {}),
     ...(since ? { since } : {}),
     ...(article && !/[/?#\s]/.test(article) ? { wikipediaUrl: `https://en.wikipedia.org/wiki/${article}` } : {}),
     ...(handle && /^[\w%-]{3,100}$/.test(handle) ? { linkedinUrl: `https://www.linkedin.com/in/${handle}/` } : {}),
-    ...(file && licence ? { photo: { file, licence, pageUrl: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replaceAll(' ', '_'))}`, ...(licenceUrl ? { licenceUrl } : {}), ...(credit ? { credit } : {}) } } : {}),
   };
 }
 

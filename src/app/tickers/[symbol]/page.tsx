@@ -113,7 +113,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // The stored sentence from its annual report, and its accounts from the SEC: a sample row is not a real company's read.
           whatItDoes={
             data.mode === 'supabase' && signal.sample !== true ? (
-              <Suspense fallback={<WhatItDoesLoading />}>
+              // An ASX company seldom has a sentence yet, so its card isn't promised while the read is out.
+              <Suspense fallback={tradingCurrency(signal.symbol) === 'USD' ? <WhatItDoesLoading /> : null}>
                 <WhatItDoes symbol={signal.symbol} />
               </Suspense>
             ) : undefined

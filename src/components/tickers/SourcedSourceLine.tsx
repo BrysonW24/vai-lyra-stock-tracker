@@ -16,6 +16,6 @@ export async function SourcedSourceLine({ symbol, readAt }: { symbol: string; re
   const [rows, company, money] = await Promise.all([readNewRows(symbol), tradingCurrency(symbol) === 'USD' ? readCompany(symbol).catch(() => null) : null, readMoneyOnce(symbol)]);
   const also = sourcesOf(rows);
   const facts = company?.facts;
-  const filed = Boolean(facts?.does || facts?.runs || facts?.insiders) || money?.state === 'ok';
+  const filed = Boolean(facts?.does?.filed || facts?.runs || facts?.insiders) || money?.state === 'ok';
   return <PriceSourceLine readAt={readAt} also={filed && !also.includes(FILINGS) ? [FILINGS, ...also] : also} />;
 }

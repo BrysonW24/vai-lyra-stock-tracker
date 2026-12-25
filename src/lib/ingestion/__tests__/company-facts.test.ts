@@ -56,10 +56,6 @@ describe('readCompanyFacts', () => {
     expect(facts.runs).toEqual({
       name: 'Lisa Su', filed: '2026-12-10', sourceUrl: FORM4, readAt: daysAgo(2), since: '2014-10-08', wikidataUrl: 'https://www.wikidata.org/wiki/Q2',
       wikipediaUrl: 'https://en.wikipedia.org/wiki/Lisa_Su', linkedinUrl: 'https://www.linkedin.com/in/lisasu/',
-      photo: {
-        file: 'Lisa Su & co.jpg', licence: 'CC BY-SA 3.0 de', licenceUrl: 'https://creativecommons.org/licenses/by-sa/3.0/de/', credit: 'Jo Bloggs',
-        pageUrl: 'https://commons.wikimedia.org/wiki/File:Lisa_Su_%26_co.jpg',
-      },
     });
     expect(facts.sits).toEqual({ town: 'Pittsburgh', state: 'PA', country: 'United States', sourceUrl: REPORT, readAt: daysAgo(2) });
     expect(facts.insiders?.months).toEqual([
@@ -102,6 +98,13 @@ describe('readCompanyFacts', () => {
     expect(await read([row])).toEqual({});
   });
 
+  it('gives a sentence from Wikipedia with its article and no filing day, and drops it once it is old', async () => {
+    const article = 'https://en.wikipedia.org/wiki/Halcyon_Grid';
+    const row = (days: number) => fact('does', { text: 'Builds batteries for the power grid.' }, { source_url: article, read_at: daysAgo(days) });
+    expect((await read([row(2)])).does).toEqual({ text: 'Builds batteries for the power grid.', sourceUrl: article, readAt: daysAgo(2) });
+    expect(await read([row(FACT_DAYS + 1)])).toEqual({});
+  });
+
   it('never passes on a link that is not on its source\'s own site', async () => {
     const facts = await read([
       fact('does', { text: 'Makes robots.' }, { source_url: 'https://www.sec.gov.example/report' }),
@@ -109,7 +112,7 @@ describe('readCompanyFacts', () => {
     ]);
     expect(facts.does).toBeUndefined();
     expect(facts.runs).toMatchObject({ name: 'Lisa Su' });
-    expect([facts.runs?.wikipediaUrl, facts.runs?.linkedinUrl, facts.runs?.photo]).toEqual([undefined, undefined, undefined]);
+    expect([facts.runs?.wikipediaUrl, facts.runs?.linkedinUrl]).toEqual([undefined, undefined]);
   });
 
   it('tells a read that failed from a company nothing is known about', async () => {

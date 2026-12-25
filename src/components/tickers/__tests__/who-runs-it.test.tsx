@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** "Who runs it" and "Who is buying and selling": roles never names, filed days, and a plain answer when there is nothing. */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompanyFacts, CompanyFactsRead } from '@/lib/ingestion/company-facts';
 import { WhoRunsIt, WhoRunsItLoading } from '../WhoRunsIt';
@@ -17,7 +17,6 @@ const SEC = 'https://www.sec.gov/Archives/edgar/data/7/';
 const runs: NonNullable<CompanyFacts['runs']> = {
   name: 'Marcus Hale', filed: '2026-12-10', sourceUrl: `${SEC}a.xml`, wikidataUrl: 'https://www.wikidata.org/wiki/Q2', readAt: '2026-12-21T04:00:00Z',
   wikipediaUrl: 'https://en.wikipedia.org/wiki/Marcus_Hale', linkedinUrl: 'https://www.linkedin.com/in/marcushale/',
-  photo: { file: 'Marcus Hale & co.jpg', licence: 'CC BY 2.0', licenceUrl: 'https://creativecommons.org/licenses/by/2.0/', credit: 'A. Sample', pageUrl: 'https://commons.wikimedia.org/wiki/File:Marcus_Hale_%26_co.jpg' },
 };
 const month = (name: string, bought: number, sold: number) => ({ month: name, bought, sold, soldOnPlan: 0, byRole: [] });
 const insiders: NonNullable<CompanyFacts['insiders']> = {
@@ -36,38 +35,19 @@ const headings = () => screen.getAllByRole('heading').map((heading) => heading.t
 const link = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href');
 
 describe('who runs it', () => {
-  it('names the chief executive, with both links and the photo\'s credit', async () => {
-    const { container } = await show({ runs });
+  it('names the chief executive, with both links', async () => {
+    await show({ runs });
     expect(headings()).toEqual(['Who runs it']);
     expect(screen.getByText('Marcus Hale')).toBeTruthy();
     expect(screen.getByText('Chief executive of Northwind Robotics')).toBeTruthy();
     expect([link('Wikipedia'), link('LinkedIn')]).toEqual([runs.wikipediaUrl, runs.linkedinUrl]);
     expect(link('Named in an SEC filing on 10 Dec 2026')).toBe(runs.sourceUrl);
     expect(link('Wikidata')).toBe(runs.wikidataUrl);
-    const photo = container.querySelector('img')!;
-    expect(photo.getAttribute('src')).toBe('https://commons.wikimedia.org/wiki/Special:FilePath/Marcus_Hale_%26_co.jpg?width=250');
-    expect(photo.getAttribute('referrerpolicy')).toBe('no-referrer');
-    expect(screen.getByText(/^Photo:/).textContent).toBe('Photo: A. Sample, CC BY 2.0, via Wikimedia Commons, cropped');
-    expect([link('CC BY 2.0'), link('Wikimedia Commons')]).toEqual([runs.photo!.licenceUrl, runs.photo!.pageUrl]);
-  });
-
-  it('shows initials and no credit when the photo does not load', async () => {
-    const { container } = await show({ runs });
-    fireEvent.error(container.querySelector('img')!);
-    expect(container.querySelector('img')).toBeNull();
     expect(screen.getByText('MH')).toBeTruthy();
-    expect(screen.queryByText(/^Photo:/)).toBeNull();
   });
 
-  it.each([['CC BY-SA 3.0 igo', 'MH'], ['CC0', ''], ['Public domain', '']])('with no licence link, a %s photo shows only when none is asked for', async (licence, stand) => {
-    const { container } = await show({ runs: { ...runs, photo: { ...runs.photo!, licence, licenceUrl: undefined } } });
-    expect(Boolean(container.querySelector('img'))).toBe(stand === '');
-    expect(Boolean(screen.queryByText('MH'))).toBe(stand === 'MH');
-    expect(Boolean(screen.queryByText(/^Photo:/))).toBe(stand === '');
-  });
-
-  it('with no photo and no pages: initials, no Wikipedia button, and a LinkedIn search for the name', async () => {
-    await show({ runs: { ...runs, photo: undefined, wikipediaUrl: undefined, linkedinUrl: undefined, coChief: true } });
+  it('with no pages: no Wikipedia button, and a LinkedIn search for the name', async () => {
+    await show({ runs: { ...runs, wikipediaUrl: undefined, linkedinUrl: undefined, coChief: true } });
     expect(screen.getByText('MH')).toBeTruthy();
     expect(screen.getByText('Co-chief executive of Northwind Robotics')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Wikipedia' })).toBeNull();

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** "What it does": the company's own sentence with its report, and a plain answer when there is none to show. */
+/** "What it does": the company's own sentence with its report, and no card when there is none to show. */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CompanyFactsRead } from '@/lib/ingestion/company-facts';
@@ -37,8 +37,8 @@ it('gives the day the report was filed when its year is not known', async () => 
   expect(screen.getByRole('link', { name: 'Written from its annual report, filed 12 Feb 2026' })).toBeTruthy();
 });
 
-it('draws nothing for a US company with no sentence certain enough', async () => {
-  expect((await show('EXA', { facts: {} })).container.innerHTML).toBe('');
+it.each(['EXA', 'EXA.AX'])('draws nothing for %s with no sentence certain enough', async (symbol) => {
+  expect((await show(symbol, { facts: {} })).container.innerHTML).toBe('');
 });
 
 it('still shows the sentence when only the rank by size could not be read', async () => {
@@ -52,11 +52,10 @@ it('says a failed read did not load, and offers to try again', async () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
 });
 
-it('says what Lyra does not have for an ASX company, and reads nothing', async () => {
-  await show('EXA.AX', { facts: {} });
-  expect(screen.getByText("Lyra can't say what this company does yet.")).toBeTruthy();
-  expect(screen.getByText('It reads annual reports filed in the US, and this company is listed on the ASX.')).toBeTruthy();
-  expect(read.company).not.toHaveBeenCalled();
+it('credits Wikipedia, with a link to the article, for an ASX company that has a sentence', async () => {
+  await show('EXA.AX', { facts: { does: { text: 'Builds batteries for the power grid.', sourceUrl: 'https://en.wikipedia.org/wiki/Example', readAt: does.readAt } } });
+  expect(screen.getByRole('region', { name: 'What it does' }).textContent).toBe('What it doesBuilds batteries for the power grid.From Wikipedia');
+  expect(screen.getByRole('link', { name: 'From Wikipedia' }).getAttribute('href')).toBe('https://en.wikipedia.org/wiki/Example');
 });
 
 it('holds its place, marked busy, while the facts are read', () => {

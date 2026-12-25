@@ -1,13 +1,12 @@
 'use client';
 
 import { ArrowUpRight } from 'lucide-react';
-import { useState } from 'react';
 import { Action, HeadlineRow, ICON, NOTICE_LINK } from '@/components/ScreenKit';
 import { ChartKeys, SplitBar } from '@/components/ScreenKitCharts';
 import type { CompanyFacts } from '@/lib/ingestion/company-facts';
 import { writtenDay } from '@/lib/local-day';
 import { CompanyCard } from './CompanyCard';
-import { BOUGHT, SOLD, footnoteLines, initials, linkedIn, monthStrip, photoSrc, photoToShow, readSpan, spanWords, tradeRows } from './who-runs-it';
+import { BOUGHT, SOLD, footnoteLines, initials, linkedIn, monthStrip, readSpan, spanWords, tradeRows } from './who-runs-it';
 
 const RUNS_TITLE = 'Who runs it';
 const TRADES_TITLE = 'Who is buying and selling';
@@ -17,31 +16,13 @@ type Insiders = NonNullable<CompanyFacts['insiders']>;
 
 const Out = () => <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="ml-[4px] shrink-0" />;
 
-function Person({ runs, companyName, photo, onPhotoFailed }: { runs: Runs; companyName: string; photo: Runs['photo']; onPhotoFailed: () => void }) {
+function Person({ runs, companyName }: { runs: Runs; companyName: string }) {
   const link = linkedIn(runs, companyName);
   return (
     <>
       <div className="flex items-center gap-[12px]">
         <span aria-hidden className="grid h-[56px] w-[56px] shrink-0 place-items-center overflow-hidden rounded-full bg-well text-body font-bold text-ink-2">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a small file on Wikimedia's own site; next/image would need Lyra to fetch and keep it.
-            <img
-              // A picture that failed before the page was ready never fires its error here, so it is checked once it is on the page.
-              ref={(el) => {
-                if (el && el.complete && el.naturalWidth === 0) onPhotoFailed();
-              }}
-              src={photoSrc(photo.file)}
-              alt=""
-              width={56}
-              height={56}
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover object-top"
-              onError={onPhotoFailed}
-            />
-          ) : (
-            initials(runs.name)
-          )}
+          {initials(runs.name)}
         </span>
         <span className="min-w-0">
           <b className="block break-words text-body font-semibold text-ink">{runs.name}</b>
@@ -90,30 +71,16 @@ function Trades({ insiders }: { insiders: Insiders }) {
   );
 }
 
-function PhotoCredit({ photo }: { photo: NonNullable<Runs['photo']> }) {
-  return (
-    <p className="break-words text-small text-ink-3">
-      Photo: {photo.credit ? `${photo.credit}, ` : ''}
-      {photo.licenceUrl ? <a href={photo.licenceUrl} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>{photo.licence}</a> : photo.licence}
-      {', via '}
-      <a href={photo.pageUrl} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>Wikimedia Commons</a>, cropped
-    </p>
-  );
-}
-
 /**
  * "Who runs it" with "Who is buying and selling", one card (mockups/ticker-v3.html, frames 1b and 3b). Either half
- * is left out when it is not known. The photo's credit shows only while the photo does.
+ * is left out when it is not known. Initials stand beside the name for now: no picture is loaded.
  */
 export function WhoRunsItCard({ companyName, runs, insiders }: { companyName: string; runs?: Runs; insiders?: Insiders }) {
-  const [photoFailed, setPhotoFailed] = useState(false);
-  const photo = photoFailed ? undefined : photoToShow(runs?.photo);
   return (
     <CompanyCard title={runs ? RUNS_TITLE : TRADES_TITLE}>
-      {runs ? <Person runs={runs} companyName={companyName} photo={photo} onPhotoFailed={() => setPhotoFailed(true)} /> : null}
+      {runs ? <Person runs={runs} companyName={companyName} /> : null}
       {runs && insiders ? <h2 className="pt-[8px] text-body font-[650] text-ink">{TRADES_TITLE}</h2> : null}
       {insiders ? <Trades insiders={insiders} /> : null}
-      {photo ? <PhotoCredit photo={photo} /> : null}
     </CompanyCard>
   );
 }

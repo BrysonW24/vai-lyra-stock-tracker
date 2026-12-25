@@ -51,9 +51,15 @@ describe('the source line', () => {
   it('names the SEC once when the accounts, the sentence or a filing is on the page', async () => {
     expect(await line()).toContain('Filings: SEC');
     mocks.money.mockResolvedValue({ state: 'none', symbol: 'NWR' });
-    mocks.company.mockResolvedValue({ facts: { does: { text: 'Makes robots.' } } });
+    mocks.company.mockResolvedValue({ facts: { does: { text: 'Makes robots.', filed: '2026-02-12' } } });
     cleanup();
     expect((await line()).match(/Filings: SEC/g)).toHaveLength(1);
+  });
+
+  it('does not credit the SEC for a sentence from Wikipedia', async () => {
+    mocks.money.mockResolvedValue({ state: 'none', symbol: 'NWR' });
+    mocks.company.mockResolvedValue({ facts: { does: { text: 'Builds batteries.' } } });
+    expect(await line()).not.toContain('SEC');
   });
 
   it.each(['runs', 'insiders'])('names it when only %s is on the page', async (fact) => {

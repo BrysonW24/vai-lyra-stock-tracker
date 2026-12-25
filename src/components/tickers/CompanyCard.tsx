@@ -11,17 +11,6 @@ export function CompanyCard({ title, busy = false, children }: { title: string; 
   );
 }
 
-/** What Lyra does not have, one sentence to a line, so the card is never blank. */
-export function NotHeld({ lines }: { lines: string[] }) {
-  return (
-    <div className="grid gap-[4px] text-sub text-ink-2">
-      {lines.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-    </div>
-  );
-}
-
 /** The stored facts could not be read just now, which is not the same as there being none. */
 export function CompanyUnread({ title, message }: { title: string; message: string }) {
   return (
