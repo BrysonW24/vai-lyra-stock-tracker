@@ -32,7 +32,7 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { describeHoldings, getWorldSnapshot, YAHOO_SUFFIXES } from '@/lib/world/fetch';
 import { instrumentsMentioned } from '@/lib/world/instruments';
 import { ipoCalendar, marketHeadlines, newsFactsText, type Headline, type IpoListing } from '@/lib/world/news';
-import { dayFact, formatChange, formatLevel, themeFactsText, worldFactsText } from '@/lib/world/text';
+import { dayFact, formatChange, formatLevel, themeFactsText, unfinishedFact, UNLESS_UNFINISHED, worldFactsText } from '@/lib/world/text';
 import { parseSymbols } from './commands';
 import { figuresCard, type CannotWrite, type FiguresCard } from './figures-card';
 import type { CircleMember, Turn } from './store';
@@ -145,7 +145,7 @@ function holdingLine(symbol: string, move: InstrumentMove | null, engine: Engine
   if (move.change20d !== null) parts.push(`20 sessions ${formatChange(move.change20d, move.unit)}`);
   if (move.fromHigh !== null) parts.push(move.fromHigh >= 0 ? 'at its 3-month high' : `${Math.abs(move.fromHigh).toFixed(1)}% below its 3-month high`);
   if (engine) parts.push(`Lyra engine score ${engine.score}/100 (${engine.status.replace(/_/g, ' ')}${engine.rsi !== null ? `, RSI ${engine.rsi}` : ''})`);
-  return `- ${parts.join(', ')}`;
+  return `- ${parts.join(', ')}${unfinishedFact(move)}`;
 }
 
 function readFactsText(read: PublishedRead | null): string {
@@ -263,7 +263,7 @@ export async function converse(
   const computed = [snapshot ? worldFactsText(snapshot) : 'WORLD MARKETS: could not be read this time.', readFactsText(read)].filter(Boolean).join('\n\n');
   // Headlines are what outlets wrote, not figures Lyra computed - they sit apart, under their own label.
   const reported = newsFactsText(headlines, ipos);
-  const theirs = holdingLines.length ? `THEIR HOLDINGS AND NAMES THEY ASKED ABOUT (daily closes, computed just now):\n${holdingLines.map((entry) => entry.line).join('\n')}` : '';
+  const theirs = holdingLines.length ? `THEIR HOLDINGS AND NAMES THEY ASKED ABOUT (daily closes, ${UNLESS_UNFINISHED}; computed just now):\n${holdingLines.map((entry) => entry.line).join('\n')}` : '';
   const computedParts = [LYRA_IDENTITY, CIRCLE_ROLE, LYRA_GUARDRAILS, CIRCLE_FORMAT, `CONTEXT (computed by code just now):\n${computed}`, memberBlock(member), theirs, snapshot ? themeFactsText(snapshot, question) : ''];
   const system = composeSystem([
     ...computedParts.slice(0, 5),

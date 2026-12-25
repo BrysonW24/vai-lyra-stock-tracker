@@ -14,6 +14,7 @@ import { ModelVerdict } from '@/components/models/ModelVerdict';
 import {
   buildRun,
   getModel,
+  modelOn,
   RECOMMENDED_CONFIG,
   type LabConfig,
   type RunData,
@@ -133,7 +134,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     [data, ew],
   );
 
-  const model = getModel(config.modelKey);
+  const model = modelOn(getModel(config.modelKey), ew);
   const outcome = model.outcomes.find((o) => o.key === config.outcomeKey);
 
   function onChange(patch: Partial<LabConfig>) {
@@ -262,7 +263,9 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
       {/* Before a run the page is a reading page: heading and question centred, as the others are. */}
       <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
-        <PageHeader title="Model Lab" />
+        {/* The drawn head has its back arrow. It returns to the page the reader came from, and to Learn
+            (where the lab is listed) when they opened it from outside Lyra. */}
+        <PageHeader title="Model Lab" backFallback="/education" />
       </div>
 
       {run ? (

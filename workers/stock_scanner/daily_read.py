@@ -49,10 +49,12 @@ from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.feedback import buttons_live, message_keyboard
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.move_wording import move_wording
 from workers.stock_scanner.open_model import PROVIDERS
 from workers.stock_scanner.read_meaning import ReadMeaning, names_for, status_word
 from workers.stock_scanner.supabase_repo import _NO_ECHO, SupabaseRepository
 from workers.stock_scanner.scheduled_send import CAPPED, send_counted
+from workers.stock_scanner.score_label import SCORE_UNTESTED
 
 LOGGER = get_logger("stock_scanner.daily_read")
 
@@ -136,10 +138,10 @@ GROUP_NAMES = {
 
 SYSTEM_PROMPT = """You write the daily read for Lyra, a research tool that scans US-listed technology stocks once an hour (the facts say how many were scanned; state no other count). The reader is the person who built it: an Australian private investor who reads this in the evening, after the US session has closed and before the next one opens, and wants a genuine, plain-English read of what that session meant - not a recap of figures he can already see in the block printed under your text.
 
-How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off tends to raise them. Statuses at the close: strong setup (the engine's highest-conviction early-turn reading), watchlist setup (one that is forming), weakening (the score fell sharply on the closing bar), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
+How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off tends to raise them. Statuses at the close: strong setup (the engine's reading that a beaten-down name is turning up; of strong setups the reader is told "<<SCORE_UNTESTED>>", so never call one proven, high-conviction or likely to rise), watchlist setup (one that is forming), weakening (the score fell sharply on the closing bar), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
 
 Rules that code checks after you write - a sentence that breaks one is deleted before the reader sees it:
-1. Use only the facts provided. Quote a figure exactly as written there, with its unit, and only about the ticker or measure it was stated for. Never round, average, add, subtract, compare arithmetically or otherwise derive a figure of your own. To convey size without a figure, use words (broad, narrow, modest, sharp).
+1. Use only the facts provided. Quote a figure exactly as written there, with its unit, and only about the ticker or measure it was stated for. Write a move the way a person says it: "the group rose N%" or "it led the group, up N%". Never "with up N%", "posting up N%" or "a move of down N%". Never round, average, add, subtract, compare arithmetically or otherwise derive a figure of your own. To convey size without a figure, use words (broad, narrow, modest, sharp).
 2. Refer to a stock by its ticker exactly as written in the facts, and name only tickers that appear there.
 3. You have no news feed. Do not explain a move with an event, an earnings report, a headline or a cause unless the facts state it. Say what happened, not why it happened.
 4. No advice and no predictions: nothing about what to buy, sell, hold, add, trim, wait for or expect next. Describe what happened and what it means for the setups Lyra tracks.
@@ -150,6 +152,8 @@ Write five to eight short sentences of plain prose that read well on a phone, in
 READ_REQUEST = "Facts for the session:\n<facts>\n{facts}\n</facts>\n\nWrite the read."
 # Which prompt wrote a read: stored on its generation row, so a change in the reviews can be traced
 # to a change in the prompt (generation_record.py).
+# The reader's own line about the score, from the one contract, so the writer and the message say the same.
+SYSTEM_PROMPT = SYSTEM_PROMPT.replace("<<SCORE_UNTESTED>>", SCORE_UNTESTED)
 PROMPT_VERSION = prompt_version(JOB_NAME, SYSTEM_PROMPT, READ_REQUEST)
 
 
@@ -827,7 +831,9 @@ def figure_sections(facts: SessionFacts) -> list[str]:
     lines = ["🎯 " + _b(f"Setups at the close · {counts.get('strong_setup', 0)} strong · {counts.get('watchlist_setup', 0)} on watch")]
     # One line of meaning under the heading: the raw scores meant nothing to the reader (2026-10-08).
     lines.append(_h("strong = beaten-down name turning up · watch = one forming"))
+    lines.append(_h(SCORE_UNTESTED))
     lines.append(_h(f"Previous close: {facts.prior_strong} strong · {facts.prior_watch} on watch"))
+    before_changes = len(lines)
     for mark, label, items in (
         ("⬆️", "New strong", facts.newly_strong),
         ("⬇️", "Left strong", facts.lost_strong),
@@ -842,7 +848,7 @@ def figure_sections(facts: SessionFacts) -> list[str]:
     for mark, label, items in (("📈", "Firming", facts.score_risers), ("📉", "Fading", facts.score_fallers)):
         if items:
             lines.append(_h(f"{mark} {label}: " + ", ".join(i.symbol for i in items)))
-    if len(lines) == 3:
+    if len(lines) == before_changes:
         lines.append("No status changes over the session")
     sections.append("\n".join(lines))
 
@@ -976,7 +982,8 @@ def narrate(sheet: FactSheet, *, model: str, effort: str) -> Narration:
 def guarded_narration(base: Narration, text: str, sheet: FactSheet) -> Narration:
     """What a writer's text becomes once the guard has read it - the same step whichever model
     wrote it. Nothing a model writes is trusted before this."""
-    verdict = guard_ai_read(text, sheet)
+    # The wording first, so the guard judges the words a reader gets.
+    verdict = guard_ai_read(move_wording(text), sheet)
     if verdict.removed:
         LOGGER.warning("guard removed %d sentence(s): %s", len(verdict.removed), ", ".join(sorted(set(verdict.categories))))
     if not verdict.ok:

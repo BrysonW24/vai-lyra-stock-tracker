@@ -6,6 +6,8 @@ import { locationBandWord, macdBandWord, rsiBandWord, volumeBandWord } from '@/l
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { ScoreBar } from '@/components/visual/SharedVisuals';
 import { isKnown } from '@/lib/score-words';
+import { dayLabel } from '@/lib/local-day';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /**
  * Setup read - the decision panel that replaced the fabricated 7-bar "score history"
@@ -65,6 +67,8 @@ export function SetupScorecard({ signal, solo = false }: { signal: SignalRow; so
       <div className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Setup read · oversold-recovery</p>
         <p className="text-sm leading-snug text-ink-2">{verdict.line}</p>
+        {/* "Valid" is the engine's word for the setup, not a result: the label says what the score has shown. */}
+        <ScoreLabel />
         <p className="text-xs text-ink-3">{inBand} of {factors.length} factors in band</p>
       </div>
       <ScoreBar
@@ -79,6 +83,11 @@ export function SetupScorecard({ signal, solo = false }: { signal: SignalRow; so
         {isKnown(signal.score) ? `Five factors, scored server-side and summed to the ${signal.score}.` : 'No score yet, so no factor is summed.'} A high score means beaten-down and turning up,
         not breaking out. Research only, never advice.
       </p>
+      {isKnown(signal.score) && !signal.sample ? (
+        <p className="text-xs leading-snug text-ink-3" data-score-from>
+          Worked out by Lyra from Yahoo Finance prices{signal.scoredDay ? ` to ${dayLabel(signal.scoredDay)}` : ''}
+        </p>
+      ) : null}
       <TrackRecordLink />
     </section>
   );

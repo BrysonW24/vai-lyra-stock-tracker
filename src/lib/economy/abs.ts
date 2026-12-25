@@ -115,6 +115,8 @@ export interface AbsFetchOptions {
   maxAttempts?: number;
   /** Injectable backoff sleep, so tests never wait on the clock. */
   sleep?: (ms: number) => Promise<void>;
+  /** Called when the ABS did not answer. "No records" (404) is an answer. */
+  onNoAnswer?: () => void;
 }
 
 /** Build the request URL for a spec. Exported so a test can assert the key order. */
@@ -166,6 +168,7 @@ export async function fetchAbsSeries(
       { policy: { maxAttempts: options.maxAttempts ?? 2 }, sleep: options.sleep },
     );
   } catch {
+    options.onNoAnswer?.();
     return [];
   }
 }

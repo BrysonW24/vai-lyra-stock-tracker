@@ -444,7 +444,7 @@ Beside a card, for that action and rule version:
 - Under 20 resolved: "Still measuring - 7 of 20", and no percentage
   (`MIN_SAMPLE_FOR_CONFIDENCE`, `src/lib/track-record.ts:42`).
 - One count per symbol per episode. The hourly scan repeating itself is not a new sample.
-- Never the illustrative figures in `src/lib/strategy.ts` or `src/lib/outcomes.ts`.
+- Never an illustrative or made-up figure.
 - A rule change starts a new record. The old one stays visible.
 
 Suggested order: record recommendations without showing them for at least 20 trading days, then

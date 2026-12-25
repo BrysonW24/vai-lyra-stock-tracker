@@ -3,17 +3,25 @@
 import { useEffect, useState } from 'react';
 import { Segmented } from '@/components/ScreenKitForms';
 import { chooseTourBook, loadTourBook, PORTFOLIO_CHANGED_EVENT, TOUR_BOOK_EVENT, type TourBook } from '@/lib/local-portfolio';
+import { rememberTour, TOUR_BOOK_COOKIE } from '@/lib/looking-around';
+
+/** What creating an account brings with it: the holdings kept on this device. */
+export const comeAlong = (held: number) => (held === 1 ? 'Your holding comes along' : `Your ${held} holdings come along`);
 
 /**
  * Which holdings a visitor looking around is shown: the sample book, or the ones kept on this device.
- * It is the sample until this browser has been read, as the page the server sent is.
+ * Until this browser has been read it is `start`, what the server drew: the one this browser last showed.
  */
-export function useTourBook(): TourBook {
-  const [book, setBook] = useState<TourBook>('sample');
+export function useTourBook(start: TourBook = 'sample'): TourBook {
+  const [book, setBook] = useState<TourBook>(start);
   useEffect(() => {
-    const read = () => setBook(loadTourBook());
+    const show = (next: TourBook) => {
+      setBook(next);
+      rememberTour(TOUR_BOOK_COOKIE, next);
+    };
+    const read = () => show(loadTourBook());
     // A tap carries its own choice, so a browser that keeps nothing still shows it for this page.
-    const chosen = (event: Event) => setBook((event as CustomEvent<TourBook>).detail);
+    const chosen = (event: Event) => show((event as CustomEvent<TourBook>).detail);
     read();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, read);
     window.addEventListener(TOUR_BOOK_EVENT, chosen);

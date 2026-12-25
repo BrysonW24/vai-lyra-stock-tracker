@@ -88,7 +88,7 @@ describe('Simple home leads with the reader’s names', () => {
   it('shows up to three ones to watch, each leading with its price and move and opening the stock, with no score and no prefetch', () => {
     render(<AllWidgets {...props} />);
     const section = screen.getByRole('heading', { name: 'Ones to watch' }).closest('section') as HTMLElement;
-    const rows = within(section).getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
+    const rows = within(section).getAllByRole('listitem').filter((row) => !within(row).queryByText(/^(Open radar|Ask about this)$/));
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(3);
     expect(section.textContent).not.toContain('No Signal');
@@ -141,9 +141,9 @@ describe('award words, as the awards page writes them', () => {
 });
 
 describe('an empty live news feed on first Home', () => {
-  it('does not draw an empty What moved card', () => {
+  it('does not draw an empty Biggest moves card', () => {
     render(<AllWidgets {...props} />);
-    expect(screen.queryByRole('heading', { name: 'What moved' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Biggest moves/ })).toBeNull();
     expect(screen.queryByText(/No headlines yet/)).toBeNull();
   });
 });

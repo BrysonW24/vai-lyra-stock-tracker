@@ -278,7 +278,7 @@ trustworthy is that **every published number is measured against reality** and t
 is auditable (`workers/stock_scanner/outcome_job.py`).
 
 - **Label** each `strong_setup` / `watchlist_setup` with forward returns at **1d/5d/20d/60d**
-  (7/35/140/420 bars) computed from the **same stored candles** that scored it - no re-fetch, no
+  (the setup's own hour, that many trading days on by its exchange's calendar) computed from the **same stored candles** that scored it - no re-fetch, no
   backtest data, so it is reproducible (`outcome_job.py:32-39`, `outcome_engine.py:178`).
 - **Track record** aggregates real win rate + average return; it is **measured-only or empty** -
   it never falls back to a decorative number (`src/lib/track-record.ts:6-13`).
@@ -312,7 +312,7 @@ give you.
 A nightly Python worker turns the outside world into evidence-linked ideas - **deterministically**
 (`workers/scout/main.py`). It pulls a registry of **37 free sources**
 (`content/scout-sources.jsonl`: 36 open RSS and 1 API on a free Finnhub key), **attaches** each item
-to the vertical map by pure keyword/entity matching, **clusters** the unmapped remainder, and
+to a theme by whole names and phrases, **clusters** the stories that touch nothing on the map, and
 files idea cards.
 
 **The promotion bar (why it is trustworthy, not noisy):** an entity is promoted only when it
@@ -488,7 +488,7 @@ codebase already enforces (`run-agent.ts` `trade_readiness`, `v0.49.0`).
 | Unspecified relevance defaults to | 100 | `dispatch.ts:750` |
 | Scout promotion bar | >= 3 items from >= 2 sources / 14d | `cluster.py:37-38` |
 | Scout confidence | min(90, 20+10*items+5*sources) | `cluster.py:96` |
-| Outcome horizons | 1d/5d/20d/60d = 7/35/140/420 bars | `outcome_job.py:35` |
+| Outcome horizons | 1d/5d/20d/60d = the setup's own hour, 1/5/20/60 trading days on by its exchange's calendar. Results saved before this rule first ran were read 7/35/140/420 hourly bars on and stand as saved; each row names the results read by the calendar | `outcome_days.py` |
 | AI default max tokens | 300 | `gateway.ts:90` |
 | House-key budget | 2000/run, 250000/day | `credentials.ts` budget |
 | Market-hours guard | 09:00-16:30 ET, Mon-Fri | `scheduler_guard.py:13-15` |

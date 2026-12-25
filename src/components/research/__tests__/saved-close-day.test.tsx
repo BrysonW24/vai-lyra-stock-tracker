@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a> }));
 
 import { ResearchQueueView, type CurrentSnapshot } from '@/components/research/ResearchQueueView';
-import { toggleSave } from '@/lib/research-queue';
+import { SaveButton } from '@/components/research/SaveButton';
+import { loadQueue, toggleSave } from '@/lib/research-queue';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 // The screen checks a close against the clock, so the clock is held at the morning this price was read: Thu 17 Dec, 9:30am Sydney.
@@ -31,7 +32,7 @@ describe('/saved close day', () => {
   it('says Wed 16 Dec under the list and Now on the row, never the 17th the price was read', async () => {
     keep('AAA');
     const { container } = render(<ResearchQueueView current={read} watchlist={[]} mode="solo" />);
-    await waitFor(() => expect(container.textContent).toContain('Scores at the last close, Wed 16 Dec'));
+    await waitFor(() => expect(container.textContent).toContain('Scores at the last close, Wed 16 Dec, from Yahoo Finance prices.'));
     fireEvent.click(screen.getByText('Triple A'));
     expect(screen.getByText('Now')).toBeTruthy();
     expect(container.textContent).not.toMatch(/17 Dec/);
@@ -43,7 +44,7 @@ describe('/saved close day', () => {
     // BBB's session is still open, so the two names share no close for the line under the list.
     const two = { ...read, BBB: { ...read.AAA!, companyName: 'Triple B', priceFinal: false } };
     const { container } = render(<ResearchQueueView current={two} watchlist={[]} mode="solo" />);
-    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan.'));
+    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan of Yahoo Finance prices.'));
     expect(screen.getByText('Now, Wed 16 Dec')).toBeTruthy();
     // The open session's price says its own time, never Now.
     expect(screen.getByText('16:30 New York')).toBeTruthy();
@@ -57,7 +58,7 @@ describe('/saved close day', () => {
     // BBB was last scanned on Fri 4 Dec; AAA is at Wednesday's close. They share no close.
     const two = { ...read, BBB: { ...read.AAA!, companyName: 'Triple B', closeAt: '2026-12-04T21:00:00Z', priceDay: '2026-12-04' } };
     const { container } = render(<ResearchQueueView current={two} watchlist={[]} mode="solo" />);
-    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan.'));
+    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan of Yahoo Finance prices.'));
     expect(screen.getByText('Now, Wed 16 Dec')).toBeTruthy();
     expect(screen.getByText('Fri 4 Dec close')).toBeTruthy();
     expect(screen.queryByText('Now')).toBeNull();
@@ -67,8 +68,43 @@ describe('/saved close day', () => {
     keep('AAA');
     const old = { AAA: { ...read.AAA!, closeAt: '2026-12-04T21:00:00Z', priceDay: '2026-12-04' } };
     const { container } = render(<ResearchQueueView current={old} watchlist={[]} mode="solo" />);
-    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan.'));
+    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan of Yahoo Finance prices.'));
     expect(screen.getByText('Fri 4 Dec close')).toBeTruthy();
     expect(screen.queryByText(/^Now/)).toBeNull();
   });
+});
+
+describe('the day a saved price was from', () => {
+  const show = (item: Partial<Parameters<typeof toggleSave>[0]>, current: Record<string, CurrentSnapshot> = read) => {
+    // Tapped on Sunday 13 December in Sydney.
+    toggleSave({ symbol: 'AAA', kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: '2026-12-13T01:00:00Z', ...item });
+    return render(<ResearchQueueView current={current} watchlist={[]} mode="solo" />).container.textContent;
+  };
+
+  it("names the price's own session, not the day of the tap", () => {
+    const text = show({ savedPriceDay: '2026-12-11', savedPriceFinal: true, savedScoreDay: '2026-12-11' });
+    expect(text).toContain('When saved, Fri 11 Dec close');
+    expect(text).toContain('score 60 · $100');
+  });
+
+  it('gives no day to a save from before the day was kept', () => {
+    expect(show({})).toMatch(/When saved(?!,)/);
+  });
+
+  it('says which close the score counts to beside a price from an open session', () => {
+    expect(show({ savedPriceDay: '2026-12-11', savedPriceFinal: false, savedScoreDay: '2026-12-10' })).toContain('When saved, Fri 11 Dec sessionscore 60 (Thu 10 Dec close) · $100');
+    cleanup();
+    window.localStorage.clear();
+    expect(show({}, { AAA: { ...read.AAA!, priceFinal: false, scoreDay: '2026-12-15' } })).toContain('score 72 (Tue 15 Dec close)');
+  });
+});
+
+it("keeps the day of the price and the score with a save, and none when they are not known", () => {
+  render(<SaveButton symbol="AMD" price={100} score={60} priceDay="2026-12-11" priceFinal scoreDay="2026-12-11" />);
+  fireEvent.click(screen.getByRole('button'));
+  expect(loadQueue()[0]).toMatchObject({ symbol: 'AMD', savedPriceDay: '2026-12-11', savedPriceFinal: true, savedScoreDay: '2026-12-11' });
+  cleanup();
+  render(<SaveButton symbol="MSFT" price={100} score={60} />);
+  fireEvent.click(screen.getByRole('button'));
+  expect(loadQueue()[0]).not.toHaveProperty('savedPriceDay');
 });

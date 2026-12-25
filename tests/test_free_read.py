@@ -92,3 +92,24 @@ def test_the_prompt_is_versioned_and_plainly_written():
     assert fr.PROMPT_VERSION.startswith("market_read@") and len(fr.PROMPT_VERSION) == len("market_read@") + 12
     assert "—" not in fr.MARKET_READ_PROMPT and "–" not in fr.MARKET_READ_PROMPT
     assert "No advice and no predictions" in fr.MARKET_READ_PROMPT and "never write a number as a word" in fr.MARKET_READ_PROMPT
+
+
+def test_a_move_reads_as_a_sentence_and_no_figure_changes():
+    plain = {
+        "PANW led that group with up 6.6%.": "PANW led that group, up 6.6%.",
+        "NVDA carried semiconductors, posting up 3.2%.": "NVDA carried semiconductors, up 3.2%.",
+        "ABNB posted down 7.6%.": "ABNB finished down 7.6%.",
+        "It held. With up 6.6%, PANW led.": "It held. Up 6.6%, PANW led.",
+    }
+    for written, wanted in plain.items():
+        assert fr.plain_moves(written) == wanted
+    for fine in (GOOD, "PANW rose while posting up 3.2%.", "It split, with the group up 2.4%.", "Two names with 3 strong days."):
+        assert fr.plain_moves(fine) == fine
+
+
+def test_the_published_read_has_its_moves_tidied_before_the_guard_reads_it(monkeypatch):
+    _keys(monkeypatch)
+    odd = GOOD.replace("with the group up 2.4% on average and PANW up 5.0%", "and PANW led that group with up 5.0%")
+    monkeypatch.setattr(om.requests, "post", Recorder(FakeResponse(payload=chat(odd))))
+    narration, _tried = fr.narrate_open(_sheet(), om.parse_chain("groq:openai/gpt-oss-120b"))
+    assert "PANW led that group, up 5.0%" in narration.text and "with up" not in narration.text

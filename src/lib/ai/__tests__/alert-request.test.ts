@@ -94,7 +94,7 @@ describe('what Lyra offers for it', () => {
       'I can set a price alert on NVDA at US$150.00.',
       'Lyra checks each hourly close and tells you when one crosses it, up or down.',
       'It was US$172.30 at the last check.',
-      'This also adds NVDA to your watchlist, with its usual move alerts.',
+      'This also adds NVDA to your watchlist.',
       'Confirm below and it is done - you can undo it.',
     ].join('\n'));
   });
@@ -137,6 +137,28 @@ describe('what Lyra offers for it', () => {
     expect(reply.offer).toBeNull();
     expect(reply.text).toContain(words);
     expect(reply.text.endsWith('Nothing was set.')).toBe(true);
+  });
+
+  it('never promises an alert to a reader whose settings send none', () => {
+    const held = 'Your account gets the daily reads only, so no alert will be sent.';
+    const reply = say('Tell me if NVDA drops below $200', { held });
+    expect(reply.offer).toEqual({ type: 'set_level', symbol: 'NVDA', level: 200, silent: true });
+    expect(reply.text).toBe([
+      'I can save a price level on NVDA at US$200.00.',
+      held,
+      'It is already below that, at US$172.30.',
+      'This also adds NVDA to your watchlist.',
+      'Confirm below and it is done - you can undo it.',
+    ].join('\n'));
+    expect(say('Tell me if AMD drops below $80', { held }).text).toBe(`Your AMD level is already set at US$80.00.\n${held}`);
+  });
+
+  it('says so when the reader turned that one name off, and only for that name', () => {
+    const reply = say('Tell me if NVDA drops below $200', { off: ['NVDA'] });
+    expect(reply).toMatchObject({ offer: { symbol: 'NVDA', silent: true }, link: { href: '/watchlist' } });
+    expect(reply.text).toContain('I can save a price level on NVDA at US$200.00.\nYour alerts about this name are off, so no alert will be sent.\n');
+    expect(reply.text).not.toContain('tells you when');
+    expect(say('Tell me if NVDA drops below $200', { off: ['AMD'] }).text).toContain('tells you when');
   });
 
   it('offers no card for a level that is already set', () => {

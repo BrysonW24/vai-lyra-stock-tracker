@@ -2,7 +2,7 @@
 /** "Your holdings in depth": the one card that replaced the three holdings boards on Home. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PortfolioHolding, SignalRow } from '@/types/scanner';
 import { demoDashboardData } from '@/lib/demo-data';
 
@@ -22,6 +22,10 @@ vi.mock('@/components/HoldingIntelSlide', () => ({ HoldingIntelSlide: () => null
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
 import { HOLDINGS_ON_HOME, SimpleHoldings } from '@/components/simple/SimpleHoldings';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-06-03T02:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 afterEach(() => cleanup());
 
@@ -60,6 +64,17 @@ describe('Your holdings in depth', () => {
     expect(rows[2]).toContain('100% of AUD');
     expect(rows[2]).toContain('Move not read');
     expect(rows[2]).not.toMatch(/today|on Tuesday|last session/);
+  });
+
+  it('prints no move for a holding whose move came with no day', () => {
+    const holdings = [holding('NVDA', { portfolioWeight: 60 }), holding('MSFT', { portfolioWeight: 40 })];
+    // NVDA's row carries a move and no day or time at all.
+    const signals = [signal('NVDA', { priceChange1d: 1.9, priceDay: undefined, lastUpdated: '' }), signal('MSFT', { priceChange1d: -0.4 })];
+    const { container } = render(<SimpleHoldings holdings={holdings} signals={signals} tickers={demoDashboardData.tickers} />);
+    const rows = [...container.querySelectorAll('ul > li')].map((row) => row.textContent ?? '');
+    expect(rows[0]).toContain('Day not known');
+    expect(rows[0]).not.toMatch(/1\.9%|last session/);
+    expect(rows[1]).toContain('-0.4% on Tuesday');
   });
 
   it('opens a row in place to its money, score and risk, in the holding\'s own currency, and loads the chart only then', async () => {

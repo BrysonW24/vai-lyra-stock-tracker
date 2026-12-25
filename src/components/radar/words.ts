@@ -1,17 +1,35 @@
+import { dateWords } from '@/lib/date-words';
 import { dayMove } from '@/lib/day-move';
 import { formatSignedPercent } from '@/lib/format';
 import { moveDayWords } from '@/lib/home-words';
+import { dayLabel } from '@/lib/local-day';
 import { figuresShown, type TickerPageMode } from '@/lib/ticker-screen';
 import type { SignalRow } from '@/types/scanner';
 
 /** "9:05am, 13 Dec" in the given zone. */
 export function scannedWords(iso: string, timeZone: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const parts = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, day: 'numeric', month: 'short', timeZone }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((piece) => piece.type === type)?.value ?? '';
-  return `${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()}, ${part('day')} ${part('month')}`;
+  const at = dateWords(new Date(iso), timeZone);
+  return at ? `${at.clock.replace(' ', '')}, ${at.day} ${at.month}` : '';
 }
+
+/**
+ * What the count at the top is of. A daily score belongs to a close, however late its prices were read, so the
+ * label names that close; when the names closed on different days no one day is claimed. A stored scan's rows
+ * know only when they were scanned.
+ */
+export function scoredLabel(signals: readonly SignalRow[], readToday: boolean): string {
+  const real = signals.filter((signal) => !signal.sample);
+  if (!allDaily(real)) return readToday ? 'Scanned today' : 'Last scan';
+  const days = new Set(real.map((signal) => signal.scoredDay));
+  const [day] = [...days];
+  return days.size === 1 && day ? `Scored at the ${dayLabel(day)} close` : "Scored at each name's last close";
+}
+
+/** Every real row was scored from daily closes and knows which one, so its time is when prices were read, not a scan's. */
+export const allDaily = (signals: readonly SignalRow[]): boolean => {
+  const real = signals.filter((signal) => !signal.sample);
+  return real.length > 0 && real.every((signal) => signal.scoredOn === 'daily' && Boolean(signal.scoredDay));
+};
 
 /** A day's move that was not read. Never drawn as +0.0%: a missing figure is not a flat day. */
 export const MOVE_NOT_READ = 'Move not read';

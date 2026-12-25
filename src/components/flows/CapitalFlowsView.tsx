@@ -9,10 +9,12 @@ import { SourceLink } from '@/components/SourceLink';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { formatCompactCurrency, formatCurrency, formatShares } from '@/lib/format';
 import type { InsiderFeed } from '@/lib/emerging-winner/flow';
+import { insiderRoleLine, insiderWord } from '@/lib/emerging-winner/insider-words';
 
 /**
  * Insiders and expansion as explore-flows.html draws it: the count in a card, the chips, then one feed
- * grouped by week. Every row is a trade from a stored SEC Form 4, so nothing here carries the render's
+ * grouped by week. A row leads with who traded where the filing says ("Director bought"), else "Insider".
+ * Every row is a trade from a stored SEC Form 4, so nothing here carries the render's
  * "Example data" label: its first frame is invented, and this page shows only what was filed.
  */
 
@@ -91,20 +93,24 @@ export function CapitalFlowsView({
                         <details className="group">
                           <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-[12px] py-[8px] [&::-webkit-details-marker]:hidden">
                             <TickerLogo symbol={tx.symbol} companyName={nameOf(tx)} size={36} drawn />
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-body font-semibold text-ink">{tx.side === 'buy' ? 'Insider bought' : 'Insider sold'}</span>
-                              <span className="block break-words text-xs text-ink-3">{who(tx)}</span>
-                            </span>
-                            <span className="shrink-0 text-right font-mono tabular-nums">
-                              {/* Green for a purchase and red for a sale, with the word in the row's title as well. */}
-                              <span className={`block text-body font-semibold ${tx.side === 'buy' ? 'text-positive' : 'text-negative-soft'}`}>
-                                US{formatCompactCurrency(tx.value_usd)}
+                            {/* A word is never broken: where the longest one does not fit beside the amount, the amount goes under. */}
+                            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[12px]">
+                              <span className="min-w-min flex-1">
+                                <span className="block text-body font-semibold text-ink">{insiderWord(tx.role)} {tx.side === 'buy' ? 'bought' : 'sold'}</span>
+                                <span className="block break-words text-xs text-ink-3">{who(tx)}</span>
                               </span>
-                              <span className="block font-sans text-xs text-ink-3">{day.format(new Date(tx.filed))}</span>
-                            </span>
+                              <span className="ml-auto shrink-0 text-right font-mono tabular-nums">
+                                {/* Green for a purchase and red for a sale, with the word in the row's title as well. */}
+                                <span className={`block text-body font-semibold ${tx.side === 'buy' ? 'text-positive' : 'text-negative-soft'}`}>
+                                  US{formatCompactCurrency(tx.value_usd)}
+                                </span>
+                                <span className="block font-sans text-xs text-ink-3">Filed {day.format(new Date(tx.filed))}</span>
+                              </span>
+                            </div>
                             <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
                           </summary>
                           <div className="mb-[12px] grid gap-[6px] rounded-control bg-ground p-[12px] text-sub text-ink">
+                            {insiderRoleLine(tx.role) && <p>{insiderRoleLine(tx.role)}</p>}
                             <p>Filed {date.format(new Date(tx.filed))}</p>
                             <p>{tx.date ? `Traded ${date.format(new Date(tx.date))}` : 'Trade date not recorded'}</p>
                             <p>{formatShares(tx.shares)} shares at US${price.format(tx.price_usd)}</p>

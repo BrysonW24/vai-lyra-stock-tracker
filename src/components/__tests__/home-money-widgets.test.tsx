@@ -152,7 +152,6 @@ describe('What to check next', () => {
     expect(html).toContain('Nothing new');
   });
 
-  const friday = { open: false, day: 'Friday' };
   /** Each row's words, without the letter a logo falls back to. */
   const rowsOf = (html: string) =>
     html.split('<li').slice(1).map((part) => `<li${part}`.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[A-Z] (?=[A-Z])/, ''));
@@ -161,19 +160,18 @@ describe('What to check next', () => {
     const at = (scoreDelta: number) =>
       rowsOf(renderToStaticMarkup(
         <SimpleCheckNext
-          signals={[{ symbol: 'NVDA', companyName: 'NVIDIA', score: 82, scoreDelta, status: 'strong_setup' }]}
+          signals={[{ symbol: 'NVDA', companyName: 'NVIDIA', score: 82, scoreDelta, status: 'strong_setup', scoredDay: '2026-12-18' }]}
           portfolio={[{ symbol: 'TSLA', unrealisedPnl: -900, marketValue: 4100, riskState: 'elevated' }]}
-          watchlist={[{ symbol: 'AMD', triggerState: 'approaching' }]}
-          session={friday}
+          watchlist={[{ symbol: 'AMD', triggerState: 'approaching', priceBarDay: '2026-12-17' }]}
         />,
       ));
     const crossed = at(9);
     expect(crossed[0]).toMatch(/^TSLA .*-18% Against cost/);
-    expect(crossed.find((row) => row.startsWith('AMD'))).toMatch(/Fri Near level/);
-    expect(crossed.find((row) => row.startsWith('NVDA'))).toMatch(/Fri Now strong/);
+    expect(crossed.find((row) => row.startsWith('AMD'))).toMatch(/Thu 17 Dec Near level/);
+    expect(crossed.find((row) => row.startsWith('NVDA'))).toMatch(/Fri 18 Dec Now strong/);
     // 82 up 2 was 80 before: already past the line, so nothing about it is new.
     const already = at(2).find((row) => row.startsWith('NVDA'));
-    expect(already).toMatch(/Fri Strong/);
+    expect(already).toMatch(/Fri 18 Dec Strong/);
     expect(already).not.toContain('Now strong');
   });
 
@@ -183,7 +181,6 @@ describe('What to check next', () => {
         signals={[]}
         portfolio={[{ symbol: 'TSLA', unrealisedPnl: -900, marketValue: 4100, riskState: 'elevated' }]}
         watchlist={[{ symbol: 'TSLA', triggerState: 'triggered' }]}
-        session={friday}
       />,
     ));
     expect(rows).toHaveLength(1);
@@ -200,8 +197,7 @@ describe('What to check next', () => {
         <SimpleCheckNext
           signals={[]}
           portfolio={[{ symbol: 'TSLA', unrealisedPnl: -900, marketValue: 4100, riskState: 'elevated' }]}
-          watchlist={[{ symbol: 'AMD', triggerState: 'approaching' }, { symbol: 'NVDA', triggerState: 'approaching' }]}
-          session={friday}
+          watchlist={[{ symbol: 'AMD', triggerState: 'approaching', priceBarDay: '2026-12-18' }, { symbol: 'NVDA', triggerState: 'approaching' }]}
           events={[report('NVDA'), report('ZZZ'), report('AMD', '2026-12-22')]}
         />,
       ));

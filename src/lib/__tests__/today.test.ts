@@ -37,7 +37,7 @@ describe('Today', () => {
     const mixed = input();
     mixed.holdings[0] = { ...mixed.holdings[0], symbol: 'NVDA', currency: undefined };
     mixed.holdings[1] = { ...mixed.holdings[1], symbol: 'VOD.L', currency: undefined };
-    expect(line(mixed, 'needs').note ?? '').toContain('not checked across two currencies');
+    expect(line(mixed, 'needs').note ?? '').toContain('Size not checked: two currencies');
     mixed.holdings[1] = { ...mixed.holdings[1], symbol: 'AMD', currency: undefined };
     expect(line(mixed, 'needs').note ?? '').not.toContain('two currencies');
   });
@@ -75,6 +75,14 @@ describe('Today', () => {
     expect(line(account, 'changed').text).toContain('Largest move: VOO +3.1%.');
     account.holdings = [outside('2026-11-20T05:00:00Z'), account.holdings[1]];
     expect(line(account, 'changed').text).toContain('Largest move: AMD +0.5%.');
+  });
+
+  it('gives the day of the exchange rate behind a size across two currencies', () => {
+    const mixed = input();
+    mixed.holdings[0] = { ...mixed.holdings[0], currency: 'AUD' };
+    const text = (fx: TodayInput['fx']) => { const needs = line({ ...mixed, fx, maxPositionPct: 1 }, 'needs'); return [needs.text, ...(needs.more ?? [])].join(' '); };
+    expect(text({ asOf: '24 Dec', usdPer: { AUD: 0.65 } })).toMatch(/of your holdings, above your 1% limit, at the exchange rate of 24 Dec\./);
+    expect(text(null)).not.toContain('exchange rate');
   });
 
   it('does not claim "nothing" while a risk read is up, or when sizes could not be checked', () => {

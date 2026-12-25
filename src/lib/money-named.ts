@@ -1,4 +1,4 @@
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatCurrency, formatNumber, formatWholeCurrency } from '@/lib/format';
 
 /**
  * Money with its currency named, so a US dollar amount never reads as the reader's own dollars:
@@ -12,6 +12,19 @@ export function moneyNamed(value: number, currency: string | null | undefined): 
   if (!currency || !/^[A-Z]{3}$/.test(currency)) return `${sign}${formatNumber(size, 2)} (currency not known)`;
   const plain = formatCurrency(size, currency);
   return `${sign}${currency === 'USD' ? `US${plain}` : plain}`;
+}
+
+/** The same to the whole unit: "US$5,200", "-A$27". */
+export function wholeMoneyNamed(value: number, currency: string | null | undefined): string {
+  if (!Number.isFinite(value)) return '-';
+  if (!currency || !/^[A-Z]{3}$/.test(currency)) return `${formatWholeCurrency(value, 'unknown')} (currency not known)`;
+  const plain = formatWholeCurrency(value, currency);
+  return currency === 'USD' ? plain.replace('$', 'US$') : plain;
+}
+
+/** A profit or loss with its sign and its currency: "+A$27.50", "-US$5.00". */
+export function signedMoneyNamed(value: number, currency: string | null | undefined): string {
+  return `${value > 0 ? '+' : ''}${moneyNamed(value, currency)}`;
 }
 
 /** The currency a share trades in, in words for the line under the price: "US dollars (US$)". Null when Lyra cannot name it. */

@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Iterable, Mapping
 
+from workers.stock_scanner.outcome_days import price_time_on_day
+
 INDEX_SYMBOL = "QQQ"
 # An average of a handful of names is not the scan.
 MIN_NAMES = 30
@@ -34,11 +36,13 @@ STORED_DECIMALS = 3
 
 @dataclass(frozen=True)
 class CloseSeries:
-    """One name's closes in time order. `times` keeps every bar, priced or not, so bars count as the labels count them."""
+    """One name's closes in time order. `times` keeps every bar, priced or not."""
 
     times: tuple[datetime, ...]
     closes: tuple[float | None, ...]
     split_times: tuple[datetime, ...]
+    # The times of the bars that have a price, which is what a result is read from.
+    priced_times: tuple[datetime, ...] = ()
 
     @classmethod
     def build(cls, points: Iterable[tuple[datetime, float | None]]) -> "CloseSeries":
@@ -55,6 +59,7 @@ class CloseSeries:
             times=tuple(at for at, _ in ordered),
             closes=tuple(close if close is not None and close > 0 else None for _, close in ordered),
             split_times=tuple(splits),
+            priced_times=tuple(at for at, close in ordered if close is not None and close > 0),
         )
 
     def close_at(self, at: datetime) -> float | None:
@@ -79,11 +84,20 @@ class CloseSeries:
         return (last / first - 1) * 100
 
     def time_after(self, start: datetime, bars: int) -> datetime | None:
-        """When the `bars`-th bar after the bar at `start` happened; None until it has."""
+        """When the `bars`-th bar after the bar at `start` happened; None until it has. How results were read
+        before the day fix, kept for the results that still stand as they were read then."""
         index = bisect_right(self.times, start) - 1
         if index < 0 or self.times[index] != start or index + bars >= len(self.times):
             return None
         return self.times[index + bars]
+
+    def time_on_day(self, symbol: str, start: datetime, days: int) -> datetime | None:
+        """When the price `days` trading days after the bar at `start` was made, as the labels read it
+        (outcome_days.py); None until it can be read, and for a `start` that is not one of this name's priced bars."""
+        index = bisect_right(self.priced_times, start) - 1
+        if index < 0 or self.priced_times[index] != start:
+            return None
+        return price_time_on_day(self.priced_times, symbol, start, days)
 
 
 def _looks_like_split(previous: float, close: float) -> bool:
@@ -103,12 +117,17 @@ class Yardsticks:
     without the index must not wipe what earlier nights measured.
     """
 
-    def __init__(self, scanned: Mapping[str, CloseSeries], index: CloseSeries | None, horizons_bars: Mapping[str, int]) -> None:
+    def __init__(self, scanned: Mapping[str, CloseSeries], index: CloseSeries | None, horizon_days: Mapping[str, int]) -> None:
         self._names = {symbol: series for symbol, series in scanned.items() if is_us_name(symbol)}
         self._index = index
-        self._horizons = horizons_bars
+        self._horizons = horizon_days
         # Setups share their hours, so each window is averaged once.
         self._averages: dict[tuple[datetime, datetime], float | None] = {}
+
+    @property
+    def has_index(self) -> bool:
+        """Whether the index was read this run. Without it the index fields are left out of every row."""
+        return self._index is not None
 
     def _scan_average(self, start: datetime, end: datetime) -> float | None:
         window = (start, end)
@@ -117,11 +136,22 @@ class Yardsticks:
             self._averages[window] = _stored(sum(returns) / len(returns)) if len(returns) >= MIN_NAMES else None
         return self._averages[window]
 
-    def fields(self, symbol: str, start: datetime) -> dict[str, float | None]:
+    def fields(self, symbol: str, start: datetime, own: CloseSeries | None = None) -> dict[str, float | None]:
+        """The yardsticks to the price each result is read from by the calendar (outcome_days.py).
+
+        `own` is the setup's own closes, for a name that is no longer scanned: its window is still its own.
+        """
+        own = self._names.get(symbol) or (own if is_us_name(symbol) else None)
+        return self._fields(own, start, {h: own.time_on_day(symbol, start, days) if own else None for h, days in self._horizons.items()})
+
+    def fields_by_count(self, symbol: str, start: datetime, bars: Mapping[str, int]) -> dict[str, float | None]:
+        """The yardsticks to the price a result was read from before the day fix: so many hourly bars on."""
         own = self._names.get(symbol)
+        return self._fields(own, start, {h: own.time_after(start, count) if own else None for h, count in bars.items()})
+
+    def _fields(self, own: CloseSeries | None, start: datetime, ends: Mapping[str, datetime | None]) -> dict[str, float | None]:
         fields: dict[str, float | None] = {}
-        for horizon, bars in self._horizons.items():
-            end = own.time_after(start, bars) if own else None
+        for horizon, end in ends.items():
             # A split inside the setup's own window makes its return wrong, so it is compared with nothing.
             if own is None or end is None or own.split_between(start, end):
                 scan = held = None

@@ -36,7 +36,7 @@ vi.mock('@/lib/economy/snapshot', () => ({
 
 import type { EconomyIndicator } from '@/lib/economy/types';
 import { JUNE_2026 } from '@/lib/economy/__tests__/fixtures';
-import { getMarketContextLive, getMacroContextLive, macroRowsFromEconomy } from '../market-context-live';
+import { getFxRatesLive, getMarketContextLive, getMacroContextLive, macroRowsFromEconomy } from '../market-context-live';
 
 function liveRow(payload: Record<string, unknown>) {
   return { captured_at: '2026-07-17T13:00:00Z', regime: 'risk_off', payload };
@@ -47,6 +47,32 @@ describe('getMarketContextLive', () => {
     state.row = null;
     state.error = null;
     state.client = true;
+  });
+
+  it("reads each figure's own trading day", async () => {
+    state.row = liveRow({ sp500_price: 6100, us_session_date: '2026-12-23', session_dates: { sp500: '2026-12-23', dow: '2026-12-23', axjo: '2026-12-24', gold: 'soon' } });
+    const { days } = await getMarketContextLive();
+    expect(days).toMatchObject({ sp500: '2026-12-23', dow: '2026-12-23', axjo: '2026-12-24' });
+    // A day that is not a date is not a day, and one that was not stored stays unknown.
+    expect(days?.gold).toBeUndefined();
+    expect(days?.ndx).toBeUndefined();
+  });
+
+  it("gives an older snapshot's one day to the S&P 500 and to nothing else", async () => {
+    state.row = liveRow({ sp500_price: 6100, axjo_price: 9027, gold_price: 3654, us_session_date: '2026-12-23' });
+    const { days } = await getMarketContextLive();
+    expect(Object.entries(days ?? {}).filter(([, day]) => day)).toEqual([['sp500', '2026-12-23']]);
+  });
+
+  it('reads when a moving figure last traded, and tells "none moving" from "not stored"', async () => {
+    state.row = liveRow({ gold_price: 3654, moving_at: { gold: '2026-12-24T14:05:00+00:00', axjo: 'soon' } });
+    const { movingAt } = await getMarketContextLive();
+    expect(movingAt?.gold).toBe('2026-12-24T14:05:00+00:00');
+    expect(movingAt?.axjo).toBeUndefined();
+    state.row = liveRow({ gold_price: 3654, moving_at: {} });
+    expect((await getMarketContextLive()).movingAt).toBeDefined();
+    state.row = liveRow({ gold_price: 3654 });
+    expect((await getMarketContextLive()).movingAt).toBeUndefined();
   });
 
   it('maps a live snapshot and marks it live', async () => {
@@ -66,6 +92,11 @@ describe('getMarketContextLive', () => {
     expect(snapshot.fearGreedLabel).toBe('Extreme Fear');
     // Absent fields become null, never invented.
     expect(snapshot.goldPrice).toBeNull();
+  });
+
+  it('never makes up a read time the row does not hold', async () => {
+    state.row = { captured_at: null, regime: 'risk_off', payload: { sp500_price: 6100.5 } };
+    expect((await getMarketContextLive()).capturedAt).toBe('');
   });
 
   it('shows the sample only with no database; an error or empty table is unavailable', async () => {
@@ -101,6 +132,10 @@ describe('getMacroContextLive', () => {
     const macro = await getMacroContextLive();
     expect(macro.liveOverlay).toEqual(['AUD/USD', 'ASX 200']);
     const aud = macro.indicators.find((i) => i.label === 'AUD/USD');
+    // The live figures are Yahoo's: each carries that name, its own link and the read time, not the seeded row's.
+    const yahoo = { source: 'Yahoo Finance', readAt: '2026-07-17T13:00:00Z' };
+    expect(aud).toMatchObject({ ...yahoo, sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/' });
+    expect(macro.indicators.find((i) => i.label === 'ASX 200')).toMatchObject({ ...yahoo, sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/' });
     expect(aud?.value).toBe('0.6584');
     expect(aud?.change).toBe('-0.42% since the previous close');
     expect(macro.asOf).toBe('2026-07-17');
@@ -202,5 +237,23 @@ describe('every change figure names its unit and period', () => {
     for (const i of snapshot.indicators) {
       if (i.change) expect(i.change, i.label).toMatch(/percentage points since|since the previous close|in the \w+ quarter \d{4}/);
     }
+  });
+});
+
+describe('getFxRatesLive', () => {
+  beforeEach(() => {
+    state.error = null;
+    state.client = true;
+  });
+
+  it("dates the rate by the rate's own day, not by when the snapshot was taken", async () => {
+    state.row = { ...liveRow({ audusd_price: 0.65, session_dates: { audusd: '2026-12-24', sp500: '2026-12-23' } }), captured_at: '2026-12-25T13:00:00Z' };
+    expect(await getFxRatesLive()).toEqual({ asOf: '24 Dec', usdPer: { AUD: 0.65 } });
+  });
+
+  it('says it was read that day when the snapshot did not keep the rate\'s day', async () => {
+    // 1pm on the 25th in London is already the 26th in Sydney, where the reader is told of it.
+    state.row = { ...liveRow({ audusd_price: 0.65, us_session_date: '2026-12-24' }), captured_at: '2026-12-25T13:00:00Z' };
+    expect((await getFxRatesLive())?.asOf).toBe('read 26 Dec');
   });
 });

@@ -223,6 +223,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.outcome_job
 
+      # Tonight's results are in, so the Track Record is asked for: the site answers with what it has kept and measures
+      # again behind that reply, so the first person to open the page never waits. The script asks again to see that
+      # it did, prints when, and warns when that is over two days ago. It never turns the run red.
+      - name: Have the Track Record measured before anyone opens it
+        if: ${{ !cancelled() && steps.outcomes.outcome == 'success' && env.APP_BASE_URL != '' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        run: node scripts/track-record-measured.mjs
+
       - name: Send daily digest (weekly report on Fridays)
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.digest_job
@@ -236,6 +245,12 @@ jobs:
         env:
           ENABLE_MORNING_GUIDE: ${{ vars.ENABLE_MORNING_GUIDE || 'true' }}
         run: python -m workers.stock_scanner.schedule_watch || echo "schedule_watch" >> "$RUNNER_TEMP/worker-failures"
+
+      # A scanned name that stops trading raises no error: it keeps its last price. This names it in the failure
+      # message on the fifth trading day without one, and on every fifth after (workers/stock_scanner/price_watch.py).
+      - name: Check every scanned name has a recent price
+        if: ${{ !cancelled() }}
+        run: python -m workers.stock_scanner.price_watch >> "$RUNNER_TEMP/worker-failures" || echo "price_watch" >> "$RUNNER_TEMP/worker-failures"
 
       # Retention, after tonight's outcomes are measured and the digest has read its week. OFF unless
       # the repository variable PRUNE_OLD_ROWS is set: 'dry-run' prints counts, 'on' deletes.
@@ -276,6 +291,17 @@ jobs:
             grep -i '^server:' "$RUNNER_TEMP/sweep-headers" || true
             exit 1
           fi
+
+      # Last, so nothing a reader waits for waits on it. Its reads are about 100 of SEC's company files, one a second at
+      # most, and it stops itself at seven and a half minutes; the step's own limit is for a hang. It says what
+      # happened in a plain line and never turns this run red: the last good figures stay, under their own dates.
+      - name: Company values (SEC company facts -> company_values)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+        run: python -m workers.company_value.main || echo "::warning::SEC company values did not finish. The last good figures are kept."
 
       # Best-effort must not mean invisible. Every step above has run by now (including the digest),
       # so failing here loses nothing - it just makes a failed worker impossible to miss, and lets

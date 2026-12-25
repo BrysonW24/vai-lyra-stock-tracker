@@ -5,6 +5,8 @@
  * today's shares (Yahoo restates them for later splits).
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { chartAddress } from '@/lib/market/chart-address';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { env } from '@/lib/env';
 import type { Split } from '@/lib/holding-splits';
 import { canReadAsxFeed, isAsxSymbol, readAsxActions } from './eodhd-asx';
@@ -27,8 +29,6 @@ export interface CorporateActions {
   provider?: string;
 }
 
-const CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
-const SYMBOL_RE = /^[A-Z0-9.\-]{1,12}$/;
 const DAY_S = 86_400;
 const TTL_SECONDS = 6 * 3_600;
 const TIMEOUT_MS = 6_000;
@@ -76,7 +76,7 @@ export function parseActions(json: unknown, readAt: string): CorporateActions | 
 }
 
 async function chart(symbol: string, from: number, to: number, query: string, fetchImpl: typeof fetch): Promise<unknown> {
-  const res = await fetchImpl(`${CHART}${encodeURIComponent(symbol)}?period1=${Math.floor(from)}&period2=${Math.floor(to)}&${query}`, {
+  const res = await fetchImpl(chartAddress(symbol, `period1=${Math.floor(from)}&period2=${Math.floor(to)}&${query}`), {
     headers: { 'User-Agent': 'Mozilla/5.0' },
     cache: 'no-store',
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -108,7 +108,7 @@ export async function readStoredDividends(
   url: string | undefined = env.NEXT_PUBLIC_SUPABASE_URL,
   key: string | undefined = env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
 ): Promise<{ currency: string | null; dividends: Dividend[]; readAt: string } | null> {
-  if (!url || !key || !SYMBOL_RE.test(symbol)) return null;
+  if (!url || !key || !isTickerSymbol(symbol)) return null;
   const since = new Date(nowMs - BACK_DAYS * DAY_S * 1000).toISOString().slice(0, 10);
   try {
     const res = await fetchImpl(
@@ -145,7 +145,7 @@ async function readSplits(symbol: string, nowMs: number, fetchImpl: typeof fetch
  * for a name with no stored row, or a stored read more than a few days old.
  */
 export async function readActions(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<CorporateActions | null> {
-  if (!SYMBOL_RE.test(symbol)) return null;
+  if (!isTickerSymbol(symbol)) return null;
   if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return readAsxActions(symbol, nowMs);
   const key = `actions:v2:${symbol}`;
   const kept = await cacheGet<CorporateActions>(key);

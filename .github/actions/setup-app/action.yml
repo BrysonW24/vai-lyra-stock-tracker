@@ -1,0 +1,33 @@
+# One definition of "a runner that can build and test the app", used by every job that does.
+# Installing takes about 50 seconds, so the installed packages are kept and reused until package.json
+# or the lockfile changes. Both are in the key: npm ci also fails when the two disagree, and a change
+# to either must still go through that check.
+name: Set up the app
+description: Node plus the installed packages.
+runs:
+  using: composite
+  steps:
+    # Node 24 = the major production runs on (Vercel project setting + package.json engines).
+    # CI sat on Node 20 while the lockfile moved to packages that need >= 22 (jsdom 30,
+    # undici 8, supabase-js 2.110): every DOM test crashed at worker start and CI was red for
+    # 59 consecutive pushes (2026-07-28 to 2026-09-08). Test on what you ship on.
+    - id: node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - id: packages
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: packages-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json') }}
+    - name: Install dependencies
+      if: steps.packages.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+    # Saved straight after the install, before a test or a build can write into it.
+    - if: steps.packages.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: ${{ steps.packages.outputs.cache-primary-key }}

@@ -1,5 +1,7 @@
 """Where the indicator layer's daily closes come from: Yahoo's chart endpoint (as Lyra already uses it,
-paced), the US Treasury's daily par yield CSVs and the Reserve Bank of Australia's statistical tables.
+paced), and the files official bodies publish: the US Treasury, the Reserve Bank of Australia, the European
+Central Bank, Japan's Ministry of Finance, the Bank of Canada, Norges Bank and the US Office of Financial
+Research. An official source is used wherever one publishes the series daily and lets it be read.
 
 Every parser is pure and takes the text or JSON a source returned, so it can be tested on fixed input.
 Nothing here stores a candle: each run refetches ten years and computes in memory.
@@ -9,9 +11,11 @@ from __future__ import annotations
 
 import csv
 import io
+import math
+import re
 import time as clock
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 from urllib.parse import quote
 
 import requests
@@ -27,11 +31,25 @@ TREASURY = (
 )
 TREASURY_KINDS = {"treasury": "daily_treasury_yield_curve", "treasury_real": "daily_treasury_real_yield_curve"}
 RBA = "https://www.rba.gov.au/statistics/tables/csv/{}-data.csv"
+# The ECB's whole history of daily reference rates against the euro, one file (about 8 MB); its yield curve is
+# only in its data service, which is slow on some days, so an official read is tried more than once.
+ECB_RATES = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml"
+ECB_YIELDS = (
+    "https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.{issuers}.SV_C_YM.{terms}"
+    "?startPeriod={start}&detail=dataonly&format=csvdata"
+)
+MOF = "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/{}"
+MOF_FILES = ("historical/jgbcme_all.csv", "jgbcme.csv")  # to the end of last month, then this month
+BANK_OF_CANADA = "https://www.bankofcanada.ca/valet/observations/{series}/csv?start_date={start}"
+NORGES = "https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B.{terms}.GBON?startPeriod={start}&format=csv"
+OFR = "https://www.financialresearch.gov/financial-stress-index/data/fsi.csv"
 # Yahoo's chart endpoint refuses a client that names itself, so it keeps the browser string. The Treasury and the
 # RBA published files accept a plain one (checked 20 Dec 2026), so they are asked as what we are.
 BROWSER_HEADERS = {"User-Agent": "Mozilla/5.0"}
 PLAIN_HEADERS = {"User-Agent": "Lyra-indicators/1.0 (+https://lyra.vivacityai.com.au)"}
 PACE_SECONDS = 0.4  # Yahoo publishes no limit; the design's pace
+OFFICIAL_TRIES = 3
+OFFICIAL_WAIT_SECONDS = 5.0  # between tries
 HISTORY_YEARS = 10
 
 
@@ -97,6 +115,141 @@ def rba_series(csv_text: str, series_ids: set[str]) -> dict[str, Series]:
     return {sid: sorted(values.items()) for sid, values in found.items()}
 
 
+def _number(text: str | None) -> float | None:
+    """The number a published cell holds; None for a blank, a dash or a word."""
+    try:
+        value = float((text or "").strip())
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _by_column(rows: Iterable[dict[str, str]], day_of: Callable[[dict[str, str]], str | None], columns: set[str],
+               start: str) -> dict[str, Series]:
+    """Each wanted column of a wide table as one series from `start`, oldest first; later rows win a repeated day."""
+    found: dict[str, dict[str, float]] = {column: {} for column in columns}
+    for row in rows:
+        day = day_of(row)
+        if day is None or day < start:
+            continue
+        for column in columns:
+            value = _number(row.get(column))
+            if value is not None:
+                found[column][day] = value
+    return {column: sorted(values.items()) for column, values in found.items()}
+
+
+def _iso_day(text: str | None, form: str = "%Y-%m-%d") -> str | None:
+    try:
+        return datetime.strptime((text or "").strip(), form).date().isoformat()
+    except ValueError:
+        return None
+
+
+def _long(rows: Iterable[dict[str, str]], name_of: Callable[[dict[str, str]], str]) -> dict[str, Series]:
+    """A table with one observation a row (TIME_PERIOD, OBS_VALUE) as one series per name, oldest first."""
+    found: dict[str, dict[str, float]] = {}
+    for row in rows:
+        day, value = _iso_day(row.get("TIME_PERIOD")), _number(row.get("OBS_VALUE"))
+        if day is not None and value is not None:
+            found.setdefault(name_of(row), {})[day] = value
+    return {name: sorted(values.items()) for name, values in found.items()}
+
+
+def ecb_rates(xml: str, start: str) -> dict[str, dict[str, float]]:
+    """Units of each currency for one euro, by day, from the ECB's reference rate file."""
+    rates: dict[str, dict[str, float]] = {}
+    day = ""
+    for when, currency, rate in re.findall(r"""<Cube\s+(?:time=["']([\d-]+)["']|currency=["']([A-Z]{3})["']\s+rate=["']([\d.]+)["'])""", xml):
+        if when:
+            day = when
+        elif day >= start and (value := _number(rate)):
+            rates.setdefault(currency, {})[day] = value
+    return rates
+
+
+def cross_rates(rates: dict[str, dict[str, float]], pairs: set[str]) -> dict[str, Series]:
+    """Each pair as markets quote it ("USD/CNY" is yuan for one US dollar), from two rates set at the same moment."""
+    found: dict[str, Series] = {}
+    for pair in pairs:
+        base, quoted = pair.split("/")
+        top = rates.get(quoted, {})
+        bottom = dict.fromkeys(top, 1.0) if base == "EUR" else rates.get(base, {})
+        found[pair] = sorted((day, value / bottom[day]) for day, value in top.items() if day in bottom)
+    return found
+
+
+def read_ecb_fx(wanted: set[str], start: str, read: Callable[[str], str]) -> dict[str, Series]:
+    return cross_rates(ecb_rates(read(ECB_RATES), start), wanted)
+
+
+def read_ecb_yields(wanted: set[str], start: str, read: Callable[[str], str]) -> dict[str, Series]:
+    """Euro area yields ("G_N_A.SR_10Y": the AAA governments' 10 year; G_N_C: every government's) and the gap
+    between two of them ("G_N_C.SR_10Y-G_N_A.SR_10Y")."""
+    parts = sorted({part for name in wanted for part in name.split("-")})
+    issuers, terms = ("+".join(sorted({part.split(".")[i] for part in parts})) for i in (0, 1))
+    text = read(ECB_YIELDS.format(issuers=issuers, terms=terms, start=start))
+    got = _long(csv.DictReader(io.StringIO(text)), lambda row: f"{row['INSTRUMENT_FM']}.{row['DATA_TYPE_FM']}")
+    found = {}
+    for name in wanted:
+        first, _, second = name.partition("-")
+        series, less = got.get(first, []), dict(got.get(second, []))
+        found[name] = [(day, value - less[day]) for day, value in series if day in less] if second else series
+    return found
+
+
+def read_mof(wanted: set[str], start: str, read: Callable[[str], str]) -> dict[str, Series]:
+    """Japan's government bond yields. Each file has a title line above its header and notes below its rows."""
+    rows: list[dict[str, str]] = []
+    for name in MOF_FILES:
+        lines = read(MOF.format(name)).splitlines()
+        header = next((i for i, line in enumerate(lines) if line.startswith("Date,")), None)
+        if header is None:
+            raise ValueError("no header row in the Ministry of Finance file")
+        rows += csv.DictReader(lines[header:])
+    return _by_column(rows, lambda row: _iso_day(row.get("Date"), "%Y/%m/%d"), wanted, start)
+
+
+def read_bank_of_canada(wanted: set[str], start: str, read: Callable[[str], str]) -> dict[str, Series]:
+    lines = read(BANK_OF_CANADA.format(series=",".join(sorted(wanted)), start=start)).splitlines()
+    header = next((i for i, line in enumerate(lines) if line.replace('"', "").startswith("date,")), None)
+    if header is None:
+        raise ValueError("no observations in the Bank of Canada file")
+    return _by_column(csv.DictReader(lines[header:]), lambda row: _iso_day(row.get("date")), wanted, start)
+
+
+def read_norges(wanted: set[str], start: str, read: Callable[[str], str]) -> dict[str, Series]:
+    text = read(NORGES.format(terms="+".join(sorted(wanted)), start=start))
+    return _long(csv.DictReader(io.StringIO(text), delimiter=";"), lambda row: row["TENOR"])
+
+
+def read_ofr(wanted: set[str], start: str, read: Callable[[str], str]) -> dict[str, Series]:
+    return _by_column(csv.DictReader(io.StringIO(read(OFR))), lambda row: _iso_day(row.get("Date")), wanted, start)
+
+
+OFFICIAL: dict[str, Callable[[set[str], str, Callable[[str], str]], dict[str, Series]]] = {
+    "ecb_fx": read_ecb_fx,
+    "ecb_yc": read_ecb_yields,
+    "mof": read_mof,
+    "boc": read_bank_of_canada,
+    "norges": read_norges,
+    "ofr": read_ofr,
+}
+
+# Who publishes each source that is not Yahoo, by the name a reader is shown when nothing could be read from it.
+PUBLISHERS = {
+    "treasury": "US Treasury",
+    "treasury_real": "US Treasury",
+    "rba": "Reserve Bank of Australia",
+    "ecb_fx": "European Central Bank",
+    "ecb_yc": "European Central Bank",
+    "mof": "Japan's Ministry of Finance",
+    "boc": "Bank of Canada",
+    "norges": "Norges Bank",
+    "ofr": "US Office of Financial Research",
+}
+
+
 def fetch_all(
     registry: dict[str, Any],
     members: list[str],
@@ -108,13 +261,13 @@ def fetch_all(
     text: Callable[[str], str] = lambda url: get(url, PLAIN_HEADERS).content.decode("utf-8-sig", errors="replace"),
     pause: Callable[[float], None] = clock.sleep,
 ) -> tuple[dict[str, Series], dict[str, str]]:
-    """Every raw series one run needs, keyed by Yahoo symbol, "treasury:<column>", "treasury_real:<column>"
-    or "rba:<series id>", and what could not be read and why. One failure never costs the others."""
-    from workers.indicators.registry import yahoo_symbols  # registry imports nothing from here
+    """Every raw series one run needs, keyed by Yahoo symbol, "treasury:<column>", "treasury_real:<column>",
+    "rba:<series id>" or an official source's "<source>:<series>", and what could not be read and why. One failure never costs the others."""
+    from workers.indicators.registry import all_markets, yahoo_symbols  # registry imports nothing from here
 
     got: dict[str, Series] = {}
     failed: dict[str, str] = {}
-    markets = contract["markets"]
+    markets = all_markets(registry, contract)
     exchange_of = {c["series"]: c.get("exchange") for c in registry["charts"] if c["source"] == "yahoo"}
     exchange_of.update({e["series"]: e["exchange"] for e in registry.get("etfs", [])})
     for symbol in yahoo_symbols(registry) + sorted(set(members) - set(yahoo_symbols(registry))):
@@ -149,5 +302,35 @@ def fetch_all(
         except Exception as exc:  # noqa: BLE001
             for sid in ids:
                 failed[f"rba:{sid}"] = type(exc).__name__
+
+    def read(url: str) -> str:
+        """One official file, asked for gently: a pause after each, and a longer one before another try."""
+        for tries_left in reversed(range(OFFICIAL_TRIES)):
+            try:
+                answer = text(url)
+            except Exception:  # noqa: BLE001 - the last try's own error is the one reported
+                if not tries_left:
+                    raise
+                pause(OFFICIAL_WAIT_SECONDS)
+            else:
+                pause(PACE_SECONDS)
+                return answer
+        raise AssertionError("unreachable")
+
+    start = f"{now.year - HISTORY_YEARS}-01-01"
+    for source, reader in OFFICIAL.items():
+        wanted = {c["series"] for c in registry["charts"] if c["source"] == source}
+        if not wanted:
+            continue
+        try:
+            found = reader(wanted, start, read)
+        except Exception as exc:  # noqa: BLE001 - one source down must not cost the others
+            failed.update({f"{source}:{name}": type(exc).__name__ for name in wanted})
+            continue
+        for name in wanted:
+            if found.get(name):
+                got[f"{source}:{name}"] = found[name]
+            else:
+                failed[f"{source}:{name}"] = "nothing_published"
     return got, failed
 

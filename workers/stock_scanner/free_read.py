@@ -18,12 +18,14 @@ publish - joins it when the app's facts route ships.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 from workers.stock_scanner.ai_read_guard import FactSheet
 from workers.stock_scanner.daily_read import READ_REQUEST, Narration, guarded_narration
 from workers.stock_scanner.generation_record import prompt_version
 from workers.stock_scanner.open_model import Completion, Target, complete
+from workers.stock_scanner.score_label import SCORE_UNTESTED
 
 JOB_NAME = "market_read"
 # A short read: room for the two paragraphs and, on a reasoning model, the little thinking it is
@@ -42,10 +44,10 @@ def output_budget(target: Target) -> int:
 
 MARKET_READ_PROMPT = """You write the market read for Lyra, a research tool that follows US-listed technology stocks (the facts say how many were scanned; state no other count). Readers are private investors who open this after the US session has closed. They want a plain-English read of what that session meant - not a recap of figures they can already see in the block printed under your text.
 
-How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off can raise them or knock them down, depending on whether the turn survives it. Statuses at the close: strong setup (the engine's highest-conviction early-turn reading), watchlist setup (one that is forming), weakening (the score fell sharply since the previous close), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
+How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off can raise them or knock them down, depending on whether the turn survives it. Statuses at the close: strong setup (the engine's reading that a beaten-down name is turning up; of strong setups the reader is told "<<SCORE_UNTESTED>>", so never call one proven, high-conviction or likely to rise), watchlist setup (one that is forming), weakening (the score fell sharply since the previous close), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
 
 Rules that code checks after you write - a sentence that breaks one is deleted before anyone sees it:
-1. Use only the facts provided. Copy a figure exactly as it is written there, digits and unit together (for example "down 7.7%"), and only about the ticker or measure it was stated for. Never round, average, add, subtract, compare arithmetically or otherwise work out a figure of your own, and never write a number as a word. To convey size without a figure, use words (broad, narrow, modest, sharp).
+1. Use only the facts provided. Copy a figure exactly as it is written there, digits and unit together (for example "7.7%"), keep which way it went, and use it only about the ticker or measure it was stated for. Write a move the way a person says it: "the group rose N%" or "it led the group, up N%". Never "with up N%", "posting up N%" or "a move of down N%". Never round, average, add, subtract, compare arithmetically or otherwise work out a figure of your own, and never write a number as a word. To convey size without a figure, use words (broad, narrow, modest, sharp).
 2. Refer to a stock by its ticker exactly as written in the facts, and name only tickers that appear there.
 3. You have no news feed. Do not explain a move with an event, an earnings report, a headline or a cause unless the facts state it. Say what happened, not why it happened.
 4. No advice and no predictions: nothing about what to buy, sell, hold, add, trim, wait for or expect next. Describe what happened and what it means for the setups Lyra tracks.
@@ -61,7 +63,27 @@ How to write it. Every figure already sits in a block printed under your text, s
 - No headings, no bullets, no markdown, no emoji, no preamble, no sign-off. If the session was quiet, say so in a sentence or two instead of padding."""
 
 # Which prompt wrote a read: stored with it, so a change in the reviews can be traced to the prompt.
+# The reader's own line about the score, from the one contract, so the writer and the message say the same.
+MARKET_READ_PROMPT = MARKET_READ_PROMPT.replace("<<SCORE_UNTESTED>>", SCORE_UNTESTED)
 PROMPT_VERSION = prompt_version(JOB_NAME, MARKET_READ_PROMPT, READ_REQUEST)
+
+
+# The fact sheet writes a move as "up 3.2%", and a model sometimes puts a verb or "with" straight in front of
+# it: "posting up 3.2%", "led that group with up 6.6%". Only the joining word changes, never a figure or its
+# direction, and the guard reads the text after this.
+_MOVE = r"(?=(?:up|down)\s+\d)"
+_JOINED_RE = re.compile(rf"(?<=[\w%]),?\s+(?:posting|with)\s+{_MOVE}", re.IGNORECASE)
+_OPENING_RE = re.compile(r"(?:^|(?<=[.!?]\s)|(?<=\n))(?:Posting|With)\s+(up|down)(?=\s+\d)")
+_POSTED_RE = re.compile(rf"\b(?:posted|posts)\s+{_MOVE}")
+# "while posting up 3.2%" has no plain form a pattern can be sure of, so it is left as written.
+_LINKING_RE = re.compile(r"\b(?:while|after|before|despite|and|but|or|by|from|along|together)$", re.IGNORECASE)
+
+
+def plain_moves(text: str) -> str:
+    """"led that group with up 6.6%" as "led that group, up 6.6%"."""
+    text = _OPENING_RE.sub(lambda m: m.group(1).capitalize(), text)
+    text = _JOINED_RE.sub(lambda m: m.group(0) if _LINKING_RE.search(text[: m.start()]) else ", ", text)
+    return _POSTED_RE.sub("finished ", text)
 
 
 def narration_from(completion: Completion, sheet: FactSheet) -> Narration:
@@ -78,7 +100,7 @@ def narration_from(completion: Completion, sheet: FactSheet) -> Narration:
     )
     if not completion.ok:
         return replace(base, note=completion.note, reason=completion.reason)
-    return guarded_narration(base, completion.text or "", sheet)
+    return guarded_narration(base, plain_moves(completion.text or ""), sheet)
 
 
 def narrate_open(sheet: FactSheet, targets: list[Target], *, rate_limit_wait: float = 0.0) -> tuple[Narration | None, list[tuple[str, str]]]:

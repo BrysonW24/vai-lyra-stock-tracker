@@ -67,6 +67,14 @@ describe('message centre', () => {
     expect(toMessages([event('a')], [refused, unfinished, delivery('a', 'slack', 'sent')], new Set())[0]).toMatchObject({ outcome: 'sent', channels: ['slack'] });
   });
 
+  it('tells a level the reader set from another alert on a watched name, by its key', () => {
+    const why = (dedupe_key: string | null) =>
+      toMessages([{ ...event('a', { type: 'watchlist_price_move' }), dedupe_key }], [delivery('a', 'telegram', 'sent')], new Set())[0].why;
+    expect(why('reader_level:AMD:above:150.00:2026-12-07')).toBe('rule - a price crossed a level you set');
+    expect(why('watch_move:AMD:10')).toBe('rule - a price move on a name you watch');
+    expect(why(null)).toBe('rule - a price move on a name you watch');
+  });
+
   it('reads the second try of an alert, not the claim the sweep leaves beside it', () => {
     // The rows as dispatch.ts writes them: the first try, the claim, then the second try under its own key.
     const blocked = 'telegram sendMessage 403: Forbidden: bot was blocked by the user';

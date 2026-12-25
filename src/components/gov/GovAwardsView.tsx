@@ -8,6 +8,7 @@ import { Action, HeadlineFigure, IconTile, ListCard, Notice } from '@/components
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
 import { safeSourceUrl } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
+import { AWARDS_SUB } from '@/components/gov/awards-words';
 import { awardDate, firstSentence, nameCase, sentenceCase } from '@/components/simple/award-text';
 import type { GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
@@ -76,7 +77,7 @@ function AwardDetail({ award, title, theme, who, described, readAt, close }: { a
       <PageHeader title={title} sub={who} onBack={close} />
       <div className="terminal-panel rounded-card p-[16px]">
         <HeadlineFigure label="Award" value={amountWithCode(award)}
-          note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ?? 'Start date unavailable'}`} />
+          note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ? `Work from ${date}` : 'Start date unavailable'}`} />
       </div>
       <dl className="terminal-panel divide-y divide-line rounded-card px-[16px]">
         {[['From', award.agency], ['Theme', theme], ['Described as', described]].map(([key, value]) => (
@@ -106,8 +107,6 @@ const CHIP_NAME: Record<string, string> = { 'Defence & Drones': 'Defence', 'Spac
 
 type ReadStatus = 'complete' | 'partial' | 'failed';
 
-const SUB = 'Contracts that name scanned companies';
-
 /** The opened award, kept on its history entry so the device's own Back returns to the list. */
 function awardIn(state: unknown): string | null {
   const id = (state as { lyraAward?: unknown } | null)?.lyraAward;
@@ -118,7 +117,7 @@ function awardIn(state: unknown): string | null {
 const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
 
 export function GovAwardsView({
-  title = 'Government contracts', awards, companies = {}, industries = {}, themes = {}, fetchedAt = '', readStatus, recipientsSucceeded = 0, recipientsQueried = 0,
+  title = 'Government contracts', awards, companies = {}, industries = {}, themes = {}, fetchedAt = '', readStatus, recipientsSucceeded = 0, recipientsQueried = 0, sourceSilent = false, stillReading = false,
 }: {
   /** The name the menu opens the page by. The view draws the header, since an opened award takes its place. */
   title?: string;
@@ -133,6 +132,10 @@ export function GovAwardsView({
   readStatus?: ReadStatus;
   recipientsSucceeded?: number;
   recipientsQueried?: number;
+  /** USAspending did not answer the last try, so these are the last good answers. */
+  sourceSilent?: boolean;
+  /** Companies are still being read behind this page. */
+  stillReading?: boolean;
 }) {
   const [order, setOrder] = useState<'largest' | 'newest'>('largest');
   const [filter, setFilter] = useState('');
@@ -177,12 +180,14 @@ export function GovAwardsView({
   };
   const live = readStatus === 'failed' ? [] : (awards ?? []).filter(isLiveAward);
   const coverage = `${recipientsSucceeded} of ${recipientsQueried} company searches succeeded`;
+  const part = readStatus === 'partial';
+  const soFar = `${recipientsSucceeded} of ${recipientsQueried} companies read so far`;
   if (readStatus === 'failed') {
     // explore-awards.html "Could not load": one red notice, Try again, and nothing stale.
     return (
       <div data-testid="awards-empty" className="grid gap-[12px]">
         <PageHeader title={title} sub="Could not load" backHref="/" />
-        <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
+        <Notice kind="trouble" headline="This page did not load." lines={['USAspending did not answer.', 'Nothing is shown rather than something out of date.']} />
         <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
         <p className="text-xs leading-relaxed text-ink-3">USAspending could not be read{fetchedAt && <>, last tried <LocalTime iso={fetchedAt} /></>} ·{' '}
           {HOW_IT_WORKS}
@@ -192,11 +197,14 @@ export function GovAwardsView({
   }
   if (!live.length) {
     const outcome = readStatus === 'complete' ? ['The search finished and nothing matched.']
-      : readStatus === 'partial' ? [`${coverage}, with no matches in those results.`, 'Some searches failed.'] : ['No award records are available.'];
+      : !part ? ['No award records are available.']
+      : stillReading ? [`${soFar}.`, 'None of those has a matching award.'] : [`${coverage}, with no matches in those results.`, 'The rest did not answer.'];
+    // A part of the answer never says there are none.
+    const headline = !part ? 'No live awards yet' : stillReading ? 'Still reading USAspending' : 'Not every company could be read';
     return (
       <div data-testid="awards-empty" className="grid gap-[12px]">
-        <PageHeader title={title} sub={SUB} backHref="/" />
-        <Notice headline="No live awards yet" lines={outcome} />
+        <PageHeader title={title} sub={AWARDS_SUB} backHref="/" />
+        <Notice headline={headline} lines={outcome} />
         <p className="text-sub text-ink-2">US contracts come from USAspending.gov.<br />AusTender and GrantConnect are not connected yet.</p>
         {fetchedAt && <p className="text-xs text-ink-3">{readStatus === 'complete' ? 'Last checked' : 'Last attempted'} <LocalTime iso={fetchedAt} /></p>}
         {readStatus !== 'complete' && <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>}
@@ -213,17 +221,23 @@ export function GovAwardsView({
     return (
       <div ref={view} tabIndex={-1} role="group" aria-label={name} className="outline-none">
         <AwardDetail award={opened} title={name} theme={theme} who={whoLine(opened, companies, industries, theme)}
-          described={sentenceCase(opened.summary, namesFor(opened, companies))} readAt={fetchedAt} close={close} />
+          described={sentenceCase(opened.summary, namesFor(opened, companies))} readAt={opened.readAt ?? fetchedAt} close={close} />
       </div>
     );
   }
   return (
     <section className="grid min-w-0 grid-cols-1 gap-[12px]">
-      <PageHeader title={title} sub={SUB} backHref="/" />
+      <PageHeader title={title} sub={AWARDS_SUB} backHref="/" />
       <div className="terminal-panel rounded-card p-[16px]">
         <HeadlineFigure label="Awards on record" value={String(live.length)} note="United States" />
       </div>
-      {readStatus === 'partial' && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{coverage}, so some awards may be missing.</p>}
+      {sourceSilent && (
+        <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">
+          USAspending did not answer just now.<br />
+          These awards were read <LocalTime iso={fetchedAt} />.
+        </p>
+      )}
+      {part && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{stillReading ? `${soFar}, so more awards may follow.` : `${coverage}, so some awards may be missing.`}</p>}
       <div className="no-scrollbar flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
         <Chips<'largest' | 'newest'> label="Order awards" options={[{ value: 'largest', label: 'Largest' }, { value: 'newest', label: 'Newest' }]}
           value={order} onChange={(next) => { setOrder(next); setAll(false); }} />
@@ -253,7 +267,7 @@ export function GovAwardsView({
                 </span>
                 <span className="max-w-[36%] break-words text-right">
                   <span className="block font-mono text-body font-semibold text-ink">{amountWithCode(award)}</span>
-                  <span className="block text-xs text-ink-3">{started(award) ?? 'Date unavailable'}</span>
+                  <span className="block text-xs text-ink-3">{started(award) ? `Work from ${started(award)}` : 'Start date unavailable'}</span>
                 </span>
               </button>
             </li>

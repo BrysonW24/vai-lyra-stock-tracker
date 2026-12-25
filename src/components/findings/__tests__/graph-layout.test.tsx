@@ -15,7 +15,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/graph',
   useSearchParams: () => new URLSearchParams(inv ? { inv } : {}),
 }));
-vi.mock('@/lib/ticker-logos', () => ({ tickerLogoSources: () => [] }));
+// The rest of the module stays real: the kit's LogoTile reads logoLetters from it.
+vi.mock('@/lib/ticker-logos', async (original) => ({ ...(await original<typeof import('@/lib/ticker-logos')>()), tickerLogoSources: () => [] }));
 
 import { InvestigationGraph } from '@/components/findings/InvestigationGraph';
 

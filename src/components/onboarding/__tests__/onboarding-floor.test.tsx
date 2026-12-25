@@ -63,6 +63,7 @@ describe('watchlist step', () => {
       />,
     );
     expect(under(container)).toEqual([]);
+    expect(screen.getByText('These are not sent yet.')).toBeTruthy();
     for (const pct of DEFAULT_WATCHLIST_ALERT_PCTS) expect(screen.getByText(`${pct > 0 ? '+' : ''}${pct}%`)).toBeTruthy();
     const card = container.querySelector('[data-setup-form] .grid') as HTMLElement;
     expect(shortControls(card)).toEqual([]);

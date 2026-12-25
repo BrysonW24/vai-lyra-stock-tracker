@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sparkles, MessageSquarePlus, ChevronRight } from 'lucide-react';
 import { ChatWidget } from './chat/ChatWidget';
 import { FeedbackWidget } from './FeedbackWidget';
-import { OPEN_LAUNCHER_EVENT, type LauncherRequest } from '@/lib/launcher-events';
+import { OPEN_LAUNCHER_EVENT, type CardAsk, type LauncherRequest } from '@/lib/launcher-events';
 
 type Slot = 'chat' | 'feedback';
 
@@ -22,8 +22,8 @@ const SLOTS: { id: Slot; label: string; icon: typeof Sparkles; accent: string; r
 export function DualLauncher({ floating = true, pageFigures = false }: { floating?: boolean; pageFigures?: boolean } = {}) {
   const [active, setActive] = useState<Slot>('chat');
   const [chatOpen, setChatOpen] = useState(false);
-  /** The question a screen opened the chat with ("Ask Lyra about inflation"), until the chat closes. */
-  const [question, setQuestion] = useState<string | undefined>(undefined);
+  /** The question a card opened the chat with, until the chat closes. A new tap is a new object, even with the same words. */
+  const [ask, setAsk] = useState<CardAsk | undefined>(undefined);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const touchX = useRef<number | null>(null);
 
@@ -35,18 +35,18 @@ export function DualLauncher({ floating = true, pageFigures = false }: { floatin
 
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { slot, question: asked } = (event as CustomEvent<LauncherRequest>).detail;
+      const { slot, ask: asked } = (event as CustomEvent<LauncherRequest>).detail;
       if (slot === 'feedback') {
         setFeedbackOpen(true);
         return;
       }
-      setQuestion(asked);
+      setAsk(asked ? { ...asked } : undefined);
       setChatOpen(true);
     };
     // A replay can be requested from outside Home. Never leave a second sheet underneath it.
     const onTour = () => {
       setChatOpen(false);
-      setQuestion(undefined);
+      setAsk(undefined);
       setFeedbackOpen(false);
     };
     window.addEventListener(OPEN_LAUNCHER_EVENT, onOpen);
@@ -118,7 +118,7 @@ export function DualLauncher({ floating = true, pageFigures = false }: { floatin
         </>
       )}
 
-      <ChatWidget open={chatOpen} question={question} pageFigures={pageFigures} onClose={() => { setChatOpen(false); setQuestion(undefined); }} />
+      <ChatWidget open={chatOpen} ask={ask} pageFigures={pageFigures} onClose={() => { setChatOpen(false); setAsk(undefined); }} />
       <FeedbackWidget open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </>
   );

@@ -1,4 +1,6 @@
+import scoreLabel from '../../contracts/notifications/score-label.json';
 import type { ScoreBreakdown, SignalStatus } from '@/types/scanner';
+import { dayLabel } from '@/lib/local-day';
 
 /**
  * One set of words for a score that may not exist, shared by every screen, update and AI grounding.
@@ -21,6 +23,11 @@ export const STATUS_WORD: Record<SignalStatus, string> = {
 /** True for a score (or a change) the engine actually stored. */
 export function isKnown(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** The close a score counts to, from its own row: "At the Fri 11 Dec close". Undefined when the row kept no day. */
+export function scoredAtWords(day: string | null | undefined): string | undefined {
+  return day && /^\d{4}-\d\d-\d\d$/.test(day) ? `At the ${dayLabel(day)} close` : undefined;
 }
 
 /** "72", or "no score yet". */
@@ -88,3 +95,11 @@ export function knownScores<T extends { symbol: string; score: number | null }>(
  * has no verdict; whoever changes that verdict's words changes this with them.
  */
 export const SCORE_UNTESTED = 'The score is not yet shown to beat the average scanned stock.';
+
+/**
+ * The one line beside a score or a strong setup, in every message: a reading list, not yet shown to beat the average
+ * stock. The words are one contract, shared with the workers' messages (workers/stock_scanner/score_label.py). A
+ * message cannot read the market test's result, so the line is always said; the nightly run says so as an error
+ * the night the test passes (scripts/track-record-measured.mjs), and the line is taken out of the contract that day.
+ */
+export const STRONG_LIST_UNTESTED: string = scoreLabel.untested;

@@ -19,11 +19,11 @@ afterEach(() => {
 const outcome = { winRatePct: 55, avgWinPct: 9, avgLossPct: 5 };
 const names: PlanSymbolContext[] = [
   { symbol: 'ADBE', name: 'Adobe', close: 420, status: 'watchlist_setup', outcome, provenance: 'illustrative' },
-  { symbol: 'AMD', name: 'Advanced Micro Devices', close: 160, status: 'strong_setup', outcome, provenance: 'illustrative' },
+  { symbol: 'AMD', name: 'Advanced Micro Devices', close: 160, status: 'strong_setup', outcome, provenance: 'measured' },
   { symbol: 'LOSS', name: 'Loser', close: 50, status: 'strong_setup', outcome: { winRatePct: 30, avgWinPct: 2, avgLossPct: 6 }, provenance: 'measured' },
 ];
 const card = (accountSize: number) =>
-  render(<TradePlanCard symbols={names} defaultAccountSize={accountSize} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  render(<TradePlanCard symbols={names} defaultAccountSize={accountSize} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
 const pick = (symbol = 'ADBE') => fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + symbol) }));
 
 describe('the plan, as drawn', () => {
@@ -49,13 +49,14 @@ describe('the plan, as drawn', () => {
   });
 
   it('counts warnings in More as "1 more warning" and "2 more warnings"', () => {
-    card(1000);
+    // 1% of $2,000 is $20: one share loses $16.83 at $150, costs included.
+    card(2000);
     pick('AMD');
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '150' } });
-    expect(screen.getByText(/more warning/).textContent).toBe('1 more warning · average result');
+    expect(screen.getByText(/more warning/).textContent).toBe('1 more warning · Costs and the average result');
     cleanup();
     card(1000);
     pick('AMD');
-    expect(screen.getByText(/more warning/).textContent).toBe('2 more warnings · average result');
+    expect(screen.getByText(/more warning/).textContent).toBe('2 more warnings · Costs and the average result');
   });
 });

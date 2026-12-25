@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { demoDashboardData } from '@/lib/demo-data';
-import { capitalEventSource, crowdingWord, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemeCompanies, getThemes, newsWord, scoreThemeCompanies } from '@/lib/world-radar';
+import { capitalEventSource, crowdingWord, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemeCompanies, getThemes, newsWord, scoreThemeCompanies, STATE_WORDS } from '@/lib/world-radar';
 import { writtenDay } from '@/lib/local-day';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -26,6 +26,8 @@ vi.mock('next/link', () => ({
 }));
 
 beforeEach(() => {
+  // A fresh visit: what was open is kept with the page's place in the history.
+  window.history.replaceState(null, '');
   installMemoryStorage();
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
 });
@@ -41,9 +43,7 @@ const STAGE: Record<string, string> = { early: 'Early', emerging: 'Early', accel
 
 /** The themes list as the page builds it. */
 function radar() {
-  const view = render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
-  fireEvent.click(view.getByRole('button', { name: `Show all ${getThemes().length}` }));
-  return view;
+  return render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
 }
 /** One theme's dossier as its page builds it, with every closed row opened. */
 function dossier(slug: string) {
@@ -212,7 +212,7 @@ describe('labels and names that must fit on a phone', () => {
   });
 });
 
-it('ranks six themes by the selected reading and keeps the order when expanded', () => {
+it('lists every theme by the selected reading with no tap, so none is hidden in any order', () => {
   const themes = getThemes();
   const view = render(<ThemeRadar themes={themes} />);
   const paths = () => [...view.container.querySelectorAll('a[href^="/themes/"]')].map((a) => a.getAttribute('href'));
@@ -222,10 +222,11 @@ it('ranks six themes by the selected reading and keeps the order when expanded',
     ['Least crowded', (a, b) => a.crowdingRisk - b.crowdingRisk],
   ] as [string, (a: typeof themes[number], b: typeof themes[number]) => number][]) {
     fireEvent.click(view.getByRole('button', { name: button }));
-    expect(paths()).toEqual([...themes].sort(compare).slice(0, 6).map((t) => `/themes/${t.slug}`));
+    expect(paths()).toEqual([...themes].sort(compare).map((t) => `/themes/${t.slug}`));
+    // Cybersecurity is eighth by capital and tenth by crowding: it is on the first view all the same.
+    expect(view.getByRole('link', { name: /^Cybersecurity/ }).getAttribute('href')).toBe('/themes/cybersecurity');
   }
-  fireEvent.click(view.getByRole('button', { name: `Show all ${themes.length}` }));
-  expect(paths()).toEqual([...themes].sort((a, b) => a.crowdingRisk - b.crowdingRisk).map((t) => `/themes/${t.slug}`));
+  expect(view.queryByRole('button', { name: /^Show all/ })).toBeNull();
 });
 
 it('renders compact US amounts without a trailing decimal on whole millions', () => {
@@ -364,7 +365,7 @@ describe('an opened theme as explore-themes.html draws it', () => {
     fireEvent.click(row);
     expect(row.getAttribute('aria-expanded')).toBe('true');
     const opened = row.nextElementSibling as HTMLElement;
-    expect(opened.textContent).toContain(first.score.action);
+    expect(opened.textContent).toContain(STATE_WORDS[first.score.state]);
     expect(opened.textContent).toContain(first.whyItMatters);
     fireEvent.click(view.getByRole('button', { name: `Show all ${companies.length}` }));
     expect(rows()).toHaveLength(companies.length);

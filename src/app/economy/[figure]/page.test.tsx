@@ -30,7 +30,7 @@ afterEach(cleanup);
 it('opens a figure the read has, with its charts read, and one heading that says what the tab says', async () => {
   mocks.read.mockResolvedValue(readEconomy(JUNE_2026));
   render(await FigurePage({ params: Promise.resolve({ figure: 'cpi' }) }));
-  expect(mocks.read).toHaveBeenCalledWith({ charts: true });
+  expect(mocks.read).toHaveBeenCalledWith({ charts: true, kept: true });
   expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([metadata.title]);
   expect(screen.getByText('Inflation · year to Sep 2026')).toBeTruthy();
 });

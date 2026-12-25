@@ -48,6 +48,8 @@ it('filters the actual transactions and separates the trade date from the SEC fi
   fireEvent.click(screen.getByRole('button', { name: 'Buys' }));
   expect(screen.queryByText('Insider sold')).toBeNull();
   const entry = screen.getByText('Insider bought').closest('details')!;
+  // The day on the closed row is the filing's, and says so.
+  expect(entry.querySelector('summary')!.textContent).toContain('Filed 15 Dec');
   // Who the trade is in, as the render's row reads it, and the filing day; both filed this week.
   expect(within(entry).getByText('EXA · Example Aerospace · Space')).toBeTruthy();
   expect(within(screen.getByRole('region', { name: 'This week' })).getByText('Insider bought')).toBeTruthy();
@@ -118,4 +120,35 @@ it('keeps how the trades are read, and the two other SEC pages, in How it works'
   expect(section.textContent).toContain('counted by filing date');
   expect(section.textContent).toContain('cannot tell you why someone traded');
   expect([...section.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/filings', '/investors']);
+});
+
+it('leads a row with who traded where the filing says, as the drawing writes it, and "Insider" where it does not', () => {
+  const filed = (n: number, role: unknown, side: typeof buy) => ({ ...doc, url: doc.url.replace('222', String(n)), transactions: [side], ...(role === undefined ? {} : { role }) });
+  const feed = buildInsiderFeed(scanned, 1, [{
+    symbol: 'EXA',
+    filings: [
+      filed(1, { kind: 'director' }, buy),
+      filed(2, { kind: 'officer', title: 'President and Chief Executive Officer' }, sell),
+      filed(3, { kind: 'officer', title: 'EVP, Chief Financial Officer' }, sell),
+      filed(4, { kind: 'large owner' }, buy),
+      // A filing stored before the scan kept the role, as most of Production's are today.
+      filed(5, undefined, buy),
+    ],
+  }]);
+  render(<CapitalFlowsView feed={feed} companies={{ EXA: 'Example Aerospace' }} />);
+  const titles = [...document.querySelectorAll('summary')].map((row) => row.querySelector('span span')?.textContent);
+  // Newest trade first, so the order is the feed's own: the five titles are what matters here.
+  expect([...titles].sort()).toEqual(['Chief executive sold', 'Director bought', 'Insider bought', 'Large shareholder bought', 'Officer sold']);
+  // Opened, the row says the role in the form's own terms, with the title as written.
+  const officer = screen.getByText('Officer sold').closest('details')!;
+  expect(within(officer).getByText('An officer of the company: EVP, Chief Financial Officer')).toBeTruthy();
+  expect(within(screen.getByText('Director bought').closest('details')!).getByText('A director of the company')).toBeTruthy();
+  expect(within(screen.getByText('Large shareholder bought').closest('details')!).getByText('Owns more than 10% of the company')).toBeTruthy();
+  expect(screen.getByText('Insider bought').closest('details')!.textContent).not.toMatch(/of the company/);
+});
+
+it('keeps a trade whose stored role does not read, and calls it "Insider"', () => {
+  const feed = buildInsiderFeed(scanned, 1, [{ symbol: 'EXA', filings: [{ ...doc, transactions: [buy], role: { kind: 'chief of everything' } }, { ...doc, url: doc.url.replace('222', '9'), transactions: [buy], role: 'director' }] }]);
+  expect(feed.status === 'ready' ? feed.trades.map((tx) => [tx.value_usd, tx.role]) : feed.status).toEqual([[250, undefined], [250, undefined]]);
+  expect(feed.status === 'ready' && feed.partial).toBe(false);
 });
