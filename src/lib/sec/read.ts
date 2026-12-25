@@ -75,6 +75,27 @@ export async function keptQuarters(symbol: string): Promise<CompanyQuarters | nu
   return (await cacheGet<CompanyQuarters>(QUARTERS_KEY(ticker))) ?? null;
 }
 
+/** Asked for in the last hour, so a company SEC does not answer for is not asked about again on every view. */
+const ASKED_KEY = (symbol: string) => `sec:quarters:asked:v1:${symbol}`;
+const ASK_AGAIN_SECONDS = 3_600;
+
+/** True when a company's kept quarters are missing or a day old. */
+export const quartersAreDue = (kept: CompanyQuarters | null, nowMs = Date.now()): boolean => !kept || nowMs - Date.parse(kept.readAt) >= FRESH_MS;
+
+/**
+ * Reads one scanned company's accounts again when its quarters are due, for the results row on its own page. That page
+ * only ever shows what is kept, so it calls this once it has answered. Without it the quarters are filled only when
+ * someone opens Company figures or More about.
+ */
+export async function refreshQuarters(symbol: string, { nowMs = Date.now(), fetchImpl = fetch }: Pick<ReadOptions, 'nowMs' | 'fetchImpl'> = {}): Promise<void> {
+  const ticker = symbol.toUpperCase();
+  if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker) || !quartersAreDue(await keptQuarters(ticker), nowMs)) return;
+  if (await cacheGet<string>(ASKED_KEY(ticker))) return;
+  await cacheSet(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
+  // `money`: an annual reading kept from before the quarters began is read again too.
+  await companyRead(ticker, { nowMs, fetchImpl, money: true });
+}
+
 export interface CompanyReading {
   /** When SEC was read (ISO). */
   readAt: string;

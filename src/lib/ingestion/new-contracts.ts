@@ -51,7 +51,7 @@ interface Row {
   generated_internal_id?: string;
 }
 
-const KEEP_CAPITALS = new Set(['US', 'USA', 'IT', 'NASA', 'USCG', 'VA', 'FEMA', 'NOAA', 'FAA', 'DHS', 'IDIQ', 'BPA', 'HVAC', 'O&M']);
+const KEEP_CAPITALS = new Set(['US', 'U.S', 'USA', 'IT', 'NASA', 'USCG', 'VA', 'FEMA', 'NOAA', 'FAA', 'DHS', 'IDIQ', 'BPA', 'HVAC', 'O&M']);
 /** Descriptions that say nothing about what was bought. */
 const EMPTY_WORDS = /^(see (the )?(statement of work|sow|attached)|express report\b)/i;
 const MAX_DESCRIPTION = 140;
