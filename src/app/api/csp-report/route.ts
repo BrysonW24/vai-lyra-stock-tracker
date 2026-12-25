@@ -14,9 +14,8 @@ const LIMIT = { scope: 'csp-report', capacity: 20, windowMs: 60_000 } as const;
 /**
  * The address the page policy names for its reports (`report-uri` in next.config.js).
  *
- * Public by design: a browser posts here with no session, and the middleware leaves this path alone. It keeps
- * nothing: one short line in the server log, naming the rule and the host only, never a page address, and
- * always 204.
+ * Public by design: a browser posts here with no session, and the middleware leaves this path alone. It writes
+ * one short line in the server log, naming the rule and the host only, and keeps no page address. Always 204.
  */
 export async function POST(request: NextRequest) {
   try {
