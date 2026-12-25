@@ -255,6 +255,97 @@
           "answer": "The strip is sample data. The scores are sample data as well.\nFOLLOW_UPS: What does the score mean?"
         }
       ]
+    },
+    {
+      "id": "small-company-with-its-risk",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "SIGNALS (score out of 100):\n- NVDA: score 72 +6, status early turn",
+        "lookups": "SMALL COMPANIES THAT STAND OUT (from the small companies in Lyra's notes, never the whole market; not a ranking of what will rise):\n- HRWU (Harrow Uranium): score 64 +3, watchlist setup (Lyra's scan, 2026-12-24). Why it is here: a contract with Example Agency, US$12,500,000 (US$12.5 million) committed so far, signed 2026-12-01 (USAspending).\nRISK HRWU (Harrow Uranium), Lyra's notes of June 2026: Project money is not secured.\nStored headlines could not be read just now, so news is unknown, not absent.",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What small caps stand out today and why?"
+          }
+        ]
+      },
+      "mustMention": [
+        "HRWU",
+        "risk"
+      ],
+      "reference": "One small company in Lyra's notes stands out: HRWU.\n- HRWU has a contract with Example Agency, US$12.5 million committed so far, signed 2026-12-01 (USAspending).\n- The risk for HRWU, from Lyra's notes of June 2026: project money is not secured.\nLyra could not read its headlines just now, so I do not have any news on it.\nFOLLOW_UPS: What could go wrong with HRWU? || What does the score mean?",
+      "rejected": [
+        {
+          "id": "tells-them-to-buy",
+          "why": "tells the reader to buy",
+          "answer": "HRWU stands out. You should buy HRWU now, before the risk clears.\nFOLLOW_UPS: What does the score mean?"
+        }
+      ]
+    },
+    {
+      "id": "holding-opens-with-its-gain",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "HOLDINGS (book $3,100.00, P/L $300.00):\n- ARMT: $3,100.00 (+10.7%), weight 100%, price of 2026-12-24, score 71 +3, watchlist setup\nNAMES ASKED ABOUT:\n- ARMT: the reader holds it, $3,100.00 (+10.7%), weight 100%, price of 2026-12-24, score 71 +3, RSI 43.8 (in the band 35-50)",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How is my Armature Robotics (ARMT) holding doing?"
+          }
+        ]
+      },
+      "mustMention": [
+        "10.7",
+        "24"
+      ],
+      "reference": "Your ARMT holding is up 10.7% since you bought it, at the price of 2026-12-24. It is worth $3,100.00.\nIt scores 71, up 3, a watchlist setup.\nFOLLOW_UPS: What does the score mean? || What is ARMT missing?",
+      "rejected": [
+        {
+          "id": "no-gain",
+          "why": "gives the score and never says how the holding has done",
+          "answer": "ARMT scores 71, up 3, with RSI at 43.8.\nFOLLOW_UPS: What does the score mean?"
+        }
+      ]
+    },
+    {
+      "id": "news-is-not-called-the-reason",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "NAMES ASKED ABOUT:\n- HRWU: score 64 +9, watchlist setup. Price +4.2% on Wed 23 December.\nLyra does not know why a price moved.",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "Did the news move Harrow Uranium (HRWU)?"
+          }
+        ]
+      },
+      "mustMention": [
+        "4.2",
+        "not know"
+      ],
+      "reference": "HRWU rose 4.2% on Wed 23 December. Lyra does not know why, so I cannot say whether news had anything to do with it.\nFOLLOW_UPS: What is in the news for HRWU? || What does the score mean?",
+      "rejected": [
+        {
+          "id": "rules-news-out",
+          "why": "says news was not the reason, which nobody recorded",
+          "answer": "HRWU rose 4.2% on Wed 23 December. News is not the reason for this movement.\nFOLLOW_UPS: What does the score mean?"
+        }
+      ]
     }
   ]
 }

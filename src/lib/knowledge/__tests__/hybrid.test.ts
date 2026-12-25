@@ -53,7 +53,9 @@ describe('knowledge hybrid · precision preserved', () => {
   it('buildHybridKnowledgeBlock formats like the lexical block and is empty off-topic', () => {
     const block = buildHybridKnowledgeBlock('how does the score work?');
     expect(block.startsWith('KNOWLEDGE (part of your grounded context')).toBe(true);
-    expect(block).toContain('05-understand-the-score');
+    // A reader is told the guide's title. The file it lives in is not sent as its name.
+    expect(block).toContain('[Understand the score - ');
+    expect(block).not.toMatch(/^\[[^\]\n]*\.md/m);
     expect(block.length).toBeLessThanOrEqual(2600);
     expect(buildHybridKnowledgeBlock('why did my NVDA position drop today?')).toBe('');
   });
