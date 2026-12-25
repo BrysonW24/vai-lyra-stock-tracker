@@ -12,7 +12,8 @@ for (const lesson of LESSONS) {
     await expect(row).toBeVisible();
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const card = (await page.locator('section').filter({ has: row }).boundingBox())!;
-    const labels = await Promise.all((await page.locator('[data-marked-label], [data-sketch] text').all()).map(async (label) => ({ says: await label.textContent(), box: (await label.boundingBox())! })));
+    // A box holds a line's room above and under its letters too, so 2px of each is left out: two lines set close are not one over the other.
+    const labels = await Promise.all((await page.locator('[data-marked-label], [data-sketch] text').all()).map(async (label) => ({ says: await label.textContent(), box: await label.boundingBox().then((full) => ({ ...full!, y: full!.y + 2, height: full!.height - 4 })) })));
     for (const [place, { says, box }] of labels.entries()) {
       expect(box.x, `${says} starts inside the card`).toBeGreaterThanOrEqual(card.x);
       expect(box.x + box.width, `${says} ends inside the card`).toBeLessThanOrEqual(card.x + card.width);
