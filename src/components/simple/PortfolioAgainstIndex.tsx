@@ -117,8 +117,9 @@ export function PortfolioAgainstIndex({ head, total, holdings, inUsDollars = tru
         )}
       </div>
       {charted ? <div className="px-[16px]">
-        {/* The chosen span is set bolder, so wider. On the smallest phone the four stay on one line whichever is chosen. */}
-        <div className="max-[359px]:[&_[role=radio]]:px-[2px]">
+        {/* The chosen span is set bolder, so wider, and Safari's letters are wider again. On the smallest phone the four
+            never go to a second line: with no room left, "Since bought" takes two lines inside its own button. */}
+        <div className="max-[359px]:[&>[role=radiogroup]]:flex-nowrap max-[359px]:[&_[role=radio]]:px-[2px] max-[359px]:[&_[role=radio]]:leading-[16px]">
           <SpanSwitch label="Period" value={span} onChange={setSpan} options={SPANS} />
         </div>
         <div className="mt-[12px] min-h-[136px]">
