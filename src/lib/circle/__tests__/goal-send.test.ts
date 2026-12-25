@@ -493,3 +493,14 @@ Research, not financial advice · You decide`);
     expect([asked.length, photos.length, sent.length]).toEqual([0, 0, 0]);
   });
 });
+
+describe('the time the route has', () => {
+  it('begins nobody too late to finish, and leaves them for the next firing with their claim untaken', async () => {
+    const times = [TEN, TEN + 26_000];
+    const late = rig(hadOne(tables([{ id: '1' }])), { clock: () => times.shift() ?? TEN + 26_000 });
+    expect(await sendGoalMessages(TEN, late.io)).toMatchObject({ delivered: 0, waiting: 1 });
+    expect(late.sent).toHaveLength(0);
+    expect(await sendGoalMessages(HALF_PAST, { ...late.io, clock: undefined })).toMatchObject({ delivered: 1, waiting: 0 });
+    expect(late.sent).toHaveLength(1);
+  });
+});

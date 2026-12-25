@@ -30,8 +30,14 @@ const LINE = '#cbd5e1';
 const TONE = { good: '#166534', bad: '#b91c1c', plain: INK } as const;
 const BAR = { rose: '#15803d', fell: '#dc2626', flat: '#94a3b8' } as const;
 
-/** Only what the built-in font has, so that nothing is fetched. */
-const ascii = (text: string) => text.replace(/[^\x20-\x7E]/g, '').trim();
+/** A currency sign the built-in font may lack is written as its code, with a plain space. */
+const SIGNS: Array<[RegExp, string]> = [[/\u00a3/g, 'GBP '], [/\u20ac/g, 'EUR '], [/\u00a5/g, 'JPY ']];
+/** Only what the built-in font has, so that nothing is fetched. A space of any kind becomes a plain one. */
+const ascii = (text: string) =>
+  SIGNS.reduce((said, [sign, code]) => said.replace(sign, code), text.replace(/[\u00a0\u2007\u202f]/g, ' '))
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/ +/g, ' ')
+    .trim();
 const percent = (n: number) => `${Math.round(n)}%`;
 
 export const pictureHeight = (picture: GoalPicture) => (picture.setups ? 354 : 140) * U;
@@ -49,7 +55,7 @@ export function goalPictureElement(picture: GoalPicture): ReactElement {
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 14 * U, paddingTop: 14 * U, borderTop: `${U}px solid ${LINE}` }}>
           <div style={{ display: 'flex', fontSize: 12 * U, color: MUTED }}>{ascii(`${setups.symbol}, setups like this`)}</div>
           <div style={{ display: 'flex', fontSize: 22 * U, fontWeight: 700, marginTop: 2 * U }}>{`${setups.rose} of ${setups.of} rose`}</div>
-          <div style={{ display: 'flex', fontSize: 10 * U, color: MUTED, marginTop: 2 * U }}>{ascii(`${setups.days} trading days later`)}</div>
+          <div style={{ display: 'flex', fontSize: 10 * U, color: MUTED, marginTop: 2 * U }}>{ascii(`${setups.days} trading days later, after costs`)}</div>
           <div style={{ display: 'flex', fontSize: 10 * U, color: MUTED, marginTop: 2 * U }}>{ascii(setups.from)}</div>
           <div style={{ display: 'flex', flexDirection: 'row', marginTop: 10 * U }}>
             <div style={{ display: 'flex', position: 'relative', width: GUTTER, height: PLOT_HEIGHT, fontSize: 10 * U, color: MUTED }}>

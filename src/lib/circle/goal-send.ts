@@ -43,8 +43,13 @@ const DAY_MS = 86_400_000;
 const ONCE_TTL = 3 * 86_400;
 /** Longer than a month can stay the latest one whose day has passed. */
 const DEPOSIT_TTL = 70 * 86_400;
-/** The route has 60 seconds. */
-const SENDS_WITHIN_MS = 45_000;
+/**
+ * The route has 60 seconds, and a claim is taken before anything is sent, so nobody may be begun too late to
+ * finish. One reader can need their reads, 4 seconds to draw, 6 for the picture and, after a slow refusal, 8 for
+ * the words and 8 more for a plain-text retry: about half a minute.
+ */
+const SENDS_WITHIN_MS = 25_000;
+const PHOTO_WITHIN_MS = 6_000;
 /** The most Telegram takes under a picture, counted once the markup is read. */
 const CAPTION_LIMIT = 1_024;
 
@@ -285,7 +290,7 @@ export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: {
     const png = under && note.picture && io.picture && io.sendPhoto && visibleText(under).length <= CAPTION_LIMIT ? await io.picture(note.picture).catch(() => null) : null;
     // From here the message may have arrived, whatever goes wrong next.
     const claimed = unsent.splice(0);
-    const photo = png ? await io.sendPhoto!(chatId, png, under!, { parseMode: 'HTML', replyMarkup }).catch((): PhotoOutcome => ({ status: 'unknown', errorMessage: 'telegram sendPhoto failed' })) : null;
+    const photo = png ? await io.sendPhoto!(chatId, png, under!, { parseMode: 'HTML', replyMarkup, timeoutMs: PHOTO_WITHIN_MS }).catch((): PhotoOutcome => ({ status: 'unknown', errorMessage: 'telegram sendPhoto failed' })) : null;
     // A picture Telegram refused did not arrive, so the whole message goes as words. One with no clear answer may
     // have arrived, so nothing is sent after it.
     const sent: Pick<DeliveryRecord, 'status' | 'errorMessage' | 'failureKind'> =
