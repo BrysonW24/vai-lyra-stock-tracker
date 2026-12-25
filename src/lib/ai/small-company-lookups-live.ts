@@ -1,6 +1,7 @@
 /** The reads behind small-company-lookups.ts: stored rows and kept lists only. No SEC, market or model call, and nothing is written. */
 import { bounded } from '@/lib/ai/company-research-live';
-import { buildLookups, smallCompanies, type LookupInput, type LookupPlan, type LookupReads, type Lookups } from '@/lib/ai/small-company-lookups';
+import { buildLookups, type LookupInput, type LookupPlan, type LookupReads, type Lookups } from '@/lib/ai/small-company-lookups';
+import { smallCompanies } from '@/lib/ai/small-company-risk';
 import { readNewContracts } from '@/lib/ingestion/new-contracts';
 import { MAX_NAMES, readSourcedReasons, type SourcedReason } from '@/lib/ingestion/sourced-reasons';
 import { getIntelligenceLive } from '@/lib/intelligence-live';

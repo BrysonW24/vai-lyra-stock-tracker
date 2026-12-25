@@ -13,7 +13,7 @@ import { sourcedWatchReasons } from '@/components/tickers/what-is-new';
 import { askedNames } from '@/lib/ai/asked-names';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { sourceText, usdInWords } from '@/lib/ai/company-research';
-import { riskLine } from '@/lib/ai/small-company-risk';
+import { riskLine, smallCompanies } from '@/lib/ai/small-company-risk';
 import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { goalIdea } from '@/lib/goal-next-idea';
@@ -30,7 +30,7 @@ import { companyHealth, HEALTH_NAMES, SHARES_UP_PCT } from '@/lib/sec/health';
 import type { CompanyReading } from '@/lib/sec/read';
 import { isStrongSetup } from '@/lib/strong-setups';
 import { VOLUME_REASON_FROM, watchReasons } from '@/lib/watch-reasons';
-import { getThemeCompanies, type ThemeCompany } from '@/lib/world-radar';
+import type { ThemeCompany } from '@/lib/world-radar';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 const DAY_MS = 86_400_000;
@@ -58,9 +58,6 @@ const ASKS_MEANING = /^\s*what(?:'s| is| are| does) (?:an? )?(?:small|micro|penn
 /** "it", "this penny stock": about the name before or the open page. "This week" is not. */
 const REFERS_BACK = /\b(?:it|its|that|them|they|this(?! (?:week|month|year|quarter|morning)))\b/i;
 
-/** The small and micro companies in Lyra's written research. */
-export const smallCompanies = (): ThemeCompany[] => getThemeCompanies().filter((company) => company.sizeBucket === 'small' || company.sizeBucket === 'micro');
-
 export interface LookupPlan {
   topics: LookupTopic[];
   /** Small companies the question is about, scanned or not. */
@@ -87,6 +84,14 @@ export function lookupPlan(questions: readonly string[], screen: string | null):
   const onSmallCaps = screen?.startsWith('/small-caps') && /\b(?:stands? out|interesting|worth)\b/i.test(last);
   if (!named.length && !ASKS_MEANING.test(last) && (SMALL_WORDS.test(last) || onSmallCaps)) topics.unshift('standouts');
   return topics.length || named.length ? { topics, named, penny } : null;
+}
+
+/** Words that could be asking for early or backed names. */
+const SHORTLIST_WORDS = /\b(?:small|micro|penny|early|emerg\w+|shortlist|themes?|sectors?|companies|ideas?|fund(?:s|ed|ing)?|back(?:ed|ers?|ing)|stands? out|interesting|worth|line up|lines up|lining up|converg\w*|look (?:at|into))\b/i;
+
+/** Whether the June shortlist could help: free models allow only so many words a minute, so other questions go without it. */
+export function shortlistNeeded(questions: readonly string[], screen: string | null, plan: LookupPlan | null): boolean {
+  return Boolean(plan) || /^\/(?:small-caps|themes)\b/.test(screen ?? '') || questions.slice(-2).some((question) => SHORTLIST_WORDS.test(question));
 }
 
 export interface LookupReads {

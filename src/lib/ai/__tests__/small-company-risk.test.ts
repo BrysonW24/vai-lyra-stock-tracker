@@ -26,6 +26,12 @@ describe('a small company never goes without its risk', () => {
     expect(withSmallCompanyRisk('HRWU carries a money risk. Halden Energy has a new mine.', system).added).toEqual(['EU']);
   });
 
+  it('takes the risk from Lyra\'s notes when the model was given none', () => {
+    const { text, added } = withSmallCompanyRisk('Redwire scores well today.', 'TOP SIGNALS:');
+    expect(added).toEqual(['RDW']);
+    expect(text).toMatch(/\n\nRisk for RDW, from Lyra's notes of June 2026: .+/);
+  });
+
   it('is silent when no such company is named', () => {
     for (const answer of ['The EU has new rules.', 'NVDA scores 72.']) expect(withSmallCompanyRisk(answer, system).added).toEqual([]);
   });
