@@ -73,6 +73,34 @@ describe('what was typed with the new shares counts too', () => {
   });
 });
 
+describe('a day typed for more of a holding that has none', () => {
+  const DAY_NOT_SAVED = 'The 5 you hold have no purchase date saved, so adding will not save the date you typed.';
+  async function asked(held: LocalHolding, purchaseDate: string) {
+    saveLocalHoldings([held]);
+    const { container } = render(<AddHoldingForm />);
+    for (const [name, value] of Object.entries({ symbol: 'NVDA', quantity: '3', averageBuyPrice: '200', purchaseDate })) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+    fireEvent.submit(container.querySelector('form')!);
+    await screen.findByText('Add 3 more');
+  }
+  const NO_DAY: LocalHolding = { symbol: 'NVDA', quantity: 5, averageBuyPrice: 100 };
+
+  it.each([['Solo', false], ['a visitor on Look around', true]])('is said not to be saved before %s chooses', async (_who, accounts) => {
+    hoisted.accounts = accounts;
+    if (accounts) document.cookie = 'lyra_demo=1';
+    await asked(NO_DAY, '2026-06-01');
+    expect(screen.getByText(DAY_NOT_SAVED)).toBeTruthy();
+    expect(loadLocalHoldings()).toEqual([NO_DAY]);
+  });
+
+  it('is not mentioned when no day was typed, or the holding has one', async () => {
+    await asked(NO_DAY, '');
+    expect(screen.queryByText(DAY_NOT_SAVED)).toBeNull();
+    cleanup();
+    await asked(HELD, '2026-06-01');
+    expect(screen.queryByText(DAY_NOT_SAVED)).toBeNull();
+  });
+});
+
 it('Replace still puts what was typed in place of the whole record', async () => {
   const now = await answer(HELD, { averageBuyPrice: '200' }, 'Replace with 3');
   expect(now).toEqual({ symbol: 'NVDA', quantity: 3, averageBuyPrice: 200 });

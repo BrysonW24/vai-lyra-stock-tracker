@@ -65,7 +65,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
   const [lookupError, setLookupError] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   // A name already in the book: ask whether the new shares are added to it or replace it.
-  const [pending, setPending] = useState<{ held: number } | null>(null);
+  const [pending, setPending] = useState<{ held: number; noDay: boolean } | null>(null);
   // A number box holds '' for a half-typed value such as "1e" (validity.badInput). That is not a blank: remember it.
   const badInput = useRef<Record<string, boolean>>({});
   const [pasted, setPasted] = useState<Record<string, string | null>>({});
@@ -131,7 +131,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
     if (canSkipCost && !decision) {
       const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
       if (held) {
-        setPending({ held: held.quantity });
+        setPending({ held: held.quantity, noDay: !held.purchaseDate });
         return;
       }
     }
@@ -174,7 +174,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
           const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
           // A save here takes the place of the name's record. Solo asked before sending; a tour is asked now.
           if (held && !decision) {
-            setPending({ held: held.quantity });
+            setPending({ held: held.quantity, noDay: !held.purchaseDate });
             setStatus({ type: 'idle' });
             return;
           }
@@ -408,6 +408,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
       {pending && (
         <div role="group" aria-label="This name is already in your book" className="grid gap-2 rounded-cell border border-accent-border/60 bg-accent-tint/50 p-2 text-sm text-ink-title">
           <p>You hold {pending.held} {formData.symbol.trim().toUpperCase()}. Add {formData.quantity} more, or replace with {formData.quantity}?</p>
+          {pending.noDay && formData.purchaseDate && <p>The {pending.held} you hold have no purchase date saved, so adding will not save the date you typed.</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="min-h-[44px] rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold text-accent" onClick={(e) => void handleSubmit(e as unknown as React.FormEvent<HTMLFormElement>, 'add')}>
               Add {formData.quantity} more
