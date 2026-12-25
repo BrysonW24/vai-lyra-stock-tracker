@@ -54,7 +54,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
   const won = account ? account.wins ?? Math.round((account.closedTrades * account.winRate) / 100) : 0;
   const gain = account ? account.equity - account.startingEquity : 0;
   const pct = account && account.startingEquity > 0 ? ` (${gain > 0 ? '+' : ''}${(gain / account.startingEquity * 100).toFixed(1)}%)` : '';
-  const propose = <Action wide onClick={onPropose}><Plus aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />Propose a paper trade</Action>;
+  const propose = <Action wide onClick={onPropose}><Plus aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />Propose a practice trade</Action>;
   // There is no account to show yet: it is opened in the reader's own currency, so that is asked for first.
   if (account?.needsCurrency) return <CurrencyNotSet leftOut="Your practice account is kept in your own currency, so set it first." />;
   return <>
@@ -62,7 +62,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
         money. While the account is read there is no figure yet: three dots, never a dash that could
         read as a value. */}
     <div className="px-1">
-      <HeadlineFigure label="Paper account" value={!account ? '...' : left ? 'No total' : cash(account.equity)}
+      <HeadlineFigure label="Total pretend money" value={!account ? '...' : left ? 'No total' : cash(account.equity)}
         note={!account ? loading ? 'Reading your practice account…' : 'Could not read the practice account. Retrying…'
           : left ? `Lyra has no exchange rate for ${left.join(', ')} right now, so nothing is added up.` : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Pretend money to practise with.'}
         tone={left ? 'flat' : gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
@@ -70,7 +70,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
     </div>
     {account && !hasTrades ? (
       <section className="terminal-panel rounded-panel">
-        <EmptyState icon={Bot} group="practice" line="No paper trades yet." second="Propose one and approve it yourself." action={propose} />
+        <EmptyState icon={Bot} group="practice" line="No practice trades yet." second="Propose one and approve it yourself." action={propose} />
       </section>
     ) : propose}
     {account && hasTrades && <dl className="terminal-panel grid grid-cols-3 gap-1 rounded-panel p-4">
@@ -90,11 +90,11 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
             {!p.priceMissing && <p>Last price {sharePrice(p.currentPrice, p.currency)}{` · ${p.notCounted ? signedMoney(p.unrealisedPnl, 2, p.currency ?? 'unknown') : signed(p.unrealisedPnl, 2)} unrealised`}</p>}
             {p.beforeCurrencyCost && <p className="text-ink-3">{beforeCurrencyCostWords(p.beforeCurrencyCost)}</p>}
             {confirm === p.symbol ? <>
-              <p>Close the entire {p.symbol} paper position?</p>
+              <p>Close the entire {p.symbol} practice position?</p>
               {p.saleCurrencyCost ? <p>Currency cost about {sharePrice(p.saleCurrencyCost, p.currency)}.</p> : p.beforeCurrencyCost && <p>This sale adds no currency cost.</p>}
-              <Action block quiet disabled={!!closing} onClick={() => { onClosePosition(p.symbol); setConfirm(null); }}>Confirm paper close</Action>
+              <Action block quiet disabled={!!closing} onClick={() => { onClosePosition(p.symbol); setConfirm(null); }}>Confirm practice close</Action>
               <Action block quiet onClick={() => setConfirm(null)}>Cancel</Action>
-            </> : <Action block quiet disabled={!!closing} onClick={() => setConfirm(p.symbol)}>Close {p.symbol} on paper</Action>}
+            </> : <Action block quiet disabled={!!closing} onClick={() => setConfirm(p.symbol)}>Close practice trade in {p.symbol}</Action>}
           </div>
         </details>
       </li>)}

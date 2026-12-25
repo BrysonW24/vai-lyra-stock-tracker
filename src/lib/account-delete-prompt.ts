@@ -1,5 +1,5 @@
 /** What the account is asked to lose, as the delete sheet's first line. */
-export const DELETE_ACCOUNT_ASK = 'Permanently delete your Lyra account and what it holds (profile, settings, watchlist, paper-trade history)?';
+export const DELETE_ACCOUNT_ASK = 'Permanently delete your Lyra account and what it holds (profile, settings, watchlist, practice trade history)?';
 
 /** The sheet's red notice. */
 export const DELETE_ACCOUNT_LOSS = 'This cannot be undone.';
