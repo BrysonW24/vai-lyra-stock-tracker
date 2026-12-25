@@ -63,6 +63,7 @@ const FRAMES: Frame[] = [
       await expect(page.locator('details[open]').first()).toBeVisible();
     },
   },
+  { name: 'up-the-list', path: '/visual-library', chart: (page) => page.locator('[data-up-the-list-states]'), noMap: true },
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
   // A company with something stored for every card its page has.
