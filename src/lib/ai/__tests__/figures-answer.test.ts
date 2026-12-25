@@ -100,4 +100,32 @@ describe('figuresOnlyAnswer', () => {
     const answer = figuresOnlyAnswer('NVDA AMD CRWD MSFT ORCL ADBE', many, null);
     expect(answer.split('\n').filter((line) => line.startsWith('- ')).length).toBe(4);
   });
+
+  it('says a made-up ticker has no figures, and never shows the reader their own book instead', () => {
+    for (const question of ['How is ZZQX doing?', 'what about $ZZQX']) {
+      expect(figuresOnlyAnswer(question, DATA, BRIEF, ['NVDA']).split('\n')).toEqual([
+        FIGURES_ONLY_LEADS.used_up,
+        '- ZZQX: no live figures on the scan right now, so there is nothing to show for it.',
+        FIGURES_ONLY_CLOSE,
+      ]);
+    }
+  });
+
+  it('knows any name the scan has, by its company or its short ticker, and says it once', () => {
+    const data = { ...DATA, signals: [signal('NWRX', 71, { companyName: 'Northwander' }), signal('QBHZ.AX', 64, { companyName: 'Quillbank' })] } as DashboardData;
+    expect(figuresOnlyAnswer('how is Northwander looking?', data, BRIEF, ['QBHZ.AX'])).toContain('- NWRX: score 71');
+    for (const question of ['How is QBHZ looking?', 'How is QBHZ.AX looking?']) {
+      const lines = figuresOnlyAnswer(question, data, BRIEF).split('\n').filter((line) => line.startsWith('- '));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('- QBHZ.AX: score 64');
+    }
+  });
+
+  it('does not take a short form, or a line typed all in capitals, for a ticker', () => {
+    for (const question of ['What does RSI mean for my book?', 'HOW IS MY BOOK DOING']) {
+      const answer = figuresOnlyAnswer(question, DATA, BRIEF, ['CRWD']);
+      expect(answer).toContain('- CRWD: score 91');
+      expect(answer).not.toContain('no live figures');
+    }
+  });
 });

@@ -21,6 +21,7 @@
  */
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { DailyBrief } from '@/lib/daily-brief';
+import { askedNames } from '@/lib/ai/asked-names';
 import { extractSymbols } from '@/lib/ai/question-signals';
 import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { changeText, isKnown, scoreText } from '@/lib/score-words';
@@ -58,6 +59,25 @@ export const FIGURES_ONLY_LEADS: Record<FiguresReason, string> = {
 };
 export const FIGURES_ONLY_CLOSE = 'Ask again in a few minutes for a written answer.';
 
+/** Capitals that are not a ticker. One missing from here is only told that the scan has nothing on it. */
+const SHORT_FORMS = new Set(
+  ('ABS ADR AEDT AEST AGI AI API ASIC ASX ATH ATR AU AUD BOJ CAGR CEO CFO CGT CNY CPI CPU CTO DCF DIY EBIT ECB EMA EPS ESG ET ETF ETFS EU EUR EV FAQ FCF FED FOMC FX FY ' +
+    'GBP GDP GPU HK IPO IPOS IT JPY LLM LLMS LSE MACD ML NAV NFP NYSE NZ NZD OK OPEC PCE PDF PE PPI RBA REIT REITS ROE ROI ROIC RSI SEC SMA SMSF SPX TLDR TV UK US USA USD VIX VWAP YTD').split(' '),
+);
+
+/** The tickers a question has in it as a reader writes them, a made-up one included: in capitals, or after a dollar sign. */
+function tickersWritten(question: string): string[] {
+  const found: string[] = [];
+  for (const line of question.split('\n')) {
+    // A line typed all in capitals says nothing about which word is a ticker.
+    const shouted = !/[a-z]/.test(line) && (line.match(/[A-Z]+/g) ?? []).length > 2;
+    for (const [, dollar, word] of line.matchAll(/(\$?)\b([A-Z]{2,5}(?:\.[A-Z]{1,3})?)\b/g)) {
+      if (dollar || (!shouted && !SHORT_FORMS.has(word!))) found.push(word!);
+    }
+  }
+  return found;
+}
+
 function signalLine(signal: SignalRow): string {
   const status = STATUS_WORDS[signal.status] ?? signal.status.replace(/_/g, ' ');
   return (
@@ -92,7 +112,13 @@ export function figuresOnlyAnswer(
 ): string {
   const live = data.signals.filter((signal) => !signal.sample);
   const bySymbol = new Map(live.map((signal) => [signal.symbol.toUpperCase(), signal]));
-  const named = extractSymbols(question);
+  // By ticker, company or usual name, as Ask reads a question for a model. A name the scan does not have is still a
+  // name: the reader's own book or the day's brief is never shown in its place.
+  const scanned = askedNames(live.map((signal) => ({ symbol: signal.symbol, companyName: signal.companyName ?? signal.symbol })), question, null);
+  // A share on another market is scanned as "BHP.AX" and typed as "BHP": that is one name, and the scan has it.
+  const typedShort = new Set(scanned.map((symbol) => symbol.toUpperCase().split('.')[0]!));
+  const written = [...extractSymbols(question), ...tickersWritten(question)].filter((word) => bySymbol.has(word) || !typedShort.has(word));
+  const named = [...new Set([...written, ...scanned.map((symbol) => symbol.toUpperCase())])];
   const asked = named.filter((symbol) => bySymbol.has(symbol));
   const missing = named.filter((symbol) => !bySymbol.has(symbol)).slice(0, MAX_NAMES);
   // The reader's own book answers a question that named nothing - never one that named something else.
