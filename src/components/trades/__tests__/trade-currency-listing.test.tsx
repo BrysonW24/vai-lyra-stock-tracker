@@ -20,6 +20,6 @@ it('shows a plain number for VOD.L and a dollar sign for NVDA and BHP.AX', async
   await screen.findByText('VOD.L');
   const text = container.textContent ?? '';
   expect(text).toContain('100.00 (currency unknown)');
-  expect(text).toMatch(/(?<!A)\$100\.00/);
+  expect(text).toContain('US$100.00');
   expect(text).toContain('A$100.00');
 });

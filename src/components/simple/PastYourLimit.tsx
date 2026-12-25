@@ -8,7 +8,7 @@ import { LogoTile } from '@/components/LogoTile';
 import { Action, HeadlineFigure, ICON, KeyValueRow, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { RangeBar } from '@/components/ScreenKitPlan';
 import { TryAgain } from '@/components/TryAgain';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { openLauncher } from '@/lib/launcher-events';
 import { dayInWords } from '@/lib/local-day';
 import { YOUR_MONEY, type NextInput, type PastLimit } from '@/lib/next-rows';
@@ -35,7 +35,7 @@ function Meter({ flag }: { flag: PastLimit }) {
 /** What the flag means: how far past, in money where that can be worked out, and the three places to go. */
 function WhatItMeans({ flag, page, onStop, onClose }: { flag: PastLimit; page: Parameters<typeof askPastLimit>[0]; onStop: () => void; onClose: () => void }) {
   const { symbol, money } = flag;
-  const whole = (value: number) => formatWholeCurrency(value, money?.currency);
+  const whole = (value: number) => formatWholeMoney(value, money?.currency ?? 'unknown');
   const ask = askPastLimit(page, symbol);
   const when = asOf(flag);
   const from = rateFrom(flag);

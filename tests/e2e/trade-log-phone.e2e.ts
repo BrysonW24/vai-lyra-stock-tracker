@@ -42,7 +42,7 @@ for (const engine of [chromium, webkit]) {
         const undo = [...row.querySelectorAll('button')].find((button) => button.textContent === 'Undo')!.getBoundingClientRect();
         return { cash: cash.textContent, cashLines: lines(cash), inRow: at.right <= edge.right, cut: company.scrollWidth > company.clientWidth, press, undo: Math.round(Math.min(undo.width, undo.height)) };
       }));
-      expect(seen.map((row) => row.cash).sort(), `amounts at ${width}`).toEqual(['+$33,456', '-$265,437.50', '-$3,106.50', '-A$61,905']);
+      expect(seen.map((row) => row.cash).sort(), `amounts at ${width}`).toEqual(['+US$33,456', '-A$61,905', '-US$265,437.50', '-US$3,106.50']);
       for (const row of seen) expect(row, `${row.cash} at ${width}`).toMatchObject({ cashLines: 1, inRow: true, cut: false, press: true });
       expect(Math.min(...seen.map((row) => row.undo)), `Undo at ${width}`).toBeGreaterThanOrEqual(44);
       expect(await sideways(page), 'the page does not scroll sideways').toBeLessThanOrEqual(0);

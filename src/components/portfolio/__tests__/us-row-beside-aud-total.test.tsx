@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { DashboardData } from '@/types/scanner';
+import { bareDollars } from '../../../../tests/setup/bare-dollars';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
@@ -27,15 +28,6 @@ const data = {
   portfolio: [held('CBA.AX', 'AUD', 1000, 100, 505), held('NVDA', 'USD', 1000, 1234.56, 1482.4)],
   signals: [{ symbol: 'CBA.AX', priceChange1d: 1 }, { symbol: 'NVDA', companyName: 'NVIDIA', priceChange1d: 2 }],
 } as unknown as DashboardData;
-
-/** Every separate piece of text on the page, and every name a screen reader hears, that has a "$" with no country. */
-function bareDollars(root: HTMLElement): string[] {
-  const said: string[] = [];
-  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) said.push(walk.currentNode.nodeValue ?? '');
-  for (const each of root.querySelectorAll('[aria-label], [title]')) said.push(each.getAttribute('aria-label') ?? '', each.getAttribute('title') ?? '');
-  return said.filter((words) => /(?<!US|A)\$\s?\d/.test(words));
-}
 
 beforeEach(() => {
   installMemoryStorage();
