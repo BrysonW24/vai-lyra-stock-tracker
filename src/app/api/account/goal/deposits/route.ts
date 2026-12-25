@@ -141,10 +141,11 @@ export async function DELETE() {
     // The latest month Lyra asked about stays, as not answered and still listed, so the question does not come back.
     const latest = latestMonth(held.months);
     if (!latest) return NextResponse.json({ ok: true });
-    const gone = await session.supabase.from('account_deposits').delete().eq('user_id', session.userId).neq('month', latest.month);
-    if (gone.error) return failed();
+    // The month that stays is blanked first: if that fails, nothing has gone.
     const { data, error } = await session.supabase.from('account_deposits').update({ answer: null, reason: null, answered_on: null }).eq('user_id', session.userId).eq('month', latest.month).select('month');
-    return error || data?.length !== 1 ? failed() : NextResponse.json({ ok: true });
+    if (error || data?.length !== 1) return failed();
+    const gone = await session.supabase.from('account_deposits').delete().eq('user_id', session.userId).neq('month', latest.month);
+    return gone.error ? failed() : NextResponse.json({ ok: true });
   } catch {
     return failed();
   }
