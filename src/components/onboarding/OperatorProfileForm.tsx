@@ -154,6 +154,8 @@ const BEGINNER_QUESTIONS: Question[] = [
       { value: 'unsure', label: 'Not sure yet' },
     ],
   },
+  // The first run asks everyone this (onboarding.html, screen 5), so the form does too.
+  EXPERIENCED_QUESTIONS.find((question) => question.key === 'riskComfort')!,
 ];
 
 /** "an 8%", "an 18%", "a 6%": the article follows how the number is said. */

@@ -25,8 +25,8 @@ export default defineConfig({
     timezoneId: 'Australia/Sydney',
     locale: 'en-AU',
   },
-  // The pictures are Chromium's. What two people on one browser see is checked in WebKit, Safari's engine, as well.
-  projects: [{ name: 'chromium' }, { name: 'webkit', testMatch: '**/two-accounts.shots.ts', use: { ...devices['Desktop Safari'] } }],
+  // The pictures are Chromium's. What two people on one browser see, and a visitor's setup, are checked in WebKit too.
+  projects: [{ name: 'chromium' }, { name: 'webkit', testMatch: ['**/two-accounts.shots.ts', '**/visitor-setup.shots.ts'], use: { ...devices['Desktop Safari'] } }],
   webServer: [
     {
       command: 'node tests/signed-in/stand-in.mjs',
