@@ -19,7 +19,9 @@ function wordsBrokenInTwo(main: Element): string[] {
       const range = document.createRange();
       range.setStart(text, word.index);
       range.setEnd(text, word.index + word[0].length);
-      if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) broken.push(word[0]);
+      // Safari's engine also reports an empty box, at the end of the line above, for "Wave" in a "D-Wave" that wraps.
+      const lines = [...range.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => Math.round(top));
+      if (new Set(lines).size > 1) broken.push(word[0]);
     }
   }
   return broken;
