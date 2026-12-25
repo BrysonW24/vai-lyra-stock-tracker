@@ -23,7 +23,7 @@ const MORE = 'pb-[12px] text-sub text-ink-2';
  * as not answered, so the question does not come back. The amounts are what the
  * reader said they added, so the column adds up to the total above it.
  */
-export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; months: DepositMonth[] }) {
+export function YourMonths({ monthly, months: first, noGoal = false }: { monthly: MonthlyNow; months: DepositMonth[]; /** They cleared their goal and these months are still kept: listed to see and clear. */ noGoal?: boolean }) {
   const [months, setMonths] = useState(first);
   const [next, setNext] = useState<DepositDue | null>(monthly.next);
   const [open, setOpen] = useState<DepositMonth | null>(null);
@@ -40,7 +40,7 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
   const total = saidTotal(months);
   // A reader who adds nothing each month now sees what they said before and can clear it. No month opens to be answered or changed.
   const adds = monthly.usual > 0;
-  const clearSaid = clearWords(months, adds ? money(monthly.usual) : null, asked);
+  const clearSaid = clearWords(months, adds ? money(monthly.usual) : null, asked, noGoal);
   // The page is read again when the question above is answered: the list then shows that answer too.
   useEffect(() => {
     setMonths(first);

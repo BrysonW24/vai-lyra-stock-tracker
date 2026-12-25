@@ -89,8 +89,17 @@ export function pathBeforeLines(kept: DepositMonth): string[] {
  * and clear it. Nothing is asked, nothing is next, and no answer is changed. A record they could not see or remove
  * would be wrong.
  */
-export function monthsKeptOnly(goal: SavedGoal, today: string): MonthlyNow {
+export function monthsKeptOnly(goal: Pick<SavedGoal, 'additionDay' | 'currency'>, today: string): MonthlyNow {
   return { today, usual: 0, additionDay: goal.additionDay, currency: goal.currency, ask: null, next: null, differs: false, restart: null };
+}
+
+/**
+ * The same for a reader who cleared their goal and still has months kept: the list, to see and clear. The currency is
+ * the latest month's own, and no day of the month is shown. Null with no month kept.
+ */
+export function monthsWithoutGoal(months: readonly Pick<DepositMonth, 'month' | 'currency'>[], today: string): MonthlyNow | null {
+  const latest = latestMonth(months);
+  return latest ? monthsKeptOnly({ additionDay: 1, currency: latest.currency }, today) : null;
 }
 
 /** Null when they add nothing each month: there is then nothing to ask and nothing next. */
@@ -161,14 +170,14 @@ export const latestMonth = <Kept extends Pick<DepositMonth, 'month'>>(months: re
 export const canClear = (months: readonly DepositMonth[]): boolean => months.length > 1 || months.some((kept) => kept.answer !== null);
 
 /** What "Clear these months?" says before the press: what goes for good, the one month that stays listed, and what stays. */
-export function clearWords(months: readonly DepositMonth[], /** Null when they add nothing each month now. */ usual: string | null, /** The month being asked about now, when it is not among them yet. */ asked: Pick<DepositMonth, 'month'> | null = null): { headline: string; lines: string[] } {
+export function clearWords(months: readonly DepositMonth[], /** Null when they add nothing each month now. */ usual: string | null, /** The month being asked about now, when it is not among them yet. */ asked: Pick<DepositMonth, 'month'> | null = null, /** They cleared their goal: there is none to speak of. */ noGoal = false): { headline: string; lines: string[] } {
   const latest = latestMonth<Pick<DepositMonth, 'month'>>(asked ? [asked, ...months] : months);
   return {
     headline: months.length === 1 ? 'Your answer and your reason go for good.' : `Your answers for all ${months.length} months and your reasons go for good.`,
     lines: [
       ...(latest ? [`${monthName(latest.month)} stays as Not answered, so Lyra does not ask again.`] : []),
       ...(months.some((kept) => kept.pathStartOn) ? ['Where your path started before goes too.'] : []),
-      usual ? `Your goal and your ${usual} a month stay.` : 'Your goal stays.',
+      ...(noGoal ? [] : [usual ? `Your goal and your ${usual} a month stay.` : 'Your goal stays.']),
     ],
   };
 }
