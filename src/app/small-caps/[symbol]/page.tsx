@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { SmallCapName } from '@/components/smallcaps/SmallCapName';
+import { readNew } from '@/components/tickers/read-new';
+import { whatIsNew } from '@/components/tickers/what-is-new';
 import { readDailyScores, withDailyScores } from '@/lib/daily-scores';
 import { getDashboardData } from '@/lib/data';
 import { getFundMovesRead } from '@/lib/investor-filings';
@@ -23,10 +25,20 @@ export default async function SmallCapNamePage({ params }: { params: Promise<{ s
   if (!detail) notFound();
   // Open and the ticker only when the ticker page has a score to open: its own test, with the names retired by hand.
   const inScan = tickerPageState(detail.symbol, data);
-  const tickerPage = inScan === 'scanned' && (await isRetired(detail.symbol)) ? 'not-scanned' : inScan;
+  // Stored insider purchases and contracts: contracts are read for all 30 names, scanned or not.
+  const news = whatIsNew(await readNew(detail.symbol));
+  // With no database there is no once-a-day read to speak of, and a company in the scan keeps the scan's own price.
+  const read = daily?.find((row) => row.symbol === detail.symbol);
+  const outside = data.mode === 'supabase' && inScan !== 'scanned';
+  // With the scan unread, nothing says the company is outside it, so a missing row is not called a missing read.
+  const missing = daily === null || inScan === 'unread' ? 'unavailable' : daily.length ? 'not lately' : 'none';
+  const latest = outside ? (read ?? missing) : undefined;
+  // The ticker page opens on the once-a-day score too, unless the scan could not be read: it is not asked for then.
+  const opens = inScan === 'scanned' || (inScan === 'not-scanned' && read !== undefined && !data.retiredSymbols?.includes(detail.symbol));
+  const tickerPage = !opens ? inScan : (await isRetired(detail.symbol)) ? 'not-scanned' : 'scanned';
   return (
     <AppShell data={data}>
-      <SmallCapName detail={detail} tickerPage={tickerPage} />
+      <SmallCapName detail={detail} tickerPage={tickerPage} news={news} latest={latest} />
     </AppShell>
   );
 }
