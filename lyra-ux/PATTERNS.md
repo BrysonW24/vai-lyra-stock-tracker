@@ -426,6 +426,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   turns that box blue, shows its why (12px, ink-2: ink-3 is too faint on the blue tint) and tags the
   right one "Yes", even after a wrong tap; no red and no score. `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
   motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
+- A picture-first lesson (25 Dec, learn-lesson-visuals-1-9-b-v3.html): one card holds the picture, one headline, under 60
+  words the picture cannot say, and a "Try it" row to a screen that exists; the line that says it is made up sits under
+  the card. `MarkedChart` (`src/components/ScreenKitMarked.tsx`) draws a made-up shape with its parts named on it: at most
+  three labels, one shaded part, no scale down the side. Real figures need a scale, so they never use it. `RangeBar`
+  takes `positive` and `negative` fills, and `bare` when several bars share one key.
 - Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
   as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
   so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"

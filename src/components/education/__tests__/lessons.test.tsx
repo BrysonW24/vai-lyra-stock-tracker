@@ -123,13 +123,13 @@ describe('the lessons as written', () => {
     lesson.title,
     lesson.learned,
     ...lesson.cards.flatMap((card) =>
-      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
     ),
   ];
 
-  it('lists only what is written: Lyra itself (6) and How markets fit together (8)', () => {
-    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8]]);
-    expect(LESSON_COUNT).toBe(14);
+  it('lists only what is written, track by track', () => {
+    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['reading-patterns', 4]]);
+    expect(LESSON_COUNT).toBe(23);
   });
 
   it('gives every lesson a stable id, unique in its track, that its link opens', async () => {
@@ -144,12 +144,22 @@ describe('the lessons as written', () => {
     expect(lessonLink('how-markets-fit-together', 'liquidity')).toBe('/education/lesson/how-markets-fit-together/liquidity');
   });
 
-  it.each(lessons)('$where has two or three idea cards of up to three lines, then one question with a right answer', ({ lesson }) => {
+  it.each(lessons)('$where teaches in two or three short cards or on one picture, then asks one question with a right answer', ({ lesson }) => {
+    const pictured = lesson.cards.filter((card) => card.kind === 'picture');
     const ideas = lesson.cards.filter((card) => card.kind === 'idea');
     const lists = lesson.cards.filter((card) => card.kind === 'list');
     const questions = lesson.cards.filter((card) => card.kind === 'question');
-    expect(ideas.length + lists.length).toBeGreaterThanOrEqual(2);
-    expect(ideas.length + lists.length).toBeLessThanOrEqual(3);
+    if (pictured.length > 0) {
+      // A picture-first lesson is one card: the picture, one headline, and under 60 words of reading.
+      expect(lesson.cards.map((card) => card.kind)).toEqual(['picture', 'question']);
+      for (const card of pictured) {
+        expect(card.lines.join(' ').split(/\s+/).length).toBeLessThan(60);
+        if (card.picture.kind === 'marked') expect((card.picture.labels ?? []).length).toBeLessThanOrEqual(3);
+      }
+    } else {
+      expect(ideas.length + lists.length).toBeGreaterThanOrEqual(2);
+      expect(ideas.length + lists.length).toBeLessThanOrEqual(3);
+    }
     for (const list of lists) expect(list.kind === 'list' && list.rows.length).toBeGreaterThan(0);
     for (const idea of ideas) expect(idea.lines.length).toBeLessThanOrEqual(3);
     expect(questions).toHaveLength(1);
@@ -163,7 +173,7 @@ describe('the lessons as written', () => {
   });
 
   it.each(lessons)('$where has a picture that says it is made up, or is Lyra\'s own score, and whose figures fit its scale', ({ lesson }) => {
-    const pictures = lesson.cards.flatMap((card) => (card.kind === 'idea' && card.picture ? [card.picture] : []));
+    const pictures = lesson.cards.flatMap((card) => ((card.kind === 'idea' || card.kind === 'picture') && card.picture ? [card.picture] : []));
     expect(pictures.length).toBeGreaterThan(0);
     for (const picture of pictures) {
       expect(picture.caption).toMatch(/made.up|Lyra's score/i);
@@ -173,6 +183,12 @@ describe('the lessons as written', () => {
         expect(Math.min(...picture.points)).toBeGreaterThanOrEqual(picture.marks.at(-1)!);
       }
       if (picture.kind === 'lines') expect(new Set(picture.lines.map((line) => line.points.length)).size).toBe(1);
+      if (picture.kind === 'marked') {
+        expect(new Set(picture.lines.map((line) => line.points.length)).size).toBe(1);
+        const heights = [...picture.lines.flatMap((line) => line.points), ...(picture.grid ?? []), ...(picture.levels ?? []), ...(picture.labels ?? []).map((label) => label.value)];
+        expect(Math.max(...heights)).toBeLessThanOrEqual(picture.top);
+        expect(Math.min(...heights)).toBeGreaterThanOrEqual(picture.bottom);
+      }
       if (picture.kind === 'amounts') for (const row of picture.rows) expect(row.value).toBeLessThanOrEqual(picture.of);
     }
   });
