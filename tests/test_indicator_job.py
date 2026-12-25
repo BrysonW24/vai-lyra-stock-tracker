@@ -642,7 +642,7 @@ def test_the_third_day_fails_the_run_so_it_pages_and_the_day_is_still_stored(mon
     real_run = job.run
     monkeypatch.setattr(job, "SupabaseRepository", Repo)
     monkeypatch.setattr(job, "load_settings", lambda: None)
-    monkeypatch.setattr(job, "run", lambda c, _: real_run(c, FRIDAY_RUN, fetch=a_day_without(*ECB)))
+    monkeypatch.setattr(job, "run", lambda c, _, then: {**real_run(c, FRIDAY_RUN, fetch=a_day_without(*ECB)), "connections": 0})
     if status == "failed":
         with pytest.raises(SystemExit) as stopped:
             job.main()
