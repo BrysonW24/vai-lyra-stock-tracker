@@ -206,14 +206,14 @@ async function answerChart(row: { symbol: string; score: number } | undefined): 
  * The confirm card's name row: company and industry from the shared lookup, and the scan's score.
  * A name the scan has not scored gets null, which the card says as "no score yet", never a 0 or "-".
  */
-async function cardName(symbol: string, given?: Awaited<ReturnType<typeof getDashboardData>>): Promise<{ company?: string; score: number | null }> {
+async function cardName(symbol: string, given?: Awaited<ReturnType<typeof getDashboardData>>): Promise<{ company?: string; score: number | null; scoredDay?: string }> {
   const data = given ?? (await getDashboardData().catch(() => null));
   if (!data) return { score: null };
   const signal = data.signals.find((row) => row.symbol === symbol && !row.sample);
   const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
   const company = companyLine(name === symbol ? null : name, groupsBySymbol(data.tickers ?? [])[symbol]);
   const score = typeof signal?.score === 'number' && Number.isFinite(signal.score) ? signal.score : null;
-  return { ...(company ? { company } : {}), score };
+  return { ...(company ? { company } : {}), score, ...(score !== null && signal?.scoredDay ? { scoredDay: signal.scoredDay } : {}) };
 }
 
 /**

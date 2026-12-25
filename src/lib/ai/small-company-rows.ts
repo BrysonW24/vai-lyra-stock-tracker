@@ -5,6 +5,7 @@
  */
 import { dayWords, usdShort } from '@/components/tickers/what-is-new';
 import { sourceText } from '@/lib/ai/company-research';
+import { priceWords, type PriceWords } from '@/lib/ai/price-words';
 import { addedRiskLine, namesCompany, notedRisk, smallCompanies } from '@/lib/ai/small-company-risk';
 import type { SourcedReason } from '@/lib/ingestion/sourced-reasons';
 import type { ThemeCompany } from '@/lib/world-radar';
@@ -29,6 +30,8 @@ export interface CompanyRow {
   company: string;
   /** From the scan. Null: on the scan with no score yet. Left out: not on the scan, or the scan is not known. */
   score?: number | null;
+  /** Its price and the day's move, from the scan. */
+  price?: PriceWords;
   /** The day of the close the score is from. Left out when it is not known. */
   scoredDay?: string;
   /** The live scan was read and does not have this company, and neither does the reader's own book with a price. */
@@ -117,6 +120,7 @@ export function companyRows({ text, signals, scanKnown, close = null, stored, ow
         symbol: company.symbol,
         company: company.name,
         ...(closed ? { score: closed.score } : row ? { score: Number.isFinite(row.score) ? row.score : null } : !covered && scanKnown ? { notScanned: true as const } : {}),
+        ...(row ? { price: priceWords(row) } : {}),
         ...(scoredDay ? { scoredDay } : {}),
         ...(reason ? { reason } : {}),
         ...risk,
