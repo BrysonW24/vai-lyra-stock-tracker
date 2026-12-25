@@ -37,7 +37,7 @@ export function OnYourLine({ read: { events, notes }, onOpen, hrefOf }: { read: 
           ))}
         </ul>
       ) : (
-        <p className="mt-[8px] text-sm text-ink-2">Nothing bought, sold or paid out is saved for this period.</p>
+        <p className="mt-[8px] text-sm text-ink-2">No purchase, sale or dividend is saved for this period.</p>
       )}
       {events.length > SHOWN ? (
         <RowActions>

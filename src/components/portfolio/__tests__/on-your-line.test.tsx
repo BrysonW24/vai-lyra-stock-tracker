@@ -64,7 +64,7 @@ describe('marks on your line', () => {
     render(<AgainstIndexCard holdings={[held({})]} account />);
     await listed();
     fireEvent.click(screen.getByRole('radio', { name: '1W' }));
-    expect(within(await listed()).getByText('Nothing bought, sold or paid out is saved for this period.')).toBeTruthy();
+    expect(within(await listed()).getByText('No purchase, sale or dividend is saved for this period.')).toBeTruthy();
   });
 
   it('shows the first five of a long list, with the rest one press away', async () => {

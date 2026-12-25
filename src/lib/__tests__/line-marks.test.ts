@@ -20,12 +20,12 @@ describe('what happened on your line', () => {
     const { events, pins } = onYourLine({ holdings: [held({})], sales: ready(sale({})), actions: paying('TSTA', [{ exDate: '2026-12-08', amount: 0.25 }]), line });
     expect(events.map(({ kind, title, second }) => [kind, title, second])).toEqual([
       ['sell', 'Sold 10 TSTB', '15 Dec 2026 · $262.40 each'],
-      ['dividend', 'TSTA paid a dividend', '8 Dec 2026 · $5.00 on 20 shares'],
+      ['dividend', 'TSTA dividend', 'Ex-date 8 Dec 2026 · $5.00 on 20 shares'],
       ['buy', 'Bought TSTA', '1 Dec 2026 · 20 still held, $141.20 each'],
     ]);
     expect(pins).toEqual([
       { kind: 'buy', at: 0, title: 'Bought · 1 Dec 2026', detail: 'TSTA, 20 still held, $141.20 each' },
-      { kind: 'dividend', at: 5, title: 'Dividend · 8 Dec 2026', detail: 'TSTA, $5.00 on 20 shares' },
+      { kind: 'dividend', at: 5, title: 'Dividend · ex-date 8 Dec 2026', detail: 'TSTA, $5.00 on 20 shares' },
       { kind: 'sell', at: 10, title: 'Sold · 15 Dec 2026', detail: '10 TSTB at $262.40' },
     ]);
   });
@@ -78,7 +78,7 @@ describe('what happened on your line', () => {
       actions: paying('TSTA', [{ exDate: '2026-12-01', amount: 1 }, { exDate: '2026-12-08', amount: 1 }, { exDate: '2026-12-14', amount: 1 }, { exDate: '2027-01-05', amount: 1 }]),
       line,
     });
-    expect(events.filter(({ kind }) => kind === 'dividend').map(({ second }) => second)).toEqual(['14 Dec 2026 · $15.00 on 15 shares', '8 Dec 2026 · $10.00 on 10 shares']);
+    expect(events.filter(({ kind }) => kind === 'dividend').map(({ second }) => second)).toEqual(['Ex-date 14 Dec 2026 · $15.00 on 15 shares', 'Ex-date 8 Dec 2026 · $10.00 on 10 shares']);
   });
 
   it('says what could not be read, and never shows it as none', () => {
@@ -91,8 +91,31 @@ describe('what happened on your line', () => {
   it('gives no count, price or dividend while a split is in doubt, and no price where none is saved', () => {
     const doubt = onYourLine({ holdings: [held({ splitCheck: 'pending' } as Partial<PortfolioHolding>)], sales: ready(), actions: paying('TSTA', [{ exDate: '2026-12-08', amount: 1 }]), line });
     expect(doubt.events.map(({ second }) => second)).toEqual(['1 Dec 2026 · share count not checked, a split may have changed it']);
+    // They were read, so it never says they were not.
+    expect(doubt.notes).toEqual(['Dividends are not counted until the split is checked: TSTA.']);
     const free = onYourLine({ holdings: [held({ averagePrice: 0 })], sales: ready(sale({ price: null })), actions: none, line });
     expect(free.events.map(({ second }) => second)).toEqual(['15 Dec 2026 · price not saved', '1 Dec 2026 · 20 still held, no cost saved']);
+  });
+
+  it('never says a dividend was paid, and says when only some of the shares are counted', () => {
+    const { events, pins, notes } = onYourLine({ holdings: [held({ quantity: 10 }), held({ quantity: 90, purchaseDate: undefined })], sales: ready(), actions: paying('TSTA', [{ exDate: '2026-12-14', amount: 1 }]), line });
+    expect(events[0]!.second).toBe('Ex-date 14 Dec 2026 · $10.00 on 10 shares');
+    expect(notes).toContain('A dividend is marked on its ex-date, and the money usually comes later.');
+    expect(notes).toContain('For TSTA, only the shares with a purchase date are counted.');
+    expect(notes).toContain('Not marked, because no purchase date is saved: part of TSTA.');
+    expect(JSON.stringify([events, pins, notes])).not.toMatch(/\bpaid\b/);
+  });
+
+  it('puts a first purchase dated on a weekend on the figure the line starts with', () => {
+    // Bought on Saturday 5 December: the line has no figure until Monday 7 December.
+    const from = { dates, own: line.own.map((value, place) => (place < 4 ? null : value)) };
+    expect(onYourLine({ holdings: [held({ purchaseDate: '2026-12-05' })], sales: ready(), actions: none, line: from }).pins.map(({ at }) => at)).toEqual([4]);
+    // A sale that long before your line has a figure is not what starts it.
+    expect(onYourLine({ holdings: [], sales: ready(sale({ soldOn: '2026-12-05' })), actions: {}, line: from }).pins).toEqual([]);
+  });
+
+  it('says so when the account reads as signed out, as when the read failed', () => {
+    expect(onYourLine({ holdings: [held({})], sales: { state: 'signed-out' }, actions: none, line }).notes).toContain('Your saved sales could not be read, so none are shown.');
   });
 
   it('says that a sale does not move the line, only when one is listed', () => {

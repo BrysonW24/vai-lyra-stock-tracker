@@ -1,6 +1,6 @@
 /**
- * What happened on your line (portfolio-v3.html, frames 1 and 1a): the days you bought, sold and were paid a
- * dividend, as marks on Portfolio's one line and as the "On your line" list under it. Pure: the card reads, the kit
+ * What happened on your line (portfolio-v3.html, frames 1 and 1a): the days you bought and sold and each
+ * dividend's ex-date, as marks on Portfolio's one line and as the "On your line" list under it. Pure: the card reads, the kit
  * draws.
  *
  * A mark needs a known day. A holding with no purchase date is named and gets none. Sales are the account's saved
@@ -20,6 +20,8 @@ import type { PortfolioHolding } from '@/types/scanner';
  * the narrowest phone. Nearer than this one press would open the wrong mark, so the chart draws one of the two.
  */
 const TOO_CLOSE = 44 / 206;
+/** A long weekend: a US trade on a Friday is a Saturday in Sydney, and the next close can be four days on. */
+const WEEKEND_DAYS = 4;
 
 export interface LineEvent {
   kind: 'buy' | 'sell' | 'dividend';
@@ -63,6 +65,17 @@ function placeOf(when: string, { dates, own }: Input['line']): number | null {
   return Number.isFinite(own[place] ?? Number.NaN) ? place : null;
 }
 
+/**
+ * A purchase's place. A first purchase dated on a day nothing traded is before the line's first figure, which it is the
+ * reason for, so it sits on that figure.
+ */
+function placeOfBuy(when: string, line: Input['line']): number | null {
+  const place = placeOf(when, line);
+  if (place !== null) return place;
+  const next = line.dates.findIndex((date, at) => date >= when && Number.isFinite(line.own[at] ?? Number.NaN));
+  return next >= 0 && (Date.parse(line.dates[next]!) - Date.parse(when)) / 86_400_000 <= WEEKEND_DAYS ? next : null;
+}
+
 /** One mark for a stock on a day, however many purchases of it are saved for that day. */
 function buys(holdings: PortfolioHolding[], line: Input['line']): LineEvent[] {
   const together = new Map<string, PortfolioHolding[]>();
@@ -89,7 +102,7 @@ function buys(holdings: PortfolioHolding[], line: Input['line']): LineEvent[] {
           ? `${formatCurrency(lots.reduce((sum, lot) => sum + lot.quantity * lot.averagePrice, 0) / shares, currencyOf(first))} each${lots.length > 1 ? ' on average' : ''}`
           : 'no cost saved',
       );
-    return { kind: 'buy', symbol, day: when, title: `Bought ${symbol}`, ...said, at: placeOf(when, line) };
+    return { kind: 'buy', symbol, day: when, title: `Bought ${symbol}`, ...said, at: placeOfBuy(when, line) };
   });
 }
 
@@ -111,42 +124,53 @@ function sold(sales: SalesRead | null, line: Input['line']): LineEvent[] {
   });
 }
 
-/** A share bought on the ex-date itself does not get that dividend, the rule the card's own figure uses. */
-function dividends(holdings: PortfolioHolding[], actions: ActionsBySymbol | null, line: Input['line']): { paid: LineEvent[]; unread: string[] } {
-  const paid: LineEvent[] = [];
+/**
+ * Each dividend on its ex-date, the only day the source gives: the money comes later, so nothing here says it was paid.
+ * A share bought on the ex-date itself does not get that dividend, the rule the card's own figure uses.
+ */
+function dividends(holdings: PortfolioHolding[], actions: ActionsBySymbol | null, line: Input['line']): { found: LineEvent[]; unread: string[]; doubted: string[]; partly: string[] } {
+  const found: LineEvent[] = [];
+  const doubted: string[] = [];
+  /** Names with shares that have no purchase date, so a dividend here is on some of them. */
+  const partly: string[] = [];
   const unread: string[] = [];
   const dated = holdings.filter((holding) => holding.purchaseDate);
   for (const symbol of new Set(dated.map((holding) => holding.symbol))) {
     const lots = dated.filter((holding) => holding.symbol === symbol);
     const known = actions?.[symbol];
-    if (!known || (known.dividends.length > 0 && known.currency !== currencyOf(lots[0]!)) || lots.some((lot) => lot.splitCheck)) {
+    if (!known || (known.dividends.length > 0 && known.currency !== currencyOf(lots[0]!))) {
       unread.push(symbol);
       continue;
     }
+    if (lots.some((lot) => lot.splitCheck)) {
+      doubted.push(symbol);
+      continue;
+    }
+    if (holdings.some((holding) => holding.symbol === symbol && !holding.purchaseDate)) partly.push(symbol);
     for (const { exDate, amount } of known.dividends) {
       const shares = lots.reduce((sum, lot) => (exDate > day(lot.purchaseDate!) ? sum + lot.quantity : sum), 0);
-      // One still ahead has not been paid, and the source can carry it early.
+      // The source can carry one that is still ahead.
       if (shares <= 0 || exDate > line.dates[line.dates.length - 1]!) continue;
       const got = `${formatCurrency(amount * shares, currencyOf(lots[0]!))} on ${formatShares(shares)} share${shares === 1 ? '' : 's'}`;
-      paid.push({
+      found.push({
         kind: 'dividend',
         symbol,
         day: exDate,
-        title: `${symbol} paid a dividend`,
-        second: `${dayWords(exDate)} · ${got}`,
-        pin: { title: `Dividend · ${dayWords(exDate)}`, detail: `${symbol}, ${got}` },
+        title: `${symbol} dividend`,
+        second: `Ex-date ${dayWords(exDate)} · ${got}`,
+        pin: { title: `Dividend · ex-date ${dayWords(exDate)}`, detail: `${symbol}, ${got}` },
         at: placeOf(exDate, line),
       });
     }
   }
-  return { paid, unread };
+  return { found, unread, doubted, partly };
 }
 
 const ORDER: Record<LineEvent['kind'], number> = { sell: 0, buy: 1, dividend: 2 };
 
 export function onYourLine({ holdings, sales, actions, line }: Input): OnYourLine {
-  const { paid, unread } = dividends(holdings, actions, line);
-  const events = [...sold(sales, line), ...buys(holdings, line), ...paid]
+  const { found, unread, doubted, partly } = dividends(holdings, actions, line);
+  const events = [...sold(sales, line), ...buys(holdings, line), ...found]
     .filter((event) => event.day >= line.dates[0]!)
     .sort((a, b) => b.day.localeCompare(a.day) || ORDER[a.kind] - ORDER[b.kind] || a.symbol.localeCompare(b.symbol));
 
@@ -159,7 +183,10 @@ export function onYourLine({ holdings, sales, actions, line }: Input): OnYourLin
   // In date order, so the keyboard walks the line from left to right.
   const pins = drawn.sort((a, b) => a.at! - b.at!).map(({ kind, at, pin }): ChartPin => ({ kind, at: at!, ...pin }));
 
-  const undated = [...new Set(holdings.filter((holding) => !holding.purchaseDate).map((holding) => holding.symbol))];
+  const dated = new Set(holdings.filter((holding) => holding.purchaseDate).map((holding) => holding.symbol));
+  const undated = [...new Set(holdings.filter((holding) => !holding.purchaseDate).map(({ symbol }) => (dated.has(symbol) ? `part of ${symbol}` : symbol)))];
+  const shown = new Set(events.filter(({ kind }) => kind === 'dividend').map(({ symbol }) => symbol));
+  const counted = partly.filter((symbol) => shown.has(symbol));
   const crowded = placed.length - drawn.length;
   const offLine = events.length - placed.length;
   const notes = [
@@ -167,8 +194,15 @@ export function onYourLine({ holdings, sales, actions, line }: Input): OnYourLin
     offLine ? `${offLine} of these ${offLine === 1 ? 'has' : 'have'} no mark, because your line has no figure for that day.` : null,
     undated.length ? `Not marked, because no purchase date is saved: ${nameList(undated)}.` : null,
     events.some(({ kind }) => kind === 'sell') ? 'Your line follows what you hold now, so a sale is marked but does not move it.' : null,
-    sales?.state === 'failed' ? 'Your saved sales could not be read, so none are shown.' : null,
-    events.some(({ kind }) => kind === 'dividend') ? 'Dividends are marked on their ex-date, for the shares you hold now, before tax.' : null,
+    sales?.state === 'failed' || sales?.state === 'signed-out' ? 'Your saved sales could not be read, so none are shown.' : null,
+    ...(shown.size
+      ? [
+          'A dividend is marked on its ex-date, and the money usually comes later.',
+          'Dividends are for the shares you hold now, before tax.',
+          counted.length ? `For ${nameList(counted)}, only the shares with a purchase date are counted.` : null,
+        ]
+      : []),
+    doubted.length ? `Dividends are not counted until the split is checked: ${nameList(doubted)}.` : null,
     unread.length ? `Dividends could not be read for ${nameList(unread)}.` : null,
   ];
   return { events, pins, notes: notes.filter((note): note is string => note !== null) };
