@@ -3,6 +3,7 @@ import { getAiRuntimeStatus, openFirstEnabled } from '@/lib/ai/credentials';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveHostedEntitlement } from '@/lib/ai/entitlement';
+import { checkSignIn } from '@/lib/auth/sign-in-check';
 import { componentMode } from '@/lib/ai/components';
 
 export const dynamic = 'force-dynamic';
@@ -46,12 +47,14 @@ export async function GET() {
     return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, authenticated: false });
   }
 
-  const { data } = await supabase.auth.getUser();
-  const user = data.user;
-  if (!user) {
+  const check = await checkSignIn(() => supabase.auth.getUser());
+  // No answer is not "signed out": `authenticated` is left out, so Ask never tells an account holder to sign in.
+  if (check.state === 'unknown') return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable });
+  if (check.state === 'nobody') {
     return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, authenticated: false });
   }
 
+  const { user } = check;
   // Every signed-in account is included; `granted` only marks the owner's account (AI_INCLUDED_EMAILS).
   const { included, granted } = resolveHostedEntitlement(user);
   const watches = await watchesAny(supabase, user.id);

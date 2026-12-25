@@ -353,6 +353,7 @@ window.SETUP_STATE = {
   .notif.n2 { margin-left: 26px; animation-delay: .45s; } .notif.n3 { margin-left: 12px; animation-delay: .9s; }
   @keyframes slidein { to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
     .gin { transition: none; }
     .stage.active .dot::after, .goal.future .gface::before, .stage.justdone::after { animation: none; }
     .viz .arm, .blip, .core { animation: none; }
