@@ -7,7 +7,7 @@
  *   is set beside the last US close before it, and moves are taken over five sessions, where the hours left matter little.
  * - EVERY STARTING DAY. Weeks counted from a Monday and from a Thursday give different answers, so the strength is the
  *   average of all five. How sure it is rests on the separate weeks only, never on the overlapping ones.
- * - TOO LITTLE IS SAID AS THAT. Under LEAST_WEEKS separate weeks a pair has no link, under LEAST_DAYS days there are no
+ * - TOO LITTLE IS SAID AS THAT. Under LEAST_WEEKS separate weeks a pair has no figure, under LEAST_DAYS days there are no
  *   worst days, and neither they nor a fall have a figure when past prices cover less than half of today's money.
  * - SHARE PRICES ONLY. A past day or fall is the move in the share price, in the share's own currency. It leaves out
  *   what the exchange rate did, and a screen must say so. Today's rate is used once, to add US and Australian money up.
@@ -25,20 +25,19 @@ import type { PortfolioHolding } from '@/types/scanner';
 
 /** Separate weeks a pair needs before anything is said about it. */
 export const LEAST_WEEKS = 30;
-/** From here two shares moved closely together. */
-export const CLOSE_LINK = 0.7;
-/** Under this there is no clear link. Over it there is one only when its margin also stays clear of zero. */
-export const CLEAR_LINK = 0.3;
 /** A fall in an index counts from here, in percent below its high. */
 export const LEAST_FALL_PCT = 10;
-/** Past prices must cover this much of today's money before the worst days or a fall are given a figure. A choice, not a measured limit: show the share covered beside the figure. */
+/** Past prices must cover this much of today's money before the worst days or a fall are given a figure. Lyra's own choice: "How it is counted" says so, with the reader's own share beside it. */
 export const LEAST_COVERED_PCT = 50;
-/** Days that count needed before any are called the worst, or a typical day is given. */
+/** Days that count needed before any are called the worst, or a typical day is given. Lyra's own choice too, said the same way with the reader's own days. */
 export const LEAST_DAYS = 60;
 export const WORST_DAYS = 10;
 
 const WEEK = 5;
-/** A close further than this from the day asked for is a share that was not trading, not a long weekend. */
+/**
+ * A close further than this from the day asked for is a share that was not trading, not a long weekend. Five, because
+ * Easter and the Christmas closures come to exactly five on the ASX, and for a US share beside an ASX day.
+ */
 const NEAR_DAYS = 5;
 const daysBetween = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 
@@ -60,8 +59,7 @@ export interface RestsOn {
 export interface PairLink extends RestsOn {
   /** The larger holding first. */
   symbols: [string, string];
-  link: 'close' | 'partly' | 'none' | 'opposite';
-  /** From -1, always opposite, to 1, always together. */
+  /** 1 is always the same way, 0 is no link, -1 is always opposite ways. Shown as it is, with no word such as "closely": no line between them is measured. */
   strength: number;
   /** The strength could be anywhere between these: a 95% margin. */
   low: number;
@@ -72,7 +70,7 @@ export interface PairLink extends RestsOn {
 
 export interface Together {
   span: TogetherSpan;
-  /** The closest pair first. */
+  /** The highest strength first. */
   pairs: PairLink[];
   /** Pairs with too few weeks to say anything, or a price that never moved in them. */
   tooFew: Array<RestsOn & { symbols: [string, string] }>;
@@ -126,11 +124,11 @@ function strengthOf(moves: Array<[number, number]>): number | null {
   return ones > 1e-12 && twos > 1e-12 ? Math.max(-1, Math.min(1, both / Math.sqrt(ones * twos))) : null;
 }
 
-function pairOf(symbols: [string, string], one: Side, two: Side, start: string): PairLink | (RestsOn & { symbols: [string, string]; link: null }) {
+function pairOf(symbols: [string, string], one: Side, two: Side, start: string): PairLink | (RestsOn & { symbols: [string, string]; strength: null }) {
   const rows = linedUp(one, two, start);
   const weeks = Math.max(0, Math.floor((rows.length - 1) / WEEK));
   const rests: RestsOn = { days: rows.length, weeks, from: rows[0]?.day ?? null, to: rows[rows.length - 1]?.day ?? null };
-  if (weeks < LEAST_WEEKS) return { symbols, link: null, ...rests };
+  if (weeks < LEAST_WEEKS) return { symbols, strength: null, ...rests };
   /** Separate weeks counted back from the last day, or from up to four sessions before it. */
   const weekly = (back: number): Array<[number, number]> => {
     const moves: Array<[number, number]> = [];
@@ -140,15 +138,13 @@ function pairOf(symbols: [string, string], one: Side, two: Side, start: string):
     return moves;
   };
   const readings = [0, 1, 2, 3, 4].map((back) => strengthOf(weekly(back)));
-  if (readings.some((reading) => reading === null)) return { symbols, link: null, ...rests };
+  if (readings.some((reading) => reading === null)) return { symbols, strength: null, ...rests };
   const strength = mean(readings as number[]);
   // Fisher's margin: even on this scale, where the strength itself is squeezed near its ends.
   const middle = Math.atanh(Math.max(-0.999999, Math.min(0.999999, strength)));
   const half = 1.96 / Math.sqrt(weeks - 3);
   const [low, high] = [Math.tanh(middle - half), Math.tanh(middle + half)];
-  const clear = Math.abs(strength) >= CLEAR_LINK && (low > 0 || high < 0);
-  const link = !clear ? 'none' : strength < 0 ? 'opposite' : strength >= CLOSE_LINK ? 'close' : 'partly';
-  return { symbols, link, strength, low, high, sameWay: weekly(0).filter(([a, b]) => a * b > 0).length, ...rests };
+  return { symbols, strength, low, high, sameWay: weekly(0).filter(([a, b]) => a * b > 0).length, ...rests };
 }
 
 /** Every pair of holdings over the last year or five. Ask for five years of closes. Null with under two names: there is no pair. */
@@ -170,7 +166,7 @@ export function movedTogether(holdings: PortfolioHolding[], closes: ClosesBySymb
   read.forEach((one, at) => {
     for (const two of read.slice(at + 1)) {
       const pair = pairOf([one, two], sides.get(one)!, sides.get(two)!, start);
-      if (pair.link !== null) pairs.push(pair);
+      if (pair.strength !== null) pairs.push(pair);
       else tooFew.push({ symbols: pair.symbols, days: pair.days, weeks: pair.weeks, from: pair.from, to: pair.to });
     }
   });
@@ -187,7 +183,7 @@ interface Worth {
 
 /**
  * Why a holding is not in a figure. `read` is closes that could not be read now, which says nothing about the share.
- * `then` is closes that were read with no price on the days of that fall: not listed yet, or not trading.
+ * `then` is closes that were read with no price on the days asked for: not listed yet, or no longer trading.
  */
 export type NotCounted = 'unclear' | 'price' | 'rate' | 'read' | 'then';
 export interface NotInFigure {
@@ -277,19 +273,21 @@ export interface DaysLeftOut {
   shut: number;
   /** ASX days with two or more, after an ASX holiday: one day's move beside two. */
   two: number;
-  /** Days a holding had no price of its own to move from or to: not listed yet, or not trading. */
+  /** Days a holding counted here had no price of its own to move from or to: not listed yet, or not trading. */
   price: number;
 }
 
 export type WorstDays = {
   /** How much of today's money every figure rests on, in percent. Holdings with no worth now are only in `leftOut`. */
   coveredPct: number;
+  /** Names with under LEAST_DAYS days of their own, and how many they have. Left out, so a new share does not hide the others. */
+  short: Array<{ symbol: string; days: number }>;
   daysLeftOut: DaysLeftOut;
   leftOut: NotInFigure[];
 } & (
   | {
       status: 'ready';
-      /** Every day that counts, the oldest first. */
+      /** Every day that counts, the oldest first. With under two names in `moves` there is nothing to fall together. */
       days: BookDay[];
       /** Up to WORST_DAYS of them, the deepest fall first. A day that did not fall is never here. */
       worst: BookDay[];
@@ -300,8 +298,6 @@ export type WorstDays = {
       status: 'not_enough';
       /** Days that count. */
       count: number;
-      /** Names with under LEAST_DAYS closes of their own in the year. One of these alone can leave too few days for all. */
-      short: string[];
     }
 );
 
@@ -311,42 +307,36 @@ function middleFell(days: BookDay[]): number | null {
   return counts[Math.floor((counts.length - 1) / 2)] ?? null;
 }
 
+type Priced = { symbol: string; aud: number; market: Exchange; dates: string[]; priceOn: Map<string, number> };
+
+/** The days a market was open, from its index and the shares held in it. */
+const openDays = (sides: Priced[], traded: Record<Exchange, string[]>, market: Exchange) =>
+  [...new Set([...sides.filter((side) => side.market === market).flatMap(({ dates }) => dates), ...traded[market]])].sort();
+
 /**
- * Each day of the past year on the shares held today, and the worst of them. Every day starts from today's money, so a
- * share weighs the same in all of them: it is not what was held then.
- *
- * With an ASX share held, the days are the ASX's, and a US share is taken at the New York close of that morning. A day
- * counts only when every name has one move to set beside the others, so all days rest on the same money: Lyra-comms
- * ruled so on 26 December 2026. The others are counted in `daysLeftOut`, never filled in.
- * `traded` is the days each market was open, from the S&P 500 and the ASX 200. They tell a shut market from a share
- * that did not trade. Null when nothing held has a worth now.
+ * The past year's days for these names. With an ASX share among them the days are the ASX's, and a US share is taken at
+ * the New York close of that morning. A day counts only when every name has one move to set beside the others, so all
+ * days rest on the same money (Lyra-comms's ruling, 26 December 2026). `own` is how many each name has by itself.
  */
-export function worstDays(holdings: PortfolioHolding[], closes: ClosesBySymbol, audPerUsd: number | null, traded: Record<Exchange, string[]>): WorstDays | null {
-  const { worth, leftOut } = worthOf(holdings.filter((holding) => holding.quantity > 0), audPerUsd);
-  const total = [...worth.values()].reduce((sum, { aud }) => sum + aud, 0);
-  if (!(total > 0)) return null;
-  const sides: Array<{ symbol: string; aud: number; market: Exchange; dates: string[]; priceOn: Map<string, number> }> = [];
-  for (const [symbol, { aud }] of [...worth].sort(([a, x], [b, y]) => y.aud - x.aud || a.localeCompare(b))) {
-    const series = readCloses(closes, symbol);
-    if (series) sides.push({ symbol, aud, market: exchangeOf(symbol), dates: series.dates, priceOn: new Map(series.dates.map((day, at) => [day, series.closes[at]!])) });
-    else leftOut.push({ symbol, reason: 'read' });
-  }
-  const counted = sides.reduce((sum, { aud }) => sum + aud, 0);
+function daysOf(sides: Priced[], traded: Record<Exchange, string[]>): { days: BookDay[]; daysLeftOut: DaysLeftOut; own: number[] } {
   const lead: Exchange = sides.some(({ market }) => market === 'ASX') ? 'ASX' : 'US';
-  const datesIn = (market: Exchange) => sides.filter((side) => side.market === market).flatMap(({ dates }) => dates).sort();
-  const open = (market: Exchange) => [...new Set([...datesIn(market), ...traded[market]])].sort();
-  const last = datesIn(lead).pop() ?? '';
+  const open = openDays(sides, traded, lead);
+  // The index may already have a day that is still trading. Its last day is used only when a share held has closed on it.
+  const closed = sides.filter(({ market }) => market === lead).flatMap(({ dates }) => dates.slice(-1)).sort().pop() ?? '';
+  const beforeLast = open[open.length - 2] ?? '';
+  const last = closed > beforeLast ? closed : beforeLast;
   const start = last ? dayBefore(last, { months: 12 }) : '';
-  // Nothing after the last finished close: the index may already have a day that is still trading.
-  const calendar = open(lead).filter((day) => day >= start && day <= last);
+  const calendar = open.filter((day) => day >= start && day <= last);
   // For each ASX day, where the last New York day before it stands in New York's own list.
-  const newYork = lead === 'ASX' && sides.some(({ market }) => market === 'US') ? open('US') : null;
+  const newYork = lead === 'ASX' && sides.some(({ market }) => market === 'US') ? openDays(sides, traded, 'US') : null;
   let next = 0;
   const morning = calendar.map((day) => {
     while (newYork && next < newYork.length && newYork[next]! < day) next++;
     return next - 1;
   });
 
+  const counted = sides.reduce((sum, { aud }) => sum + aud, 0);
+  const own = sides.map(() => 0);
   const days: BookDay[] = [];
   const daysLeftOut: DaysLeftOut = { shut: 0, two: 0, price: 0 };
   calendar.forEach((day, at) => {
@@ -360,10 +350,12 @@ export function worstDays(holdings: PortfolioHolding[], closes: ClosesBySymbol, 
       daysLeftOut.two += 1;
       return;
     }
-    const moves = sides.flatMap(({ symbol, market, priceOn }) => {
+    const moves = sides.flatMap(({ symbol, market, priceOn }, side) => {
       const [from, to] = market === lead ? [calendar[at - 1], day] : [newYork?.[before], newYork?.[now]];
       const [was, is] = [priceOn.get(from ?? ''), priceOn.get(to ?? '')];
-      return was && is ? [{ symbol, pct: (is / was - 1) * 100 }] : [];
+      if (!was || !is) return [];
+      own[side]! += 1;
+      return [{ symbol, pct: (is / was - 1) * 100 }];
     });
     if (moves.length < sides.length) {
       daysLeftOut.price += 1;
@@ -372,12 +364,51 @@ export function worstDays(holdings: PortfolioHolding[], closes: ClosesBySymbol, 
     const pct = moves.reduce((sum, move, side) => sum + move.pct * sides[side]!.aud, 0) / counted;
     days.push({ day, pct, moves, fell: moves.filter((move) => move.pct < 0).length });
   });
+  return { days, daysLeftOut, own };
+}
 
-  const rests = { coveredPct: (counted / total) * 100, daysLeftOut, leftOut };
-  if (rests.coveredPct < LEAST_COVERED_PCT || days.length < LEAST_DAYS) {
-    const short = sides.filter(({ dates }) => dates.filter((day) => day >= start).length < LEAST_DAYS).map(({ symbol }) => symbol);
-    return { status: 'not_enough', count: days.length, short, ...rests };
+/**
+ * Each day of the past year on the shares held today, and the worst of them. Every day starts from today's money, so a
+ * share weighs the same in all of them: it is not what was held then.
+ *
+ * A share that no longer trades, or has under LEAST_DAYS days, is left out by name and the rest are counted: kept in,
+ * it would take its missing days from every other share. Days that do not count are in `daysLeftOut`, never filled in.
+ * `traded` is the days each market was open, from the S&P 500 and the ASX 200. They tell a shut market from a share
+ * that did not trade. Null when nothing held has a worth now.
+ */
+export function worstDays(holdings: PortfolioHolding[], closes: ClosesBySymbol, audPerUsd: number | null, traded: Record<Exchange, string[]>): WorstDays | null {
+  const { worth, leftOut } = worthOf(holdings.filter((holding) => holding.quantity > 0), audPerUsd);
+  const total = [...worth.values()].reduce((sum, { aud }) => sum + aud, 0);
+  if (!(total > 0)) return null;
+  const read: Priced[] = [];
+  for (const [symbol, { aud }] of [...worth].sort(([a, x], [b, y]) => y.aud - x.aud || a.localeCompare(b))) {
+    const series = readCloses(closes, symbol);
+    if (series) read.push({ symbol, aud, market: exchangeOf(symbol), dates: series.dates, priceOn: new Map(series.dates.map((day, at) => [day, series.closes[at]!])) });
+    else leftOut.push({ symbol, reason: 'read' });
   }
+  let sides = read.filter(({ symbol, market, dates }) => {
+    const trading = daysBetween(dates[dates.length - 1]!, openDays(read, traded, market).pop()!) <= NEAR_DAYS;
+    if (!trading) leftOut.push({ symbol, reason: 'then' });
+    return trading;
+  });
+
+  const short: Array<{ symbol: string; days: number }> = [];
+  let found = daysOf(sides, traded);
+  // Again without the short ones, as the others' days can change: with its only ASX share gone, a book is on US days.
+  for (;;) {
+    const { own } = found;
+    const kept = sides.filter((_, side) => own[side]! >= LEAST_DAYS);
+    if (kept.length === sides.length) break;
+    short.push(...sides.flatMap(({ symbol }, side) => (own[side]! < LEAST_DAYS ? [{ symbol, days: own[side]! }] : [])));
+    // Nothing left: the days they have stay, to say how far there is to go.
+    if (kept.length === 0) break;
+    sides = kept;
+    found = daysOf(sides, traded);
+  }
+
+  const { days, daysLeftOut } = found;
+  const rests = { coveredPct: (sides.reduce((sum, { aud }) => sum + aud, 0) / total) * 100, short, daysLeftOut, leftOut };
+  if (rests.coveredPct < LEAST_COVERED_PCT || days.length < LEAST_DAYS) return { status: 'not_enough', count: days.length, ...rests };
   const worst = days.filter(({ pct }) => pct < 0).sort((a, b) => a.pct - b.pct || b.day.localeCompare(a.day)).slice(0, WORST_DAYS);
   return { status: 'ready', days, worst, typicalFell: { worst: middleFell(worst), every: middleFell(days) }, ...rests };
 }

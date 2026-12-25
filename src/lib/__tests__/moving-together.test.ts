@@ -33,9 +33,10 @@ describe('two holdings, week by week', () => {
   const pair = (one: number[], other: number[]) => movedTogether(two, { AAA: of(one), BBB: of(other) }, 1.5, '1Y')!.pairs[0]!;
 
   it('is 1 for the same moves at twice the size, and -1 for the opposite ones', () => {
-    expect(pair([1, 1, -1, -1], [2, 2, -2, -2])).toMatchObject({ symbols: ['AAA', 'BBB'], link: 'close', sameWay: 40, weeks: 40, days: 205, from: days[0], to: '2026-12-24' });
+    expect(pair([1, 1, -1, -1], [2, 2, -2, -2])).toMatchObject({ symbols: ['AAA', 'BBB'], sameWay: 40, weeks: 40, days: 205, from: days[0], to: '2026-12-24' });
     expect(pair([1, 1, -1, -1], [2, 2, -2, -2]).strength).toBeCloseTo(1, 9);
-    expect(pair([1, 1, -1, -1], [-1, -1, 1, 1])).toMatchObject({ link: 'opposite', sameWay: 0 });
+    expect(pair([1, 1, -1, -1], [-1, -1, 1, 1])).toMatchObject({ sameWay: 0 });
+    expect(pair([1, 1, -1, -1], [-1, -1, 1, 1]).strength).toBeCloseTo(-1, 9);
   });
 
   it('works out a partial link by hand', () => {
@@ -43,7 +44,7 @@ describe('two holdings, week by week', () => {
     // 0.5 / sqrt(1 x 0.75) = 0.5774, and three weeks in four went the same way.
     const partly = pair([1, 1, -1, -1], [1, 1, -1, 1]);
     expect(partly.strength).toBeCloseTo(0.5774, 4);
-    expect(partly).toMatchObject({ link: 'partly', sameWay: 30, weeks: 40 });
+    expect(partly).toMatchObject({ sameWay: 30, weeks: 40 });
     // On Fisher's scale 0.6585, give or take 1.96 / sqrt(37) = 0.3222.
     expect(partly.low).toBeCloseTo(0.3242, 3);
     expect(partly.high).toBeCloseTo(0.7533, 3);
@@ -52,7 +53,15 @@ describe('two holdings, week by week', () => {
   it('finds no link where there is none, though half the weeks went the same way', () => {
     const none = pair([1, 1, -1, -1], [1, -1, 1, -1]);
     expect(none.strength).toBeCloseTo(0, 9);
-    expect(none).toMatchObject({ link: 'none', sameWay: 20 });
+    expect(none).toMatchObject({ sameWay: 20 });
+  });
+
+  it('puts the highest figure first, and gives no word for any of them', () => {
+    const three = [held('AAA', 300), held('BBB', 200), held('CCC', 100)];
+    // AAA with BBB is 0.5774, AAA with CCC -1, and BBB with CCC the opposite of the first.
+    const { pairs } = movedTogether(three, { AAA: of([1, 1, -1, -1]), BBB: of([1, 1, -1, 1]), CCC: of([-1, -1, 1, 1]) }, 1.5, '1Y')!;
+    expect(pairs.map(({ symbols, strength }) => [...symbols, Number(strength.toFixed(4))])).toEqual([['AAA', 'BBB', 0.5774], ['BBB', 'CCC', -0.5774], ['AAA', 'CCC', -1]]);
+    expect(Object.keys(pairs[0]!).sort()).toEqual(['days', 'from', 'high', 'low', 'sameWay', 'strength', 'symbols', 'to', 'weeks']);
   });
 
   it('says nothing from 29 weeks and something from 30', () => {
@@ -94,7 +103,7 @@ describe('a US share and an ASX share', () => {
   it('sets an ASX close beside the last US close before it, not the one on the same date', () => {
     const [pair] = movedTogether(book, { AAA: { dates: days, closes: us }, 'BBB.AX': asx }, 1.5, '1Y')!.pairs;
     expect(pair!.strength).toBeCloseTo(1, 9);
-    expect(pair).toMatchObject({ link: 'close', sameWay: pair!.weeks, days: 205 });
+    expect(pair).toMatchObject({ sameWay: pair!.weeks, days: 205 });
   });
 
   it('carries the last US close over a US holiday, and drops days with none for over five days', () => {
@@ -259,10 +268,35 @@ describe('the worst days', () => {
     expect(found.days).toHaveLength(67);
   });
 
-  it('has too few days when one share is new, and names it', () => {
-    // 30 closes are 29 moves. The older share's other days do not count without it.
-    expect(worstDays(book, { AAA: flat({ '2026-10-06': -10 }, usDays), 'BBB.AX': flat({}, days.slice(-30)) }, 1.5, open)).toEqual(
-      { status: 'not_enough', count: 29, short: ['BBB.AX'], coveredPct: 100, daysLeftOut: { ...none, price: 40 }, leftOut: [] });
+  it('leaves out a share with under 60 days by name, and counts the rest', () => {
+    // CCC.AX has 30 closes, so 29 days. It is A$20 of A$2,020.
+    const late = flat({ '2026-12-10': -50 }, days.slice(-30));
+    const closes = { AAA: flat({ '2026-10-06': -10 }, usDays), 'BBB.AX': flat({}), 'CCC.AX': late };
+    const found = read(closes, [...book, held('CCC.AX', 20)]);
+    expect(rounded(found)).toEqual([['2026-10-07', -7.5, -10, 0]]);
+    expect(found).toMatchObject({ short: [{ symbol: 'CCC.AX', days: 29 }], daysLeftOut: none, leftOut: [] });
+    expect(found.coveredPct).toBeCloseTo(99.0099, 4);
+    // Without its only ASX share a book is on New York's own days.
+    const two = { AAA: closes.AAA, 'CCC.AX': late };
+    expect(rounded(read(two, [held('AAA', 1000), held('CCC.AX', 20)]))).toEqual([['2026-10-06', -10, -10]]);
+    // The new share is most of the money, so what is left is too little.
+    expect(worstDays([held('AAA', 100), held('CCC.AX', 500)], two, 1.5, open)).toMatchObject({ status: 'not_enough', short: [{ symbol: 'CCC.AX', days: 29 }] });
+  });
+
+  it('keeps a share with 60 days or more, and says how many days that costs', () => {
+    const found = read({ AAA: flat({}, usDays), 'BBB.AX': flat({}, days.slice(-65)) });
+    expect(found).toMatchObject({ coveredPct: 100, short: [], daysLeftOut: { ...none, price: 5 } });
+    expect(found.days).toHaveLength(64);
+  });
+
+  it('does not let a share that stopped trading end the year for the others', () => {
+    // BBB.AX has no close after Thursday 1 October. New York falls 10% on Wednesday 16 December.
+    const found = read({ AAA: flat({ '2026-12-16': -10 }, usDays), 'BBB.AX': flat({}, days.filter((day) => day <= '2026-10-01')) });
+    expect(rounded(found)).toEqual([['2026-12-16', -10, -10]]);
+    expect(found).toMatchObject({ coveredPct: 75, leftOut: [{ symbol: 'BBB.AX', reason: 'then' }] });
+    // Two days behind is a halt, not the end: it stays, and Wednesday 23 is left out. Thursday 24 may still be trading.
+    const halted = read({ AAA: flat({}, usDays), 'BBB.AX': flat({}, days.slice(0, -2)) });
+    expect(halted).toMatchObject({ coveredPct: 100, leftOut: [], daysLeftOut: { ...none, price: 1 } });
   });
 
   it('names a share whose closes could not be read, and says how much of the money is left', () => {
@@ -272,7 +306,7 @@ describe('the worst days', () => {
     expect(found).toMatchObject({ coveredPct: 75, leftOut: [{ symbol: 'BBB.AX', reason: 'read' }] });
     // A quarter of the money is too little, however many days there are.
     expect(worstDays(book, { AAA: null, 'BBB.AX': flat({}) }, 1.5, open)).toEqual(
-      { status: 'not_enough', count: 69, short: [], coveredPct: 25, daysLeftOut: none, leftOut: [{ symbol: 'AAA', reason: 'read' }] });
+      { status: 'not_enough', count: 69, coveredPct: 25, short: [], daysLeftOut: none, leftOut: [{ symbol: 'AAA', reason: 'read' }] });
   });
 
   it('uses a one-market book\'s own days', () => {
@@ -284,7 +318,7 @@ describe('the worst days', () => {
     const alone = [held('AAA', 1000)];
     const unread = { US: [], ASX: [] };
     const closes = (count: number, patch = {}) => ({ AAA: { ...flat({}, days.slice(-count)), ...patch } });
-    expect(worstDays(alone, closes(60), 1.5, unread)).toMatchObject({ status: 'not_enough', count: 59, short: [] });
+    expect(worstDays(alone, closes(60), 1.5, unread)).toMatchObject({ status: 'not_enough', count: 59, coveredPct: 100, short: [{ symbol: 'AAA', days: 59 }] });
     expect(worstDays(alone, closes(61), 1.5, unread)).toMatchObject({ status: 'ready' });
     expect(worstDays(alone, closes(61, { lastDayFinished: false }), 1.5, unread)).toMatchObject({ status: 'not_enough', count: 59 });
     // The index already has Thursday 24 December, and the ASX share does not: no day is made of New York alone.
