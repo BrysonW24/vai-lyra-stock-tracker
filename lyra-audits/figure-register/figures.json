@@ -1637,7 +1637,7 @@
    "outside_source": "yfinance via scanner",
    "unit_currency": "0-100 score",
    "max_age_and_labelled": "The list says \"Written research to June 2026\", \"Not a live feed.\" and \"Scores are research scores, not today's scan.\" (SmallCapsList.tsx:55)",
-   "missing_stale_failed_behaviour": "Name not scanned -> \"Not measured\", and the research score leaves momentum out (world-radar.ts:289-308). Failed read of the scan -> \"Data unavailable\".",
+   "missing_stale_failed_behaviour": "Name not scanned -> \"Not scanned yet\", and the research score leaves momentum out (world-radar.ts:289-308). Failed read of the scan -> \"Data unavailable\".",
    "status": "READ-ONLY-CHECKED",
    "evidence": "15 Dec 2026 (PR #1015): the board cell that showed a silent 50 went with SmallCapDiscovery and StoryDrawer. Read: momentumMeasured gates both the figure and the total, and small-caps-screens.test.tsx checks \"Not measured\" and \"Data unavailable\". Not re-run against live data. Earlier verdict BROKEN: 0 of the 30 small/micro theme companies are in the live scan (/api/names-scored 99 symbols vs theme-companies.json small/micro set), so every small-cap Momentum shows the placeholder 50 as if measured, and the SampleNote claim that momentum comes from the scanner is false for this page.",
    "files": [
