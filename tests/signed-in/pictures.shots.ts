@@ -7,6 +7,7 @@ import { ASK_CARD_STATES } from './ask-card-states';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { AI_LOGO_STATES } from './ai-logo-states';
 import { FALL_STATES } from './fall-states';
+import { INDEX_OR_STOCKS_STATES } from './index-or-stocks-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
 import { LEGAL_STATES } from './legal-states';
 import { LESSON_ORDERS_STATES } from './lesson-orders-states';
@@ -254,6 +255,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...LINE_STATES,
   // The one return on Portfolio, held and sold shares together.
   ...RETURN_STATES,
+  // Index fund or stocks, every state, from a visitor's own made-up book.
+  ...INDEX_OR_STOCKS_STATES,
   // The Model Lab, from the question to a finished run.
   ...MODEL_LAB_STATES,
   // Strategy rules, closed and open.
