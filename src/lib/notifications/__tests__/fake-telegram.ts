@@ -27,8 +27,22 @@ function refusal({ text, parse_mode }: SentBody): string | null {
   return characters > 4096 ? 'Bad Request: message is too long' : null;
 }
 
-/** `wait` is how long each answer takes, in order; the last one repeats. */
-export function fakeTelegram(wait: number[] = [0]) {
+/**
+ * How Telegram answers one send. The two timeouts look the same to Lyra: the first message reached the
+ * phone and its answer was lost, the second never arrived.
+ */
+export type Answer = 'yes' | 'busy' | 'blocked' | 'timed out, arrived' | 'timed out, lost';
+
+const SAYS_NO: Partial<Record<Answer, [number, string]>> = {
+  busy: [429, 'Too Many Requests: retry after 5'],
+  blocked: [403, 'Forbidden: bot was blocked by the user'],
+};
+
+/**
+ * `wait` is how long each answer takes, in order; the last one repeats. `answers` is what each send is
+ * told, in order; every send after the last one is told yes.
+ */
+export function fakeTelegram(wait: number[] = [0], answers: Answer[] = []) {
   const bodies: SentBody[] = [];
   const delivered: SentBody[] = [];
   const fetch = async (_url: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -43,6 +57,14 @@ export function fakeTelegram(wait: number[] = [0]) {
           reject(new DOMException('This operation was aborted', 'AbortError'));
         });
       });
+    }
+    const answer = answers[bodies.length - 1] ?? 'yes';
+    const no = SAYS_NO[answer];
+    if (no) return Response.json({ ok: false, error_code: no[0], description: no[1] }, { status: no[0] });
+    // What fetch throws when the sender stops waiting.
+    if (answer !== 'yes') {
+      if (answer === 'timed out, arrived') delivered.push(body);
+      throw new DOMException('This operation was aborted', 'AbortError');
     }
     const description = refusal(body);
     if (description) return Response.json({ ok: false, error_code: 400, description }, { status: 400 });

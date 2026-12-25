@@ -4,6 +4,7 @@ import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supabase';
 import { fakeTelegram } from '@/lib/notifications/__tests__/fake-telegram';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
+import { disconnectChat } from '@/lib/notifications/telegram-pairing';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import { currentEdition, type Inputs, type Scan } from '../briefing-edition';
 import { NOTE_CHARS } from '../morning-note';
@@ -333,6 +334,16 @@ describe('private delivery', () => {
       ]);
       expect(await sendEdition(io)).toBe('already_claimed');
       expect(io.send).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not follow a reader who sent STOP before ten past', async () => {
+      const { io } = start();
+      io.send.mockResolvedValueOnce(refused);
+      await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+      expect(await disconnectChat(io.client, '41', new Date(morning + 60_000))).toBe('only');
+      io.now = () => tenPast;
+      expect(await sendEdition(io)).toBe('paused');
+      expect(io.send).toHaveBeenCalledOnce();
     });
 
     it('gives up after the second refusal', async () => {

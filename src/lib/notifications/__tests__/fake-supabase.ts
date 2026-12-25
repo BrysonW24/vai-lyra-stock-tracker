@@ -18,6 +18,8 @@ export class FakeQuery {
   private filters: Array<(row: Row) => boolean> = [];
   private patch: Row | null = null;
   private inserted: Row | null = null;
+  private conflict: string[] | null = null;
+  private removing = false;
   private max: number | null = null;
   private selectAfterWrite = false;
 
@@ -75,6 +77,15 @@ export class FakeQuery {
     this.inserted = Array.isArray(row) ? row[0] : row;
     return this;
   }
+  /** Writes over the row whose `onConflict` columns match, or adds one. */
+  upsert(row: Row, options: { onConflict: string }) {
+    this.conflict = options.onConflict.split(',');
+    return this.insert(row);
+  }
+  delete() {
+    this.removing = true;
+    return this;
+  }
   private matches(): Row[] {
     const filtered = this.rows.filter((row) => this.filters.every((filter) => filter(row)));
     for (const { column, ascending } of [...this.orderBy].reverse()) {
@@ -85,6 +96,17 @@ export class FakeQuery {
     return filtered.slice(0, this.max ?? 1000);
   }
   private run(): { data: Row[] | null; error: { code?: string; message: string } | null } {
+    if (this.removing) {
+      const gone = new Set(this.matches());
+      this.rows.splice(0, this.rows.length, ...this.rows.filter((row) => !gone.has(row)));
+      return { data: null, error: null };
+    }
+    const written = this.inserted;
+    const kept = written && this.conflict ? this.rows.find((row) => this.conflict!.every((column) => row[column] === written[column])) : undefined;
+    if (kept) {
+      Object.assign(kept, written);
+      return { data: this.selectAfterWrite ? [kept] : null, error: null };
+    }
     if (this.inserted) {
       // Simulate the unique index on idempotency_key: a second insert with the same
       // non-null key fails 23505, exactly like prod after migration 051.
