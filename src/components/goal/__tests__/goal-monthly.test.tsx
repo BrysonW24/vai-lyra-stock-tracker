@@ -322,21 +322,21 @@ describe('the colour in the goal card', () => {
 
   it('says how far the shares fell and which took the most off, and opens what amber means on a press', () => {
     render(<GoalColourNote note={amber} />);
-    for (const words of ['Your shares fell 3.1% in a month', 'NVDA took off US$820.', 'BHP.AX took off A$960.']) expect(text()).toContain(words);
+    for (const words of ['The shares you hold today have fallen 3.1% in a month', 'NVDA took off US$820.', 'BHP.AX took off A$960.']) expect(text()).toContain(words);
     expect(text()).not.toContain('Amber starts when');
     fireEvent.click(screen.getByRole('button', { name: 'What amber means' }));
     for (const words of ['Amber starts when your shares lose more than 1% in a month', 'It stays, even when the loss gets smaller', 'Each share counts only while you held it']) expect(text()).toContain(words);
     // One tap down, what is counted of the shares they sold, and what is not.
-    for (const words of ['Shares sold in these months count up to the day they were sold, where a broker’s file listed the sale.', 'A share taken off your holdings by hand is left out.']) expect(text()).toContain(words);
+    for (const words of ['Shares sold in these months count up to the day they were sold, where Lyra has the sale saved.', 'A sale Lyra could not match to a purchase is left out, and so is a share taken off your holdings by hand.']) expect(text()).toContain(words);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(text()).not.toContain('Amber starts when');
     expect(screen.getByRole('button', { name: 'What amber means' })).toBeTruthy();
   });
 
-  it('red says it is the third fall in a row, and opens what red means', () => {
+  it('red says whose fall it is and that it is the third month in a row, and opens what red means', () => {
     render(<GoalColourNote note={red} />);
     expect(document.querySelector('[data-goal-colour="trouble"]')).toBeTruthy();
-    expect(text()).toContain('The third fall in a row of more than 1%.');
+    expect(text()).toContain('The shares you hold today fell more than 1% for the third month in a row.');
     fireEvent.click(screen.getByRole('button', { name: 'What red means' }));
     expect(text()).toContain('Red means your shares lost more than 1% in each of the last three months.');
   });
@@ -353,8 +353,18 @@ describe('the colour in the goal card', () => {
     const html = renderToStaticMarkup(card(asking(), amber));
     const at = (words: string) => html.indexOf(words);
     expect(at('The path says')).toBeGreaterThan(-1);
-    expect(at('The path says')).toBeLessThan(at('Your shares fell 3.1% in a month'));
-    expect(at('Your shares fell 3.1% in a month')).toBeLessThan(at('Did you add it?'));
+    expect(at('The path says')).toBeLessThan(at('The shares you hold today have fallen 3.1% in a month'));
+    expect(at('The shares you hold today have fallen 3.1% in a month')).toBeLessThan(at('Did you add it?'));
+  });
+
+  it('keeps the colour as first drawn when the page is read again: none appears, and none goes', () => {
+    const drawn = render(card(settled(), amber));
+    drawn.rerender(card(settled(), null));
+    expect(document.querySelector('[data-goal-colour="caution"]')).toBeTruthy();
+    cleanup();
+    const plain = render(card(settled(), null));
+    plain.rerender(card(settled(), amber));
+    expect(document.querySelector('[data-goal-colour]')).toBeNull();
   });
 
   it('draws no colour for a reader who is only behind the path', () => {

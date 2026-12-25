@@ -95,13 +95,13 @@ describe("Home's goal card with a saved goal", () => {
   it('carries the colour to the card: amber, with how far the shares fell and the share that took the most off', async () => {
     colour.read = { state: 'amber', changePct: -3.1, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -820 }] };
     const said = await cardText();
-    expect(said).toContain('Your shares fell 3.1% in a month');
+    expect(said).toContain('The shares you hold today have fallen 3.1% in a month');
     expect(said).toContain('NVDA took off US$820.');
     expect(document.querySelector('[data-goal-colour="caution"]')).toBeTruthy();
     // With no colour read, none is drawn.
     cleanup();
     colour.read = null;
-    expect(await cardText()).not.toContain('Your shares fell');
+    expect(await cardText()).not.toContain('have fallen');
   });
 
   it('says how far ahead of the path they are', async () => {

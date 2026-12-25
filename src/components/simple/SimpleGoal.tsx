@@ -243,6 +243,8 @@ export function SimpleGoal({
   const road = kept?.road ?? null;
   // The question as first drawn. It stays while the page is open, even if the page is read again once it has been shown.
   const [monthly] = useState(() => (kept?.monthly?.ask ? kept.monthly : null));
+  // The colour as first drawn. An answer reads the page again, and a colour must not appear or go while the card is on screen.
+  const [colour] = useState(() => kept?.colour ?? null);
   const ahead = road !== null && half === 'ahead';
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
   const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
@@ -330,7 +332,7 @@ export function SimpleGoal({
               <p>Your account currency is {currencyWord(accountCurrency)}; this total is not converted.</p>
             </div>
           ) : null}
-          {kept?.colour && !isEmptyState ? <GoalColourNote note={kept.colour} /> : null}
+          {colour && !isEmptyState ? <GoalColourNote note={colour} /> : null}
           {monthly && !isEmptyState ? <MonthlyQuestion monthly={monthly} /> : null}
           {canSetTarget ? plan ? <PlanLinks plan={plan} currentTarget={currentTarget} /> : <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
           {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}

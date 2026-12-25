@@ -119,7 +119,7 @@ export interface ColourNote {
 }
 
 /** One tap down: what is counted of the shares the reader sold. */
-export const SOLD_COUNTED = ['Shares sold in these months count up to the day they were sold, where a broker’s file listed the sale.', 'A share taken off your holdings by hand is left out.'] as const;
+export const SOLD_COUNTED = ['Shares sold in these months count up to the day they were sold, where Lyra has the sale saved.', 'A sale Lyra could not match to a purchase is left out, and so is a share taken off your holdings by hand.'] as const;
 
 const MISSING = {
   'buy date': 'has no buy date.',
@@ -144,9 +144,9 @@ export function colourNote(colour: GoalColour): ColourNote | null {
   const red = colour.state === 'red';
   return {
     kind: red ? 'trouble' : 'caution',
-    headline: `Your shares fell ${Math.abs(colour.changePct).toFixed(1)}% in a month`,
+    headline: `The shares you hold today have fallen ${Math.abs(colour.changePct).toFixed(1)}% in a month`,
     lines: [
-      ...(red ? [`The third fall in a row of more than ${BACKWARDS_PCT}%.`] : []),
+      ...(red ? [`The shares you hold today fell more than ${BACKWARDS_PCT}% for the third month in a row.`] : []),
       // A share that took off less than one whole unit of its currency would read as taking off nothing.
       ...colour.reasons.filter((reason) => Math.abs(reason.change) >= 0.5).map((reason) => `${reason.symbol} took off ${wholeMoneyNamed(Math.abs(reason.change), reason.currency)}.`),
     ],

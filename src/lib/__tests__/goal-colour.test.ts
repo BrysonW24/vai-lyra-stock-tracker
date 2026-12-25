@@ -107,6 +107,16 @@ describe('shares sold in the past months', () => {
     expect(colour({ TST2: flat, 'TST1.AX': fall }, [kept], 'lots' in sales ? sales.lots : [])).toMatchObject({ state: 'red', reasons: [{ symbol: 'TST1.AX', currency: 'AUD' }] });
   });
 
+  it('a rising share that was sold does not turn the card red in months the reader’s shares rose', () => {
+    const falling = holding({ symbol: 'TST2', currency: 'USD' });
+    const rising = (ago: number) => 100 + 2 * Math.max(0, 120 - ago);
+    // On the share still held alone, three months of falls: red.
+    expect(colour({ TST2: fallingFor(120) }, [falling])).toMatchObject({ state: 'red' });
+    // With the sale read, the sold share's rise counts up to the day it was sold: the reader's shares rose, so no colour.
+    const sales = colourSales(sold([parcel(10, rising)]), TODAY);
+    expect(colour({ TST2: fallingFor(120), 'TST1.AX': rising }, [falling], 'lots' in sales ? sales.lots : [])).toEqual({ state: 'neutral' });
+  });
+
   it('counts a sold share in today’s shares after a split since', () => {
     // 100 shares when sold, 1,000 after a 10-for-1 since: the closes are in today’s shares, so the lot is too.
     expect(colourSales(sold([parcel(10, () => 80, { sharesToday: 1_000 })]), TODAY)).toMatchObject({ lots: [{ quantity: 1_000, boughtPrice: 9, soldPrice: 8 }] });
@@ -145,7 +155,7 @@ describe('what the card says', () => {
     const note = colourNote({ state: 'amber', changePct: -3.14, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -820 }, { symbol: 'BHP.AX', currency: 'AUD', change: -960.4 }] })!;
     expect(note).toEqual({
       kind: 'caution',
-      headline: 'Your shares fell 3.1% in a month',
+      headline: 'The shares you hold today have fallen 3.1% in a month',
       lines: ['NVDA took off US$820.', 'BHP.AX took off A$960.'],
       meaning: { label: 'What amber means', lines: [...BACKWARDS_MEANING.amber, BACKWARDS_MEANING.counted, ...SOLD_COUNTED] },
     });
@@ -155,9 +165,9 @@ describe('what the card says', () => {
     expect(colourNote({ state: 'amber', changePct: -1.4, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -820 }, { symbol: 'BHP.AX', currency: 'AUD', change: -0.3 }] })!.lines).toEqual(['NVDA took off US$820.']);
   });
 
-  it('red: says it is the third fall in a row, first', () => {
+  it('red: says whose fall it is and that it is the third month in a row, first', () => {
     const note = colourNote({ state: 'red', changePct: -4.6, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -1450 }] })!;
-    expect(note).toMatchObject({ kind: 'trouble', headline: 'Your shares fell 4.6% in a month', lines: ['The third fall in a row of more than 1%.', 'NVDA took off US$1,450.'], meaning: { label: 'What red means', lines: [...BACKWARDS_MEANING.red, BACKWARDS_MEANING.counted, ...SOLD_COUNTED] } });
+    expect(note).toMatchObject({ kind: 'trouble', headline: 'The shares you hold today have fallen 4.6% in a month', lines: ['The shares you hold today fell more than 1% for the third month in a row.', 'NVDA took off US$1,450.'], meaning: { label: 'What red means', lines: [...BACKWARDS_MEANING.red, BACKWARDS_MEANING.counted, ...SOLD_COUNTED] } });
   });
 
   it('cannot tell: names the share, and offers the one thing the reader can add', () => {
