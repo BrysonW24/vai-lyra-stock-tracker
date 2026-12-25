@@ -95,7 +95,9 @@ begin
     raise exception 'Sign in to log trades.';
   end if;
 
-  if v_symbol = '' or v_quantity is null or v_quantity <= 0 or v_price is null or v_price <= 0 then
+  -- Postgres sorts NaN above every number, so the upper bound (the app's own limit on a price) refuses NaN and
+  -- Infinity too; a share count of NaN is more than anything held, and is refused there.
+  if v_symbol = '' or v_quantity is null or v_quantity <= 0 or v_price is null or v_price <= 0 or v_price > 100000000 then
     raise exception 'Provide a valid sale: the shares sold and the price of each.';
   end if;
   v_notional := round(v_quantity * v_price, 4);
@@ -240,6 +242,15 @@ begin
     raise exception 'Trade log is not undoable.';
   end if;
 
+  -- The cash row is locked BEFORE the order check below. Every buy and sale takes this lock first, so a trade on
+  -- the same name being saved at this moment finishes before the check looks, and the check then sees it. Looked
+  -- for the other way round, the undo would see no newer trade, wait for the lock, and carry on without looking again.
+  select cash_available
+    into v_cash
+    from public.operator_profiles
+    where user_id = v_user
+    for update;
+
   -- The same order rule as undo_trade_log: the newest trade on a name is undone first.
   if exists (
     select 1
@@ -251,12 +262,6 @@ begin
   ) then
     raise exception 'Undo trades in reverse order - there is a newer applied trade on % to undo first.', v_log.symbol;
   end if;
-
-  select cash_available
-    into v_cash
-    from public.operator_profiles
-    where user_id = v_user
-    for update;
   v_cash_after := round(coalesce(v_cash, 0) - v_log.cash_delta, 4);
   if v_cash_after < 0 then
     raise exception 'Your available cash is less than this sale added, so Lyra can''t undo it. Nothing was changed.';

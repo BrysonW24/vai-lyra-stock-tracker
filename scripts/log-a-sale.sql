@@ -65,7 +65,7 @@ do $$ declare before numeric := pg_temp.cash(); begin
   raise exception 'the buy undo ran on a sale row';
 end $$;
 
--- 3. More than held, a name not held, another currency, a day before the purchase, a day in the future: each refused, nothing changed.
+-- 3. More than held, a name not held, another currency, a day before the purchase, a day in the future, a price that is not a number: each refused, nothing changed.
 do $$ declare before numeric := pg_temp.cash(); n integer := 0; logs integer; begin
   begin perform public.log_sell_trade('SAPART', 7, 150, 'form', null, 'USD', 0, date '2026-12-21'); exception when raise_exception then n := n + 1; end;
   begin perform public.log_sell_trade('SANONE', 1, 150, 'form', null, 'USD', 0, date '2026-12-21'); exception when raise_exception then n := n + 1; end;
@@ -75,7 +75,8 @@ do $$ declare before numeric := pg_temp.cash(); n integer := 0; logs integer; be
   begin perform public.log_sell_trade('SAPART', 1, 150, 'form', null, 'USD', 0, date '2999-01-01'); exception when raise_exception then n := n + 1; end;
   begin perform public.log_sell_trade('SAPART', 1, 150, 'form', null, 'USD', 200, date '2026-12-21'); exception when raise_exception then n := n + 1; end;
   begin perform public.log_sell_trade('SAPART', 0, 150, 'form', null, 'USD', 0, date '2026-12-21'); exception when raise_exception then n := n + 1; end;
-  if n <> 8 then raise exception 'only % of 8 bad sales were refused', n; end if;
+  begin perform public.log_sell_trade('SAPART', 1, 'NaN'::numeric, 'form', null, 'USD', 0, date '2026-12-21'); exception when raise_exception then n := n + 1; end;
+  if n <> 9 then raise exception 'only % of 9 bad sales were refused', n; end if;
   select count(*) into logs from public.user_trade_logs where user_id = auth.uid() and side = 'sell';
   if pg_temp.cash() <> before or pg_temp.held('SAPART') <> 6 or logs <> 1 then raise exception 'a refused sale changed something: cash %, held %, % sale rows', pg_temp.cash(), pg_temp.held('SAPART'), logs; end if;
 end $$;
