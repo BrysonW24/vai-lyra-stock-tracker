@@ -29,6 +29,11 @@ describe('KeptRoom', () => {
     expect(room().querySelector('[data-room-shape]')).toBe(kept);
   });
 
+  it('lays the answer out as the shape is, in a plain block, so one answer has one height', () => {
+    render(<KeptRoom shape={shape}><p>The answer</p></KeptRoom>);
+    expect(room().querySelector('[data-room-state]')?.className).not.toContain('flex');
+  });
+
   it('never lets the shape be heard or pressed', () => {
     render(<KeptRoom shape={shape}><p>The answer</p></KeptRoom>);
     expect(screen.queryByRole('link')).toBeNull();

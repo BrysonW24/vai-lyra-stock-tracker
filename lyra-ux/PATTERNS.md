@@ -494,6 +494,7 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
   card at its fullest, laid out but never seen, and `reading` is the line shown while it waits. Never type
   a height in by hand: words wrap differently at 320 and in a larger text size. Decide whether the card is
   there at all before the first drawing, and with nothing to say, say so rather than take the card away.
+  A shape of one line is too short to wait in: the words and the grey block need 26px.
   `tests/e2e/holds-still.ts` fails a card on Home that moves what is under it.
 
 ## Moving tapes (`src/components/Tape.tsx`)

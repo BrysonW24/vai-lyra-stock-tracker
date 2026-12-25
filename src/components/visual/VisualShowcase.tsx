@@ -87,6 +87,15 @@ const EXAMPLE_ROWS = (
     {['EXA', 'EXB', 'EXC'].map((symbol) => <TickerRow key={symbol} symbol={symbol} company="Example Software" value="$84.10" sub="+3.2% today" subTone="up" />)}
   </ul>
 );
+/** A list with two links and two lines under it, as a card's body has them. */
+const EXAMPLE_LIST = (
+  <>
+    {EXAMPLE_ROWS}
+    <TextAction label="Example: open the list" href="/visual-library" /> <TextAction label="Example: add" href="/visual-library" />
+    <p className="my-[8px] text-small text-ink-2">Example: read on Wed 23 Dec.</p>
+    <p className="my-[8px] text-small text-ink-2">Example: one name had no price.</p>
+  </>
+);
 const EXAMPLE_MOVES = ([['KSL', 6.2], ['NWR', 3.1], ['HGD', -4.8]] as const).map(([symbol, priceChange1d]) => ({
   ...demoDashboardData.signals[0]!, symbol, priceChange1d, sample: false, priceFinal: true, priceDay: '2026-12-09', scoredDay: '2026-12-09',
 }));
@@ -205,6 +214,10 @@ export function VisualShowcase() {
             { answer: <Notice kind="trouble" headline="Example: prices did not load." lines={['Nothing is shown in their place.']} /> },
           ].map(({ reading, answer }, order) => (
             <KeptRoom key={order} shape={EXAMPLE_ROWS} reading={reading}>{answer}</KeptRoom>
+          ))}
+          {/* The answer is the shape itself, with links and margins, which a different layout would draw at another height. */}
+          {['Example: reading the list', null].map((reading) => (
+            <KeptRoom key={reading ?? 'read'} shape={EXAMPLE_LIST} reading={reading}>{EXAMPLE_LIST}</KeptRoom>
           ))}
         </div>
       ))}
