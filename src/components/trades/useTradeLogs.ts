@@ -64,11 +64,15 @@ function currencyOf(trade: HoldingTrade): string {
   return trade.currency ?? (trade.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? currencyForSymbol(trade.symbol) : 'USD');
 }
 
+/** What one share was bought or sold at, in the trade's own currency. */
+export function tradePrice(trade: HoldingTrade): string {
+  const code = currencyOf(trade);
+  return /^[A-Z]{3}$/.test(code) ? formatCurrency(trade.fill_price, code) : `${formatNumber(trade.fill_price, 2)} (currency unknown)`;
+}
+
 /** "Bought 10 at US$100.00", the price in the trade's own currency. */
 export function tradeWords(trade: HoldingTrade): string {
-  const code = currencyOf(trade);
-  const price = /^[A-Z]{3}$/.test(code) ? formatCurrency(trade.fill_price, code) : `${formatNumber(trade.fill_price, 2)} (currency unknown)`;
-  return `${trade.side === 'sell' ? 'Sold' : 'Bought'} ${formatShares(Math.abs(trade.quantity_delta))} at ${price}`;
+  return `${trade.side === 'sell' ? 'Sold' : 'Bought'} ${formatShares(Math.abs(trade.quantity_delta))} at ${tradePrice(trade)}`;
 }
 
 /** The trade day the reader gave, "logged Tue 8 Dec" where it may have been filled in, or "day not given". */

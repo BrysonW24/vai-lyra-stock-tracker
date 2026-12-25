@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
- * Practice (learn-practice.html): past setups read from Lyra's own scan history as stored, never made
- * up; the pattern's right answer is the engine's own reading; What would you do? is never graded and
- * shows what happened only after a choice; Reflect appears once a trade is logged and keeps its answers
- * on this device, which "Clear this device" removes and the local copy carries.
+ * Practice (learn-practice-v3.html): past charts read from Lyra's own scan history as stored, never made
+ * up; the pattern's right answer is one the chart itself shows, and nothing is asked when every chart would
+ * have the same one; What would you do? is never graded and shows what happened only after a choice;
+ * Reflect asks about a logged trade and keeps its answers on this device, which "Clear this device"
+ * removes and the local copy carries.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -11,9 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
-import { PracticeView } from '@/components/education/PracticeView';
+import { PracticePending, PracticeView } from '@/components/education/PracticeView';
 import { CLEAR_LOCAL_REMOVES, buildLocalCopy } from '@/lib/account';
-import { loadPastSetups, pickSetups, toPastSetup, type OutcomeRead, type PastSetup, type PracticeDb } from '@/lib/practice';
+import { loadPastSetups, pickCharts, pickSetups, shapeOf, toPastSetup, type OutcomeRead, type PastSetup, type PatternChart, type PracticeDb } from '@/lib/practice';
 import { TRADE_REFLECTIONS_KEY, loadReflections } from '@/lib/trade-reflections';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -35,6 +36,13 @@ const row = (symbol: string, time: string, over: Partial<OutcomeRead> = {}): Out
 const hours = (n: number, end = '2026-07-14T15:00:00Z') =>
   Array.from({ length: n }, (_, i) => ({ candle_time: new Date(Date.parse(end) - (n - 1 - i) * 3_600_000).toISOString(), close: 100 - i + (i > n - 4 ? 3 * (i - n + 4) : 0) }));
 
+/** One close an hour, ending at the signal. */
+const SIGNAL = '2026-07-14T15:00:00.000Z';
+const closing = (closes: number[], end = SIGNAL) => closes.map((close, i) => ({ candle_time: new Date(Date.parse(end) - (closes.length - 1 - i) * 3_600_000).toISOString(), close }));
+const line = (count: number, from: number, step: number) => Array.from({ length: count }, (_, i) => from + step * i);
+/** 180 closes: up to a new high, down to a new low, then a small turn up that is still under where it began. */
+const UP_DOWN_TURN = [...line(70, 100, 1), ...line(100, 168, -1), ...line(10, 70, 1)];
+
 const setup = (symbol: string, over: Partial<PastSetup> = {}): PastSetup => ({
   ...toPastSetup(row(symbol, '2026-07-14T15:00:00.000Z'), hours(40), `${symbol} Corp`)!,
   ...over,
@@ -49,14 +57,52 @@ describe('reading past setups', () => {
     expect(picked.map((p) => [p.symbol, p.signal_candle_time])).toEqual([['AAA', '2026-07-05T10:00:00Z'], ['BBB', '2026-07-03T10:00:00Z']]);
   });
 
-  it('draws only the stored closes up to the signal, oldest first, and nothing from too few', () => {
-    const after = { candle_time: '2026-07-14T16:00:00.000Z', close: 999 };
-    const past = toPastSetup(row('AAA', '2026-07-14T15:00:00.000Z', { signal_score: '78.6' }), [...hours(80).reverse(), after], 'Acme')!;
-    expect(past.closes).toHaveLength(60);
-    expect(past.closes).not.toContain(999);
-    expect(past.to).toBe('2026-07-14T15:00:00.000Z');
-    expect(past.score).toBe(79);
-    expect(toPastSetup(row('AAA', '2026-07-14T15:00:00.000Z'), hours(5), null)).toBeNull();
+  it('takes nothing from too few stored closes, and keeps the measured returns as they are', () => {
+    expect(toPastSetup(row('AAA', SIGNAL, { signal_score: '78.6' }), hours(80), 'Acme')).toMatchObject({ score: 79, company: 'Acme', returns: { d1: 0.4, d5: -1.2, d20: 6.2 } });
+    expect(toPastSetup(row('AAA', SIGNAL), hours(5), null)).toBeNull();
+  });
+
+  it('draws the move after a signal only to a stored close that agrees with the measured result', () => {
+    const before = closing(line(30, 100, 0));
+    // One close an hour after the signal, up a tenth of a percent each: the 140th is up 14%.
+    const after = Array.from({ length: 160 }, (_, i) => ({ candle_time: new Date(Date.parse(SIGNAL) + (i + 1) * 3_600_000).toISOString(), close: 100 + (i + 1) / 10 }));
+    const agreed = toPastSetup(row('AAA', SIGNAL, { return_20d: 14 }), [...after, ...before], null)!.after!;
+    expect(agreed.points).toHaveLength(141);
+    expect(agreed.points[0]).toBe(0);
+    expect(agreed.points[140]).toBeCloseTo(14, 5);
+    expect(agreed.to).toBe(after[139]!.candle_time);
+    // No stored close is down 9%, and three weeks have not been stored: no line rather than a line that disagrees.
+    expect(toPastSetup(row('AAA', SIGNAL, { return_20d: -9 }), [...before, ...after], null)!.after).toBeNull();
+    expect(toPastSetup(row('AAA', SIGNAL, { return_20d: 5 }), [...before, ...after.slice(0, 60)], null)!.after).toBeNull();
+  });
+
+  it('reads a chart as breaking out or falling only when it ends at its highest or lowest close', () => {
+    expect(shapeOf(line(20, 50, 1))).toBe('breaking');
+    expect(shapeOf(line(20, 50, -1))).toBe('falling');
+    expect(shapeOf([...line(20, 50, -1), 33])).toBeNull();
+    // Level with an earlier high is not a new high.
+    expect(shapeOf([...line(20, 50, 1), 69])).toBeNull();
+    expect(shapeOf(line(5, 50, 1))).toBeNull();
+  });
+
+  it('gives every chart an answer its own closes show, one chart a name, and more than one answer in all', () => {
+    const charts = pickCharts(['CCC', 'AAA', 'BBB'].map((symbol) => ({ row: row(symbol, SIGNAL), candles: closing(UP_DOWN_TURN), company: null })));
+    expect(charts.map((chart) => [chart.symbol, chart.pattern])).toEqual([['AAA', 'turning'], ['BBB', 'falling'], ['CCC', 'breaking']]);
+    for (const { closes, pattern } of charts) {
+      expect(closes).toHaveLength(60);
+      const last = closes[closes.length - 1]!;
+      if (pattern === 'breaking') expect(last).toBe(Math.max(...closes));
+      if (pattern === 'falling') expect(last).toBe(Math.min(...closes));
+      if (pattern === 'turning') expect(last > Math.min(...closes) && last < closes[0]!).toBe(true);
+    }
+  });
+
+  it('never shows a close from after the signal, and asks nothing when every chart has the same answer', () => {
+    const later = { candle_time: '2026-07-14T16:00:00.000Z', close: 9999 };
+    const names = ['AAA', 'BBB'].map((symbol) => ({ row: row(symbol, SIGNAL), candles: [...closing(UP_DOWN_TURN), later], company: null }));
+    expect(pickCharts(names).flatMap((chart) => chart.closes)).not.toContain(9999);
+    const rising = ['AAA', 'BBB'].map((symbol) => ({ row: row(symbol, SIGNAL), candles: closing(line(180, 10, 1)), company: null }));
+    expect(pickCharts(rising)).toEqual([]);
   });
 
   /** A query builder that answers each table from `answers`, recording every filter it was given. */
@@ -69,6 +115,7 @@ describe('reading past setups', () => {
               eq: (c: string, v: unknown) => (calls.push(`${table}.${c}=${String(v)}`), query),
               in: () => query,
               lte: () => query,
+              gt: () => query,
               not: (c: string) => (calls.push(`${table}.${c} not null`), query),
               order: () => query,
               limit: () => query,
@@ -100,56 +147,131 @@ describe('reading past setups', () => {
 });
 
 describe('the Practice page', () => {
-  const ready = { state: 'ready' as const, setups: [setup('AAA'), setup('BBB', { returns: { d1: null, d5: 2.5, d20: -3.1 } })] };
+  const drawn = (symbol: string, pattern: PatternChart['pattern'], closes: number[]): PatternChart => ({ symbol, company: `${symbol} Corp`, closes, from: '2026-07-01T15:00:00.000Z', to: SIGNAL, pattern });
+  const charts = [drawn('AAA', 'turning', [...line(50, 200, -1), ...line(10, 152, 1)]), drawn('BBB', 'breaking', line(60, 100, 1))];
+  const ready = { state: 'ready' as const, charts, setups: [setup('AAA'), setup('BBB', { returns: { d1: null, d5: 2.5, d20: -3.1 } })] };
 
   it('says in words when this device has no scan history, and still offers the Paper Bot', () => {
     render(<PracticeView read={{ state: 'no-history' }} solo />);
-    expect(screen.getByText("Past setups come from Lyra's scan history.")).toBeTruthy();
+    expect(screen.getByText("Past charts come from Lyra's scan history.")).toBeTruthy();
     expect(screen.getByRole('link', { name: /Try it with pretend money/ }).getAttribute('href')).toBe('/paper-bot');
-    expect(screen.queryByRole('button', { name: 'Have a go' })).toBeNull();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
     expect(screen.getByText('After you log one')).toBeTruthy();
   });
 
-  it('shows a past setup to study, then the engine\'s own reading and why: not a quiz', () => {
+  it('opens on a chart to read, and answers in place with why', () => {
     render(<PracticeView read={ready} solo />);
-    expect(screen.getAllByText(/Hourly closes · past data/)[0]).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Have a look' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Practice' })).toBeTruthy();
+    const card = screen.getByRole('region', { name: 'Spot the pattern' });
+    // The picture is said in prices, and never says which answer is right.
+    const picture = within(card).getByRole('img').getAttribute('aria-label')!;
+    expect(picture).toBe('AAA hourly closes, past data, 1 July to 14 July 2026: starts at $200, lowest $151, highest $200, ends at $161.');
+    expect(screen.queryByText('Yes')).toBeNull();
+
+    const wrong = screen.getByRole('radio', { name: 'Still falling' });
+    wrong.focus();
+    fireEvent.click(wrong);
+    expect(within(card).getByText('It is off its low, and still under where it began.')).toBeTruthy();
+    expect(within(card).getByText('Yes')).toBeTruthy();
+    // The same card, still there with the focus in it: only the page's name and what is under it changed.
+    expect(screen.getByRole('region', { name: 'Spot the pattern' })).toBe(card);
+    expect(document.activeElement).toBe(wrong);
+    expect(screen.getByRole('heading', { level: 1, name: 'Spot the pattern' })).toBeTruthy();
     expect((window.history.state as { practiceView?: string }).practiceView).toBe('pattern');
-    expect(screen.getByRole('heading', { level: 1, name: 'Study a past setup' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Fallen and starting to turn' }));
+    expect(within(card).getByText('This is the setup Lyra scores.')).toBeTruthy();
+  });
+
+  it('goes to the next chart unanswered, and back to Practice with nothing left picked', () => {
+    render(<PracticeView read={ready} solo />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Still falling' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next chart' }));
+    expect(screen.getByText('BBB')).toBeTruthy();
+    expect(screen.getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Next chart' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Breaking out to new highs' }));
+    expect(screen.getByText('It ends at its highest close.')).toBeTruthy();
+    fireEvent.popState(window, { state: null });
+    expect(screen.getByRole('heading', { level: 1, name: 'Practice' })).toBeTruthy();
+    expect(screen.getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
+  });
+
+  it('prints the chart scale as different prices, in cents for a cheap share', () => {
+    const cheap = drawn('LOW', 'breaking', line(60, 4, 0.005));
+    const { container } = render(<PracticeView read={{ state: 'ready', charts: [cheap, charts[0]!], setups: ready.setups }} solo />);
+    const scale = [...container.querySelectorAll('[aria-label="Spot the pattern"] span')].map((el) => el.textContent ?? '').filter((text) => /^\$\d/.test(text));
+    expect(scale.length).toBeGreaterThan(1);
+    expect(new Set(scale).size).toBe(scale.length);
+    expect(scale).toContain('$4.00');
+  });
+
+  it('asks nothing when the charts give no fair question, and still offers a past setup', () => {
+    render(<PracticeView read={{ ...ready, charts: [] }} solo />);
+    expect(screen.getByText('No pattern to spot yet.')).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
-    expect(screen.queryByRole('region', { name: "Lyra's reading" })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: "Show Lyra's reading" }));
-    const reading = screen.getByRole('region', { name: "Lyra's reading" });
-    expect(within(reading).getByText('Strong setup')).toBeTruthy();
-    expect(within(reading).getByText('Score 81')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toMatch(/not\s+a\s+promise/);
+    expect(screen.getByRole('button', { name: /What would you do\?/ })).toBeTruthy();
+  });
+
+  it('says a failed read failed, when it was tried, and offers to try again', () => {
+    render(<PracticeView read={{ state: 'unread' }} solo triedAt="2026-12-24T10:41:00.000Z" />);
+    const said = screen.getByRole('alert');
+    expect(said.textContent).toMatch(/Past charts could not be read just now/);
+    expect(said.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-24T10:41:00.000Z');
+    expect(screen.getByRole('button', { name: 'Try again' }).closest('form')?.getAttribute('action')).toBe('/education/practice');
+    expect(screen.getByRole('link', { name: /Try it with pretend money/ })).toBeTruthy();
+    expect(screen.queryByText('After you log one')).toBeNull();
+  });
+
+  it('keeps the page head while the past charts are read, and says what is loading', () => {
+    render(<PracticePending />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Practice' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading past charts');
   });
 
   it('shows cases in date order, oldest first, whatever happened next', () => {
     const older = setup('OLD', { signalTime: '2026-06-01T15:00:00.000Z', returns: { d1: -2, d5: -4, d20: -9.5 } });
     const newer = setup('NEW', { signalTime: '2026-07-01T15:00:00.000Z', returns: { d1: 1, d5: 3, d20: 12 } });
-    render(<PracticeView read={{ state: 'ready', setups: [newer, older] }} solo />);
-    fireEvent.click(screen.getByRole('button', { name: 'Have a look' }));
-    expect(screen.getByText('OLD · OLD Corp')).toBeTruthy();
+    render(<PracticeView read={{ state: 'ready', charts, setups: [newer, older] }} solo />);
+    fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
+    expect(screen.getByText(/OLD scored 81 on 1 June\./)).toBeTruthy();
+    expect(screen.getByText('A past setup · June 2026')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip it' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next setup' }));
-    expect(screen.getByText('NEW · NEW Corp')).toBeTruthy();
+    expect(screen.getByText(/NEW scored 81/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'What happened' })).toBeNull();
   });
 
   it('never grades What would you do?, and shows what happened only after a choice', () => {
-    render(<PracticeView read={ready} solo />);
+    const after = { points: [0, -4.1, 8, 6.2], to: '2026-08-11T15:00:00.000Z' };
+    render(<PracticeView read={{ ...ready, setups: [setup('AAA', { after }), ready.setups[1]!] }} solo />);
     fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
     expect(screen.queryByRole('region', { name: 'What happened' })).toBeNull();
-    expect(screen.getByText(/One past case · signal on/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Skip it' }));
     const happened = screen.getByRole('region', { name: 'What happened' });
-    expect(within(happened).getByText('+6.2%')).toBeTruthy();
-    expect(within(happened).getByText('20 days after the signal')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toMatch(/one\s+past\s+case,\s+not\s+a\s+forecast/);
+    expect(within(happened).getByRole('img', { name: 'AAA from 14 July to 11 Aug 2026: ended +6.2%, lowest -4.1%, highest +8.0%.' })).toBeTruthy();
+    // Each figure sits under its own words, so the one-day move is never read as the 20-day one.
+    const tiles = [...happened.querySelectorAll('dl > div')].map((tile) => tile.textContent);
+    expect(tiles).toEqual(['20 days later+6.2%', '1 day later+0.4%']);
+    expect(within(happened).getByText('There is no right answer here.')).toBeTruthy();
     expect(screen.queryByText('Yes')).toBeNull();
+    expect(screen.getByRole('link', { name: 'See the Track Record' }).getAttribute('href')).toBe('/track-record');
+
+    // The next has no one-day move measured and no line that agrees: the five-day one is shown as itself, with no picture.
     fireEvent.click(screen.getByRole('button', { name: 'Next setup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wait and watch' }));
-    expect(within(screen.getByRole('region', { name: 'What happened' })).getByText('Not measured')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'See the Track Record' }).getAttribute('href')).toBe('/track-record');
+    const second = screen.getByRole('region', { name: 'What happened' });
+    expect(within(second).queryByRole('img')).toBeNull();
+    expect([...second.querySelectorAll('dl > div')].map((tile) => tile.textContent)).toEqual(['20 days later-3.1%', '5 days later+2.5%']);
+  });
+
+  it('with nothing logged, Reflect says so and leads to logging a trade', async () => {
+    render(<PracticeView read={ready} solo />);
+    fireEvent.click(await screen.findByRole('button', { name: /Reflect on a trade/ }));
+    expect(screen.getByText('No trade logged yet')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Log a trade' }).getAttribute('href')).toBe('/trades');
+    fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'What would you do?' })).toBeTruthy();
   });
 
   it('offers Reflect once a trade is logged, and keeps the answers on this device', async () => {
@@ -159,6 +281,9 @@ describe('the Practice page', () => {
     );
     render(<PracticeView read={ready} solo />);
     fireEvent.click(await screen.findByRole('button', { name: /Reflect on a trade/ }));
+    const trade = screen.getByRole('region', { name: 'Your trade' });
+    expect(within(trade).getByText('You logged a buy')).toBeTruthy();
+    expect(within(trade).getByText('$300.00')).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'No plan' }));
