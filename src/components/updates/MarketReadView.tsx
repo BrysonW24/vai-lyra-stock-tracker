@@ -16,6 +16,9 @@ import type { PublishedRead } from '@/lib/updates/store';
 import { paragraphs, SOLO_STALE_READ_NOTE, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
 import { panelClass } from '@/lib/ui';
 
+/** One stack of cards of the one read. With nothing in it, it takes no room. */
+const STACK = 'grid grid-cols-[minmax(0,1fr)] gap-[12px] empty:hidden';
+
 /** The same New York holiday and half-day calendar as Market Story. */
 export function sessionDay(now: Date) {
   const today = localDayIso(now, 'America/New_York');
@@ -104,16 +107,26 @@ export function MarketReadView({ read, available, failed, solo, view, computedAt
       {/* The checked explanation opens here, above the pulse, once it is asked for (ExplainFacts). */}
       <div id={EXPLAINED_SLOT_ID} className="empty:hidden" />
       {read && failed && <TryAgain />}
-      {/* One column on a phone; the whole read in two columns on a laptop, as drawn (FullReadView does the same). */}
-      <div data-one-read className="grid grid-cols-[minmax(0,1fr)] gap-[12px] empty:hidden xl:block xl:columns-2 xl:gap-[12px] xl:[&>*]:mb-[12px] xl:[&>*]:break-inside-avoid">
-        {view && <PulseCard view={view} />}
-        {read && names}
-        {view && (worth ? worth(view) : <WorthALook view={view} />)}
-        {view && <GroupBars view={view} />}
-        {read && story}
-        {sentences.length > 0 && <ExplainFacts sentences={sentences} />}
-        {read && !solo && <Action quiet block href="/updates/read">Open the full read</Action>}
-      </div>
+      {/*
+        One column on a phone, in this order. On a laptop two fixed stacks side by side, 3 to 2, as the drawing's
+        grid has them: the pulse and the reader's names on the left, the rest on the right. Fixed stacks and not
+        balanced columns, so a card that arrives late or a button that goes never moves a card across.
+      */}
+      {read && (
+        <div data-one-read className="grid grid-cols-[minmax(0,1fr)] items-start gap-[12px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div data-stack="left" className={STACK}>
+            {view && <PulseCard view={view} />}
+            {names}
+          </div>
+          <div data-stack="right" className={STACK}>
+            {view && (worth ? worth(view) : <WorthALook view={view} />)}
+            {view && <GroupBars view={view} />}
+            {story}
+            {sentences.length > 0 && <ExplainFacts sentences={sentences} />}
+            {!solo && <Action quiet block href="/updates/read">Open the full read</Action>}
+          </div>
+        </div>
+      )}
       <SessionRows view={view}>{children}</SessionRows>
       {afterRows}
       <details className="text-xs leading-relaxed text-ink-3">

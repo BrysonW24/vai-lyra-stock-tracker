@@ -31,7 +31,7 @@ const fileFor = (page: Page, name: string) => `${safari(page) ? 'signed-in-pictu
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 /** Open Updates as a reader on the fixed day, and wait until nothing on it is still an outline. */
-async function openUpdates(page: Page, user: SampleUser, width: number, theme: (typeof THEMES)[number]) {
+async function openUpdates(page: Page, user: SampleUser, width: number, theme: (typeof THEMES)[number], { wait = true } = {}) {
   await page.setViewportSize({ width, height: width < 700 ? 812 : 900 });
   await page.clock.setFixedTime(new Date(day.STARTS_AT));
   await page.addInitScript((chosen) => {
@@ -42,7 +42,7 @@ async function openUpdates(page: Page, user: SampleUser, width: number, theme: (
   const response = await page.goto(`${UPDATES}/updates`);
   expect(response?.status(), '/updates answered with an error').toBeLessThan(400);
   expect(new URL(page.url()).pathname, '/updates sent the signed-in reader somewhere else').toBe('/updates');
-  await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
+  if (wait) await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
   await expectNoCrash(page);
   if (safari(page)) await page.addStyleTag({ content: '::-webkit-scrollbar { display: none; }' });
 }
@@ -69,6 +69,7 @@ for (const width of WIDTHS) {
       await expect(card(page, 'Worth a look')).toContainText('What could go wrong');
       await settled(page);
       // One column on a phone; on a laptop the read is in two, so some card sits to the right of the pulse.
+      // Two fixed stacks: the pulse leads the left one, Worth a look the right.
       const lefts = await page.locator('[data-one-read] > *').evaluateAll((cards) => cards.map((each) => Math.round(each.getBoundingClientRect().left)));
       expect(new Set(lefts).size, `the cards' left edges at ${width}: ${lefts.join(', ')}`).toBe(width >= 1280 ? 2 : 1);
       await shoot(page, `day-${width}-${theme}`);
@@ -91,6 +92,30 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole('button', { name: 'Explain these facts' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Open the full read' })).toBeVisible();
     await shoot(page, `explained-${width}-light`);
+  });
+}
+
+for (const width of [375, 1280]) {
+  test(`updates as one read: the cards above the story cards hold still while they load, at ${width}`, async ({ page }) => {
+    // The story cards wait on one reply. It is held here, so the page can be measured as it first shows.
+    let release!: () => void;
+    const held = new Promise<void>((done) => { release = done; });
+    await page.route('**/api/market-story', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openUpdates(page, HOLDER, width, 'light', { wait: false });
+    const places = async () => {
+      const boxes = await Promise.all(['Worth a look', 'By group'].map((name) => card(page, name).boundingBox()));
+      return boxes.map((box) => `${Math.round(box!.x)},${Math.round(box!.y)}`);
+    };
+    // First paint, for this check: the setup's own closes are in and the story cards are still outlines.
+    await expect(card(page, 'Worth a look').locator('[aria-busy]')).toHaveCount(0);
+    await expect(card(page, 'Where sources agree').locator('[data-outline]').first()).toBeVisible();
+    const first = await places();
+    release();
+    await settled(page);
+    expect(await places(), 'Worth a look and By group moved once the story cards arrived').toEqual(first);
   });
 }
 

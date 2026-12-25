@@ -70,6 +70,9 @@ export function GroupBars({ view }: { view: SessionView }) {
   );
 }
 
+/** On the narrowest phones the longest fact ("Fell 20% between Wed 18 Nov and Wed 2 Dec") takes two lines, so two are kept from the start. */
+const RISK_LINE = 'max-[359px]:min-h-[2lh]';
+
 interface WorthALookProps {
   view: SessionView;
   /** The setup's price and day move, where the scan has them. */
@@ -113,12 +116,12 @@ export function WorthALook({ view, quote, closes, label }: WorthALookProps) {
           <p className={kitLabelClass}>What could go wrong</p>
           {risk ? (
             <>
-              <p className="mt-[2px] text-sub text-ink">{risk.fact}</p>
+              <p className={`mt-[2px] text-sub text-ink ${RISK_LINE}`}>{risk.fact}</p>
               <p className="text-xs text-ink-3">{risk.from}</p>
             </>
           ) : (
             <>
-              <p className="mt-[2px] text-sub"><Outline className="inline-block h-[0.8em] w-[60%] align-middle" /></p>
+              <p className={`mt-[2px] text-sub ${RISK_LINE}`}><Outline className="inline-block h-[0.8em] w-[60%] align-middle" /></p>
               <p className="text-xs"><Outline className="inline-block h-[0.8em] w-[45%] align-middle" /></p>
             </>
           )}

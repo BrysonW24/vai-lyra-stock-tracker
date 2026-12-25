@@ -92,8 +92,9 @@ export function StoryPartsView({ story, today }: { story: Story; today: string }
 }
 
 /**
- * The two cards in outline while the story's facts are read (the drawing's loading frame): their titles
- * and one row each, so the button under them does not jump when the facts arrive.
+ * The two cards in outline while the story's facts are read (the drawing's loading frame): their titles,
+ * the line of dates and one row each, so what is under them moves as little as it can when the facts arrive.
+ * How many rows there will be cannot be known ahead, so a day with more than one still grows by those rows.
  */
 export function StoryOutlines() {
   const row = (
@@ -107,6 +108,8 @@ export function StoryOutlines() {
       <ListCard title="Where sources agree">{row}</ListCard>
       <ListCard title="What is next">
         <li className="pb-[6px] text-xs text-ink-3">The next two weeks</li>
+        {/* The line of dates, which is drawn whenever anything is dated. */}
+        <li aria-hidden className="pb-[6px]"><Outline className="h-[42px] w-full" /></li>
         {row}
       </ListCard>
       <div aria-hidden className="min-h-11" />

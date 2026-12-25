@@ -84,12 +84,22 @@ describe('Updates as one read (updates-one-read-b-v3.html)', () => {
     expect(waiting.textContent).toBe('What could go wrong');
   });
 
-  it('is one column on a phone and two on a laptop, with the explanation and the earlier rows outside the columns', () => {
-    render(<MarketReadView read={read} available now={close} view={view} />);
+  it('is one column on a phone and two fixed stacks on a laptop: the pulse and your names left, the rest right', () => {
+    render(<MarketReadView read={read} available now={close} view={view} names={<section aria-label="Your names" />} story={<section aria-label="Where sources agree" />} />);
     const columns = document.querySelector('[data-one-read]')!;
-    expect(columns.className).toContain('xl:columns-2');
-    expect([...columns.children].map((card) => card.getAttribute('aria-label') ?? card.textContent)).toEqual(['Pulse', 'Worth a look', 'By group', 'Explain these facts', 'Open the full read']);
+    // A grid of two stacks, never balanced columns: a late card cannot move another across.
+    expect(columns.className).toContain('xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]');
+    expect(columns.className).not.toContain('columns-2');
+    const stack = (side: string) => [...columns.querySelector(`[data-stack="${side}"]`)!.children].map((card) => card.getAttribute('aria-label') ?? card.textContent);
+    expect([...columns.children].map((each) => each.getAttribute('data-stack'))).toEqual(['left', 'right']);
+    expect(stack('left')).toEqual(['Pulse', 'Your names']);
+    expect(stack('right')).toEqual(['Worth a look', 'By group', 'Where sources agree', 'Explain these facts', 'Open the full read']);
     expect(columns.contains(screen.getByText('Biggest moves'))).toBe(false);
+  });
+
+  it('draws no stacks at all with no read', () => {
+    render(<MarketReadView read={null} available now={close} />);
+    expect(document.querySelector('[data-one-read]')).toBeNull();
   });
 
   it('draws each group as a bar, best to worst, with the short names of the phone design', () => {

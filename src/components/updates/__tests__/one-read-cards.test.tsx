@@ -92,7 +92,10 @@ describe('where sources agree and what is next', () => {
   it('holds both cards in outline while the facts are read', () => {
     render(<StoryOutlines />);
     expect(screen.getByRole('region', { name: 'Where sources agree' }).querySelectorAll('[data-outline]').length).toBeGreaterThan(0);
-    expect(screen.getByRole('region', { name: 'What is next' }).textContent).toBe('What is nextThe next two weeks');
+    const next = screen.getByRole('region', { name: 'What is next' });
+    expect(next.textContent).toBe('What is nextThe next two weeks');
+    // The line of dates and one row.
+    expect(next.querySelectorAll('li[aria-hidden]')).toHaveLength(2);
   });
 
   it('says so when no sources agree and nothing is dated, never a guess', () => {
