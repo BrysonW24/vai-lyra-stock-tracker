@@ -7,12 +7,12 @@ import { demoDashboardData } from '@/lib/demo-data';
 
 const goal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-24', monthlyAddition: 500, additionDay: 24, currency: 'AUD' };
 const holding = { ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD', quantity: 100, averagePrice: 40, currentPrice: 50, marketValue: 5_000 };
-const at = vi.hoisted(() => ({ money: null as unknown, saved: null as unknown, mode: 'supabase', currency: 'AUD', empty: false }));
+const at = vi.hoisted(() => ({ money: null as unknown, saved: null as unknown, mode: 'supabase', currency: 'AUD', empty: false, more: [] as object[], price: 5_000 }));
 const asked = vi.fn();
 
 vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, mode: at.mode, portfolio: at.empty ? [] : [{ ...holding, currency: at.currency }] }) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, mode: at.mode, portfolio: at.empty ? [] : [{ ...holding, currency: at.currency, marketValue: at.price, ...(Number.isFinite(at.price) ? {} : { currentPrice: Number.NaN }) }, ...at.more] }) }));
 vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => at.money }));
 vi.mock('@/lib/market-context-live', () => ({
@@ -53,7 +53,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-anon-key');
   asked.mockReset().mockReturnValue(new Promise(() => {}));
   vi.stubGlobal('fetch', asked);
-  Object.assign(at, { mode: 'supabase', currency: 'AUD', empty: false, saved: { state: 'saved', goal }, money: { baseCurrency: 'AUD', cashAvailable: 86_400, goalTargetAmount: 250_000 } });
+  Object.assign(at, { mode: 'supabase', currency: 'AUD', empty: false, more: [], price: 5_000, saved: { state: 'saved', goal }, money: { baseCurrency: 'AUD', cashAvailable: 86_400, goalTargetAmount: 250_000 } });
 });
 afterEach(() => {
   cleanup();
@@ -84,6 +84,20 @@ describe("Home's goal card with a saved goal", () => {
     await cardText();
     fireEvent.click(screen.getByRole('radio', { name: 'To 2034' }));
     expect(JSON.parse(asked.mock.calls[0]![1].body)).toEqual({ amountNow: 82_000, currency: 'AUD' });
+  });
+  it('says under the road which holding it leaves out', async () => {
+    at.more = [{ ...holding, symbol: 'CBA.AX', currentPrice: Number.NaN, marketValue: Number.NaN }];
+    await cardText();
+    fireEvent.click(screen.getByRole('radio', { name: 'To 2034' }));
+    expect(JSON.parse(asked.mock.calls[0]![1].body).amountNow).toBe(91_400);
+    expect(document.querySelector('[data-road-note]')?.textContent).toContain('1 holding not priced: CBA.AX');
+  });
+  it.each([[0], [86_400]])('with holdings and no price for any, and %d in cash, offers no road and no ahead or behind, and says why', async (cashAvailable) => {
+    Object.assign(at, { price: Number.NaN, money: { baseCurrency: 'AUD', cashAvailable, goalTargetAmount: 250_000 } });
+    const said = await cardText();
+    expect(said).toContain('None of your holdings could be added up yet.');
+    expect(said).toContain('not priced: BHP.AX');
+    expect(said).not.toMatch(/ahead|behind|to go|To 2034/);
   });
   it('with no date, asks for one and never counts from the starting amount', async () => {
     at.saved = { state: 'saved', goal: { ...goal, targetDate: null } };

@@ -53,6 +53,14 @@ describe('/goal', () => {
     expect(text()).toContain('your cash and currency');
     expect(text()).not.toMatch(/A\$|road over|when you set it/);
   });
+  it('draws no road when no holding has a price, and opens the holdings', async () => {
+    at.data = { mode: 'supabase', portfolio: [{ ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD', currentPrice: Number.NaN, marketValue: Number.NaN }] };
+    render(await GoalPage({}));
+    expect(text()).toContain('None of your holdings could be added up yet.');
+    expect(text()).toContain('not priced: BHP.AX');
+    expect(text()).not.toMatch(/road over|91,400/);
+    expect(screen.getByRole('link', { name: 'Open your holdings' }).getAttribute('href')).toBe('/holdings');
+  });
   it('counts a name bought twice once', async () => {
     const lot = { ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD' };
     at.data = { mode: 'supabase', portfolio: [lot, lot, { ...lot, symbol: 'CBA.AX' }] };

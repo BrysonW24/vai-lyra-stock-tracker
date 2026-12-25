@@ -274,7 +274,12 @@ export function SimpleGoal({
             <Segmented label="Your goal" value={half} onChange={setHalf} options={[{ value: 'so-far', label: 'So far' }, { value: 'ahead', label: `To ${road.year}` }]} />
           </div>
         ) : null}
-        {ahead ? <div className="-mx-[16px]"><HomeRoad amountNow={road.amountNow} currency={road.currency} /></div> : null}
+        {ahead ? (
+          <>
+            <div className="-mx-[16px]"><HomeRoad amountNow={road.amountNow} currency={road.currency} /></div>
+            {road.note ? <p data-road-note className="pb-[12px] text-small text-ink-3">{road.note}</p> : null}
+          </>
+        ) : null}
         <div className={ahead ? 'hidden' : 'grid gap-2 py-1'}>
           {!noGoal && !isEmptyState ? (
             <>

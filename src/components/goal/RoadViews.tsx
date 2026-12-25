@@ -142,10 +142,10 @@ export function RoadFailed({ headline = 'The market history did not load.', retr
 }
 
 /** Why there is no road, with the way to change the goal. */
-export function NothingToDraw({ lines, button }: { lines: string[]; /** The one thing that would let it be drawn. */ button: string }) {
+export function NothingToDraw({ lines, button, href = '/goal/set' }: { lines: string[]; /** The one thing that would let it be drawn. */ button: string; href?: string }) {
   return (
     <div data-road-nothing>
-      <EmptyState icon={Plus} line={lines[0]!} second={lines[1]} action={<Action quiet href="/goal/set">{button}</Action>} />
+      <EmptyState icon={Plus} line={lines[0]!} second={lines[1]} action={<Action quiet href={href}>{button}</Action>} />
     </div>
   );
 }

@@ -42,7 +42,7 @@ export default async function SetGoalPage() {
             today={localDayIso(new Date())}
             additionDay={goal?.additionDay ?? null}
             saved={goal !== null}
-            haveNowNote={haveNow && !haveNow.empty ? haveNow.note : null}
+            haveNowNote={haveNow && !haveNow.empty && !haveNow.uncounted ? haveNow.note : null}
           />
         )}
       </div>

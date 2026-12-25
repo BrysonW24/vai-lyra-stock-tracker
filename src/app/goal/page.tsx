@@ -58,7 +58,7 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
         ) : (
           <>
             {'lines' in start ? (
-              <section className={CARD}><NothingToDraw lines={start.lines} button="Change your goal" /></section>
+              <section className={CARD}><NothingToDraw lines={start.lines} {...(start.fix === 'holdings' ? { button: 'Open your holdings', href: '/holdings' } : { button: 'Change your goal' })} /></section>
             ) : (
               <Suspense fallback={<div role="status" className={`${CARD} p-[16px]`}><span className="sr-only">Loading the road to your goal</span><ChartOutline tall={176} /></div>}>
                 <Road goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} firstYears={params?.first === '10'} />

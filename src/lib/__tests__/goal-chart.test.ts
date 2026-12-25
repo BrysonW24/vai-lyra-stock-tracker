@@ -31,7 +31,7 @@ describe('pathLines', () => {
 
 describe("Home's goal card", () => {
   const goal = { kind: 'amount' as const, targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-24', monthlyAddition: 500, additionDay: 24, currency: 'AUD' };
-  const at = { saved: { state: 'saved' as const, goal }, live: true, baseCurrency: 'AUD', bookCurrency: 'AUD', equity: 80_000, today: '2026-12-25' };
+  const at = { saved: { state: 'saved' as const, goal }, live: true, baseCurrency: 'AUD', bookCurrency: 'AUD', equity: 80_000, note: null, uncounted: false, today: '2026-12-25' };
   const standing = (over: object) => {
     const plan = goalCardPlan({ ...at, ...over });
     return plan?.state === 'saved' ? plan.standing.length : plan;

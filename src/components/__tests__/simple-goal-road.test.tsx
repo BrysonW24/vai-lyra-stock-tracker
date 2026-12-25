@@ -10,7 +10,7 @@ type Plan = NonNullable<Parameters<typeof SimpleGoal>[0]['plan']>;
 
 const card = (plan: Plan | undefined, targetAmount: number | null = 250_000) =>
   render(<SimpleGoal goal={computeGoalProgress({ equity: 91_400, investedBasis: 80_000, currency: 'AUD', targetAmount })} actions={[]} currency="AUD" bookValue={91_400} cash={0} accountCurrency="AUD" goalCurrency="AUD" currentTarget={targetAmount} canSetTarget plan={plan} />);
-const saved: Plan = { state: 'saved', road: { year: '2034', amountNow: 91_400, currency: 'AUD' }, rate: null, standing: ['You have A$91,400.', 'The path says A$88,000 by now: A$3,400 ahead.'] };
+const saved: Plan = { state: 'saved', road: { year: '2034', amountNow: 91_400, currency: 'AUD', note: 'Not in this total: 1 holding not priced: CBA.AX' }, rate: null, standing: ['You have A$91,400.', 'The path says A$88,000 by now: A$3,400 ahead.'] };
 const text = () => document.body.textContent ?? '';
 afterEach(cleanup);
 
@@ -21,6 +21,7 @@ describe('the goal card with a plan', () => {
     expect(text()).not.toContain('road from');
     fireEvent.click(screen.getByRole('radio', { name: 'To 2034' }));
     expect(text()).toContain('road from 91400 AUD');
+    expect(document.querySelector('[data-road-note]')?.textContent).toBe('Not in this total: 1 holding not priced: CBA.AX');
     expect(screen.getByRole('link', { name: 'Open your goal' }).getAttribute('href')).toBe('/goal');
     expect(screen.getByRole('link', { name: 'Change goal' }).getAttribute('href')).toBe('/goal/set');
   });
