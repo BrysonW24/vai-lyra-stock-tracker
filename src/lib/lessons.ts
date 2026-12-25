@@ -11,16 +11,22 @@ import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
  */
 
 /**
- * A made-up picture for a card: one line (its values, an optional dashed level), or a few named lines
- * drawn one under another to compare. `label` is what a screen reader hears.
+ * A picture for a card, always with a scale (learn-lesson-v3.html): `label` is what a screen reader hears, and
+ * `caption` says under it that the figures are made up.
  */
-export type LessonPicture =
-  /** `of` names what the made-up line stands for, in its caption: a share (the default) or a market. */
-  | { values: number[]; label: string; level?: number; of?: 'share' | 'market' }
-  | { series: Array<{ name: string; values: number[] }>; label: string };
+export type LessonPicture = { label: string; caption: string } & (
+  /** One price or index line. `marks` are its gridlines, top first; `days` run along the foot. */
+  | { kind: 'line'; points: number[]; marks: number[]; unit?: '$'; days: string[] }
+  /** Lines on one scale that starts at nought, with an optional dashed level that has a name. */
+  | { kind: 'lines'; lines: Array<{ name: string; points: number[] }>; unit?: '%'; days: string[]; level?: { at: number; name: string } }
+  /** A bar each way from nought, one row a name. */
+  | { kind: 'moves'; rows: Array<{ name: string; value: number }>; unit?: '%' }
+  /** Amounts side by side, each a share of `of`. */
+  | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string }>; of: number }
+);
 
 export type LessonCardData =
-  /** One idea: a small label, the big line, up to three short lines, and an optional made-up picture. */
+  /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
   | { kind: 'list'; label: string; line: string; rows: Array<{ name: string; line: string }> }
@@ -36,8 +42,6 @@ export interface Lesson {
   title: string;
   /** About how long the lesson takes, in minutes. */
   minutes: number;
-  /** The picture Learn shows for this lesson, where none of its cards has one. */
-  cover?: LessonPicture;
   /** The idea cards and the question, in order. The win card follows them. */
   cards: LessonCardData[];
   /** The win card's line: what the reader can now do. */
@@ -64,7 +68,6 @@ export const TRACKS: Track[] = [
         id: 'what-a-share-is',
         title: 'What a share is',
         minutes: 2,
-        cover: { values: [8, 8.6, 8.3, 9.4, 9, 10.2, 9.7, 10.9, 10.5, 11.6, 12], label: "A made-up company's share price, rising unevenly over five years" },
         cards: [
           {
             kind: 'idea',
@@ -81,6 +84,15 @@ export const TRACKS: Track[] = [
               'Over time, people tend to pay more for a slice of a business that grows.',
               'Day to day, the price also moves on news, mood and noise.',
             ],
+            picture: {
+              kind: 'line',
+              points: [8, 8.6, 8.3, 9.4, 9, 10.2, 9.7, 10.9, 10.5, 11.6, 12],
+              marks: [12, 10, 8],
+              unit: '$',
+              days: ['Year 1', 'Year 3', 'Year 5'],
+              label: "Harbour Bakery's made-up share price, rising unevenly from $8 to $12 over five years",
+              caption: 'A made-up company',
+            },
           },
           {
             kind: 'question',
@@ -111,7 +123,15 @@ export const TRACKS: Track[] = [
             label: 'What it looks like',
             line: 'A fall that is slowing, then turning.',
             lines: ['A share that has fallen is not cheap just because it fell.', 'What matters is whether the fall is slowing and turning.', 'Lyra scores the change, not only the price.'],
-            picture: { values: [40, 38, 35, 33, 30, 29, 28.4, 28.2, 28.6, 29.4, 30.6], label: 'A made-up price line that falls, flattens, then turns up' },
+            picture: {
+              kind: 'line',
+              points: [40, 38, 35, 33, 30, 29, 28.4, 28.2, 28.6, 29.4, 30.6],
+              marks: [40, 35, 30, 25],
+              unit: '$',
+              days: ['Week 1', 'Week 3', 'Week 5'],
+              label: 'A made-up price line that falls from $40 to $28, flattens, then turns up to about $31',
+              caption: 'A made-up shape',
+            },
           },
           {
             kind: 'question',
@@ -142,7 +162,14 @@ export const TRACKS: Track[] = [
             label: 'How to read it',
             line: 'Which way it turns matters as much as the number.',
             lines: ['Around 40 and rising: sold off, and now recovering.', 'Near 80: bought hard, and often stretched.', "Lyra's score favours RSI between 35 and 50 that is rising."],
-            picture: { values: [44, 38, 33, 30, 29, 31, 34, 37, 40, 42], level: 30, label: 'A made-up RSI line that dips to 30, the dashed line, then rises to 42' },
+            picture: {
+              kind: 'lines',
+              lines: [{ name: 'RSI', points: [44, 38, 33, 30, 29, 31, 34, 37, 40, 42] }],
+              days: ['Day 1', 'Day 5', 'Day 10'],
+              level: { at: 30, name: '30, sold hard' },
+              label: 'A made-up RSI line that dips to 29, just under the dashed line at 30, then rises to 42',
+              caption: 'A made-up two weeks',
+            },
           },
           {
             kind: 'question',
@@ -174,6 +201,12 @@ export const TRACKS: Track[] = [
             label: 'How to read it',
             line: 'The bars show the MACD line against its signal line.',
             lines: ['Bars below zero that get smaller show the fall losing force.', "Lyra's score favours exactly that: bars below zero that are rising.", 'It backs a setup; it is not a promise of a turn.'],
+            picture: {
+              kind: 'moves',
+              rows: [{ name: 'Mon', value: -1 }, { name: 'Tue', value: -0.8 }, { name: 'Wed', value: -0.6 }, { name: 'Thu', value: -0.4 }, { name: 'Fri', value: -0.2 }],
+              label: 'Made-up MACD bars, all below zero and smaller each day from Monday to Friday',
+              caption: 'A made-up week of MACD bars',
+            },
           },
           {
             kind: 'question',
@@ -205,6 +238,13 @@ export const TRACKS: Track[] = [
             label: 'What it looks like',
             line: 'Work out the size from the loss you choose.',
             lines: ['Mia, a made-up investor, chooses to lose at most $100 on any one idea.', 'That is her choice, not a rule: yours is up to you.', 'With a limit she chose, ten ideas that go wrong cost a sum she knew in advance.'],
+            picture: {
+              kind: 'amounts',
+              rows: [{ name: 'One idea goes wrong', value: 100, text: '$100' }, { name: 'Five go wrong', value: 500, text: '$500' }, { name: 'Ten go wrong', value: 1000, text: '$1,000' }],
+              of: 1000,
+              label: "What Mia's planned losses add up to",
+              caption: 'Made up, at $100 an idea',
+            },
           },
           {
             kind: 'question',
@@ -236,6 +276,13 @@ export const TRACKS: Track[] = [
             label: 'What a score means',
             line: 'A score is a reason to look, not a reason to buy.',
             lines: [`${WATCH_SCORE} or more is worth watching, ${STRONG_SCORE} or more is a strong setup.`, 'Lyra never tells you to buy or sell.', 'The decision, and the risk, stay yours.'],
+            picture: {
+              kind: 'amounts',
+              rows: [{ name: 'Worth watching from', value: WATCH_SCORE, text: String(WATCH_SCORE) }, { name: 'Strong setup from', value: STRONG_SCORE, text: String(STRONG_SCORE) }, { name: 'The highest score', value: 100, text: '100' }],
+              of: 100,
+              label: "Where Lyra's scores change their name",
+              caption: "Lyra's score, from 0 to 100",
+            },
           },
           {
             kind: 'question',
@@ -268,6 +315,13 @@ export const TRACKS: Track[] = [
             label: 'The idea',
             line: 'Every market is a different view of the same economy.',
             lines: ['Shares, bonds, money, credit, currencies and commodities each price something different.', 'Read together, they tell a fuller story than any one alone.'],
+            picture: {
+              kind: 'moves',
+              rows: [{ name: 'Shares', value: 3 }, { name: 'Copper', value: 5 }, { name: 'Bond prices', value: -2 }, { name: 'Oil', value: 4 }],
+              unit: '%',
+              label: 'Four markets over one made-up month',
+              caption: 'A made-up month',
+            },
           },
           {
             kind: 'list',
@@ -313,6 +367,14 @@ export const TRACKS: Track[] = [
             label: 'And its close partner',
             line: 'How markets move against each other is intermarket analysis.',
             lines: ['It asks whether shares, bonds, currencies and commodities tell the same story.', 'The money market is one part of that picture: short-term lending.', 'Many professional investors read the economy this way.'],
+            picture: {
+              kind: 'lines',
+              lines: [{ name: 'Shares', points: [0, 1, 1.5, 2.5, 3.5, 4] }, { name: 'Bond prices', points: [0, -0.5, -1, -2, -2.5, -3] }],
+              unit: '%',
+              days: ['Week 1', 'Week 3', 'Week 6'],
+              label: 'Two made-up markets from the same start: shares up 4% and bond prices down 3% over six weeks',
+              caption: 'Made-up markets',
+            },
           },
           {
             kind: 'question',
@@ -343,7 +405,14 @@ export const TRACKS: Track[] = [
             label: 'What it looks like',
             line: 'Still up, but each week adds less.',
             lines: ['The level keeps climbing while the speed falls.', 'In a 2009 interview, investor Stanley Druckenmiller described watching the rate of change of the rate of change.'],
-            picture: { values: [100, 104, 107, 109, 110], label: 'A made-up line still rising, each week adding less: 4, 3, 2, then 1', of: 'market' },
+            picture: {
+              kind: 'line',
+              points: [100, 104, 107, 109, 110],
+              marks: [110, 105, 100],
+              days: ['Start', 'Week 2', 'Week 4'],
+              label: 'A made-up market still rising, each week adding less: 4, 3, 2, then 1',
+              caption: 'A made-up market',
+            },
           },
           {
             kind: 'question',
@@ -374,6 +443,13 @@ export const TRACKS: Track[] = [
             label: 'The other side',
             line: 'Other groups are often held when people are worried.',
             lines: ['Power and water, healthcare and everyday food often hold up better in a slowdown.', 'These are often called defensive groups.', 'Which side is leading says something about the mood.'],
+            picture: {
+              kind: 'moves',
+              rows: [{ name: 'Builders', value: -10 }, { name: 'Banks', value: -8 }, { name: 'Food', value: -2 }, { name: 'Power', value: 1 }],
+              unit: '%',
+              label: 'Four groups of shares in a made-up slowdown',
+              caption: 'A made-up slowdown',
+            },
           },
           {
             kind: 'question',
@@ -405,12 +481,16 @@ export const TRACKS: Track[] = [
             line: 'A disagreement means something is unresolved.',
             lines: ['Here shares say growth, while copper and bond yields say slowdown.', 'A disagreement is a reason to look closer, not a signal on its own.'],
             picture: {
-              label: 'Made-up lines over one month: shares rising while copper and bond yields fall',
-              series: [
-                { name: 'Shares', values: [10, 11, 12, 13, 14] },
-                { name: 'Copper', values: [14, 13, 12.5, 11.5, 11] },
-                { name: 'Bond yields', values: [5, 4.8, 4.5, 4.3, 4.1] },
+              kind: 'lines',
+              lines: [
+                { name: 'Shares', points: [0, 1, 2, 3, 4] },
+                { name: 'Copper', points: [0, -0.5, -1, -1.5, -2] },
+                { name: 'Bond yields', points: [0, -1.5, -2.5, -3.5, -5] },
               ],
+              unit: '%',
+              days: ['Week 1', 'Week 3', 'Week 5'],
+              label: 'Three made-up markets over one month: shares up 4% while copper falls 2% and bond yields fall 5%',
+              caption: 'Made-up markets',
             },
           },
           {
@@ -442,6 +522,14 @@ export const TRACKS: Track[] = [
             label: 'What it does',
             line: 'More money in the system tends to lift prices; less tends to weigh on them.',
             lines: ['When money is cheap and plentiful, people tend to take more risk.', 'When it is drained, the riskiest assets often feel it first.', 'It is a tide under the market, not a timer.'],
+            picture: {
+              kind: 'lines',
+              lines: [{ name: 'Money in the system', points: [0, 2, 4, 5, 4, 2, 1] }, { name: 'Prices', points: [0, 1, 3, 6, 7, 5, 3] }],
+              unit: '%',
+              days: ['Year 1', 'Year 2', 'Year 3'],
+              label: 'Made-up lines over three years: prices rise after money is added, and fall back after it is drained',
+              caption: 'A made-up three years',
+            },
           },
           {
             kind: 'question',
@@ -472,6 +560,13 @@ export const TRACKS: Track[] = [
             label: 'Why it says so',
             line: '"No better than usual" is an honest answer.',
             lines: ['Many signals in markets do not beat chance for long.', 'Hiding that would make a tool look smarter than it is.', 'Knowing which signals have held up is part of the study.'],
+            picture: {
+              kind: 'amounts',
+              rows: [{ name: 'Rose after the signal', value: 54, text: '54 in 100' }, { name: 'Rose on any day', value: 53, text: '53 in 100' }],
+              of: 100,
+              label: 'How often a share rose, after a made-up signal and on any day',
+              caption: 'A made-up signal',
+            },
           },
           {
             kind: 'question',
@@ -496,6 +591,14 @@ export const TRACKS: Track[] = [
             label: 'The idea',
             line: 'A market check confirms or questions an idea; on its own, it is not a trigger.',
             lines: ['Most ideas start with the business or the economy.', 'The charts across markets then check whether the story holds up.', 'When markets start to disagree, the check can warn early.'],
+            picture: {
+              kind: 'lines',
+              lines: [{ name: 'Shares', points: [0, 2, 3, 4, 5, 6] }, { name: 'Copper', points: [0, 1.5, 2.5, 2, 0, -2] }],
+              unit: '%',
+              days: ['Week 1', 'Week 3', 'Week 6'],
+              label: 'Two made-up markets: they rise together at first, then copper turns down while shares keep rising',
+              caption: 'Made-up markets',
+            },
           },
           {
             kind: 'idea',
@@ -555,9 +658,8 @@ export function trackHref(trackId: string): string {
   return `/education/tracks/${encodeURIComponent(trackId)}`;
 }
 
-/** The picture to show for a lesson: its own cover, else the first its cards draw, else none. */
+/** The picture to show for a lesson: the first its cards draw, else none. */
 export function lessonPicture(lesson: Lesson): LessonPicture | undefined {
-  if (lesson.cover) return lesson.cover;
   for (const card of lesson.cards) if (card.kind === 'idea' && card.picture) return card.picture;
   return undefined;
 }

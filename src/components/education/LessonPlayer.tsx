@@ -1,18 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Action, PlainRow } from '@/components/ScreenKit';
-import { LessonCard, LessonDots, WinCard } from '@/components/ScreenKitCards';
+import Link from 'next/link';
+import { Check } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/ScreenKit';
+import { SplitBar } from '@/components/ScreenKitCharts';
 import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
 import { LessonFigure } from '@/components/education/LessonFigure';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
 import { getTrack, lessonHref, trackHref, type Lesson } from '@/lib/lessons';
-import { doneInTrack, markLessonDone } from '@/lib/learn-progress';
+import { doneInTrack, lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
+
+const BIG = 'text-title font-bold leading-[1.25] tracking-[-0.01em] text-ink';
+
+/** A step for each card, or for each lesson of a track, with the count beside it: under it where a long name leaves no room. */
+function Steps({ label, done, of, named = false }: { label: string; done: number; of: number; named?: boolean }) {
+  const words = `${done} of ${of}`;
+  return (
+    <div className="flex flex-wrap items-center gap-x-[8px] gap-y-[4px]">
+      <div className="min-w-[120px] flex-1">
+        <SplitBar label={`${label} ${words}`} parts={Array.from({ length: of }, (_, step) => ({ name: `${step + 1}`, share: 1, tone: step < done ? 0 : 'off' }))} />
+      </div>
+      <span aria-hidden className="text-small text-ink-3">{named ? `${label} · ${words}` : words}</span>
+    </div>
+  );
+}
 
 /**
- * One lesson (learn-lesson.html): its cards one at a time, the dots for where the reader is, Next to
- * move on, and the head's back arrow to the card before. A question shows each answer's why and never
- * scores or blocks: the reader may tap another, and Next is always there. The last card is the win.
+ * One lesson (learn-lesson-v3.html): its cards one at a time under a strip of steps, each idea led by its
+ * picture, Next to move on, and the head's back arrow to the card before. A question shows each answer's why and
+ * never scores or blocks: the reader may tap another, and Next is always there. The last card is the win.
  */
 export function LessonPlayer({
   trackId,
@@ -39,51 +56,68 @@ export function LessonPlayer({
   // The one write of progress: reaching the win card marks this lesson finished on this device.
   const [doneCount, setDoneCount] = useState(n);
   const won = at === lesson.cards.length;
-  useEffect(() => {
-    if (!won) return;
+  const [unsaved, setUnsaved] = useState(false);
+  const save = useCallback(() => {
     const progress = markLessonDone(trackId, n);
     const track = getTrack(trackId);
     if (track) setDoneCount(doneInTrack(progress, track));
-  }, [won, trackId, n]);
+    // A full or blocked store keeps nothing, so what it holds is read back.
+    setUnsaved(!loadLearnProgress().done[lessonKey(trackId, n)]);
+  }, [trackId, n]);
+  useEffect(() => {
+    if (won) save();
+  }, [won, save]);
   const go = (to: number) => {
     setAt(to);
     toTop();
   };
 
+  const sub = won ? 'Lesson done' : at === 0 ? `${trackTitle} · lesson ${n}` : card!.kind === 'question' ? 'Check yourself' : card!.label;
   return (
-    <div className="space-y-3">
-      {at === 0 ? <PageHeader title={lesson.title} backHref={trackHref(trackId)} /> : <PageHeader title={lesson.title} onBack={() => go(at - 1)} />}
-      <LessonDots count={total} current={at + 1} />
-      {card ? (
-        card.kind === 'idea' ? (
-          <LessonCard
-            label={at === 0 ? `${trackTitle} · lesson ${n}` : card.label}
-            line={card.line}
-            lines={card.lines}
-            picture={card.picture ? <LessonFigure picture={card.picture} /> : undefined}
-          />
-        ) : card.kind === 'list' ? (
-          <LessonCard label={at === 0 ? `${trackTitle} · lesson ${n}` : card.label} line={card.line}>
-            <ul className="px-[16px] pb-[8px]">
-              {card.rows.map((row) => (
-                <PlainRow key={row.name} name={row.name} second={row.line} />
-              ))}
-            </ul>
-          </LessonCard>
-        ) : (
-          <LessonCard label="Check yourself" line={card.line}>
+    <div className="grid gap-[12px]">
+      {at === 0 ? <PageHeader title={lesson.title} sub={sub} backHref={trackHref(trackId)} /> : <PageHeader title={lesson.title} sub={sub} onBack={() => go(at - 1)} />}
+      <Steps label="Card" done={at + 1} of={total} />
+      {!card ? (
+        <>
+          {unsaved ? (
+            <>
+              <Notice kind="caution" headline="Not saved yet" lines={['This device did not keep it, so this lesson may show as not done.']} />
+              <Action quiet wide onClick={save}>Try saving again</Action>
+            </>
+          ) : null}
+          <section className="terminal-panel rounded-card">
+            <EmptyState icon={Check} group="discover" line={lesson.learned} />
+            <div className="px-[16px] pb-[16px]">
+              <Steps label={trackTitle} done={doneCount} of={trackLength} named />
+            </div>
+          </section>
+        </>
+      ) : card.kind === 'question' ? (
+        <>
+          <h2 className={BIG}>{card.line}</h2>
+          <section className="terminal-panel overflow-hidden rounded-card">
             <LessonAnswers label={card.line} answers={card.answers} right={card.right} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />
-          </LessonCard>
-        )
+          </section>
+        </>
       ) : (
-        <WinCard line={lesson.learned} track={{ label: trackTitle, done: doneCount, of: trackLength }} />
+        <section className="terminal-panel rounded-card p-[16px]">
+          {card.kind === 'idea' && card.picture ? <div className="mb-[8px]"><LessonFigure picture={card.picture} /></div> : null}
+          <h2 className={BIG}>{card.line}</h2>
+          {card.kind === 'idea' ? (
+            card.lines.map((text) => <p key={text} className="mt-[8px] text-body">{text}</p>)
+          ) : (
+            <ul className="mt-[4px]">
+              {card.rows.map((row) => <PlainRow key={row.name} name={row.name} second={row.line} />)}
+            </ul>
+          )}
+        </section>
       )}
       {card ? (
         <Action block onClick={() => go(at + 1)}>
           Next
         </Action>
       ) : (
-        <div className="space-y-2">
+        <>
           {next ? (
             <Action block href={lessonHref(trackId, next.n)}>
               Next: {next.title}
@@ -93,15 +127,17 @@ export function LessonPlayer({
               Back to {trackTitle}
             </Action>
           )}
-          {topic ? (
-            <Action quiet wide href={getModuleHref(topic.id)}>
-              More on {topicNames(topic.title).short}
-            </Action>
-          ) : null}
           <Action quiet wide href="/education">
             Back to Learn
           </Action>
-        </div>
+          {topic ? (
+            <p className="text-xs text-ink-3">
+              <Link href={getModuleHref(topic.id)} className={NOTICE_LINK}>
+                Read more: {topicNames(topic.title).short}
+              </Link>
+            </p>
+          ) : null}
+        </>
       )}
     </div>
   );

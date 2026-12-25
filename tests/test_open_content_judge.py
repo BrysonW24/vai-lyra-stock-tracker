@@ -189,6 +189,15 @@ def test_facts_the_app_will_not_serve_fall_back_to_the_printed_figures():
     assert "Median up 1.8%" in found[0].evidence
 
 
+def test_a_saved_copy_is_not_reviewed_as_the_newest_read():
+    def saved(url, **_kwargs):
+        return Reply({"ok": True, "read": READ, "saved": True}, status=200)
+
+    with pytest.raises(AppError) as caught:
+        ocj.fetch_latest_read("https://app.test", get=saved)
+    assert caught.value.reason == "saved_copy"
+
+
 def test_no_published_read_is_nothing_to_review():
     assert ocj.published_content("https://app.test", get=_get(None), fetch=lambda _url: FACTS) == []
     assert ocj.published_content("https://app.test", get=_get({"session": "x", "prose": ""}), fetch=lambda _url: FACTS) == []
