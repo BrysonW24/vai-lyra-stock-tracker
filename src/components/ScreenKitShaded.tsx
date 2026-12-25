@@ -11,14 +11,14 @@ const NARROW = 196;
 /** A line of 12px words, and the room between words and what they must not touch. */
 const TEXT = 16;
 const CLEAR = 8;
-/** A little over what 12px semibold words need. Capitals and figures are wider: "US$50" is no narrower than six small letters. */
+/** About what 12px words need, for choosing a place. Never a promise: Linux's bold face is an eighth wider, so what is chosen by it must still fit when it is wrong. */
 const widthOf = (says: string) => [...says].reduce((wide, letter) => wide + (/[A-Z0-9$+%]/.test(letter) ? 8.2 : /[ ,.:'-]/.test(letter) ? 3.8 : 6.6), 0);
 const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
 const percent = (share: number) => `${Number((share * 100).toFixed(2))}%`;
 /** Words lean by their own share of the way across: over their place, and inside the plot at every width. */
 const leaning = (share: number) => ({ left: percent(share), transform: `translateX(-${percent(share)})` });
 
-const WORDS = 'absolute whitespace-nowrap bg-panel text-small font-semibold leading-[16px] text-ink';
+const WORDS = 'absolute bg-panel text-small font-semibold leading-[16px] text-ink';
 const FIGURE = 'absolute left-full -translate-y-1/2 whitespace-nowrap pl-[10px] text-small tabular-nums text-ink-3';
 const DOT = 'absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel bg-ink';
 
@@ -96,10 +96,11 @@ export function PayoffChart({ points, label, format, result: money, marks: given
   const crossed = x(crossings[0] ?? first.price);
   // Over nought the line is only on the gain's side, and under it only on the loss's, so the other side is empty.
   const lossFirst = (known.find(({ result }) => result !== 0)?.result ?? 0) < 0;
+  // The words wrap in the room beside the dot, so a wider face takes one more line and never runs off the side: room is kept for it.
   const spot = says && crossings.length === 1
     ? [[says], ...(cut > 0 ? [[says.slice(0, cut), says.slice(cut + 1)]] : [])]
         .flatMap((rows) => [{ rows, over: true, left: lossFirst }, { rows, over: false, left: !lossFirst }])
-        .find(({ rows, over, left }) => (left ? crossed : 1 - crossed) * NARROW >= Math.max(...rows.map(widthOf)) + CLEAR && (over ? nought : PLOT - nought) >= rows.length * TEXT + CLEAR)
+        .find(({ rows, over, left }) => (left ? crossed : 1 - crossed) * NARROW >= Math.max(...rows.map(widthOf)) + CLEAR && (over ? nought : PLOT - nought) >= (rows.length + 1) * TEXT + CLEAR)
     : undefined;
 
   /** Prices along the foot: the ones between the ends first, then each end that has room beside them. */
@@ -137,9 +138,9 @@ export function PayoffChart({ points, label, format, result: money, marks: given
             <span
               data-shaded-word="even"
               className={`${WORDS} ${spot.left ? 'text-right' : ''}`}
-              style={{ top: spot.over ? nought - CLEAR - spot.rows.length * TEXT : nought + CLEAR, ...(spot.left ? { right: percent(1 - crossed), marginRight: CLEAR } : { left: percent(crossed), marginLeft: CLEAR }) }}
+              style={{ ...(spot.over ? { top: nought - CLEAR, transform: 'translateY(-100%)' } : { top: nought + CLEAR }), ...(spot.left ? { right: percent(1 - crossed), marginRight: CLEAR } : { left: percent(crossed), marginLeft: CLEAR }) }}
             >
-              {spot.rows.map((row) => <span key={row} className="block">{row}</span>)}
+              {says}
             </span>
           ) : null}
           {lose ? <p className={`relative py-[6px] text-small font-semibold leading-[16px] text-ink ${endOf(low)}`}><span data-shaded-word="lose" className="bg-panel">{lose}</span></p> : null}
@@ -239,7 +240,7 @@ export function BandChart({ points, band, middle, days = [], label, format, mark
           {placed.map(({ says, at, dot, share, top: height }) => (
             <span key={`${says}-${at}`}>
               {dot ? <span data-band-dot className={DOT} style={{ left: percent(share), top: y(points[at]!) }} /> : null}
-              <span data-shaded-word="note" className={WORDS} style={{ top: height, ...leaning(share) }}>{says}</span>
+              <span data-shaded-word="note" className={`${WORDS} whitespace-nowrap`} style={{ top: height, ...leaning(share) }}>{says}</span>
             </span>
           ))}
         </div>
