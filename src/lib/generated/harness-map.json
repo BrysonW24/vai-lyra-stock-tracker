@@ -461,6 +461,7 @@
         "src/lib/tradingview-symbol.ts",
         "src/lib/fx.ts",
         "src/lib/retired-symbols.ts",
+        "src/lib/ended-listings.ts",
         "src/lib/portfolio-totals.ts",
         "src/lib/cost-basis.ts",
         "src/lib/solo-trade-words.ts",
