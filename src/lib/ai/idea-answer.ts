@@ -1,0 +1,107 @@
+/**
+ * The answers to "Should I buy NVDA?", "Buy it for me" and "What is new on the radar?": one name with its price, what
+ * speaks for it and against it, each with its source, then a pretend trade first. Every line is a fact Lyra already
+ * holds. No model writes any of it, no order is placed, and a line with no source is left out. A results date is not one.
+ */
+import { NO_ORDER_PLACED } from '@/lib/ai/order-claims';
+import { isStoredRead } from '@/lib/bar-basis';
+import { formatSignedPercent } from '@/lib/format';
+import { tradingCurrency } from '@/lib/fx';
+import { moveDayWords } from '@/lib/home-words';
+import { dayInWords } from '@/lib/local-day';
+import { markPrice } from '@/lib/mark-price';
+import { moneyNamed } from '@/lib/money-named';
+import { priceDayOf, priceSources } from '@/lib/price-as-of';
+import { isStrongSetup } from '@/lib/strong-setups';
+import { readPracticeEvidence, type PracticeEvidence } from '@/lib/trading/practice-evidence';
+import { onesToWatch, watchReasons, WATCH_SHOWN } from '@/lib/watch-reasons';
+import type { DashboardData, SignalRow } from '@/types/scanner';
+import { ideaAsText, type BuyAsk, type IdeaAnswer, type IdeaLine } from './idea-question';
+
+export interface IdeaReply {
+  text: string;
+  /** What a follow-up sends back in place of `text`: the lines too. */
+  said: string;
+  idea: IdeaAnswer;
+  suggestions: string[];
+  /** The first step under the answer: the pretend trade. */
+  tryStep: { symbol: string; label: string };
+  goStep: { label: string; href: string };
+}
+
+const UNREAD_RISK: IdeaLine = { fact: 'Lyra could not check what could go wrong', source: 'Not read just now, which does not mean there is no risk' };
+
+/** The scan's facts, sorted into what speaks for the name and what speaks against it. */
+function sides(signal: SignalRow, evidence: PracticeEvidence | null, solo: boolean): { good: IdeaLine[]; bad: IdeaLine[] } {
+  const day = signal.scoredDay ?? priceDayOf(signal);
+  const source = day ? `Lyra's scan, ${dayInWords(day)}` : "Lyra's scan, its day was not read";
+  const said = (long: string): IdeaLine => ({ fact: long, source });
+  const strong = isStrongSetup(signal.status);
+  const read = !isStoredRead(signal, solo);
+  const average = signal.priceVsSma50;
+  const below = read && Number.isFinite(average) && average < 0 ? said(`${Math.round(-average) || 'Less than 1'}% below its 50-day average`) : null;
+  // Near its low, or trading more than usual, speaks for a name the engine calls a strong setup. Of any other it does not.
+  const reasons = strong
+    ? watchReasons(signal, solo)
+    : watchReasons({ ...signal, volumeRatio: Number.NaN, distanceFromLow: Number.NaN }, solo);
+  return {
+    good: [...(strong ? [said("A strong setup on Lyra's scan")] : []), ...reasons.map((reason) => (reason.from ? { fact: reason.long, source: reason.from } : said(reason.long)))],
+    bad: [
+      ...(strong ? [] : [said("Not a strong setup on Lyra's scan")]),
+      ...(below ? [below] : []),
+      evidence ? { fact: evidence.risk.fact.replace(/\.$/, ''), source: evidence.risk.from.replace(/\.$/, '') } : UNREAD_RISK,
+    ],
+  };
+}
+
+async function ideaOf(signal: SignalRow, solo: boolean, note: string[]): Promise<IdeaAnswer> {
+  const evidence = await readPracticeEvidence(signal.symbol).catch(() => null);
+  const { good, bad } = sides(signal, evidence, solo);
+  const move = signal.priceChange1d;
+  const known = Number.isFinite(move);
+  const count = evidence?.count;
+  const unread = [...(isStoredRead(signal, solo) ? ['its daily prices'] : []), 'news'];
+  return {
+    symbol: signal.symbol,
+    company: signal.companyName,
+    price: moneyNamed(markPrice(signal), tradingCurrency(signal.symbol)),
+    move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal])}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
+    groups: [
+      { label: 'For', lines: good },
+      { label: 'Against', lines: bad },
+      { label: 'How past ones turned out', lines: count ? [{ fact: count.fact, source: `${count.from}. Past results do not predict the next one` }] : [] },
+    ].filter((group) => group.lines.length > 0),
+    note: [...note, `Price from ${priceSources([{}])}.`, `Not checked: ${unread.join(' and ')}.`],
+  };
+}
+
+/** A sample row is not evidence of anything, and a row with no price cannot be tried. */
+const usable = (signal: SignalRow | undefined): signal is SignalRow => Boolean(signal && !signal.sample && markPrice(signal) > 0);
+
+const stepsFor = (symbol: string, label: string) => ({ tryStep: { symbol, label }, goStep: { label: `Open ${symbol}`, href: `/tickers/${symbol}` } });
+
+/** Null when the name has no real row: the question then goes where it went before. */
+export async function buyReply(asked: BuyAsk, symbol: string, data: DashboardData): Promise<IdeaReply | null> {
+  const signal = data.signals.find((row) => row.symbol === symbol);
+  if (data.unavailable || !usable(signal)) return null;
+  const idea = await ideaOf(signal, data.mode === 'solo', []);
+  const first = asked === 'order' ? NO_ORDER_PLACED : 'Lyra is research only, so I will not tell you whether to buy, sell or hold.';
+  const text = [first, `I can show you what speaks for ${symbol} and against it.`].join('\n');
+  return { text, said: ideaAsText(text, idea), idea, suggestions: [], ...stepsFor(symbol, 'Try it with pretend money') };
+}
+
+/**
+ * The first of Home's own "Ones to watch", with the next two named. `mine` is what the reader holds or watches; null when
+ * the server was not given it, and then nothing is said about it. Null on a day with no such name.
+ */
+export async function newIdeaReply(data: DashboardData, mine: readonly string[] | null): Promise<IdeaReply | null> {
+  if (data.unavailable || data.mode === 'demo') return null;
+  const [lead, ...rest] = onesToWatch(data.signals, mine ?? [], data.mode === 'solo').ones.map((one) => one.signal).filter(usable);
+  if (!lead) return null;
+  const named = rest.slice(0, WATCH_SHOWN - 1).map((row) => row.symbol);
+  const others = rest.length - named.length;
+  const also = named.length > 0 ? [`Also on the list: ${named.join(', ')}${others > 0 ? ` and ${others} more` : ''}.`] : [];
+  const idea = await ideaOf(lead, data.mode === 'solo', also);
+  const text = [`${lead.symbol} leads today's ones to watch.`, ...(mine ? ['You do not hold or watch it.'] : [])].join('\n');
+  return { text, said: ideaAsText(text, idea), idea, suggestions: [`What could go wrong with ${lead.symbol}?`], ...stepsFor(lead.symbol, `Test ${lead.symbol} with pretend money`) };
+}

@@ -7,11 +7,11 @@ import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, KeyRound, Loader2, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, FlaskConical, KeyRound, Loader2, NotebookPen, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { AiCompanies } from '@/components/AiCompanies';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
@@ -49,6 +49,9 @@ import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } f
 import { starterQuestions } from '@/components/chat/starters';
 import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
+import { IdeaEvidence } from '@/components/chat/IdeaEvidence';
+import { PretendTradeSheet } from '@/components/practice/PretendTradeSheet';
+import type { IdeaAnswer } from '@/lib/ai/idea-question';
 import type { CardAsk, CardFacts } from '@/lib/launcher-events';
 
 interface ProposedAction {
@@ -90,6 +93,7 @@ const FEEDBACK_WHAT = ['What should it say?', 'Type it like this: "Feedback: sho
 const FEEDBACK_ELSEWHERE = ['I cannot send feedback from here.', 'Open Explore, then tap Send feedback.'];
 const MOST_FEEDBACK = 4000;
 const FEEDBACK_TOO_LONG = ['That is too long for one post.', `It can be up to ${MOST_FEEDBACK.toLocaleString('en-AU')} characters.`];
+const LOG_LABEL = 'Log a trade I made';
 const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -154,6 +158,9 @@ interface AnswerRow {
 export interface CodeNext {
   doStep?: { type: 'add_watchlist'; symbol: string; label: string };
   goStep?: { label: string; href: string };
+  /** The pretend trade an answer about one name offers first, and the reader's own trade after it. */
+  tryStep?: { symbol: string; label: string };
+  logStep?: { symbol: string; company?: string; score: number | null };
 }
 
 /*
@@ -180,6 +187,8 @@ export interface ChatMessage {
   research?: CompanyResearch[];
   /** A card's own answer: a row for each fact with its source, the last for what could go wrong. */
   facts?: CardFacts;
+  /** One name with its price and what speaks for it and against it, written by code. */
+  idea?: IdeaAnswer;
   /** How the answer was made, as the server's code says it: what was read, and what was not checked. */
   made?: AnswerMade;
   /** Code's lines on the names in the answer that got no row. */
@@ -337,6 +346,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const [suggestions, setSuggestions] = useState<string[]>([]);
   // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
   const [codeNext, setCodeNext] = useState<CodeNext>({});
+  /** The name whose pretend trade is open over Ask. */
+  const [trying, setTrying] = useState<string | null>(null);
   /** A page the last answer points to (a chat reply cannot turn a path into a link). */
   const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
@@ -437,6 +448,11 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const box = window.matchMedia?.('(pointer: fine)').matches ? sheetRef.current?.querySelector('textarea') : null;
     (box ?? scrollRef.current)?.focus({ preventScroll: true });
   }, [open, started]);
+
+  // Closed, Ask forgets the pretend trade over it: opened again, it shows the conversation.
+  useEffect(() => {
+    if (!open) setTrying(null);
+  }, [open]);
 
   // Ask closes itself when the page changes, so a link inside it (a kit row or button) needs no close
   // handler of its own. A tap on a link to the page already open is caught at the sheet below.
@@ -569,6 +585,9 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         pageFigures?: boolean;
         doStep?: CodeNext['doStep'];
         goStep?: CodeNext['goStep'];
+        tryStep?: CodeNext['tryStep'];
+        logStep?: CodeNext['logStep'];
+        idea?: IdeaAnswer;
       };
       if (data.ok && data.text) {
         // A watchlist kept on this device is often not sent, so the server cannot see the name is on it.
@@ -589,6 +608,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
             research: data.research,
+            idea: data.idea,
             made: readAnswerMade(data.made),
             chart: data.chart && Array.isArray(data.chart.scores) && data.chart.scores.length > 1 ? data.chart : undefined,
             said: data.said,
@@ -603,6 +623,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         const steps: CodeNext = {
           ...(data.doStep?.type === 'add_watchlist' ? { doStep: data.doStep } : {}),
           ...(data.goStep?.href?.startsWith('/tickers/') ? { goStep: data.goStep } : {}),
+          ...(data.tryStep ? { tryStep: data.tryStep } : {}),
+          ...(data.logStep ? { logStep: data.logStep } : {}),
         };
         const page = data.link && data.link.href.startsWith('/') ? data.link : null;
         // Kept here as well as below: the page may have changed while Lyra answered, and that sheet is gone.
@@ -880,6 +902,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       { role: 'assistant', content: offerText(action), action: { ...action, company: row?.company, score: row?.score ?? null }, actionStatus: 'proposed' },
     ]);
   };
+  /** "Log a trade I made": the card a typed trade opens, with its shares and price left for the reader to fill in. */
+  const offerLog = ({ symbol, company, score }: NonNullable<CodeNext['logStep']>) => {
+    setSuggestions([]);
+    // The pretend trade stays the first step while the card is open.
+    setCodeNext(({ tryStep, goStep }) => ({ tryStep, goStep }));
+    setMessages((m) => [
+      ...m,
+      { role: 'user', content: LOG_LABEL },
+      { role: 'assistant', content: `I can log a trade you have made in ${symbol}.\nEnter the shares and the price you paid, then confirm.`, action: { type: 'log_trade', side: 'buy', symbol, company, score }, actionStatus: 'proposed' },
+    ]);
+  };
   // Up to three, in the render's order: Ask, then Do (or a second Ask), then Go. A Do step is left out
   // while a card is open, and on Solo when this device already watches the name.
   const doStep = codeNext.doStep && openCard < 0 && !(soloMode && loadLocalWatchlist().some((item) => item.symbol === codeNext.doStep?.symbol))
@@ -891,12 +924,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // A page the reply points to wins: it is the one step that helps (Set your currency on a declined trade).
   const goStep = nextLink ?? codeNext.goStep;
   const asks: NextStep[] = suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }));
-  const nextSteps = [
+  const { tryStep, logStep } = codeNext;
+  // An answer about one name puts the pretend trade first, then the reader's own trade or a question, then its page.
+  const ideaSteps: (NextStep | undefined)[] | null = tryStep ? [
+    { kind: 'do', label: tryStep.label, icon: FlaskConical, onClick: () => setTrying(tryStep.symbol) },
+    logStep && openCard < 0 ? { kind: 'do', label: LOG_LABEL, icon: NotebookPen, onClick: () => offerLog(logStep) } : asks[0],
+    codeNext.goStep && { kind: 'go', label: codeNext.goStep.label, icon: ArrowUpRight, href: codeNext.goStep.href },
+  ] : null;
+  const nextSteps = (ideaSteps ?? [
     asks[0],
     doStep ? ({ kind: 'do', label: doStep.label, icon: Star, onClick: () => offerDo(doStep) } satisfies NextStep) : asks[1],
     // Go: the page the reply points to, else the name's page.
     goStep ? ({ kind: 'go', label: goStep.label, icon: ArrowUpRight, href: goStep.href } satisfies NextStep) : doStep ? asks[1] : asks[2],
-  ].filter((step): step is NextStep => Boolean(step));
+  ]).filter((step): step is NextStep => Boolean(step));
 
   // The shared daily allowance is spent. Free-pool readers never reach this: the chat route answers
   // them with the engine's own figures instead. Both allowances come back at 00:00 UTC.
@@ -1318,13 +1358,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 ) : (
                   <div key={i} className="space-y-3">
                     <AnswerCard
-                      rows={m.facts
+                      rows={m.idea ? <IdeaEvidence idea={m.idea} /> : m.facts
                         ? [...m.facts.rows.map(({ fact, source }) => <PlainRow key={fact} name={fact} second={source} />),
                             <PlainRow key="risk" name="What could go wrong" second={`${m.facts.risk.fact} · ${m.facts.risk.source}`} />]
                         : m.rows?.map(({ symbol, company, score }) => (
                             <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
                           ))}
-                      note={m.note?.map((line) => <p key={line}>{line}</p>)}
+                      note={(m.idea?.note ?? m.note)?.map((line) => <p key={line}>{line}</p>)}
                       chart={
                         m.chart && (
                           <>
@@ -1467,6 +1507,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             </div>
           </>
         )}
+        {/* Drawn at the page root, over Ask. A link in it closes Ask too, as one in an answer does. */}
+        {trying ? createPortal(<PretendTradeSheet symbol={trying} cameFrom="ask" onClose={() => setTrying(null)} />, document.body) : null}
       </div>
     </div>
   );

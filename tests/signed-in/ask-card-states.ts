@@ -1,14 +1,48 @@
 import type { Page } from '@playwright/test';
-import { expect } from '../e2e/support';
+import { expect, started } from '../e2e/support';
 import { phoneFit } from './fall-states';
 import { reader } from './session';
+
+const status = { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true, authenticated: true };
+
+/** An answer about one name, on made-up figures: "Should I buy?" and a new idea. */
+const ideaState = (name: string, question: string, text: string, label: string, more: object, note: string[]) => ({
+  name, path: '/', user: reader('alerts-reader@example.test'), darkToo: true,
+  before: async (page: Page) => {
+    await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
+    await page.route('**/api/ai/chat', (route) => route.fulfill({ json: {
+      ok: true, text,
+      idea: {
+        symbol: 'NVDA', company: 'NVIDIA', price: 'US$100.00', move: { text: '+1.8% on Wednesday', tone: 'up' },
+        groups: [
+          { label: 'For', lines: [{ fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" }, { fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" }] },
+          { label: 'Against', lines: [{ fact: 'Its biggest fall in the past year was 23%, July to October', source: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo)' }] },
+          { label: 'How past ones turned out', lines: [{ fact: '61 of 119 strong setups rose above costs in 20 trading days', source: 'Track Record, every past strong setup. Past results do not predict the next one' }] },
+        ],
+        note: [...note, 'Price from Yahoo Finance.', 'Not checked: news.'],
+      },
+      suggestions: [], tryStep: { symbol: 'NVDA', label }, goStep: { label: 'Open NVDA', href: '/tickers/NVDA' }, ...more,
+    } }));
+  },
+  open: async (page: Page) => {
+    // A phone opens Ask from the bottom bar; a wide screen from the floating button.
+    const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+    await started(ask);
+    await ask.click();
+    const sheet = page.getByRole('dialog', { name: 'Lyra copilot chat' });
+    await sheet.getByLabel('Message to Lyra').fill(question);
+    await sheet.getByLabel('Message to Lyra').press('Enter');
+    await expect(sheet.getByRole('button', { name: label })).toBeVisible();
+    await phoneFit(page, sheet);
+  },
+});
 
 /** Ask opened from Ones to watch, on made-up names: a row for each fact with its source, and one for what could go wrong. */
 export const ASK_CARD_STATES = [
   {
     name: 'ask-from-ones-to-watch', path: '/visual-library/ones-to-watch', user: reader('alerts-reader@example.test'), darkToo: true,
     before: async (page: Page) => {
-      await page.route('**/api/ai/status', (route) => route.fulfill({ json: { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true, authenticated: true } }));
+      await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
     },
     open: async (page: Page) => {
       await page.getByRole('main').getByRole('button', { name: /Why is \S+ on this list\?/ }).click();
@@ -17,4 +51,6 @@ export const ASK_CARD_STATES = [
       await phoneFit(page, sheet);
     },
   },
+  ideaState('ask-should-i-buy', 'Should I buy NVDA?', 'Lyra is research only, so I will not tell you whether to buy, sell or hold.\nI can show you what speaks for NVDA and against it.', 'Try it with pretend money', { logStep: { symbol: 'NVDA', company: 'NVIDIA', score: 80 } }, []),
+  ideaState('ask-new-idea', 'What is new on the radar today?', "NVDA leads today's ones to watch.\nYou do not hold or watch it.", 'Test NVDA with pretend money', { suggestions: ['What could go wrong with NVDA?'] }, ['Also on the list: AAA, BBB and 1 more.']),
 ];

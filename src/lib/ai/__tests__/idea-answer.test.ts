@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DashboardData, SignalRow } from '@/types/scanner';
+
+const got = vi.hoisted(() => ({ evidence: vi.fn() }));
+vi.mock('@/lib/trading/practice-evidence', () => ({ readPracticeEvidence: got.evidence }));
+
+import { buyReply, newIdeaReply } from '@/lib/ai/idea-answer';
+import { demoDashboardData } from '@/lib/demo-data';
+
+const row = (over: Partial<SignalRow>): SignalRow => ({
+  ...demoDashboardData.signals[0]!, symbol: 'NVDA', companyName: 'NVIDIA', sample: false, status: 'strong_setup', score: 80, close: 182.4, priceChange1d: 1.8,
+  scoredOn: 'daily', scoredDay: '2026-12-23', priceFinal: true, volumeRatio: 2.1, distanceFromLow: 40, priceVsSma50: 4, ...over,
+});
+const data = (signals: SignalRow[], over: Partial<DashboardData> = {}) => ({ ...demoDashboardData, mode: 'supabase', unavailable: false, signals, portfolio: [], watchlist: [], ...over }) as DashboardData;
+const group = (reply: Awaited<ReturnType<typeof buyReply>>, label: string) => reply?.idea.groups.find((one) => one.label === label)?.lines ?? [];
+
+beforeEach(() => {
+  got.evidence.mockReset().mockResolvedValue({
+    reasons: [],
+    count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup' },
+    risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
+  });
+});
+
+describe('"Should I buy it?" and "Buy it for me"', () => {
+  it('show both sides with a source on every line, and a pretend trade first', async () => {
+    const reply = await buyReply('question', 'NVDA', data([row({})]));
+    expect(reply?.text).toMatch(/^Lyra is research only, so I will not tell you whether to buy, sell or hold\./);
+    expect(reply?.idea).toMatchObject({ symbol: 'NVDA', price: 'US$182.40', move: { tone: 'up' } });
+    expect(group(reply, 'For')).toEqual([
+      { fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" },
+      { fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" },
+      { fact: '4% above its 50-day average', source: "Lyra's scan, Wed 23 Dec" },
+    ]);
+    expect(group(reply, 'Against')).toEqual([{ fact: 'Its biggest fall in the past year was 23%', source: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo)' }]);
+    expect(reply?.idea.groups.flatMap((one) => one.lines).every((line) => line.source.length > 0)).toBe(true);
+    expect(reply?.tryStep).toEqual({ symbol: 'NVDA', label: 'Try it with pretend money' });
+    expect(reply?.said).toContain('- Its biggest fall in the past year was 23%');
+  });
+
+  it('say first that no order was placed when asked for one', async () => {
+    expect((await buyReply('order', 'NVDA', data([row({})])))?.text).toMatch(/^No order was placed: Lyra cannot place orders\./);
+  });
+
+  it('never count volume or a nearby low in favour of a name that is not a strong setup', async () => {
+    const reply = await buyReply('question', 'NVDA', data([row({ status: 'watchlist_setup', distanceFromLow: 2, priceVsSma50: -3.4 })]));
+    expect(group(reply, 'For')).toEqual([]);
+    expect(group(reply, 'Against').map((line) => line.fact)).toEqual(["Not a strong setup on Lyra's scan", '3% below its 50-day average', 'Its biggest fall in the past year was 23%']);
+  });
+
+  it('say what was not read', async () => {
+    got.evidence.mockResolvedValue(null);
+    const reply = await buyReply('question', 'NVDA', data([row({ scoredOn: undefined })]));
+    expect(group(reply, 'Against')).toEqual([{ fact: 'Lyra could not check what could go wrong', source: 'Not read just now, which does not mean there is no risk' }]);
+    expect(reply?.idea.note).toContain('Not checked: its daily prices and news.');
+  });
+
+  it('are nothing for a sample row, a name with no price, or a failed read', async () => {
+    expect(await buyReply('question', 'NVDA', data([row({ sample: true })]))).toBeNull();
+    expect(await buyReply('question', 'NVDA', data([row({ close: 0 })]))).toBeNull();
+    expect(await buyReply('question', 'ZZZZ', data([row({})]))).toBeNull();
+    expect(await buyReply('question', 'NVDA', data([row({})], { unavailable: true }))).toBeNull();
+  });
+});
+
+describe('a new idea', () => {
+  const four = [row({}), ...['AAA', 'BBB', 'CCC'].map((symbol, at) => row({ symbol, score: 79 - at }))];
+
+  it('has one name leading and the next two named', async () => {
+    const reply = await newIdeaReply(data(four), []);
+    expect(reply?.idea.symbol).toBe('NVDA');
+    expect(reply?.idea.note[0]).toBe('Also on the list: AAA, BBB and 1 more.');
+    expect(reply?.tryStep.label).toBe('Test NVDA with pretend money');
+    expect(reply?.suggestions).toEqual(['What could go wrong with NVDA?']);
+    expect(got.evidence).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves out what the reader holds or watches, and says nothing of it when it was not told', async () => {
+    const known = await newIdeaReply(data(four), ['NVDA']);
+    expect(known?.idea.symbol).toBe('AAA');
+    expect(known?.text).toContain('You do not hold or watch it.');
+    expect((await newIdeaReply(data(four), null))?.text).toBe("NVDA leads today's ones to watch.");
+  });
+
+  it('is nothing on the sample, or on a day with no strong setup', async () => {
+    expect(await newIdeaReply(data(four, { mode: 'demo' }), [])).toBeNull();
+    expect(await newIdeaReply(data([row({ status: 'watchlist_setup' })]), [])).toBeNull();
+  });
+});
