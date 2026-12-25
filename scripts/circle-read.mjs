@@ -53,8 +53,8 @@ const res = await fetch(`${base}/api/circle/broadcast`, {
 }).catch((error) => ({ ok: false, status: 0, json: async () => ({ reason: error instanceof Error ? error.name : 'network' }) }));
 
 const result = await res.json().catch(() => ({}));
-const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, ownerBy, claimBy, why, reason, page } = result ?? {};
-console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, ownerBy, claimBy, why, reason, page }));
+const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, page } = result ?? {};
+console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, page }));
 if (status === 'off') {
   if (goal) {
     console.log('circle-read: the daily goal message is switched off on the app (GOAL_MESSAGE_ENABLED) - nothing sent.');
@@ -84,21 +84,13 @@ if (status === 'too_early') {
   console.log("circle-read: this firing is before the read's Sydney time - a later firing sends it.");
   process.exit(0);
 }
-// While the goal message is tested it goes to the owner alone. `why` is on a real send that found no owner to write to.
-const NOT_DUE = {
-  no_goal: "the owner's account has no goal saved.",
-  no_chat: "the owner's Telegram chat is not connected to an account and confirmed.",
-  no_currency: "the owner's account has a goal and no currency saved, so it cannot be told.",
-  muted: 'the owner has muted Lyra or this message, or is in quiet hours.',
-  several_chats: "the owner's account has confirmed more than one chat.",
-  not_owner: "no connected chat is the owner's.",
-};
-if (status === 'rule_stands' && why) {
-  console.log(`::warning::circle-read: no goal message was sent: ${NOT_DUE[why] ?? why}`);
+// `why` is about one person and this log is public, so it only tells the two cases apart and is never printed.
+if (status === 'rule_stands' && result.why) {
+  console.log("::warning::circle-read: no goal message was sent: nobody was due. The app's own log says why.");
   process.exit(0);
 }
 if (reason === 'claim_unanswered') {
-  console.log("::error::circle-read: the database could not say whether today's goal message has gone, so none was sent.");
+  console.log("::error::circle-read: it could not be told whether today's goal message has gone, so none was sent.");
   process.exit(1);
 }
 if (status === 'rule_stands') {

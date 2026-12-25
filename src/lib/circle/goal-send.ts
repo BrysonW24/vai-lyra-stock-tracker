@@ -82,7 +82,7 @@ export interface GoalSendIo {
 /**
  * Why no owner is due: their chat is not connected or not confirmed, no goal is saved, the goal's currency is not
  * saved, they muted it or are in quiet hours, their account confirmed more than one chat, or the chats that are
- * connected are not an owner's.
+ * connected are not an owner's. `no_chat` is also what is told when the confirmed chats could not be read.
  */
 export type NotDue = 'no_chat' | 'no_goal' | 'no_currency' | 'muted' | 'several_chats' | 'not_owner';
 
