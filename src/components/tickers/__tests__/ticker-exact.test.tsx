@@ -108,30 +108,31 @@ describe('the ticker page, as its render draws it', () => {
     for (const id of ['book-slot', 'ticker-about-row', 'ticker-source']) expect(piece('ticker-yours').contains(piece(id)), id).toBe(true);
   });
 
-  it('puts what the company does, who runs it, then how it makes money, between the score and how it is doing, on a phone', () => {
-    const html = page(read, { whatItDoes: <div data-testid="does-slot" />, whoRunsIt: <div data-testid="runs-slot" />, money: <div data-testid="money-slot" />, doing: <div data-testid="doing-slot" /> });
+  it('puts what the company does, who runs it, where it sits, then how it makes money, between the score and how it is doing, on a phone', () => {
+    const html = page(read, { whatItDoes: <div data-testid="does-slot" />, whoRunsIt: <div data-testid="runs-slot" />, whereItSits: <div data-testid="where-slot" />, money: <div data-testid="money-slot" />, doing: <div data-testid="doing-slot" /> });
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const inReading = [...doc.querySelectorAll('[data-testid="ticker-reading"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
-    const order = ['ticker-score', 'does-slot', 'runs-slot', 'money-slot', 'doing-slot'].map((id) => inReading.indexOf(id));
+    const order = ['ticker-score', 'does-slot', 'runs-slot', 'where-slot', 'money-slot', 'doing-slot'].map((id) => inReading.indexOf(id));
     expect(order.every((place) => place > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   it('on a laptop draws who runs it, then how it makes money, in the right column under your position, and never at the same time as the phone’s', () => {
-    const doc = new DOMParser().parseFromString(page(read, { whoRunsIt: <div data-testid="runs-slot" />, money: <div data-testid="money-slot" /> }), 'text/html');
-    for (const card of ['who-runs', 'money']) {
+    const doc = new DOMParser().parseFromString(page(read, { whoRunsIt: <div data-testid="runs-slot" />, whereItSits: <div data-testid="where-slot" />, money: <div data-testid="money-slot" /> }), 'text/html');
+    for (const card of ['who-runs', 'where', 'money']) {
       expect(doc.querySelector(`[data-testid="ticker-${card}-phone"]`)!.className.split(' '), card).toContain('lg:hidden');
       expect(doc.querySelector(`[data-testid="ticker-${card}-laptop"]`)!.className.split(' '), card).toContain('max-lg:hidden');
     }
     const right = [...doc.querySelectorAll('[data-testid="ticker-yours"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
     expect(right.indexOf('book-slot')).toBeLessThan(right.indexOf('ticker-who-runs-laptop'));
-    expect(right.indexOf('ticker-who-runs-laptop')).toBeLessThan(right.indexOf('ticker-money-laptop'));
+    expect(right.indexOf('ticker-who-runs-laptop')).toBeLessThan(right.indexOf('ticker-where-laptop'));
+    expect(right.indexOf('ticker-where-laptop')).toBeLessThan(right.indexOf('ticker-money-laptop'));
     expect(right.indexOf('ticker-money-laptop')).toBeLessThan(right.indexOf('ticker-about-row'));
   });
 
   it('leaves no gap where a company has no such card', () => {
     const doc = new DOMParser().parseFromString(page(read), 'text/html');
-    for (const id of ['ticker-money-phone', 'ticker-money-laptop', 'ticker-who-runs-phone', 'ticker-who-runs-laptop']) expect(doc.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    for (const id of ['ticker-money-phone', 'ticker-money-laptop', 'ticker-who-runs-phone', 'ticker-who-runs-laptop', 'ticker-where-phone', 'ticker-where-laptop']) expect(doc.querySelector(`[data-testid="${id}"]`), id).toBeNull();
   });
 
   it('ends on a row to More about this name, over the source line', () => {
