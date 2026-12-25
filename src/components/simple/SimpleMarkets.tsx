@@ -185,23 +185,37 @@ export function ownDay(row: WorldCardRow, nowMs: number, shared: string | null):
 
 /**
  * The most letters the card's last line may hold. Room is kept for three lines on a phone and two from 440px wide, and
- * at 320 a line holds about 35 letters in a wide font. The words that must be said (which markets were trading, which
- * closes are from another day, the source) stay under this in every case the board can give; what the small lines
- * cover is said too when it fits.
+ * at 320 a line holds about 35 letters in a wide font. `lastLine` keeps to this in every case four regions can give.
  */
 export const LAST_LINE_LETTERS = 85;
 
-/**
- * The card's last line. Markets still trading are named together; regions that share the same other day are named
- * together ("Since Mon: Asia, Europe"), and one on its own is "Asia Wed". Then what the lines cover, then the source.
- */
-export function lastLine(trading: string | null, own: ReadonlyArray<readonly [region: string, day: string]>, lines: string | null): string {
+const SINCE = 'since ';
+
+/** The line at one length of wording: 0 whole, 1 with "US" for United States, 2 with the source's name alone as well. */
+function lineAt(step: 0 | 1 | 2, open: { head: string; regions: readonly string[] } | null, own: ReadonlyArray<readonly [region: string, day: string]>, lines: string | null): string {
+  const name = (region: string) => (step > 0 && region === REGION_LABEL.us ? 'US' : region);
+  const parts: string[] = open ? [`${open.head}: ${open.regions.map(name).join(', ')}`] : [];
+  // Closes from another day: regions on the same day are named together ("Wed: Asia, Europe"), one alone is "Asia Wed".
   const byDay = new Map<string, string[]>();
-  for (const [region, day] of own) byDay.set(day, [...(byDay.get(day) ?? []), region]);
-  const days = [...byDay].map(([day, regions]) => (regions.length > 1 ? `${day[0]!.toUpperCase()}${day.slice(1)}: ${regions.join(', ')}` : `${regions[0]} ${day}`)).join(' · ');
-  const must = [trading, days || null, SOURCE].filter(Boolean);
-  const whole = [trading, days || null, lines, SOURCE].filter(Boolean).join(' · ');
-  return whole.length <= LAST_LINE_LETTERS ? whole : must.join(' · ');
+  for (const [region, day] of own) if (!day.startsWith(SINCE)) byDay.set(day, [...(byDay.get(day) ?? []), name(region)]);
+  for (const [day, regions] of byDay) parts.push(regions.length > 1 ? `${day}: ${regions.join(', ')}` : `${regions[0]} ${day}`);
+  // Moves measured from an earlier close: "Europe since Mon" alone, "Since Mon: Asia, Europe" from one day, "Since: Asia Mon, Europe Thu" from several.
+  const since = own.filter(([, day]) => day.startsWith(SINCE)).map(([region, day]) => [name(region), day.slice(SINCE.length)] as const);
+  if (since.length === 1) parts.push(`${since[0]![0]} since ${since[0]![1]}`);
+  else if (since.length > 1 && new Set(since.map(([, day]) => day)).size === 1) parts.push(`Since ${since[0]![1]}: ${since.map(([region]) => region).join(', ')}`);
+  else if (since.length > 1) parts.push(`Since: ${since.map(([region, day]) => `${region} ${day}`).join(', ')}`);
+  return [...parts, lines, step > 1 ? 'Yahoo Finance' : SOURCE].filter(Boolean).join(' · ');
+}
+
+/**
+ * The card's last line: which markets were open when read, which regions' figures are from another day, what the small
+ * lines cover, and the source. The markets, the days and the source are always said. When the whole of it is too long
+ * for the room kept, the words about the lines go first; then "United States" is written "US"; then the source is
+ * named without "Source:". Two regions back from different holidays while a third closed on another day needs all three.
+ */
+export function lastLine(open: { head: string; regions: readonly string[] } | null, own: ReadonlyArray<readonly [region: string, day: string]>, lines: string | null): string {
+  const tries = [lineAt(0, open, own, lines), lineAt(0, open, own, null), lineAt(1, open, own, null), lineAt(2, open, own, null)];
+  return tries.find((line) => line.length <= LAST_LINE_LETTERS) ?? tries.at(-1)!;
 }
 
 /** The four tiles, always four: a region with no close read says so in place of its index, with no figure. */
@@ -211,7 +225,7 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
   const { drawn, words } = sameSpan(known, lines);
   // Markets still trading are named together, and as trading now only while the board is fresh.
   const open = REGIONS.flatMap((region) => known.filter((row) => row.region === region && row.trading).map((row) => row.label));
-  const trading = open.length ? `${nowMs < Date.parse(freshUntil) ? 'Open now' : 'Was open'}: ${open.join(', ')}` : null;
+  const trading = open.length ? { head: nowMs < Date.parse(freshUntil) ? 'Open now' : 'Was open', regions: open } : null;
   const days: Array<[string, string]> = [];
   const tiles = REGIONS.map((region): MarketTile => {
     const row = known.find((entry) => entry.region === region);
