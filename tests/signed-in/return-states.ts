@@ -19,7 +19,7 @@ const CBA = sold('CBA.AX', 'AUD', 12, 1_812, 2_045.6, 0.6);
 /** A sale whose purchase the broker's file did not have. */
 const UNKNOWN = { symbol: 'CSL.AX', currency: 'AUD', soldOn: along(0.5), shares: 6, worth: 1_590, reason: 'record', tradeNumber: 'commsec:9' };
 
-const answers = (sales: { status: number; json: unknown }) => async (page: Page) => {
+export const answers = (sales: { status: number; json: unknown }) => async (page: Page) => {
   const index = closes(GENTLE, 600, 0.5, 1825);
   const rate = closes(GENTLE, 1.55, 0.2, 1825);
   await page.route('**/api/portfolio/frame', (route) => route.fulfill({ json: {
@@ -34,7 +34,7 @@ const answers = (sales: { status: number; json: unknown }) => async (page: Page)
   });
   await page.route('**/api/portfolio/sold', (route) => route.fulfill(sales));
 };
-const saved = (parcels: unknown[], leftOut: unknown[] = []) => answers({ status: 200, json: { ok: true, sold: { parcels, leftOut, kept: {} } } });
+export const saved = (parcels: unknown[], leftOut: unknown[] = []) => answers({ status: 200, json: { ok: true, sold: { parcels, leftOut, kept: {} } } });
 
 const show = (state: 'figure' | 'none', ...says: Array<string | RegExp>) => async (page: Page) => {
   const row = page.locator('summary').filter({ hasText: 'How your book is split' });

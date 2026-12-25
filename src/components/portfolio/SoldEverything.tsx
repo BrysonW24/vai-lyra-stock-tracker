@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { PieChart } from 'lucide-react';
+import { AfterTaxRow } from '@/components/portfolio/AfterTaxRow';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
 import { ListCard } from '@/components/ScreenKit';
@@ -32,6 +33,7 @@ export function SoldEverything({ account, salesKept, base }: {
       <OpeningRow name="How your book is split" icon={PieChart} chevron="right">
         <PortfolioFrame holdings={[]} account={account} salesKept={salesKept} base={base} />
       </OpeningRow>
+      <AfterTaxRow />
       {salesKept && <SoldSharesRow />}
     </ListCard>
   );

@@ -35,6 +35,7 @@ import { firstSpan } from '@/lib/portfolio-first-card';
 import type { LineSpan } from '@/lib/portfolio-lines';
 import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
 import { holdingsMap } from '@/lib/portfolio-map';
+import { AfterTaxRow } from '@/components/portfolio/AfterTaxRow';
 import { SoldEverything } from '@/components/portfolio/SoldEverything';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
 import { NeedsALookCard } from '@/components/portfolio/NeedsALookCard';
@@ -1356,6 +1357,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               {convertedTotal?.rateNote && <p data-gain-rate className="mt-2 text-xs leading-5 text-ink-2">{convertedTotal.rateNote}</p>}
             </OpeningRow>
           )}
+          {!pricesPending && !readOnly && <AfterTaxRow />}
           {!pricesPending && !readOnly && <TradeCheckRow holdings={holdings} base={baseCurrency === 'USD' ? 'USD' : 'AUD'} limit={sizeLimit} />}
           {showDividends && (
             <OpeningRow name="Dividends" icon={Coins} group="discover" chevron="right">
