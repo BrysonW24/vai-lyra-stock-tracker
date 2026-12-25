@@ -47,9 +47,13 @@ export function holdingUpOf(stored: unknown): HoldingUp | null {
 
 export function turningOf(stored: unknown): Turning | null {
   if (!isRow(stored) || !isDay(stored.as_of) || !Array.isArray(stored.themes)) return null;
-  const themes = stored.themes.filter((one): one is TurningTheme =>
-    isRow(one) && typeof one.theme === 'string' && one.theme in THEME_WORDS && isNumber(one.companies) && isNumber(one.counted) && Array.isArray(one.points) &&
-    one.points.every((point) => isRow(point) && isDay(point.on) && isNumber(point.ahead) && isNumber(point.week)));
+  const themes = stored.themes.flatMap((one): TurningTheme[] => {
+    if (!isRow(one) || typeof one.theme !== 'string' || !(one.theme in THEME_WORDS)) return [];
+    const isPoint = (point: unknown): point is ThemePoint => isRow(point) && isDay(point.on) && isNumber(point.ahead) && isNumber(point.week);
+    // A theme whose figures cannot be read is kept with none, so the card names it as not drawn.
+    const points = Array.isArray(one.points) && one.points.every(isPoint) ? one.points : [];
+    return [{ theme: one.theme, companies: isNumber(one.companies) ? one.companies : 0, counted: isNumber(one.counted) ? one.counted : 0, points }];
+  });
   return themes.some(({ points }) => points.length > 0) ? { asOf: stored.as_of, themes } : null;
 }
 
@@ -109,9 +113,13 @@ export interface PlacedTheme {
   named: boolean;
 }
 
+/** "1 theme", "10 themes". */
+export const themeCount = (count: number) => `${count} ${count === 1 ? 'theme' : 'themes'}`;
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 /** The most names a group gives in the answer. */
 const NAMED = 2;
+/** Points gained in the week before a theme is said to gain: less is a week much like the index's own. */
+const GAINED = 0.5;
 /** How far a dot keeps from the box's edge, in percent: more at the top and foot, where the corner words are. */
 const EDGE = { across: 6, up: 16 };
 
@@ -119,7 +127,7 @@ const EDGE = { across: 6, up: 16 };
 export function turningPicture({ themes }: Turning): { placed: PlacedTheme[]; answer: string[]; missing: string[]; label: string } {
   const drawn = themes.filter(({ points }) => points.length > 0);
   const now = ({ points }: TurningTheme) => points.at(-1)!;
-  const gaining = drawn.filter((theme) => now(theme).week > 0).sort((a, b) => now(b).week - now(a).week);
+  const gaining = drawn.filter((theme) => now(theme).week >= GAINED).sort((a, b) => now(b).week - now(a).week);
   const turning = gaining.filter((theme) => now(theme).ahead < 0);
   const leading = gaining.filter((theme) => now(theme).ahead >= 0);
   const named = new Set([...turning.slice(0, NAMED), ...leading.slice(0, NAMED)].map(({ theme }) => theme));
@@ -129,14 +137,17 @@ export function turningPicture({ themes }: Turning): { placed: PlacedTheme[]; an
     ...(turning.length ? [`Behind but turning up: ${words(turning)}.`] : []),
     ...(leading.length ? [`Ahead and still gaining: ${words(leading)}.`] : []),
   ];
-  if (answer.length === 0) answer.push('No theme gained on the index this week.');
+  if (answer.length === 0) answer.push('No theme clearly gained on the index this week.');
 
   const points = drawn.flatMap((theme) => theme.points);
   // One scale each way, the same distance either side of the index, so the middle lines are always "level with it".
   const across = Math.max(1, ...points.map(({ ahead }) => Math.abs(ahead)));
   const up = Math.max(1, ...points.map(({ week }) => Math.abs(week)));
   const place = (value: number, most: number, edge: number) => 50 + (value / most) * (50 - edge);
-  const signed = (value: number) => `${value < 0 ? '-' : '+'}${Math.abs(value).toFixed(1)}`;
+  const signed = (value: number) => {
+    const size = Math.abs(value).toFixed(1);
+    return size === '0.0' ? 'level' : `${value < 0 ? '-' : '+'}${size}`;
+  };
   return {
     placed: drawn.map((theme) => ({
       theme: theme.theme,
@@ -147,23 +158,79 @@ export function turningPicture({ themes }: Turning): { placed: PlacedTheme[]; an
     })),
     answer,
     missing: themes.filter(({ points: own }) => own.length === 0).map(({ theme }) => THEME_WORDS[theme]!),
-    label: `${drawn.length} themes against the S&P 500, in points over 30 days and then this week: ${drawn.map((theme) => `${THEME_WORDS[theme.theme]} ${signed(now(theme).ahead)}, ${signed(now(theme).week)}`).join('; ')}.`,
+    label: `${themeCount(drawn.length)} against the S&P 500, in points over 30 days and then this week: ${drawn.map((theme) => `${THEME_WORDS[theme.theme]} ${signed(now(theme).ahead)}, ${signed(now(theme).week)}`).join('; ')}.`,
   };
 }
 
-/** How far apart two names sit, in pixels, and where each goes when their dots are closer than that. */
-const LINE = 16;
-/** The corner words' own height at the foot, kept clear. */
-const FOOT = 20;
-export function nameTops(ys: number[], height: number): number[] {
-  const order = ys.map((_, i) => i).sort((a, b) => ys[a]! - ys[b]!);
-  const tops = [...ys];
-  order.forEach((i, n) => {
-    if (n > 0) tops[i] = Math.max(tops[i]!, tops[order[n - 1]!]! + LINE);
-  });
-  // Pushed past the foot, they move back up together.
-  for (let n = order.length - 1, most = height - FOOT - LINE / 2; n >= 0; n -= 1, most -= LINE) tops[order[n]!] = Math.min(tops[order[n]!]!, most);
-  return tops;
+/** Where a theme's name sits by its dot: beside it, or centred over or under it. `down` is how far below the dot's middle the name's middle is, in pixels. */
+export type NameSpot = { side: 'right' | 'left' | 'middle'; down: number };
+type Box = { left: number; right: number; top: number; foot: number };
+
+/** The chart's inside width from a 320 phone (254) to a laptop. A spot has to be clear on all of them. */
+const WIDTHS = [254, 280, 309, 360, 420, 480, 600, 760, 1000];
+const TRIES: NameSpot[] = [
+  { side: 'right', down: 0 }, { side: 'left', down: 0 }, { side: 'middle', down: -15 }, { side: 'middle', down: 15 },
+  { side: 'right', down: -10 }, { side: 'right', down: 10 }, { side: 'left', down: -10 }, { side: 'left', down: 10 },
+];
+const meets = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.foot && b.top < a.foot;
+/** A name's room in 12px semibold, a little generous so a wider font still fits. */
+const roomFor = (name: string) => name.length * 7.2 + 2;
+
+/** The four corner words, 12px, 8px in and 4px from the top or foot. */
+const corners = (width: number, height: number): Box[] => [
+  { left: 8, right: 114, top: 4, foot: 22 }, { left: width - 96, right: width - 8, top: 4, foot: 22 },
+  { left: 8, right: 94, top: height - 22, foot: height - 4 }, { left: width - 98, right: width - 8, top: height - 22, foot: height - 4 },
+];
+
+/**
+ * A spot for each named theme, chosen together: touching its own dot, clear of the other names, the other dots, the
+ * corner words and the edges. As many names as fit, over as few tails as they can. Null when no spot is clear: the name
+ * is then left off the chart, never moved away from its dot, because the answer above the chart already says it.
+ */
+export function nameSpots(placed: PlacedTheme[], height: number): Map<string, NameSpot | null> {
+  const around = (x: number, y: number, by: number): Box => ({ left: x - by, right: x + by, top: y - by, foot: y + by });
+  const named = placed.filter((theme) => theme.named);
+  // Every spot that is clear of all but the other names, with its box at each width and how many steps of tail it covers.
+  const choices = named.map((theme) => TRIES.flatMap((spot) => {
+    let over = 0;
+    const boxes: Box[] = [];
+    for (const width of WIDTHS) {
+      const now = theme.at.at(-1)!;
+      const [dot, room, middle] = [(now.x / 100) * width, roomFor(theme.name), (now.y / 100) * height + spot.down];
+      const left = spot.side === 'right' ? dot + 8 : spot.side === 'left' ? dot - 8 - room : dot - room / 2;
+      const box = { left, right: left + room, top: middle - 8, foot: middle + 8 };
+      if (box.left < 3 || box.right > width - 3 || box.top < 0 || box.foot > height) return [];
+      const others = placed.filter((other) => other !== theme).map(({ at }) => around((at.at(-1)!.x / 100) * width, (at.at(-1)!.y / 100) * height, 5));
+      if ([...corners(width, height), ...others].some((one) => meets(box, one))) return [];
+      for (const { at } of placed) {
+        at.slice(1).forEach((to, i) => {
+          const from = at[i]!;
+          for (let step = 0; step <= 8; step += 1) {
+            const x = ((from.x + ((to.x - from.x) * step) / 8) / 100) * width;
+            const y = ((from.y + ((to.y - from.y) * step) / 8) / 100) * height;
+            if (meets(box, around(x, y, 0.1))) over += 1;
+          }
+        });
+      }
+      boxes.push(box);
+    }
+    return [{ spot, boxes, over }];
+  }));
+  type Choice = (typeof choices)[number][number] | null;
+  let best: { picked: Choice[]; off: number; over: number } = { picked: named.map(() => null), off: Infinity, over: 0 };
+  const choose = (picked: Choice[], off: number, over: number) => {
+    if (off > best.off || (off === best.off && over >= best.over)) return;
+    if (picked.length === named.length) {
+      best = { picked, off, over };
+      return;
+    }
+    for (const choice of choices[picked.length]!) {
+      if (!picked.some((had) => had?.boxes.some((box, i) => meets(box, choice.boxes[i]!)))) choose([...picked, choice], off, over + choice.over);
+    }
+    choose([...picked, null], off + 1, over);
+  };
+  choose([], 0, 0);
+  return new Map(named.map(({ theme }, i) => [theme, best.picked[i]?.spot ?? null]));
 }
 
 export const closesTo = (day: string) => `daily closes to ${dayLabel(day)}`;

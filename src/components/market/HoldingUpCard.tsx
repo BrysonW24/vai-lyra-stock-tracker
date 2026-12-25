@@ -30,7 +30,7 @@ export function HoldingUpCard({ holding, sample = false }: { holding: HoldingUp;
       <p className="text-body font-semibold text-ink">{holdingWords(days)}</p>
       <HeadlineFigure label="Above their 50-day average" value={`${above} of ${of}`} note={before ? `Three weeks ago: ${before[1]} of ${before[2]}` : undefined} />
       <SpanSwitch label="Time shown" value={span} onChange={setSpan} options={SPANS} />
-      <div className="pb-[24px] pr-[40px] pt-[8px]">
+      <div className="pb-[24px] pr-[48px] pt-[8px]">
         <div className="relative h-[120px]">
           <svg
             role="img"

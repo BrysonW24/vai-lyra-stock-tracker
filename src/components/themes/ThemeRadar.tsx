@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Atom, Banknote, Bot, BrainCircuit, CalendarClock, CircleAlert, Cpu, Gem, Network, Orbit, Rocket, RotateCw, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
 import { Action, ICON, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
@@ -42,7 +42,13 @@ const OPTIONS: { value: Sort; label: string }[] = [
   { value: 'confidence', label: 'Highest score' }, { value: 'capitalFlow', label: 'Most capital' }, { value: 'crowdingRisk', label: 'Least crowded' },
 ];
 
-export function ThemeRadar({ themes, newest = [], turning = { status: 'none' } }: { themes: Theme[]; newest?: CapitalEvent[]; turning?: TurningRead }) {
+export function ThemeRadar({ themes, newest = [], turning = { status: 'none' }, source }: {
+  themes: Theme[];
+  newest?: CapitalEvent[];
+  turning?: TurningRead;
+  /** Where the list's research is from. The Turning chart has a source line of its own. */
+  source?: ReactNode;
+}) {
   const [view, setView] = useState<'list' | 'turning'>('list');
   const [sort, setSort] = useState<Sort>('confidence');
   const [allNews, setAllNews] = useState(false);
@@ -144,6 +150,7 @@ export function ThemeRadar({ themes, newest = [], turning = { status: 'none' } }
         {newest.length > NEWS_SHOWN && <Action quiet wide onClick={() => setAllNews(!allNews)}>{allNews ? 'Show fewer' : `Show ${newest.length - NEWS_SHOWN} more`}</Action>}
         </div>
       </div>
+      {source}
       </>
       )}
     </>

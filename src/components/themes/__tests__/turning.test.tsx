@@ -15,16 +15,18 @@ const OK: TurningRead = {
   status: 'ok', holding: null,
   turning: { asOf: '2026-12-23', themes: [{ theme: 'cybersecurity', companies: 11, counted: 11, points: [{ on: '2026-12-16', ahead: -9, week: 1 }, { on: '2026-12-23', ahead: -7, week: 5 }] }] },
 };
-const draw = (turning?: TurningRead) => render(<ThemeRadar themes={getThemes()} turning={turning} />);
+const draw = (turning?: TurningRead) => render(<ThemeRadar themes={getThemes()} turning={turning} source={<p>Lyra research</p>} />);
 const press = () => fireEvent.click(screen.getByRole('radio', { name: 'Turning' }));
 
 describe('the Turning view on Themes', () => {
   it('opens on the list, and Turning takes its place', () => {
     draw(OK);
     expect(screen.queryByText('Behind but turning up: Cyber.')).toBeNull();
+    expect(screen.getByText('Lyra research')).toBeTruthy();
     press();
     expect(screen.getByText('Behind but turning up: Cyber.')).toBeTruthy();
     expect(screen.queryByText('Newest capital news')).toBeNull();
+    expect(screen.queryByText('Lyra research')).toBeNull(); // the chart's own source line speaks for it
     expect(document.querySelectorAll('[data-theme-dot]')).toHaveLength(1);
   });
 
@@ -56,6 +58,7 @@ describe('How many are holding up', () => {
     cleanup();
     page('failed');
     expect(screen.getByText('How many are holding up could not be read')).toBeTruthy();
+    expect(screen.getByText('Ahead or behind, and turning could not be read')).toBeTruthy();
     expect(screen.queryByText('No figures yet.')).toBeNull();
   });
 

@@ -1,23 +1,23 @@
 import { SourceLine } from '@/components/ScreenKit';
 import { dayLabel } from '@/lib/local-day';
-import { nameTops, turningPicture, type Turning } from '@/lib/market/turning';
+import { nameSpots, themeCount, turningPicture, type Turning } from '@/lib/market/turning';
 
 const HEIGHT = 204;
 const CORNERS = [['Behind, turning up', 'left-[8px] top-[4px]'], ['Ahead, gaining', 'right-[8px] top-[4px]'], ['Behind, falling', 'bottom-[4px] left-[8px]'], ['Ahead, slowing', 'bottom-[4px] right-[8px]']] as const;
 
 /**
  * Each theme by whether it is ahead of the S&P 500 and whether that is growing (chart-options-4-5-6, option 5), with a
- * tail through its last three weeks. The ones the answer names are in colour and named; the words above say which.
+ * tail through its last three weeks. The ones the answer names are in colour,
+ * each with its name beside its dot where there is a clear spot for it; the words above say them all.
  */
 export function TurningCard({ turning, sample = false }: { turning: Turning; sample?: boolean }) {
   const { placed, answer, missing, label } = turningPicture(turning);
-  const named = placed.filter((theme) => theme.named);
-  const tops = nameTops(named.map(({ at }) => (at.at(-1)!.y / 100) * HEIGHT), HEIGHT);
+  const spots = nameSpots(placed, HEIGHT);
   return (
     <section aria-label="Ahead or behind, and turning" data-turning className="terminal-panel grid min-w-0 gap-[12px] rounded-panel p-[16px]">
       <div>
         <h2 className="text-body font-[650] text-ink">Ahead or behind, and turning</h2>
-        <p className="text-sub text-ink-2">{`${placed.length} themes against the S&P 500 · tails show three weeks`}</p>
+        <p className="text-sub text-ink-2">{`${themeCount(placed.length)} against the S&P 500 · tails show three weeks`}</p>
       </div>
       <div className="text-body font-semibold text-ink">{answer.map((line) => <p key={line}>{line}</p>)}</div>
       <div role="img" aria-label={label} className="relative overflow-hidden rounded-control border border-line text-small text-ink-3" style={{ height: HEIGHT }}>
@@ -39,10 +39,18 @@ export function TurningCard({ turning, sample = false }: { turning: Turning; sam
             />
           );
         }))}
-        {named.map(({ theme, name, at }, i) => {
-          const { x } = at.at(-1)!;
+        {placed.map(({ theme, name, at }) => {
+          const spot = spots.get(theme);
+          if (!spot) return null;
+          const { x, y } = at.at(-1)!;
+          const across = { right: { left: `calc(${x}% + 8px)` }, left: { right: `calc(${100 - x}% + 8px)` }, middle: { left: `${x}%` } }[spot.side];
           return (
-            <span key={theme} data-theme-name={theme} className="absolute -translate-y-1/2 whitespace-nowrap font-semibold leading-[16px] text-ink" style={{ top: tops[i], ...(x > 50 ? { right: `calc(${100 - x}% + 8px)` } : { left: `calc(${x}% + 8px)` }) }}>
+            <span
+              key={theme}
+              data-theme-name={theme}
+              className={`absolute -translate-y-1/2 whitespace-nowrap font-semibold leading-[16px] text-ink ${spot.side === 'middle' ? '-translate-x-1/2' : ''}`}
+              style={{ top: `calc(${y}% + ${spot.down}px)`, ...across }}
+            >
               {name}
             </span>
           );

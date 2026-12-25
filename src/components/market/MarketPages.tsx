@@ -28,7 +28,15 @@ function NoMap({ read, data }: { read: 'none' | null; data: DashboardData }) {
 /** The evening's two charts of the scanned names. The themes' own is on the Themes page, and here too where there is room. */
 function Evening({ read }: { read: TurningRead }) {
   if (read.status === 'none') return null;
-  if (read.status === 'failed') return <Notice kind="trouble" headline="How many are holding up could not be read" lines={['Nothing is shown in its place.']} />;
+  if (read.status === 'failed') {
+    const lost = (name: string) => <Notice kind="trouble" headline={`${name} could not be read`} lines={['Nothing is shown in its place.']} />;
+    return (
+      <div className="grid items-start gap-[12px] lg:grid-cols-2">
+        {lost('How many are holding up')}
+        <div className="hidden lg:block">{lost('Ahead or behind, and turning')}</div>
+      </div>
+    );
+  }
   const { holding, turning } = read.status === 'ok' ? read : { holding: null, turning: null };
   return (
     <div className="grid items-start gap-[12px] lg:grid-cols-2">
