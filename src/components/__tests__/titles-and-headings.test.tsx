@@ -111,6 +111,8 @@ describe('one main heading a screen', () => {
     ['/simulation', () => import('@/app/simulation/page')],
     ['/supply-chain', () => import('@/app/supply-chain/page')],
     ['/wire', () => import('@/app/wire/page')],
+    ['/world', () => import('@/app/world/page')],
+    ['/world/changed', () => import('@/app/world/changed/page')],
   ] as const)('%s has exactly one, and it says what the tab says', async (_route, load) => {
     const page = (await load()) as unknown as { metadata: Meta; default: (props: object) => ReactNode | Promise<ReactNode> };
     const view = render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);

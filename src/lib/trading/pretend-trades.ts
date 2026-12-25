@@ -12,6 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { localDayIso } from '@/lib/local-day';
 import { ASX_MARKET_CALENDAR_END, US_MARKET_CALENDAR_END, exchangeOf, isTradingDayOn, type Exchange } from '@/lib/market-calendar';
+import { sessionDay } from '@/lib/saved-price-since';
 import { fetchAllRows } from '@/lib/supabase/paging';
 
 /** Trading days after the buy at which a result is read, as the table has them. */
@@ -19,7 +20,7 @@ export const RESULT_DAYS = [5, 20, 60] as const;
 export type ResultDays = (typeof RESULT_DAYS)[number];
 
 const COLUMNS =
-  'paper_trade_id, symbol, bought_at, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
+  'paper_trade_id, symbol, bought_at, reason, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
   'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
   'paper_trades(entry_price, price_day:signal_snapshot->>priceDay, exit_time, exit_price)';
 
@@ -36,6 +37,7 @@ export interface IdeaRow {
   paper_trade_id: string;
   symbol: string;
   bought_at: string;
+  reason: string | null;
   currency: string | null;
   entry_price: number | null;
   stop_price: number | null;
@@ -84,6 +86,8 @@ export interface Level {
 export interface PretendTrade {
   id: string;
   symbol: string;
+  /** Why they made it, in their own words. Null when they gave none. */
+  reason: string | null;
   currency: string | null;
   /** The exchange's own day. The result days are counted from the day the price is from, which can be earlier. */
   boughtOn: string;
@@ -96,6 +100,12 @@ export interface PretendTrade {
   target: Level | null;
   /** Set once the shares were sold. A null move means a price is missing. */
   sold: { on: string; move: Move | null } | null;
+  /**
+   * Only for a trade that was sold with a stop or target neither of which was reached. 'neither_reached': every day up
+   * to the sale was read. 'not_known': some day was not, or a price was touched on the day of the sale and nobody
+   * can say if that was before it. Null otherwise.
+   */
+  atSale: 'neither_reached' | 'not_known' | null;
 }
 
 /** Counts of the ideas kept. Every idea is in exactly one of ahead, behind, level, noResult and noIndex. */
@@ -154,6 +164,20 @@ function countedFrom(priceDay: string | null | undefined, boughtOn: string): str
   return priceDay && /^\d{4}-\d{2}-\d{2}$/.test(priceDay) && !Number.isNaN(Date.parse(priceDay)) && priceDay <= boughtOn ? priceDay : boughtOn;
 }
 
+/** The last day the exchange traded up to and including `day`. */
+function lastTradingDay(day: string, exchange: Exchange): string {
+  let at = day;
+  while (!isTradingDayOn(at, exchange)) at = plusDays(at, -1);
+  return at;
+}
+
+function atSale(row: IdeaRow, exchange: Exchange): PretendTrade['atSale'] {
+  const session = sessionDay(row.paper_trades?.exit_time, row.symbol);
+  const levels = [level(row.stop_price, row.stop_reached_on, null), level(row.target_price, row.target_reached_on, null)].filter((each) => each !== null);
+  if (!session || levels.length === 0 || levels.some((each) => each.reachedOn)) return null;
+  return row.levels_checked_to && row.levels_checked_to >= lastTradingDay(session, exchange) ? 'neither_reached' : 'not_known';
+}
+
 function level(at: unknown, reachedOn: string | null, checkedTo: string | null): Level | null {
   const set = price(at);
   return set === null ? null : { price: set, reachedOn, checkedTo };
@@ -186,6 +210,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   return {
     id: row.paper_trade_id,
     symbol: row.symbol,
+    reason: row.reason?.trim() || null,
     currency: row.currency,
     boughtOn,
     boughtPrice,
@@ -200,6 +225,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
           move: soldMove === null ? null : { pct: soldMove, indexPct: moved(price(row.index_entry_price), price(row.index_exit_price)) },
         }
       : null,
+    atSale: atSale(row, exchange),
   };
 }
 

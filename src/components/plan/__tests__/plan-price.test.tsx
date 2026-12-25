@@ -124,6 +124,18 @@ describe('no price', () => {
     expect(entry()).toBe('');
   });
 
+  it('says which currency the example amount is in, with no currency saved and none known', async () => {
+    card(null);
+    pick('ZZZZQ');
+    expect(await screen.findByText(NONE)).toBeTruthy();
+    expect(screen.getByText("Lyra is using an example 10,000 in this share's currency.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Your limits/ }).textContent).toContain("10,000 example account in this share's currency");
+    // Known, it takes its own sign and needs no words.
+    pick('BHP.AX');
+    expect(screen.getByText('Lyra is using an example A$10,000.')).toBeTruthy();
+    expect(document.body.textContent).not.toContain("in this share's currency");
+  });
+
   it('claims nothing while the price is being read, and never replaces a price already typed', async () => {
     held = [];
     card('AUD');

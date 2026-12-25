@@ -83,6 +83,8 @@ const MONITORED = [
   // one summary a weekday (~5 KB), ~280 at the 400-day horizon (~1-2 MB). The job prunes both at the end of every run.
   { table: 'indicator_days', ageColumn: 'as_of', horizonDays: 35, budgetMb: 5, prunedBy: 'worker (indicators job, every run)', awaitingApply: true, feeds: 'nothing yet - the indicator read and screen (each chart\'s newest facts; the job reads 10 days back to find what it stored)' },
   { table: 'indicator_summaries', ageColumn: 'as_of', horizonDays: 400, budgetMb: 3, prunedBy: 'worker (indicators job, every run)', awaitingApply: true, feeds: 'nothing yet - the daily indicator read (one summary a day)' },
+  // How the charts connect (migration 141, applied by hand): 49 rows of about 1 KB, replaced in place each weekday.
+  { table: 'indicator_connections', ageColumn: 'as_of', horizonDays: null, budgetMb: 1, prunedBy: 'keep (replaced in place)', awaitingApply: true, feeds: 'nothing yet - How they connect and If this, then what, under The world today' },
   { table: 'filing_summaries', ageColumn: 'written_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'the opened filing on /filings - each line with the SEC passage it came from (~3 KB a row, 12 a night at most)' },
   // The stock page's company facts (migration 129, applied by hand): at most four rows a company, replaced in place.
   // At 700 companies it measured 1.74 MB and is 2.27 MB at the most (24 Dec 2026, lyra-architecture/
@@ -103,6 +105,9 @@ const MONITORED = [
   // What a reader said about their monthly amount (migration 133, applied by hand): at most twelve
   // ~150-byte rows a person a year, and they go with the account.
   { table: 'account_deposits', ageColumn: 'created_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the monthly question and its history (/api/account/goal/deposits); no screen reads it yet' },
+  // How deep a fall a reader said they would sit through (migration 143, applied by hand): one ~60-byte row an
+  // account, and it goes with the account.
+  { table: 'account_fall_limits', ageColumn: 'updated_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the reader\'s own limit (/api/account/fall-limit); no screen reads it yet' },
   // Why a pretend buy was made and whether it paid (migration 134, applied by hand): one ~300-byte row
   // a pretend buy, and it goes with the trade or the account.
   { table: 'paper_trade_ideas', ageColumn: 'bought_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'whether pretend trades paid, in Track Record; no screen reads it yet' },
@@ -129,6 +134,11 @@ const MONITORED = [
   // stand-in exists. Pruning shrinks measured history and flips the UI back to "still measuring".
   { table: 'signal_outcomes', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'all-time public track record + efficacy (engine correctness) - the distilled learning' },
   { table: 'scout_items', ageColumn: 'created_at', horizonDays: 90, budgetMb: 40, prunedBy: 'worker (scout nightly prune)', feeds: 'ideas board evidence windows (14d drumbeat, 90d retention)' },
+  // Stories per free feed per day, by theme (migration 140, applied by hand): up to 5 rows a day of ~200 bytes,
+  // ~1,800 a year (under 1 MB with the key). Kept: it outlives scout_items, which is the point of it.
+  { table: 'scout_theme_days', ageColumn: 'day', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'nothing yet - whether a theme is louder than usual, once the theme page is approved' },
+  // Two ids a row, one for each counted feed that listed a story; goes with the story at 90 days (on delete cascade).
+  { table: 'scout_story_feeds', ageColumn: 'listed_at', horizonDays: 90, budgetMb: 5, prunedBy: 'worker (scout nightly prune, with its story)', awaitingApply: true, feeds: 'the nightly count per feed (scout_theme_days)' },
   // KEEP (audited - no safe finite horizon): findings/graph project events with no age bound,
   // and portfolio/watchlist threshold dedupe keys are date-less and holding-lifetime. Held
   // deliveries must live until released. All three are tiny.

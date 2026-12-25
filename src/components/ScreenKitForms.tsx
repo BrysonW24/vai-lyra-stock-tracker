@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
@@ -123,7 +123,8 @@ export function PageHeader({
   sample = false,
 }: {
   title: string;
-  sub?: string;
+  /** A node is for a line that says more where there is room for it. */
+  sub?: ReactNode;
   /** The page shows the sample portfolio: "Sample" beside its name. */
   sample?: boolean;
   backHref?: string;
@@ -191,14 +192,20 @@ export function PageHeader({
 
 /** How a SwitchRow ends: the switch, or a word that acts in its place. */
 type SwitchEnd =
-  | { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
+  | {
+      checked: boolean;
+      onChange: (checked: boolean) => void;
+      disabled?: boolean;
+      /** On, but doing nothing just now (alerts are paused): grey in place of blue. It still turns on and off. */
+      quiet?: boolean;
+    }
   | {
       /** A word in place of the switch, as the alerts sheet's "Connect" on a Telegram not yet joined. */
       action: { label: string; href?: string; onClick?: () => void };
     };
 
 /**
- * A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green
+ * A setting that is on or off: its name, at most one muted line (it wraps where it does not fit, never cut), and the switch. Blue when on: green
  * means up. As the renders' .srow: 52px high, the name 16px medium, the muted line 12px. `icon` puts a
  * 36px tile first. Use `mark` for custom artwork and `action` for a word in place of the switch.
  */
@@ -209,12 +216,12 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
       {mark ?? (icon ? <IconTile icon={icon} group={group} row /> : null)}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-ink">{name}</span>
-        {second ? <span className="block truncate text-xs text-ink-3">{second}</span> : null}
+        {second ? <span className="block break-words text-xs text-ink-3">{second}</span> : null}
       </span>
       {'action' in props ? (
         <TextAction label={props.action.label} href={props.action.href} onClick={props.action.onClick} />
       ) : (
-        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName={props.quiet ? 'bg-ink-3' : 'bg-blue'} offClassName="bg-line-strong" />
       )}
     </li>
   );
@@ -227,6 +234,25 @@ const noteId = (id: string, error?: string, hint?: string) => (error ? `${id}-er
 function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
   if (error) return <span id={noteId(id, error)} role="alert" className={ERROR}>{error}</span>;
   return hint ? <span id={noteId(id, error, hint)} className={HINT}>{hint}</span> : null;
+}
+
+/**
+ * Keeps what was typed before the app started. A box the server sends already open can be typed in on a slow phone
+ * while the app is still on its way. React leaves those words in the box and never hears of them, so the next redraw
+ * put the old value back. As the app starts, the page is told what the box holds. A box the app draws itself already
+ * holds its value, so nothing is said. One case is still lost: words typed over text already in a several-line box,
+ * which React puts back before this runs. No screen sends one with text in it.
+ */
+function useKeepsTyped<Box extends HTMLInputElement | HTMLTextAreaElement>(value: string, onChange: (value: string) => void) {
+  const box = useRef<Box>(null);
+  const first = useRef({ value, onChange });
+  useLayoutEffect(() => {
+    const typed = box.current?.value;
+    // Line ends are left out of it: a browser rewrites them in a box by itself, and drops them from a one-line box.
+    const words = (text: string) => text.replace(/[\r\n]/g, '');
+    if (typed !== undefined && words(typed) !== words(first.current.value)) first.current.onChange(typed);
+  }, []);
+  return box;
 }
 
 /** One line of typed input, with its label above and at most one hint or one error below. For more than a line, `TextArea`. */
@@ -283,6 +309,7 @@ export function TextField({
   below?: ReactNode;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLInputElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -291,6 +318,7 @@ export function TextField({
       <span className="relative block">
         <input
           {...input}
+          ref={box}
           id={id}
           type={type}
           inputMode={inputMode}
@@ -337,6 +365,7 @@ export function TextArea({
   hideLabel?: boolean;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLTextAreaElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -344,6 +373,7 @@ export function TextArea({
       </label>
       <textarea
         {...input}
+        ref={box}
         id={id}
         rows={3}
         value={value}
@@ -658,7 +688,8 @@ export function Sheet({ open, title, onClose, children, wide }: {
   if (!open) return null;
   const side = wide === 'side';
   return (
-    <div className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
+    // No margin of its own: a list with gaps (`space-y`) would push the whole cover down and leave a strip undimmed.
+    <div style={{ margin: 0 }} className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={side ? 'absolute inset-0 bg-black/40 md:bg-transparent' : 'absolute inset-0 bg-black/40'} />
       <div
         ref={container}
@@ -954,11 +985,13 @@ export function LessonAnswers<T extends string>({
 /**
  * Where the reader is in setup, as onboarding.html draws it: a back arrow, a 6px bar with "1 of 8"
  * under it, and a quiet Skip. Leave out back where there is nowhere to go back to, and Skip on a step
- * that cannot be skipped. The page gives it its 10px 16px space.
+ * that cannot be skipped. The page gives it its 10px 16px space. `says` replaces "1 of 8" where a count
+ * would be wrong: before the total is known, and on a closing screen that is not a step.
  */
 export function StepHeader({
   step,
   of,
+  says,
   label = 'Setup',
   onBack,
   backHref,
@@ -968,6 +1001,7 @@ export function StepHeader({
 }: {
   step: number;
   of: number;
+  says?: string;
   /** Names the bar for a screen reader. */
   label?: string;
   onBack?: () => void;
@@ -978,7 +1012,7 @@ export function StepHeader({
 }) {
   const total = Math.max(1, Math.round(of));
   const at = Math.min(Math.max(Math.round(step), 1), total);
-  const words = `${at} of ${total}`;
+  const words = says ?? `${at} of ${total}`;
   const arrow = <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />;
   return (
     <div className="flex items-center gap-[12px]">

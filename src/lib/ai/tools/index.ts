@@ -10,7 +10,7 @@ import { FINANCE_FACTS } from '@/lib/finance-facts';
 import { EDUCATION_MODULES, getModuleCorpusText, getModuleHref } from '@/lib/education';
 import { getDashboardData } from '@/lib/data';
 import { buildSignalIntelligence, topConvergence, SIGNAL_KIND_LABEL } from '@/lib/signal-intelligence';
-import { loadTwinReflection } from '@/lib/twin/repo';
+import { loadTwinForModel } from '@/lib/twin/repo';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { historyWords } from '@/lib/outcomes';
 import { readSignalHistory } from '@/lib/signal-history';
@@ -158,13 +158,13 @@ export async function readPortfolioOwn() {
 
 /**
  * The requesting user's own trading twin - a deterministic, research-only model of their interests,
- * habits, and revealed risk posture (from their watchlist + paper trades). RLS-scoped to the caller;
+ * habits (from their watchlist and what they open, never their pretend trades). RLS-scoped to the caller;
  * returns a not-enough-data marker when the twin is too thin or the user is not signed in. This is
  * EVIDENCE the agent may cite to meet the user where they are ("you usually lean into gov-award
  * names") - never a control, never advice. The reflection text is already neutral and guardrailed.
  */
 export async function readTradingTwin() {
-  const reflection = await loadTwinReflection();
+  const reflection = await loadTwinForModel();
   if (!reflection || !reflection.hasEnoughData) {
     return { hasEnoughData: false, note: 'The user does not have enough trading history yet for a twin profile.' };
   }

@@ -6,7 +6,7 @@
   "description": "Hourly tech stock momentum scanner dashboard and Python worker.",
   "scripts": {
     "dev": "node scripts/splash.mjs && next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
@@ -71,7 +71,7 @@
     "@vercel/speed-insights": "^2.0.0",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.475.0",
-    "next": "15.5.31",
+    "next": "16.5.3",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -100,8 +100,7 @@
   "overrides": {
     "fast-uri": "3.1.9",
     "next": {
-      "postcss": "8.5.35",
-      "sharp": "0.35.5"
+      "postcss": "8.5.35"
     }
   },
   "engines": {

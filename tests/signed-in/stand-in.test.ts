@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import type { Server } from 'node:http';
+import { readWorldToday } from '@/lib/world-today/read';
+import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
 import { read, startStandIn, tokenFor } from './stand-in.mjs';
 
@@ -49,6 +51,41 @@ describe('the stand-in for Supabase', () => {
     await as(ALERTS).from('profiles').update({ display_name: 'Changed' }).eq('id', ALERTS);
     const after = await as(ALERTS).from('profiles').select('display_name').eq('id', ALERTS).maybeSingle();
     expect(after.data?.display_name).toBe('Sample Reader');
+  });
+
+  it('holds a busy day of market charts that the app reads whole', async () => {
+    const read = await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT}`, 'sample-anon-key');
+    if (read.status !== 'ok' || !read.full) throw new Error(`the charts read as ${read.status}`);
+    const states = [...daysOf(read.full).values()].map(({ state }) => state);
+    const count = (state: string) => states.filter((one) => one === state).length;
+    expect({ ok: count('ok'), late: count('late'), stuck: count('stuck'), none: count('none') }).toEqual({ ok: read.latest.summary.current, late: 2, stuck: 1, none: 0 });
+    const { changed, moves, pair } = worldOf(read.full);
+    expect(changed.charts).toBeGreaterThan(30);
+    expect(changed.groups.map(({ title }) => title)).toEqual(['Trend turned', 'Crossed an average', 'Yearly high or low']);
+    expect([moves.length > 0, pair !== null]).toEqual([true, true]);
+  });
+
+  it('keeps a pretend buy once, with its idea, and shows one reader the scan only they have', async () => {
+    const TRYING = '00000000-0000-4000-8000-0000000771e5';
+    const buy = { p_account_id: '80000000-0000-4000-8000-0000000771e5', p_order_id: 'intent_KO_1', p_symbol: 'KO', p_quantity: 7, p_fill_price: 70.04, p_fee: 3, p_idea: { came_from: 'plan', reason: null, stop_price: 65, target_price: null } };
+    const first = await as(TRYING).rpc('save_paper_fill', buy);
+    expect(first.data).toEqual([{ saved_trade_id: expect.any(String), already_saved: false }]);
+    expect((await as(TRYING).rpc('save_paper_fill', buy)).data).toEqual([{ saved_trade_id: first.data[0].saved_trade_id, already_saved: true }]);
+    await as(TRYING).from('paper_trade_ideas').update({ currency: 'USD', entry_price: 70.04 }).eq('paper_trade_id', first.data[0].saved_trade_id);
+    const kept = await as(TRYING).from('paper_trade_ideas').select('*').eq('user_id', TRYING);
+    expect(kept.data).toMatchObject([{ symbol: 'KO', stop_price: 65, entry_price: 70.04, paper_trades: { entry_price: 70.04, exit_time: null } }]);
+    const seen = async (reader: string) => ((await as(reader).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol);
+    expect(await seen(TRYING)).toContain('KO');
+    expect(await seen(ALERTS)).not.toContain('KO');
+  });
+
+  it('gives the reader who tries an idea one priced company, so Plan opens on it, and the others NVDA', async () => {
+    type Company = { symbol: string; stock_signals?: { raw_payload: { close: number } }[] };
+    const priced = async (reader: string) => (((await as(reader).from('stock_tickers').select('*')).data ?? []) as Company[])
+      .filter((row) => row.stock_signals?.some((signal) => signal.raw_payload.close > 0)).map((row) => row.symbol);
+    expect(await priced('00000000-0000-4000-8000-0000000771e5')).toEqual(['KO']);
+    expect(await priced(ALERTS)).toEqual(['NVDA']);
+    expect(await priced(BRIEFS)).toEqual(['NVDA']);
   });
 
   it('filters, orders and limits rows', () => {

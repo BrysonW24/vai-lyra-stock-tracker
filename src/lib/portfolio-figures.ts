@@ -9,7 +9,7 @@ import type { StatTile } from '@/components/ScreenKitCards';
 import { formatWholeCurrency } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import { signedPct } from '@/lib/portfolio-first-card';
-import { dayPushes } from '@/lib/portfolio-lines';
+import { dayPushes, type DayPush } from '@/lib/portfolio-lines';
 import { uniqueNames } from '@/lib/portfolio-totals';
 import type { HoldingActions } from '@/lib/market/corporate-actions';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -103,22 +103,30 @@ export interface DayFigure extends PartFigure {
   when: string;
 }
 
+/** The day's figure and each counted holding's part of it, largest gain first. */
+export interface DayParts {
+  figure: DayFigure;
+  pushes: DayPush[];
+}
+
 /** The same sum as the bars of what moved, in the currency the total is printed in. With no move read, every name is left out. */
-export function dayFigure(
+export const dayFigure = (...read: Parameters<typeof dayParts>): DayFigure => dayParts(...read).figure;
+
+export function dayParts(
   holdings: PortfolioHolding[],
   moveOf: (holding: PortfolioHolding) => number | null,
   currency: string,
   audPerUsd: number | null,
   whenOf: (counted: PortfolioHolding[]) => string,
-): DayFigure {
+): DayParts {
   const names = uniqueNames(holdings);
   // A name with one lot that cannot be read is out whole: half a holding's move is nobody's figure.
   const unread = names.filter((name) => holdings.some((holding) => holding.symbol === name && moveOf(holding) === null));
   const counted = holdings.filter((holding) => !unread.includes(holding.symbol));
   const pushes = dayPushes(counted, moveOf, audPerUsd, currency);
-  if (!pushes) return { currency, money: 0, pct: null, read: 0, of: names.length, leftOut: names, when: '' };
+  if (!pushes) return { figure: { currency, money: 0, pct: null, read: 0, of: names.length, leftOut: names, when: '' }, pushes: [] };
   const leftOut = [...unread, ...pushes.leftOut];
-  return {
+  const figure: DayFigure = {
     currency,
     money: pushes.totalMoney,
     pct: leftOut.length === 0 ? pushes.totalPct : null,
@@ -127,6 +135,7 @@ export function dayFigure(
     leftOut,
     when: whenOf(counted.filter((holding) => !leftOut.includes(holding.symbol))),
   };
+  return { figure, pushes: pushes.pushes };
 }
 
 export interface BookFigures {

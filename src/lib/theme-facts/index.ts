@@ -4,16 +4,17 @@ import { semiconductors } from './semiconductors';
 import { PARTS, type Block, type Part, type PartId, type Said, type Source, type ThemeFacts } from './types';
 
 /**
- * The themes the founder has approved the facts of. A theme that is not here keeps today's page, so a
- * new facts file changes nothing until it is added to this list.
+ * The themes with a page in ten parts. The founder approved cybersecurity and quantum on 25 December 2026.
+ * Semiconductors is on the same design and is not approved by the founder. That was Lyra-comms's call.
+ * A theme that is not here keeps today's page, so a new facts file changes nothing until it is added.
  */
-const APPROVED: readonly ThemeFacts[] = [cybersecurity, quantum, semiconductors];
+const IN_TEN_PARTS: readonly ThemeFacts[] = [cybersecurity, quantum, semiconductors];
 
 export function getThemeFacts(slug: string): ThemeFacts | undefined {
-  return APPROVED.find((facts) => facts.slug === slug);
+  return IN_TEN_PARTS.find((facts) => facts.slug === slug);
 }
 
-export const themesWithFacts = (): string[] => APPROVED.map((facts) => facts.slug);
+export const themesWithFacts = (): string[] => IN_TEN_PARTS.map((facts) => facts.slug);
 
 export function isPart(id: string): id is PartId {
   return PARTS.some((part) => part.id === id);

@@ -1,0 +1,5 @@
+{
+  "title": "The Price level box reads in full on a small phone",
+  "highlights": ["On the narrowest phones, the box for a price level on Watchlist now says \"Price level\" in full. Before, it was cut to \"Price lev\"."],
+  "bump": "patch"
+}

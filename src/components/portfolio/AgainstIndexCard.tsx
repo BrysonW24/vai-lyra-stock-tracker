@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { HandsOver } from '@/components/HandsOver';
 import { HeadlineFigure, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
-import { Segmented } from '@/components/ScreenKitForms';
+import { Segmented, SpanSwitch } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import type { ClosesRange } from '@/lib/market/daily-closes';
 import { canDrawYou, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
 import { namesBySize, rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
-import { addPurchaseDateHref } from '@/lib/portfolio-totals';
+import { ADD_PURCHASE_DATE_HREF } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { requestPortfolioFrame, type FrameMarket } from '@/lib/request-portfolio-frame';
@@ -38,7 +39,9 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
         <div className="mt-[8px]">
           <RowActions>
             {open.slice(0, LINKS).map((symbol) => (
-              <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+              <HandsOver key={symbol} to="purchase-date" symbol={symbol} className="inline-flex">
+                <TextAction href={ADD_PURCHASE_DATE_HREF} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+              </HandsOver>
             ))}
           </RowActions>
         </div>
@@ -106,7 +109,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   const switches = (
     <div className="mt-[12px] grid gap-[8px]">
       {you ? <Segmented label="What the chart draws" value={shown} onChange={setView} options={[{ value: 'you', label: labels.one }, { value: 'holdings', label: 'By holding' }]} /> : null}
-      <Segmented label="Period" value={span} onChange={setSpan} options={SPANS} />
+      <SpanSwitch label="Period" value={span} onChange={setSpan} options={SPANS} />
     </div>
   );
 

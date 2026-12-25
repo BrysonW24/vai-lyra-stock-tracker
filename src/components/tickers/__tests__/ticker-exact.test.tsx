@@ -3,7 +3,7 @@
  * The ticker page drawn to its render (mockups/ticker.html, approved 13 Dec 2026): the render's sections in
  * its order, real figures or "-", one gradient, and a red notice when the live read failed.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TickerDetail } from '@/components/TickerDetail';
@@ -12,6 +12,7 @@ import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDet
 import { demoDashboardData } from '@/lib/demo-data';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { readClock } from '@/lib/ticker-screen';
+import type { PaperTryOffer } from '@/lib/trading/paper-try';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -99,11 +100,37 @@ describe('the ticker page, as its render draws it', () => {
     expect(piece('ticker-actions').closest('[class*="lg:col-start-"]')!.className).toContain('lg:col-start-2 lg:row-start-2');
     expect(piece('ticker-reading').className).toContain('lg:col-start-1 lg:row-start-4');
     expect(piece('ticker-yours').className).toContain('lg:col-start-2 lg:row-span-2 lg:row-start-3');
-    // The third row stretches, so a tall price card never pushes the right column's cards apart (measured at 1280
-    // in tests/e2e/ticker-width.e2e.ts).
-    expect(piece('ticker-screen').className).toContain('lg:grid-rows-[auto_auto_1fr_auto]');
+    // The last row takes what is left over, so neither a tall price card nor a tall right column pushes the other
+    // column's cards apart (the price card's side is measured at 1280 in tests/e2e/ticker-width.e2e.ts).
+    expect(piece('ticker-screen').className).toContain('lg:grid-rows-[auto_auto_auto_1fr]');
     for (const id of ['ticker-score', 'ticker-news']) expect(piece('ticker-reading').contains(piece(id)), id).toBe(true);
     for (const id of ['book-slot', 'ticker-about-row', 'ticker-source']) expect(piece('ticker-yours').contains(piece(id)), id).toBe(true);
+  });
+
+  it('puts what the company does, who runs it, then how it makes money, between the score and how it is doing, on a phone', () => {
+    const html = page(read, { whatItDoes: <div data-testid="does-slot" />, whoRunsIt: <div data-testid="runs-slot" />, money: <div data-testid="money-slot" />, doing: <div data-testid="doing-slot" /> });
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const inReading = [...doc.querySelectorAll('[data-testid="ticker-reading"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
+    const order = ['ticker-score', 'does-slot', 'runs-slot', 'money-slot', 'doing-slot'].map((id) => inReading.indexOf(id));
+    expect(order.every((place) => place > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('on a laptop draws who runs it, then how it makes money, in the right column under your position, and never at the same time as the phone’s', () => {
+    const doc = new DOMParser().parseFromString(page(read, { whoRunsIt: <div data-testid="runs-slot" />, money: <div data-testid="money-slot" /> }), 'text/html');
+    for (const card of ['who-runs', 'money']) {
+      expect(doc.querySelector(`[data-testid="ticker-${card}-phone"]`)!.className.split(' '), card).toContain('lg:hidden');
+      expect(doc.querySelector(`[data-testid="ticker-${card}-laptop"]`)!.className.split(' '), card).toContain('max-lg:hidden');
+    }
+    const right = [...doc.querySelectorAll('[data-testid="ticker-yours"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
+    expect(right.indexOf('book-slot')).toBeLessThan(right.indexOf('ticker-who-runs-laptop'));
+    expect(right.indexOf('ticker-who-runs-laptop')).toBeLessThan(right.indexOf('ticker-money-laptop'));
+    expect(right.indexOf('ticker-money-laptop')).toBeLessThan(right.indexOf('ticker-about-row'));
+  });
+
+  it('leaves no gap where a company has no such card', () => {
+    const doc = new DOMParser().parseFromString(page(read), 'text/html');
+    for (const id of ['ticker-money-phone', 'ticker-money-laptop', 'ticker-who-runs-phone', 'ticker-who-runs-laptop']) expect(doc.querySelector(`[data-testid="${id}"]`), id).toBeNull();
   });
 
   it('ends on a row to More about this name, over the source line', () => {
@@ -213,6 +240,64 @@ describe('the ticker page, as its render draws it', () => {
     expect(more).toContain('href="https://finance.yahoo.com/quote/NVDA"');
     // The who row is the tap that reaches More about.
     expect(html).toContain('href="/tickers/NVDA/more"');
+  });
+});
+
+describe('trying it with pretend money', () => {
+  const TRY = 'Try it with pretend money';
+  const shown = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof TickerDetail>> = {}) => {
+    render(<TickerDetail signal={signal} intel={intel} now={NOW} {...extra} />);
+    return screen.queryByRole('button', { name: TRY });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('comes straight after the two buttons, and asks about this stock only once it is pressed', async () => {
+    const asked = vi.fn((_address: string, _init: RequestInit) => answer({ ok: false, reason: 'Sign in to keep a pretend trade.', signIn: true }, 401));
+    vi.stubGlobal('fetch', asked);
+    const press = shown(read)!;
+    const row = screen.getByTestId('ticker-actions');
+    expect(row.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(press.compareDocumentPosition(screen.getByTestId('ticker-score')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tries = () => asked.mock.calls.filter(([address]) => address === '/api/trading/paper-try').map(([, init]) => JSON.parse(String(init.body)));
+    expect(tries()).toEqual([]);
+    fireEvent.click(press);
+    // A visitor is told to sign in, inside the sheet.
+    const sheet = await screen.findByRole('dialog', { name: TRY });
+    expect((await within(sheet).findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/auth/login');
+    expect(tries()).toEqual([{ action: 'offer', symbol: 'NVDA' }]);
+  });
+
+  it('says a buy came from the stock page', async () => {
+    const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, currencyCost: 5.52, cashLeft: 9150, accountShare: 8.5, mostShares: false, token: 't' };
+    const offer: PaperTryOffer = {
+      ok: true, id: 'i', symbol: 'NVDA', company: 'NVIDIA Corporation', price: 182.4, currency: 'USD', move: { text: '+1.2% today', tone: 'up' }, reasons: [],
+      risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$212.40 on 14 July to US$163.50 on 9 Oct (Yahoo).' },
+      account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-11' }, oneCosts: 283, smallest: 500, sizes: [size],
+    };
+    const bodies: Array<{ action?: string; idea?: unknown }> = [];
+    vi.stubGlobal('fetch', vi.fn((address: string, init?: RequestInit) => {
+      if (address !== '/api/trading/paper-try') return answer({});
+      bodies.push(JSON.parse(String(init!.body)));
+      return answer(bodies.length === 1 ? offer : { ok: false, reason: 'Nothing was bought.' });
+    }));
+    fireEvent.click(shown(read)!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buy 3 with pretend money' }));
+    await waitFor(() => expect(bodies[1]).toMatchObject({ action: 'buy', symbol: 'NVDA', quantity: 3, idea: { cameFrom: 'stock_page' } }));
+  });
+
+  it.each<[string, Partial<SignalRow>]>([
+    ['with no score', { score: Number.NaN }],
+    ['with no price', { close: Number.NaN }],
+    ['whose figures are a sample', { sample: true }],
+    ['priced in a currency Lyra cannot name', { symbol: 'VOD.L' }],
+  ])('is left off a stock %s, since it could only be refused', (_, over) => {
+    expect(shown({ ...read, ...over })).toBeNull();
+    // The other two stay.
+    expect(screen.getByRole('link', { name: 'Log a trade' })).toBeTruthy();
+  });
+
+  it('is there for an Australian share, and for one whose day change is not known', () => {
+    expect(shown({ ...read, symbol: 'BHP.AX', priceChange1d: Number.NaN })).toBeTruthy();
   });
 });
 

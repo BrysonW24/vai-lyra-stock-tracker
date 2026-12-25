@@ -8,7 +8,7 @@ const everyBlock = (slug: string): Block[] => {
 };
 const block = <K extends Block['kind']>(kind: K, slug = 'cybersecurity') => everyBlock(slug).filter((item): item is Extract<Block, { kind: K }> => item.kind === kind);
 
-describe('the themes with approved facts', () => {
+describe('the themes with a facts file', () => {
   it('is cybersecurity, quantum and semiconductors: robotics is not in yet', () => {
     expect(themesWithFacts()).toEqual(['cybersecurity', 'quantum-computing', 'semiconductors']);
     expect(getThemeFacts('robotics-automation')).toBeUndefined();

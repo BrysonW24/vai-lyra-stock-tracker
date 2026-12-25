@@ -11,6 +11,7 @@
  * fewer shares traded than the day's figure on all four names tried.
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { chartAddress } from '@/lib/market/chart-address';
 import { isRetired } from '@/lib/retired-symbols';
 import { currencyForSymbol } from '@/lib/symbols';
 import { dayIn, type DailyBars } from '@/lib/world/compute';
@@ -162,7 +163,7 @@ export async function readDayBars(ticker: string, period: DayBarPeriod, fetchImp
   const kept = await cacheGet<YearOfDays>(key);
   if (kept) return cut(kept, period);
   try {
-    const res = await fetchImpl(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`, {
+    const res = await fetchImpl(chartAddress(symbol, 'range=1y&interval=1d'), {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       cache: 'no-store',
       signal: AbortSignal.timeout(6_000),

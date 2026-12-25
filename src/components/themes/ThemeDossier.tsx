@@ -6,6 +6,7 @@ import { DataUnavailable } from '@/components/DataUnavailable';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { useState } from 'react';
+import { useKeptOpen } from '@/components/themes/use-kept-open';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
@@ -194,8 +195,7 @@ export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, ev
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
-  const [openCompany, setOpenCompany] = useState<string | null>(null);
-  const [allCompanies, setAllCompanies] = useState(false);
+  const [{ company: openCompany, all: allCompanies }, keepOpen] = useKeptOpen();
 
   const sortedNodes = [...nodes].sort((a, b) => a.layer - b.layer);
   const sortedEvents = [...events].sort((a, b) => b.date.localeCompare(a.date));
@@ -259,7 +259,7 @@ export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, ev
             <li key={company.symbol} className="border-b border-line last:border-b-0">
               <button
                 type="button"
-                onClick={() => setOpenCompany(open ? null : company.symbol)}
+                onClick={() => keepOpen({ company: open ? null : company.symbol })}
                 aria-expanded={open}
                 className="flex min-h-[52px] w-full items-center gap-[12px] py-[10px] text-left"
               >
@@ -303,7 +303,7 @@ export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, ev
           );
         })}
       </ListCard>
-      {companies.length > shownCompanies.length && <Action quiet wide onClick={() => setAllCompanies(true)}>{`Show all ${companies.length}`}</Action>}
+      {companies.length > shownCompanies.length && <Action quiet wide onClick={() => keepOpen({ all: true })}>{`Show all ${companies.length}`}</Action>}
 
       <Action quiet wide href={`/supply-chain?theme=${theme.slug}`}>See who supplies whom</Action>
 

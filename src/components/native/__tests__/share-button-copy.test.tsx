@@ -35,6 +35,18 @@ describe('Share without a share sheet', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it('says what it sends where the page names it', async () => {
+    const writeText = vi.fn(async () => {});
+    setNavigator('clipboard', { writeText });
+    render(<ShareButton variant="wide" title="Track record" url="/track-record" label="Share the score test" copyWithoutSheet />);
+    const button = await screen.findByRole('button', { name: 'Share the score test' });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    // The page alone: never a part of it that is the reader's own.
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/track-record`);
+  });
+
   it('opens the share sheet where there is one', async () => {
     const share = vi.fn(async () => {});
     setNavigator('share', share);
