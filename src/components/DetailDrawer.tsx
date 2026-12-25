@@ -119,7 +119,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, back = fal
           </div>
         )}
         {/* Bottom padding clears the iOS home indicator (same pattern as AppShell). */}
-        <div className={back ? 'space-y-[12px] px-[16px]' : 'space-y-4 px-4 py-4'} style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        <div className={back ? 'space-y-[12px] px-[16px] pb-[max(1rem,env(safe-area-inset-bottom))]' : 'space-y-4 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]'}>
           {children}
         </div>
       </aside>
