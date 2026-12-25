@@ -36,6 +36,11 @@ describe('a run that was stopped', () => {
     expect(line).toBe(`Hourly Stock Scanner: stopped at its time limit: scan (15m0s). ${url}`);
   });
 
+  it('names both when two jobs of one run met their limits', async () => {
+    const line = await ask([['scan', 'cancelled', [LIMIT]], ['labels', 'cancelled', ['The job has exceeded the maximum execution time of 20m0s']]]);
+    expect(line).toBe(`Hourly Stock Scanner: stopped at its time limit: scan (15m0s), labels (20m0s). ${url}`);
+  });
+
   it('still tells the owner when GitHub calls it timed out, with no limit in the note', async () => {
     expect(await ask([['scan', 'timed_out', []]])).toBe(`Hourly Stock Scanner: stopped at its time limit: scan. ${url}`);
   });
