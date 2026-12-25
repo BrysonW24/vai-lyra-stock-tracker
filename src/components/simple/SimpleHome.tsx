@@ -71,13 +71,18 @@ export function homeSource(data: DashboardData, now?: Date): string | undefined 
 
 /**
  * The one small line under the widgets: where the figures are from and which close, that this is research, and how it works.
- * `also` are the sources of what else Home shows, written as on the stock page: "Contracts: USAspending", each on one line.
+ * `also` are the sources of Ones to watch's reasons, written as on the stock page: "Contracts: USAspending", each on one
+ * line. They are named only while that card is on Home: which cards are on is known in the browser alone, so both lines
+ * are here and the style sheet shows the one that is true.
  */
 export function HomeFootLink({ data, also = [] }: { data?: DashboardData; also?: readonly string[] }) {
-  const sources = [data ? homeSource(data) : undefined, ...also.map((source) => source.replace(/ /g, '\u00a0'))].filter(Boolean);
+  const prices = data ? homeSource(data) : undefined;
+  const all = [prices, ...also.map((source) => source.replace(/ /g, '\u00a0'))].filter(Boolean).join('\u00a0· ');
+  if (also.length === 0) return <div className="px-1 pt-1"><SourceLine source={prices} /></div>;
   return (
     <div className="px-1 pt-1">
-      <SourceLine source={sources.join('\u00a0· ') || undefined} />
+      <div data-foot-with="setups" className="[body:not(:has([data-widget=setups]))_&]:hidden"><SourceLine source={all} /></div>
+      <div data-foot-without="setups" className="[body:has([data-widget=setups])_&]:hidden"><SourceLine source={prices} /></div>
     </div>
   );
 }

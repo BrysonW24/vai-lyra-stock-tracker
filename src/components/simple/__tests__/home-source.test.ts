@@ -48,6 +48,16 @@ describe('the line under Home', () => {
     expect(words(['Filings: SEC', 'Contracts: USAspending'])).toMatch(/close · Filings: SEC · Contracts: USAspending · Research, not advice/);
     expect(words()).not.toMatch(/SEC|USAspending/);
   });
+
+  it('names them only while Ones to watch is on Home', () => {
+    const markup = renderToStaticMarkup(HomeFootLink({ data: data([row()]), also: ['Contracts: USAspending'] })).replace(/\u00a0/g, ' ');
+    const [on, off] = markup.split('data-foot-without');
+    expect(on).toContain('data-foot-with="setups" class="[body:not(:has([data-widget=setups]))_&amp;]:hidden"');
+    expect(on).toContain('Contracts: USAspending');
+    expect(off).toContain('="setups" class="[body:has([data-widget=setups])_&amp;]:hidden"');
+    expect(off).not.toContain('USAspending');
+    expect(off).toContain('Prices: ');
+  });
 });
 
 describe("the S&P 500's move beside the book", () => {
