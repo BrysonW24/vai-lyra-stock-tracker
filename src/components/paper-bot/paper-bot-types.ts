@@ -84,6 +84,8 @@ export interface BotRun {
   fill?: Fill;
   /** What a proposed order would cost on top of the shares, in the share's own currency. */
   costs?: Pick<Fill, 'simulatedFee' | 'currencyCost' | 'currency'>;
+  /** What one share costs on the scan, which the order was worked out from. Absent on the tour. */
+  each?: { price: number; currency: 'USD' | 'AUD' | null };
   /** Where the price the order or the fill was worked out from came from. */
   price?: OrderPriceFrom;
   /** Why, and what could go wrong, each with its source. Absent when it was not read. */

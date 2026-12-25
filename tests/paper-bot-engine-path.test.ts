@@ -45,6 +45,7 @@ describe("the reader's own stop", () => {
     const stopPrice = signal.close / 2;
     const [without, run] = [await propose(), await propose(stopPrice)];
     expect(run.ifWrong?.stopPrice).toBe(stopPrice);
+    expect(run.each?.price).toBe(signal.close);
     expect(run.ifWrong?.loss).toBeCloseTo((3 * signal.close) / 2, 1);
     expect(run.intent?.stopPrice).toBeUndefined();
     expect(run.intent?.notionalValue).toBe(without.intent?.notionalValue);
@@ -58,7 +59,9 @@ describe("the reader's own stop", () => {
   });
 
   it('is refused at or above the price', async () => {
-    expect(await propose(signal.close)).toEqual({ status: 'error', error: 'Your stop needs to be below the price.' });
+    const run = await propose(signal.close);
+    expect(run.status).toBe('error');
+    expect(run.error).toMatch(/^Your stop needs to be below (US|A)\$[\d,.]+, the price on Lyra's scan\.$/);
   });
 });
 

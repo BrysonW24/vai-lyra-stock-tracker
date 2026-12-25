@@ -6,7 +6,7 @@ import { reader } from './session';
 const status = { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true, authenticated: true };
 
 /** An answer about one name, on made-up figures: "Should I buy?" and a new idea. */
-const ideaState = (name: string, question: string, text: string, label: string, more: object, note: string[]) => ({
+const ideaState = (name: string, question: string, text: string, label: string, more: object, others?: object) => ({
   name, path: '/', user: reader('alerts-reader@example.test'), darkToo: true,
   before: async (page: Page) => {
     await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
@@ -19,7 +19,8 @@ const ideaState = (name: string, question: string, text: string, label: string, 
           { label: 'For', lines: [{ fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" }, { fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" }] },
           { label: 'How often strong setups rose', lines: [{ fact: '61 of 119 strong setups rose above costs in 20 trading days', source: 'Track Record, every past strong setup to Tue 24 Nov. Past results do not predict the next one' }] },
         ],
-        note: [...note, 'Price from Yahoo Finance, Wed 23 Dec.', 'Not checked: news.'],
+        ...(others ? { others } : {}),
+        note: ['Price from Yahoo Finance, Wed 23 Dec.', 'Not checked: news.'],
       },
       suggestions: [], tryStep: { symbol: 'NVDA', label }, goStep: { label: 'Open NVDA', href: '/tickers/NVDA' }, ...more,
     } }));
@@ -51,6 +52,6 @@ export const ASK_CARD_STATES = [
       await phoneFit(page, sheet);
     },
   },
-  ideaState('ask-should-i-buy', 'Should I buy NVDA?', 'Lyra does not say what to buy or sell. Here is what is on record.', 'Try it with pretend money', { logStep: { symbol: 'NVDA', company: 'NVIDIA', score: 80 } }, []),
-  ideaState('ask-new-idea', 'What is new on the radar today?', "NVDA leads today's ones to watch.\nYou do not hold or watch it.", 'Test NVDA with pretend money', { suggestions: ['What could go wrong with NVDA?'] }, ['Also on the list: AAA, BBB and 1 more.']),
+  ideaState('ask-should-i-buy', 'Should I buy NVDA?', 'Lyra does not say what to buy or sell. Here is what is on record.', 'Try it with pretend money', { logStep: { symbol: 'NVDA', company: 'NVIDIA', score: 80 } }),
+  ideaState('ask-new-idea', 'What is new on the radar today?', "NVDA leads today's ones to watch.\nYou do not hold or watch it.", 'Test NVDA with pretend money', { suggestions: ['What could go wrong with NVDA?'] }, { symbols: ['AAA', 'BBB'], name: '3 more to watch', names: 'AAA, BBB and 1 more' }),
 ];

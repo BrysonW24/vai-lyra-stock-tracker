@@ -57,6 +57,8 @@ export interface BotRun {
   fill?: PaperFill;
   /** What a proposed order would cost on top of the shares, in the share's own currency. Shown before it is approved. */
   costs?: Pick<PaperFill, 'simulatedFee' | 'currencyCost' | 'currency'>;
+  /** What one share costs on the scan, which the order was worked out from. */
+  each?: { price: number; currency: 'USD' | 'AUD' | null };
   /** Where the price the order or the fill was worked out from came from. Absent when the scan no longer has the name. */
   price?: OrderPriceFrom;
   /** The reader's own stop, and shares times the gap down to it, in the share's own currency. Absent when they set none. */
@@ -189,6 +191,16 @@ const recount = (report: PreTradeReport, checks: PreTradeCheck[]): PreTradeRepor
 };
 
 /**
+ * The engine names each check by its passing words, so an order over the limit for one would be stopped with "within
+ * limit". Here it says what is wrong, with both amounts in the order's own currency.
+ */
+function sayOverLimit(check: PreTradeCheck, intent: OrderIntent): PreTradeCheck {
+  if (check.id !== 'max_order_notional' || !(intent.notionalValue > PAPER_SETTINGS.maxOrderNotional)) return check;
+  const currency = tradingCurrency(intent.symbol);
+  return { ...check, label: 'More than one practice order can be', detail: `It comes to ${moneyNamed(intent.notionalValue, currency)}, and the limit for one order is ${moneyNamed(PAPER_SETTINGS.maxOrderNotional, currency)}.` };
+}
+
+/**
  * The checks on a pretend buy. The risk engine runs unchanged, over the practice account and never the
  * reader's real holdings. Two things differ from an order with real money behind it: a large position is a
  * warning, and a buy the account has no cash for is refused.
@@ -197,7 +209,7 @@ export function checkPracticeBuy(intent: OrderIntent, fill: PaperFill, room: Pra
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, room.equity / room.perUnit, room.held / room.perUnit));
   const share = room.equity > 0 ? ((room.held + intent.notionalValue * room.perUnit) / room.equity) * 100 : 100;
   const checks = report.checks.map((check): PreTradeCheck =>
-    check.id !== 'max_position_pct' ? check
+    check.id !== 'max_position_pct' ? sayOverLimit(check, intent)
     : check.passed ? { ...check, severity: 'warning' }
     : { ...check, severity: 'warning', label: 'Large for your practice account', detail: `at ${Math.round(share)}% of it, above the ${PAPER_SETTINGS.maxPositionPct}% limit for one share.` });
   const over = isOverCash(room, fill);
@@ -223,7 +235,7 @@ function checkSale(intent: OrderIntent, portfolioValue: number): PreTradeReport 
 /** The order was checked against the practice account when it was proposed, and its cash is checked again at the save. */
 function checkAtFill(intent: OrderIntent): PreTradeReport {
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, intent.notionalValue));
-  return recount(report, report.checks.filter((check) => check.id !== 'max_position_pct'));
+  return recount(report, report.checks.filter((check) => check.id !== 'max_position_pct').map((check) => sayOverLimit(check, intent)));
 }
 
 /**

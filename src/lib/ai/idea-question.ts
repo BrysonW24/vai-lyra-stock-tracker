@@ -21,7 +21,9 @@ export interface IdeaAnswer {
   move: { text: string; tone: 'up' | 'down' | 'flat' };
   /** For, Against, and how past strong setups turned out. A group with no line is left out. */
   groups: { label: string; lines: IdeaLine[] }[];
-  /** The other new names, and what was not read. */
+  /** The other names on the same list: the logos to draw, how many there are, and the names. */
+  others?: { symbols: string[]; name: string; names: string };
+  /** Where the price is from, and what was not read. */
   note: string[];
 }
 
@@ -97,5 +99,6 @@ export const ideaAsText = (text: string, idea: IdeaAnswer): string =>
     text,
     `${idea.symbol} (${idea.company}) ${idea.price}, ${idea.move.text}`,
     ...idea.groups.flatMap(({ label, lines }) => [`${label}:`, ...lines.map(({ fact, source }) => `- ${fact} (${source})`)]),
+    ...(idea.others ? [`Also on the list: ${idea.others.names}.`] : []),
     ...idea.note,
   ].join('\n');

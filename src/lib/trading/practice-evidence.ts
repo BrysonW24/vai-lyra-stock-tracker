@@ -24,6 +24,8 @@ export interface PracticeFact {
 export interface PracticeEvidence {
   /** What its volume, 60-day low and 50-day average say, from the scan. Empty when none stands out; null when its daily prices were not read, or carry no day. */
   reasons: PracticeFact[] | null;
+  /** The scan and its day, for a reader told that nothing in it stands out. */
+  scan?: string;
   /** How past strong setups turned out. Only for a name that is one now: of any other the count says nothing. */
   count: PracticeFact | null;
   risk: PracticeFact;
@@ -55,6 +57,7 @@ async function read(symbol: string, now: Date): Promise<PracticeEvidence | null>
   const solo = data.mode === 'solo';
   return {
     reasons: isStoredRead(signal, solo) || !day ? null : watchReasons(signal, solo).map((reason) => ({ fact: reason.long, from: reason.from ?? scan })),
+    scan,
     count: count && upTo ? { fact: count, from: `Track Record, every past strong setup to ${dayInWords(upTo)}` } : null,
     risk,
   };
