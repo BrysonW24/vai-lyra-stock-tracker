@@ -88,7 +88,8 @@ interface Reply {
   text?: string;
   link?: { href: string; label: string };
   reason?: string;
-  rows?: Array<{ symbol: string; score: number }>;
+  rows?: Array<{ symbol: string; score: number; scoredDay?: string }>;
+  companies?: Array<{ symbol: string }>;
   figuresOnly?: boolean;
   answeredBy?: string;
   action?: { type: string; symbol: string };
@@ -229,6 +230,21 @@ describe('POST /api/ai/chat with the free pool', () => {
     mocks.answerWith.mockResolvedValue({ ok: true, text: 'ABCD, SEED, ZZZZZ, ABCD.', provider: 'groq', model: 'test', via: 'free_pool' });
     const reply = await ask('Tell me about ABCD.');
     expect(reply.rows).toEqual([{ symbol: 'ABCD', company: 'Real Co', score: 78 }]);
+  });
+
+  it('says which day a score is from, by the row it came from', async () => {
+    const live = { ...demoDashboardData.signals[0]!, symbol: 'ABCD', companyName: 'Real Co', sample: false, score: 78, scoredDay: '2026-12-22', priceDay: '2026-12-23' };
+    mocks.data = { ...demoDashboardData, mode: 'solo', signals: [live] };
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'ABCD is on the scan.', provider: 'groq', model: 'test', via: 'free_pool' });
+    expect((await ask('Tell me about ABCD.')).rows?.map((row) => row.scoredDay)).toEqual(['2026-12-22']);
+  });
+
+  it('keeps a small company\'s risk in the words beside a confirm card, where it has no row', async () => {
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'Redwire makes solar arrays.\nACTION: add_watchlist || RDW', provider: 'groq', model: 'test', via: 'free_pool' });
+    const reply = await ask('put RDW next to AMD on my watchlist', { agentActions: true });
+    expect(reply.action).toMatchObject({ type: 'add_watchlist', symbol: 'RDW' });
+    expect(reply.companies).toBeUndefined();
+    expect(reply.text).toContain("Risk for RDW, from Lyra's notes of June 2026: ");
   });
 
   it('builds the Do and Go steps by code from the name the answer was about, never a buy and never a name it did not mention', async () => {

@@ -75,6 +75,9 @@ function givesRisk(sentence: string, risk: string): boolean {
   });
 }
 
+/** The line code adds for a risk an answer left out. Ask's rows look for exactly this line, so it is written only here. */
+export const addedRiskLine = (given: Pick<GivenRisk, 'symbol' | 'source' | 'risk'>): string => `Risk for ${given.symbol}, from ${given.source}: ${given.risk}`;
+
 export function withSmallCompanyRisk(text: string, system: string): { text: string; added: string[] } {
   const named = risksKnown(system).filter((given) => namesCompany(given, text));
   if (!named.length) return { text, added: [] };
@@ -85,7 +88,7 @@ export function withSmallCompanyRisk(text: string, system: string): { text: stri
     .slice(0, MOST_ADDED);
   if (!missing.length) return { text, added: [] };
   return {
-    text: `${text.trimEnd()}\n\n${missing.map((given) => `Risk for ${given.symbol}, from ${given.source}: ${given.risk}`).join('\n')}`,
+    text: `${text.trimEnd()}\n\n${missing.map(addedRiskLine).join('\n')}`,
     added: missing.map((given) => given.symbol),
   };
 }

@@ -44,5 +44,5 @@ export async function readLookups(plan: LookupPlan, input: Omit<LookupInput, 'pl
     has('record', 'goal') ? bounded(() => readSignalHistory(['strong_setup', 'watchlist_setup'], HISTORY_MS)) : undefined,
   ]);
   const reads: LookupReads = { reasons, contracts, filings, news, accounts, history };
-  return buildLookups({ ...input, plan, reads });
+  return { ...buildLookups({ ...input, plan, reads }), ...(symbols.length ? { stored: { of: symbols, reasons: reasons ?? null } } : {}) };
 }

@@ -48,7 +48,7 @@ vi.mock('@/lib/emerging-winner/insider-filings', async (original) => ({ ...(awai
 import { demoDashboardData } from '@/lib/demo-data';
 import { POST } from '../route';
 
-interface Reply { ok: boolean; text?: string; research?: Array<{ symbol: string; lines: Array<{ title: string; detail: string }> }> }
+interface Reply { ok: boolean; text?: string; rows?: unknown[]; companies?: unknown[]; action?: unknown; research?: Array<{ symbol: string; lines: Array<{ title: string; detail: string }> }> }
 
 const ask = async (question: string): Promise<Reply> => {
   mocks.body = { messages: [{ role: 'user', content: question }], ai: { mode: 'hosted', provider: 'openai', apiKey: '' } };
@@ -153,6 +153,13 @@ describe('a question about small companies', () => {
     expect(sent()).toContain('Example Wire: Redwire opens a second plant');
     expect(sent()).not.toContain('Example Forum');
     expect(reply.text).toContain('Risk for RDW, from Lyra\'s notes of June 2026:');
+    // On the scan too, and still one row: its own, with the risk in it and no headline.
+    expect(reply.rows).toBeUndefined();
+    expect(reply.companies).toHaveLength(1);
+    const [row] = reply.companies as Array<{ symbol: string; score: number; line: string; risk: { source: string } }>;
+    expect(row).toMatchObject({ symbol: 'RDW', score: redwire.score, risk: { source: "Lyra's notes of June 2026" } });
+    expect(reply.text!.split('\n')).toContain(row!.line);
+    expect(JSON.stringify(row)).not.toContain('second plant');
   });
 
   it('still sends the rule, and says unknown, when the lookups themselves break', async () => {
