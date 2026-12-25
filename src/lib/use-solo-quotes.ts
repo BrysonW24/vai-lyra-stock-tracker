@@ -98,15 +98,15 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       const held = loadLocalHoldings();
       // No answer is kept apart from "no listing", so a screen can say the read failed and offer to try again.
       // A lookup that failed or was told to wait is no answer. One that came back with no price and no word on
-      // the listing is no answer only when nothing else in this read was priced: then the source is down. When
-      // another name was priced the source is up, and this is a name it has no dated price for, left out of the
-      // total as before, so that one such name cannot keep the total off the page for good.
+      // the listing is no answer only when nothing else the reader holds has a price, looked up here or from the
+      // scan: then there is nothing to draw. Otherwise it is left out of the total and named, as before, so that
+      // one name the source has no dated price for cannot keep the total off the page for good.
       // Only holdings are marked: a watched name that could not be read keeps the price already on screen.
-      const sourceUp = found.some(([, quote]) => typeof quote?.price === 'number');
+      const somePriced = found.some(([, quote]) => typeof quote?.price === 'number') || held.some((holding) => scanned.has(holding.symbol));
       const holds = new Set(held.map((holding) => holding.symbol));
       for (const [symbol, quote] of found) {
         if (quote !== null || !holds.has(symbol)) continue;
-        if (unread.has(symbol) || (silent.has(symbol) && !sourceUp)) next[symbol] = { currency: null, unread: true };
+        if (unread.has(symbol) || (silent.has(symbol) && !somePriced)) next[symbol] = { currency: null, unread: true };
       }
       const actions = held.length ? await requestHoldingActions(holdingsKey(held)) : null;
       // A split takes effect on its EXCHANGE's session day (New York, Sydney for .AX), never the reader's day.

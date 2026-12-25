@@ -109,10 +109,10 @@ describe('Mine when the prices could not be read (frame 6)', () => {
     expect(text()).toContain('Your holdings are still on this device.');
     const rows = within(screen.getByRole('region', { name: 'Your holdings' })).getAllByRole('listitem').map((row) => row.textContent);
     expect(rows).toEqual([
-      expect.stringMatching(/QBA\.AX.*60 shares.*No price right now$/),
-      expect.stringMatching(/QBB\.AX.*150 shares.*No price right now$/),
-      expect.stringMatching(/QBC\.AX.*2,400 shares.*No price right now$/),
-      expect.stringMatching(/QBD\.AX.*1 share(?!s).*No price right now$/),
+      expect.stringMatching(/QBA\.AX.*60 shares.*No price right nowQBA\.AX details/),
+      expect.stringMatching(/QBB\.AX.*150 shares.*No price right nowQBB\.AX details/),
+      expect.stringMatching(/QBC\.AX.*2,400 shares.*No price right nowQBC\.AX details/),
+      expect.stringMatching(/QBD\.AX.*1 share(?!s).*No price right nowQBD\.AX details/),
     ]);
     expect(total()).toBeNull();
     expect(text()).not.toContain('A$');
@@ -142,7 +142,7 @@ describe('Mine when the prices could not be read (frame 6)', () => {
     render(<PortfolioView data={visitor} sample={SAMPLE} />);
     expect(await screen.findByText('Prices could not be read just now')).toBeTruthy();
     const rows = within(screen.getByRole('region', { name: 'Your holdings' })).getAllByRole('listitem').map((row) => row.textContent);
-    expect(rows).toEqual([expect.stringMatching(/QDA\.AX.*10 shares.*A\$20/), expect.stringMatching(/QDB\.AX.*5 shares.*No price right now$/)]);
+    expect(rows).toEqual([expect.stringMatching(/QDA\.AX.*10 shares.*A\$20/), expect.stringMatching(/QDB\.AX.*5 shares.*No price right nowQDB\.AX details/)]);
     expect(total()).toBeNull();
   });
 
@@ -175,5 +175,45 @@ describe('Mine when the prices could not be read (frame 6)', () => {
     await waitFor(() => expect(total()?.textContent).toContain('A$300'));
     expect(screen.queryByText('Prices could not be read just now')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('a name the source has no price for does not keep the total off the page when the scan prices another', async () => {
+    // Only QPB.AX is looked up: the scan already has QPA.AX, so the lookups alone would say nothing was priced.
+    lookup = async () => quiet();
+    const signals = [{ symbol: 'QPA.AX', companyName: 'Example', close: 30, currency: 'AUD', score: 50, scoreDelta: 0, rsi: 50, priceChange1d: 0, status: 'no_signal', lastUpdated: '2026-12-23T05:10:00Z' }];
+    saveLocalHoldings([held('QPA.AX', 10), held('QPB.AX', 5)]);
+    render(<PortfolioView data={{ ...visitor, signals } as unknown as DashboardData} sample={SAMPLE} />);
+    await waitFor(() => expect(total()?.textContent).toContain('A$300'));
+    expect(screen.queryByText('Prices could not be read just now')).toBeNull();
+    // The name left out is still said.
+    expect(text()).toContain('QPB.AX');
+  });
+
+  it('a holding whose price never comes can still be changed or removed, and another added', async () => {
+    lookup = async () => quiet();
+    saveLocalHoldings([held('QRA.AX', 10)]);
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    expect(await screen.findByText('Prices could not be read just now')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add holding' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove QRA.AX' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'QRA.AX details' }));
+    expect(screen.getByRole('link', { name: 'Edit QRA.AX' }).getAttribute('href')).toBe('/holdings');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove QRA.AX' }));
+    expect(await screen.findByText('Nothing of yours here yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
+  it('"Try again" shows it is reading until the answer is in', async () => {
+    lookup = async () => down();
+    saveLocalHoldings([held('QSA.AX', 10)]);
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    await screen.findByText('Prices could not be read just now');
+    let answer: (response: Response) => void = () => {};
+    lookup = () => new Promise<Response>((done) => { answer = done; });
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(shapes()).not.toBeNull());
+    answer(down());
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(shapes()).toBeNull();
   });
 });

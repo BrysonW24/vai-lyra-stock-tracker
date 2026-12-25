@@ -797,6 +797,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             <Notice kind="caution" headline="Prices could not be read just now" lines={['So no chart or total is drawn.', 'Your holdings are still on this device.']} />
             <Action wide quiet onClick={readPricesAgain}>Try again</Action>
           </div>
+          {removeError && <p role="alert" className="px-1 text-sm text-negative-soft">{removeError}</p>}
           <ListCard title="Your holdings">
             {holdings.map((holding) => (
               <TickerRow
@@ -805,6 +806,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 note={<span className="block text-xs text-ink-3">{formatShares(holding.quantity)} {holding.quantity === 1 ? 'share' : 'shares'}</span>}
                 value={Number.isFinite(holding.currentPrice) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : undefined}
                 sub={Number.isFinite(holding.currentPrice) ? undefined : 'No price right now'}
+                // A holding can be changed or taken off with no price, so one name never leaves the reader stuck here.
+                opened={
+                  <RowActions>
+                    <TextAction href="/holdings" label="Edit" ariaLabel={`Edit ${holding.symbol}`} />
+                    <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
+                  </RowActions>
+                }
               />
             ))}
           </ListCard>
@@ -1144,7 +1152,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </div>
         )}
 
-        {bookRead && !empty && !adding && !opened && !mineWaits && <Action wide quiet={alerts.sheetOpen || logFor !== null || readOnly} onClick={() => setAdding(true)}>Add holding</Action>}
+        {bookRead && !empty && !adding && !opened && !mineReading && <Action wide quiet={alerts.sheetOpen || logFor !== null || readOnly} onClick={() => setAdding(true)}>Add holding</Action>}
         <section id="add-holding" className={`scroll-mt-24 ${adding ? '' : 'hidden'}`}>
           <fieldset disabled={importSaving} className="min-w-0">
             <AddHoldingForm onAdded={closeAdd} quiet={importOpen} />
