@@ -821,7 +821,8 @@
         "src/lib/loop/",
         "src/app/test-an-idea/",
         "src/lib/goal-why.ts",
-        "src/lib/goal-why-read.ts"
+        "src/lib/goal-why-read.ts",
+        "src/lib/goal-messages/"
       ],
       "chains": [
         "logs-to-genui"

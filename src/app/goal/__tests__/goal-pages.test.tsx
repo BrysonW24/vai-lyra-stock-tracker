@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const at = vi.hoisted(() => ({ data: {} as Record<string, unknown>, saved: {} as Record<string, unknown>, money: null as unknown, months: null as unknown }));
+const at = vi.hoisted(() => ({ data: {} as Record<string, unknown>, saved: {} as Record<string, unknown>, money: null as unknown, months: null as unknown, messages: false }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }), usePathname: () => '/goal' }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => at.data }));
@@ -13,6 +13,8 @@ vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
 vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: async () => ({}) }));
 // Their months as kept; null is a read that failed, as it is without a session.
 vi.mock('@/lib/goal-months-read', () => ({ readGoalMonths: async () => at.months }));
+// Whether goal messages go to this account and one is kept, which has its own tests.
+vi.mock('@/lib/goal-messages/open', () => ({ hasGoalMessages: async () => at.messages }));
 vi.mock('@/components/goal/RoadPage', () => ({ RoadPage: ({ names }: { names: number }) => <p>road over {names} names</p> }));
 import { demoDashboardData } from '@/lib/demo-data';
 const { default: GoalPage } = await import('../page');
@@ -37,6 +39,7 @@ beforeEach(() => {
   at.saved = { state: 'saved', goal };
   at.money = { baseCurrency: 'AUD', cashAvailable: 91_400 };
   at.months = null;
+  at.messages = false;
 });
 afterEach(cleanup);
 
@@ -63,6 +66,19 @@ describe('/goal', () => {
     expect(text()).toContain('Left out: 1 holding not priced: BHP.AX');
     expect(text()).not.toMatch(/Not in this total|road over|91,400/);
     expect(screen.getByRole('link', { name: 'Open your holdings' }).getAttribute('href')).toBe('/holdings');
+  });
+  it('shows the way to the goal messages only to an account they go to', async () => {
+    const way = () => screen.queryAllByRole('link').filter((link) => link.getAttribute('href') === '/goal/message');
+    render(await GoalPage({}));
+    expect(way()).toHaveLength(0);
+    cleanup();
+    at.messages = true;
+    render(await GoalPage({}));
+    expect(way()).toHaveLength(1);
+    cleanup();
+    at.data = { ...at.data, lookAround: true };
+    render(await GoalPage({}));
+    expect(way()).toHaveLength(0);
   });
   it('counts a name bought twice once', async () => {
     const lot = { ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD' };

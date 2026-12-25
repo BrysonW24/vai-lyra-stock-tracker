@@ -104,6 +104,8 @@ const SCREENS: Screen[] = [
   { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
   // The loop on one page, every state, with made-up companies: on the real page they depend on the reader and the day.
   { name: 'test-an-idea', path: '/visual-library/test-an-idea', only: ['alerts-on'] },
+  // A goal message and what became of its idea, from made-up ones: drawn in full, words only, and a day with no company.
+  { name: 'goal-message', path: '/visual-library/goal-message', only: ['alerts-on'] },
   { name: 'portfolio', path: '/portfolio', darkAt320: true },
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.
