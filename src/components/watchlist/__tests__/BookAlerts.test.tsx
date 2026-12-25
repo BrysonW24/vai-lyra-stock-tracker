@@ -80,7 +80,7 @@ describe('alerts for a book', () => {
     const seen = vi.fn();
     window.addEventListener(WATCHLIST_EDIT_EVENT, seen, { once: true });
     fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
-    expect(screen.getByRole('dialog', { name: 'Alert me about NVIDIA' }).textContent).toContain('$140.00');
+    expect(screen.getByRole('dialog', { name: 'Alert me about NVIDIA' }).textContent).toContain('US$140.00');
     expect(screen.getByRole('link', { name: 'Connect' }).getAttribute('href')).toBe('/account/notifications');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(seen.mock.calls[0][0].detail).toMatchObject({ id: 'a', symbol: 'NVDA', targetBuyPrice: 140, targetSignalScore: 68, notes: 'chips' });
@@ -130,7 +130,7 @@ describe('alerts for a book', () => {
     render(<WatchlistAlerts names={[{ ...names[0], movementAlertPcts: [5, -5, 10] }]}><WatchBells /></WatchlistAlerts>);
     fireEvent.click(await screen.findByRole('button', { name: /^Alerts on for 1 of 1/ }));
     const row = screen.getByRole('switch', { name: 'NVDA' }).closest('li')!;
-    expect(row.textContent).toContain('$140 level');
+    expect(row.textContent).toContain('US$140 level');
     expect(row.textContent).not.toMatch(/moves/);
   });
 
@@ -225,7 +225,7 @@ describe('alerts for a book', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
     const level = screen.getByRole('switch', { name: 'Crosses my price level' });
     expect(level.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('$140.00 \u00b7 all names')).toBeTruthy();
+    expect(screen.getByText('US$140.00 \u00b7 all names')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     fireEvent.click(level);
     await waitFor(() => expect(level.getAttribute('aria-checked')).toBe('false'));

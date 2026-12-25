@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GoalPlan } from '@/lib/goal';
 import type { PriceHistory } from '@/lib/goal-range';
 import { goalRoad } from '@/lib/goal-road';
+import { besideRoom } from '@/components/goal/plot-parts';
+import { bareDollars } from '../../../../tests/setup/bare-dollars';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn(), back: vi.fn() }), usePathname: () => '/' }));
@@ -115,6 +117,8 @@ describe('Set a goal', () => {
     type('Add each month', '500');
     expect(text()).toContain('10.1% a year');
     expect(text()).toContain('Growth has to add A$120,000');
+    // The six pictures count from the day the goal was set, so the two rates can differ: each says which it is.
+    expect(text()).toContain("This target needs, from today's money");
     answer.mockResolvedValue({ json: async () => ({ ok: true }) });
     fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/?goal=1#goal'));
@@ -162,5 +166,29 @@ describe('Set a goal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear goal' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/?goal=1#goal'));
     expect(answer.mock.calls[0]![1]).toEqual({ method: 'DELETE' });
+  });
+});
+
+describe('a goal in US dollars', () => {
+  it('says US$ on every figure of the road, its scale and its spoken name', () => {
+    const dollars = goalRoad({ plan: plan({ currency: 'USD' }), amountNow: 91_400, today: '2026-12-25', firstYears: false }, history, null);
+    render(<RoadPage road={dollars} names={4} />);
+    expect(screen.getAllByRole('img')[0]!.getAttribute('aria-label')).toMatch(/^From US\$91,400 now/);
+    expect(text()).toContain('US$800 a month');
+    expect(document.querySelector('[data-road-fan]')!.textContent).toMatch(/US\$\d+k/);
+    expect(bareDollars(document.body)).toEqual([]);
+  });
+  it('says US$ in setup, reads back what it wrote in a box, and keeps its answer', () => {
+    render(<GoalSetup initial={{ kind: 'amount', target: '250,000', by: 'Jun 2034', haveNow: '82,000', addMonthly: '500' }} currency="USD" today="2026-06-24" additionDay={null} saved={false} />);
+    expect(text()).toContain('Growth has to add US$120,000');
+    fireEvent.blur(screen.getByLabelText('Target'));
+    expect((screen.getByLabelText('Target') as HTMLInputElement).value).toBe('US$250,000');
+    expect(text()).toContain('Growth has to add US$120,000');
+    expect(bareDollars(document.body)).toEqual([]);
+  });
+  it('gives the scale more room as its widest mark grows', () => {
+    expect(besideRoom(['0', 'A$500k'])).toBe('mr-[60px]');
+    expect(besideRoom(['0', 'US$500k', 'US$1M'])).toBe('mr-[72px]');
+    expect(besideRoom(['0', 'US$500k', 'US$1.25M'])).toBe('mr-[80px]');
   });
 });

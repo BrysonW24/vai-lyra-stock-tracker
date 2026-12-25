@@ -274,7 +274,7 @@ describe('the holdings table', () => {
     }
     const row = within(table).getAllByRole('row')[1];
     const cells = within(row).getAllByRole('cell');
-    expect(cells[cols.indexOf('Unrealised P/L')].textContent).toBe('$200.00 / 20.0%');
+    expect(cells[cols.indexOf('Unrealised P/L')].textContent).toBe('US$200.00 / 20.0%');
     expect(showsFromRem(cells[cols.indexOf('Unrealised P/L')])).toBe(0);
     expect(within(cells[cols.indexOf('Remove')]).getByRole('button', { name: 'Remove NVDA' })).toBeTruthy();
   });

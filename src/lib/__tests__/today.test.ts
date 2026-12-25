@@ -50,7 +50,7 @@ describe('Today', () => {
     const book = bookTotals(mixed.holdings, 'USD', 0, mixed.fx);
     expect(book.value).toBe(150);
     const changed = line(mixed, 'changed');
-    expect(changed.text).toContain('$150.00 in 2 holdings');
+    expect(changed.text).toContain('US$150.00 in 2 holdings');
     expect(changed.note).toContain('10 Dec');
   });
 
@@ -146,7 +146,7 @@ describe('Today', () => {
   it('reports the closest dated comparable gap, and never treats an old price as reached', () => {
     const own = input({ level: 95 });
     own.watchlist[0].levelUnchecked = false;
-    expect(line(own, 'levels').text).toContain('5.3% above your $95.00 level');
+    expect(line(own, 'levels').text).toContain('5.3% above your US$95.00 level');
     expect(line(own, 'levels').note).toContain('Price session');
     own.watchlist[0].currentPrice = 90;
     own.watchlist[0].priceAsOf = '2026-11-01T05:00:00Z';

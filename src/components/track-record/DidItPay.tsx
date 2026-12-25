@@ -324,10 +324,13 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
                 : 'Lyra does not know where it was tried from'}
           </p>
           {trade.reason ? <p className="break-words text-sub text-ink-2">Your reason: {trade.reason}</p> : null}
-          <KeyValueLine
-            label={`Bought ${dayOf(trade.boughtOn, now, true)}`}
-            value={trade.boughtPrice === null ? 'No price' : read.shares !== null ? `${read.shares} ${read.shares === 1 ? 'share' : 'shares'} at ${money(trade.boughtPrice)}` : money(trade.boughtPrice)}
-          />
+          {/* The shares and their price first, the day under them, as drawn: side by side the day broke over four lines at 320. */}
+          <p data-bought>
+            <b className="block break-words tabular-nums text-ink">
+              {trade.boughtPrice === null ? 'No price' : read.shares !== null ? `${read.shares} ${read.shares === 1 ? 'share' : 'shares'} at ${money(trade.boughtPrice)}` : money(trade.boughtPrice)}
+            </b>
+            <span className="block text-ink-3">{`Bought ${dayOf(trade.boughtOn, now, true)}`}</span>
+          </p>
           {trade.countedFrom !== trade.boughtOn ? <KeyValueLine label="Price from" value={dayOf(trade.countedFrom, now, true)} /> : null}
           {trade.sold ? <KeyValueLine label="Sold" value={dayOf(trade.sold.on, now, true)} /> : null}
           {trade.boughtPrice !== null && (trade.stop || trade.target) ? (

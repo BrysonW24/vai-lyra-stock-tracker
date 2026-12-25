@@ -10,7 +10,7 @@ import { TradingViewChart, DEFAULT_CHART_INDICATORS, type ChartIndicators } from
 import { PanelCarousel } from '@/components/PanelCarousel';
 import { HoldingSetupSlide } from '@/components/HoldingSetupSlide';
 import { HoldingIntelSlide, type HoldingIntel } from '@/components/HoldingIntelSlide';
-import { formatCompactCurrency, formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
+import { formatCompactMoney, formatSharePrice, formatSignedPercent, toneClass } from '@/lib/format';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { SAMPLE_READ_NOTE, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import { byScoreDesc, changeText, isKnown } from '@/lib/score-words';
@@ -311,13 +311,13 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
               <div className="mt-2 flex flex-wrap items-center gap-1 font-mono text-xs">
                 {owned && holding ? (
                   <>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-title" title={formatCurrency(holding.marketValue, currencyOf(holding))}>
-                      {formatCompactCurrency(holding.marketValue, currencyOf(holding))}
+                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-title" title={formatSharePrice(holding.marketValue, currencyOf(holding))}>
+                      {formatCompactMoney(holding.marketValue, currencyOf(holding))}
                     </span>
                     {hasCost(holding) ? (
                       <>
-                        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-3" title={`Spent ${formatCurrency(amountSpent(holding), currencyOf(holding))}`}>
-                          Spent {formatCompactCurrency(amountSpent(holding), currencyOf(holding))}
+                        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-3" title={`Spent ${formatSharePrice(amountSpent(holding), currencyOf(holding))}`}>
+                          Spent {formatCompactMoney(amountSpent(holding), currencyOf(holding))}
                         </span>
                         <span className={`rounded border border-line-strong bg-panel px-1.5 py-0.5 ${gainTone(holding)}`}>
                           {formatSignedPercent(holding.unrealisedPnlPercent)}{splitCaveat(holding)}

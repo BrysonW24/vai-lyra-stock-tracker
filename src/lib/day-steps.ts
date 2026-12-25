@@ -1,5 +1,5 @@
 /** What moved your day, as steps that add up to the day's figure (chart-waterfall-v3.html, frames 1 and 2). Pure. */
-import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent, formatWholeMoney } from '@/lib/format';
 import type { DayFigure } from '@/lib/portfolio-figures';
 import type { DayPush } from '@/lib/portfolio-lines';
 import { currencyWords } from '@/lib/money-named';
@@ -36,7 +36,7 @@ export function daySteps(day: DayFigure, pushes: DayPush[], ownLabel = false): D
   const added = addUp(steps.map(({ money }) => money), day.money, unit);
   if (!added) return null;
 
-  const words = (units: number) => `${units > 0 ? '+' : ''}${cents ? formatCurrency(units * unit, day.currency) : formatWholeCurrency(units, day.currency)}`;
+  const words = (units: number) => `${units > 0 ? '+' : ''}${cents ? formatSharePrice(units * unit, day.currency) : formatWholeMoney(units, day.currency)}`;
   const total = added.total;
   const whole = day.leftOut.length === 0;
   // With a card for each currency, a count is of that currency's holdings and says so.

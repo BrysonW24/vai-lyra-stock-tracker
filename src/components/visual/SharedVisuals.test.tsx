@@ -25,7 +25,7 @@ describe('shared visual states and honest figures', () => {
 
   it('the level bar never turns a neutral status green and says when a price is near or absent', () => {
     const near = render(<LevelBar current={104} level={100} currency="USD" asOf="11 Dec" />);
-    expect(near.container.textContent).toContain('4.0% above your $100.00 level');
+    expect(near.container.textContent).toContain('4.0% above your US$100.00 level');
     expect(near.container.querySelector('.text-accent')).toBeTruthy();
     near.unmount();
     render(<LevelBar current={null} level={100} currency="USD" asOf="11 Dec" />);

@@ -8,7 +8,7 @@ import { RoadCredits, RoadFailed, RoadPicture, RoadSource } from '@/components/g
 import { SKELETON } from '@/components/phone/Figure';
 import { CURRENCIES } from '@/lib/account';
 import { MAX_FALL_LIMIT_PCT, MIN_FALL_LIMIT_PCT } from '@/lib/fall-limit';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { formatRate, readGoal, type GoalKind } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
@@ -52,7 +52,7 @@ async function readHeld(): Promise<Held | null> {
 
 /** A saved goal in a line: "A$120,000 by Dec 2034", or the rate a year it states. */
 function goalWords(goal: SavedGoal): string {
-  const figure = goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : formatWholeCurrency(goal.targetValue, goal.currency);
+  const figure = goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : formatWholeMoney(goal.targetValue, goal.currency);
   return goal.targetDate ? `${figure} by ${monthWords(goal.targetDate)}` : figure;
 }
 

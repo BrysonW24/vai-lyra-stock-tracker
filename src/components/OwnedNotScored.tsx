@@ -5,7 +5,7 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@
 import { requestTickerLookup } from '@/lib/request-quote';
 import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen } from '@/lib/price-as-of';
-import { formatCurrency, formatShares } from '@/lib/format';
+import { formatSharePrice, formatShares } from '@/lib/format';
 import { kitLabelClass } from '@/components/ScreenKit';
 
 /** What the reader holds of this name: the account's rows (from the server) or this browser's own book. */
@@ -78,10 +78,10 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
     <div className="terminal-panel rounded-panel p-[16px]" data-testid="owned-not-scored">
       <p className={kitLabelClass}>You hold this</p>
       <p className="mt-1 text-sm text-ink">
-        {formatShares(owned.quantity)} shares at an average of {formatCurrency(owned.averagePrice, currency)}.
+        {formatShares(owned.quantity)} shares at an average of {formatSharePrice(owned.averagePrice, currency)}.
         {price !== null && value !== null ? (
           <>
-            {' '}{when.live ? 'Now' : `At ${when.at}`} {formatCurrency(price, currency)} - worth {formatCurrency(value, currency)}
+            {' '}{when.live ? 'Now' : `At ${when.at}`} {formatSharePrice(price, currency)} - worth {formatSharePrice(value, currency)}
             {gainPct !== null ? `, ${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}% on your cost` : ''}.
           </>
         ) : quote === null ? (

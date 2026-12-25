@@ -258,7 +258,7 @@ describe('HoldingsEditor', () => {
     await screen.findByText('Saved 1 name.');
     press('View holdings');
     press('NVDA details');
-    expect(screen.getByText('Fees $4.00')).toBeTruthy();
+    expect(screen.getByText('Fees US$4.00')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit NVDA' })).toBeTruthy();
     expect(calls).toEqual([]);
   });

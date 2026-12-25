@@ -76,8 +76,8 @@ describe('ResearchQueueView', () => {
     expect(screen.queryByRole('button', { name: 'Remove AAA' })).toBeNull();
     expect(screen.getByText('1 improved')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'AAA details' }));
-    expect(screen.getByText('score 60 · $100.00')).toBeTruthy();
-    expect(screen.getByText('score 72 · $110.00')).toBeTruthy();
+    expect(screen.getByText('score 60 · US$100.00')).toBeTruthy();
+    expect(screen.getByText('score 72 · US$110.00')).toBeTruthy();
     fireEvent.blur(screen.getByPlaceholderText('Add a note...'), { target: { value: 'wait for earnings' } });
     expect(loadQueue()[0].note).toBe('wait for earnings');
 

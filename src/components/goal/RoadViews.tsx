@@ -6,7 +6,7 @@ import { monthWords, roundly } from '@/lib/goal-chart';
 import { HISTORY_CREDIT, MARKETS, PRICES_CREDIT } from '@/lib/goal-range';
 import { writtenDay } from '@/lib/local-day';
 import { FIRST_YEARS, lengthWords, type GoalRoad } from '@/lib/goal-road';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 
 /** The parts of Road to your goal (chart-goal-fan-v3.html), shared by Home's card and the Your goal page. */
 
@@ -16,11 +16,11 @@ export type DrawnRoad = Extract<GoalRoad, { status: 'ready' | 'too_few' }>;
 const ADD_MONTHLY = 'Add a monthly amount';
 const count = (value: number) => value.toLocaleString('en-US');
 const some = (value: number, one: string, many: string) => `${count(value)} ${value === 1 ? one : many}`;
-const addingWords = (road: DrawnRoad) => (road.monthlyAmount > 0 ? `adding ${formatWholeCurrency(road.monthlyAmount, road.currency)} a month` : 'adding nothing more');
+const addingWords = (road: DrawnRoad) => (road.monthlyAmount > 0 ? `adding ${formatWholeMoney(road.monthlyAmount, road.currency)} a month` : 'adding nothing more');
 
 /** The count that leads, and what it is a count of. The first years of a longer goal have no count: its date is not reached. */
 export function RoadLead({ road }: { road: ReadyRoad }) {
-  const money = (value: number) => formatWholeCurrency(value, road.currency);
+  const money = (value: number) => formatWholeMoney(value, road.currency);
   const [lead, words] = road.firstYears
     ? [{ label: `The first ${FIRST_YEARS} years`, value: some(road.stretches, 'stretch', 'stretches') }, `of ${FIRST_YEARS} years, ${addingWords(road)}`]
     : [{ label: `Would have reached ${money(road.goalAmount)}`, value: `${count(road.reached)} of ${count(road.stretches)}` }, `past stretches this long, ${addingWords(road)}`];
@@ -57,7 +57,7 @@ export function FigureRow({ name, second, value }: { name: string; second?: Reac
 
 export function EndedRows({ road }: { road: ReadyRoad }) {
   const last = road.points[road.points.length - 1]!;
-  const money = (value: number) => formatWholeCurrency(roundly(value), road.currency);
+  const money = (value: number) => formatWholeMoney(roundly(value), road.currency);
   return (
     <>
       <FigureRow name="Good run" second="1 in 10 ended above this" value={money(last.high)} />
@@ -72,7 +72,7 @@ export function AddingMore({ road }: { road: ReadyRoad }) {
   return (
     <ListCard title="Adding more each month" actions={road.monthlyAmount > 0 ? undefined : <Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action>}>
       {road.adding.map(({ monthlyAmount, reached }, i) => (
-        <FigureRow key={monthlyAmount} name={monthlyAmount > 0 ? `${formatWholeCurrency(monthlyAmount, road.currency)} a month` : 'Nothing added'} second={i === 0 ? 'Now' : undefined} value={`${count(reached)} of ${count(road.stretches)}`} />
+        <FigureRow key={monthlyAmount} name={monthlyAmount > 0 ? `${formatWholeMoney(monthlyAmount, road.currency)} a month` : 'Nothing added'} second={i === 0 ? 'Now' : undefined} value={`${count(reached)} of ${count(road.stretches)}`} />
       ))}
     </ListCard>
   );

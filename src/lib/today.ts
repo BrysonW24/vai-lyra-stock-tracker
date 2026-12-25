@@ -5,7 +5,7 @@
  */
 import type { CalendarEvent } from '@/lib/calendar';
 import { dayMove } from '@/lib/day-move';
-import { formatCurrency, formatSignedPercent } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import { lossMarkFrom, lossRead } from '@/lib/loss-mark';
 import type { NextAction } from '@/lib/next-best-actions';
@@ -112,7 +112,7 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const down = moves.filter((m) => m.pct < 0).length;
   // The same holding count as Home: a name left out of the total is said to be, never dropped from the count.
   const counted = book.valued.length < holdings.length ? `${book.valued.length} of ${plural(holdings.length, 'holding')}` : plural(holdings.length, 'holding');
-  const worth = book.valued.length > 0 ? `${formatCurrency(book.value, book.currency)} in ${counted}.` : '';
+  const worth = book.valued.length > 0 ? `${formatSharePrice(book.value, book.currency)} in ${counted}.` : '';
   const move = largest
     ? `${up} up, ${down} down. Largest move: ${largest.symbol} ${formatSignedPercent(largest.pct)}.`
     : 'No day change is available for these names.';
@@ -152,7 +152,7 @@ function levelsLine(input: TodayInput): TodayLine {
   const day = row.priceBarDay ?? row.priceSessionDate ?? sydneyDate(new Date(row.priceAsOf as string));
   return {
     ...base,
-    text: `${row.symbol} is ${Math.abs(gap).toFixed(1)}% ${gap > 0 ? 'above' : gap < 0 ? 'below' : 'at'} your ${formatCurrency(row.targetBuyZone as number, tradeCurrency(row.symbol))} level.`,
+    text: `${row.symbol} is ${Math.abs(gap).toFixed(1)}% ${gap > 0 ? 'above' : gap < 0 ? 'below' : 'at'} your ${formatSharePrice(row.targetBuyZone as number, tradeCurrency(row.symbol))} level.`,
     note: `Price session ${shortDate(day)}. Closest of ${plural(checked.length, 'comparable level')}.`,
   };
 }
@@ -193,7 +193,7 @@ export function everyReached(input: TodayInput): ReachedFact[] {
     .map((w): ReachedFact => {
       const cur = tradeCurrency(w.symbol);
       const level = w.targetBuyZone as number;
-      return { symbol: w.symbol, kind: 'level', value: w.currentPrice, line: level, day: priceDay(w), text: `${w.symbol} is ${formatCurrency(w.currentPrice, cur)}, at or below the ${formatCurrency(level, cur)} level you set.` };
+      return { symbol: w.symbol, kind: 'level', value: w.currentPrice, line: level, day: priceDay(w), text: `${w.symbol} is ${formatSharePrice(w.currentPrice, cur)}, at or below the ${formatSharePrice(level, cur)} level you set.` };
     });
   // A size limit compares each holding with the whole book, so it is only stated once every holding's
   // share count and price have settled: one still being checked or left out for a split moves them all.

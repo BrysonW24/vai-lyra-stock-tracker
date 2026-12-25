@@ -59,9 +59,9 @@ describe('the Trade log, as drawn', () => {
 
     it('writes whole cash without cents, and keeps the cents a fee adds', () => {
       show(trade({ id: 'local-1' }), trade({ id: 'local-2', cash_delta: -2413.5 }));
-      expect(screen.getByText('$2,404')).toBeTruthy();
-      expect(screen.getByText('$2,413.50')).toBeTruthy();
-      expect(screen.getAllByText('$120.20')).toHaveLength(2);
+      expect(screen.getByText('US$2,404')).toBeTruthy();
+      expect(screen.getByText('US$2,413.50')).toBeTruthy();
+      expect(screen.getAllByText('US$120.20')).toHaveLength(2);
     });
 
     it('says the company and the day given, the year only for an older trade, and that no day was given where none was', () => {
@@ -78,7 +78,7 @@ describe('the Trade log, as drawn', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       // The sheet joins a sentence's last two words with a no-break space (keepLastWords); read here as a plain one.
       const sheet = (screen.getByRole('dialog', { name: 'Undo this trade?' }).textContent ?? '').replace(/\s+/g, ' ');
-      expect(sheet).toContain('Bought 20 NVDA at $120.20 on Tue 8 Dec.');
+      expect(sheet).toContain('Bought 20 NVDA at US$120.20 on Tue 8 Dec.');
     });
 
     it('does not say a day in the Undo sheet that was never given', () => {
@@ -86,7 +86,7 @@ describe('the Trade log, as drawn', () => {
       fireEvent.click(screen.getByRole('button', { name: /^BUY NVDA.*day not given, logged Tue 8 Dec/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       const sheet = (screen.getByRole('dialog', { name: 'Undo this trade?' }).textContent ?? '').replace(/\s+/g, ' ');
-      expect(sheet).toContain('Bought 20 NVDA at $120.20, day not given.');
+      expect(sheet).toContain('Bought 20 NVDA at US$120.20, day not given.');
     });
   });
 

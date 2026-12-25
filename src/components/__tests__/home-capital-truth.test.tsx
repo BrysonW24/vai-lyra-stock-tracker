@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock('@/components/GoalTargetEditor', () => ({ GoalTargetEditor: () => null }));
 
 import { GoalCockpit, namedMoney } from '@/components/GoalCockpit';
+import { bareDollars } from '../../../tests/setup/bare-dollars';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { computeGoalProgress } from '@/lib/goal';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -34,10 +35,10 @@ describe('the capital card in another currency', () => {
     expect(text).not.toMatch(/ahead of pace|milestone/i);
   });
 
-  it('is unchanged when the book is in the account currency', () => {
+  it('names US$ with no note when the book is in the account currency', () => {
     const { container } = render(<GoalCockpit goal={goal} actions={[]} baseCurrency="USD" accountCurrency="USD" />);
-    expect(container.textContent).toContain('$773.00');
-    expect(container.textContent).not.toContain('US$');
+    expect(container.textContent).toContain('US$773.00');
+    expect(bareDollars(container)).toEqual([]);
     expect(container.querySelector('[data-currency-note]')).toBeNull();
   });
 

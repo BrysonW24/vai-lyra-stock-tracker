@@ -16,7 +16,7 @@ import { PRICE_WAIT_MS, useHomeBook, type PriorQuote } from '@/components/simple
 import { moveDayWords, sharedSession } from '@/lib/home-words';
 import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatWholeMoney } from '@/lib/format';
 
 export { PRICE_WAIT_MS };
 
@@ -25,7 +25,7 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
   if (rows.length === 0) return null;
   return <div className="space-y-1 text-sm text-ink-2">
     {rows.map((row) => <p key={row.symbol}>
-      {row.symbol}: last known {formatCurrency(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
+      {row.symbol}: last known {formatSharePrice(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
       <PriceAsOf stamp={row.asOf} symbol={row.symbol} sessionDate={row.sessionDate} source={row.source} />
     </p>)}
     <p>Prior prices are not in the current total.</p>
@@ -235,7 +235,7 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   const session = sharedSession(sources);
   const side = (amount: number) => (amount > 0 ? ('up' as const) : amount < 0 ? ('down' as const) : ('flat' as const));
   // Worked from the figure as printed, so a move that prints as nought is neither green nor red, and has no sign.
-  const money = `${Math.round(moved) > 0 ? '+' : Math.round(moved) < 0 ? '-' : ''}${formatWholeCurrency(Math.abs(moved), book.currency)}`;
+  const money = `${Math.round(moved) > 0 ? '+' : Math.round(moved) < 0 ? '-' : ''}${formatWholeMoney(Math.abs(moved), book.currency)}`;
   const tone = doubted ? 'flat' : change ? side(Math.round(change.pct * 10)) : side(Math.round(moved));
   // The index's own day is said only when it is not the day in the label.
   const indexDay = !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
@@ -260,11 +260,11 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
               // A part has no percent of its own: its dollars lead, and the line under them is the index's.
               line: change ? { figure: money, tone, words: indexWords } : { figure: '', words: indexWords.slice(2) },
             }
-          : { label: sample ? 'A sample portfolio' : name, value: formatWholeCurrency(book.value, book.currency), line: { figure: 'Latest move not known' } }
+          : { label: sample ? 'A sample portfolio' : name, value: formatWholeMoney(book.value, book.currency), line: { figure: 'Latest move not known' } }
       }
       rate={bookRateLine(book, data.fx) ?? rateRoom}
       total={{
-        value: change || part ? formatWholeCurrency(book.value, book.currency) : 'Open portfolio',
+        value: change || part ? formatWholeMoney(book.value, book.currency) : 'Open portfolio',
         // A holding left out of the total is counted here, and named on Portfolio.
         second: `In ${valued < names ? `${valued} of ${names}` : names}${sample ? ' sample' : ''} holding${names === 1 ? '' : 's'}`,
       }}

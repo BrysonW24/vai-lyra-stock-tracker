@@ -155,7 +155,7 @@ describe('the tiles', () => {
       worth: [{ currency: 'AUD', value: 500 }, { currency: 'USD', value: 300 }],
       days: [{ currency: 'AUD', money: 5, pct: 1, read: 1, of: 1, leftOut: [], when: 'today' }, { currency: 'USD', money: -3, pct: -1, read: 1, of: 1, leftOut: [], when: 'on Wednesday' }],
     });
-    expect(drawn.tiles.map((tile) => `${tile.label}: ${tile.figure}`)).toEqual(['Worth, AUD: A$500', 'Worth, USD: $300', 'Today, AUD: +A$5', 'On Wednesday, USD: -$3']);
+    expect(drawn.tiles.map((tile) => `${tile.label}: ${tile.figure}`)).toEqual(['Worth, AUD: A$500', 'Worth, USD: US$300', 'Today, AUD: +A$5', 'On Wednesday, USD: -US$3']);
   });
 
   it('names the holdings of a currency nothing was read for, and gives it no tile', () => {

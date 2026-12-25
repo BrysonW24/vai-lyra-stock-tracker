@@ -19,7 +19,7 @@ import type { GoalCardPlan } from '@/lib/goal-now';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
 import { useGoalTarget } from '@/components/GoalTargetEditor';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { currencyWord, moneyNamed } from '@/lib/money-named';
 
 const PROTECT = new Set(['exit', 'urgent']);
@@ -257,7 +257,7 @@ export function SimpleGoal({
   const [colour] = useState(() => kept?.colour ?? null);
   const ahead = road !== null && half === 'ahead';
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
-  const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
+  const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeMoney(value, currency));
   // No goal of the reader's own in play: the milestone ladder is Lyra's rung, so no progress is drawn.
   // A saved goal can still be behind that: no currency set, kept in another currency than the book, or reached.
   const noGoal = goal.targetIsMilestone;

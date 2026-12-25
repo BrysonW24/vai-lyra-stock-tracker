@@ -52,7 +52,7 @@ describe('a book in two currencies', () => {
     expect(book.value).toBe(4500);
     expect(book.cost).toBe(4000);
     expect(book.holdings.map((h) => h.symbol)).toEqual(['BHP.AX']);
-    expect(book.note).toContain('$1,388.10 in USD');
+    expect(book.note).toContain('US$1,388.10 in USD');
     expect(book.note).toContain('no exchange rate');
   });
 
@@ -73,7 +73,7 @@ describe('a loss in the goal subline', () => {
   // against the amount put in (board row 566), so "Down" carries what the minus sign did.
   it('says Down, never Up, with the amount put in', () => {
     const goal = computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0 , currency: 'USD' });
-    expect(goal.subline).toMatch(/^Down 72\.2% on the \$5,000\.00 you put in\. /);
+    expect(goal.subline).toMatch(/^Down 72\.2% on the US\$5,000\.00 you put in\. /);
     expect(goal.totalReturnDollars).toBe(-3611.9);
   });
 });
@@ -104,7 +104,7 @@ describe('a book in two currencies with the day\'s exchange rate', () => {
     expect(book.value).toBeCloseTo(4500 + 1388.1 / 0.65, 2);
     expect(book.cost).toBeCloseTo(4000 + 1000 / 0.65, 2);
     expect(book.pnl).toBeCloseTo(book.value - book.cost, 2);
-    expect(book.note).toContain('Includes $1,388.10 converted at 1.5385 AUD per USD (10 Dec)');
+    expect(book.note).toContain('Includes US$1,388.10 converted at 1.5385 AUD per USD (10 Dec)');
     expect(book.note).toContain('10 Dec');
     expect(book.note).not.toContain('Not in this total');
     // The note only names the rate: every holding is in the total.

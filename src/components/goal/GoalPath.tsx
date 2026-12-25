@@ -1,14 +1,14 @@
 import { DOT, Foot, LINE, MARK, lineOf, pct } from '@/components/goal/plot-parts';
 import { halfTick, monthWords, pathScale, shortAmount } from '@/lib/goal-chart';
 import type { PathPoint } from '@/lib/goal-setup';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 
 /** goal-setup-v3.html's picture: arithmetic on the reader's own four answers, no history in it. */
 export function GoalPath({ points, startDay, endDay, months, currency }: { points: PathPoint[]; startDay: string; endDay: string; months: number; currency: string }) {
   const last = points[points.length - 1]!;
   const { top, marks } = pathScale(Math.max(...points.map((point) => Math.max(point.path, point.paidIn))));
   const y = (value: number) => ((top - value) / top) * 100;
-  const money = (value: number) => formatWholeCurrency(value, currency);
+  const money = (value: number) => formatWholeMoney(value, currency);
   return (
     <div className="mb-[24px] ml-[16px] mr-[48px]">
       <div data-goal-path className="relative h-[176px]">

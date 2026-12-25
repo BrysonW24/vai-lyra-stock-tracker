@@ -1,0 +1,7 @@
+{
+  "title": "A goal in US dollars says US$",
+  "highlights": [
+    "Your goal in US dollars now says US$ on Home, on its own pages and in setup, so it is never mistaken for Australian dollars."
+  ],
+  "bump": "patch"
+}

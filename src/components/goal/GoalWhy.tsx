@@ -6,7 +6,7 @@ import { Sentences } from '@/components/Sentences';
 import { TryAgain } from '@/components/TryAgain';
 import { SKELETON } from '@/components/phone/Figure';
 import { dayMove } from '@/lib/day-move';
-import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent, formatWholeMoney } from '@/lib/format';
 import { MONTHS_NOT_LOADED } from '@/lib/goal-monthly';
 import { barScale, dayWords, marketLine, sameSpan, unansweredName, unreadWords, type Added, type GoalWhy, type PathNow, type SharesMoved } from '@/lib/goal-why';
 import { dayOfMove, moveWithDay } from '@/lib/home-words';
@@ -17,8 +17,8 @@ const CARD = 'terminal-panel rounded-panel';
 const TITLE = 'px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink';
 const HAPPENED = { name: 'What happened', tone: 'own' } as const;
 
-const whole = (currency: string) => (value: number) => formatWholeCurrency(value, currency);
-const signed = (currency: string) => (value: number) => `${Math.round(value) > 0 ? '+' : ''}${formatWholeCurrency(value, currency)}`;
+const whole = (currency: string) => (value: number) => formatWholeMoney(value, currency);
+const signed = (currency: string) => (value: number) => `${Math.round(value) > 0 ? '+' : ''}${formatWholeMoney(value, currency)}`;
 
 /** One of the path's two parts: what happened as the fill, what the path assumed as the mark. */
 function PartBar({ name, happened, assumed, full, money }: { name: string; happened: number; assumed: number; full: number; money: (value: number) => string }) {
@@ -97,7 +97,7 @@ export function todayRows(holdings: readonly PortfolioHolding[], signals: readon
     holdings.map((holding) => {
       const move = dayMove(holding.symbol, { signal: signals.find((signal) => signal.symbol === holding.symbol), holding });
       const placed = move ? moveWithDay(formatSignedPercent(move.pct), dayOfMove(move.day)) : null;
-      return [holding.symbol, { price: formatCurrency(holding.currentPrice, currencyOf(holding)), move: placed?.text ?? 'Move not read', tone: move && placed?.known ? (move.pct > 0 ? 'up' : move.pct < 0 ? 'down' : 'flat') : 'flat' } satisfies TodayRow];
+      return [holding.symbol, { price: formatSharePrice(holding.currentPrice, currencyOf(holding)), move: placed?.text ?? 'Move not read', tone: move && placed?.known ? (move.pct > 0 ? 'up' : move.pct < 0 ? 'down' : 'flat') : 'flat' } satisfies TodayRow];
     }),
   );
 }

@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { CircleDollarSign } from 'lucide-react';
 import { OpeningRow } from '@/components/ScreenKitForms';
-import { clockTime, formatCurrency, formatShares } from '@/lib/format';
+import { clockTime, formatSharePrice, formatShares } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import type { Dividend } from '@/lib/market/corporate-actions';
 import { EX_DATE_ZONE, yearOfDividends, yearPaid } from '@/lib/portfolio-figures';
@@ -60,7 +60,7 @@ export function yearlyDividendWords(holding: Pick<PortfolioHolding, 'symbol' | '
   if (!year) return said('Data unavailable');
   if (!year.times) return said('None in the last 12 months');
   if (year.amount === null) return said(`${year.times} in the last 12 months`);
-  return { text: `${formatCurrency(year.amount, year.currency)} a year`, counted: true };
+  return { text: `${formatSharePrice(year.amount, year.currency)} a year`, counted: true };
 }
 
 /** One holding's Dividends row, opening in place to each payment. */

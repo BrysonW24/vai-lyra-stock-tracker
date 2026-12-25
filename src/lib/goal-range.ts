@@ -1,4 +1,4 @@
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 
 /**
  * How far the road to a goal has spread before: real past months of the US share market, replayed over a plan.
@@ -271,7 +271,7 @@ export function rangeWords(plan: RangePlan, planCurrency: string, range: GoalRan
   if (range.status === 'too_short') return { lead: [`US market history here starts in ${since}, so it holds no ${stretchName(months, false)}.`], about: [] };
   if (range.status === 'only_one') return { lead: [`Only one separate ${stretchName(months, false)} to go on, so there's no range to draw.`], about: [] };
 
-  const money = (value: number) => formatWholeCurrency(value, planCurrency);
+  const money = (value: number) => formatWholeMoney(value, planCurrency);
   const long = months >= INFLATION_BESIDE_YEARS * 12;
   const inReal = real?.status === 'ready' ? real : null;
   const main = long && inReal ? inReal : range;

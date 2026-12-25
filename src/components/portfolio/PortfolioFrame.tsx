@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { HeadlineFigure, kitLabelClass } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatSharePrice, formatPercent } from '@/lib/format';
 import type { DailyRates } from '@/lib/market/aud-per-usd';
 import { compareWithIndex, coverWords, gapWords, leftOutWords, notCompared, notComparedWords, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
 import { isPriced, splitsUnchecked, uniqueNames } from '@/lib/portfolio-totals';
@@ -120,7 +120,7 @@ export function PortfolioFrame({ holdings, account = false, salesKept = false, b
       {totalAud > 0 && (
         <>
           <p className="mt-4 font-mono text-xs text-ink-2">
-            About {formatCurrency(totalAud, 'AUD')}
+            About {formatSharePrice(totalAud, 'AUD')}
             {known?.audPerUsd && byCurrency.some((c) => c.name === 'USD') ? ` at ${known.audPerUsd} AUD per USD (European Central Bank, ${known.rateSession})` : ''}
             {unchecked && <span className="text-accent"> - {unchecked === 'pending' ? 'Checking splits' : `split unchecked for ${uncheckedNames}, so this may be off`}</span>}
           </p>
@@ -153,7 +153,7 @@ export function PortfolioFrame({ holdings, account = false, salesKept = false, b
               headline={`${coverWords(row)}: ${formatPercent(row.yoursPct)} since you bought.`}
               lines={[
                 `The same money in the ${row.index} on the same dates: ${formatPercent(row.indexPct)} (Yahoo Finance, as at ${row.indexDate}).`,
-                row.withDividends ? `Yours includes ${formatCurrency(row.dividends, row.currency)} of dividends since ${dayWords(row.since)}.` : null,
+                row.withDividends ? `Yours includes ${formatSharePrice(row.dividends, row.currency)} of dividends since ${dayWords(row.since)}.` : null,
               ]}
               facts={[leftOutWords(row.leftOut, row.seriesFrom, row.withDividends)]}
             />

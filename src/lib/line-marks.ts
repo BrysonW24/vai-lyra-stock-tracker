@@ -7,7 +7,7 @@
  * sales as `readSales` gives them, one for each whole sale, so a sale is drawn once.
  */
 import type { ChartPin } from '@/components/ScreenKitCharts';
-import { formatCurrency, formatShares } from '@/lib/format';
+import { formatSharePrice, formatShares } from '@/lib/format';
 import { nameList } from '@/lib/portfolio-first-card';
 import { currencyOf, hasCost } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -99,7 +99,7 @@ function buys(holdings: PortfolioHolding[], line: Input['line']): LineEvent[] {
       : words(
         `${formatShares(shares)} still held${lots.some((lot) => lot.splitNote) ? " in today's shares" : ''}`,
         lots.every(hasCost)
-          ? `${formatCurrency(lots.reduce((sum, lot) => sum + lot.quantity * lot.averagePrice, 0) / shares, currencyOf(first))} each${lots.length > 1 ? ' on average' : ''}`
+          ? `${formatSharePrice(lots.reduce((sum, lot) => sum + lot.quantity * lot.averagePrice, 0) / shares, currencyOf(first))} each${lots.length > 1 ? ' on average' : ''}`
           : 'no cost saved',
       );
     return { kind: 'buy', symbol, day: when, title: `Bought ${symbol}`, ...said, at: placeOfBuy(when, line) };
@@ -111,7 +111,7 @@ function sold(sales: SalesRead | null, line: Input['line']): LineEvent[] {
   return sales.sales.map((sale): LineEvent => {
     const when = day(sale.soldOn);
     const shares = formatShares(sale.shares);
-    const price = sale.price === null ? null : formatCurrency(sale.price, sale.currency);
+    const price = sale.price === null ? null : formatSharePrice(sale.price, sale.currency);
     return {
       kind: 'sell',
       symbol: sale.symbol,
@@ -151,7 +151,7 @@ function dividends(holdings: PortfolioHolding[], actions: ActionsBySymbol | null
       const shares = lots.reduce((sum, lot) => (exDate > day(lot.purchaseDate!) ? sum + lot.quantity : sum), 0);
       // The source can carry one that is still ahead.
       if (shares <= 0 || exDate > line.dates[line.dates.length - 1]!) continue;
-      const got = `${formatCurrency(amount * shares, currencyOf(lots[0]!))} on ${formatShares(shares)} share${shares === 1 ? '' : 's'}`;
+      const got = `${formatSharePrice(amount * shares, currencyOf(lots[0]!))} on ${formatShares(shares)} share${shares === 1 ? '' : 's'}`;
       found.push({
         kind: 'dividend',
         symbol,

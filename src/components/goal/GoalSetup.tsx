@@ -8,7 +8,7 @@ import { ChartKeys } from '@/components/ScreenKitCharts';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { GoalPath } from '@/components/goal/GoalPath';
 import { PICTURES_ROW_LINE, PICTURES_ROW_NAME, PICTURES_START_HREF } from '@/lib/goal-pictures-row';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { formatRate, type GoalKind, type GoalPlan, type GoalRead } from '@/lib/goal';
 import { monthWords, roundly } from '@/lib/goal-chart';
 import { pathPoints, readDraft, tidyBox, waysToLower, type GoalDraft, type LowerWay } from '@/lib/goal-setup';
@@ -21,7 +21,7 @@ const CARD = 'terminal-panel rounded-panel';
 
 /** The answer and its picture: what a figure needs, or what a rate would come to. */
 export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
-  const money = (value: number) => formatWholeCurrency(value, plan.currency);
+  const money = (value: number) => formatWholeMoney(value, plan.currency);
   const points = pathPoints({ plan, read });
   const drawn = points && plan.targetDate && read.months && (read.status === 'needs' || read.status === 'stated' || read.status === 'additions_reach_it');
   if (!drawn) {
@@ -36,8 +36,8 @@ export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
     read.status === 'stated'
       ? { label: `${formatRate(plan.targetValue)} a year would come to`, value: money(roundly(read.endAmount!)), note: `By ${monthWords(plan.targetDate!)}, if every year matched it` }
       : read.status === 'needs'
-        ? { label: 'This target needs', value: `${formatRate(read.yearlyPct!)} a year`, note: `Growth has to add ${money(read.fromGrowth!)}` }
-        : { label: 'This target needs', value: 'No growth', note: 'What you add reaches it' };
+        ? { label: "This target needs, from today's money", value: `${formatRate(read.yearlyPct!)} a year`, note: `Growth has to add ${money(read.fromGrowth!)}` }
+        : { label: "This target needs, from today's money", value: 'No growth', note: 'What you add reaches it' };
   return (
     <section aria-label="What it needs" className={CARD}>
       <div className="px-[16px] pb-[8px] pt-[12px]"><HeadlineFigure {...figure} /></div>

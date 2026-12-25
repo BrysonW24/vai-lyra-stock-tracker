@@ -79,7 +79,7 @@ describe('Portfolio’s figures, from the stored scan to the tiles', () => {
     for (const tile of tiles) {
       expect(tile.textContent).toContain('+2.0%');
       expect(tile.textContent).toContain('No daily prices read');
-      expect(tile.textContent).toMatch(/\$10[12]\.00/);
+      expect(tile.textContent).toMatch(/US\$10[12]\.00/);
     }
   });
 
@@ -90,7 +90,7 @@ describe('Portfolio’s figures, from the stored scan to the tiles', () => {
     render(<PortfolioView data={await getDashboardData()} firstView />);
     const list = await screen.findByRole('list', { name: 'A small chart for each holding' });
     // No move and no day for the price came back: the tile says the day is not known, and prints no percent for it.
-    expect(list.textContent).toContain('$101.00Day not known');
+    expect(list.textContent).toContain('US$101.00Day not known');
     expect(list.textContent).not.toMatch(/0\.0%/);
   });
 
@@ -118,7 +118,7 @@ describe('Portfolio’s figures, from the stored scan to the tiles', () => {
     render(<PortfolioView data={await getDashboardData()} firstView showDividends />);
     const card = await screen.findByRole('region', { name: 'Dividends coming' });
     // 10 shares of each, at $1.50 a share.
-    await waitFor(() => expect(card.textContent).toContain("About $30 in the next three months, from last year's dates and amounts."));
+    await waitFor(() => expect(card.textContent).toContain("About US$30 in the next three months, from last year's dates and amounts."));
     expect(card.querySelectorAll('[data-date-dot]')).toHaveLength(2);
     expect(card.textContent).toContain('Yahoo Finance price history, read');
   });

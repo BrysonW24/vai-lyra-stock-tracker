@@ -8,7 +8,7 @@ import { bookMoveSources } from '@/components/simple/SimpleBook';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { barsThatFit, holdingMoves, leftOutLine } from '@/components/simple/holding-moves';
 import { useHomeBook } from '@/components/simple/use-home-book';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { moveDayWords } from '@/lib/home-words';
 import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
 import { bookOf, currencyOf, splitUnresolved } from '@/lib/portfolio-totals';
@@ -25,7 +25,7 @@ export const MOVED_ROWS = 5;
 /** "+A$410", "-A$115", and "A$0" with no sign for a move under half a dollar. */
 function signedMoney(value: number, currency: string): string {
   const whole = Math.round(value);
-  return `${whole > 0 ? '+' : whole < 0 ? '-' : ''}${formatWholeCurrency(Math.abs(value), currency)}`;
+  return `${whole > 0 ? '+' : whole < 0 ? '-' : ''}${formatWholeMoney(Math.abs(value), currency)}`;
 }
 
 /**

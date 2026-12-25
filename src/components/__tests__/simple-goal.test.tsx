@@ -46,11 +46,11 @@ describe('Your goal and cash', () => {
       <SimpleGoal goal={goal(100_000)} actions={[]} currency="USD" bookValue={48_210} cash={3_400} currentTarget={100_000} canSetTarget />,
     );
     expect(screen.getByRole('heading', { name: 'Your goal and cash' })).toBeTruthy();
-    expect(screen.getByText('Towards $100,000')).toBeTruthy();
+    expect(screen.getByText('Towards US$100,000')).toBeTruthy();
     const bar = screen.getByRole('progressbar', { name: 'Towards your goal' });
     expect(bar.getAttribute('aria-valuenow')).toBe(String(goal(100_000).progressPct));
     expect((bar.firstElementChild as HTMLElement).className).toContain('bg-blue');
-    expect(screen.getByText('$48,210 in your book · $3,400 cash free')).toBeTruthy();
+    expect(screen.getByText('US$48,210 in your book · US$3,400 cash free')).toBeTruthy();
     // No arrow: the only link-like thing in the card is the editor's button.
     expect(container.querySelectorAll('a')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Change goal' })).toBeTruthy();
@@ -61,7 +61,7 @@ describe('Your goal and cash', () => {
     render(<SimpleGoal goal={goal(null)} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
     expect(screen.getByText('No goal set')).toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
-    expect(screen.getByText('$48,210 in your book')).toBeTruthy();
+    expect(screen.getByText('US$48,210 in your book')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Set a goal' })).toBeTruthy();
   });
 
@@ -192,7 +192,7 @@ describe('Your goal and cash', () => {
   it('on Solo with no goal, shows the book and its flags, and no bar or editor', () => {
     render(<SimpleGoal goal={goal(null)} actions={[flag('urgent', 'NVDA is 35% of your book')]} currency="USD" bookValue={7_010} cash={0} noTarget="solo" />);
     expect(screen.getByText('No goal set')).toBeTruthy();
-    expect(screen.getByText('$7,010 in your book')).toBeTruthy();
+    expect(screen.getByText('US$7,010 in your book')).toBeTruthy();
     expect(screen.getByText('NVDA is 35% of your book')).toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -259,7 +259,7 @@ describe('Your goal and cash', () => {
 
   it('a goal already reached says so, and a goal with no currency set says progress waits for it', () => {
     render(<SimpleGoal goal={goal(40_000)} actions={[]} currency="USD" bookValue={48_210} cash={3_400} currentTarget={40_000} goalCurrency="USD" canSetTarget />);
-    expect(screen.getByText('Goal of $40,000 reached')).toBeTruthy();
+    expect(screen.getByText('Goal of US$40,000 reached')).toBeTruthy();
     expect(screen.queryByText('No goal set')).toBeNull();
     cleanup();
     render(<SimpleGoal goal={goal(null)} actions={[]} currency="USD" bookValue={48_210} cash={0} currentTarget={150_000} goalCurrency={null} canSetTarget />);

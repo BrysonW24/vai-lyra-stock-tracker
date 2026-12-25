@@ -14,7 +14,7 @@ describe('the last month beside the price', () => {
   it('draws the last month alone out of a year of closes, and says so', () => {
     const box = line({ currency: 'USD', points });
     expect(screen.getByText('Last month')).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'NWR daily closes over the last month, from $435.00 to $465.00' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'NWR daily closes over the last month, from US$435.00 to US$465.00' })).toBeTruthy();
     expect(box.querySelector('[data-line="up"]')).toBeTruthy();
     // The dashed line marks where the month began.
     expect(box.querySelector('[data-start]')).toBeTruthy();

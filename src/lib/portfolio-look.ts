@@ -4,7 +4,7 @@
  * one holding. Portfolio adds a fall over a month, with the index beside it. It reports, and never says what to do.
  */
 import type { CalendarDataset } from '@/lib/calendar-live';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { holdingRows, largestFirst, rateDay, type NextInput, type NextRow } from '@/lib/next-rows';
 import { dayOfWeekWords, signedPct } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
@@ -38,7 +38,7 @@ function largestWords(first: PortfolioHolding, next: PortfolioHolding, currency:
   const by = Math.round(worth(first) - worth(next));
   return {
     text: `${first.symbol} is ${Math.round(first.portfolioWeight)}% of your portfolio`,
-    detail: by > 0 ? `Your largest holding by ${formatWholeCurrency(by, currency)}` : `One of your largest holdings, level with ${next.symbol}`,
+    detail: by > 0 ? `Your largest holding by ${formatWholeMoney(by, currency)}` : `One of your largest holdings, level with ${next.symbol}`,
   };
 }
 

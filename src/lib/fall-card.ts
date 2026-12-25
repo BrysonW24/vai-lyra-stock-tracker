@@ -6,7 +6,7 @@
  * The limit is the reader's own answer and belongs to everything they hold. A name's picture draws the same line to
  * compare with, and a name past it is not a limit broken. Nothing here says what to do about a fall.
  */
-import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatWholeMoney } from '@/lib/format';
 import { deepestSince, pastLimit, shareFall, spanStart, type Fall, type FallSpan, type HoldingsFall } from '@/lib/below-peak';
 import type { ClosesBySymbol } from '@/lib/portfolio-lines';
 import { dayWords } from '@/lib/track-record';
@@ -152,7 +152,7 @@ function mostOf(held: HoldingsFall, currency: string): FallRow | null {
   const since = held.sincePeak;
   const first = since?.names[0];
   if (!since || !first || since.names.length < 2 || first.money >= 0) return null;
-  const money = (amount: number) => formatWholeCurrency(Math.abs(amount), currency);
+  const money = (amount: number) => formatWholeMoney(Math.abs(amount), currency);
   const next = since.names[1]!;
   if (next.money < 0 && money(next.money) === money(first.money)) return null;
   const part = since.money < 0 && first.money >= since.money;
@@ -312,7 +312,7 @@ export function nameFall(symbol: string, series: ClosesBySymbol[string], currenc
     sub,
     picture: pictureOf(fall, start, few ? null : limitPct, !few),
     periods: !few,
-    peak: { day: dayWords(fall.peakDay), price: formatCurrency(series.closes[series.dates.indexOf(fall.peakDay)]!, currency) },
+    peak: { day: dayWords(fall.peakDay), price: formatSharePrice(series.closes[series.dates.indexOf(fall.peakDay)]!, currency) },
     toGetBack: fall.now === 0 ? null : backWords(fall.toGetBackPct),
     facts: stopped ? [`No prices since ${dayWords(last)}.`] : fall.lastDayOpen ? ['The last point is today so far, not a close.'] : [],
     spoken: [`${symbol} ${stopped ? 'was' : 'is'} ${fall.now === 0 ? 'at its peak' : `${downWords(fall.now)} below its peak of ${dayWords(fall.peakDay)}`}.`, `${sub}.`],
