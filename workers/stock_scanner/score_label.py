@@ -1,7 +1,7 @@
 """What a message says beside a score or a strong setup while the score has not passed its market test.
 
 The words are the app's own, from one contract (contracts/notifications/score-label.json, also read by
-src/lib/score-words.ts): the Strong list is a reading list, not yet shown to beat the average scanned stock.
+src/lib/score-words.ts): a reading list, not yet shown to beat the average stock.
 A worker cannot read the test's result, so the line is said until the contract is changed.
 """
 
