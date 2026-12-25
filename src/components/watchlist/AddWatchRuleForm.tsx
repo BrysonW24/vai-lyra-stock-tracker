@@ -21,7 +21,7 @@ import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen, quotedPriceLine, type QuoteWhen } from '@/lib/price-as-of';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 import { useAlertSheetOpen, useLevelHeld } from '@/components/watchlist/BookAlerts';
-import { holdInView } from '@/components/watchlist/hold-in-view';
+import { holdInView } from '@/components/hold-in-view';
 import { savedButHeld } from '@/lib/alert-status';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
