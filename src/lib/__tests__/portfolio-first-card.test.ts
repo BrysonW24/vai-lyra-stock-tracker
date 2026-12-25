@@ -289,6 +289,16 @@ describe('a line for each holding', () => {
     expect(card.facts).toEqual(['The S&P 500 could not be read, so it is not drawn.']);
   });
 
+  it('gives a share the figure its row in the list gives, and the day of that price', () => {
+    // 400 at 39.78 is 15,912, and 29.95 to buy them is 15,941.95. At 58.67 they are worth 23,468: up 7,526.05, or 47.2%.
+    // On the price paid alone it read 47.5%, beside 47.2% in the list.
+    const bhp = held({ symbol: 'BHP.AX', currency: 'AUD', quantity: 400, averagePrice: 39.78, brokerageFee: 29.95, marketValue: 23468, unrealisedPnl: 7526.05, unrealisedPnlPercent: (7526.05 / 15941.95) * 100, priceBarDay: '2026-12-03' });
+    const card = holdingsCard([held({}), bhp], market(index), { NVDA: nvda, 'BHP.AX': on([40, 41, 50, 58.5]) }, 'Bought');
+    expect(card.keys.find((key) => key.name === 'BHP.AX')!.value).toBe('+47.2%');
+    expect(card.keys.find((key) => key.name === 'BHP.AX')!.value).toBe(`+${bhp.unrealisedPnlPercent.toFixed(1)}%`);
+    expect(card.facts).toEqual(['BHP.AX: price from Thu 3 Dec.']);
+  });
+
   it('over a period, says each line is the share\'s price', () => {
     const days = ['2026-11-20', '2026-11-23', '2026-12-08', '2026-12-23'];
     const card = holdingsCard([held({})], market(on([99, 100, 103, 105], days)), { NVDA: on([90, 100, 120, 138], days) }, '1M');
