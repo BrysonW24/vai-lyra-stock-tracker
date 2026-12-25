@@ -63,6 +63,9 @@ const watched = (figures: Record<string, unknown>, over: Partial<NotificationEve
     }),
   );
 
+// The words every card with a score or a strong setup carries, as the contract has them.
+const UNTESTED = 'The Strong list is a reading list, not yet shown to beat the average scanned stock.';
+
 describe('a level the reader set, crossed', () => {
   it('reads as the approved message: what happened, the company, the price, their own level', () => {
     expect(level()).toBe(
@@ -225,6 +228,7 @@ describe('a new strong setup', () => {
         '',
         '🔺 <b>US$412.30, +3.4% on the day</b>',
         'Setup score 78 out of 100, up 9.',
+        UNTESTED,
         '<i>Reading of Mon 14 Dec · Research, not advice.</i>',
       ].join('\n'),
     );
@@ -246,6 +250,7 @@ describe('a new strong setup', () => {
       '<b>Adobe</b> (ADBE) · design software',
       '',
       'Setup score 78 out of 100, up 9.',
+      UNTESTED,
       '<i>Reading of Mon 14 Dec · Research, not advice.</i>',
     ]);
   });
@@ -275,6 +280,7 @@ describe('five days after a setup', () => {
         '',
         '🔺 <b>+4.1%</b> in 5 trading days',
         '4 of 6 similar setups rose more than 0.3% in 5 trading days.',
+        UNTESTED,
         '<i>Setup of 7 Dec · Research, not advice.</i>',
       ].join('\n'),
     );
@@ -307,7 +313,7 @@ describe('five days after a setup', () => {
   it('says a fall and a flat result the same way, and leaves similar setups out when there are too few', () => {
     const fell = followup({ return_5d: -2.26 });
     expect(fell).toContain('<b>Fell in the 5 days after its setup</b>');
-    expect(fell).toContain('🔻 <b>-2.3%</b> in 5 trading days\n<i>Setup of 7 Dec');
+    expect(fell).toContain(`🔻 <b>-2.3%</b> in 5 trading days\n${UNTESTED}\n<i>Setup of 7 Dec`);
     const flat = followup({ return_5d: 0.04 });
     expect(flat).toContain('<b>Flat in the 5 days after its setup</b>');
     expect(flat).toContain('\n<b>0.0%</b> in 5 trading days');
@@ -582,6 +588,7 @@ describe('the daily digest', () => {
         '🔺 <b>Adobe</b> (ADBE, design software) +3.4%',
         '🔺 <b>Texas Instruments</b> (TXN, chips) +1.1%',
         '5 more are forming.',
+        UNTESTED,
         '<i>Mon 14 Dec close · Research, not advice.</i>',
       ].join('\n'),
     );
@@ -590,9 +597,9 @@ describe('the daily digest', () => {
   it('says one name, a fall on the day, and the names it has no room for', () => {
     const one = digest({ ...day, strong_setups: 1, watchlist_setups: 1, strong_names: [{ symbol: 'ADBE', day_change_pct: -0.62, day: '2026-12-14' }] });
     expect(one.split('\n').slice(0, 4)).toEqual(['<b>1 name looks like it is turning up</b>', '', '🔻 <b>Adobe</b> (ADBE, design software) -0.6%', '1 more is forming.']);
-    expect(digest({ ...day, strong_setups: 6 })).toContain('+1.1%\n4 more like these, and 5 more are forming.\n<i>');
-    expect(digest({ ...day, strong_setups: 6, watchlist_setups: 0 })).toContain('+1.1%\n4 more like these.\n<i>');
-    expect(digest({ ...day, watchlist_setups: 0 })).toContain('+1.1%\n<i>Mon 14 Dec close');
+    expect(digest({ ...day, strong_setups: 6 })).toContain(`+1.1%\n4 more like these, and 5 more are forming.\n${UNTESTED}\n<i>`);
+    expect(digest({ ...day, strong_setups: 6, watchlist_setups: 0 })).toContain(`+1.1%\n4 more like these.\n${UNTESTED}\n<i>`);
+    expect(digest({ ...day, watchlist_setups: 0 })).toContain(`+1.1%\n${UNTESTED}\n<i>Mon 14 Dec close`);
   });
 
   it('lists a name without a figure when its day move is not known, and never invents one', () => {
@@ -669,6 +676,7 @@ describe('the weekly report', () => {
         '',
         '🔺 <b>+5.4%</b> across your 4 shares',
         '3 names looked like they were turning up.',
+        UNTESTED,
         '<i>Week to Fri 11 Dec · Research, not advice.</i>',
       ].join('\n'),
     );
@@ -691,14 +699,17 @@ describe('the weekly report', () => {
 
   it('says what the return leaves out', () => {
     const text = weekly({ ...week, positions_skipped: 1, left_out: '2 positions left out - no cost saved' });
-    expect(text).toContain('turning up.\n1 left out with no stored prices.\n2 positions left out - no cost saved.\n<i>Week to');
+    expect(text).toContain(`turning up.\n1 left out with no stored prices.\n2 positions left out - no cost saved.\n${UNTESTED}\n<i>Week to`);
   });
 
   it('with no return to show, the week is the setups alone', () => {
     const none = { strong_setups: 3, session_date: '2026-12-11' };
-    expect(weekly(none)).toBe('<b>3 names looked like they were turning up this week</b>\n\n<i>Week to Fri 11 Dec · Research, not advice.</i>');
+    expect(weekly(none)).toBe(`<b>3 names looked like they were turning up this week</b>\n\n${UNTESTED}\n<i>Week to Fri 11 Dec · Research, not advice.</i>`);
+    // A week with none says nothing of the list.
+    expect(weekly({ ...none, strong_setups: 0 })).not.toContain('reading list');
+    expect(weekly({ ...week, strong_setups: 0 })).not.toContain('reading list');
     expect(weekly({ ...none, strong_setups: 0 }).split('\n')[0]).toBe('<b>A quiet week: no names were turning up</b>');
-    expect(weekly({ ...none, positions_measured: 0, left_out: '2 positions left out - no cost saved' })).toContain('\n\nNo return to show, 2 positions left out - no cost saved.\n<i>');
+    expect(weekly({ ...none, positions_measured: 0, left_out: '2 positions left out - no cost saved' })).toContain(`\n\nNo return to show, 2 positions left out - no cost saved.\n${UNTESTED}\n<i>`);
   });
 
   it('keeps the older message when the week it covers is not stored', () => {
@@ -852,10 +863,11 @@ describe('sent through the dispatcher', () => {
       '',
       '🔺 <b>US$412.30, +3.4% on the day</b>',
       'Setup score 78 out of 100, up 9.',
+      UNTESTED,
       '<i>Reading of Mon 14 Dec · Research, not advice.</i>',
     ]);
     const last = message!.reply_markup!.inline_keyboard.flat().at(-1)!;
-    expect(last.text).toBe('Why it qualified');
+    expect(last.text).toBe('What Lyra read');
     expect(last.url).toMatch(/^https:\/\/lyra\.example\/tickers\/ADBE\?/);
     // The longer sentence, with the readings the card leaves to the page, stays on the record.
     expect(data.notification_events[0]!.body).toBe('Score 78/100 (+9), RSI 41, MACD hist -0.12, vol 1.3x, setup open');

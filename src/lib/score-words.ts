@@ -1,3 +1,4 @@
+import scoreLabel from '../../contracts/notifications/score-label.json';
 import type { ScoreBreakdown, SignalStatus } from '@/types/scanner';
 import { dayLabel } from '@/lib/local-day';
 
@@ -94,3 +95,10 @@ export function knownScores<T extends { symbol: string; score: number | null }>(
  * has no verdict; whoever changes that verdict's words changes this with them.
  */
 export const SCORE_UNTESTED = 'The score is not yet shown to beat the average scanned stock.';
+
+/**
+ * The same, as a message says it beside a score or a strong setup: the Strong list is a reading list. The words are
+ * one contract, shared with the workers' messages (workers/stock_scanner/score_label.py). A message cannot read the
+ * market test's result, so the line is said until the test passes and the contract is changed.
+ */
+export const STRONG_LIST_UNTESTED: string = scoreLabel.untested;

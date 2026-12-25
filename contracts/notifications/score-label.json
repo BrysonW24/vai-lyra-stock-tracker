@@ -1,0 +1,4 @@
+{
+  "$comment": "What every message says beside a score or a strong setup while the score's market test (Track Record) reads Too early to say or Not passed. One contract, read by the app (src/lib/score-words.ts) and by the workers (workers/stock_scanner/score_label.py), so a message written in either says it in the same words. Once the test reads Passed so far, the line is taken out here and in both readers in one change.",
+  "untested": "The Strong list is a reading list, not yet shown to beat the average scanned stock."
+}

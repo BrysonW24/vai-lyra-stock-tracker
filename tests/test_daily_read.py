@@ -208,7 +208,7 @@ def test_message_layout_is_sectioned_html():
     # AMD's fall is the session's biggest but AMD is not in the book, so no 🐌 line; three names make no group block.
     assert "📊 <b>Session · 3 names in this read</b>\n🟢 2 up · 🔴 1 down · median +1.0%\nFirst hour: 2 up · 1 down → then 1 up · 1 down into the close\n🚀 NVDA +4.0% · SNOW +1.0%\n\n🎯 <b>Setups" in message
     assert "🐌" not in message and "🧩" not in message
-    assert "🎯 <b>Setups at the close · 2 strong · 0 on watch</b>\nstrong = beaten-down name turning up · watch = one forming\nPrevious close: 2 strong · 0 on watch\n⬆️ New strong: NVDA\n⬇️ Left strong: AMD\n❌ Invalidated: AMD\n📈 Firming: NVDA\n📉 Fading: AMD" in message
+    assert "🎯 <b>Setups at the close · 2 strong · 0 on watch</b>\nstrong = beaten-down name turning up · watch = one forming\nThe Strong list is a reading list, not yet shown to beat the average scanned stock.\nPrevious close: 2 strong · 0 on watch\n⬆️ New strong: NVDA\n⬇️ Left strong: AMD\n❌ Invalidated: AMD\n📈 Firming: NVDA\n📉 Fading: AMD" in message
     assert "50→82" not in message, "score deltas mean nothing to the reader - names only"
     assert "💼 <b>Your book</b>\nNVDA +4.0% session · score 82 strong setup\nQQQ · not scanned" in message
     assert message.endswith("🤖 Claude Opus 5.5 at high effort · $0.038 this read · $0.07 of $10 this month\nResearch, not advice.")
