@@ -230,6 +230,12 @@ describe('the lessons as written', () => {
     expect(taught.filter(tellsToTrade)).toEqual([]);
   });
 
+  it('says where a real person said it, and the day it was read, on the card that quotes them', () => {
+    const quoting = lessons.flatMap(({ lesson }) => lesson.cards).filter((card) => 'lines' in card && [card.line, ...card.lines].join(' ').includes('Druckenmiller'));
+    expect(quoting).toHaveLength(2);
+    for (const card of quoting) expect('lines' in card && card.lines.at(-1)).toMatch(/^Source: .+, read \d{1,2} [A-Z][a-z]{2} \d{4}\.$/);
+  });
+
   it.each(NAMES_ONE)('refuses a line that names a real share: %s', (line, share) => {
     expect(sharesNamed(line)).toEqual([share]);
   });

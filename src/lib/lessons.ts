@@ -530,7 +530,12 @@ export const TRACKS: Track[] = [
             kind: 'idea',
             label: 'What it looks like',
             line: 'Still up, but each week adds less.',
-            lines: ['The level keeps climbing while the speed falls.', 'In a 2009 interview, investor Stanley Druckenmiller described watching the rate of change of the rate of change.'],
+            // Read against the transcript on 25 Dec 2026: aletteraday.substack.com/p/letter-300-stan-druckenmiller-and
+            lines: [
+              'The level keeps climbing while the speed falls.',
+              'In 2009, investor Stanley Druckenmiller described using charts built on the rate of change of the rate of change.',
+              'Source: his talk with Jeff Feig for traders at Citi, as transcribed by A Letter a Day, read 25 Dec 2026.',
+            ],
             picture: {
               kind: 'line',
               points: [100, 104, 107, 109, 110],
@@ -729,11 +734,12 @@ export const TRACKS: Track[] = [
           {
             kind: 'idea',
             label: 'A habit from one investor',
-            line: 'In a 2009 interview, Stanley Druckenmiller described the same habit.',
+            line: 'In a 2009 talk, Stanley Druckenmiller described the same habit.',
+            // The same transcript as in Speed and change of speed.
             lines: [
               'He described looking at 272 charts a night: stock groups, commodities, currencies and bond markets, daily, weekly and monthly.',
-              'He said most of his ideas started from fundamentals, with the charts as the check.',
-              'He said he would not invest on a chart alone.',
+              'He said most of his ideas started from fundamentals, with the charts as the check, and that he would not invest on a chart alone.',
+              'Source: his talk with Jeff Feig for traders at Citi, as transcribed by A Letter a Day, read 25 Dec 2026.',
             ],
           },
           {
