@@ -45,7 +45,7 @@ import { getUserConstraints } from '@/lib/ai/user-context';
 import { cookies } from 'next/headers';
 import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
-import { TourHomeBook, TourHomeDate, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
+import { TourHomeBook, TourHomeDate, TourHomeMoved, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { onTourNow } from '@/lib/looking-around-server';
@@ -254,7 +254,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       ) : null,
     },
     // Under the markets, as home-v3.html has it; on a laptop it sits under the book. Only for someone who owns something.
-    calmWidget('moved'),
+    sampleBook ? { id: 'moved', node: <TourHomeMoved data={data} start={tour} /> } : calmWidget('moved'),
     sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourShown(jar?.get(TOUR_NAMES_COOKIE)?.value)} /> } : calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },

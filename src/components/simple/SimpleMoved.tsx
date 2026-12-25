@@ -61,7 +61,8 @@ function Reading({ words }: { words: string }) {
  * The day is on the line under the name, not in it: it is not known until the prices are, and a name that changed
  * would move the card. That line says "Today", the session's day, or that each holding's own latest session is used
  * when they differ (Sydney and New York). The foot says where the prices are from, the day of the exchange rate when
- * one was used, and who has no bar and why. A holding with no move is never drawn as unmoved.
+ * one was used, and who has no bar and why. A holding with no move is never drawn as unmoved. A bar is grey when its
+ * figure prints as nought, or when the holding's share count could not be checked against splits, which the foot says.
  *
  * Drawn for anyone who owns something, at one height. For someone who owns nothing there is no card. Where only this
  * browser knows what is owned, the card is sent with the page and the early script's word shows or hides it before
@@ -84,8 +85,8 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
   const counted = holdings.filter((holding) => !splitUnresolved(holding));
   const book = bookOf(own, counted);
   const quotes = soloMode ? visibleQuotes : {};
-  const { moves, leftOut, names } = holdingMoves(own, holdings, quotes, book);
-  const missing = leftOutLine(leftOut);
+  const { moves, leftOut, names, doubted } = holdingMoves(own, holdings, quotes, book);
+  const missing = leftOutLine(leftOut, doubted);
   if (moves.length === 0) {
     return (
       <MovedCard day="Latest session" foot={[missing]}>
@@ -96,8 +97,10 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
 
   const slots = seriesSlots(names);
   const { own: bars, rest } = barsThatFit(moves, MOVED_ROWS);
-  const rows: MoveBar[] = bars.map(({ symbol, money }) => ({ name: symbol, value: money, text: signedMoney(money, book.currency), slot: slots.get(symbol) }));
-  if (rest) rows.push({ name: `${rest.count} others`, value: rest.money, text: signedMoney(rest.money, book.currency), slot: 'other' });
+  // Grey, as the first card's figure is: a move that prints as nought, and one whose share count was not checked against splits.
+  const plain = (money: number, symbol?: string) => Math.round(money) === 0 || (symbol !== undefined && doubted.includes(symbol));
+  const rows: MoveBar[] = bars.map(({ symbol, money }) => ({ name: symbol, value: money, text: signedMoney(money, book.currency), slot: slots.get(symbol), plain: plain(money, symbol) }));
+  if (rest) rows.push({ name: `${rest.count} others`, value: rest.money, text: signedMoney(rest.money, book.currency), slot: 'other', plain: plain(rest.money) });
 
   const read = holdings.filter((holding) => moves.some((move) => move.symbol === holding.symbol));
   const when = moveDayWords(bookMoveSources(data, read, quotes), now);

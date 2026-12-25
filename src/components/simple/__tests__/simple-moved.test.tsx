@@ -181,12 +181,45 @@ describe('what moved your portfolio, where only this browser knows what is owned
   });
 });
 
+describe('what the card will not overstate', () => {
+  it('says "in another currency", not "no exchange rate", when a rate is known but no currency was chosen for the total', () => {
+    // An account with no currency saved: the total converts nothing, so BHP.AX is outside it though its rate is known.
+    render(<SimpleMoved data={account([holding('NVDA', 1020, 2), holding('BHP.AX', 970, -3)], { baseCurrency: null })} />);
+    expect(bars()).toEqual(['NVDA+$20']);
+    expect(foot().at(-1)).toBe('BHP.AX: in another currency');
+    cleanup();
+    // The rate itself is missing: that is what "no exchange rate" is kept for.
+    render(<SimpleMoved data={account([holding('BHP.AX', 970, -3), holding('NVDA', 1020, 2)], { fx: { asOf: '23 Dec', usdPer: {} } })} />);
+    expect(foot().at(-1)).toBe('NVDA: no exchange rate');
+  });
+
+  it('draws a holding whose splits were not checked in grey, and says so', () => {
+    render(<SimpleMoved data={account([holding('NVDA', 1020, -50, { splitCheck: 'failed' }), holding('CBA.AX', 1010, 1)])} />);
+    expect(bars()).toEqual(['CBA.AX+A$10', 'NVDA-A$2,040']);
+    const row = (name: string) => screen.getByText(name).closest('li')!;
+    expect(row('NVDA').querySelector('[data-bar]')?.getAttribute('data-bar')).toBe('plain');
+    expect(row('NVDA').innerHTML).not.toMatch(/negative|positive/);
+    expect(row('CBA.AX').querySelector('[data-bar]')?.getAttribute('data-bar')).toBe('up');
+    expect(foot().at(-1)).toBe('NVDA: splits not checked');
+  });
+
+  it('gives a move that prints as nought no red or green', () => {
+    // A fall of 30 cents prints as A$0.
+    render(<SimpleMoved data={account([holding('BHP.AX', 999.7, -0.03), holding('CBA.AX', 1010, 1)])} />);
+    expect(bars()).toEqual(['CBA.AX+A$10', 'BHP.AXA$0']);
+    expect(screen.getByText('BHP.AX').closest('li')!.innerHTML).not.toMatch(/negative|positive/);
+  });
+});
+
 describe('who has no bar, on one line', () => {
   it('names one or two holdings with one reason, and counts the rest by reason', () => {
     expect(leftOutLine([])).toBeNull();
     expect(leftOutLine([{ symbol: 'TSLA', reason: 'price' }])).toBe('TSLA: no price');
     expect(leftOutLine([{ symbol: 'TSLA', reason: 'move' }, { symbol: 'BHP.AX', reason: 'move' }])).toBe('TSLA, BHP.AX: no move read');
     expect(leftOutLine([{ symbol: 'A', reason: 'move' }, { symbol: 'B', reason: 'move' }, { symbol: 'C', reason: 'move' }, { symbol: 'D', reason: 'split' }])).toBe('No bar for 4: 3 no move, 1 split unclear');
-    expect(leftOutLine([{ symbol: 'A', reason: 'move' }, { symbol: 'B', reason: 'price' }, { symbol: 'C', reason: 'rate' }])).toBe('No bar for 3 holdings: Portfolio names each');
+    expect(leftOutLine([{ symbol: 'A', reason: 'move' }, { symbol: 'B', reason: 'price' }, { symbol: 'C', reason: 'rate' }])).toBe('No bar for 3: Portfolio names each');
+    expect(leftOutLine([], ['NVDA'])).toBe('NVDA: splits not checked');
+    expect(leftOutLine([], ['A', 'B', 'C'])).toBe('3 grey bars: splits not checked');
+    expect(leftOutLine([{ symbol: 'TSLA', reason: 'price' }], ['NVDA'])).toBe('No bar or a grey bar: Portfolio names each');
   });
 });
