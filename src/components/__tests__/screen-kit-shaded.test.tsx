@@ -138,6 +138,15 @@ describe('BandChart', () => {
     expect(room).toBeGreaterThanOrEqual(-Math.min(top(first), top(second)));
   });
 
+  // At these prices the gap between two moved notes is 17.999999999999996, not 18. When 18 was asked for, this never ended.
+  it.each([['over', 58.88], ['under', 50.02]] as const)('settles notes %s the line where the sums are not whole', (side, at) => {
+    const box = draw(['One set of words', 'Two sets of words', 'Three sets of words'].map((words, day) => ({ says: words, at: day + 1, side })), { points: Array<number>(6).fill(at), band: [], marks: [60, 40] });
+    const tops = [...box.querySelectorAll<HTMLElement>('[data-shaded-word="note"]')].map(top).sort((a, b) => a - b);
+    expect(tops).toHaveLength(3);
+    expect(tops[1]! - tops[0]!).toBeCloseTo(18);
+    expect(tops[2]! - tops[1]!).toBeCloseTo(18);
+  });
+
   it('leaves out a note on a day that is not there, or a dot with no price', () => {
     const box = draw([{ says: 'Past the end', at: 9, side: 'over' }, { says: 'No price', at: 1, side: 'over', dot: true }], { points: [50, null, 50, 53, 50, 49] });
     expect(box.querySelectorAll('[data-shaded-word]')).toHaveLength(0);
