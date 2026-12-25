@@ -18,6 +18,7 @@
  * marked 'kept' too. Order, always: the ABS's own answer, then the last one Lyra read from it, then the RBA's table.
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { createHold } from '@/lib/server-hold';
 import { absSeriesUrl, fetchAbsSeries, type FetchImpl } from './abs';
 import { yearEarlier, periodEndMonth } from './period';
 import { fetchRbaColumn, fetchRbaSeries, rbaTableUrl } from './rba';
@@ -139,30 +140,66 @@ export async function loadStandIn(id: string, options: EconomySnapshotOptions): 
   return read;
 }
 
+/**
+ * One page reads every series, and Home reads them twice, so what the store answered is held here for a few minutes.
+ * Each series is held by itself, never past its next release. A missing one is never held as missing: only the fact
+ * that its agency is being left alone is, for a minute.
+ */
+const HELD_SECONDS = 5 * 60;
+const HELD_RESTING_SECONDS = 60;
+const figures = createHold<EconomyObservation[]>();
+const resting = createHold<true>();
+const lastRead = createHold<KeptSeries>();
+const standIns = createHold<StandInSeries>();
+
+/** Home's two readings start together, so a question already on its way to the store is shared, not sent twice. */
+const asking = new Map<string, Promise<unknown>>();
+function askStore<T>(key: string): Promise<T | null> {
+  const underWay = asking.get(key) as Promise<T | null> | undefined;
+  if (underWay) return underWay;
+  const asked = cacheGet<T>(key).finally(() => asking.delete(key));
+  asking.set(key, asked);
+  return asked;
+}
+
+const heldSeconds = (id: string, spec: EconomySourceSpec, now: Date): number => (spec.agency === 'ABS' ? freshSeconds(id, HELD_SECONDS, now) : HELD_SECONDS);
+
 /** Fetch one source spec through the cache, storing only a non-empty result. */
 async function loadSeries(id: string, spec: EconomySourceSpec, options: EconomySnapshotOptions): Promise<LoadedSeries> {
   const useCache = options.useCache ?? true;
   const source = sourceOf(spec);
   const cacheKey = `economy:au:${CACHE_VERSION}:${source}`;
-  if (useCache) {
-    const hit = await cacheGet<EconomyObservation[]>(cacheKey);
-    if (hit && hit.length > 0) return { observations: hit };
-  }
-  const fetchOpts = { fetchImpl: options.fetchImpl, sleep: options.sleep };
   // An ABS that has just not answered is left alone for a while, so the next reader does not wait on it too. A message
   // that takes no kept figure still asks, except inside the shutdown the ABS announced.
   const now = new Date();
-  const restKey = `economy:au:unanswered:${CACHE_VERSION}:${source}`;
   const off = absSwitchedOff(now);
-  const resting = spec.agency === 'ABS' && useCache && (off || options.kept) && (await cacheGet<boolean>(restKey)) === true;
+  const mayRest = spec.agency === 'ABS' && useCache && Boolean(off || options.kept);
+  const knownResting = mayRest && resting.get(cacheKey) === true;
+  if (useCache && !knownResting) {
+    const held = figures.get(cacheKey);
+    if (held) return { observations: held };
+    const hit = await askStore<EconomyObservation[]>(cacheKey);
+    if (hit && hit.length > 0) {
+      figures.set(cacheKey, hit, heldSeconds(id, spec, now));
+      return { observations: hit };
+    }
+  }
+  const fetchOpts = { fetchImpl: options.fetchImpl, sleep: options.sleep };
+  const restKey = `economy:au:unanswered:${CACHE_VERSION}:${source}`;
+  const leftAlone = knownResting || (mayRest && (await askStore<boolean>(restKey)) === true);
+  if (leftAlone && !knownResting) resting.set(cacheKey, true, HELD_RESTING_SECONDS);
   let unanswered = false;
-  const observations = resting ? []
+  const observations = leftAlone ? []
     : spec.agency === 'ABS' ? await fetchAbsSeries(spec, { ...fetchOpts, onNoAnswer: () => { unanswered = true; }, ...(off ? { maxAttempts: 1 } : {}) }) : await fetchRbaSeries(spec, fetchOpts);
   if (observations.length > 0) {
     if (useCache) await Promise.all([cacheSet(cacheKey, observations, spec.agency === 'ABS' ? freshSeconds(id, ECONOMY_CACHE_TTL_SECONDS, now) : ECONOMY_CACHE_TTL_SECONDS), keep(source, observations)]);
     return { observations };
   }
-  const last = useCache && options.kept ? await loadKept(source) : null;
+  let last = useCache && options.kept ? lastRead.get(source) ?? null : null;
+  if (!last && useCache && options.kept) {
+    last = await loadKept(source);
+    if (last) lastRead.set(source, last, HELD_SECONDS);
+  }
   // Outside that shutdown it rests only where there is something to show: a figure with nothing in its place is asked for again.
   if (unanswered && useCache && (off || last || (options.kept && id in STAND_INS))) await cacheSet(restKey, true, restSeconds(now));
   return last ? { observations: last.observations, readAt: last.readAt } : { observations };
@@ -315,6 +352,15 @@ export interface EconomySnapshot {
   assembledAt: string;
 }
 
+async function heldStandIn(id: string, options: EconomySnapshotOptions): Promise<StandInSeries | null> {
+  const useCache = options.useCache ?? true;
+  const held = useCache ? standIns.get(id) : undefined;
+  if (held) return held;
+  const read = await loadStandIn(id, options);
+  if (read && useCache) standIns.set(id, read, HELD_SECONDS);
+  return read;
+}
+
 /** Fetch every series in parallel and shape the snapshot. Never throws. */
 export async function getEconomySnapshot(options: EconomySnapshotOptions = {}): Promise<EconomySnapshot> {
   const loaded = await Promise.all(
@@ -323,7 +369,7 @@ export async function getEconomySnapshot(options: EconomySnapshotOptions = {}): 
         loadSeries(def.id, def.source, options),
         def.levels ? loadSeries(def.id, def.levels, options) : Promise.resolve<LoadedSeries>({ observations: [] }),
       ]);
-      const standIn = options.kept && def.source.agency === 'ABS' && !loadedSeries.observations.length ? await loadStandIn(def.id, options) : null;
+      const standIn = options.kept && def.source.agency === 'ABS' && !loadedSeries.observations.length ? await heldStandIn(def.id, options) : null;
       if (standIn) {
         const indicator = standInIndicator(def, standIn);
         if (options.charts && standIn.observations.length > indicator.history.length) indicator.chartHistory = standIn.observations.slice(-121);
