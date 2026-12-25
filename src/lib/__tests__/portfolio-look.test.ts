@@ -61,6 +61,15 @@ describe('needs a look', () => {
     expect(home).toEqual(expect.arrayContaining(card.rows.map((row) => row.text)));
   });
 
+  it('names limits it could not read, uses none in their place, and never says all is quiet', () => {
+    const reader = { place: 'account' as const, mode: 'supabase' as const, signals: [], limitsUnread: true };
+    const holdings = [held('CBA.AX', 38, { unrealisedPnlPercent: -60 }), held('BHP.AX', 22), held('TLS.AX', 20), held('CSL.AX', 20)];
+    const card = look({ holdings, closes: Object.fromEntries(holdings.map((row) => [row.symbol, flat])), reader });
+    expect(card).toEqual({ rows: [], quiet: null, notes: ['Your limits could not be read.'] });
+    // The same holdings with the limits read, and none saved: Lyra's own are used.
+    expect(look({ holdings, closes: Object.fromEntries(holdings.map((row) => [row.symbol, flat])), reader: { ...reader, limitsUnread: false } }).rows.map((row) => row.key.split(':')[0])).toEqual(['loss', 'size']);
+  });
+
   it('gives a holding past its loss line one row, not two', () => {
     const holdings = book.map((row) => (row.symbol === 'BHP.AX' ? { ...row, unrealisedPnlPercent: -20 } : row));
     const card = look({ holdings, closes: { ...Object.fromEntries(book.map((row) => [row.symbol, flat])), 'BHP.AX': month(100, 80) } });

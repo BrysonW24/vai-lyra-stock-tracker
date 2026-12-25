@@ -31,6 +31,7 @@ import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/Hold
 import { holdingsMap } from '@/lib/portfolio-map';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
 import { NeedsALookCard } from '@/components/portfolio/NeedsALookCard';
+import type { AccountLimits } from '@/lib/next-reader';
 import type { LookInput } from '@/lib/portfolio-look';
 import { DayStepsCard } from '@/components/portfolio/DayStepsCard';
 import { dayParts } from '@/lib/portfolio-figures';
@@ -140,7 +141,7 @@ const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id 
  * is lost: the table is one view switch away.
  */
 
-export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false, calendar, sample = null, start = 'sample' }: {
+export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false, calendar, limits, sample = null, start = 'sample' }: {
   data: DashboardData;
   firstView?: boolean;
   showDividends?: boolean;
@@ -151,6 +152,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   start?: TourShown;
   /** The results dates, for Needs a look. */
   calendar?: LookInput['calendar'];
+  /** An account's own limits; null when they could not be read, which is not the same as none saved. */
+  limits?: AccountLimits | null;
 }) {
   const router = useRouter();
   // Nobody's account: sample figures, or a visitor on Look around, whose market figures are real. What such a
@@ -918,7 +921,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         <NeedsALookCard
           holdings={holdings}
           calendar={calendar}
-          reader={{ place: soloMode ? 'solo' : onDevice ? 'visitor' : 'account', mode: data.mode, signals: data.signals, maxPositionPct: sizeLimit.own ? sizeLimit.pct : null, riskComfort: data.riskComfort, unavailable: data.unavailable }}
+          reader={{ place: soloMode ? 'solo' : onDevice ? 'visitor' : 'account', mode: data.mode, signals: data.signals, maxPositionPct: limits ? limits.maxPositionPct : sizeLimit.own ? sizeLimit.pct : null, riskComfort: limits?.riskComfort, limitsUnread: data.mode === 'supabase' && !onDevice && limits === null, unavailable: data.unavailable }}
           onDevice={onDevice}
           hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}

@@ -44,7 +44,7 @@ export interface LookInput {
   /** The calendar as it was read. Left out where the page has none: then nothing is said of results. */
   calendar?: Pick<NextInput, 'events' | 'calendarSource' | 'calendarUnavailable'>;
   /** The reader's settings and whose holdings these are, as Home passes them. */
-  reader: Pick<NextInput, 'place' | 'mode' | 'signals' | 'maxPositionPct' | 'riskComfort' | 'unavailable'>;
+  reader: Pick<NextInput, 'place' | 'mode' | 'signals' | 'maxPositionPct' | 'riskComfort' | 'limitsUnread' | 'unavailable'>;
   now?: Date;
 }
 
@@ -105,11 +105,12 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   const notes = [
     ...(more > 0 ? [`${more} more like ${more === 1 ? 'this' : 'these'}.`] : []),
     ...(unread ? [closes === null ? "The month's prices could not be read." : "Some of the month's prices could not be read."] : []),
+    ...(reader.limitsUnread ? ['Your limits could not be read.'] : []),
     ...(limitsLeftOut ? [`${limitsLeftOut}.`] : []),
     ...(monthLeftOut.length ? [`The change over a month left out ${monthLeftOut.join(', ')}.`] : []),
     ...(calendar !== undefined && !calendarRead ? ['Results dates could not be read.'] : []),
   ];
-  const all = !unread && !limitsLeftOut && monthLeftOut.length === 0 && !reader.unavailable && (calendar === undefined || calendarRead);
+  const all = !unread && !reader.limitsUnread && !limitsLeftOut && monthLeftOut.length === 0 && !reader.unavailable && (calendar === undefined || calendarRead);
   return {
     rows: rows.slice(0, LOOK_ROWS),
     quiet: rows.length === 0 && all ? `No holding is past a limit${calendarRead ? `, down ${MONTH_FALL_PCT}% over a month or reporting this week` : ` or down ${MONTH_FALL_PCT}% over a month`}.` : null,

@@ -28,6 +28,17 @@ async function readLimits(supabase: NonNullable<Awaited<ReturnType<typeof create
   return { maxPositionPct: (data?.max_position_size_pct as number | null) ?? null, riskComfort: (data?.risk_comfort as string | null) ?? null };
 }
 
+/** The signed-in account's limits for a page that needs only them. Null when they could not be read, or nobody is signed in. */
+export async function getAccountLimits(): Promise<AccountLimits | null> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+    return supabase && user ? await readLimits(supabase, user.id) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** What Next for you needs that nothing else on Home reads. A read that fails says nothing, and never "no". */
 export async function getNextReader(): Promise<NextReader> {
   const known: NextReader = { reader: 'device', away: [], setupDone: null, failedMessage: null, limits: null };

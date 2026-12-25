@@ -318,8 +318,6 @@ export interface DashboardData {
   cashAvailable?: number;
   /** The most of the book one name may be, as the account saved it. Read it through lib/size-limit. */
   maxPositionPct?: number;
-  /** The account's own risk answer, which sets the loss line. Absent when it was not saved or not read. */
-  riskComfort?: string;
   /**
    * Explicit render mode so surfaces stop re-deriving Solo from isSupabaseConfigured() alone
    * (audit V2): 'demo' = no keys / sample book, 'solo' = device-local (Supabase absent, user's own
