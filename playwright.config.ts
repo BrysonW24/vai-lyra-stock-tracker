@@ -36,7 +36,7 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
     // Safari's engine, for the few checks where it differs from Chrome's: its own file, how it keeps history, the laptop bar, the pretend trade's pinned part, page files stopped by leaving, a theme's parts, and Home holding still.
-    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/back-while-loading.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/pretend-trade.e2e.ts', '**/stopped-file.e2e.ts', '**/theme-parts.e2e.ts', '**/home-holds-still.e2e.ts'] },
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/back-while-loading.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/pretend-trade.e2e.ts', '**/stopped-file.e2e.ts', '**/theme-parts.e2e.ts', '**/home-holds-still.e2e.ts', '**/probe-safari-cover.e2e.ts'] },
   ],
   webServer: [
     {
