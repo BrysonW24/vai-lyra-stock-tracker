@@ -734,7 +734,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         // account-data-v3.html: three picture tiles, what is kept, what can be removed, one foot line. On a
         // laptop the tiles go across and the two cards sit side by side.
         <>
-        {keepUnsaved && <Notice kind="trouble" headline="Not saved" lines={['Check your connection and try again.']} />}
+        {keepUnsaved && <Notice kind="trouble" headline="Not saved" lines={[soloMode ? 'This browser did not keep the change.' : 'Check your connection and try again.']} />}
         <DataTiles copy={soloMode ? 'device' : signedIn ? 'account' : null} />
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 xl:grid-cols-2 xl:items-start xl:gap-[16px]">
         {(soloMode || signedIn) && (

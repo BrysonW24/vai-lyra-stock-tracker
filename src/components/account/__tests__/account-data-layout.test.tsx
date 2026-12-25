@@ -42,6 +42,23 @@ const saidWith = (row: HTMLElement) => document.getElementById(row.getAttribute(
 const after = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('Data and privacy layout', () => {
+  it('on Solo: a change this browser did not keep is said at the top, with no word about a connection', async () => {
+    configured = false;
+    await page();
+    // From here the browser refuses every change, as a locked-down or full one does. Reads still answer.
+    const working = window.localStorage;
+    const refuse = () => {
+      throw new Error('refused');
+    };
+    Object.defineProperty(window, 'localStorage', { value: { ...working, getItem: working.getItem, key: working.key, length: 0, setItem: refuse, removeItem: refuse, clear: refuse }, configurable: true });
+    fireEvent.click(screen.getByRole('switch', { name: 'Keep the tickers I open and search' }));
+    const notice = await screen.findByRole('alert');
+    expect(notice.textContent).toContain('Not saved');
+    expect(notice.textContent).toContain('This browser did not keep the change.');
+    expect(notice.textContent).not.toMatch(/connection/i);
+    expect(screen.getByRole('switch', { name: 'Keep the tickers I open and search' }).getAttribute('aria-checked')).toBe('true');
+  });
+
   it('on Solo: the title alone, then the three tiles and the two cards in order', async () => {
     configured = false;
     await page();
