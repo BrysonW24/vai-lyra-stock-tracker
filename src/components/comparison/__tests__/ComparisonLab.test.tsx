@@ -57,6 +57,24 @@ describe('Compare names', () => {
     expect(screen.getByText(/No history is kept per name yet/)).toBeTruthy();
   });
 
+  it('says whose prices the figures are on, and the close only when every name shares it', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T02:00:00Z'));
+    try {
+      const at = (day: string, extra: Partial<SignalRow> = {}) => ({ priceDay: day, lastUpdated: '2026-12-11T21:30:00Z', ...extra });
+      const words = (...rows: SignalRow[]) => {
+        const text = render(<ComparisonLab data={{ ...data, signals: rows }} />).container.textContent?.replace(/\u00a0/g, ' ');
+        cleanup();
+        return text;
+      };
+      expect(words(signal('AAA', 40, 70, at('2026-12-11')), signal('BBB', 90, 30, at('2026-12-11')))).toContain('From the latest scan only, on Yahoo Finance prices to Fri 11 Dec. No history');
+      expect(words(signal('AAA', 40, 70, at('2026-12-11')), signal('BBB', 90, 30, at('2026-12-10')))).toContain('From the latest scan only, on Yahoo Finance prices. No history');
+      expect(words(signal('AAA', 40, 70, at('2026-12-11', { sample: true })), signal('BBB', 90, 30, at('2026-12-11')))).toContain('From the latest scan only. No history');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('leads the table with each name\'s price in its own currency and the day\'s move', () => {
     holds('AAA', 'BHP.AX');
     render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 123.45, priceChange1d: -1.25, priceDay: '2026-06-02' }), signal('BHP.AX', 60, 50, { close: 45.1, priceChange1d: 0.8, priceDay: '2026-06-02' })] }} />);

@@ -70,6 +70,14 @@ function moveWords(pct: number): { text: string; tone: Tone } {
 
 const indexWords = (move: Move): string => (move.indexPct === null ? 'No index price' : `Index ${moveWords(move.indexPct).text}`);
 
+const INDEX_NAMES: Record<string, string> = { QQQ: 'Nasdaq-100', 'STW.AX': 'ASX 200' };
+
+/** "the Nasdaq-100 fund", or both when the trades are in two markets. "the index" when none is kept. */
+function indexNames(trades: readonly { indexSymbol: string | null }[]): string {
+  const names = Object.keys(INDEX_NAMES).filter((symbol) => trades.some((trade) => trade.indexSymbol === symbol)).map((symbol) => INDEX_NAMES[symbol]);
+  return names.length ? `the ${names.join(' or ')} fund` : 'the index';
+}
+
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const ideas = (n: number): string => `${n} idea${n === 1 ? '' : 's'}`;
 
@@ -206,7 +214,7 @@ export function PretendTradesCard({ read, onRetry, now = new Date() }: { read: P
     const { lead, note } = countWords(read.counts);
     inside = (
       <>
-        <p className={`mt-[12px] ${kitLabelClass}`}>Against the index, same days</p>
+        <p className={`mt-[12px] ${kitLabelClass}`}>Against {indexNames(read.trades)}, same days</p>
         <p className="mt-[2px] text-title font-bold leading-tight text-ink">{lead}</p>
         <p className="mt-[2px] text-xs text-ink-3">{note}</p>
         <ul aria-label="Your pretend trades, newest first" className="mt-[12px] border-y border-line">
@@ -214,7 +222,7 @@ export function PretendTradesCard({ read, onRetry, now = new Date() }: { read: P
             <IdeaRow key={trade.id} trade={trade} now={now} />
           ))}
         </ul>
-        <p className="pt-[12px] text-xs text-ink-3">Price moves only, before dividends and fees.</p>
+        <p className="pt-[12px] text-xs text-ink-3">Price moves only, from Yahoo Finance, before dividends and fees.</p>
       </>
     );
   } else if (read.state === 'loading') {
