@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const got = vi.hoisted(() => ({ row: {} as Record<string, unknown>, history: vi.fn(), risk: vi.fn() }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ signals: [got.row] }) }));
+const got = vi.hoisted(() => ({ mode: 'supabase', row: {} as Record<string, unknown>, history: vi.fn(), risk: vi.fn() }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ mode: got.mode, signals: [got.row] }) }));
 vi.mock('@/lib/signal-history', () => ({ readSignalHistory: got.history }));
 vi.mock('../paper-risk', () => ({ readPaperRisk: got.risk }));
 
@@ -12,6 +12,7 @@ const RISK = { fact: 'Its biggest fall in the past year was 23%.', from: 'Yahoo'
 
 beforeEach(() => {
   vi.clearAllMocks();
+  got.mode = 'supabase';
   got.row = { symbol: 'NVDA', status: 'strong_setup', score: 80, scoredOn: 'daily', scoredDay: '2026-12-23', priceFinal: true, volumeRatio: 1, distanceFromLow: 40, priceVsSma50: 4 };
   got.history.mockResolvedValue({ strong_setup: { state: 'counted', measured: 119, rose: 61, median: 0, mean: 0, newest: null } });
   got.risk.mockResolvedValue(RISK);
@@ -31,6 +32,17 @@ describe('the evidence above a practice trade', () => {
     got.row.status = 'watch';
     expect((await readPracticeEvidence('NVDA', NOW))?.count).toBeNull();
     expect(got.history).not.toHaveBeenCalled();
+  });
+
+  it('tells prices that were not read from prices that show nothing', async () => {
+    // The last hourly scan's row: its own figures count hours, so no reason is given from them.
+    delete got.row.scoredOn;
+    expect(await readPracticeEvidence('NVDA', NOW)).toMatchObject({ reasons: null, risk: RISK });
+    // With no account every row is read on daily prices.
+    got.mode = 'solo';
+    expect((await readPracticeEvidence('NVDA', NOW))?.reasons).toHaveLength(1);
+    got.row = { ...got.row, scoredOn: 'daily', priceVsSma50: -3 };
+    expect((await readPracticeEvidence('NVDA', NOW))?.reasons).toEqual([]);
   });
 
   it('keeps the rest when the count could not be read', async () => {

@@ -3,6 +3,7 @@
  * 25 Dec 2026): why the name is up, how past strong setups turned out, and one thing that could go wrong. Every line is
  * a fact Lyra already holds, with where it is from. No model writes any of it, and a line with no fact is left out.
  */
+import { isStoredRead } from '@/lib/bar-basis';
 import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { getDashboardData } from '@/lib/data';
 import { ideaCount } from '@/lib/goal-next-idea';
@@ -21,8 +22,8 @@ export interface PracticeFact {
 }
 
 export interface PracticeEvidence {
-  /** What its prices say today, from the scan. Empty when they give no reason. */
-  reasons: PracticeFact[];
+  /** What its volume, 60-day low and 50-day average say, from the scan. Empty when none stands out; null when its daily prices were not read. */
+  reasons: PracticeFact[] | null;
   /** How past strong setups turned out. Only for a name that is one now: of any other the count says nothing. */
   count: PracticeFact | null;
   risk: PracticeFact;
@@ -48,8 +49,9 @@ async function read(symbol: string, now: Date): Promise<PracticeEvidence | null>
   const day = signal.scoredDay ?? priceDayOf(signal);
   const scan = day ? `Lyra's scan, ${dayInWords(day)}` : "Lyra's scan, its day was not read";
   const count = past ? ideaCount(past[STRONG_STATUS]) : null;
+  const solo = data.mode === 'solo';
   return {
-    reasons: watchReasons(signal).map((reason) => ({ fact: reason.long, from: reason.from ?? scan })),
+    reasons: isStoredRead(signal, solo) ? null : watchReasons(signal, solo).map((reason) => ({ fact: reason.long, from: reason.from ?? scan })),
     count: count ? { fact: count, from: 'Track Record, every past strong setup' } : null,
     risk,
   };

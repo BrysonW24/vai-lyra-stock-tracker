@@ -22,9 +22,10 @@ export function PracticeApprove({ run, symbol, tour, unsaved }: { run: BotRun; s
   return (
     <section aria-label="Practice trade checks" className="space-y-3">
       <ListCard title="Why Lyra proposes it" titleLook="label" foot={evidence?.count ? ['Past results do not predict the next one.'] : undefined}>
-        {evidence?.reasons.map(({ fact, from }) => <PlainRow key={fact} tall lead={<Dot />} name={fact} second={from} />)}
+        {evidence?.reasons?.map(({ fact, from }) => <PlainRow key={fact} tall lead={<Dot />} name={fact} second={from} />)}
         {evidence?.count ? <PlainRow tall lead={<Dot />} name={evidence.count.fact} second={evidence.count.from} /> : null}
-        {evidence && !evidence.reasons.length ? <PlainRow tall name="Its prices give no reason today" second="Lyra's scan" /> : null}
+        {evidence?.reasons?.length === 0 ? <PlainRow tall name="Nothing unusual in its volume, 60-day low or 50-day average" second="Lyra's scan" /> : null}
+        {evidence?.reasons === null ? <PlainRow tall name="Its daily prices were not read" second="Lyra could not check its volume, 60-day low or 50-day average" /> : null}
         {evidence ? <PlainRow tall lead={<Dot risk />} name={evidence.risk.fact} second={evidence.risk.from} /> : null}
         {!evidence && !tour ? <PlainRow tall name="The evidence was not read" second="Lyra could not check why, or what could go wrong" /> : null}
         <OpeningRow name="Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>

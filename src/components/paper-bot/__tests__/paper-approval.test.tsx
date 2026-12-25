@@ -171,6 +171,16 @@ it('shows why, the loss at the stop and the share of the account, each above the
   expect(checks().compareDocumentPosition(button(approve)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+it('says whether its daily prices were not read, or were and show nothing', async () => {
+  await openDraft({ ...proposal, evidence: { ...evidence, reasons: null } });
+  expect(checks().textContent).toContain('Its daily prices were not read');
+  expect(checks().textContent).not.toContain('Nothing unusual');
+  cleanup();
+  await openDraft({ ...proposal, evidence: { ...evidence, reasons: [] } });
+  expect(checks().textContent).toContain('Nothing unusual in its volume, 60-day low or 50-day average');
+  expect(checks().textContent).not.toContain('were not read');
+});
+
 it('never makes up a stop, and says so when the evidence was not read', async () => {
   await openDraft(proposal);
   const text = checks().textContent!;
