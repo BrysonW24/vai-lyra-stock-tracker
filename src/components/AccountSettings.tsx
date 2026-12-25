@@ -155,6 +155,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
   // The device kept the change and the account did not: said in its own words, never as Saved.
   const [accountMissed, setAccountMissed] = useState(false);
+  // While the account is being asked: the button says so and takes no second press.
+  const [savingProfile, setSavingProfile] = useState(false);
+  const profileInFlight = useRef(false);
   const [profileProblems, setProfileProblems] = useState<{ name?: string | null; email?: string | null }>({});
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
@@ -324,6 +327,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const currencyWord = savedCurrency === 'unreadable' ? 'Could not be read' : (isSupabaseConfigured() && signedIn === null) || savedCurrency === 'reading' ? 'Reading...' : 'Not set';
 
   async function commitProfile() {
+    if (profileInFlight.current) return;
     setProfileSaveError(null);
     setAccountMissed(false);
     // Nothing is saved, and no tick shows, while a box holds something that cannot be right.
@@ -340,13 +344,18 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
       setProfileSaveError('Check browser storage permissions and try again.');
       return;
     }
-    if (isSupabaseConfigured()) {
+    // A reader with no sign-in has no account to ask: the device's copy is the whole save, and it is done.
+    if (isSupabaseConfigured() && signedIn !== false) {
+      profileInFlight.current = true;
+      setSavingProfile(true);
       // Only what the reader changed goes to the account. The region is a label for this device, never a timezone.
       const taken = await syncAccountProfile({
         ...(touched.current.has('displayName') ? { displayName: profile.displayName } : {}),
         ...(touched.current.has('email') ? { email: profile.email } : {}),
         ...(touched.current.has('baseCurrency') && savedCurrency !== 'unreadable' ? { baseCurrency: profile.baseCurrency } : {}),
       });
+      profileInFlight.current = false;
+      setSavingProfile(false);
       // A signed-in reader is told Saved only once the account has taken it.
       if (!taken && signedIn === true) {
         setProfileSaved(false);
@@ -532,7 +541,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
           </div>
         </section>
         <div className="grid gap-1">
-          <Action block onClick={() => void commitProfile()}>{profileSaveError || accountMissed ? 'Try again' : 'Save'}</Action>
+          <Action block disabled={savingProfile} onClick={() => void commitProfile()}>{savingProfile ? 'Saving...' : profileSaveError || accountMissed ? 'Try again' : 'Save'}</Action>
           <SavedTick show={profileSaved} />
         </div>
         {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}

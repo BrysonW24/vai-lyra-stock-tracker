@@ -4,22 +4,30 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
+let signedIn = true;
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => true,
-  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) } }),
+  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: 'u1' } } : null } }) } }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 let accountTakes = true;
 let saves = 0;
+/** Set to hold the account's answer back: call it to let the answer through. */
+let release: (() => void) | null = null;
+let held = false;
 
 beforeEach(() => {
   installMemoryStorage();
   accountTakes = true;
   saves = 0;
+  signedIn = true;
+  held = false;
+  release = null;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (String(url).startsWith('/api/account') && init?.method === 'POST') {
       saves += 1;
+      if (held) await new Promise<void>((resolve) => { release = resolve; });
       return accountTakes
         ? new Response(JSON.stringify({ ok: true }))
         : new Response(JSON.stringify({ error: 'unavailable' }), { status: 500 });
@@ -66,5 +74,34 @@ describe('Profile saved to an account', () => {
     await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
     expect(screen.queryByRole('alert')).toBeNull();
     expect(saves).toBe(2);
+  });
+
+  it('ticks at once for a visitor with no sign-in, and asks the account nothing', async () => {
+    signedIn = false;
+    held = true;
+    const { AccountSettings } = await import('@/components/AccountSettings');
+    render(<AccountSettings section="profile" />);
+    await waitFor(() => expect(screen.getByRole('link', { name: 'How it works' }).closest('p')?.textContent).toMatch(/^Saved on this device\./));
+    fireEvent.change(within(screen.getByRole('region', { name: 'Profile' })).getByLabelText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // No wait: the tick is there in the same turn as the press.
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(saves).toBe(0);
+  });
+
+  it('says Saving while the account is asked, and sends one save for two quick presses', async () => {
+    await typeAName();
+    held = true;
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    const waiting = await screen.findByRole('button', { name: 'Saving...' });
+    expect((waiting as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText('Saved')).toBeNull();
+    await waitFor(() => expect(release).not.toBeNull());
+    release!();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
+    expect(saves).toBe(1);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 });
