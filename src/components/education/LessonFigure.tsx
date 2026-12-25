@@ -3,6 +3,7 @@ import { ChartKeys, LinesChart, MoveBars, PinShape, type ChartKey } from '@/comp
 import { MarkedChart } from '@/components/ScreenKitMarked';
 import { LessonSketch } from '@/components/education/LessonSketch';
 import { PriceChart } from '@/components/ScreenKitPrice';
+import { PayoffChart } from '@/components/ScreenKitShaded';
 import type { LessonPicture } from '@/lib/lessons';
 
 function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
@@ -43,6 +44,10 @@ function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
         {picture.note ? <p className="mt-[8px] text-small text-ink-2">{picture.note.join(' ')}</p> : null}
       </>
     );
+  }
+  if (picture.kind === 'payoff') {
+    const { even } = picture;
+    return <PayoffChart points={picture.points} label={picture.label} format={(price) => `$${price}`} result={(result) => `${result < 0 ? '-' : ''}$${Math.abs(result)}`} gain={picture.gain} lose={picture.lose} even={even ? () => even : undefined} across={picture.across} />;
   }
   if (picture.kind === 'moves') {
     return <MoveBars words label={picture.label} rows={picture.rows.map(({ name, value }) => ({ name, value, text: `${value > 0 ? '+' : ''}${value}${picture.unit ?? ''}` }))} />;
