@@ -16,7 +16,7 @@ export function InsiderFilingsPanel({ read }: { read: InsiderFilingsRead }) {
   return (
     <section aria-labelledby="ticker-form4" className="terminal-panel rounded-panel p-4">
       <h2 id="ticker-form4" className="text-sm font-semibold text-ink">Insider Form 4 trades</h2>
-      <p className="mt-1 text-xs text-ink-3">Open-market purchases and sales by company insiders, from up to six Form 4 filings in the last 90 days. Grants, option exercises, tax withholding and gifts are left out.</p>
+      <p className="mt-1 text-xs text-ink-3">Open-market purchases and sales by company insiders, from up to six Form 4 filings in the 90 days before they were read. Grants, option exercises, tax withholding and gifts are left out.</p>
       {read.status === 'not-us' ? (
         <p className="mt-2 text-xs text-ink-3">Form 4 is a US filing. SEC EDGAR holds no insider trades for this name.</p>
       ) : read.status === 'unclear' ? (

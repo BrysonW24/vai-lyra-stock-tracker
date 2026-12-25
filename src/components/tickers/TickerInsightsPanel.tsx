@@ -1,20 +1,34 @@
 import { DataMark } from '@/components/phone/DataLabel';
 import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import Link from 'next/link';
-import { CALENDAR_AHEAD_DAYS } from '@/lib/calendar';
+import { CALENDAR_AHEAD_DAYS, daysUntil, marketDays, stillOnItsMarketDay, todayInMarketWords } from '@/lib/calendar';
 import { readWords, sourceWords } from '@/components/calendar/words';
-import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import { CalendarClock } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import type { CalendarEvent } from '@/lib/calendar';
 import { TAP_INLINE } from '@/lib/tap';
 
-function daysFromToday(isoDate: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(`${isoDate}T00:00:00`);
-  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+/** The moment the page is drawn and the reader's own zone, Sydney when none is saved: never the server's day. */
+interface ReaderClock {
+  now?: Date;
+  zone?: string | null;
+}
+
+/** Days from the reader's own day to a calendar date. */
+const daysFromToday = (isoDate: string, { now = new Date(), zone }: ReaderClock) => daysUntil(isoDate, new Date(`${localDayIso(now, zone)}T00:00:00Z`));
+
+/** "today", "in 3d", or "today in New York" when the reader's day has passed it and its market's has not, as the calendar says. */
+function untilWords(event: CalendarEvent, clock: ReaderClock): string {
+  const days = daysFromToday(event.date, clock);
+  return days > 0 ? `in ${days}d` : days === 0 ? 'today' : todayInMarketWords(event).replace(/^T/, 't');
+}
+
+/** "3d ago", or "today" when its market's day is over and the reader's is not. */
+function sinceWords(event: CalendarEvent, clock: ReaderClock): string {
+  const days = -daysFromToday(event.date, clock);
+  return days > 0 ? `${days}d ago` : 'today';
 }
 
 function SampleChip() {
@@ -34,10 +48,10 @@ export interface TickerIntelProps {
 }
 
 /** The next earnings date for a name, as the ticker page has always drawn it: live rows, chipped sample rows on the demo tour only, and a plain line for each state that is neither. */
-export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbol: string; events: CalendarEvent[]; eventsSource: CatalystSource; pageMode: TickerIntelProps['pageMode'] }) {
+export function NextCatalyst({ symbol, events, eventsSource, pageMode, now, zone }: { symbol: string; events: CalendarEvent[]; eventsSource: CatalystSource; pageMode: TickerIntelProps['pageMode'] } & ReaderClock) {
   const showSample = pageMode === 'demo';
   const showEvents = eventsSource === 'live' || (showSample && eventsSource === 'sample');
-  const { nextEarnings, lastEarnings } = earningsFor(symbol, events);
+  const { nextEarnings, lastEarnings } = earningsFor(symbol, events, now);
   const dated = eventsSource === 'live' ? nextEarnings ?? lastEarnings : null;
   // Whose date it is and when it was read, from the event's own stored row; nothing when the row kept no source.
   const from = dated?.source ? (dated.source.readAt ? readWords([dated], null, DEFAULT_DAY_ZONE) : sourceWords(dated)) : null;
@@ -55,13 +69,13 @@ export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbo
         <p className="mt-1 text-xs leading-snug text-ink-title">
           {nextEarnings.title} - {nextEarnings.date}{' '}
           <span className="text-ink-3">
-            ({daysFromToday(nextEarnings.date) === 0 ? 'today' : `in ${daysFromToday(nextEarnings.date)}d`})
+            ({untilWords(nextEarnings, { now, zone })})
           </span>
         </p>
       ) : lastEarnings ? (
         <p className="mt-1 text-xs leading-snug text-ink-2">
           Last reported: {lastEarnings.title} - {lastEarnings.date}{' '}
-          <span className="text-ink-3">({Math.abs(daysFromToday(lastEarnings.date))}d ago)</span>
+          <span className="text-ink-3">({sinceWords(lastEarnings, { now, zone })})</span>
         </p>
       ) : (
         // Name the window and where the dates come from: a bare "no scheduled earnings" read as wrong
@@ -78,24 +92,24 @@ export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbo
   );
 }
 
-/** The next and the last reported earnings for a name from the calendar's events. */
-export function earningsFor(symbol: string, events: CalendarEvent[]): { nextEarnings: CalendarEvent | null; lastEarnings: CalendarEvent | null } {
+/** The next and the last reported earnings for a name. A report is still to come until its own market's day has ended. */
+export function earningsFor(symbol: string, events: CalendarEvent[], now = new Date()): { nextEarnings: CalendarEvent | null; lastEarnings: CalendarEvent | null } {
   const earnings = events.filter((e) => e.type === 'earnings' && e.ticker === symbol);
-  const upcoming = earnings.filter((e) => daysFromToday(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date));
-  const past = earnings.filter((e) => daysFromToday(e.date) < 0).sort((a, b) => b.date.localeCompare(a.date));
+  const days = marketDays(now);
+  const upcoming = earnings.filter((e) => stillOnItsMarketDay(e, days)).sort((a, b) => a.date.localeCompare(b.date));
+  const past = earnings.filter((e) => !stillOnItsMarketDay(e, days)).sort((a, b) => b.date.localeCompare(a.date));
   return { nextEarnings: upcoming[0] ?? null, lastEarnings: past[0] ?? null };
 }
 
 /** The one line under "Next earnings" on the More about screen. */
-export function earningsLine(symbol: string, events: CalendarEvent[], eventsSource: CatalystSource, pageMode: TickerIntelProps['pageMode']): string {
+export function earningsLine(symbol: string, events: CalendarEvent[], eventsSource: CatalystSource, pageMode: TickerIntelProps['pageMode'], clock: ReaderClock = {}): string {
   if (eventsSource === 'unavailable') return 'Did not load';
   const showEvents = eventsSource === 'live' || (pageMode === 'demo' && eventsSource === 'sample');
   if (!showEvents) return 'Calendar not connected';
-  const { nextEarnings, lastEarnings } = earningsFor(symbol, events);
+  const { nextEarnings, lastEarnings } = earningsFor(symbol, events, clock.now);
   if (nextEarnings) {
-    const days = daysFromToday(nextEarnings.date);
-    return `${nextEarnings.date} (${days === 0 ? 'today' : `in ${days}d`})`;
+    return `${nextEarnings.date} (${untilWords(nextEarnings, clock)})`;
   }
-  if (lastEarnings) return `Last reported ${lastEarnings.date} (${Math.abs(daysFromToday(lastEarnings.date))}d ago)`;
+  if (lastEarnings) return `Last reported ${lastEarnings.date} (${sinceWords(lastEarnings, clock)})`;
   return `No earnings date in the next ${CALENDAR_AHEAD_DAYS} days`;
 }

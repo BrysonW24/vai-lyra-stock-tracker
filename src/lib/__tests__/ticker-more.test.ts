@@ -80,6 +80,12 @@ describe('what the closed company rows say, as the render draws them', () => {
     expect(figuresLine({ status: 'ok', fundamentals: figures({ marketCapBillions: null, pe: null }) })).toBe('Reported figures, from the nightly read');
   });
 
+  it('says whose figures they are when the source was kept, and names none beside no figure', () => {
+    const source = { name: 'Finnhub company profile and metrics', url: null, readAt: null };
+    expect(figuresLine({ status: 'ok', fundamentals: figures({ source }) })).toBe('Market cap $4.45T · P/E 52.3x · Finnhub');
+    expect(figuresLine({ status: 'ok', fundamentals: figures({ marketCapBillions: null, pe: null, source }) })).toBe('Reported figures, from the nightly read');
+  });
+
   it('says a failed read failed, and says when nothing is stored', () => {
     expect(figuresLine({ status: 'unavailable' })).toBe('Did not load');
     expect(figuresLine({ status: 'none' })).toBe('None stored yet');
@@ -95,6 +101,14 @@ describe('what the closed company rows say, as the render draws them', () => {
     filings: [
       { filed: '2026-12-05', url: 'https://www.sec.gov/a', read_at: null, transactions: sides.map((side) => ({ date: '2026-12-01', side, shares: 100, price_usd: 120, value_usd: 12000 })) },
     ],
+  });
+
+  it('ends the 90 days on the Sydney day the trades were read, so an old read never says "the last 90 days"', () => {
+    const read = { ...trades(['sell'], 2), predictedAt: '2026-11-10T20:00:00Z' } as InsiderFilingsRead;
+    expect(insiderLine(read, { dated: true })).toBe('1 sale in the 90 days to 11 Nov 2026, more not read');
+    expect(insiderLine(trades([]), { dated: true })).toBe('No open-market trades in the 90 days to 12 Dec 2026');
+    expect(insiderLine(null, { dated: true })).toBe('Open-market trades in the last 90 days');
+    expect(insiderLine({ status: 'unavailable' }, { dated: true })).toBe('Did not load');
   });
 
   it('counts the open-market purchases and sales on Insider trades', () => {

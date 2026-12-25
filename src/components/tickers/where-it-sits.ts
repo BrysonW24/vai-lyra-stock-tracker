@@ -1,4 +1,5 @@
 import type { RankAnswer, SizeRank } from '@/lib/ingestion/size-rank';
+import { dayLabel } from '@/lib/local-day';
 import { NO_FIGURE_WORDS } from '@/lib/sec/company-value';
 import { usdShort } from './what-is-new';
 
@@ -30,6 +31,13 @@ export const worthWords = (usd: number): string => (usd >= 999_500_000_000 ? `US
 export function ofWords({ of, withoutSize, industry, usd }: SizeRank): string {
   const those = withoutSize > 0 ? `of the ${of} companies whose size Lyra knows` : `of ${of} companies Lyra scans`;
   return `${those} in ${industryWords(industry)}, worth ${worthWords(usd)}`;
+}
+
+/** The days of the prices behind the sizes compared, or that one of them is not known. */
+export function pricesWords(pricesOn: SizeRank['pricesOn']): string {
+  if (!pricesOn) return 'The day of some of the prices compared is not known';
+  const { from, to } = pricesOn;
+  return from === to ? `Prices compared are from ${dayLabel(from)}` : `Prices compared are from ${dayLabel(from)} to ${dayLabel(to)}`;
 }
 
 /** Why there is no place, in a line, or null when there is nothing to say. */

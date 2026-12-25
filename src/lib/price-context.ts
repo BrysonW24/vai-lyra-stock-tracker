@@ -29,7 +29,9 @@ export interface PriceContext {
   others: number;
   /** Where it sits among them. */
   place: 'dearer' | 'middle' | 'cheaper';
-  /** This name's own figures: the day they were stored and where they came from. The others' are at most a week old. */
+  /** The oldest and newest day the others' figures were stored. Absent when the day of any of them was not kept. */
+  othersAsOf?: { from: string; to: string };
+  /** This name's own figures: the day they were stored and where they came from. */
   asOf?: string;
   source?: string;
 }
@@ -50,14 +52,17 @@ export function priceContext(symbol: string, rows: readonly PriceRow[]): PriceCo
   if (!measure) return null;
   const read = (row: PriceRow) => (measure === 'profit' ? row.pe : row.priceToSales);
   const value = read(own)!;
-  const others = rows.filter((row) => row.symbol !== symbol).map(read).filter(usable).sort((a, b) => a - b);
+  const compared = rows.filter((row) => row.symbol !== symbol && usable(read(row)));
+  const others = compared.map(read).filter(usable).sort((a, b) => a - b);
   if (others.length < MIN_OTHERS) return null;
   const half = others.length / 2;
   const middle = others.length % 2 ? others[Math.floor(half)]! : (others[half - 1]! + others[half]!) / 2;
   const below = others.filter((other) => other < value).length / others.length;
   const above = others.filter((other) => other > value).length / others.length;
+  const days = compared.flatMap((row) => row.asOf ?? []).sort();
   return {
     measure, value, middle, others: others.length, place: below >= MOST ? 'dearer' : above >= MOST ? 'cheaper' : 'middle',
+    ...(days.length === compared.length ? { othersAsOf: { from: days[0]!, to: days.at(-1)! } } : {}),
     ...(own.asOf ? { asOf: own.asOf } : {}), ...(own.source ? { source: own.source } : {}),
   };
 }
@@ -75,9 +80,19 @@ export function priceLines({ measure, value, middle, others, place }: PriceConte
   ];
 }
 
+/** A stored source in the words the page uses: "Finnhub". */
+export const sourceName = (source: string | null | undefined) => (source?.startsWith('Finnhub') ? 'Finnhub' : source);
+
+/** The days the other names' figures were stored: "the other names stored Mon 14 Dec to Sat 19 Dec". */
+export function othersFrom({ othersAsOf }: Pick<PriceContext, 'othersAsOf'>): string {
+  if (!othersAsOf) return 'the other names as last stored';
+  const { from, to } = othersAsOf;
+  return `the other names stored ${dayLabel(from)}${from === to ? '' : ` to ${dayLabel(to)}`}`;
+}
+
 /** Where this name's own figures came from and the day they were stored: "Finnhub, stored Sat 19 Dec". Null when neither was kept. */
 export function priceFrom({ source, asOf }: Pick<PriceContext, 'source' | 'asOf'>): string | null {
-  const name = source?.startsWith('Finnhub') ? 'Finnhub' : source;
+  const name = sourceName(source);
   const day = asOf && /^\d{4}-\d\d-\d\d$/.test(asOf) ? dayLabel(asOf) : null;
   if (name && day) return `${name}, stored ${day}`;
   return name ?? (day ? `Stored ${day}` : null);

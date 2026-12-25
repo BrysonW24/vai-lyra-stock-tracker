@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { SignalRow, TickerSetting } from '@/types/scanner';
 import { CompanyCard, CompanyUnread } from './CompanyCard';
 import { readCompany } from './read-company';
-import { exchangeWords, noPlaceWords, ofWords, placeWords } from './where-it-sits';
+import { exchangeWords, noPlaceWords, ofWords, placeWords, pricesWords } from './where-it-sits';
 
 const TITLE = 'Where it sits';
 
@@ -51,6 +51,7 @@ export function WhereItSitsCard({ sits, exchange, answer }: { sits?: CompanyFact
         {rank ? (
           <>
             <span className="block">{`Size is its latest price times the shares it reported on ${writtenDay(rank.sharesOn)}`}</span>
+            <span className="block">{pricesWords(rank.pricesOn)}</span>
             <span className="block">Industry named by SEC</span>
           </>
         ) : null}

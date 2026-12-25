@@ -17,5 +17,5 @@ export async function InsiderCount({ symbol }: { symbol: string }) {
   const held = await cacheGet<boolean>(failedKey);
   const read = held ? FAILED : await getInsiderFilings(symbol).catch(() => FAILED);
   if (!held && read.status === 'unavailable') await cacheSet(failedKey, true, RETRY_SECONDS);
-  return <span className={read.status === 'unavailable' ? 'text-negative' : undefined}>{insiderLine(read)}</span>;
+  return <span className={read.status === 'unavailable' ? 'text-negative' : undefined}>{insiderLine(read, { dated: true })}</span>;
 }

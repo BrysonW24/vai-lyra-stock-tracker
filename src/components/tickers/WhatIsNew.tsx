@@ -23,7 +23,7 @@ export function WhatIsNewCard({ items, numbers = {}, olderHref }: { items: reado
     <div data-testid="ticker-what-is-new">
       <ListCard title="What is new">
         {items.map((item) => (
-          <HeadlineRow key={item.id} number={numbered ? numbers[item.id] ?? null : undefined} title={item.title} meta={item.meta} href={item.href} external whole valueUnder={Boolean(item.purpose)} value={item.value} valueNote={item.value ? item.valueNote : undefined} />
+          <HeadlineRow key={item.id} number={numbered ? numbers[item.id] ?? null : undefined} title={item.title} meta={item.meta} href={item.href} external whole valueUnder={item.kind === 'contract'} value={item.value} valueNote={item.value ? item.valueNote : undefined} />
         ))}
         {olderHref ? <HeadlineRow number={numbered ? null : undefined} title="Everything older" href={olderHref} /> : null}
       </ListCard>
