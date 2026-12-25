@@ -56,6 +56,9 @@ const FRAMES: Frame[] = [
   },
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
+  // A company with something stored for every card its page has.
+  { name: 'stock-page', path: '/tickers/PLTR', chart: main, noMap: true },
+
   { name: 'heat-home', path: '/', chart: (page) => page.locator('[data-market-map]') },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
@@ -69,6 +72,7 @@ const FRAMES: Frame[] = [
   },
   { name: 'heat-portfolio', path: '/portfolio', chart: (page) => page.getByRole('region', { name: 'What you hold, by size' }) },
   { name: 'heat-one-holding', path: '/portfolio', user: reader('one-name-reader@example.test'), chart: (page) => page.getByText('there is nothing to compare yet'), noMap: true },
+  { name: 'stock-events', path: '/tickers/PLTR/events', chart: main, noMap: true },
   { name: 'heat-states', path: '/visual-library', chart: (page) => page.locator('[data-heat-states]') },
 ];
 

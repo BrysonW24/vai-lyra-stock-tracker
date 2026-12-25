@@ -72,6 +72,24 @@ it('shows on the first view too, from the read of the accounts the page makes an
   expect(await resultsMayCome(SYMBOL)).toBe(false);
 });
 
+it('ends with Everything older on the first view too, once older quarters came with the results', async () => {
+  expect(await page(SYMBOL)).not.toContain('Everything older');
+  mocks.kept.clear();
+  vi.stubGlobal('fetch', async (url: string | URL | Request) => Response.json(String(url).endsWith('company_tickers.json')
+    ? { 0: { cik_str: 11, ticker: SYMBOL } }
+    : { cik: 11, facts: { 'us-gaap': { Revenues: { units: { USD: [
+      { ...fact('2025-04-01', '2025-06-30', 200_000_000, '2025-08-01', '0000000011-25-000002'), fy: 2025, fp: 'Q2' },
+      { ...fact('2025-07-01', '2025-09-30', 338_000_000, '2025-11-01', '0000000011-25-000003'), fy: 2025 },
+      { ...fact('2026-04-01', '2026-06-30', 180_000_000, '2026-08-01', '0000000011-26-000002'), fp: 'Q2' },
+      fact('2026-07-01', '2026-09-30', 412_000_000, '2026-11-01', '0000000011-26-000003'),
+    ] } } } } }));
+  const first = await page(SYMBOL);
+  expect(first).toContain('Sales up 22% on a year earlier');
+  expect(first).not.toContain('Sales down 10% on a year earlier');
+  expect(first).toContain('Everything older');
+  expect(first).toContain(`href="/tickers/${SYMBOL}/events"`);
+});
+
 it('still shows on a first view whose database answers after SEC has been read', async () => {
   let answer = () => {};
   mocks.database = new Promise((done) => { answer = done; });

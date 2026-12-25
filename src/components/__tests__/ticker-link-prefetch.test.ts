@@ -23,6 +23,8 @@ const OWN: Record<string, number> = {
   // The who row opens More about the name on show, and Back on that screen returns to it: neither prefetches.
   // More about also draws the names Lyra scores now as link chips, for a name it does not score.
   'app/tickers/[symbol]/more/page.tsx': 2,
+  // Back on the full list of events returns to the name it is about.
+  'app/tickers/[symbol]/events/page.tsx': 1,
   // A story opened from the ticker page goes back to that name.
   'app/intelligence/[story]/page.tsx': 1,
   'components/TickerDetail.tsx': 1,

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
 import { dotsFor, readDoing } from '@/components/tickers/read-doing';
+import { eventsNow, readEvents, type EventsRead } from '@/components/tickers/read-events';
 import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { NewItem } from '@/components/tickers/what-is-new';
 
@@ -12,10 +13,11 @@ import type { NewItem } from '@/components/tickers/what-is-new';
  *
  * Three of the drawn kinds are read today: an insider's purchase, a US government contract and a scanned US name's
  * latest results. Deals and money raised have no source yet, so they have no row. `numbers` is the dot on the price line each
- * row starts with, by the row's id: a row without one keeps the space, and with none at all the rows start at the edge. "Everything older" has nothing behind it yet. A card with no row is left out.
+ * row starts with, by the row's id: a row without one keeps the space, and with none at all the rows start at the edge. "Everything older" ends the
+ * card when the full list has something this card does not, and opens that list. A card with no row is left out.
  */
-export function WhatIsNewCard({ items, numbers = {} }: { items: readonly NewItem[]; numbers?: Record<string, number> }) {
-  if (items.length === 0) return null;
+export function WhatIsNewCard({ items, numbers = {}, olderHref }: { items: readonly NewItem[]; numbers?: Record<string, number>; olderHref?: string }) {
+  if (items.length === 0 && !olderHref) return null;
   const numbered = items.some((item) => numbers[item.id] !== undefined);
   return (
     <div data-testid="ticker-what-is-new">
@@ -23,6 +25,7 @@ export function WhatIsNewCard({ items, numbers = {} }: { items: readonly NewItem
         {items.map((item) => (
           <HeadlineRow key={item.id} number={numbered ? numbers[item.id] ?? null : undefined} title={item.title} meta={item.meta} href={item.href} external whole valueUnder={Boolean(item.purpose)} value={item.value} valueNote={item.value ? item.valueNote : undefined} />
         ))}
+        {olderHref ? <HeadlineRow number={numbered ? null : undefined} title="Everything older" href={olderHref} /> : null}
       </ListCard>
     </div>
   );
@@ -35,14 +38,21 @@ export function WhatIsNewCard({ items, numbers = {} }: { items: readonly NewItem
  * A name whose accounts were not kept shows its other rows at once, and its results join them when the page has read them.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  const [items, more] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol)]);
-  if (items.length === 0 && !more) return null;
+  const [items, more, all] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol), readEvents(symbol).catch(() => null)]);
+  const olderHref = olderPage(symbol, items, all);
   const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
-  const card = <WhatIsNewCard items={items} numbers={numbers} />;
+  const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} />;
   return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} /></Suspense> : card;
 }
 
-/** Results have no dot on the price line, so the other rows keep their numbers when it joins them. */
+/** Results have no dot on the price line, so the other rows keep their numbers when it joins them. Older quarters came with them, so the full list is looked at again. */
 async function WithResults({ symbol, numbers }: { symbol: string; numbers: Record<string, number> }) {
-  return <WhatIsNewCard items={await readRowsWithResults(symbol)} numbers={numbers} />;
+  const items = await readRowsWithResults(symbol);
+  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, await eventsNow(symbol).catch(() => null))} />;
+}
+
+/** The page of every event, when it has something this card does not. */
+function olderPage(symbol: string, items: readonly NewItem[], all: EventsRead | null): string | undefined {
+  const shown = new Set(items.map((item) => item.id));
+  return all?.items.some((item) => !shown.has(item.id)) ? `/tickers/${encodeURIComponent(symbol)}/events` : undefined;
 }

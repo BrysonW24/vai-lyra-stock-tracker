@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { goalRows } from './goal-rows.mjs';
 import { worldRows } from './world-rows.mjs';
+import { companyRows } from './company-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STAND_IN_PORT = 54399;
@@ -165,6 +166,7 @@ export function openScan(tables, scan, now) {
       });
     }
   }
+  Object.assign(tables, companyRows(scan, now));
   tables.company_values = scan.names.map(([symbol, , price, , , worth, perDollar]) => {
     const shares = (worth ?? 100) * 1e9 / price;
     const loss = perDollar === 'loss';
