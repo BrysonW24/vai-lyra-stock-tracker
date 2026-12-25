@@ -72,6 +72,12 @@ describe('reading past setups', () => {
     expect(agreed.points[140]).toBeCloseTo(14, 5);
     expect(agreed.to).toBe(after[139]!.candle_time);
     // No stored close is down 9%, and three weeks have not been stored: no line rather than a line that disagrees.
+    // An exchange with a shorter day: the measured close is the 120th, and the 138th only comes near it.
+    const shorter = after.map((bar, at) => ({ ...bar, close: at === 119 ? 107 : at === 137 ? 107.04 : 90 }));
+    expect(toPastSetup(row('AAA', SIGNAL, { return_20d: 7 }), [...before, ...shorter], null)!.after!.to).toBe(after[119]!.candle_time);
+    // Two closes that agree equally: the one nearer the usual place, the 140th.
+    const twice = after.map((bar, at) => ({ ...bar, close: at === 104 || at === 137 ? 107 : 90 }));
+    expect(toPastSetup(row('AAA', SIGNAL, { return_20d: 7 }), [...before, ...twice], null)!.after!.to).toBe(after[137]!.candle_time);
     expect(toPastSetup(row('AAA', SIGNAL, { return_20d: -9 }), [...before, ...after], null)!.after).toBeNull();
     expect(toPastSetup(row('AAA', SIGNAL, { return_20d: 5 }), [...before, ...after.slice(0, 60)], null)!.after).toBeNull();
   });

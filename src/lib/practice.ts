@@ -97,16 +97,18 @@ const barsOf = (candles: readonly StoredCandle[]): Bar[] =>
 
 /**
  * The move after a signal as a line that ends on its measured 20-day figure. The engine picks that close by the
- * exchange's calendar, so it is found here by its figure, never by counting closes; where no stored close
- * agrees there is no line, so a picture never says something other than the figure beside it.
+ * exchange's calendar, so it is found here by its figure, never by counting closes: the close that agrees best,
+ * and nearness to the usual place only parts two that agree equally. Where no stored close agrees there is no line, so a picture never says something other than the figure beside it.
  */
 function moveAfter(entry: number, bars: readonly Bar[], d20: number): PastSetup['after'] {
   const points = bars.map((bar) => ((bar.close - entry) / entry) * 100);
+  const gap = (at: number) => Math.abs(points[at]! - d20);
+  const away = (at: number) => Math.abs(at - AFTER_20_DAYS.usual);
   let end = -1;
-  points.forEach((point, at) => {
-    if (at < AFTER_20_DAYS.least || Math.abs(point - d20) > AGREES) return;
-    if (end < 0 || Math.abs(at - AFTER_20_DAYS.usual) < Math.abs(end - AFTER_20_DAYS.usual)) end = at;
-  });
+  for (let at = AFTER_20_DAYS.least; at < points.length; at += 1) {
+    if (gap(at) > AGREES) continue;
+    if (end < 0 || gap(at) < gap(end) || (gap(at) === gap(end) && away(at) < away(end))) end = at;
+  }
   return end < 0 ? null : { points: [0, ...points.slice(0, end + 1)], to: bars[end]!.time };
 }
 
