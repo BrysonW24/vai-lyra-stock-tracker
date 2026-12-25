@@ -36,8 +36,8 @@ export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
     read.status === 'stated'
       ? { label: `${formatRate(plan.targetValue)} a year would come to`, value: money(roundly(read.endAmount!)), note: `By ${monthWords(plan.targetDate!)}, if every year matched it` }
       : read.status === 'needs'
-        ? { label: 'This target needs', value: `${formatRate(read.yearlyPct!)} a year`, note: `Growth has to add ${money(read.fromGrowth!)}` }
-        : { label: 'This target needs', value: 'No growth', note: 'What you add reaches it' };
+        ? { label: "This target needs, from today's money", value: `${formatRate(read.yearlyPct!)} a year`, note: `Growth has to add ${money(read.fromGrowth!)}` }
+        : { label: "This target needs, from today's money", value: 'No growth', note: 'What you add reaches it' };
   return (
     <section aria-label="What it needs" className={CARD}>
       <div className="px-[16px] pb-[8px] pt-[12px]"><HeadlineFigure {...figure} /></div>

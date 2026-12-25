@@ -37,6 +37,15 @@ describe('the one return on Portfolio', () => {
     expect(card.lines).toContain('The same money in the S&P 500 came to +30.0%.');
   });
 
+  it('says why it can differ from the gain on the average price, only to someone who sold part of a holding', () => {
+    const said = 'When you sell part of a holding, your oldest shares count as sold first here, while "Since you bought" uses the average price you paid, so the two can differ.';
+    expect(read({ sold: sales([gone({ symbol: 'NVDA' })]) }).lines).toContain(said);
+    // Another name sold in full, no sale at all, or nothing left: there is nothing to differ from.
+    expect(read().lines).not.toContain(said);
+    expect(read({ sold: sales() }).lines).not.toContain(said);
+    expect(read({ holdings: [], sold: sales([gone({ symbol: 'NVDA' })]) }).lines).not.toContain(said);
+  });
+
   it('says where its figures are from and their day', () => {
     const { facts } = read();
     expect(facts).toContain('Your shares: prices at the last close, Wed 23 Dec, Yahoo Finance.');

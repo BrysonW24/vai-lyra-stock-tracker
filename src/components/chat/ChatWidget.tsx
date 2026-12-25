@@ -421,7 +421,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   }, [open]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, status]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
@@ -1225,7 +1225,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px]">
+            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] motion-safe:scroll-smooth">
               {empty && (
                 <div className="space-y-3">
                   {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}

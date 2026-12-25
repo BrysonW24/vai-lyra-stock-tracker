@@ -1,0 +1,7 @@
+{
+  "title": "A sale's fee comes off your cash",
+  "highlights": [
+    "Without an account, a logged sale now takes its brokerage fee off your saved cash. Before, the fee was added to it. Sales you logged earlier with a fee are not changed."
+  ],
+  "bump": "patch"
+}

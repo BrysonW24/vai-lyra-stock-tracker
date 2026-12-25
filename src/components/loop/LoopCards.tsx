@@ -71,7 +71,7 @@ export function LoopSteps({ on }: { on: [boolean, boolean, boolean, boolean] }) 
 function Head({ step, href, tag, meta }: { step: number; href: string; tag?: { label: string; kind?: TagKind }; meta?: string }) {
   const { name, icon, group } = STEPS[step];
   return (
-    <ul>
+    <ul className="px-[16px]">
       <HeadlineRow title={name} icon={icon} group={group} href={href} tag={tag} meta={meta} metaWraps />
     </ul>
   );
@@ -148,7 +148,7 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
   return (
     <section className={CARD} data-loop-card="idea">
       <Head step={1} href={`/tickers/${idea.symbol}`} />
-      <ul>
+      <ul className="px-[16px]">
         <TickerRow
           symbol={idea.symbol}
           company={idea.company}
@@ -262,7 +262,7 @@ export function LoopPaidCard({ state, result, counts, countsTo = null }: { state
       <div className={PAD}>
         {sold ? (
           // Sold: the answer is the sale's own move. What the share did afterwards is drawn under it, and is not money made.
-          <HeadlineFigure label={`${answer} ${result.symbol}, sold ${shortDay(sold.on)}`} value={sold.pct === null ? 'No price' : signedPct(sold.pct)} note={`The share since you bought: ${signedPct(result.pct)} after ${span}`} />
+          <HeadlineFigure label={`${answer} ${result.symbol}, sold ${shortDay(sold.on)}`} value={sold.pct === null ? (sold.splitsUnread ? 'Not known' : 'No price') : signedPct(sold.pct)} note={`The share since you bought: ${signedPct(result.pct)} after ${span}`} />
         ) : result.money ? (
           <HeadlineFigure label={`${answer} ${result.symbol}, ${wholeMoneyNamed(result.money.from, result.currency)} became`} value={wholeMoneyNamed(result.money.to, result.currency)} note={`After ${span}`} />
         ) : (

@@ -153,6 +153,23 @@ describe('a practice account that could not be read', () => {
     expect(await factors()).toEqual(['Average position ~15% of capital vs your 10% stated cap.']);
   });
 
+  it('names the cash saved in setup when that is what was not read, and never says no risk was set', async () => {
+    world.constraints = { unread: true };
+    world.tables.paper_trades = trades;
+    const twin = await loadTwinReflection(NOW);
+    const line = "Lyra could not read the cash you saved in setup just now, so your average position isn't counted here.";
+    expect(twin?.reconciliation.factors).toEqual([line]);
+    expect(twin?.observations).toContain(line);
+    expect(twin?.reconciliation.summary).toContain('could not be read just now');
+    expect(twin?.reconciliation.summary).not.toContain('not set');
+  });
+
+  it('still says no risk was set for a reader whose settings were read and hold none', async () => {
+    world.constraints = { cashAvailable: 50_000, baseCurrency: 'AUD' };
+    world.tables.paper_trades = trades;
+    expect((await loadTwinReflection(NOW))?.reconciliation.summary).toContain('is not set');
+  });
+
   it('says nothing about it when there is no practice trade to measure', async () => {
     world.constraints = saved;
     world.tables.watchlist_items = [{ symbol: 'NVDA' }, { symbol: 'AMD' }, { symbol: 'MSFT' }];

@@ -100,6 +100,8 @@ export interface AccountPosition {
   unrealisedPnlPct: number;
   /** No scan price: marked at entry, so the P/L is fees only. */
   priceMissing?: boolean;
+  /** Set with `priceMissing`: there is a price, and the share's splits since the buy could not be read. */
+  splitsUnread?: boolean;
   /** The currency its two prices are in; null when Lyra cannot name it. The value and profit are in the account's. */
   currency?: 'USD' | 'AUD' | null;
   /** No rate into the account's currency: listed in its own, and in none of the totals. */
@@ -137,8 +139,10 @@ export interface Account {
   currency?: string;
   /** The rates shares were turned into it at, each with its trading day. */
   rates?: Array<{ rate: number; from: string; to: string; session: string }>;
-  /** Shares, held or sold, that no total holds because Lyra had no rate for them. */
+  /** Shares, held or sold, that no total holds: no rate, or a sale whose result is not known. */
   notCounted?: string[];
+  /** Those of `notCounted` sold with share splits that could not be read. */
+  splitsUnread?: string[];
   /** The site has accounts and nobody is signed in: a fill made now is saved nowhere. */
   signedOut?: boolean;
   /** The session the positions' prices are from, one for each exchange. Absent when none is priced. */

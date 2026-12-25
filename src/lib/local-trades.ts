@@ -164,8 +164,9 @@ function holdingAfterTrade(log: LocalTradeLog, saved: LocalHolding | undefined):
     quantity: q1,
     averageBuyPrice: a1,
     ...(existing?.notes !== undefined ? { notes: existing.notes } : {}),
-    // The lot keeps its fee and the day it was first bought; a typed fee adds to the lot's fees.
-    ...(log.fee ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
+    // The lot keeps its fees and the day it was first bought, and a buy's own fee is added to them. A sale's fee came out
+    // of the money it brought in, so it is no part of what the shares still held cost (as on an account, migration 149).
+    ...(log.fee && log.side === 'buy' ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
     // The same rule as the account (migration 131): the purchase day only moves EARLIER, and only on a buy. More shares
     // never make a held lot newer, and the day of a sale says nothing about when the shares were bought. Shares held
     // with no day keep none: the day of a new buy is not theirs, and would be shown as certain.
@@ -303,6 +304,9 @@ interface CashPlan {
   why?: string;
 }
 
+/** What a trade does to cash. A fee is paid either way: on top of a buy, and out of what a sale brings in (as migration 149). */
+const cashOf = (side: 'buy' | 'sell', notional: number, fee: number) => (side === 'buy' ? -(notional + fee) : notional - fee);
+
 /**
  * What a trade does to the saved cash. The same currency moves it by cash_delta. Another currency is
  * converted at the rate the holdings use, and the rate and its day go on the log. With no saved cash
@@ -377,7 +381,7 @@ export async function previewTradeCash(input: { side: 'buy' | 'sell'; symbol: st
   const tradeIn = tradeCurrency(symbol);
   const fee = typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
   const notional = Math.round(input.shares * input.price * 10_000) / 10_000;
-  const cashDelta = (input.side === 'buy' ? -1 : 1) * (notional + fee);
+  const cashDelta = cashOf(input.side, notional, fee);
   const plan = await planCash(cashDelta, tradeIn, input.tradedOn);
   const cashIn = plan.fields.cash_currency ?? '';
   if (plan.refusal) return { kind: 'too-big', amount: Math.abs(plan.fields.cash_moved ?? cashDelta), cashIn };
@@ -494,7 +498,7 @@ export async function addLocalTradeLog(input: {
   const fee = typed && typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
   // A unit that is not a currency code (London's pence) is left unnamed, never read as dollars.
   const currency = tradeCurrency(symbol, quoted);
-  const cashDelta = (side === 'buy' ? -1 : 1) * (notional + fee);
+  const cashDelta = cashOf(side, notional, fee);
   const plan = await planCash(cashDelta, currency, tradedOn);
   if (plan.refusal) {
     input.onRefused?.(plan.refusal, 'shares');

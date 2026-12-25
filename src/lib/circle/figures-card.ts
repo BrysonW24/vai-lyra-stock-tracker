@@ -10,18 +10,23 @@ import type { InstrumentMove } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
 import { dayPeriod, formatChange, sessionLabel, unfinishedWords } from '@/lib/world/text';
 
-/** Why no answer can be written. Each is its own message: "in a few minutes" is only true of the first. */
-export type CannotWrite = 'busy' | 'used_up' | 'off';
+/**
+ * Why no answer can be written. Each is its own message: "in a few minutes" alone is only true of `busy`.
+ * `unsure` is when the providers did not say which it is, so the reply covers both, in the app's words (ai/failures.ts).
+ */
+export type CannotWrite = 'busy' | 'used_up' | 'unsure' | 'off';
 
 const HEAD: Record<CannotWrite, string> = {
   busy: "I can't write an answer just now",
   used_up: "Today's free answers are used up for everyone",
+  unsure: "Lyra's free answers are busy or used up for the moment",
   off: "I can't write answers yet",
 };
 
 const WHEN: Record<CannotWrite, string> = {
   busy: 'Ask again in a few minutes.',
   used_up: 'They come back at 11am Sydney (10am in winter).',
+  unsure: 'Try again in a few minutes - the daily allowance resets at 11am Sydney time (10am in winter).',
   off: "Lyra's free AI isn't switched on yet.",
 };
 
@@ -35,7 +40,7 @@ export interface FiguresCard {
   html: string;
   /** The same words with no markup: what is kept as the chat's own turn. */
   text: string;
-  /** A second try can help: only when the answer failed for being busy. */
+  /** A second try can help: not once the day is used up, or while the free AI is off. */
   askAgain: boolean;
 }
 
@@ -98,5 +103,5 @@ export function figuresCard(moves: InstrumentMove[], why: CannotWrite): FiguresC
   const dated = rows.length > 0 && day !== null ? `${escapeHtml(sessionLabel(day))} close · ` : '';
   // The head and the lines under the rows are this file's own words: no markup in them to escape.
   const html = [`<b>${HEAD[why]}</b>`, '', ...(rows.length ? rows : [NO_FIGURES]), WHEN[why], `<i>${dated}${RESEARCH_SUFFIX}</i>`].join('\n');
-  return { html, text: plain(html), askAgain: why === 'busy' };
+  return { html, text: plain(html), askAgain: why === 'busy' || why === 'unsure' };
 }

@@ -69,4 +69,12 @@ describe('/goal/set', () => {
     expect(screen.queryByLabelText('Target')).toBeNull();
     expect(text()).toContain('your goal');
   });
+  it('with no goal and a currency that could not be read, says so and never asks for one', async () => {
+    at.saved = { state: 'none' };
+    at.money = { unread: true };
+    render(await SetGoalPage());
+    expect(text()).toContain('could not load your cash and currency');
+    expect(text()).not.toContain('Choose it first');
+    expect(screen.queryByLabelText('Target')).toBeNull();
+  });
 });

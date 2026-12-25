@@ -106,7 +106,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
 
   return (
     // id="goal": where the "Behind pace" action and the /goal Telegram reply send a reader to change the goal.
-    <section id="goal" className="terminal-panel glass-hero scroll-mt-20 overflow-hidden rounded-panel">
+    <section id="goal" data-holds-place className="terminal-panel glass-hero scroll-mt-20 overflow-hidden rounded-panel">
       {/* Goal header */}
       <div className="border-b border-line px-3 py-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -217,12 +217,12 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
             return (
               <li key={a.id}>
                 {a.href ? <Link prefetch={false} href={a.href} className="block transition hover:brightness-125">{body}</Link> : body}
-                {/* "Has a setup open" is the score talking, so the label says what the score is worth. It is a link, so it sits under the card's own link, never inside it. */}
-                {a.kind === 'add_opportunity' ? <ScoreLabel /> : null}
               </li>
             );
           })}
         </ul>
+        {/* "Has a setup open" is the score talking. Said once under the list, never on each card, and never inside a card's link. */}
+        {actions.some((a) => a.kind === 'add_opportunity') ? <ScoreLabel /> : null}
 
         {/* Orientation - a true two-sided read across the names you hold AND watch: good and bad. */}
         {orientation && (orientation.opportunities.length > 0 || orientation.risks.length > 0) && (

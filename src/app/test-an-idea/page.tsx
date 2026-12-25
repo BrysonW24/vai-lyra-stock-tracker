@@ -14,6 +14,7 @@ import { readTodaysIdea } from '@/lib/loop/read-idea';
 import { aheadBehind, checkedTo, latestResult, tryingNow } from '@/lib/loop/trades';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { readPretendTrades, type PretendTradesRead } from '@/lib/trading/pretend-trades';
+import { readTradeSplits } from '@/lib/trading/trade-splits-read';
 
 export const metadata = { title: 'Test an idea' };
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,7 @@ export default async function TestAnIdeaPage() {
   const [idea, trades]: [TodaysIdea, PretendTradesRead] = mine && client && user
     ? await Promise.all([
         readTodaysIdea(client, user.id, now.getTime()).catch((): TodaysIdea => ({ state: 'failed' })),
-        readPretendTrades(client, user.id, now).catch((): PretendTradesRead => ({ state: 'failed' })),
+        readPretendTrades(client, user.id, now, readTradeSplits).catch((): PretendTradesRead => ({ state: 'failed' })),
       ])
     : [{ state: 'none' }, { state: 'none' }];
 

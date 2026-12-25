@@ -93,9 +93,18 @@ export function formatCompactCurrency(value: number, currency = 'USD'): string {
   return formatCurrency(value, currency);
 }
 
-/** A price or level in its listing's currency: BHP.AX in A$, a US name in $, any other a plain number. */
+/**
+ * What one share costs: "US$182.40", "A$45.10". A US price says "US", since it is read beside totals in Australian
+ * dollars, where a bare "$" can be taken for either. A currency Lyra could not tell stays a plain number.
+ */
+export function formatSharePrice(value: number, currency: string): string {
+  const plain = formatCurrency(value, currency);
+  return currency === 'USD' ? plain.replace('$', 'US$') : plain;
+}
+
+/** A price or level in its listing's currency: BHP.AX in A$, a US name in US$, any other a plain number. */
 export function formatListingPrice(value: number, symbol: string): string {
-  return formatCurrency(value, tradeCurrency(symbol));
+  return formatSharePrice(value, tradeCurrency(symbol));
 }
 
 /**

@@ -71,7 +71,7 @@ export interface PointsAgainst {
 export interface DidItPay {
   /**
    * What leads the page. 'result': a kept result, or the sale's. 'waiting': no result yet, so the page shows
-   * when each check is due and no answer. 'sold_no_price': sold, and the sale's price is missing, so the reader's
+   * when each check is due and no answer. 'sold_no_price': sold, and the sale's price is missing or the share's splits could not be read, so the reader's
    * own result is not known and no later check stands in for it.
    */
   state: 'result' | 'waiting' | 'sold_no_price';

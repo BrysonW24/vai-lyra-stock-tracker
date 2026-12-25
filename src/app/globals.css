@@ -23,7 +23,6 @@ body {
 html {
   background: var(--lyra-ground);
   letter-spacing: 0;
-  scroll-behavior: smooth;
   /* Global density baseline: shrink the rem base a touch so every rem-based size
      (text + spacing) is a couple pixels tighter across the whole app. Inputs are
      pinned to 16px in the coarse-pointer rule below so iOS never auto-zooms. */
@@ -33,6 +32,12 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+/* The page slides to a place only for a reader who has not asked for less motion. A scroll in code names no
+   behaviour of its own, so it follows this; `behavior: 'smooth'` there would slide for everyone. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }
 
 /* Compact placeholders everywhere (match the small search field). Placeholder size does

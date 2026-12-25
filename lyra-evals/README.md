@@ -91,9 +91,12 @@ To run it, start the "Model bake-off (app AI prompts)" workflow by hand with `sc
 - `calibrate`: also puts 8 saved answers, four good and four flat, to both judges. If a judge cannot tell
   those apart, its marks mean nothing. Once is enough for each version of the judge.
 
-Readers share the free allowances, so say when a run is planned. A run stops before it passes 6,000 of
-Cloudflare's 10,000 free neurons a day (reset 00:00 UTC), and names the questions it left: start one
-Cloudflare run a day. The judges are on Groq, which gives each model 200,000 tokens a day.
+Readers share the free allowances, so an Ask run has a rule (Lyra-comms, 26 Dec 2026): only Lyra-comms
+starts one, and only between about 9:30 and 10:45am Sydney. The day's allowance is back at 11am, so
+readers never lose a day to a test. In winter it is back at 10am, so the window is an hour earlier.
+
+A run stops before it passes 6,000 of Cloudflare's 10,000 free neurons a day (reset 00:00 UTC), and
+names the questions it left: start one Cloudflare run a day. The judges are on Groq, which gives each model 200,000 tokens a day.
 
 Download the results file of each run, then:
 
