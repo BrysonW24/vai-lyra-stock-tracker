@@ -152,7 +152,7 @@ describe('Mine when the prices could not be read (frame 6)', () => {
 
   it('with no price read at all, the foot names no source: there is no price to credit', async () => {
     lookup = async () => down();
-    saveLocalHoldings([held('QDA.AX', 10), held('QDB.AX', 5)]);
+    saveLocalHoldings([held('QTA.AX', 10), held('QTB.AX', 5)]);
     render(<PortfolioView data={visitor} sample={SAMPLE} />);
     expect(await screen.findByText('Prices could not be read just now')).toBeTruthy();
     const foot = document.querySelector('[data-portfolio-source]')!.textContent ?? '';
