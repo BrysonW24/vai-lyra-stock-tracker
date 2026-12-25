@@ -30,7 +30,12 @@ function take(to: string, now: number): Record<string, unknown> | null {
   }
 }
 
+/** Two links open the holdings page on one holding. A tap on either is the newest, so it drops the other's. */
+const SAME_PAGE: Partial<Record<HandOver, HandOver>> = { 'purchase-date': 'edit-holding', 'edit-holding': 'purchase-date' };
+
 export function handOver(to: HandOver, symbol: string, now: number = Date.now()): void {
+  const other = SAME_PAGE[to];
+  if (other) take(other, now);
   keep(to, { symbol: symbol.trim().toUpperCase() }, now);
 }
 
@@ -45,8 +50,8 @@ export interface PlanFigures {
   account?: number;
   /** Percent of the account at risk on the trade. */
   riskPct?: number;
-  /** The entry, and the stop below it. They were worked out as a pair. */
-  prices?: { entry: number; stop: number };
+  /** The entry, and the stop below it when that was typed too. A stop never travels without the entry it was set for. */
+  prices?: { entry: number; stop?: number };
 }
 
 export function handOverPlan(figures: PlanFigures, now: number = Date.now()): void {
@@ -61,6 +66,6 @@ export function takePlanFigures(now: number = Date.now()): PlanFigures {
   return {
     account: upTo(what?.account, 100_000_000) ? what.account : undefined,
     riskPct: upTo(what?.riskPct, 100) ? what.riskPct : undefined,
-    prices: upTo(entry, 1_000_000) && upTo(stop, 1_000_000) && stop < entry ? { entry, stop } : undefined,
+    prices: upTo(entry, 1_000_000) ? { entry, stop: upTo(stop, 1_000_000) && stop < entry ? stop : undefined } : undefined,
   };
 }

@@ -125,6 +125,24 @@ describe('Edit on an opened holding', () => {
   });
 });
 
+describe('two taps, one holdings page', () => {
+  it('opens the holding whose Edit was tapped, not one from an add-the-date tap that never got there', async () => {
+    const undated = { ...amd, purchaseDate: null };
+    handOver('purchase-date', 'AMD');
+    tapEdit(book([holding, undated]), 'NVDA');
+    expect(await screen.findByRole('heading', { name: 'Edit NVDA' })).toBeTruthy();
+  });
+
+  it('opens the holding whose date was asked for last, with the date box showing', async () => {
+    const undated = { ...amd, purchaseDate: null };
+    handOver('edit-holding', 'NVDA');
+    handOver('purchase-date', 'AMD');
+    follow('/holdings', book([holding, undated]));
+    expect(await screen.findByRole('heading', { name: 'Edit AMD' })).toBeTruthy();
+    expect(box(/purchase date/i).value).toBe('');
+  });
+});
+
 describe('a holding whose form cannot be opened', () => {
   it('shows the list for a name bought more than once, where the list itself offers no Edit', async () => {
     const twice = [holding, { ...holding, id: 'lot-nvda-2', quantity: 4 }, amd];

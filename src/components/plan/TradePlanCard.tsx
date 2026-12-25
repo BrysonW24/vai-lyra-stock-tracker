@@ -355,7 +355,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 
   // "Take this to a trade plan" on the position size calculator hands over the figures typed there. The account and
   // risk fill their boxes now. The entry and stop wait for the first company chosen, since the calculator has none.
-  const [handedPrices, setHandedPrices] = useState<{ entry: number; stop: number } | null>(null);
+  const [handedPrices, setHandedPrices] = useState<{ entry: number; stop?: number } | null>(null);
   const askedFigures = useRef(false);
   useEffect(() => {
     if (askedFigures.current) return;
@@ -373,9 +373,11 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     // The calculator's prices have no currency and these boxes are in the account's. For a share priced in another
     // one, 160 could mean either, so the plan keeps its own converted price.
     if (!sameCurrency) return;
-    setManualPrice((typedPrice) => typedPrice ?? String(handedPrices.entry));
-    setStopPrice((typedStop) => (typedStop === '' ? String(handedPrices.stop) : typedStop));
-  }, [handedPrices, companyKnown, sameCurrency]);
+    // Both boxes or neither: a stop set for the calculator's entry says nothing about one typed here while a price was read.
+    if (manualPrice !== null || stopPrice !== '') return;
+    setManualPrice(String(handedPrices.entry));
+    if (handedPrices.stop) setStopPrice(String(handedPrices.stop));
+  }, [handedPrices, companyKnown, sameCurrency, manualPrice, stopPrice]);
 
   const onPickSymbol = (next: string) => {
     if (next !== symbol) {
