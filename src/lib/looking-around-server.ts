@@ -14,3 +14,13 @@ export async function lookingAroundNow(): Promise<LookingAround> {
   if (found !== 'demo') return found;
   return (await getSessionUser().catch(() => null)) ? null : found;
 }
+
+/** Whether this request carries the tour's cookie, on a site with accounts. Outside a request nobody is on the tour. */
+export async function onTourNow(): Promise<boolean> {
+  if (!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) return false;
+  try {
+    return (await cookies()).get('lyra_demo')?.value === '1';
+  } catch {
+    return false;
+  }
+}

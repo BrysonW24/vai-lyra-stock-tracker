@@ -57,7 +57,7 @@ describe('Your book, from the stored scan to the card', () => {
     const data = await getDashboardData();
     expect(data.signals.map((signal) => signal.priceChange1d.toFixed(2))).toEqual(['2.00', '2.00']);
     const { container } = render(<SimpleBook data={data} market={market} />);
-    await waitFor(() => expect(container.textContent).toMatch(/\+\$\d+ \(\+2\.00%\)/));
+    await waitFor(() => expect(container.textContent).toMatch(/\+2\.0%\+\$\d+/));
     expect(container.textContent).not.toMatch(/not known|no (price )?move/i);
   });
 
@@ -67,7 +67,7 @@ describe('Your book, from the stored scan to the card', () => {
     tables.portfolio_positions = { data: [held('MSFT')], error: null };
     const { container } = render(<SimpleBook data={await getDashboardData()} market={market} />);
     await waitFor(() => expect(container.textContent).toContain('Latest move not known'));
-    expect(container.textContent).not.toContain('0.00%');
+    expect(container.textContent).not.toMatch(/\b0\.0%/);
   });
 });
 
