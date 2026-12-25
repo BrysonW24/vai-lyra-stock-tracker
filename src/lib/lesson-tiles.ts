@@ -41,6 +41,54 @@ const building = (left: number, top: number, wide: number, high: number, floors:
 };
 
 export const LESSON_TILES: Record<string, TileSketch> = {
+  // How markets behave, 1 to 5 (learn-lesson-tiles-markets-1-5-v3.html): each lesson's picture with the words off.
+  // A rising line with its dips marked.
+  'corrections-are-normal': {
+    parts: [
+      { line: '4,30 18,24 26,28 42,19 52,24 70,13 80,18 98,8 106,12 116,5', ink: 'ink', thick: 2 },
+      { dot: [26, 28], ink: 'two' },
+      { dot: [52, 24], ink: 'two' },
+      { dot: [80, 18], ink: 'two' },
+      { dot: [106, 12], ink: 'two' },
+    ],
+  },
+  // A fall below a dashed level, and back above it.
+  'bear-markets-end': {
+    parts: [
+      { line: '4,12 116,12', ink: 'rule', dash: '3 3' },
+      { line: '4,22 30,12 56,31 74,24 96,12 116,5', ink: 'ink', thick: 2 },
+      { dot: [30, 12], ink: 'ink' },
+      { dot: [96, 12], ink: 'one' },
+    ],
+  },
+  // A line that forks three ways.
+  'nobody-can-call-it': {
+    parts: [
+      { line: '62,3 62,33', ink: 'rule', dash: '3 3' },
+      { line: '4,24 20,20 34,22 48,16 62,18', ink: 'ink', thick: 2 },
+      { line: '62,18 90,10 116,5', ink: 'one', thick: 2, dash: DASH },
+      { line: '62,18 116,18', ink: 'quiet', thick: 2, dash: DASH },
+      { line: '62,18 90,26 116,31', ink: 'two', thick: 2, dash: DASH },
+      { dot: [62, 18], ink: 'ink' },
+    ],
+  },
+  // A tall bar, a short bar and a dashed bar.
+  'the-cost-of-sitting-out': {
+    parts: [
+      { box: [24, 5, 18, 28], ink: 'one' },
+      { box: [51, 20, 18, 13], ink: 'two' },
+      { line: '78,3 96,3 96,33 78,33 78,3', ink: 'quiet', dash: '3 3' },
+      { line: '14,33 106,33', ink: 'rule' },
+    ],
+  },
+  // Three curves fanning apart.
+  'fees-compound-against-you': {
+    parts: [
+      { line: '4,31 40,28 70,22 95,13 116,3', ink: 'one', thick: 2 },
+      { line: '4,31 40,29 70,24.5 95,18 116,11', ink: 'two', thick: 2 },
+      { line: '4,31 40,29.5 70,26.5 95,22 116,17', ink: 'ink', thick: 2 },
+    ],
+  },
   // Each step up is a bigger trade.
   'revenge-trades': { stretch: true, parts: [{ line: '0,32 32,32 32,22 66,22 66,6 100,6', ink: 'ink', thick: 2 }] },
   // Two paths apart, and the gap between them.

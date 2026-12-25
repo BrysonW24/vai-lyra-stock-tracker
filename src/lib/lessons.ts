@@ -55,6 +55,9 @@ export const TRY_SCREENS = {
   dividends: { name: 'Calculators, Dividends', href: '/calculators' },
   cybersecurity: { name: 'Themes, Cybersecurity', href: '/themes/cybersecurity' },
   economy: { name: 'Australian Economy', href: '/economy' },
+  portfolio: { name: 'Portfolio', href: '/portfolio' },
+  'track-record': { name: 'How past signals did', href: '/track-record' },
+  compound: { name: 'Calculators, Compound interest', href: '/calculators' },
 } as const;
 export type TryScreen = keyof typeof TRY_SCREENS;
 
@@ -64,7 +67,7 @@ export type LessonCardData =
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
-  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk' } }
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { /** `none` when no screen in Lyra shows the idea: `does` then says so, and the row opens nothing. */ screen: TryScreen | 'none'; /** What to do there. Empty when the screen's name says it all. */ does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk' } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -98,6 +101,17 @@ export interface Track {
   startsAt?: number;
   lessons: Lesson[];
 }
+
+/** Lesson 5 of How markets behave: $100,000 growing 8% a year less a yearly fee, compounded yearly for 30 years. A sum, not a forecast. */
+const FEE_START = 100_000;
+const FEE_YEARS = 30;
+const FEE_GROWTH = 0.08;
+export const feeEnd = (fee: number): number => Math.round(FEE_START * Math.pow(1 + FEE_GROWTH - fee, FEE_YEARS));
+const dollars = (amount: number): string => `$${amount.toLocaleString('en-US')}`;
+/** The balance year by year on the lesson's sheet: 28 to 160 across, and 16.2 down for each $100,000. */
+const feeLine = (fee: number): string =>
+  Array.from({ length: FEE_YEARS + 1 }, (_, year) => `${(28 + (year * 132) / FEE_YEARS).toFixed(1)},${(150 - 16.2 * Math.pow(1 + FEE_GROWTH - fee, year)).toFixed(1)}`).join(' ');
+const [FEE_ONE, FEE_TWO, FEE_THREE] = [feeEnd(0.01), feeEnd(0.02), feeEnd(0.03)];
 
 export const TRACKS: Track[] = [
   {
@@ -894,6 +908,260 @@ export const TRACKS: Track[] = [
         ],
         learned: 'You can judge an amount by how calmly you can hold it.',
         topic: 'position-sizing',
+      },
+    ],
+  },
+  {
+    // learn-lessons-markets-1-5-c-v3.html. Lyra's own words. A figure here is either worked in this file or was read at
+    // its publisher (learn-lessons-markets-figures-check-2026-12-25.md), and its caption names the source and the day.
+    id: 'how-markets-behave',
+    title: 'How markets behave',
+    about: 'What falls, forecasts and fees have done, and what that does not promise.',
+    lessons: [
+      {
+        id: 'corrections-are-normal',
+        title: 'Corrections are normal',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'An American index that rises over decades with many falls of ten percent or more along the way',
+              caption: 'A made-up line, not the real index, and no count is shown: none could be read at an index provider',
+              size: [256, 126],
+              parts: [
+                { line: '28,106 250,106', ink: 'rule' },
+                { line: '28,100 44,92 52,98 70,84 80,91 100,72 112,80 130,62 140,71 162,50 174,60 196,38 206,47 228,26 236,33 250,20', ink: 'ink', thick: 2.5 },
+                { dot: [52, 98], ink: 'two', size: 3.5 },
+                { dot: [80, 91], ink: 'two', size: 3.5 },
+                { dot: [112, 80], ink: 'two', size: 3.5 },
+                { dot: [140, 71], ink: 'two', size: 3.5 },
+                { dot: [174, 60], ink: 'two', size: 3.5 },
+                { dot: [206, 47], ink: 'two', size: 3.5 },
+                { dot: [236, 33], ink: 'two', size: 3.5 },
+                { says: 'Decades ago', at: [28, 120], look: 'quiet' },
+                { says: 'Today', at: [250, 120], lean: 'end', look: 'quiet' },
+              ],
+              keys: [{ name: 'A fall of 10% or more', slot: 2 }],
+            },
+            line: 'On the American index, a 10% fall is routine.',
+            lines: [
+              'A correction is a fall of 10% or more from a peak.',
+              'The American index has had many, and how many depends on how you count, so a count always comes with its rule.',
+              'Some stop there and some go on to fall 20% or more.',
+              "Other indexes, such as Japan's, and single shares have behaved differently.",
+            ],
+            tryIt: { screen: 'charts', does: 'an index, at its longest period', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'The American index is 10% below its peak: what does its history say?',
+            answers: [
+              { value: 'routine', label: 'It has happened many times', why: 'Falls this size are routine on the American index.' },
+              { value: 'crash', label: 'A crash is coming', why: 'Some falls of 10% go further and some stop there.' },
+              { value: 'month', label: 'It will be back next month', why: 'History gives no date for the turn.' },
+            ],
+            right: 'routine',
+          },
+        ],
+        learned: 'You can see a 10% fall as routine, not rare.',
+      },
+      {
+        id: 'bear-markets-end',
+        title: 'Bear markets end',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'An American index that falls well below its old peak, then climbs back above it',
+              caption: 'The line is a made-up shape; 27 since 1928, average loss 35%, average length 9.6 months: Hartford Funds, citing Ned Davis Research, 2025, read 25 Dec 2026',
+              size: [256, 154],
+              parts: [
+                { shape: '90,40 104,60 120,84 140,104 160,90 180,70 200,52 215,40', fill: 'two', faint: 0.14 },
+                { line: '28,40 250,40', ink: 'rule', dash: '4 3' },
+                { line: '28,80 50,66 70,54 90,40 104,60 120,84 140,104 160,90 180,70 200,52 215,40 232,32 250,22', ink: 'ink', thick: 2.5 },
+                { dot: [90, 40], ink: 'ink', size: 4.5 },
+                { dot: [215, 40], ink: 'one', size: 4.5 },
+                { says: 'Old peak', at: [28, 34] },
+                { says: 'Average loss 35%,', at: [152, 126], lean: 'middle' },
+                { says: 'over 9.6 months', at: [152, 140], lean: 'middle' },
+                { says: 'Back above it', at: [250, 14], lean: 'end' },
+                { line: '28,150 250,150', ink: 'rule' },
+              ],
+            },
+            line: 'So far, the American index has passed every old peak.',
+            lines: [
+              'A bear market is a fall of 20% or more.',
+              'Hartford Funds counts 27 on the American index since 1928.',
+              'That is the American index only.',
+              "Japan's index took decades to regain its old peak, and single shares often never recover.",
+              'Past recoveries do not promise the next.',
+            ],
+            tryIt: { screen: 'portfolio', does: 'how far down from the top', group: 'desk' },
+          },
+          {
+            kind: 'question',
+            line: 'A broad American index is 25% below its peak: which is true?',
+            answers: [
+              { value: 'so-far', label: 'It has recovered from every such fall so far', why: 'So far is not a promise, and some took years.' },
+              { value: 'always', label: 'Every market always comes back', why: "Japan's index took decades, and many single shares never did." },
+              { value: 'year', label: 'It will be back within a year', why: 'History sets no date.' },
+            ],
+            right: 'so-far',
+          },
+        ],
+        learned: 'You know what "it comes back" covers, and what it does not.',
+      },
+      {
+        id: 'nobody-can-call-it',
+        title: 'Nobody can call it',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'A price line up to today, then three dashed paths that go different ways: each is a forecast, and none has happened yet',
+              caption: 'A made-up line and made-up forecasts, and no study is quoted',
+              size: [256, 170],
+              parts: [
+                { line: '28,150 250,150', ink: 'rule' },
+                { line: '140,10 140,150', ink: 'rule', dash: '4 3' },
+                { line: '28,96 48,88 66,92 86,76 104,80 124,64 140,70', ink: 'ink', thick: 2.5 },
+                { line: '140,70 196,41 250,24', ink: 'one', thick: 2, dash: '5 4' },
+                { line: '140,70 196,70 250,70', ink: 'quiet', thick: 2, dash: '5 4' },
+                { line: '140,70 196,102 250,122', ink: 'two', thick: 2, dash: '5 4' },
+                { dot: [140, 70], ink: 'ink', size: 4.5 },
+                { says: 'Today', at: [134, 22], lean: 'end' },
+                { says: 'One forecast', at: [250, 12], lean: 'end' },
+                { says: 'Another', at: [250, 140], lean: 'end' },
+                { says: 'So far', at: [28, 166], look: 'quiet' },
+                { says: 'Not seen yet', at: [250, 166], lean: 'end', look: 'quiet' },
+              ],
+            },
+            line: 'A forecast is a guess about days nobody has seen.',
+            lines: [
+              'However confident it sounds, a call about next month is still a guess.',
+              'Some come true by chance, and those are the ones people remember.',
+              'A plan does not need the call.',
+              'It says what you will do if prices rise, and what you will do if they fall.',
+            ],
+            tryIt: { screen: 'track-record', does: '', group: 'practice' },
+          },
+          {
+            kind: 'question',
+            line: 'A commentator says a crash is coming this year: what do you know?',
+            answers: [
+              { value: 'guess', label: 'It is a guess, however confident', why: 'Some calls land by chance, and many do not.' },
+              { value: 'will', label: 'It will happen', why: 'A confident forecast is still a forecast.' },
+              { value: 'cannot', label: 'It cannot happen', why: "Falls are routine, on no one's schedule." },
+            ],
+            right: 'guess',
+          },
+        ],
+        learned: 'You can tell a plan from a forecast.',
+      },
+      {
+        id: 'the-cost-of-sitting-out',
+        title: 'The cost of sitting out',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'Ten thousand dollars in the American index from 2006 to 2025: staying in ended at 80,619 dollars, missing the ten best days at 35,866 dollars, and missing the ten worst days would have ended higher',
+              caption: '$10,000 in the American index, 2 Jan 2006 to 31 Dec 2025, before fees: JPMorgan Asset Management, Guide to Retirement 2026, read 25 Dec 2026; the third bar is a made-up shape with no figure',
+              size: [256, 182],
+              parts: [
+                { box: [52, 50, 56, 100], round: 4, fill: 'one' },
+                { box: [120, 105.5, 56, 44.5], round: 4, fill: 'two' },
+                { line: '188,24 244,24 244,150 188,150 188,24', ink: 'quiet', thick: 1.5, dash: '4 3' },
+                { line: '46,137.6 250,137.6', ink: 'rule', dash: '4 3' },
+                { says: '$10,000', at: [0, 141.6], look: 'quiet' },
+                { line: '46,150 250,150', ink: 'rule' },
+                { says: '$80,619', at: [80, 44], lean: 'middle' },
+                { says: '$35,866', at: [148, 99.5], lean: 'middle' },
+                { says: 'Higher', at: [216, 18], lean: 'middle' },
+                { says: 'Stayed', at: [80, 164], lean: 'middle', look: 'quiet' },
+                { says: 'in', at: [80, 177], lean: 'middle', look: 'quiet' },
+                { says: 'Missed', at: [148, 164], lean: 'middle', look: 'quiet' },
+                { says: '10 best', at: [148, 177], lean: 'middle', look: 'quiet' },
+                { says: 'Missed', at: [216, 164], lean: 'middle', look: 'quiet' },
+                { says: '10 worst', at: [216, 177], lean: 'middle', look: 'quiet' },
+              ],
+            },
+            line: 'The best days and the worst days sit together.',
+            lines: [
+              'Missing the 10 best days more than halved the result.',
+              'Missing the 10 worst instead would have left more, not less.',
+              '6 of the 10 best fell within two weeks of the 10 worst, so stepping out of one often means missing the other.',
+            ],
+            tryIt: { screen: 'none', does: 'Lyra has no screen that shows this' },
+          },
+          {
+            kind: 'question',
+            line: 'You step out of the market to dodge a bad week: what is the catch?',
+            answers: [
+              { value: 'together', label: 'The best days come near the worst', why: 'Stepping out of one often means missing the other.' },
+              { value: 'none', label: 'There is none', why: 'You would also need to know when to come back.' },
+              { value: 'never', label: 'Bad weeks never recover', why: 'On the American index they have so far, which is not a promise.' },
+            ],
+            right: 'together',
+          },
+        ],
+        learned: 'You can see both sides of sitting out.',
+      },
+      {
+        id: 'fees-compound-against-you',
+        title: 'Fees compound against you',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: `One hundred thousand dollars over 30 years at eight percent before fees: with a one percent fee it ends at ${dollars(FEE_ONE)}, with two percent ${dollars(FEE_TWO)}, with three percent ${dollars(FEE_THREE)}`,
+              caption: 'A made-up example worked here: $100,000 growing 8% a year less the fee, compounded yearly for 30 years, and no real fund',
+              size: [256, 170],
+              parts: [
+                { line: '28,150 160,150', ink: 'rule' },
+                { line: feeLine(0.03), ink: 'ink', thick: 2.5 },
+                { line: feeLine(0.02), ink: 'two', thick: 2.5 },
+                { line: feeLine(0.01), ink: 'one', thick: 2.5 },
+                // Each line's fee and where it ends, beside the line's end.
+                { says: `1%: ${dollars(FEE_ONE)}`, at: [166, 30.7] },
+                { says: `2%: ${dollars(FEE_TWO)}`, at: [166, 60.7] },
+                { says: `3%: ${dollars(FEE_THREE)}`, at: [166, 83.8] },
+                { says: `Today: ${dollars(FEE_START)}`, at: [28, 166], look: 'quiet' },
+                { says: '30 years', at: [164, 166], lean: 'middle', look: 'quiet' },
+              ],
+              note: ['Each line is the same money under a different yearly fee.'],
+            },
+            line: 'A small yearly fee takes a large share.',
+            lines: [
+              'The fee comes off every year, and so does everything it would have grown into.',
+              `Going from 1% to 2% costs ${dollars(FEE_ONE - FEE_TWO)} here; to 3%, ${dollars(FEE_ONE - FEE_THREE)}.`,
+              'The 8% is an assumption to show the sum, not a forecast.',
+              'Real fees vary, and each fund publishes its own.',
+            ],
+            tryIt: { screen: 'compound', does: 'try 7%, then 5%', group: 'desk' },
+          },
+          {
+            kind: 'question',
+            line: 'Two funds hold the same things and one charges 1% more a year: what happens after 30 years?',
+            answers: [
+              { value: 'ahead', label: 'The cheaper one ends well ahead', why: 'The fee comes off every year, and so does its growth.' },
+              { value: 'one', label: 'They end about 1% apart', why: '1% a year compounds to far more than 1%.' },
+              { value: 'dearer', label: 'The dearer one does better', why: 'Holding the same things, a higher fee only takes more.' },
+            ],
+            right: 'ahead',
+          },
+        ],
+        learned: 'You can turn a yearly fee into a 30-year cost.',
       },
     ],
   },
