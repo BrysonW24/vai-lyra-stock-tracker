@@ -143,7 +143,7 @@ test('after two parts of the Telegram guide, one pressed twice, every step Back 
   await at(page, '/telegram#commands');
   await marked('Commands');
   await page.goForward();
-  await at(page, '/');
+  await at(page, '/welcome');
   await expect(part('Commands')).toHaveCount(0);
   expect(await sameLoad(page)).toBe(true);
 });

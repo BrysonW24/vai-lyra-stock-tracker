@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import { BrandBar } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { OpenLinkedSection } from './OpenLinkedSection';
@@ -84,9 +84,13 @@ export function LegalFrame({
   /** This page's address, left out of the card at the foot. */
   current: PageHref;
   intro?: ReactNode;
-  /** The page's LegalSection elements, in order. */
+  /** The page's LegalSection elements, in order, each a fold in the card. Anything else, such as a closing line, sits under the card, always in view. */
   children: ReactNode;
 }) {
+  const parts = Children.toArray(children);
+  const isSection = (part: ReactNode) => isValidElement(part) && part.type === LegalSection;
+  const closing = parts.filter((part) => !isSection(part));
+
   return (
     <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
       {/* The bar of every page outside the app, as Support has it: the mark and the name in plain ink. */}
@@ -105,8 +109,9 @@ export function LegalFrame({
         <section aria-labelledby="legal-full-text" className="terminal-panel mt-[12px] rounded-panel px-4">
           {/* The card's own title, as the drawing has it (.card>h2: 16px, 650): ListCard's title look. */}
           <h2 id="legal-full-text" className="pb-[4px] pt-[12px] text-body font-[650] text-ink">The full text</h2>
-          {children}
+          {parts.filter(isSection)}
         </section>
+        {closing.length ? <div data-legal-closing className="mt-[16px]">{closing}</div> : null}
         <OpenLinkedSection />
 
         <OtherPages current={current} className="mt-[12px]" />
