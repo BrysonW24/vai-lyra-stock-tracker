@@ -6,8 +6,13 @@
  * so an HTTP 200 alone says nothing about whether the measuring works: a kept answer can be 30 days old. This asks,
  * gives the measuring time to finish, and asks again. It warns, and never fails the run: the page says its own age too.
  *
+ * It also reads the score's verdict from the same answer. Every message says the Strong list is a reading list
+ * (contracts/notifications/score-label.json), and a message cannot read the verdict, so the night the test reads
+ * passed with that line still there, this says so as an error on the run and the line is taken out that day.
+ *
  *   APP_BASE_URL=https://... node scripts/track-record-measured.mjs
  */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /** The site does not measure again while its answer is younger than this. */
@@ -48,11 +53,26 @@ export function report(measured, now) {
     : `Track Record measured ${at}`;
 }
 
+/**
+ * The line the messages still carry though the score has passed its market test, as an error GitHub shows on the
+ * run. Null when there is nothing to say: no pass, or the line is already gone.
+ */
+export function staleLabel(mark, line) {
+  const said = typeof line === 'string' ? line.trim() : '';
+  if (mark !== 'passed' || !said) return null;
+  return `::error title=Score label::The score has passed its market test, and every message still says "${said}". Take that line out of contracts/notifications/score-label.json and its readers today.`;
+}
+
+/** The verdict in the site's last answer, for the label check. */
+const seen = { mark: null };
+
 async function askSite(base) {
   try {
     const response = await fetch(`${base}/api/track-record`, { signal: AbortSignal.timeout(60_000) });
     console.log(`track record HTTP ${response.status}`);
-    const at = response.ok ? Date.parse((await response.json()).measuredAt ?? '') : NaN;
+    const reply = response.ok ? await response.json() : null;
+    seen.mark = reply?.scoreTest?.passMark ?? seen.mark;
+    const at = Date.parse(reply?.measuredAt ?? '');
     return Number.isFinite(at) ? at : null;
   } catch (error) {
     console.log(`track record not answered: ${error.message}`);
@@ -68,4 +88,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     now: Date.now,
   });
   console.log(report(measured, Date.now()));
+  const line = JSON.parse(readFileSync(new URL('../contracts/notifications/score-label.json', import.meta.url), 'utf8')).untested;
+  const stale = staleLabel(seen.mark, line);
+  if (stale) console.log(stale);
 }

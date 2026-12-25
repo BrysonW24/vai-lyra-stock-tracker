@@ -63,6 +63,8 @@ interface Props {
   nextAway?: string[];
   /** A widget a link asked for: see CommandLayout. */
   asked?: AskedWidget;
+  /** Start in two columns: see CommandLayout. */
+  startWide?: boolean;
 }
 
 /**
@@ -82,6 +84,7 @@ export function SoloCommandLayout({
   calendarUnavailable = false,
   nextAway = [],
   asked,
+  startWide,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   // The book lives in this browser: until it has been read, and its first prices have been read,
@@ -262,6 +265,6 @@ export function SoloCommandLayout({
   }));
 
   return (
-    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} afterBook={afterBook} asked={asked} />
+    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} afterBook={afterBook} asked={asked} startWide={startWide} />
   );
 }

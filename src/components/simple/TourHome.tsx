@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { HomeDate } from '@/components/HomeDate';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { NextForYou } from '@/components/simple/NextForYou';
@@ -96,15 +96,30 @@ export function TourHomeWatching({ data, sample, start }: { data: DashboardData;
     : <SimpleWatching key="mine" data={{ ...data, mode: 'solo' }} />;
 }
 
+/**
+ * Home's foot on Look around. Which prices are on the page depends on what the visitor is shown: the sample's are
+ * named with their sources, and their own are read on this device, where no source can be claimed for them. The page
+ * makes the foot for each case and this picks the true one.
+ */
+export function TourHomeFoot({ book, names, feet }: { book: TourShown; names: TourShown; feet: Record<'sample' | 'sampleBook' | 'sampleNames' | 'mine', ReactNode> }) {
+  const sampleBook = useTourBook(book) === 'sample';
+  const sampleNames = useTourNames(names) === 'sample';
+  return <>{feet[sampleBook && sampleNames ? 'sample' : sampleBook ? 'sampleBook' : sampleNames ? 'sampleNames' : 'mine']}</>;
+}
+
 /** What an account would do for this visitor, on Home's one account line. */
 export function TourAccountWords({ start }: { start: TourShown }) {
   const book = useTourBook(start);
-  const [held, setHeld] = useState(0);
+  // Not read yet is null. A visitor shown Mine kept a holding here last time, so until this browser is read the line
+  // already says holdings come along, without their number: the words then stay the same length, and on a small phone
+  // the same number of lines, so Sign in and Create account do not move.
+  const [held, setHeld] = useState<number | null>(null);
   useEffect(() => {
     const read = () => setHeld(loadLocalHoldings().length);
     read();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, read);
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, read);
   }, []);
-  return <>{book === 'mine' && held > 0 ? comeAlong(held) : 'See your own holdings on every device'}</>;
+  if (book !== 'mine' || held === 0) return <>See your own holdings on every device</>;
+  return <>{held === null ? 'Your holdings come along' : comeAlong(held)}</>;
 }

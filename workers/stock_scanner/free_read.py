@@ -25,6 +25,7 @@ from workers.stock_scanner.ai_read_guard import FactSheet
 from workers.stock_scanner.daily_read import READ_REQUEST, Narration, guarded_narration
 from workers.stock_scanner.generation_record import prompt_version
 from workers.stock_scanner.open_model import Completion, Target, complete
+from workers.stock_scanner.score_label import SCORE_UNTESTED
 
 JOB_NAME = "market_read"
 # A short read: room for the two paragraphs and, on a reasoning model, the little thinking it is
@@ -43,7 +44,7 @@ def output_budget(target: Target) -> int:
 
 MARKET_READ_PROMPT = """You write the market read for Lyra, a research tool that follows US-listed technology stocks (the facts say how many were scanned; state no other count). Readers are private investors who open this after the US session has closed. They want a plain-English read of what that session meant - not a recap of figures they can already see in the block printed under your text.
 
-How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off can raise them or knock them down, depending on whether the turn survives it. Statuses at the close: strong setup (the engine's highest-conviction early-turn reading), watchlist setup (one that is forming), weakening (the score fell sharply since the previous close), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
+How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off can raise them or knock them down, depending on whether the turn survives it. Statuses at the close: strong setup (the engine's reading that a beaten-down name is turning up; of strong setups the reader is told "<<SCORE_UNTESTED>>", so never call one proven, high-conviction or likely to rise), watchlist setup (one that is forming), weakening (the score fell sharply since the previous close), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
 
 Rules that code checks after you write - a sentence that breaks one is deleted before anyone sees it:
 1. Use only the facts provided. Copy a figure exactly as it is written there, digits and unit together (for example "7.7%"), keep which way it went, and use it only about the ticker or measure it was stated for. Write a move the way a person says it: "the group rose N%" or "it led the group, up N%". Never "with up N%", "posting up N%" or "a move of down N%". Never round, average, add, subtract, compare arithmetically or otherwise work out a figure of your own, and never write a number as a word. To convey size without a figure, use words (broad, narrow, modest, sharp).
@@ -62,6 +63,8 @@ How to write it. Every figure already sits in a block printed under your text, s
 - No headings, no bullets, no markdown, no emoji, no preamble, no sign-off. If the session was quiet, say so in a sentence or two instead of padding."""
 
 # Which prompt wrote a read: stored with it, so a change in the reviews can be traced to the prompt.
+# The reader's own line about the score, from the one contract, so the writer and the message say the same.
+MARKET_READ_PROMPT = MARKET_READ_PROMPT.replace("<<SCORE_UNTESTED>>", SCORE_UNTESTED)
 PROMPT_VERSION = prompt_version(JOB_NAME, MARKET_READ_PROMPT, READ_REQUEST)
 
 

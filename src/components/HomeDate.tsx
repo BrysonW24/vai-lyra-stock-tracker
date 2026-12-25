@@ -13,9 +13,9 @@ export function HomeDate({ sample = false }: { sample?: boolean }) {
     setDate(new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''));
   }, []);
   // One height in every state. The date keeps its line before it is read and never breaks across lines; under 375
-  // there is no room for the tag beside it, so the tag sits under it, and both fit inside the row's 44.
+  // there is no room for the tag beside it, so the tag sits straight under it: about 21 and 21, inside the row's 44.
   return (
-    <p className="flex min-h-11 flex-col items-start justify-center gap-[2px] text-sub text-ink-3 min-[375px]:flex-row min-[375px]:items-center min-[375px]:justify-start min-[375px]:gap-2">
+    <p className="flex min-h-11 flex-col items-start justify-center text-sub text-ink-3 min-[375px]:flex-row min-[375px]:items-center min-[375px]:justify-start min-[375px]:gap-2">
       <span data-home-date className="min-h-[1.5em] whitespace-nowrap">{date}</span>
       {sample ? <Tag kind="caution">Sample</Tag> : null}
     </p>

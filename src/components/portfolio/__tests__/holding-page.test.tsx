@@ -80,9 +80,10 @@ describe('a holding opened on a phone', () => {
 
     await waitFor(() => expect(opened.textContent).toContain('$0.80 a year'));
     const words = opened.textContent!;
-    // 2,400 after a 2% day: 2,400 - 2,400 / 1.02 = 47.06.
-    const order = ['Portfolio', 'NVIDIA', 'Worth', '$2,400', '+$47 (+2.0%) last session', '+$400 (+20.0%) since you bought', 'You hold20 shares', 'Average price$100.00', 'Paid$2,000', 'Share of your book25%', 'Your plan', 'Dividends', 'Trades', 'Open NVDA', 'Edit', 'Remove'];
+    // This holding's 2% move came with no day, so the opened page prints no move for the day.
+    const order = ['Portfolio', 'NVIDIA', 'Worth', '$2,400', 'Day not known', '+$400 (+20.0%) since you bought', 'You hold20 shares', 'Average price$100.00', 'Paid$2,000', 'Share of your book25%', 'Your plan', 'Dividends', 'Trades', 'Open NVDA', 'Edit', 'Remove'];
     const places = order.map((part) => words.indexOf(part));
+    expect(words).not.toContain('(+2.0%)');
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(gradients()).toEqual(['Open NVDA']);
