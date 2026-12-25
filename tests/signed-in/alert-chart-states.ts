@@ -72,5 +72,7 @@ const level = (symbol: string, from: number, name: RegExp) => async (page: Page)
 };
 export const ALERT_LEVEL_FRAMES = [
   { name: 'alerts-sheet-level', path: '/portfolio', open: level('NVDA', 118, /117$/) },
+  // Four sizes in the chart's card with prices over a thousand dollars.
+  { name: 'alerts-sheet-level-long', path: '/portfolio', open: level('LLY', 1190, /^Level$/) },
   { name: 'alerts-sheet-level-cents', path: '/watchlist', open: level('MSFT', 412, /408\.50$|^Level$/) },
 ].map((frame) => ({ ...frame, user: reader('levels-reader@example.test'), chart: (page: Page) => page.locator('main'), noMap: true }));

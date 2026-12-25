@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The chart on the alerts sheet shades only alerts that are really sent. */
 import type { ReactElement } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
@@ -124,6 +124,31 @@ describe('the chart on the alerts sheet', () => {
     await open(<Book kind="portfolio" />);
     expect(await screen.findByText('Prices could not be read just now, so no chart is drawn.')).toBeTruthy();
     expect(screen.queryByText(HEARS)).toBeNull();
+  });
+
+  it("keeps the sizes and their heading in the chart's own card, and the source under it", async () => {
+    await open(<Book kind="portfolio" />);
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    const card = document.querySelector<HTMLElement>('[data-alert-card]')!;
+    expect(within(card).getByText('Moves since you bought')).toBeTruthy();
+    const sizes = within(card).getByRole('list', { name: /Move sizes for NVDA/ });
+    expect(within(sizes).getAllByRole('listitem').map((size) => size.textContent)).toEqual(['5%', '10%', '15%', '20%']);
+    // One card: nothing between it and the sizes has a border or a background of its own.
+    for (let box = sizes.parentElement!; box !== card; box = box.parentElement!) expect(box.className).not.toMatch(/border|bg-|terminal-panel/);
+    expect(card.textContent).not.toContain('Yahoo Finance');
+    expect(screen.getAllByText('Moves since you bought')).toHaveLength(1);
+  });
+
+  it.each([
+    ['prices could not be read', {}, true],
+    ['alerts are paused', { muteAll: true }, false],
+  ])('keeps the sizes on the sheet, in the same words, when %s', async (_why, preferences, unread) => {
+    if (unread) asked.mockResolvedValue(null);
+    await open(<Book kind="portfolio" />, preferences);
+    if (unread) expect(await screen.findByText('Prices could not be read just now, so no chart is drawn.')).toBeTruthy();
+    expect(document.querySelector('[data-alert-card]')).toBeNull();
+    expect(screen.getByText('Moves since you bought')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: /Move sizes for NVDA/ })).getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('says so when what was paid is not known', async () => {
