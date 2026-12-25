@@ -36,6 +36,8 @@ export interface Lesson {
   title: string;
   /** About how long the lesson takes, in minutes. */
   minutes: number;
+  /** The picture Learn shows for this lesson, where none of its cards has one. */
+  cover?: LessonPicture;
   /** The idea cards and the question, in order. The win card follows them. */
   cards: LessonCardData[];
   /** The win card's line: what the reader can now do. */
@@ -62,6 +64,7 @@ export const TRACKS: Track[] = [
         id: 'what-a-share-is',
         title: 'What a share is',
         minutes: 2,
+        cover: { values: [8, 8.6, 8.3, 9.4, 9, 10.2, 9.7, 10.9, 10.5, 11.6, 12], label: "A made-up company's share price, rising unevenly over five years" },
         cards: [
           {
             kind: 'idea',
@@ -550,6 +553,13 @@ export function lessonHref(trackId: string, n: number): string {
 /** A track's own address. */
 export function trackHref(trackId: string): string {
   return `/education/tracks/${encodeURIComponent(trackId)}`;
+}
+
+/** The picture to show for a lesson: its own cover, else the first its cards draw, else none. */
+export function lessonPicture(lesson: Lesson): LessonPicture | undefined {
+  if (lesson.cover) return lesson.cover;
+  for (const card of lesson.cards) if (card.kind === 'idea' && card.picture) return card.picture;
+  return undefined;
 }
 
 /** How many lessons are written, across every track. */

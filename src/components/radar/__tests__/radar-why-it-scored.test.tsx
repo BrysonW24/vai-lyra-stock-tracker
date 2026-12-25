@@ -134,8 +134,9 @@ describe('a name opened on the radar', () => {
 
   it('shows the count and no rate under 20 results, and says so when there are none', () => {
     const few = render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
-    expect(screen.getByText('Only 12 strong setups have a 20-day result so far.')).toBeTruthy();
-    expect(screen.getByText('Too few to judge')).toBeTruthy();
+    // Nine of twelve is said as that, here and one tap down, and never as 75 of 100 or 75%.
+    expect(words(screen.getByText('Setups like this before').closest('li'))).toBe('Setups like this before9 of 12 roseOver 20 days · Track Record');
+    expect(screen.getByText('9 of the 12 with a 20-day result rose more than 0.3%.')).toBeTruthy();
     expect(screen.queryByText(/75/)).toBeNull();
     few.unmount();
     render(<WhyItScored signal={signal} record={ready([], false)} />);

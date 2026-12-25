@@ -2,7 +2,7 @@ import { reader } from './session';
 
 /**
  * Learn, Account, Support and Live trading, for a person to set beside their v3 drawings. Each is the page as it
- * opens for a reader with alerts on. The founder's drawings show 320 in dark as well, so these are taken there too.
+ * opens for a reader with alerts on. The founder's drawings show 320 in dark as well, so these are taken in dark at every width.
  */
 const PAGES = {
   'learn-home': '/education',
@@ -28,5 +28,5 @@ export const LEARN_ACCOUNT_STATES = Object.entries(PAGES).map(([name, path]) => 
   name,
   path,
   user: reader('alerts-reader@example.test'),
-  darkAt320: true,
+  darkToo: true,
 }));

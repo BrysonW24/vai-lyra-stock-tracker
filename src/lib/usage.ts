@@ -35,7 +35,7 @@ export interface UsageRecord {
   aiRequests: number;
   /** Per-surface visit + dwell, keyed by route href. */
   bySurface: Record<string, SurfaceUsage>;
-  /** Distinct active days (yyyy-mm-dd), for the streak/active-days stat. */
+  /** Distinct active days (yyyy-mm-dd) on the reader's own clock; days kept before Dec 2026 were UTC days. */
   activeDays: string[];
   /**
    * When this record began counting only active time (src/lib/active-time.ts). Missing on records
@@ -44,7 +44,14 @@ export interface UsageRecord {
   activeSince?: string;
 }
 
-const DAY = (iso: string) => iso.slice(0, 10);
+/** The day an instant falls on (yyyy-mm-dd), on the device's clock unless a zone is given. */
+export function dayOf(iso: string, timeZone?: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso.slice(0, 10);
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
 // A single dwell longer than this is almost certainly a left-open tab, not real use - cap it so one
 // forgotten tab cannot claim "18 hours on Portfolio" and wreck the totals.
 const MAX_DWELL_MS = 30 * 60 * 1000; // 30 minutes
@@ -82,7 +89,7 @@ export function normaliseUsage(value: unknown, nowISO: string): UsageRecord {
 }
 
 function touch(rec: UsageRecord, nowISO: string): UsageRecord {
-  const day = DAY(nowISO);
+  const day = dayOf(nowISO);
   const activeDays = rec.activeDays.includes(day) ? rec.activeDays : [...rec.activeDays, day];
   return { ...rec, lastActive: nowISO, activeDays };
 }
@@ -147,6 +154,27 @@ export interface UsageSummary {
    * include hidden or idle stretches); null when every time on it is active time.
    */
   timesTooLongBefore: string | null;
+}
+
+/** At most this many days are drawn; a longer record shows the latest ones. */
+const DAYS_SHOWN = 35;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * One entry a day from the day the record began to today, oldest first: was Lyra opened that day?
+ * Null when the record's start cannot be read or is after now, so nothing is drawn from a bad date.
+ */
+export function openedDays(rec: UsageRecord, nowISO: string, timeZone?: string): { day: string; opened: boolean }[] | null {
+  const start = Date.parse(`${dayOf(rec.firstSeen, timeZone)}T00:00:00Z`);
+  const end = Date.parse(`${dayOf(nowISO, timeZone)}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return null;
+  // The first and the latest use are openings too, whatever day name an older record kept them under.
+  const opened = new Set([...rec.activeDays, dayOf(rec.firstSeen, timeZone), dayOf(rec.lastActive, timeZone)]);
+  const count = Math.min(DAYS_SHOWN, Math.round((end - start) / DAY_MS) + 1);
+  return Array.from({ length: count }, (_, place) => {
+    const day = new Date(end - (count - 1 - place) * DAY_MS).toISOString().slice(0, 10);
+    return { day, opened: opened.has(day) };
+  });
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;

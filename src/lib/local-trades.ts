@@ -258,8 +258,8 @@ async function readRate(from: string, to: string): Promise<{ rate: number; sessi
   }
 }
 
-/** The share's splits, or null when they could not be read in time: the sale then goes by the saved count, as typed. */
-async function readSplits(symbol: string): Promise<SplitActions | null> {
+/** The share's splits, or null when they could not be read in time: a logged sale then goes by the saved count, as typed. */
+export async function readSplits(symbol: string): Promise<SplitActions | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), RATE_TIMEOUT_MS);

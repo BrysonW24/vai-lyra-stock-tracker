@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Account > Appearance, as account-appearance.html draws it (17 Dec): Theme, View and Short menu, one
- * control each. The controls moved from /settings and write exactly what they wrote there, so nobody's
+ * Account > Appearance, as account-appearance-v3.html draws it: Theme, View and Short menu, one
+ * control each, with a small picture of what each choice gives. The controls moved from /settings and write exactly what they wrote there, so nobody's
  * choice resets: `lyra-theme` in this browser, and the view and short-menu cookies. /settings keeps the
  * scan list, data and rules, with a row to Appearance first.
  */
@@ -111,6 +111,33 @@ describe("Account > Appearance", () => {
       within(theme).getByRole("button", { name }).getAttribute("aria-pressed");
     expect(pressed("Dark")).toBe("true");
     expect(pressed("Light")).toBe("false");
+  });
+
+  it("draws Light light and Dark dark, whichever theme the page is in", () => {
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    /** How bright a colour is in a theme's picture, 0 to 255. */
+    const bright = (theme: "light" | "dark", name: string) => {
+      const picture = document.querySelector<HTMLElement>(`[data-theme-picture="${theme}"]`)!;
+      const parts = picture.style.getPropertyValue(name).split(" ").map(Number);
+      expect(parts, `${theme} ${name}`).toHaveLength(3);
+      return parts.reduce((sum, part) => sum + part, 0) / 3;
+    };
+    for (const pressing of ["Light", "Dark"]) {
+      fireEvent.click(screen.getByRole("button", { name: pressing }));
+      // Dark words on a light page, then light words on a dark one: neither picture follows the page.
+      for (const surface of ["--lyra-ground-rgb", "--lyra-panel-rgb"]) {
+        expect(bright("light", surface)).toBeGreaterThan(bright("light", "--lyra-ink-rgb") + 150);
+        expect(bright("dark", surface)).toBeLessThan(bright("dark", "--lyra-ink-rgb") - 150);
+      }
+    }
+  });
+
+  it("shows the bar the switch gives: six marks, then five once it is on", () => {
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    const marks = () => document.querySelectorAll("[data-bar-picture] svg").length;
+    expect(marks()).toBe(6);
+    fireEvent.click(screen.getByRole("switch", { name: "Short menu" }));
+    expect(marks()).toBe(5);
   });
 
   it("says Short menu works in Simple view", () => {

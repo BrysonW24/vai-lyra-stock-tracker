@@ -12,6 +12,7 @@ import { usePlanQuote } from '@/components/plan/use-plan-quote';
 import { companyLine } from '@/lib/group-names';
 import { changesMoney, normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
+import { takePlanFigures } from '@/lib/hand-over';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
 import { anniversaryOf } from '@/lib/cgt';
@@ -20,7 +21,7 @@ import { dayWords } from '@/lib/track-record';
 import { tradeCheckHref } from '@/lib/trade-check';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTradePlan, MAX_PORTFOLIO_HEAT_PCT, renderTradePlanText, type TradePlan, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
 import { historyShort, historyWords, type SignalHistory } from '@/lib/outcomes';
@@ -352,6 +353,32 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const accountSize: number | string = typedAccount ?? autoAccount;
   const exampleInUse = !capitalOnFile && typedAccount === null;
 
+  // "Take this to a trade plan" on the position size calculator hands over the figures typed there. The account and
+  // risk fill their boxes now. The entry and stop wait for the first company chosen, since the calculator has none.
+  const [handedPrices, setHandedPrices] = useState<{ entry: number; stop?: number } | null>(null);
+  const askedFigures = useRef(false);
+  useEffect(() => {
+    if (askedFigures.current) return;
+    askedFigures.current = true;
+    const { account, riskPct: risk, prices } = takePlanFigures();
+    if (account) setTypedAccount(String(account));
+    if (risk) setRiskPct(risk);
+    if (prices) setHandedPrices(prices);
+  }, []);
+  // A name outside the scan has no known currency until its price is read.
+  const companyKnown = picked !== '' && !reading;
+  useEffect(() => {
+    if (!handedPrices || !companyKnown) return;
+    setHandedPrices(null);
+    // The calculator's prices have no currency and these boxes are in the account's. For a share priced in another
+    // one, 160 could mean either, so the plan keeps its own converted price.
+    if (!sameCurrency) return;
+    // Both boxes or neither: a stop set for the calculator's entry says nothing about one typed here while a price was read.
+    if (manualPrice !== null || stopPrice !== '') return;
+    setManualPrice(String(handedPrices.entry));
+    if (handedPrices.stop) setStopPrice(String(handedPrices.stop));
+  }, [handedPrices, companyKnown, sameCurrency, manualPrice, stopPrice]);
+
   const onPickSymbol = (next: string) => {
     if (next !== symbol) {
       setPicked(next);
@@ -675,6 +702,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                       costs={costsAt === null ? null : { price: costsAt, text: `Costs covered: ${cur(costsAt)}` }}
                       loss={lossText}
                       gain={gainText}
+                      gainIsLoss={gain !== null && gain < 0}
                       label={planLineLabel}
                     />
                   </div>
