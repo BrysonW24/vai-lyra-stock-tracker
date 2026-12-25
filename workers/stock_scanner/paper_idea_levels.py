@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from workers.stock_scanner.call_outcomes import exchange_day
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.paper_idea_outcomes import TABLE, open_ideas, price_day
-from workers.stock_scanner.same_company import AnotherCompany, CompanyCheck, saved_names
+from workers.stock_scanner.same_company import AnotherCompany, saved_names
 from workers.stock_scanner.splits import YahooSplits, quiet_source, set_day
 from workers.stock_scanner.trading_days import trading_days
 
@@ -52,8 +52,7 @@ class YahooRanges(YahooSplits):
     `names` is what Lyra calls each ticker: one the source now gives another company raises AnotherCompany."""
 
     def __init__(self, names: dict[str, str] | None = None) -> None:
-        super().__init__()
-        self._company = CompanyCheck(names)
+        super().__init__(names)
         self._ranges: dict[str, tuple[str, list[Range]]] = {}
 
     def daily_ranges(self, symbol: str, after: str) -> list[Range]:

@@ -226,3 +226,51 @@ it('an index has no company, so no name is looked up for it', async () => {
   expect((await (await import('../daily-closes')).readDailyCloses('^GSPC', '5y'))?.closes.at(-1)).toBe(last);
   expect(read).not.toHaveBeenCalled();
 });
+
+describe('dividends and splits', () => {
+  const at = (day: string) => Date.parse(`${day}T14:30:00Z`) / 1000;
+  /** The source's dividends and a 10-for-1 split for the company called `longName`, beside `kept` saved dividends. */
+  function answers(longName: string, kept: unknown[]) {
+    const meta = { longName, currency: 'USD', exchangeTimezoneName: 'America/New_York' };
+    const events = {
+      dividends: { d: { date: at('2026-09-10'), amount: 0.3 } },
+      splits: { s: { date: at('2024-06-10'), numerator: 10, denominator: 1 } },
+    };
+    const daily = { meta, timestamp: [at('2024-06-07')], indicators: { quote: [{ close: [120] }] } };
+    return vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/rest/v1/')) return new Response(JSON.stringify(kept));
+      return new Response(JSON.stringify({ chart: { result: [url.includes('interval=1d') ? daily : { meta, events }] } }));
+    });
+  }
+  const KEPT = [{ ex_date: '2026-06-11', amount: 0.25, currency: 'USD', read_at: '2026-12-22T22:00:00Z' }];
+  const read = async (symbol: string, fetched: typeof fetch) => (await (await import('../corporate-actions')).readHoldingActions([symbol], NOW, fetched))[symbol];
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.example.test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([['with dividends saved', KEPT], ['with none saved', []]])("are not given when they are another company's, %s", async (_when, kept) => {
+    const fetched = answers('Harbor Mining Limited', kept);
+    // Null is the answer every screen already words as "data unavailable", and a holding as "split not checked".
+    expect(await read('NVDA', fetched)).toBeNull();
+    expect(fetched.mock.calls.filter(([url]) => String(url).includes('finance.yahoo.com'))).toHaveLength(1);
+    // A refusal is not kept: the right company's answer is used as soon as it comes.
+    expect((await read('NVDA', answers('NVIDIA Corporation', kept)))?.splits).toHaveLength(1);
+  });
+
+  it.each([
+    ['CBA.AX', 'Commonwealth Bank', 'Commonwealth Bank of Australia'],
+    ['P', 'Pure Storage', 'Everpure, Inc.'],
+    ['ZZZZ', null, 'Harbor Mining Limited'],
+    ['NVDA', 'Nvidia', ''],
+  ])('keep a real split for %s, saved as %s and called "%s"', async (symbol, ours, theirs) => {
+    saved({ data: [{ symbol, company_name: ours }], error: null });
+    const actions = await read(symbol, answers(theirs, KEPT));
+    expect(actions?.splits).toEqual([{ date: '2024-06-10', factor: 10, label: '10-for-1' }]);
+    expect(actions?.dividends).toEqual([{ exDate: '2026-06-11', amount: 0.25 }]);
+    expect(actions?.closes).toEqual({ '2024-06-07': 120 });
+  });
+});

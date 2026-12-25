@@ -1,6 +1,6 @@
-"""The hourly job's company check (ticker_health.renamed_to) for the nightly jobs that read daily prices themselves.
+"""The hourly job's company check (ticker_health.renamed_to) for the jobs that read prices, splits or dividends themselves.
 
-A ticker outlives its company, so a price read under the old letters can be another company's. A ticker with no
+A ticker outlives its company, so what is read under the old letters can be another company's. A ticker with no
 saved name is never refused: there is nothing to compare.
 """
 
@@ -15,11 +15,13 @@ LOGGER = get_logger("stock_scanner.same_company")
 
 
 class AnotherCompany(Exception):
-    """The price source now gives this ticker another company's prices."""
+    """The price source now gives this ticker another company's prices, splits and dividends."""
 
 
 def saved_names(client: Any) -> dict[str, str]:
-    """What Lyra calls each ticker: one read a job. Empty when it cannot be read, and then no price is refused."""
+    """What Lyra calls each ticker: one read a job. Empty when it cannot be read, and then nothing is refused."""
+    if client is None:
+        return {}
     try:
         rows = client.table("stock_tickers").select("symbol,company_name").limit(1000).execute().data or []
         return {str(row["symbol"]).upper(): str(row["company_name"]) for row in rows if row.get("symbol") and row.get("company_name")}

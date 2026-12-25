@@ -48,6 +48,7 @@ from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.send_queue import open_queue
+from workers.stock_scanner.same_company import saved_names
 from workers.stock_scanner.splits import YahooSplits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.trading_facts import load_facts, next_fact
@@ -426,7 +427,7 @@ class _Market:
 
     def __init__(self, client: Any, settings: Settings, now: datetime, quote_fn: Callable, earnings_fn: Callable, history: Any = None) -> None:
         self.client, self.settings, self.now = client, settings, now
-        self.history = history or YahooSplits()
+        self.history = history or YahooSplits(saved_names(client))
         self._quote_fn, self._earnings_fn = quote_fn, earnings_fn
         self.retired = retired_symbols(client)  # never asked about: the letters may now be another security
         self._quotes: dict[str, mg.Quote | None] = {}
