@@ -11,6 +11,8 @@ export interface AccountRefusal {
 }
 
 const YOUR_MONEY = '/onboarding?beat=capital&only=1';
+/** The answers POST /api/trades gives before anything is saved. Any other failure may have saved the trade. */
+const REFUSED_UNSAVED = new Set([400, 413, 429]);
 /** The reply never came, or cannot be read: the trade may be saved, so a retry could log it twice. */
 const UNCONFIRMED = 'Lyra could not confirm this was logged, so check your trade log before you try again.';
 
@@ -45,5 +47,6 @@ export async function logAccountBuy({ symbol, shares, price, day }: { symbol: st
   if (status === 400 && /^Set available cash/.test(reply.error ?? '')) {
     return { ok: false, reason: "Your cash isn't saved, so this trade was not logged.", fix: { href: YOUR_MONEY, label: 'Set your cash' } };
   }
-  return status === 400 && reply.error ? { ok: false, reason: reply.error } : { ok: false, reason: UNCONFIRMED, unsure: true };
+  // A refusal the route makes before it saves anything (400, too big, too many in a minute) says so in its own words.
+  return REFUSED_UNSAVED.has(status) && reply.error ? { ok: false, reason: reply.error } : { ok: false, reason: UNCONFIRMED, unsure: true };
 }
