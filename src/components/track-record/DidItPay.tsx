@@ -7,10 +7,11 @@ import { AgainstIndexChart, ChartKeys, PinKeys, type ChartKey, type ChartPin } f
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import type { PretendTradeReply } from '@/app/api/trading/pretend-trades/[id]/route';
+import type { TradePricesReply } from '@/lib/trading/did-it-pay-prices';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { tradeCurrency } from '@/lib/symbols';
-import { didItPay, linesUntil, type PaidLines, type PointsAgainst } from '@/lib/trading/did-it-pay';
+import { didItPay, drawnLines, type DrawnLines, type PointsAgainst } from '@/lib/trading/did-it-pay';
 import type { Level, Move, PretendTrade } from '@/lib/trading/pretend-trades';
 import { PRETEND_TRADES_ID, dayOf, indexNames, moveWords, stepWords } from './PretendTrades';
 
@@ -26,6 +27,8 @@ import { PRETEND_TRADES_ID, dayOf, indexNames, moveWords, stepWords } from './Pr
 
 type Ready = Extract<PretendTradeReply, { state: 'ready' }>;
 export type DidItPayState = PretendTradeReply | { state: 'loading' };
+/** The daily prices the picture is drawn from. They come after the trade, so the answer never waits for them. */
+export type PricesState = Extract<TradePricesReply, { state: 'ready' }> | { state: 'loading' | 'failed' };
 
 const BACK = `/track-record#${PRETEND_TRADES_ID}`;
 const ONE_TRADE = 'One trade cannot show that a reason works.';
@@ -68,6 +71,27 @@ export function useDidItPay(id: string): { read: DidItPayState; retry: () => voi
   return { read, retry };
 }
 
+/** Reads the daily prices of one trade, once `wanted`: a trade with no result yet draws no picture, so asks for none. */
+export function useTradePrices(id: string, wanted: boolean): PricesState {
+  const [prices, setPrices] = useState<PricesState>({ state: 'loading' });
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    fetch(`/api/trading/pretend-trades/${encodeURIComponent(id)}/prices`, { cache: 'no-store' })
+      .then((response) => response.json() as Promise<TradePricesReply>)
+      .then((reply) => {
+        if (live) setPrices(reply?.state === 'ready' && reply.share && reply.index ? reply : { state: 'failed' });
+      })
+      .catch(() => {
+        if (live) setPrices({ state: 'failed' });
+      });
+    return () => {
+      live = false;
+    };
+  }, [id, wanted]);
+  return prices;
+}
+
 const signed = (points: number): string => `${points > 0 ? '+' : ''}${points.toFixed(1)}`;
 
 /** The three small figures: the share less the fund, in points, at each check. A check still to come gives its day. */
@@ -97,6 +121,42 @@ function Points({ points, now }: { points: PointsAgainst[]; now: Date }) {
 function levelWords(level: Level, soldOn: string | null, now: Date): string {
   if (level.reachedOn) return `Reached ${dayOf(level.reachedOn, now)}${soldOn && level.reachedOn > soldOn ? ', after you sold' : ''}`;
   return level.checkedTo ? `Not reached by ${dayOf(level.checkedTo, now)}` : 'Not checked yet';
+}
+
+/** What each line is, with the answer's own figure, and the mark for a sale. The fund's is left out when `fundPct` is null. */
+function PictureKeys({ symbol, move, fund, fundPct, sold }: { symbol: string; move: Move; fund: string | null; fundPct: number | null; sold: boolean }) {
+  const keys: ChartKey[] = [
+    { name: symbol, value: moveWords(move.pct).text, slot: 'own' },
+    ...(fund && fundPct !== null ? [{ name: fund, value: moveWords(fundPct).text, slot: 'index' as const }] : []),
+  ];
+  return (
+    <div className="mt-[8px] space-y-[4px]">
+      <ChartKeys keys={keys} label="Lines in the chart" />
+      <PinKeys kinds={sold ? ['sell'] : []} label="Marks on the line" />
+    </div>
+  );
+}
+
+/**
+ * Keeps the picture's place while its prices are read, so nothing under it moves when it is drawn. The answer is
+ * known by then, so the room is measured by the same keys, unseen, however they wrap: the chart is 112px and the
+ * days under it 24px.
+ */
+function PictureWaits({ trade, fund, move }: { trade: PretendTrade; fund: string | null; move: Move }) {
+  return (
+    <div aria-busy="true">
+      <p role="status" className="sr-only">
+        Reading the daily prices
+      </p>
+      <div aria-hidden className="relative">
+        <div className="invisible">
+          <div className="h-[136px]" />
+          <PictureKeys symbol={trade.symbol} move={move} fund={fund} fundPct={move.indexPct} sold={trade.sold !== null && trade.sold.on > trade.countedFrom} />
+        </div>
+        <span className={`absolute inset-0 block ${SKELETON}`} />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -132,15 +192,11 @@ const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slic
  * The key gives the answer's own figures (`move`: the kept result, or the sale's), never the end of the line:
  * after a sale the line runs on past the reader's own result. Line and result are both from the price paid.
  */
-function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines: PaidLines; fund: string | null; move: Move; now: Date }) {
+function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines: DrawnLines; fund: string | null; move: Move; now: Date }) {
   const soldAt = trade.sold ? lines.days.indexOf(trade.sold.on) : -1;
   const pins: ChartPin[] = soldAt > 0 && trade.sold ? [{ at: soldAt, kind: 'sell', title: `Sold ${dayOf(trade.sold.on, now, true)}` }] : [];
   // The fund is drawn only when its result is known: a line and a shaded gap with no figure would take a side the page cannot.
   const fundPct = lines.fund && fund ? move.indexPct : null;
-  const keys: ChartKey[] = [
-    { name: trade.symbol, value: moveWords(move.pct).text, slot: 'own' },
-    ...(fund && fundPct !== null ? [{ name: fund, value: moveWords(fundPct).text, slot: 'index' as const }] : []),
-  ];
   const first = dayOf(lines.days[0], now);
   const end = dayOf(lines.lastDay, now);
   const label = [
@@ -153,15 +209,12 @@ function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines
   return (
     <div>
       <AgainstIndexChart own={lines.share} index={fundPct !== null ? lines.fund : null} days={[first, end]} label={label} pins={pins} />
-      <div className="mt-[8px] space-y-[4px]">
-        <ChartKeys keys={keys} label="Lines in the chart" />
-        <PinKeys kinds={pins.length ? ['sell'] : []} label="Marks on the line" />
-      </div>
+      <PictureKeys symbol={trade.symbol} move={move} fund={fund} fundPct={fundPct} sold={pins.length > 0} />
     </div>
   );
 }
 
-function Result({ read, now }: { read: Ready; now: Date }) {
+function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: Date }) {
   const { trade } = read;
   const pay = didItPay(trade, read.shares);
   const money = (value: number) => moneyNamed(value, trade.currency ?? tradeCurrency(trade.symbol));
@@ -170,7 +223,7 @@ function Result({ read, now }: { read: Ready; now: Date }) {
   const fund = fundName ? `${fundName[0].toUpperCase()}${fundName.slice(1)}` : null;
   // The picture ends where the answer does: at Lyra's latest check. After a sale it runs on, to show what came after.
   const latestDay = trade.steps.filter((step) => step.state === 'in').pop()?.dueOn ?? null;
-  const lines = read.lines && pay.state === 'result' && pay.move ? (trade.sold ? read.lines : linesUntil(read.lines, latestDay)) : null;
+  const lines = prices.state === 'ready' && pay.state === 'result' && pay.move ? drawnLines(prices, trade.sold ? null : latestDay) : null;
   const tags = trade.lyraReasons?.tags ?? null;
   const from = read.cameFrom ? CAME_FROM[read.cameFrom] : null;
 
@@ -205,10 +258,21 @@ function Result({ read, now }: { read: Ready; now: Date }) {
           </>
         )}
         {lines && pay.move ? (
-          <Picture trade={trade} lines={lines} fund={fund} move={pay.move} now={now} />
+          <>
+            <Picture trade={trade} lines={lines} fund={fund} move={pay.move} now={now} />
+            {!lines.fund && pay.move.indexPct !== null ? (
+              <p className="text-sub text-ink-3">
+                {prices.state === 'ready' && prices.index.state === 'no_price' && prices.index.why === 'no_match'
+                  ? "The fund's daily prices no longer match its price when you bought, so only the share is drawn."
+                  : "The fund's daily prices could not be read, so only the share is drawn."}
+              </p>
+            ) : null}
+          </>
+        ) : pay.state === 'result' && pay.move && prices.state === 'loading' ? (
+          <PictureWaits trade={trade} fund={fund} move={pay.move} />
         ) : pay.state === 'result' ? (
           <p className="text-sub text-ink-3">
-            {read.noLines === 'split'
+            {prices.state === 'ready' && prices.share.state === 'no_price' && prices.share.why === 'no_match'
               ? 'Its daily prices no longer match the price you paid, as after a share split, so no line is drawn.'
               : 'The daily prices could not be read, so no line is drawn.'}
           </p>
@@ -280,7 +344,7 @@ function Result({ read, now }: { read: Ready; now: Date }) {
       <SourceLine
         words={
           lines
-            ? `Prices: ${read.source}, close of ${dayOf(lines.lastDay, now, true)} · Before dividends and fees`
+            ? `Prices: ${lines.source}, ${lines.finished ? 'close of' : 'before the close on'} ${dayOf(lines.lastDay, now, true)} · Before dividends and fees`
             : pay.state === 'result'
               ? "Results: Lyra's nightly check of each close · Before dividends and fees"
               : 'Pretend money: nothing was bought'
@@ -303,7 +367,7 @@ function firstResult(trade: PretendTrade, now: Date): { label: string; value: st
   return { label: first.late ? 'First result due since' : 'First result', value: dayOf(first.dueOn, now, true), note };
 }
 
-export function DidItPayView({ read, onRetry, now = new Date() }: { read: DidItPayState; onRetry: () => void; now?: Date }) {
+export function DidItPayView({ read, prices, onRetry, now = new Date() }: { read: DidItPayState; prices: PricesState; onRetry: () => void; now?: Date }) {
   const symbol = read.state === 'ready' ? read.trade.symbol : null;
   return (
     <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
@@ -315,10 +379,10 @@ export function DidItPayView({ read, onRetry, now = new Date() }: { read: DidItP
           </p>
           <span aria-hidden className={`block h-[40px] w-[96px] ${SKELETON}`} />
           <span aria-hidden className={`block h-[20px] w-[220px] max-w-full ${SKELETON}`} />
-          <span aria-hidden className={`block h-[112px] w-full ${SKELETON}`} />
+          <span aria-hidden className={`block h-[168px] w-full ${SKELETON}`} />
         </section>
       ) : read.state === 'ready' ? (
-        <Result read={read} now={now} />
+        <Result read={read} prices={prices} now={now} />
       ) : read.state === 'failed' ? (
         <EmptyState
           line="This trade could not be read."
@@ -344,5 +408,6 @@ export function DidItPayView({ read, onRetry, now = new Date() }: { read: DidItP
 /** The page: reads its one trade and draws it. */
 export function DidItPay({ id }: { id: string }) {
   const { read, retry } = useDidItPay(id);
-  return <DidItPayView read={read} onRetry={retry} />;
+  const prices = useTradePrices(id, read.state === 'ready' && didItPay(read.trade, read.shares).state === 'result');
+  return <DidItPayView read={read} prices={prices} onRetry={retry} />;
 }

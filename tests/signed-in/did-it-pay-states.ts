@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect } from '../e2e/support';
 import type { PretendTradeReply } from '../../src/app/api/trading/pretend-trades/[id]/route';
-import type { PaidLines } from '../../src/lib/trading/did-it-pay';
+import type { PriceLine, TradePricesReply } from '../../src/lib/trading/did-it-pay-prices';
 import { pretendTrade, type IdeaRow } from '../../src/lib/trading/pretend-trades';
 import { DAY, iso } from './fall-states';
 import { reader } from './session';
@@ -13,7 +13,7 @@ import { reader } from './session';
  * so each state is the same state whenever they run. The companies are well known and every figure is made up.
  */
 const ID = '3f6f2a51-6a0e-4a4f-9f6d-0d1c6c1f0a01';
-const PATH = `/track-record/trade/${ID}`;
+export const PATH = `/track-record/trade/${ID}`;
 
 /** A weekday so many days back, so a buy never falls on a weekend. */
 function weekdayAgo(days: number, now: number): string {
@@ -45,7 +45,7 @@ function path(days: string[], anchors: Array<[day: string, pct: number]>, wobble
 
 type Made = { symbol: string; boughtAgo: number; price: number; shares: number; tag: string; results: Partial<Record<5 | 20 | 60, [share: number, fund: number]>>; soldAgo?: number; sale?: [share: number, fund: number]; stop?: number; target?: number };
 
-function reply(made: Made): PretendTradeReply {
+function replies(made: Made): { trade: PretendTradeReply; prices: TradePricesReply } {
   const now = Date.now();
   const bought = weekdayAgo(made.boughtAgo, now);
   const sold = made.soldAgo ? weekdayAgo(made.soldAgo, now) : null;
@@ -69,27 +69,46 @@ function reply(made: Made): PretendTradeReply {
     ...kept.map((step) => [step.dueOn as string, step.move?.[which] ?? 0] as [string, number]),
     ...(sold && made.sale ? [[sold, made.sale[which === 'pct' ? 0 : 1]] as [string, number]] : []),
   ].sort(([a], [b]) => a.localeCompare(b));
-  const lines: PaidLines | null = kept.length && days.length > 1
-    ? { days, share: path(days, anchors('pct'), 1.4), fund: path(days, anchors('indexPct'), 0.6), lastDay: days[days.length - 1] }
-    : null;
-  return { state: 'ready', trade, shares: made.shares, cameFrom: 'stock_page', fundPaid: 600, lines, noLines: lines ? null : 'not_read', source: 'Yahoo Finance' };
+  const line = (symbol: string, paid: number, pcts: number[]): PriceLine => ({
+    state: 'ready', symbol, source: 'Yahoo Finance', from: { on: days[0], price: paid }, to: days[days.length - 1], lastDayFinished: true,
+    points: days.map((on, at) => ({ on, price: paid * (1 + pcts[at] / 100), pct: pcts[at] })),
+  });
+  return {
+    trade: { state: 'ready', trade, shares: made.shares, cameFrom: 'stock_page', fundPaid: 600 },
+    prices: { state: 'ready', share: line(made.symbol, made.price, path(days, anchors('pct'), 1.4)), index: line('QQQ', 600, path(days, anchors('indexPct'), 0.6)) },
+  };
 }
 
-const serve = (made: Made) => async (page: Page) => {
-  await page.route(/\/api\/trading\/pretend-trades\/[0-9a-f-]{36}$/, (route) => route.fulfill({ json: reply(made) }));
+/** `pricesWait` holds the daily prices back until it is done, to see the page before they come. */
+const serve = (made: Made, pricesWait?: Promise<void>) => async (page: Page) => {
+  await page.route(/\/api\/trading\/pretend-trades\/[0-9a-f-]{36}$/, (route) => route.fulfill({ json: replies(made).trade }));
+  await page.route(/\/api\/trading\/pretend-trades\/[0-9a-f-]{36}\/prices$/, async (route) => {
+    await pricesWait;
+    await route.fulfill({ json: replies(made).prices });
+  });
 };
 const shows = (words: string) => async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Did it pay?' })).toBeVisible();
   await expect(page.getByText(words).first()).toBeVisible({ timeout: 30_000 });
+  // The daily prices come after the trade, so the picture is waited for.
+  await expect(page.getByText('Reading the daily prices')).toHaveCount(0);
 };
-const user = reader('missed-reader@example.test');
+export const user = reader('missed-reader@example.test');
 const ONE_TRADE = 'One trade cannot show that a reason works.';
+
+const PAID: Made = { symbol: 'TXN', boughtAgo: 100, price: 190, shares: 10, tag: 'Volume 2.1x usual', stop: 175, target: 205, results: { 5: [1.9, 1.2], 20: [2.1, 2.5], 60: [9.6, 6.3] } };
+const SOLD_EARLY: Made = { symbol: 'NVDA', boughtAgo: 40, soldAgo: 22, price: 182, shares: 10, tag: 'Above its 50-day line', stop: 168, target: 196, results: { 5: [1.1, 0.4], 20: [4.2, 3.1] }, sale: [2, 1.5] };
+/** One row of keys under the picture, and two: a sale has a mark of its own. For did-it-pay-holds-still.shots.ts. */
+export const HELD_AND_SOLD = [
+  { name: 'a trade still held', serve: (pricesWait: Promise<void>) => serve(PAID, pricesWait) },
+  { name: 'a trade sold early', serve: (pricesWait: Promise<void>) => serve(SOLD_EARLY, pricesWait) },
+];
 
 export const DID_IT_PAY_STATES = [
   {
     // It paid, and beat the fund. Dark at every width: the washed gap is judged in a small space.
     name: 'did-it-pay-paid', path: PATH, user, darkToo: true, open: shows(ONE_TRADE),
-    before: serve({ symbol: 'TXN', boughtAgo: 100, price: 190, shares: 10, tag: 'Volume 2.1x usual', stop: 175, target: 205, results: { 5: [1.9, 1.2], 20: [2.1, 2.5], 60: [9.6, 6.3] } }),
+    before: serve(PAID),
   },
   {
     // It did not: the same page, with no softer words.
@@ -99,7 +118,7 @@ export const DID_IT_PAY_STATES = [
   {
     // Sold early: the reader's own result leads, and what the share did after is said apart.
     name: 'did-it-pay-sold-early', path: PATH, user, open: shows('when you sold'),
-    before: serve({ symbol: 'NVDA', boughtAgo: 40, soldAgo: 22, price: 182, shares: 10, tag: 'Above its 50-day line', stop: 168, target: 196, results: { 5: [1.1, 0.4], 20: [4.2, 3.1] }, sale: [2, 1.5] }),
+    before: serve(SOLD_EARLY),
   },
   {
     // Bought two days ago: the day of the first result leads, then when each check is due.

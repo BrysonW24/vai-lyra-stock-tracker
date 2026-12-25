@@ -5,87 +5,57 @@
  *
  * One trade is one trade: no average, no win rate and no verdict on the reason, at any number of trades.
  */
+import { exchangeOf, isTradingDayOn } from '@/lib/market-calendar';
+import type { TradePrices } from './did-it-pay-prices';
 import type { Move, PretendTrade, ResultStep } from './pretend-trades';
-
-/** Where the daily closes come from. Named on the page beside the close they end on. */
-export const CLOSES_SOURCE = 'Yahoo Finance';
 
 /** One decimal, as the list rounds, so the page and the list never disagree. Never -0. */
 export const onePlace = (value: number): number => Number(value.toFixed(1)) || 0;
 
-/**
- * The share and the fund as changes from the price paid, one figure for each trading day. Percent. They start
- * from the price paid and the fund's price kept with the buy, as Lyra's kept results do, so the line and the
- * answer are the same sum.
- */
-export interface PaidLines {
-  /** Trading days, oldest first; the first is the day the price paid is from, at nought. */
+/** The share and the fund as the picture draws them: percent from the price paid, one place for each trading day. */
+export interface DrawnLines {
+  /** Oldest first; the first is the day the price paid is from. */
   days: string[];
-  share: number[];
-  /** Null on a day the fund has no close for. The whole list is null when the fund could not be drawn. */
+  /** Null on a trading day with no close, where the line breaks. */
+  share: Array<number | null>;
+  /** The whole list is null when there is no line for the fund. */
   fund: Array<number | null> | null;
-  /** The last close drawn. */
+  /** The last day drawn. Every line drawn has a figure on it. */
   lastDay: string;
+  /** False when that day's session was still open, so its figure is a price and not yet the close. */
+  finished: boolean;
+  source: string;
 }
 
-/** Why no line is drawn. 'split': the share's prices no longer match the price paid. 'not_read': no closes to draw. */
-export type NoLines = 'split' | 'not_read';
-
-type Closes = { closes: readonly number[]; days: readonly string[] };
+const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
- * A close on the day of the buy this far from the price paid is not one day's trading: the source restates its
- * old closes after a share split, so they no longer match what was paid. No line is drawn from such closes.
+ * Both lines from the price paid, up to `until` (null: as far as they go). They end together, on the last day both
+ * have, so the two figures beside the picture are over the same days. A trading day with no close leaves its place
+ * empty. With no line for the fund the share is drawn alone. Null when the share has no line, or none past its first day.
  */
-const SAME_SHARE = { low: 0.7, high: 1.4 };
-const sameShare = (close: number, paid: number): boolean => close / paid > SAME_SHARE.low && close / paid < SAME_SHARE.high;
+export function drawnLines({ share, index }: TradePrices, until: string | null): DrawnLines | null {
+  if (share.state !== 'ready') return null;
+  const own = new Map(share.points.map((point) => [point.on, point.pct]));
+  const fund = index.state === 'ready' && index.points.length > 1 ? index : null;
+  const theirs = fund ? new Map(fund.points.map((point) => [point.on, point.pct])) : null;
+  const lastDay = [...own.keys()].filter((day) => (until === null || day <= until) && (!theirs || theirs.has(day))).at(-1);
+  if (lastDay === undefined || lastDay <= share.from.on) return null;
 
-/**
- * Both lines from the price paid to the last close read. The first day is the price paid, at nought; each day
- * after it is that day's close against the price paid, and the fund's close against the fund's price kept with
- * the buy. No line, with the reason, when the share's closes do not reach back to that day, are too few, or
- * no longer match the price paid (a split since the buy): never a made-up or a wrong one. The fund is left out,
- * and the share drawn alone, when its own closes fail the same checks or no fund price was kept.
- */
-export function paidLines(
-  share: Closes | null,
-  fund: Closes | null,
-  from: string,
-  paid: number | null,
-  fundPaid: number | null,
-): { lines: PaidLines; why: null } | { lines: null; why: NoLines } {
-  const none = (why: NoLines) => ({ lines: null, why });
-  if (!share || paid === null || !(paid > 0)) return none('not_read');
-  const start = share.days.indexOf(from);
-  if (start < 0 || share.days.length - start < 2) return none('not_read');
-  if (!sameShare(share.closes[start], paid)) return none('split');
-  const days = share.days.slice(start);
-  const pct = (close: number, against: number) => (close / against - 1) * 100;
-  const fundOn = new Map<string, number>();
-  fund?.days.forEach((day, at) => fundOn.set(day, fund.closes[at]));
-  const fundStart = fundOn.get(from);
-  const fundDrawn = fundPaid !== null && fundPaid > 0 && fundStart !== undefined && sameShare(fundStart, fundPaid);
+  const exchange = exchangeOf(share.symbol);
+  const days: string[] = [];
+  for (let day = share.from.on; day <= lastDay; day = nextDay(day)) {
+    if (own.has(day) || theirs?.has(day) || isTradingDayOn(day, exchange)) days.push(day);
+  }
+  const closed = (line: { to: string; lastDayFinished: boolean }) => line.lastDayFinished || line.to !== lastDay;
   return {
-    lines: {
-      days,
-      share: share.closes.slice(start).map((close, at) => (at === 0 ? 0 : pct(close, paid))),
-      fund: fundDrawn
-        ? days.map((day, at) => {
-            const close = fundOn.get(day);
-            return at === 0 ? 0 : close !== undefined && close > 0 ? pct(close, fundPaid) : null;
-          })
-        : null,
-      lastDay: days[days.length - 1],
-    },
-    why: null,
+    days,
+    share: days.map((day) => own.get(day) ?? null),
+    fund: theirs ? days.map((day) => theirs.get(day) ?? null) : null,
+    lastDay,
+    finished: closed(share) && (!fund || closed(fund)),
+    source: share.source,
   };
-}
-
-/** The lines up to and including `day`, or as they are when that day is not among them or leaves under two. */
-export function linesUntil(lines: PaidLines, day: string | null): PaidLines {
-  const end = day ? lines.days.indexOf(day) : -1;
-  if (end < 1) return lines;
-  return { days: lines.days.slice(0, end + 1), share: lines.share.slice(0, end + 1), fund: lines.fund?.slice(0, end + 1) ?? null, lastDay: day as string };
 }
 
 /** One small figure under the picture: the share's move less the fund's, in points, or the words that stand in for it. */

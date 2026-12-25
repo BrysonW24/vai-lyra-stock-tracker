@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
 /** "Did it pay?", one pretend trade as its own page: the answer first, a loss drawn as a win is, and no rate or average. */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pretendTrade, type IdeaRow } from '@/lib/trading/pretend-trades';
-import type { PaidLines } from '@/lib/trading/did-it-pay';
-import { DidItPayView, type DidItPayState } from '../DidItPay';
+import type { PriceLine } from '@/lib/trading/did-it-pay-prices';
+import { DidItPay, DidItPayView, type DidItPayState, type PricesState } from '../DidItPay';
 import { didItPayHref } from '../PretendTrades';
 
 // Thursday 24 December 2026, 9am in Sydney: still Wednesday 23 December in New York.
@@ -30,11 +30,17 @@ const NVDA = row('NVDA', '2026-11-23T15:00:00Z', 182, {
 const AAPL = row('AAPL', '2026-12-21T15:00:00Z', 250);
 const NO_INDEX = row('BHP', '2026-11-23T15:00:00Z', 52, { index_entry_price: null, return_20d: 1.9 });
 
-const LINES: PaidLines = { days: ['2026-11-23', '2026-12-01', '2026-12-11', '2026-12-22'], share: [0, 1.1, 2, 4.2], fund: [0, 0.4, 1.5, 3.1], lastDay: '2026-12-22' };
-const ready = (idea: IdeaRow, over: Partial<Extract<DidItPayState, { state: 'ready' }>> = {}): DidItPayState => ({
-  state: 'ready', trade: pretendTrade(idea, NOW), shares: 10, cameFrom: 'stock_page', fundPaid: 600, lines: null, noLines: 'not_read', source: 'Yahoo Finance', ...over,
+const line = (symbol: string, days: string[], pcts: number[], lastDayFinished = true): PriceLine => ({
+  state: 'ready', symbol, source: 'Yahoo Finance', from: { on: days[0], price: 100 }, points: days.map((on, at) => ({ on, price: 100 + pcts[at], pct: pcts[at] })), to: days[days.length - 1], lastDayFinished,
 });
-const show = (read: DidItPayState, onRetry = () => {}) => render(<DidItPayView read={read} onRetry={onRetry} now={NOW} />);
+const NO_LINE: PriceLine = { state: 'no_price', symbol: 'QQQ', why: 'not_read' };
+const FAILED: PricesState = { state: 'failed' };
+const DAYS = ['2026-11-23', '2026-12-01', '2026-12-11', '2026-12-22'];
+const PRICES: PricesState = { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2]), index: line('QQQ', DAYS, [0, 0.4, 1.5, 3.1]) };
+const ready = (idea: IdeaRow, over: Partial<Extract<DidItPayState, { state: 'ready' }>> = {}): DidItPayState => ({
+  state: 'ready', trade: pretendTrade(idea, NOW), shares: 10, cameFrom: 'stock_page', fundPaid: 600, ...over,
+});
+const show = (read: DidItPayState, prices: PricesState = FAILED, onRetry = () => {}) => render(<DidItPayView read={read} prices={prices} onRetry={onRetry} now={NOW} />);
 const plain = (element: Element | null) => element?.textContent?.replace(/\u00a0/g, ' ') ?? '';
 const answer = () => plain(screen.getByRole('region', { name: 'Did it pay?' }));
 const page = () => plain(document.body);
@@ -66,7 +72,7 @@ describe('the answer', () => {
   });
 
   it("leads with the reader's own result once sold, and says what came after apart from it", () => {
-    show(ready(NVDA, { lines: LINES, noLines: null }));
+    show(ready(NVDA), PRICES);
     expect(answer()).toContain('US$1,820 became US$1,856');
     expect(answer()).toContain('+2.0% when you sold');
     expect(answer()).not.toContain('+4.2% when');
@@ -148,8 +154,8 @@ describe('the answer', () => {
 
 describe('the picture and its source', () => {
   it("ends at Lyra's latest check, names where the prices are from and the close they end on", () => {
-    const lines: PaidLines = { days: ['2026-11-02', '2026-11-09', '2026-12-01', '2026-12-22'], share: [0, 0.5, -0.8, 3], fund: [0, 1.6, 2.6, 5], lastDay: '2026-12-22' };
-    show(ready(MSFT, { lines, noLines: null }));
+    const days = ['2026-11-02', '2026-11-09', '2026-12-01', '2026-12-22'];
+    show(ready(MSFT), { state: 'ready', share: line('MSFT', days, [0, 0.5, -0.8, 3]), index: line('QQQ', days, [0, 1.6, 2.6, 5]) });
     // The 20-day check fell on 1 December: the later closes are not the answer's and are not drawn.
     expect(screen.getByRole('img', { name: /MSFT from 2 Nov to 1 Dec: -0\.8%, Nasdaq-100 fund \+2\.6%/ })).toBeTruthy();
     expect(page()).toContain('Prices: Yahoo Finance, close of Tue 1 Dec · Before dividends and fees');
@@ -166,14 +172,16 @@ describe('the picture and its source', () => {
   it("draws the share alone when the fund's result is missing, though its daily prices are there: no fund in the key, no fund line, no shading", () => {
     // The fund's price was kept at the buy, so its line can be drawn, but the nightly check could not read its 20-day result.
     const noFundResult = row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: null });
-    const { container } = show(ready(noFundResult, { lines: LINES, noLines: null }));
+    const { container } = show(ready(noFundResult), PRICES);
     expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +4.2%' })).toBeTruthy();
     expect(plain(screen.getByRole('list', { name: 'Lines in the chart' }))).toBe('NVDA+4.2%');
     expect(container.querySelector('[data-line="index"]')).toBeNull();
     expect(container.querySelector('[data-wash]')).toBeNull();
+    // Its prices were read, so nothing says they were not.
+    expect(answer()).not.toContain('only the share is drawn');
     // With the result there, the same lines draw the fund: this test would see it.
     cleanup();
-    const drawn = show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: 3.1 }), { lines: LINES, noLines: null }));
+    const drawn = show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: 3.1 })), PRICES);
     expect(drawn.container.querySelector('[data-line="index"]')).not.toBeNull();
   });
 
@@ -210,10 +218,54 @@ describe('the picture and its source', () => {
   });
 
   it('says a share split is why no line is drawn, and still gives the kept result', () => {
-    show(ready(TXN, { noLines: 'split' }));
+    show(ready(TXN), { state: 'ready', share: { state: 'no_price', symbol: 'TXN', why: 'no_match' }, index: NO_LINE });
     expect(screen.queryByRole('img')).toBeNull();
     expect(answer()).toContain('Its daily prices no longer match the price you paid, as after a share split, so no line is drawn.');
     expect(answer()).toContain('+9.6% in 60 trading days');
+  });
+
+  it('gives the answer while the daily prices are still being read, and does not call them missing', () => {
+    show(ready(TXN), { state: 'loading' });
+    expect(answer()).toContain('+9.6% in 60 trading days');
+    expect(screen.getByRole('status').textContent).toBe('Reading the daily prices');
+    expect(page()).not.toContain('could not be read');
+  });
+
+  it('draws the share alone and says so when only the fund could not be read', () => {
+    show(ready(NVDA), { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2]), index: NO_LINE });
+    expect(screen.getByRole('img', { name: /NVDA from 23 Nov to 22 Dec: \+2\.0% when you sold, Sold Fri 11 Dec/ })).toBeTruthy();
+    expect(answer()).toContain("The fund's daily prices could not be read, so only the share is drawn.");
+  });
+
+  it('says the fund was read and no longer matches, when that is why it is not drawn', () => {
+    show(ready(NVDA), { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2]), index: { state: 'no_price', symbol: 'QQQ', why: 'no_match' } });
+    expect(answer()).toContain("The fund's daily prices no longer match its price when you bought, so only the share is drawn.");
+    expect(answer()).not.toContain('could not be read');
+  });
+
+  it('does not call a price from a session still open a close', () => {
+    show(ready(NVDA), { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2], false), index: line('QQQ', DAYS, [0, 0.4, 1.5, 3.1], false) });
+    expect(page()).toContain('Prices: Yahoo Finance, before the close on Tue 22 Dec · Before dividends and fees');
+  });
+
+  it('asks for the daily prices only once there is a result to draw', async () => {
+    const asked: string[] = [];
+    const reply = (idea: IdeaRow) =>
+      vi.stubGlobal('fetch', async (url: string) => {
+        asked.push(url);
+        return { json: async () => (url.endsWith('/prices') ? PRICES : ready(idea)) };
+      });
+    reply(NVDA);
+    render(<DidItPay id="a-trade" />);
+    await waitFor(() => expect(screen.getByRole('img', { name: /NVDA from/ })).toBeTruthy());
+    expect(asked).toEqual(['/api/trading/pretend-trades/a-trade', '/api/trading/pretend-trades/a-trade/prices']);
+    cleanup();
+    asked.length = 0;
+    reply(AAPL);
+    render(<DidItPay id="a-trade" />);
+    await waitFor(() => expect(screen.getByRole('list', { name: 'When Lyra checks it' })).toBeTruthy());
+    expect(asked).toEqual(['/api/trading/pretend-trades/a-trade']);
+    vi.unstubAllGlobals();
   });
 });
 
@@ -250,7 +302,7 @@ describe('the idea', () => {
 describe('the other states', () => {
   it('says a read that failed lost nothing, with a way to try again and a way back', () => {
     const retry = vi.fn();
-    show({ state: 'failed' }, retry);
+    show({ state: 'failed' }, FAILED, retry);
     expect(page()).toContain('This trade could not be read.');
     expect(page()).toContain('Nothing is lost.');
     screen.getByRole('button', { name: 'Try again' }).click();

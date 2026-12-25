@@ -1,6 +1,7 @@
 /** "Did it pay?": the answer, the money and the lines for one pretend trade, from what Lyra keeps and the daily closes. */
 import { describe, expect, it } from 'vitest';
-import { didItPay, linesUntil, paidLines } from '../did-it-pay';
+import { didItPay, drawnLines } from '../did-it-pay';
+import type { PriceLine } from '../did-it-pay-prices';
 import { pretendTrade, type IdeaRow } from '../pretend-trades';
 
 // Thursday 24 December 2026, 9am in Sydney: still Wednesday 23 December in New York.
@@ -99,56 +100,48 @@ describe('the answer', () => {
 });
 
 describe('the two lines', () => {
-  const share = { days: ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'], closes: [100, 110, 99, 121] };
-  const fund = { days: ['2026-12-01', '2026-12-02', '2026-12-04'], closes: [500, 500, 510] };
-  const rounded = (values: ReadonlyArray<number | null> | null | undefined) => values?.map((value) => (value === null ? null : Number(value.toFixed(2))));
+  const line = (symbol: string, days: Record<string, number>, lastDayFinished = true): PriceLine => {
+    const points = Object.entries(days).map(([on, pct]) => ({ on, price: 100 + pct, pct }));
+    return { state: 'ready', symbol, source: 'Yahoo Finance', from: { on: points[0].on, price: points[0].price }, points, to: points[points.length - 1].on, lastDayFinished };
+  };
+  const share = line('TXN', { '2026-12-01': 0, '2026-12-02': 10, '2026-12-03': -1, '2026-12-04': 21 });
+  const index = line('QQQ', { '2026-12-01': 0, '2026-12-02': 0.5, '2026-12-04': 2 });
+  const noIndex: PriceLine = { state: 'no_price', symbol: 'QQQ', why: 'not_read' };
 
-  it('starts both at nought on the day the price is from, a figure a trading day, with a gap where the fund has no close', () => {
-    const { lines, why } = paidLines(share, fund, '2026-12-02', 110, 500);
-    expect(why).toBeNull();
-    expect(lines?.days).toEqual(['2026-12-02', '2026-12-03', '2026-12-04']);
-    expect(rounded(lines?.share)).toEqual([0, -10, 10]);
-    expect(rounded(lines?.fund)).toEqual([0, null, 2]);
-    expect(lines?.lastDay).toBe('2026-12-04');
+  it('gives every trading day its place, with a break where one line has no close', () => {
+    expect(drawnLines({ share, index }, null)).toEqual({
+      days: ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'],
+      share: [0, 10, -1, 21],
+      fund: [0, 0.5, null, 2],
+      lastDay: '2026-12-04',
+      finished: true,
+      source: 'Yahoo Finance',
+    });
   });
 
-  it("counts from the price paid, not that day's close, so the line ends where the kept result does", () => {
-    // Bought during the session at 104; the day closed at 110. The kept result is 121 against 104: +16.35%.
-    const { lines } = paidLines(share, fund, '2026-12-02', 104, 498);
-    expect(rounded(lines?.share)).toEqual([0, -4.81, 16.35]);
-    expect(rounded(lines?.fund)).toEqual([0, null, 2.41]);
+  it('breaks at a trading day neither has, and leaves no place for a weekend or a holiday', () => {
+    // 26 November is Thanksgiving. Monday the 30th is a trading day the source gave nothing for.
+    const gap = line('TXN', { '2026-11-25': 0, '2026-11-27': 1, '2026-12-01': 2 });
+    expect(drawnLines({ share: gap, index: noIndex }, null)).toMatchObject({ days: ['2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01'], share: [0, 1, null, 2], fund: null });
   });
 
-  it('draws no line across a share split, and says that is why', () => {
-    // Paid 440 a share; after a 4-for-1 split the source restates that day's close as 110.
-    expect(paidLines(share, fund, '2026-12-02', 440, 500)).toEqual({ lines: null, why: 'split' });
-    // The other way round, after shares were joined.
-    expect(paidLines(share, fund, '2026-12-02', 11, 500)).toEqual({ lines: null, why: 'split' });
-    // An ordinary wild day is not a split: paid 95, closed 110.
-    expect(paidLines(share, fund, '2026-12-02', 95, 500).why).toBeNull();
+  it("stops at Lyra's latest check, or at the last day before it that both have", () => {
+    expect(drawnLines({ share, index }, '2026-12-02')).toMatchObject({ share: [0, 10], fund: [0, 0.5], lastDay: '2026-12-02' });
+    expect(drawnLines({ share, index }, '2026-12-03')).toMatchObject({ lastDay: '2026-12-02' });
   });
 
-  it('draws the share alone when the fund has no close on that first day, no price kept at the buy, or prices that no longer match it', () => {
-    expect(paidLines(share, { days: ['2026-12-03', '2026-12-04'], closes: [500, 510] }, '2026-12-02', 110, 500).lines?.fund).toBeNull();
-    expect(paidLines(share, null, '2026-12-02', 110, 500).lines?.fund).toBeNull();
-    expect(paidLines(share, fund, '2026-12-02', 110, null).lines?.fund).toBeNull();
-    expect(paidLines(share, fund, '2026-12-02', 110, 1500).lines?.fund).toBeNull();
-    expect(paidLines(share, fund, '2026-12-02', 110, 1500).lines?.share).toHaveLength(3);
+  it('draws the share alone when there is no line for the fund', () => {
+    expect(drawnLines({ share, index: noIndex }, null)).toMatchObject({ share: [0, 10, -1, 21], fund: null });
   });
 
-  it('draws nothing, rather than a made-up line, when the closes do not reach back to the buy, are too few, or no price was kept', () => {
-    expect(paidLines(share, fund, '2026-11-20', 100, 500)).toEqual({ lines: null, why: 'not_read' });
-    expect(paidLines(share, fund, '2026-12-04', 121, 510)).toEqual({ lines: null, why: 'not_read' });
-    expect(paidLines(null, fund, '2026-12-02', 110, 500)).toEqual({ lines: null, why: 'not_read' });
-    expect(paidLines(share, fund, '2026-12-02', null, 500)).toEqual({ lines: null, why: 'not_read' });
+  it('draws nothing when the share has no line, or none past its first day', () => {
+    expect(drawnLines({ share: { state: 'no_price', symbol: 'TXN', why: 'not_read' }, index }, null)).toBeNull();
+    expect(drawnLines({ share: line('TXN', { '2026-12-04': 0 }), index: noIndex }, null)).toBeNull();
   });
 
-  it("ends at the day of Lyra's latest check, and is left whole when that day is not among the closes", () => {
-    const { lines } = paidLines(share, fund, '2026-12-01', 100, 500);
-    if (!lines) throw new Error('no lines');
-    expect(linesUntil(lines, '2026-12-03')).toMatchObject({ days: ['2026-12-01', '2026-12-02', '2026-12-03'], lastDay: '2026-12-03' });
-    expect(linesUntil(lines, '2026-12-03').fund).toHaveLength(3);
-    expect(linesUntil(lines, '2026-12-25')).toBe(lines);
-    expect(linesUntil(lines, null)).toBe(lines);
+  it('knows when the last day drawn is not a close yet, and that an earlier day is one', () => {
+    const open = line('TXN', { '2026-12-01': 0, '2026-12-02': 10, '2026-12-04': 21 }, false);
+    expect(drawnLines({ share: open, index }, null)?.finished).toBe(false);
+    expect(drawnLines({ share: open, index }, '2026-12-02')?.finished).toBe(true);
   });
 });
