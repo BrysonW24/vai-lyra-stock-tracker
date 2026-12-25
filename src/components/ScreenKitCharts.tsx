@@ -256,8 +256,9 @@ export type MoveBar = { name: string; value: number; text: string; slot?: Series
 /**
  * Bars that run up and down from one line, as the renders draw "What moved your portfolio today" and "Biggest
  * moves": one row a name, a rise to the right in green and a fall to the left in red, the figure at the end
- * of the row in the same green or red. Every bar is on one scale, and the line sits where the largest fall
- * and the largest rise leave it, so a day with small falls does not waste half the width. A `slot` puts the
+ * of the row in the same green or red. Every bar is on one scale, so every row shares one set of columns,
+ * with room for the longest figure. The line sits where the largest fall and the largest rise leave it, so
+ * a day with small falls does not waste half the width. A `slot` puts the
  * name's own colour dot before it. The caller orders the rows and formats each figure. `label` names the
  * list for a screen reader. The name has 84px, enough for a symbol: pass the symbol, not the company. A
  * longer name is cut with its full words kept for a pointer and a screen reader. `words` gives it 96px, for
@@ -271,12 +272,12 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
   const span = rise + fall;
   const nought = span > 0 ? (fall / span) * 100 : 0;
   return (
-    <ul aria-label={label} className="grid gap-[4px] text-sub">
+    <ul aria-label={label} className={`grid gap-x-[8px] gap-y-[4px] text-sub ${words ? 'grid-cols-[96px_minmax(0,1fr)_minmax(64px,auto)]' : 'grid-cols-[84px_minmax(0,1fr)_minmax(64px,auto)]'}`}>
       {shown.map(({ name, value, text, slot, plain }) => {
         const width = span > 0 ? (Math.abs(value) / span) * 100 : 0;
         const tone = plain ? 'text-ink' : value > 0 ? 'text-positive' : value < 0 ? 'text-negative-soft' : 'text-ink';
         return (
-          <li key={name} className={`grid min-h-[28px] items-center gap-[8px] ${words ? 'grid-cols-[96px_minmax(0,1fr)_auto]' : 'grid-cols-[84px_minmax(0,1fr)_auto]'}`}>
+          <li key={name} className="col-span-full grid min-h-[28px] grid-cols-subgrid items-center">
             <span className="inline-flex min-w-0 items-center gap-[6px] font-semibold text-ink">
               {slot === undefined ? null : <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${look(slot).bg}`} />}
               <span className="truncate" title={name}>{name}</span>
@@ -286,7 +287,7 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
               {value > 0 ? <span data-bar={plain ? 'plain' : 'up'} className={`absolute inset-y-0 min-w-[2px] rounded-r-[4px] ${plain ? 'bg-ink-3' : 'bg-positive'}`} style={{ left: `${nought}%`, width: `${width}%` }} /> : null}
               {value < 0 ? <span data-bar={plain ? 'plain' : 'down'} className={`absolute inset-y-0 min-w-[2px] rounded-l-[4px] ${plain ? 'bg-ink-3' : 'bg-negative'}`} style={{ right: `${100 - nought}%`, width: `${width}%` }} /> : null}
             </span>
-            <span className={`min-w-[64px] text-right font-semibold tabular-nums ${tone}`}>{text}</span>
+            <span className={`text-right font-semibold tabular-nums ${tone}`}>{text}</span>
           </li>
         );
       })}
