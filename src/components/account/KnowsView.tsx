@@ -321,12 +321,13 @@ export function KnowsView() {
 
         <div className="grid gap-[12px] xl:col-start-1 xl:row-start-2">
           {/* On the account site, nothing is offered until it is known whether anyone is signed in. Download,
-              delete and the wipe are all on Data and privacy; signed out there is no account's copy to take,
-              and with nothing held there is nothing to take or delete. */}
+              delete and the wipe are all on Data and privacy; signed out there is no account's copy to take.
+              It stays when the count is nothing: this browser can hold what no row here counts, such as a PIN
+              or lesson progress, and a new account can still be deleted. */}
           {(!accounts || loaded !== null) &&
             (signedOut ? (
               <KitAction quiet wide href="/auth/login">Sign in</KitAction>
-            ) : nothingYet ? null : (
+            ) : (
               <KitAction quiet wide href="/account/data">{accounts ? 'Download or delete' : 'Wipe this device'}</KitAction>
             ))}
 

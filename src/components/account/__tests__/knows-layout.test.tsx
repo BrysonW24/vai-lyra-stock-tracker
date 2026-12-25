@@ -11,6 +11,7 @@ import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { KnowsView } from '../KnowsView';
 import { KnowsWhere } from '../KnowsWhere';
 import { forgetOwner } from '@/lib/device-owner';
+import { loadLocalRecent, saveLocalRecent } from '@/lib/recent-tickers';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
@@ -44,13 +45,34 @@ describe('What Lyra knows layout', () => {
     expect(screen.getByRole('button', { name: 'How Lyra messages you' }).textContent).toContain('Not set');
   });
 
-  it('a new person is told nothing is held, with one next step and nothing to wipe', async () => {
+  it('a new person is told nothing is held, with one next step, and can still wipe the device', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     render(<KnowsView />);
     expect(await count()).toEqual({ words: 'Lyra holdsNothing yet', filled: 0, blocks: 1 });
     expect(screen.getByRole('link', { name: 'Answer the setup questions' }).getAttribute('href')).toBe('/onboarding?beat=profile&only=1');
-    expect(screen.queryByRole('link', { name: 'Wipe this device' })).toBeNull();
+    // This browser can hold what no row counts, such as a PIN or lesson progress.
+    expect(screen.getByRole('link', { name: 'Wipe this device' }).getAttribute('href')).toBe('/account/data');
+  });
+
+  it('on Solo counts one opened stock as something Lyra noticed, and clears it for good', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    saveLocalRecent('KESTR', 'viewed');
+    render(<KnowsView />);
+    expect(await count()).toEqual({ words: 'Lyra holds1 thingIn your account 0 On this device only 1', filled: 0, blocks: 1 });
+    const row = screen.getByRole('button', { name: 'What Lyra noticed' });
+    expect(row.textContent).toContain('Kept');
+    fireEvent.click(row);
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText('Names you opened or searched, kept')).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Clear what was noticed' }));
+    expect(loadLocalRecent()).toHaveLength(1);
+    fireEvent.click(sheet.getByRole('button', { name: 'Yes' }));
+    expect(await screen.findByText('Done.')).toBeTruthy();
+    expect(loadLocalRecent()).toEqual([]);
+    // Clearing leaves nothing behind that would count as a choice the reader made.
+    expect(await count()).toEqual({ words: 'Lyra holdsNothing yet', filled: 0, blocks: 1 });
   });
 
   it('draws four cards in the drawn order, each row with its few words under its name and its links under it', async () => {

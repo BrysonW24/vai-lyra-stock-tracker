@@ -223,6 +223,8 @@ export interface NoticedFacts {
   profile: PreferenceProfile | null;
   /** Account only: whether Lyra keeps what you open and ask, and how much it holds. */
   capture?: { on: boolean; activity: number; chat: number };
+  /** Solo only: how many names this browser remembers being opened or searched. */
+  opened?: number;
 }
 
 export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsSection {
@@ -234,7 +236,7 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
     links: home === 'account' ? [{ href: '/twin', label: 'What it adds up to' }] : [],
   };
   if (noticed === null) return unavailable(base);
-  const { profile, capture } = noticed;
+  const { profile, capture, opened = 0 } = noticed;
   const sizes = profile?.capTiers.map((id) => SIZE_TICKS.find((tier) => tier.id === id)?.label ?? id) ?? [];
   const lapses = (at: string) => new Date(Date.parse(at) + NOTICED_DAYS * 86_400_000).toISOString().slice(0, 10);
   const noticedFacts = (profile?.noticed ?? []).map((item) => ({
@@ -247,8 +249,10 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
         ...(capture.activity ? [{ label: 'Things you opened, kept', value: String(capture.activity) }] : []),
         ...(capture.chat ? [{ label: 'Chat messages kept', value: String(capture.chat) }] : []),
       ]
-    : [];
-  const something = noticedFacts.length > 0 || Boolean(capture && capture.activity + capture.chat > 0);
+    : opened
+      ? [{ label: 'Names you opened or searched, kept', value: String(opened) }]
+      : [];
+  const something = noticedFacts.length > 0 || opened > 0 || Boolean(capture && capture.activity + capture.chat > 0);
   return {
     ...base,
     state: 'ok',
