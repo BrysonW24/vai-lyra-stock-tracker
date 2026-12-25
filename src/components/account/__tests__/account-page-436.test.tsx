@@ -43,9 +43,9 @@ describe('Solo account screens (row 436)', () => {
     const clear = screen.getByRole('button', { name: CLEAR_LOCAL_LABEL });
     expect(panelOf(clear)).not.toBe(panelOf(download));
     expect(panelOf(clear).textContent).toContain('Clear this device');
-    // account-data.html: the row says where the book lives; the warning to copy it first is in the sheet it
-    // opens (account-data-layout.test.tsx holds that).
-    expect(panelOf(clear).textContent).toContain('This browser is the only place your Solo book lives');
+    // account-data-v3.html: the row says what goes; the warning to copy it first is in the sheet it opens
+    // (account-data-layout.test.tsx holds that).
+    expect(panelOf(clear).textContent).toContain('Removes everything Lyra keeps here');
     // The copy comes first on the page, the clear after it.
     expect(download.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
