@@ -8,6 +8,7 @@ import { LINE_STATES } from './line-states';
 import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
+import { HOW_IT_WORKS_STATES } from './how-it-works-states';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 
@@ -199,6 +200,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     },
   },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  // How Lyra works, closed and opened.
+  ...HOW_IT_WORKS_STATES,
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
   // The marks on your line and the list under it.
