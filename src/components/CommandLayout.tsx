@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { HomeGradientProvider } from '@/components/GradientTaken';
+import { HomeCardsProvider, type HomeCards } from '@/components/HomeCard';
 import { gradientTaken, type GradientHolder } from '@/lib/home-gradient';
 import { Sheet } from '@/components/ScreenKitForms';
 import { Action, EmptyState, ICON, IconTile, Notice } from '@/components/ScreenKit';
@@ -47,7 +48,8 @@ interface CommandLayoutProps {
   afterBook?: ReactNode;
   /**
    * A widget a link asked for ("/?goal=1" asks for the goal panel). Drawn first when the reader's
-   * layout has it off, for this visit only: their layout is never changed or saved by it.
+   * layout has it off, for this visit only: their layout is never changed or saved by it. When the reader adds it
+   * from the card itself, it stays where they pressed until they leave, and takes its own place on the next visit.
    */
   asked?: AskedWidget;
   /**
@@ -158,11 +160,22 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
     const next = offInOrder[at + 1] ?? offInOrder[at - 1];
     setFocusAfter(next ? `add:${next}` : 'done');
   };
-  const askedHere = asked && byId.get(asked.id) && !shown.includes(asked.id) ? asked.id : null;
+  const [addedInPlace, setAddedInPlace] = useState<string | null>(null);
+  const cards: HomeCards = {
+    isOn: (id) => shown.includes(id),
+    show: (id) => {
+      if (!byId.has(id) || shown.includes(id)) return;
+      setAddedInPlace(id);
+      persist(addWidget(state, id));
+    },
+  };
+  const askedHere = asked && byId.get(asked.id) && (!shown.includes(asked.id) || addedInPlace === asked.id) ? asked.id : null;
+  // Drawn once: a card held at the top is not drawn again in its own place.
+  const inPlace = shown.filter((id) => id !== askedHere);
   // Asked for but unable to draw (its read failed): say so, never show nothing where the link pointed.
   const askedMissing = asked && byId.has(asked.id) && !byId.get(asked.id) ? asked.missing : null;
-  const wide = laptop ? stacksThenRest(shown, knownIds) : null;
-  const cell = (id: string) => shown.includes(id) ? (
+  const wide = laptop ? stacksThenRest(inPlace, knownIds) : null;
+  const cell = (id: string) => inPlace.includes(id) ? (
     <div
       key={id}
       data-widget={id}
@@ -176,6 +189,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
 
   return (
     <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
+    <HomeCardsProvider value={cards}>
       <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
         {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
         <h1 className="sr-only">Home</h1>
@@ -229,7 +243,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
             {wide.stacks.bottom.map(cell)}
             {wide.rest.map(cell)}
           </>
-        ) : shown.map(cell)}
+        ) : inPlace.map(cell)}
       </div>
       {/* Everything removed: say so, and one tap opens the sheet to add a widget back (home-customise.html). */}
       {shown.length === 0 && !askedHere ? (
@@ -306,6 +320,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
           </div>
         </div>
       </Sheet>
+    </HomeCardsProvider>
     </HomeGradientProvider>
   );
 }
