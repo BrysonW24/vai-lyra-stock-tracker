@@ -346,6 +346,10 @@ describe('past the reader\'s own limit, for Home\'s card', () => {
     const fx = { asOf: '24 Dec', usdPer: { AUD: 0.25 } };
     expect(past({ holdings, fx, baseCurrency: 'AUD' })).toMatchObject([{ symbol: 'NVDA', said: '80', rate: '24 Dec', money: { held: 4000, limit: 1000, past: 3000, total: 5000, currency: 'AUD' } }]);
     expect(past({ holdings, fx })).toMatchObject([{ symbol: 'NVDA', said: '80', points: '60', money: null }]);
+    // Whose rate it is comes with the rate, never made up, and is not said where no rate was used.
+    expect(past({ holdings, fx })[0]).not.toHaveProperty('rateFrom');
+    expect(past({ holdings, fx: { ...fx, source: 'A bank' } })).toMatchObject([{ rateFrom: 'A bank' }]);
+    expect(past({ fx: { ...fx, source: 'A bank' } })[0]).not.toHaveProperty('rateFrom');
     // With no rate there is no share of the whole to hold to a limit.
     expect(past({ holdings, fx: null, baseCurrency: 'AUD' })).toEqual([]);
   });

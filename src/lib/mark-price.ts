@@ -1,7 +1,8 @@
-import { marketSessions, type MarketSession } from '@/lib/home-words';
-import { sessionDayWords } from '@/lib/local-day';
-import { listingOf } from '@/lib/price-as-of';
-import type { DashboardData } from '@/types/scanner';
+import { marketSessions, type MarketSession, type MoveSource } from '@/lib/home-words';
+import { localDayIso, sessionDayWords } from '@/lib/local-day';
+import { isPriced } from '@/lib/portfolio-totals';
+import { listingOf, priceAsOf, priceDayOf, priceSources } from '@/lib/price-as-of';
+import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 
 /**
  * The close a mark may use. A signal the live read failed to refresh carries an authored sample
@@ -26,9 +27,12 @@ export type MarkSession = MarketSession & { oldest?: string; undated?: boolean }
  * is days older than its newest, so `oldest` is there when two marked names on one exchange are from different days.
  */
 export function markSessions(data: Pick<DashboardData, 'signals' | 'unavailable'>, symbols: readonly string[]): MarkSession[] {
-  const marked = new Set(symbols);
-  const signals = data.signals.filter((signal) => marked.has(signal.symbol) && markPrice(signal) > 0);
   if (data.unavailable) return [];
+  const marked = new Set(symbols);
+  return sessionsBehind(data.signals.filter((signal) => marked.has(signal.symbol) && markPrice(signal) > 0));
+}
+
+function sessionsBehind(signals: readonly MoveSource[]): MarkSession[] {
   const oldest = new Map<string, string>();
   const undated = new Set<string>();
   for (const signal of signals) {
@@ -50,9 +54,32 @@ export function markSessions(data: Pick<DashboardData, 'signals' | 'unavailable'
   return [...dated, ...[...undated].filter((market) => !seen.has(market)).sort().map((market): MarkSession => ({ market, open: false, day: '', undated: true }))];
 }
 
+/** A holding's price with the day it is from. Known by its stamp alone, it is from an open session only while `priceAsOf` gives it a time. */
+function heldPrice(holding: PortfolioHolding, now?: Date): MoveSource {
+  const { symbol, priceAsOf: stamp } = holding;
+  if (holding.priceBarDay) return { symbol, sessionDate: holding.priceBarDay, priceFinal: holding.priceFinal };
+  if (holding.priceSessionDate) return { symbol, sessionDate: holding.priceSessionDate };
+  const read = priceAsOf(stamp, symbol, now);
+  if (!stamp || !read) return { symbol };
+  const { sessions, zone } = listingOf(symbol);
+  const readOn = localDayIso(new Date(stamp), zone);
+  // A stamp from a weekend or a holiday is when Lyra read the price, which is the close before it.
+  const day = sessions ? (priceDayOf({ symbol, lastUpdated: stamp }) ?? readOn) : readOn;
+  return { symbol, sessionDate: day, priceFinal: read.label.startsWith('close, ') || day !== readOn };
+}
+
+/**
+ * Where the prices under a total of holdings are from, and which close: every source once, and each exchange's day
+ * once, as `markSourceWords` says it. "Share prices", since a goal's page names consumer prices too. Null when none of them has a price.
+ */
+export function heldPriceWords(holdings: readonly PortfolioHolding[], now?: Date): string | null {
+  const priced = holdings.filter(isPriced);
+  return markSourceWords(sessionsBehind(priced.map((holding) => heldPrice(holding, now))), now, `Share prices: ${priceSources(priced)}`);
+}
+
 /** "Prices: Yahoo Finance, Friday's close", or each exchange once where they differ: "US Thursday's close, ASX session open";
  * "closes from Monday to Thursday" where one exchange's prices are from different days. */
-export function markSourceWords(sessions: readonly MarkSession[], now?: Date): string | null {
+export function markSourceWords(sessions: readonly MarkSession[], now?: Date, from = 'Prices: Yahoo Finance'): string | null {
   const [first] = sessions;
   if (!first) return null;
   const day = (iso: string) => sessionDayWords(iso, now);
@@ -62,5 +89,5 @@ export function markSourceWords(sessions: readonly MarkSession[], now?: Date): s
     return session.open ? 'session open' : `${day(session.day)}'s close`;
   };
   const one = sessions.every((session) => when(session) === when(first));
-  return `Prices: Yahoo Finance, ${one ? when(first) : sessions.map((session) => `${session.market} ${when(session)}`).join(', ')}`;
+  return `${from}, ${one ? when(first) : sessions.map((session) => `${session.market} ${when(session)}`).join(', ')}`;
 }

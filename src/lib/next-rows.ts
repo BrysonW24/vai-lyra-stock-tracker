@@ -121,6 +121,8 @@ export interface PastLimit {
   day: string | null;
   /** The day of the exchange rate behind it, where two currencies were put together. */
   rate: string | null;
+  /** Who published that rate and what was done to it. Left out where no rate was used, or it came with no source. */
+  rateFrom?: string;
   /** In whole units of one currency, or null when that cannot be worked out: no exchange rate, or no currency chosen to add two up in. */
   money: { held: number; limit: number; past: number; total: number; currency: string } | null;
   /** Names the fact as it stands: "Not now" lasts until the share as said, or the limit, is another. */
@@ -155,6 +157,7 @@ function moneyPast(input: NextInput, symbol: string, share: number, limit: numbe
 export function pastLimit(input: NextInput): PastLimit[] {
   const limit = oneNameLimit(input.maxPositionPct);
   if (!limit.own || input.limitsUnread || input.unavailable || input.place === 'sample' || largestFirst(input.holdings).length < 2) return [];
+  const rate = shareRateDay(input.holdings, input.fx);
   return everyReached(input)
     .filter((fact) => fact.kind === 'size')
     .sort((a, b) => b.value - a.value)
@@ -167,7 +170,8 @@ export function pastLimit(input: NextInput): PastLimit[] {
         limit: limit.pct,
         points: String(Number((Number(said) - limit.pct).toFixed(2))),
         day,
-        rate: shareRateDay(input.holdings, input.fx),
+        rate,
+        ...(rate && input.fx?.source ? { rateFrom: input.fx.source } : {}),
         money: moneyPast(input, symbol, value, limit.pct),
         key: `limit:${symbol}:${limit.pct}:${said}`,
         stopKey: `limit:${symbol}`,

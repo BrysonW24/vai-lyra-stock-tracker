@@ -225,12 +225,18 @@ export interface IndexMove {
   name: string;
   /** Percent over the same days, dividends left out. Null: not read. */
   pct: number | null;
+  /** The day its latest figure is from (YYYY-MM-DD). Only with a percent. */
+  day?: string;
+  /** That day was still trading when it was read. */
+  open?: boolean;
 }
 
 /** How far an index moved over the same days, from its close on the first to its latest. */
 export function indexMove(name: string, series: CloseSeries | null, startDate: string, today: string): IndexMove {
   const [from, to] = [closeOn(series, startDate), closeOn(series, today)];
-  return { name, pct: from === null || to === null ? null : (to / from - 1) * 100 };
+  const day = series?.dates.filter((date) => date <= today).at(-1);
+  if (from === null || to === null || !series || !day) return { name, pct: null };
+  return { name, pct: (to / from - 1) * 100, day, open: series.lastDayFinished === false && day === series.dates.at(-1) };
 }
 
 const tenths = (pct: number) => Math.round(pct * 10) / 10;

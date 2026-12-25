@@ -83,6 +83,8 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
                 <Road goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} firstYears={params?.first === '10'} beside={months} />
               </Suspense>
             )}
+            {/* What they have now is in the title and starts the road, so its prices say where they are from and which close. */}
+            {now.prices && 'amount' in start && !start.given ? <p data-goal-prices className="px-[4px] text-small text-ink-3">{now.prices}</p> : null}
             {now.note ? <p className="px-[4px] text-small text-ink-3">{leftOutNote(now.note, now.uncounted)}</p> : null}
             {path ? <p className="px-[4px] text-sub"><Link href="/goal/why" className={NOTICE_LINK}>{whyTitle(path)}</Link></p> : null}
             <p className="px-[4px] text-sub"><Link href="/goal/set" className={NOTICE_LINK}>Change your goal</Link></p>

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { markPrice, markSessions, markSourceWords } from '@/lib/mark-price';
+import { heldPriceWords, markPrice, markSessions, markSourceWords } from '@/lib/mark-price';
+import type { PortfolioHolding } from '@/types/scanner';
 
 const dashboard = vi.hoisted(() => ({ signals: [{ symbol: 'NVDA', close: 180, sample: true }] as Array<{ symbol: string; close: number; sample?: boolean }> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => dashboard }));
@@ -67,5 +68,39 @@ describe('where a marked price is from', () => {
   });
   it('says nothing when no price has a day', () => {
     expect(markSourceWords([], now)).toBeNull();
+  });
+});
+
+describe('where the prices under a total of holdings are from', () => {
+  // 9pm on Christmas Day in Sydney, 5am in New York: the last US session was Thursday's.
+  const now = new Date('2026-12-25T10:00:00Z');
+  const held = (symbol: string, over: Partial<PortfolioHolding> = {}) => ({ symbol, marketValue: 100, ...over }) as PortfolioHolding;
+  const words = (...holdings: PortfolioHolding[]) => heldPriceWords(holdings, now);
+
+  it('names the source and the close, each exchange once', () => {
+    const nvda = held('NVDA', { priceBarDay: '2026-12-24', priceFinal: true });
+    expect(words(nvda, held('AMD', { priceBarDay: '2026-12-24', priceFinal: true }))).toBe("Share prices: Yahoo Finance, Thursday's close");
+    expect(words(nvda, held('BHP.AX', { priceBarDay: '2026-12-23', priceFinal: true }))).toBe("Share prices: Yahoo Finance, ASX Wednesday's close, US Thursday's close");
+  });
+  it('names the other feed when it priced a holding, and no feed that did not', () => {
+    const other = held('ABC.AX', { priceSessionDate: '2026-12-24', priceSource: 'EODHD · ASX' });
+    expect(words(other)).toBe("Share prices: EODHD · ASX, Thursday's close");
+    expect(words(other, held('BHP.AX', { priceBarDay: '2026-12-24', priceFinal: true }))).toBe("Share prices: Yahoo Finance and EODHD · ASX, Thursday's close");
+  });
+  it('dates a price known by its stamp alone, and never as a close while its session is open', () => {
+    expect(words(held('NVDA', { priceAsOf: '2026-12-24T18:00:00Z' }))).toBe("Share prices: Yahoo Finance, Thursday's close");
+    // A stamp from a Sunday is Friday's price: when Lyra read it is not a session.
+    expect(heldPriceWords([held('NVDA', { priceAsOf: '2026-12-20T18:00:00Z' })], new Date('2026-12-20T20:00:00Z'))).toBe("Share prices: Yahoo Finance, Friday's close");
+    // 12:00 in New York on Wednesday.
+    expect(heldPriceWords([held('NVDA', { priceAsOf: '2026-12-23T17:00:00Z' })], new Date('2026-12-23T17:20:00Z'))).toBe('Share prices: Yahoo Finance, session open');
+    expect(heldPriceWords([held('NVDA', { priceBarDay: '2026-12-23', priceFinal: false })], new Date('2026-12-23T17:20:00Z'))).toBe('Share prices: Yahoo Finance, session open');
+  });
+  it('says so when one price has no day, gives both ends of two days, and leaves out what has no price', () => {
+    const nvda = held('NVDA', { priceBarDay: '2026-12-24', priceFinal: true });
+    expect(words(nvda, held('AMD'))).toBe('Share prices: Yahoo Finance, the day was not read for every price');
+    expect(words(nvda, held('AMD', { priceBarDay: '2026-12-21', priceFinal: true }))).toBe('Share prices: Yahoo Finance, closes from Monday to Thursday');
+    expect(words(nvda, held('BHP.AX', { marketValue: Number.NaN }))).toBe("Share prices: Yahoo Finance, Thursday's close");
+    expect(words(held('BHP.AX', { marketValue: Number.NaN }))).toBeNull();
+    expect(words()).toBeNull();
   });
 });
