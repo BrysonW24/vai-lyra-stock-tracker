@@ -432,6 +432,9 @@ describe('the day the track record is measured to', () => {
     render(<WhyItScored signal={signal} record={{ ...ready([group(6558, 61)]), to: null } as StatusRecord} />);
     expect(screen.queryByText(/of 100 rose/)).toBeNull();
     expect(screen.queryByText(/^Signals to /)).toBeNull();
+    // Nor one tap down: the row that says how it is counted is not there to open.
+    expect(screen.queryByText(/61%/)).toBeNull();
+    expect(screen.queryByText('How this is counted')).toBeNull();
     expect(screen.getByText('Data unavailable')).toBeTruthy();
   });
 

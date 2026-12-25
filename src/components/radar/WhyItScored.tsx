@@ -135,7 +135,7 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
         <ScoreLabel />
       </li>
       <ScoreBefore signal={signal} solo={solo} />
-      {counted ? (
+      {counted && to ? (
         <OpeningRow name="How this is counted">
           <div className="space-y-[8px]">
             {rate === null ? (
