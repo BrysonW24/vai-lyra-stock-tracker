@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { ICON, ListCard, Notice } from '@/components/ScreenKit';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, CircleAlert, RotateCw } from 'lucide-react';
+import { Action, ICON, ListCard, Notice } from '@/components/ScreenKit';
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { AboutModel, ConfigurePanel } from '@/components/models/lab/ConfigurePanel';
 import { RunTimeline } from '@/components/models/lab/RunTimeline';
@@ -11,6 +11,7 @@ import { RunBoard } from '@/components/models/lab/RunBoard';
 import { PreviousRuns } from '@/components/models/lab/PreviousRuns';
 import { ModelsView } from '@/components/models/ModelsView';
 import { ModelVerdict } from '@/components/models/ModelVerdict';
+import { TryAgain } from '@/components/TryAgain';
 import {
   buildRun,
   getModel,
@@ -23,29 +24,29 @@ import {
 import { saveRun, newRunId } from '@/lib/models/lab-history';
 import type { DashboardData } from '@/types/scanner';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
-import { sydneyDay } from '@/lib/models/lab-time';
+import { sydneyDay, sydneyDayTime } from '@/lib/models/lab-time';
 
 /**
- * Model Lab - the /models experience, as learn-model-lab.html draws it: the engine's state first,
+ * Model Lab - the /models experience, as learn-model-lab-v3.html draws it: the engine's state first,
  * then the question as five rows and one Run button, then rows for previous runs, the catalogue and
- * why this model. A run's frame appears under the question once Run is pressed (beside it on a wide
- * screen). All the honesty lives one layer down in lab.ts - every number rendered on this surface is
+ * why this model. Pressing Run opens the run in the question's place, and Back returns to the question.
+ * All the honesty lives one layer down in lab.ts - every number rendered on this surface is
  * read from the run that lab.ts built over real loaded data; this component just orchestrates state.
  */
 
-type View = 'lab' | 'previous' | 'methods';
+type View = 'lab' | 'run' | 'previous' | 'methods';
 
 /** The sub-page a history entry names, if it names one (as /calculators does for a calculator). */
 function viewIn(state: unknown): Exclude<View, 'lab'> | null {
   const asked = (state as { modelLabView?: unknown } | null)?.modelLabView;
-  return asked === 'previous' || asked === 'methods' ? asked : null;
+  return asked === 'run' || asked === 'previous' || asked === 'methods' ? asked : null;
 }
 
 /** A change of page starts at the top, as a new page would. A test DOM without scrolling skips it. */
 function toTop() {
   if (typeof document !== 'undefined') document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
 }
-type Phase = 'configure' | 'running' | 'results';
+type Phase = 'running' | 'results';
 
 /** A row that opens a page or a sheet: its name and the arrow. 52px, as the kit's menu rows. */
 function MenuRow({ name, onOpen, dialog = false }: { name: string; onOpen: () => void; dialog?: boolean }) {
@@ -64,8 +65,18 @@ function MenuRow({ name, onOpen, dialog = false }: { name: string; onOpen: () =>
   );
 }
 
-export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinnerQueue }) {
-  // Previous runs and Models and methods open at the same address as history entries, so Back (the
+/** One line of what a stopped run kept or lost. */
+function KeptRow({ name, line }: { name: string; line: string }) {
+  return (
+    <li className="border-b border-line py-[10px] last:border-b-0">
+      <span className="block text-body font-semibold text-ink">{name}</span>
+      <span className="block text-sub text-ink-2">{line}</span>
+    </li>
+  );
+}
+
+export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: EmergingWinnerQueue; /** When the server read the page's data, for the line under a failed read. */ readAt?: string }) {
+  // A run, Previous runs and Models and methods open at the same address as history entries, so Back (the
   // button or the phone's own gesture) returns to the question instead of leaving /models.
   const [view, setView] = useState<View>('lab');
   useEffect(() => {
@@ -106,9 +117,11 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
   };
   const [whyOpen, setWhyOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
-  const [phase, setPhase] = useState<Phase>('configure');
+  const [phase, setPhase] = useState<Phase>('running');
   const [config, setConfig] = useState<LabConfig>(RECOMMENDED_CONFIG);
   const [run, setRun] = useState<RunResult | null>(null);
+  // When a run could not be worked out, the moment it stopped.
+  const [stoppedAt, setStoppedAt] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [runMeta, setRunMeta] = useState<{
     id: string;
@@ -121,6 +134,12 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     focus: string[];
   } | null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+
+  // The question gives way to the run, so the focus goes with it rather than being lost with the Run button.
+  const runRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (view === 'run') runRef.current?.focus({ preventScroll: true });
+  }, [view, nonce]);
 
   const runData: RunData = useMemo(
     () => ({
@@ -151,8 +170,22 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
   }
 
   function onRun() {
-    const result = buildRun(config, runData);
+    setSelectedSymbol(null);
+    setNonce((n) => n + 1);
+    // A run is worked out whole, here in the browser, before its steps are shown. One that cannot be is
+    // said to have stopped: nothing is shown from it and nothing is saved.
+    let result: RunResult | null = null;
+    try {
+      result = buildRun(config, runData);
+    } catch (error) {
+      console.error('Model Lab run could not be worked out', error);
+    }
     setRun(result);
+    setStoppedAt(result ? null : new Date().toISOString());
+    // Run again replaces the run it follows, so one Back still returns to the question.
+    if (view === 'run') toTop();
+    else openView('run');
+    if (!result) return;
     setRunMeta({
       id: newRunId(),
       startedAt: new Date().toISOString(),
@@ -163,8 +196,6 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
       outcomeLabel: outcome?.label ?? config.outcomeKey,
       focus: [...(config.domainFocus ?? [])],
     });
-    setSelectedSymbol(null);
-    setNonce((n) => n + 1);
     setPhase('running');
   }
 
@@ -189,8 +220,8 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     setConfig(cfg);
     setRun(null);
     setRunMeta(null);
+    setStoppedAt(null);
     setSelectedSymbol(null);
-    setPhase('configure');
     backToLab();
   }
 
@@ -217,116 +248,182 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     <Notice kind="caution" headline="Built, not switched on" lines={['It has not scored a real company.']} />
   );
 
-  if (view !== 'lab') {
+  const engineSheet = (
+    <Sheet open={howOpen} title="How it works" onClose={() => setHowOpen(false)}>
+      <div className="space-y-2 text-sub text-ink-2">
+        {engineOff ? (
+          <>
+            <p>It is not scanning the market.</p>
+            <p>{engineNote}</p>
+          </>
+        ) : null}
+        <p>The winner classifier is trained on real historical outcomes.</p>
+        <p>Its backtest set runs 2016 to 2025 and is survivor-biased: delisted companies are still missing.</p>
+        <p>Government contracts, insider flow and sponsorship, and adoption data are not in yet.</p>
+        <p>
+          Those read <span className="font-mono text-xs">unavailable</span> rather than a guessed value.
+        </p>
+        <p>A run replays the pipeline over the loaded data, step by step, and every number comes from that run.</p>
+      </div>
+    </Sheet>
+  );
+
+  /** The small line that ends each page, with How it works. */
+  const foot = (words: string) => (
+    <p className="text-xs leading-relaxed text-ink-3">
+      {words}{' '}
+      <button
+        type="button"
+        onClick={() => setHowOpen(true)}
+        aria-haspopup="dialog"
+        className="-my-[calc((44px-1lh)/2)] inline-block py-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink"
+      >
+        How it works
+      </button>
+    </p>
+  );
+
+  if (view === 'previous' || view === 'methods') {
     return (
       <div className={`mx-auto w-full max-w-3xl pt-1 ${bottom}`}>
         <div className="mb-3">
-          <PageHeader
-            title={view === 'previous' ? 'Previous runs' : 'Models and methods'}
-            sub={view === 'previous' ? 'Saved on this device.' : undefined}
-            onBack={backToLab}
-          />
+          <PageHeader title={view === 'previous' ? 'Previous runs' : 'Models and methods'} sub="Model Lab" onBack={backToLab} />
         </div>
-        <div className="mb-3">{notice}</div>
-        {view === 'previous' ? <PreviousRuns onReplay={onReplay} /> : <ModelsView titled={false} engineRan={engineRan} />}
+        {view === 'previous' ? (
+          <PreviousRuns onReplay={onReplay} onSetUp={backToLab} />
+        ) : (
+          <>
+            <div className="mb-3">{notice}</div>
+            <ModelsView titled={false} engineRan={engineRan} />
+          </>
+        )}
       </div>
     );
   }
 
-  const question = (
-    <div className="space-y-3">
-      {notice}
+  if (view === 'run' && (run || stoppedAt)) {
+    return (
+      <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
+        <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
+          <PageHeader title="Model Lab" sub="Models" onBack={backToLab} />
+        </div>
+        <div ref={runRef} tabIndex={-1} role="group" aria-label="The run" className="outline-none">
+          {run ? (
+            <>
+              <RunTimeline
+                key={`run-${nonce}`}
+                run={run}
+                mode={phase === 'results' ? 'completed' : 'live'}
+                modelName={runMeta ? runMeta.modelName : model.name}
+                family={runMeta ? runMeta.family : model.family}
+                caption={runMeta ? runMeta.caption : model.runCaption}
+                runId={runMeta?.id ?? null}
+                startedAt={runMeta?.startedAt ?? null}
+                onDone={onRunComplete}
+              >
+                {phase === 'results' ? (
+                  <>
+                    <ResultsView
+                      run={run}
+                      focus={runMeta?.focus ?? []}
+                      rankLabel={runMeta?.outcomeLabel}
+                      selectedSymbol={selectedSymbol}
+                      onSelectSymbol={setSelectedSymbol}
+                    />
+                    <Action quiet wide onClick={backToLab}>
+                      Set up another run
+                    </Action>
+                  </>
+                ) : null}
+                {foot(run.summary.illustrative ? 'A replay over example data, not a live scan.' : 'A replay over data Lyra already holds, not a new scan.')}
+              </RunTimeline>
 
-      <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} running={phase === 'running'} engineRan={engineRan} />
+              {phase === 'results' ? (
+                <>
+                  <RunBoard run={run} focus={runMeta?.focus ?? []} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
+                  {/* The reveal: does this engine actually predict success? Backtest evidence for the
+                      model just run - every number from model-evidence.json. */}
+                  <ModelVerdict />
+                </>
+              ) : null}
+            </>
+          ) : stoppedAt ? (
+            <div className="mx-auto grid max-w-xl gap-3">
+              <Notice
+                key={nonce}
+                kind="trouble"
+                icon={CircleAlert}
+                headline="The run could not be worked out."
+                lines={['No company was surfaced.']}
+                facts={[`Stopped ${sydneyDayTime(stoppedAt)}`]}
+              />
+              <Action wide onClick={onRun}>
+                <RotateCw aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
+                Run again
+              </Action>
+              <ListCard label="What was kept">
+                <KeptRow name="What is kept" line="Your question, and every run in Previous runs" />
+                <KeptRow name="What is not" line="This run and the names in it" />
+              </ListCard>
+              <Action quiet wide onClick={backToLab}>
+                Change the question
+              </Action>
+              {foot('Research only.')}
+            </div>
+          ) : null}
+        </div>
+        {engineSheet}
+      </div>
+    );
+  }
 
-      <ListCard label="More about the models">
-        <MenuRow name="Previous runs" onOpen={() => openView('previous')} />
-        <MenuRow name="Models and methods" onOpen={() => openView('methods')} />
-        <MenuRow name="Why this model?" onOpen={() => setWhyOpen(true)} dialog />
-      </ListCard>
-
-      <p className="text-xs leading-relaxed text-ink-3">
-        Research only. Models inform; the fixed rules decide.{' '}
-        <button
-          type="button"
-          onClick={() => setHowOpen(true)}
-          aria-haspopup="dialog"
-          className="-my-[calc((44px-1lh)/2)] inline-block py-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink"
-        >
-          How it works
-        </button>
-      </p>
-    </div>
+  const more = (
+    <ListCard label="More about the models">
+      <MenuRow name="Previous runs" onOpen={() => openView('previous')} />
+      <MenuRow name="Models and methods" onOpen={() => openView('methods')} />
+      <MenuRow name="Why this model?" onOpen={() => setWhyOpen(true)} dialog />
+    </ListCard>
   );
 
   return (
-    <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
-      {/* Before a run the page is a reading page: heading and question centred, as the others are. */}
-      <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
+    // A reading page: one centred column on a phone or a tablet, the question beside the rest on a wide screen.
+    <div className={`mx-auto w-full max-w-xl pt-1 lg:max-w-5xl ${bottom}`}>
+      <div className="mb-3">
         {/* The drawn head has its back arrow. It returns to the page the reader came from, and to Learn
             (where the lab is listed) when they opened it from outside Lyra. */}
-        <PageHeader title="Model Lab" backFallback="/education" />
+        <PageHeader title="Model Lab" sub="Models" backFallback="/education" />
       </div>
 
-      {run ? (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
-          {question}
-          <div className="space-y-3">
-            <RunTimeline
-              key={`run-${nonce}`}
-              run={run}
-              mode={phase === 'results' ? 'completed' : 'live'}
-              modelName={runMeta ? runMeta.modelName : model.name}
-              family={runMeta ? runMeta.family : model.family}
-              caption={runMeta ? runMeta.caption : model.runCaption}
-              runId={runMeta?.id ?? null}
-              startedAt={runMeta?.startedAt ?? null}
-              onDone={onRunComplete}
-            />
-            <ResultsView
-              run={phase === 'results' ? run : null}
-              pending={phase === 'running'}
-              focus={runMeta?.focus ?? []}
-              rankLabel={runMeta?.outcomeLabel}
-              selectedSymbol={selectedSymbol}
-              onSelectSymbol={setSelectedSymbol}
-            />
-          </div>
+      {ew.unavailable ? (
+        // The engine's runs could not be read, so there is nothing honest to run: no question is asked.
+        <div className="grid gap-3">
+          <Notice
+            kind="trouble"
+            icon={CircleAlert}
+            headline="The Model Lab could not be read just now."
+            lines={['Nothing has been run or changed.', 'Try again in a minute.']}
+            facts={readAt ? [`Tried ${sydneyDayTime(readAt)}`] : undefined}
+          />
+          <TryAgain />
+          {more}
         </div>
       ) : (
-        <div className="mx-auto max-w-xl">{question}</div>
+        <div className="grid gap-3">
+          {notice}
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
+            <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} engineRan={engineRan} />
+            <div className="grid min-w-0 gap-3">
+              {more}
+              {foot('Research only. Models inform; the fixed rules decide.')}
+            </div>
+          </div>
+        </div>
       )}
-
-      {phase === 'results' && run ? (
-        <>
-          <RunBoard run={run} focus={runMeta?.focus ?? []} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
-          {/* The reveal: does this engine actually predict success? Backtest evidence for the
-              model just run - every number from model-evidence.json. */}
-          <ModelVerdict />
-        </>
-      ) : null}
 
       <Sheet open={whyOpen} title={`Why ${model.name}?`} onClose={() => setWhyOpen(false)}>
         <AboutModel model={model} engineVersion={ew.engine_version} engineRan={engineRan} />
       </Sheet>
-
-      <Sheet open={howOpen} title="How it works" onClose={() => setHowOpen(false)}>
-        <div className="space-y-2 text-sub text-ink-2">
-          {engineOff ? (
-            <>
-              <p>It is not scanning the market.</p>
-              <p>{engineNote}</p>
-            </>
-          ) : null}
-          <p>The winner classifier is trained on real historical outcomes.</p>
-          <p>Its backtest set runs 2016 to 2025 and is survivor-biased: delisted companies are still missing.</p>
-          <p>Government contracts, insider flow and sponsorship, and adoption data are not in yet.</p>
-          <p>
-            Those read <span className="font-mono text-xs">unavailable</span> rather than a guessed value.
-          </p>
-          <p>A run replays the pipeline over the loaded data, step by step, and every number comes from that run.</p>
-        </div>
-      </Sheet>
+      {engineSheet}
     </div>
   );
 }

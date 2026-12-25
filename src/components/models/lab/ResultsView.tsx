@@ -1,6 +1,8 @@
 'use client';
 
-import { Tag } from '@/components/ScreenKit';
+import { Action, ICON, kitLabelClass, ListCard, ScoreChip, Tag } from '@/components/ScreenKit';
+import { OpeningRow } from '@/components/ScreenKitForms';
+import { LogoTile } from '@/components/LogoTile';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -15,7 +17,6 @@ import {
   ChevronDown,
   Droplets,
   GitCompare,
-  Info,
   Landmark,
   MessageSquare,
   Network,
@@ -26,7 +27,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { LabSelect, type LabOption } from '@/components/models/lab/LabSelect';
-import { CAP_BANDS, type RunResult, type LabResult, type ResultTone } from '@/lib/models/lab';
+import { CAP_BANDS, type RunResult, type LabResult } from '@/lib/models/lab';
 import { isSaved, toggleSave, QUEUE_EVENT } from '@/lib/research-queue';
 import type { SignalRow } from '@/types/scanner';
 import { isStoredRead } from '@/lib/bar-basis';
@@ -42,23 +43,18 @@ import { barPriceAsOf } from '@/lib/price-as-of';
 import { directionsKnown } from '@/lib/emerging-winner/explanation';
 
 /**
- * Right panel - Ranked names. The run's ranked names: rank 1 expanded with its stats, tags,
- * strongest domains, primary risk and actions; the rest collapsed rows that expand on tap. Every
- * field is real - winner probability is the classifier's logged probability field (never rescaled),
- * resemblance is the logged 0-100 score, and nothing invents a percentile or a baseline. "Open
- * finding" unfolds the full decode (radar, fundamentals inspected, outlook, analogues, provenance).
- * Save goes to the real research queue; actions without a wired handler render disabled and say so.
+ * Ranked names, as learn-model-lab-v3.html draws a run's list: a logo box, the name, what kind of company
+ * it is, and what the risk gates said, each row opening that name's card under it. Every name the run
+ * ranked is here, the blocked ones marked, so the list is not called "Surfaced". Every field is real -
+ * winner probability is the classifier's logged probability field (never rescaled), resemblance is the
+ * logged 0-100 score, and nothing invents a percentile or a baseline. "Open finding" unfolds the full
+ * decode (radar, fundamentals inspected, outlook, analogues, provenance). Save goes to the real research
+ * queue; actions without a wired handler render disabled and say so.
  */
 
 const DRIVER_CAPS: Record<string, number> = { RSI: 25, MACD: 30, Price: 15, Trend: 15, Volume: 15 };
 
 type SortKey = 'run' | 'probability' | 'resemblance';
-
-function toneClass(t: ResultTone): string {
-  if (t === 'strong') return 'text-positive';
-  if (t === 'moderate') return 'text-accent';
-  return 'text-ink-2';
-}
 
 function nf(n: number): string {
   return n.toLocaleString('en-US');
@@ -94,23 +90,26 @@ function domainIcon(label: string) {
 
 export function ResultsView({
   run,
-  pending = false,
   focus = [],
   rankLabel,
   selectedSymbol,
   onSelectSymbol,
 }: {
-  run: RunResult | null;
-  pending?: boolean;
+  run: RunResult;
   focus?: string[];
   rankLabel?: string;
+  /** The name whose card is open, when the page holds it (the run's charts choose one too). */
   selectedSymbol?: string | null;
   onSelectSymbol?: (symbol: string | null) => void;
 }) {
   const [sort, setSort] = useState<SortKey>('run');
   const [showAll, setShowAll] = useState(false);
+  const [own, setOwn] = useState<string | null>(null);
+  const openSymbol = onSelectSymbol ? (selectedSymbol ?? null) : own;
+  const choose = onSelectSymbol ?? setOwn;
 
-  const results = useMemo(() => run?.results ?? [], [run]);
+  const { results, summary } = run;
+  const sample = summary.illustrative;
   const hasEw = results.some((r) => r.ew);
 
   const sorted = useMemo(() => {
@@ -119,14 +118,12 @@ export function ResultsView({
     return results;
   }, [results, sort]);
 
-  const expandedSymbol = selectedSymbol && sorted.some((r) => r.symbol === selectedSymbol) ? selectedSymbol : sorted[0]?.symbol ?? null;
-
   // A selection made from the full-width visuals may sit past the collapsed cut - reveal it.
   useEffect(() => {
-    if (!selectedSymbol) return;
-    const idx = sorted.findIndex((r) => r.symbol === selectedSymbol);
+    if (!openSymbol) return;
+    const idx = sorted.findIndex((r) => r.symbol === openSymbol);
     if (idx >= 3) setShowAll(true);
-  }, [selectedSymbol, sorted]);
+  }, [openSymbol, sorted]);
 
   const visible = showAll ? sorted.slice(0, 25) : sorted.slice(0, 3);
 
@@ -148,25 +145,61 @@ export function ResultsView({
           : "Top results in this run's ranking order.";
 
   return (
-    <section className="terminal-panel rounded-2xl p-4">
-      {/* Header */}
-      <div>
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-title">
-          Ranked names
-          {run ? (
-            <span className="rounded-full bg-pending/[0.07] px-2 py-0.5 text-xs font-semibold tabular-nums text-pending ring-1 ring-pending/30">
-              {nf(results.length)}
-            </span>
-          ) : null}
-        </h2>
-        <p className="mt-1 text-xs text-ink-3">{run ? subtitle : 'Results land here when a run completes.'}</p>
-      </div>
+    <ListCard
+      title={`Ranked names (${nf(results.length)})${sample ? ' · sample' : ''}`}
+      titleLook="label"
+      actions={
+        sorted.length > 3 ? (
+          <Action quiet wide onClick={() => setShowAll((v) => !v)}>
+            {showAll ? 'Show top 3' : `View all ranked names (${nf(sorted.length)})`}
+          </Action>
+        ) : undefined
+      }
+    >
+      {visible.map((r) => (
+        <NameRow
+          key={r.symbol}
+          result={r}
+          sample={sample}
+          open={r.symbol === openSymbol}
+          onToggle={() => choose(r.symbol === openSymbol ? null : r.symbol)}
+        >
+          <CandidateCard result={r} rank={sorted.indexOf(r) + 1} focus={focus} />
+        </NameRow>
+      ))}
 
-      {run ? (
-        <>
+      {results.length === 0 ? (
+        <li className="border-b border-line py-[16px] text-center">
+          <p className="text-body font-semibold text-ink">No candidates matched this run.</p>
+          <p className="mt-1 text-sub text-ink-3">Widen the market or cap band, clear the verticals or focus, or remove the ticker list and run again.</p>
+        </li>
+      ) : null}
+
+      {/* What the run did to the list: said outright, never a tap away. */}
+      {summary.notes?.length ? (
+        <li className="border-b border-line py-[12px] last:border-b-0">
+          <ul className="grid gap-[6px] text-sub text-ink-2">
+            {summary.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </li>
+      ) : null}
+
+      <OpeningRow name="How they are ranked">
+        <div className="grid gap-3">
+          <p>{subtitle}</p>
+          {results.length > 0 ? (
+            <div className="flex items-center justify-between gap-2">
+              <span className={`shrink-0 ${kitLabelClass}`}>Sort by</span>
+              <div className="w-52 max-w-full">
+                <LabSelect compact value={sort} options={sortOptions} onChange={(v) => setSort(v as SortKey)} ariaLabel="Sort candidates" />
+              </div>
+            </div>
+          ) : null}
           {/* Provenance + scope - honest about what this run was */}
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            {run.summary.illustrative ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {sample ? (
               <span className="rounded-full bg-blue-tint px-2 py-0.5 text-small font-medium text-blue-info ring-1 ring-blue-info/30">
                 illustrative
               </span>
@@ -175,87 +208,20 @@ export function ResultsView({
                 real
               </span>
             )}
-            {run.summary.ranOn ? <ScopeChip k="Run" v={run.summary.ranOn} /> : null}
-            {run.summary.marketLabel ? <ScopeChip k="Market" v={run.summary.marketLabel} /> : null}
-            {run.summary.capBandLabel && run.summary.capBandLabel !== 'All caps' ? <ScopeChip k="Cap" v={run.summary.capBandLabel} /> : null}
-            {run.summary.focusLabels?.length ? <ScopeChip k="Focus" v={run.summary.focusLabels.join(', ')} tone="sky" /> : null}
+            {summary.ranOn ? <ScopeChip k="Run" v={summary.ranOn} /> : null}
+            {summary.marketLabel ? <ScopeChip k="Market" v={summary.marketLabel} /> : null}
+            {summary.capBandLabel && summary.capBandLabel !== 'All caps' ? <ScopeChip k="Cap" v={summary.capBandLabel} /> : null}
+            {summary.focusLabels?.length ? <ScopeChip k="Focus" v={summary.focusLabels.join(', ')} tone="sky" /> : null}
           </div>
-
-          {run.summary.notes?.length ? (
-            <ul className="mt-2 space-y-1 rounded-xl border border-accent/15 bg-accent/[0.05] px-3 py-2">
-              {run.summary.notes.map((n, i) => (
-                <li key={i} className="flex items-start gap-1.5 text-xs leading-relaxed text-accent">
-                  <Info size={12} className="mt-0.5 shrink-0" /> {n}
-                </li>
-              ))}
-            </ul>
+          {hasEw ? (
+            <p className="text-ink-3">
+              Winner probability is the real-v1 classifier&apos;s logged output; resemblance is the logged 0-100 score.
+              Research only - not advice.
+            </p>
           ) : null}
-
-          {results.length > 0 ? (
-            <>
-              {/* Sort */}
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-ink-3">Sort by</span>
-                <div className="w-52 max-w-full">
-                  <LabSelect compact value={sort} options={sortOptions} onChange={(v) => setSort(v as SortKey)} ariaLabel="Sort candidates" />
-                </div>
-              </div>
-
-              {/* Candidate list */}
-              <ul className="mt-3 space-y-2">
-                {visible.map((r) => {
-                  const rank = sorted.indexOf(r) + 1;
-                  const expanded = r.symbol === expandedSymbol;
-                  return (
-                    <li key={r.symbol}>
-                      {expanded ? (
-                        <CandidateCard result={r} rank={rank} focus={focus} sample={run?.summary.illustrative ?? false} />
-                      ) : (
-                        <CollapsedRow result={r} rank={rank} sample={run?.summary.illustrative ?? false} onSelect={() => onSelectSymbol?.(r.symbol)} />
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {hasEw ? (
-                <p className="mt-2 text-xs leading-relaxed text-ink-dim">
-                  Winner probability is the real-v1 classifier&apos;s logged output; resemblance is the logged 0-100 score.
-                  Research only - not advice.
-                </p>
-              ) : null}
-
-              {sorted.length > 3 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowAll((v) => !v)}
-                  className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-ink/12 bg-ink/[0.03] px-3 py-2 text-[12px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
-                >
-                  {showAll ? 'Show top 3' : `View all ranked names (${nf(sorted.length)})`}
-                  <ChevronDown size={13} className={`transition-transform ${showAll ? 'rotate-180' : ''}`} />
-                </button>
-              ) : null}
-            </>
-          ) : (
-            <div className="mt-4 rounded-xl border border-ink/10 bg-ink/[0.02] p-5 text-center">
-              <p className="text-[13px] text-ink-2">No candidates matched this run.</p>
-              <p className="mt-1 text-xs text-ink-3">
-                Widen the market or cap band, clear the verticals or focus, or remove the ticker list and run again.
-              </p>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="mt-4 rounded-xl border border-dashed border-ink/10 bg-ink/[0.02] p-6 text-center">
-          <p className="text-[13px] text-ink-2">{pending ? 'Run in progress.' : 'No candidates yet.'}</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-3">
-            {pending
-              ? 'Candidates appear here the moment the pipeline completes.'
-              : 'Configure a run on the left and press Run - ranked names appear here with the full why behind each one.'}
-          </p>
         </div>
-      )}
-    </section>
+      </OpeningRow>
+    </ListCard>
   );
 }
 
@@ -267,31 +233,6 @@ function ScopeChip({ k, v, tone }: { k: string; v: string; tone?: 'sky' }) {
       }`}
     >
       <span className="uppercase tracking-wide text-ink-dim">{k}</span> {v}
-    </span>
-  );
-}
-
-function RankChip({ n, size = 'md' }: { n: number; size?: 'sm' | 'md' }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-lg bg-pending/15 font-mono font-semibold text-pending ring-1 ring-pending/25 [[data-theme=light]_&]:ring-pending/10 ${
-        size === 'md' ? 'h-7 w-7 text-[12px]' : 'h-6 w-6 text-xs'
-      }`}
-    >
-      {n}
-    </span>
-  );
-}
-
-function Monogram({ symbol, size = 'md' }: { symbol: string; size?: 'sm' | 'md' }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-lg bg-ink/[0.07] font-semibold text-ink-2 ring-1 ring-ink/10 ${
-        size === 'md' ? 'h-9 w-9 text-[12px]' : 'h-7 w-7 text-xs'
-      }`}
-      aria-hidden
-    >
-      {symbol.slice(0, 2).toUpperCase()}
     </span>
   );
 }
@@ -378,83 +319,61 @@ function BlockedPill({ result }: { result: LabResult }) {
   );
 }
 
-function CollapsedRow({ result, rank, sample, onSelect }: { result: LabResult; rank: number; sample: boolean; onSelect: () => void }) {
-  const r = result;
+/** What the gates said of a name that was not blocked. */
+const VERDICT = { pass: { word: 'Passed', kind: 'good' }, review: { word: 'Review', kind: 'info' } } as const;
+
+/** One name in the list. Its card opens under it, so the list keeps its place. */
+function NameRow({
+  result: r,
+  sample,
+  open,
+  onToggle,
+  children,
+}: {
+  result: LabResult;
+  sample: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const verdict = r.ew && !r.ew.risk.blocked && r.ew.risk.verdict !== 'block' ? VERDICT[r.ew.risk.verdict] : null;
+  // The engine's sample names are made-up examples. The radar's are real tickers with sample figures.
+  const what = [sample ? (r.ew ? 'Example company' : 'Sample figures') : null, r.group, capTier(r.marketCap)].filter(Boolean).join(' · ');
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-ink/8 bg-ink/[0.03] p-2.5 text-left transition-all duration-200 hover:border-ink/20 hover:bg-ink/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
-    >
-      <RankChip n={rank} size="sm" />
-      <Monogram symbol={r.symbol} size="sm" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-1.5">
-          <span className="text-[13px] font-semibold text-ink-title">{r.symbol}</span>
-          {r.companyName !== r.symbol ? <span className="truncate text-xs text-ink-3">{r.companyName}</span> : null}
-        </span>
-        <span className="mt-0.5 flex flex-wrap gap-1">
-          {sample ? <TagPill>Sample</TagPill> : null}
+    <li className="border-b border-line last:border-b-0">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[52px] w-full items-center gap-[12px] py-[10px] text-left">
+        <LogoTile symbol={r.symbol} />
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-body font-semibold text-ink">{r.companyName !== r.symbol ? `${r.companyName} (${r.symbol})` : r.symbol}</span>
+          <span className="block break-words text-sub text-ink-2">{what}</span>
           <BlockedPill result={r} />
-          <TagPill>{r.group}</TagPill>
-          {capTier(r.marketCap) ? <TagPill>{capTier(r.marketCap)}</TagPill> : null}
         </span>
-      </span>
-      <span className="shrink-0 text-right">
-        {r.ew ? (
-          <>
-            <span className="block text-[14px] font-bold tabular-nums text-ink-title">{pctOf(r.ew.probability)}</span>
-            <span className="block text-xs uppercase tracking-wide text-ink-dim">Winner probability</span>
-          </>
-        ) : (
-          <>
-            <span className={`block text-[14px] font-bold tabular-nums ${toneClass(r.tone)}`}>{r.headlineValue}</span>
-            <span className="block text-xs uppercase tracking-wide text-ink-dim">{r.headlineLabel}</span>
-          </>
-        )}
-      </span>
-      <ChevronDown size={14} className="shrink-0 text-ink-dim" />
-    </button>
+        {verdict ? <Tag kind={verdict.kind}>{verdict.word}</Tag> : null}
+        {r.radar ? <ScoreChip score={r.headlineValue} /> : null}
+        <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? <div className="pb-[16px]">{children}</div> : null}
+    </li>
   );
 }
 
-function CandidateCard({ result, rank, focus, sample }: { result: LabResult; rank: number; focus: string[]; sample: boolean }) {
+/** A name's own card, opened under its row, which already says its name, its kind and whether it was blocked. */
+function CandidateCard({ result, rank, focus }: { result: LabResult; rank: number; focus: string[] }) {
   const [detailOpen, setDetailOpen] = useState(false);
   const r = result;
   const ew = r.ew;
-  const tier = capTier(r.marketCap);
   const trait = ew?.present_traits[0];
   const strongest = ew ? ew.strongest_domains.slice(0, 4) : r.strongest;
   const riskVerdict = ew?.risk.verdict;
 
   return (
-    <article className="rounded-2xl border border-pending/35 bg-pending/[0.04] p-3 shadow-[0_0_28px_rgba(139,92,246,0.14)] ring-1 ring-pending/15">
-      {/* Identity row */}
-      <div className="flex items-start gap-2.5">
-        <RankChip n={rank} />
-        <Monogram symbol={r.symbol} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[16px] font-bold text-ink-title">{r.symbol}</span>
-            {r.companyName !== r.symbol ? <span className="truncate text-xs text-ink-3">{r.companyName}</span> : null}
-          </div>
-          <p className="truncate text-xs text-ink-3">{r.subtitle}</p>
-        </div>
-        {r.tone === 'strong' ? (
-          <span className="shrink-0 rounded-full border border-positive/40 bg-positive-tint px-2 py-0.5 text-xs font-medium text-positive">
-            Strong candidate
-          </span>
-        ) : null}
-      </div>
-
-      {/* Tags */}
-      <div className="mt-2 flex flex-wrap gap-1">
-        {sample ? <TagPill>Sample</TagPill> : null}
-        <BlockedPill result={r} />
-        <TagPill>{r.group}</TagPill>
-        {tier ? <TagPill>{tier}</TagPill> : null}
+    <article>
+      <div className="flex flex-wrap items-center gap-1">
+        <TagPill>Rank {rank}</TagPill>
+        <TagPill>{r.subtitle}</TagPill>
         {r.marketCap != null ? <TagPill>{fmtCap(r.marketCap)}</TagPill> : null}
         {r.confidence ? <TagPill>{r.confidence} confidence</TagPill> : null}
+        {r.tone === 'strong' ? <Tag kind="good">Strong candidate</Tag> : null}
       </div>
 
       {/* Distinguishing trait (real: the engine's present_traits) */}
@@ -530,7 +449,7 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
           type="button"
           onClick={() => setDetailOpen((v) => !v)}
           aria-expanded={detailOpen}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-pending px-2.5 py-1.5 text-xs font-semibold text-panel shadow-lg shadow-pending/25 transition hover:bg-pending/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-xs font-semibold text-ink transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus"
         >
           {detailOpen ? 'Close finding' : 'Open finding'}
         </button>
