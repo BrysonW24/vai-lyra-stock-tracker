@@ -154,9 +154,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // on the demo tour - fabricated headlines never touch a real holding.
   const intelIsLive = intel?.source === 'live';
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
+  const uncounted = noneCounted(data.portfolio, book);
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
-  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, uncounted: noneCounted(data.portfolio, book), today: localDayIso(new Date()) });
+  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, uncounted, today: localDayIso(new Date()) });
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
@@ -233,7 +234,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },
