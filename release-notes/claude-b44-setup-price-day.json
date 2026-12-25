@@ -1,0 +1,8 @@
+{
+  "title": "Setup dates every price and says where it came from",
+  "highlights": [
+    "In setup, the last close of a name with no live price now shows its day.",
+    "The watchlist step now names who its prices came from, as the holdings step does."
+  ],
+  "bump": "patch"
+}

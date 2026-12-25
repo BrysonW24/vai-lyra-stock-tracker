@@ -2,8 +2,9 @@
 
 import { DEFAULT_WATCHLIST_ALERT_PCTS, WatchlistItem } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
-import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { TickerLookupInput, pricedFrom, rowPriceDay, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
 import { displaySymbol } from '@/lib/format';
+import { priceSources } from '@/lib/price-as-of';
 import { X } from 'lucide-react';
 import { kitLabelClass } from '@/components/ScreenKit';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -32,13 +33,12 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
       {
         symbol: r.symbol,
         name: r.name ?? undefined,
-        lastPrice: r.price ?? undefined,
-        currency: r.currency ?? undefined,
-        priceAsOf: r.asOf ?? undefined,
+        ...pricedFrom(r),
         alertPcts: DEFAULT_WATCHLIST_ALERT_PCTS,
       },
     ]);
   };
+  const priced = watchlist.filter((w) => w.lastPrice != null);
   const remove = (symbol: string) => onChange(watchlist.filter((w) => w.symbol !== symbol));
 
   return (
@@ -79,7 +79,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                     {item.lastPrice != null && (
                       <span data-price className="font-mono text-[12px] tabular-nums text-ink-2">
                         {formatPrice(item.lastPrice, item.currency)}
-                        {item.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(item.priceAsOf, item.symbol)}</span>}
+                        {rowPriceDay(item) && <span className="ml-1 font-sans text-xs text-ink-3">{rowPriceDay(item)}</span>}
                       </span>
                     )}
                     <button
@@ -136,6 +136,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
               );
             })}
           </div>
+          {priced.length > 0 && <p className="text-xs text-ink-3">Prices: {priceSources(priced)}</p>}
         </div>
       ) : (
         <p className="text-xs text-ink-dim">No tickers yet - add a few you care about, or skip and add them later.</p>

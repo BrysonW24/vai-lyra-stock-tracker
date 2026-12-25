@@ -17,7 +17,7 @@ import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-b
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
 import { EXPERIENCED_QUESTIONS, articleFor } from './OperatorProfileForm';
-import { TickerLookupInput, type TickerLookup } from './TickerLookupInput';
+import { TickerLookupInput, pricedFrom, type TickerLookup } from './TickerLookupInput';
 
 /** One, two or three solid bars of three, as onboarding.html draws the experience levels. */
 const levelBars = (solid: number) => createLucideIcon(`LevelBars${solid}`, ['M5 21v-6', 'M12 21V9', 'M19 21V3'].map((d, i): IconNode[number] => (
@@ -118,10 +118,9 @@ function Names({ state, update, book, held }: { state: Setup; update: (state: Se
   const [more, setMore] = useState(false);
   const add = (ticker: TickerLookup) => {
     const item = {
-      symbol: ticker.symbol, name: ticker.name ?? undefined, lastPrice: ticker.price ?? undefined,
-      currency: ticker.currency ?? undefined, priceAsOf: ticker.asOf ?? undefined,
+      symbol: ticker.symbol, name: ticker.name ?? undefined, ...pricedFrom(ticker),
     };
-    if (book) update({ ...state, portfolio: [...state.portfolio, { ...item, priceSource: ticker.source }] });
+    if (book) update({ ...state, portfolio: [...state.portfolio, item] });
     else update({ ...state, watchlist: [...state.watchlist, { ...item, alertPcts: [...DEFAULT_WATCHLIST_ALERT_PCTS] }] });
     setMore(false);
   };
