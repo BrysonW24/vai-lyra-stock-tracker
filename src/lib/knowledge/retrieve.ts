@@ -24,7 +24,10 @@ export interface KnowledgeChunk {
 }
 
 /** What a reader is told the guide is called. The file it lives in means nothing to them. */
-export const guideTitle = ({ docTitle }: Pick<KnowledgeChunk, 'docTitle'>): string => docTitle.replace(/^[\w-]+\.md - /, '');
+const noFileName = (text: string): string => text.replace(/^[\w-]+\.md - /, '');
+/** The title and the section, as an entry's label. A guide's first section is headed by its title, so both are cleaned. */
+export const guideLabel = ({ docTitle, heading }: Pick<KnowledgeChunk, 'docTitle' | 'heading'>): string =>
+  `[${noFileName(docTitle)} - ${noFileName(heading)}]`;
 
 export interface KnowledgeHit extends KnowledgeChunk {
   score: number;
@@ -211,7 +214,7 @@ export function buildKnowledgeBlock(query: string): string {
       const cut = text.lastIndexOf(' ', MAX_CHUNK_CHARS);
       text = `${text.slice(0, cut > 0 ? cut : MAX_CHUNK_CHARS)} ...`;
     }
-    const entry = `[${guideTitle(hit)} - ${hit.heading}] ${text}`;
+    const entry = `${guideLabel(hit)} ${text}`;
     if (used + entry.length > MAX_BLOCK_CHARS) break;
     lines.push(entry);
     used += entry.length;

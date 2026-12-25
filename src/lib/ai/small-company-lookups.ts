@@ -11,6 +11,7 @@
  */
 import { sourcedWatchReasons } from '@/components/tickers/what-is-new';
 import { askedNames } from '@/lib/ai/asked-names';
+import { givesOrders, reportsFirst } from '@/lib/ai/news-lines';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { sourceText, usdInWords } from '@/lib/ai/company-research';
 import { meansTicker, riskLine, smallCompanies } from '@/lib/ai/small-company-risk';
@@ -146,19 +147,21 @@ function reasonLine(reason: SourcedReason): string {
 
 type Headline = { day: string; line: string };
 
-function headlinesFor(symbol: string, news: IntelligenceDataset | undefined, now: Date): Headline[] {
-  if (news?.source !== 'live') return [];
-  return news.feed
-    .flatMap((story) => {
-      const age = now.getTime() - Date.parse(story.publishedAt);
-      const headline = sourceText(story.headline, 220);
-      const source = sourceText(story.sourceName, 72);
-      return story.tickers.includes(symbol) && headline && source && age >= 0 && age <= NEWS_DAYS * DAY_MS
-        ? [{ day: isoDay(story.publishedAt), line: `headline of ${isoDay(story.publishedAt)}, ${source}: ${headline}` }]
-        : [];
-    })
-    .sort((a, b) => b.day.localeCompare(a.day))
-    .slice(0, MOST_HEADLINES);
+/** The stored lines on a name that Ask may give, chosen as Ask's other news lines are, and whether any were left out. */
+function headlinesFor(symbol: string, news: IntelligenceDataset | undefined, now: Date): { given: Headline[]; leftOut: boolean } {
+  if (news?.source !== 'live') return { given: [], leftOut: false };
+  const stored = news.feed.filter((story) => {
+    const age = now.getTime() - Date.parse(story.publishedAt);
+    return story.tickers.includes(symbol) && age >= 0 && age <= NEWS_DAYS * DAY_MS;
+  });
+  const kept = stored.filter((story) => !givesOrders(story.headline) && sourceText(story.headline, 220) && sourceText(story.sourceName, 72));
+  return {
+    leftOut: kept.length < stored.length,
+    given: kept.sort(reportsFirst).slice(0, MOST_HEADLINES).map((story) => {
+      const day = isoDay(story.publishedAt);
+      return { day, line: `headline of ${day}, ${sourceText(story.sourceName, 72)}: ${sourceText(story.headline, 220)}` };
+    }),
+  };
 }
 
 const scanDay = (row: SignalRow) => row.scoredDay ?? (Number.isFinite(Date.parse(row.lastUpdated)) ? isoDay(row.lastUpdated) : null);
@@ -238,8 +241,12 @@ export function buildLookups({ plan, data, reads, goalSaved, events, solo = fals
       lines.push(`- ${symbol} (${company.name}), ${company.sizeBucket}: ${scanWords(rows.get(symbol), now)}.`);
       for (const reason of found) lines.push(`- ${symbol}: ${reasonLine(reason)}.`);
       if (reads.reasons && !found.length) lines.push(`- ${symbol}: no US federal contract and no insider purchase came back from Lyra's stored records, which is not proof there is none.`);
-      for (const headline of headlines) lines.push(`- ${symbol}: ${headline.line}`);
-      if (newsRead && !headlines.length) lines.push(`- ${symbol}: Lyra does not have a headline on it from the last ${NEWS_DAYS} days.`);
+      for (const headline of headlines.given) lines.push(`- ${symbol}: ${headline.line}`);
+      if (newsRead && !headlines.given.length) {
+        lines.push(headlines.leftOut
+          ? `- ${symbol}: Lyra has no news report on it that it can give from the last ${NEWS_DAYS} days, which is not proof there was no news.`
+          : `- ${symbol}: Lyra does not have a headline on it from the last ${NEWS_DAYS} days.`);
+      }
       risk(symbol, true);
     }
     if (!reads.reasons) lines.push('Stored contracts and insider purchases could not be read just now: unknown, not absent.');
@@ -259,7 +266,7 @@ export function buildLookups({ plan, data, reads, goalSaved, events, solo = fals
         const stored = reads.reasons?.[company.symbol] ?? [];
         const contract = stored.find((reason) => reason.kind === 'gov_award');
         const insider = stored.find((reason) => reason.kind === 'insider_buy');
-        const headline = headlinesFor(company.symbol, reads.news, now)[0];
+        const headline = headlinesFor(company.symbol, reads.news, now).given[0];
         // A price is a reason only when the engine calls it a strong setup or its volume is well over usual.
         const priced = row && (isStrongSetup(row.status) || row.volumeRatio >= VOLUME_REASON_FROM) ? watchReasons(row, solo).map(({ long }) => long) : [];
         const why = [...(contract ? [reasonLine(contract)] : []), ...(insider ? [reasonLine(insider)] : []), ...(headline ? [headline.line] : []), ...(priced.length ? [`from its prices: ${priced.join('; ')}`] : [])];
@@ -274,7 +281,7 @@ export function buildLookups({ plan, data, reads, goalSaved, events, solo = fals
       lines.push(`- ${company.symbol} (${company.name}): ${scanWords(row, now)}.`, ...why.map((reason) => `- Why ${company.symbol} is here: ${reason}.`));
       risk(company.symbol);
     }
-    if (!found.length) lines.push(`Lyra does not have one to show today: no contract, insider purchase, headline or price reason came back for any of them${plan.penny ? ' whose price is known' : ''}.`);
+    if (!found.length) lines.push(`Lyra does not have one to show today: no contract, insider purchase, news report it can give or price reason came back for any of them${plan.penny ? ' whose price is known' : ''}.`);
     if (!reads.reasons) lines.push('Stored contracts and insider purchases could not be read just now: this list may be short.');
     if (noNews) lines.push(noNews);
   }
