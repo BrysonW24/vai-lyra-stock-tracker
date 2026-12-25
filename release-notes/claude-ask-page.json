@@ -1,0 +1,11 @@
+{
+  "title": "Ask Lyra has a page of its own",
+  "highlights": [
+    "On a phone, Ask in the bar now opens a full page, with questions to start from and the box at your thumb.",
+    "Your chat stays while Lyra is open. Look at a stock and come back, and it is where you left it. A refresh, a new day or signing out clears it.",
+    "Leave while Lyra is answering, and a dot on Ask says when the answer is ready.",
+    "Open Ask from a stock's page and that stock is already in the box. Tap it to take it out.",
+    "On a laptop Ask still opens beside the page, now with a button to open it as a page. The floating button is gone: Ask is in the menu and Feedback is under Explore."
+  ],
+  "bump": "minor"
+}

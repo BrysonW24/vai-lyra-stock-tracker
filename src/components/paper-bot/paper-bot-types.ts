@@ -4,6 +4,7 @@
  * these mirror (a subset of) the server types in src/lib/trading/types.ts + paper-bot.ts.
  */
 import type { OrderPriceFrom } from '@/lib/mark-price';
+import type { PracticeEvidence } from '@/lib/trading/practice-evidence';
 import type { BeforeCurrencyCost } from '@/lib/trading/paper-money';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 
@@ -85,6 +86,12 @@ export interface BotRun {
   costs?: Pick<Fill, 'simulatedFee' | 'currencyCost' | 'currency'>;
   /** Where the price the order or the fill was worked out from came from. */
   price?: OrderPriceFrom;
+  /** Why, and what could go wrong, each with its source. Absent when it was not read. */
+  evidence?: PracticeEvidence;
+  /** The reader's own stop and what is lost at it, in the share's own currency. Absent when they set none. */
+  ifWrong?: { stopPrice: number; perShare: number; loss: number; currency: 'USD' | 'AUD' | null };
+  /** How much of the practice account the share would be, and the limit for one share, in percent. */
+  accountShare?: { percent: number; limit: number };
   requiresApproval?: boolean;
   /** Server-signed capability carried across propose -> approve -> execute (the approval gate). */
   token?: string;

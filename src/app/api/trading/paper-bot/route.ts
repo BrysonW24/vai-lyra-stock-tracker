@@ -2,6 +2,7 @@ import { moneyNamed } from '@/lib/money-named';
 import { NextRequest, NextResponse } from 'next/server';
 import type { AiProvider } from '@/lib/ai/gateway';
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
+import { readPracticeEvidence } from '@/lib/trading/practice-evidence';
 import type { OrderIntent } from '@/lib/trading/types';
 import { proposalCredentials } from '@/lib/trading/proposal-credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
@@ -15,6 +16,8 @@ interface PaperBotRequest {
   action: 'propose' | 'approve' | 'execute';
   symbol?: string;
   quantity?: number;
+  /** The reader's own stop. Only for the loss shown before they approve: nothing is sold at it. */
+  stopPrice?: unknown;
   intent?: OrderIntent;
   /** Server-signed capability from the previous step (proposed -> approve, approved -> execute). */
   token?: unknown;
@@ -128,6 +131,8 @@ export async function POST(request: NextRequest) {
       }
 
       if (!symbol) return NextResponse.json({ ok: false, reason: 'bad_request' });
+      const { stopPrice } = guard.body;
+      if (stopPrice !== undefined && !(typeof stopPrice === 'number' && Number.isFinite(stopPrice) && stopPrice > 0)) return NextResponse.json({ ok: false, reason: 'bad_request' });
       const creds = proposalCredentials(ai);
       if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
       // The pool's per-caller caps are charged inside the model door, against this caller's identity.
@@ -137,13 +142,16 @@ export async function POST(request: NextRequest) {
         creds: { provider: creds.provider, apiKey: creds.apiKey, model: creds.model, source: creds.source },
         owner: flagOwner,
         identity: caller,
+        ...(stopPrice === undefined ? {} : { stopPrice }),
       });
       // No verdict means no draft: say why in words, and issue nothing that could be approved.
       if (run.status === 'error') return NextResponse.json({ ok: false, reason: proposalFailure(run.error, symbol) });
       await dispatchPaperBotNotification({ action: 'propose', symbol, run });
       // Only a genuine, risk-gate-passed proposal gets a capability; nothing else can be approved.
       const proposedToken = run.status === 'proposed' && run.intent ? signClaim(claimFor(run.intent, caller, 'proposed', false)) : undefined;
-      return NextResponse.json({ ok: true, ...run, token: proposedToken });
+      // Read only for an order the reader can approve. When it cannot be read the page says so, and the order still stands.
+      const evidence = proposedToken ? await readPracticeEvidence(symbol) : undefined;
+      return NextResponse.json({ ok: true, ...run, ...(evidence ? { evidence } : {}), token: proposedToken });
     }
 
     if (action === 'approve') {

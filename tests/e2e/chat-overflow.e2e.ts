@@ -27,8 +27,8 @@ for (const [width, height] of [[375, 812], [1280, 800]] as const) {
     await page.route('**/api/ai/chat', (route) => route.fulfill({ json: { ok: true, text: ANSWER, suggestions: [URL_TOKEN] } }));
 
     await page.goto('/');
-    // A phone opens the chat from the bottom bar; a wide screen from the floating button.
-    const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+    // A phone's bar opens Ask as a page. A wide screen's opens it as a panel beside the page.
+    const ask = page.locator('[data-count="ask-open"]').filter({ visible: true }).first();
     await started(ask);
     await ask.click();
     await page.getByRole('textbox', { name: 'Message to Lyra' }).fill(`Tell me about ${TICKERS}`);

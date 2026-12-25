@@ -386,7 +386,7 @@ export const ONBOARDING_STEPS = [
   {
     id: 11,
     name: 'AI insights',
-    title: 'Add an AI copilot (optional).',
+    title: 'Set up Ask Lyra (optional).',
     skipAvailable: true,
   },
   {

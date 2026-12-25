@@ -43,12 +43,14 @@ for (const [setting, atOnce] of [['reduce', true], ['no-preference', false]] as 
     await page.route('**/api/ai/chat', (route) => route.fulfill({ json: { ok: true, text: 'A made-up answer. '.repeat(120), suggestions: [] } }));
 
     await page.goto('/');
-    const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+    const ask = page.locator('[data-count="ask-open"]').filter({ visible: true }).first();
     await started(ask);
     const went = await jump(page);
     if (atOnce) expect(went).toBe(400);
     else expect(went).toBeLessThan(400);
 
+    // The panel, which has a scroll of its own, is what a laptop opens. On a phone Ask is a page.
+    await page.setViewportSize({ width: 1280, height: 800 });
     await ask.click();
     await page.getByRole('textbox', { name: 'Message to Lyra' }).fill('How is the market?');
     await page.getByRole('button', { name: 'Send', exact: true }).click();

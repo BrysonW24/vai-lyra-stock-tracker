@@ -97,7 +97,7 @@ describe('what Lyra read', () => {
       'Stored fund filings',
       'The stored calendar of dated events',
       'The stored list of new listings',
-      "This page's ABS and RBA figures",
+      "The economy page's ABS and RBA figures",
       'Your own trade log and past alerts',
       'Earlier questions from your past chats',
       "Lyra's own guides",
@@ -122,7 +122,7 @@ describe('what was not checked', () => {
       'Fund filings, which did not load',
       'The calendar of dated events, which did not load',
       'New listings, which did not load',
-      "This page's figures, which did not load",
+      "The economy page's figures, which did not load",
     ]);
     expect(failed.read).toEqual([SCAN, "Lyra's research notes on NVDA"]);
   });

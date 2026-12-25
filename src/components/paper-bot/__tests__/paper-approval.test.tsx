@@ -147,3 +147,88 @@ it('says a price is a sample, or that its day was not read, and names no source 
   expect(source()).toContain('The day of this price was not read');
   expect(source()).not.toContain('Yahoo');
 });
+
+const evidence = {
+  reasons: [{ fact: '4% above its 50-day average', from: "Lyra's scan, Wed 23 Dec" }],
+  count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup to Tue 24 Nov' },
+  risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
+};
+const checks = () => screen.getByRole('region', { name: 'Practice trade checks' });
+
+it('shows why, the loss at the stop and the share of the account, each above the button', async () => {
+  await openDraft({ ...proposal, evidence, ifWrong: { stopPrice: 18, perShare: 2, loss: 6, currency: 'USD' }, accountShare: { percent: 12, limit: 15 } });
+  const text = checks().textContent!;
+  for (const line of [...evidence.reasons, evidence.count, evidence.risk]) {
+    expect(text).toContain(line.fact);
+    expect(text).toContain(line.from);
+  }
+  expect(text).toContain('US$18.00');
+  expect(text).toContain('A note only: Lyra does not sell for you');
+  expect(text).toContain('US$6.00');
+  expect(text).toContain('3 × US$2.00, before fees');
+  expect(text).toContain('12.0% · limit 15%');
+  // A rise rate carries the one line on what the score is worth.
+  expect(checks().querySelector('a[href="/track-record"]')).toBeTruthy();
+  expect(checks().compareDocumentPosition(button(approve)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('says whether its daily prices were not read, or were and show nothing', async () => {
+  await openDraft({ ...proposal, evidence: { ...evidence, reasons: null } });
+  expect(checks().textContent).toContain('Its daily prices were not read');
+  expect(checks().textContent).not.toContain('Nothing unusual');
+  cleanup();
+  await openDraft({ ...proposal, evidence: { ...evidence, reasons: [] } });
+  expect(checks().textContent).toContain('Nothing unusual in its volume, 60-day low or 50-day average');
+  expect(checks().textContent).not.toContain('were not read');
+});
+
+it('never makes up a stop, and says so when the evidence was not read', async () => {
+  await openDraft(proposal);
+  const text = checks().textContent!;
+  expect(text).toContain('No stop set.');
+  expect(text).toContain('Nothing here limits the loss');
+  expect(text).not.toContain('Lost if sold at your stop');
+  expect(text).toContain('The evidence was not read');
+  expect(checks().querySelector('a[href="/track-record"]')).toBeNull();
+  expect(button(approve)).toBeTruthy();
+});
+
+it('goes back for a stop with the order kept', async () => {
+  await openDraft(proposal);
+  fireEvent.click(button('Add a stop'));
+  expect((screen.getByRole('textbox', { name: 'Ticker' }) as HTMLInputElement).value.toUpperCase()).toBe('MSFT');
+  expect((screen.getByRole('textbox', { name: 'Stop' }) as HTMLInputElement).value).toBe('');
+  expect(button('Review practice trade').matches(':disabled')).toBe(false);
+});
+
+it('still shows the loss on an order the risk check stopped, with nothing to approve', async () => {
+  await openDraft({ ...proposal, status: 'blocked_by_risk', token: undefined, intent: { ...pending, status: 'blocked' }, report: { passed: false, blocking: [{ id: 'cash', label: 'Not enough cash', passed: false, severity: 'error' }], warnings: [] },
+    ifWrong: { stopPrice: 18, perShare: 2, loss: 6, currency: 'USD' } });
+  expect(document.body.textContent).toContain('Lost if sold at your stop');
+  expect(document.body.textContent).toContain('US$6.00');
+  expect(screen.queryByRole('button', { name: approve })).toBeNull();
+});
+
+it('still says a check that warned', async () => {
+  await openDraft({ ...proposal, report: { passed: true, requiresApproval: true, warnings: [
+    { id: 'max_position_pct', label: 'Large for your practice account', detail: 'at 20% of it, above the 15% limit for one share.', passed: false, severity: 'warning' },
+  ] } });
+  expect(checks().textContent!.replace(/\s+/g, ' ')).toContain('Large for your practice account at 20% of it');
+});
+
+it('sends the stop typed, refuses one at the price, and forgets it with a new ticker', async () => {
+  const requests = await openDraft(proposal, proposal);
+  expect(requests[0]).not.toHaveProperty('stopPrice');
+  fireEvent.click(button('Cancel'));
+  fireEvent.click(button('Propose a practice trade'));
+  const box = () => screen.getByRole('textbox', { name: 'Stop' }) as HTMLInputElement;
+  fireEvent.change(box(), { target: { value: '0' } });
+  expect(button('Review practice trade').matches(':disabled')).toBe(true);
+  fireEvent.change(box(), { target: { value: '18' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Ticker' }), { target: { value: 'nvda' } });
+  expect(box().value).toBe('');
+  fireEvent.change(box(), { target: { value: '18' } });
+  fireEvent.click(button('Review practice trade'));
+  await screen.findByRole('button', { name: approve });
+  expect(requests[1]).toMatchObject({ action: 'propose', stopPrice: 18 });
+});

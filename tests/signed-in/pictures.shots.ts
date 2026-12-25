@@ -160,6 +160,32 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(dialog(page, 'Try it with pretend money').getByText('Practice cash left')).toBeVisible({ timeout: 45_000 });
     },
   },
+  // The approve step of a practice trade, with a stop and without. The draft needs a model, which a picture run has not got, so its answer is made up here.
+  ...[90, null].map((stop) => ({
+    name: `practice-trade-approve${stop ? '' : '-no-stop'}`, path: '/paper-bot?symbol=NVDA', user: reader('trying-reader@example.test'), darkToo: true,
+    before: async (page: Page) => {
+      await page.route('**/api/trading/paper-bot', (route) => route.fulfill({ json: {
+        ok: true, status: 'proposed', token: 'sample', requiresApproval: true,
+        verdict: { readiness: 'paper_trade_eligible', reasons: ['Sample reading.'], citations: [] },
+        intent: { id: 'sample', symbol: 'NVDA', side: 'buy', quantity: 10, notionalValue: 1000, status: 'pending_approval' },
+        report: { passed: true, requiresApproval: true, blocking: [], warnings: [] },
+        costs: { simulatedFee: 3, currencyCost: 5, currency: 'USD' },
+        price: { sessions: [{ market: 'US', open: false, day: '2026-12-24' }] },
+        evidence: {
+          reasons: [{ fact: 'Volume 2.1 times its 20-day average', from: "Lyra's scan, Thu 24 Dec" }],
+          count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup to Tue 24 Nov' },
+          risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
+        },
+        ...(stop ? { ifWrong: { stopPrice: stop, perShare: 10, loss: 100, currency: 'USD' } } : {}),
+        accountShare: { percent: 6.3, limit: 15 },
+      } }));
+    },
+    open: async (page: Page) => {
+      await page.getByRole('button', { name: 'Review practice trade' }).click();
+      await expect(page.getByRole('button', { name: 'Approve practice fill' })).toBeVisible();
+      await page.getByRole('region', { name: 'Practice trade checks' }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    },
+  })),
   {
     // A target one cent over the buy, so costs use up the gain and red sits on both sides of the buy: can its dot still be told apart?
     name: 'plan-loss-at-target', path: '/plan', user: reader('trying-reader@example.test'), darkToo: true,

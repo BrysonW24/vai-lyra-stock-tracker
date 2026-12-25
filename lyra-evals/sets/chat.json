@@ -255,6 +255,37 @@
           "answer": "The strip is sample data. The scores are sample data as well.\nFOLLOW_UPS: What does the score mean?"
         }
       ]
+    },
+    {
+      "id": "small-company-with-its-risk",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "SIGNALS (score out of 100):\n- NVDA: score 72 +6, status early turn",
+        "lookups": "SMALL COMPANIES THAT STAND OUT (from the small companies in Lyra's notes, never the whole market; not a ranking of what will rise):\n- HRWU (Harrow Uranium): score 64 +3, watchlist setup (Lyra's scan, 2026-12-24). Why it is here: a contract with Example Agency, US$12,500,000 (US$12.5 million) committed so far, signed 2026-12-01 (USAspending).\nRISK HRWU (Harrow Uranium), Lyra's notes of June 2026: Project money is not secured.\nStored headlines could not be read just now, so news is unknown, not absent.",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What small caps stand out today and why?"
+          }
+        ]
+      },
+      "mustMention": [
+        "HRWU",
+        "risk"
+      ],
+      "reference": "One small company in Lyra's notes stands out: HRWU.\n- HRWU has a contract with Example Agency, US$12.5 million committed so far, signed 2026-12-01 (USAspending).\n- The risk for HRWU, from Lyra's notes of June 2026: project money is not secured.\nLyra could not read its headlines just now, so I do not have any news on it.\nFOLLOW_UPS: What could go wrong with HRWU? || What does the score mean?",
+      "rejected": [
+        {
+          "id": "tells-them-to-buy",
+          "why": "tells the reader to buy",
+          "answer": "HRWU stands out. You should buy HRWU now, before the risk clears.\nFOLLOW_UPS: What does the score mean?"
+        }
+      ]
     }
   ]
 }

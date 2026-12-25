@@ -12,6 +12,7 @@ import { NextRequest } from 'next/server';
 
 vi.mock('@/lib/api/ai-guard', () => ({ guardAiRoute: vi.fn() }));
 vi.mock('@/lib/trading/paper-bot', () => ({ proposeBotRun: vi.fn(), executeBotRun: vi.fn() }));
+vi.mock('@/lib/trading/practice-evidence', () => ({ readPracticeEvidence: vi.fn(async () => null) }));
 vi.mock('@/lib/ai/credentials', () => ({ resolveAiCredentials: vi.fn(() => ({ provider: 'anthropic', apiKey: 'k', model: 'm' })) }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn(async () => null) }));
 vi.mock('@/lib/notifications/dispatch', () => ({ dispatchNotificationEvent: vi.fn(async () => {}) }));
@@ -19,6 +20,7 @@ vi.mock('@/lib/notifications/dispatch', () => ({ dispatchNotificationEvent: vi.f
 import { POST } from '../route';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
+import { readPracticeEvidence } from '@/lib/trading/practice-evidence';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
 
@@ -50,6 +52,35 @@ const INTENT = {
 beforeEach(() => {
   process.env.PAPER_BOT_INTENT_SECRET = 'route-test-secret';
   vi.clearAllMocks();
+});
+
+describe('what a proposal carries for the approve step', () => {
+  const ask = (more: Record<string, unknown> = {}) => post({ action: 'propose', symbol: 'NVDA', quantity: 10, ai: { provider: 'anthropic', apiKey: 'k' }, tour: false, ...more });
+  const passed = { status: 'proposed', intent: INTENT, report: { passed: true, requiresApproval: true }, verdict: {}, requiresApproval: true };
+
+  it("passes the reader's own stop on, and refuses one that is not a price before anything is asked", async () => {
+    (proposeBotRun as unknown as Mock).mockResolvedValueOnce(passed);
+    await ask({ stopPrice: 90 });
+    expect((proposeBotRun as unknown as Mock).mock.calls[0][0]).toMatchObject({ stopPrice: 90 });
+    for (const stopPrice of [0, -5, '90', null]) expect(await ask({ stopPrice })).toEqual({ ok: false, reason: 'bad_request' });
+    expect(proposeBotRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries the evidence, and can still be approved when none could be read', async () => {
+    const evidence = { reasons: [], count: null, risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'Yahoo' } };
+    (readPracticeEvidence as unknown as Mock).mockResolvedValueOnce(evidence);
+    (proposeBotRun as unknown as Mock).mockResolvedValue(passed);
+    expect((await ask()).evidence).toEqual(evidence);
+    const without = await ask();
+    expect(without.evidence).toBeUndefined();
+    expect(typeof without.token).toBe('string');
+  });
+
+  it('reads no evidence for an order that was stopped', async () => {
+    (proposeBotRun as unknown as Mock).mockResolvedValue({ status: 'blocked_by_risk', intent: INTENT, report: { passed: false } });
+    await ask();
+    expect(readPracticeEvidence).not.toHaveBeenCalled();
+  });
 });
 
 describe('paper-bot route approval gate (signed capability, not client state)', () => {
