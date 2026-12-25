@@ -491,8 +491,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
                   onClick={() => { setUnticked(ticked.length ? offered : []); setReplace([]); }}
                 />
               </div>
-              {/* The buttons here name shares, so the usage counts leave them out. */}
-              <ul data-usage="off" className="divide-y divide-line">
+              <ul className="divide-y divide-line">
                 {[...byName].map(([symbol, lots]) => (
                   <li key={symbol}>
                     <div className="flex items-start gap-3">

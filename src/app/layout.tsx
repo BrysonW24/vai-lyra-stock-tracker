@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Analytics } from '@vercel/analytics/next';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
 import { BRAND_NAME } from '@/lib/brand';
 import { PageOwnerGuard } from '@/components/PageOwnerGuard';
 import { PinGate } from '@/components/PinGate';
 import { UsageTracker } from '@/components/UsageTracker';
+import { VisitorCounts } from '@/components/VisitorCounts';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
+import { HashLinkHistory } from '@/components/HashLinkHistory';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
@@ -83,8 +83,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <UsageTracker />
         <ExternalLinkBoundary />
         <ChunkReloadReset />
-        <Analytics />
-        <SpeedInsights />
+        <HashLinkHistory />
+        <VisitorCounts />
       </body>
     </html>
   );

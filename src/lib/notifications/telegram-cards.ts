@@ -162,21 +162,36 @@ function watchedCard(event: NotificationEvent, symbol: string, figures: Figures)
   );
 }
 
+/** Under this many setups a percentage says more than the count can carry. */
+const PERCENT_FROM = 20;
+
+/**
+ * How similar setups went, in the words of cohort_line (workers/stock_scanner/outcome_job.py): the real count at
+ * any size, with the small bar a rise has to clear. An older event holds a rate with no count, so it says nothing.
+ */
+function similarSetups(figures: Figures): string[] {
+  const [of, rose, bar] = [number(figures.cohort_setups), number(figures.cohort_rose), number(figures.cohort_win_threshold_pct)];
+  if (of === null || rose === null || bar === null || of < 1 || rose < 0 || rose > of) return [];
+  const cleared = `more than ${bar}% in 5 trading days.`;
+  if (of === 1) return [`The one similar setup ${rose ? 'rose' : 'did not rise'} ${cleared}`];
+  const count = `${rose.toLocaleString('en-AU')} of ${of.toLocaleString('en-AU')} similar setups`;
+  if (of < PERCENT_FROM) return [`${count} rose ${cleared}`];
+  const middle = number(figures.cohort_median_pct);
+  return [`${count} (${Math.round((100 * rose) / of)}%) rose ${cleared}`, ...(middle === null ? [] : [`The middle one moved ${signed(Number(middle.toFixed(1)))}.`])];
+}
+
 /** How a setup went over the five trading days after it, beside how similar setups went. */
 function followupCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
   const move = number(figures.return_5d);
   if (move === null) return null;
   const shown = Number(move.toFixed(1));
-  const rate = number(figures.cohort_win_rate);
-  const bar = number(figures.cohort_win_threshold_pct);
   const setOn = shortDay(figures.signal_candle_time, event.createdAt, marketZone(symbol));
   return card(
     `${shown > 0 ? 'Rose' : shown < 0 ? 'Fell' : 'Flat'} in the 5 days after its setup`,
     companyLine(symbol, figures),
     [
       `${shown === 0 ? '' : `${arrow(shown > 0)} `}<b>${signed(shown)}</b> in 5 trading days`,
-      // A rise is counted only past a small bar, so the line says the bar and never rounds it away.
-      ...(rate === null ? [] : [`Similar setups: ${Math.round(rate)} in 100 rose${bar !== null && bar > 0 ? ` more than ${bar}%` : ''}.`]),
+      ...similarSetups(figures),
     ],
     setOn ? closing(`Setup of ${setOn}`) : RESEARCH,
     { label: 'See the record', path: '/track-record' },

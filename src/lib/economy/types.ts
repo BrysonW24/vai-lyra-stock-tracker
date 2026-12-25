@@ -26,7 +26,7 @@
 
 /**
  * Where a number came from. There is no 'sample'. 'kept' is the last figure Lyra read from the agency, shown
- * because the agency did not answer this time: only a page that asks for kept figures gets one, and nothing that
+ * because the agency did not answer this time, or the same figure read from the RBA's tables in its place: only a page that asks for kept figures gets one, and nothing that
  * reads 'live' (a verdict, a move, a message) takes it as new.
  */
 export type EconomyProvenance = 'live' | 'kept' | 'unavailable';
@@ -66,8 +66,11 @@ export interface EconomyIndicator {
   period: string;
   direction?: EconomyDirection;
   provenance: EconomyProvenance;
-  /** Only when `provenance` is 'kept': when it was read, and the first newer release due since (ISO day), when one is held. */
-  kept?: { readAt: string; newerDue?: string };
+  /**
+   * Only when `provenance` is 'kept': when it was read, and the first newer release due since (ISO day), when one is held.
+   * `via` is the RBA table it was read from ("G4") when the agency's own figure came through the RBA (stand-ins.ts).
+   */
+  kept?: { readAt: string; newerDue?: string; via?: string };
   /** What this measures - one sentence, read once, no jargon. */
   measures: string;
   /** Publishing agency. */
