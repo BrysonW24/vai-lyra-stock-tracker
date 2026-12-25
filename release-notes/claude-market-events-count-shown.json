@@ -1,0 +1,5 @@
+{
+  "title": "Latest market events counts only what it shows",
+  "highlights": ["The row says how many events it shows and the latest date among them, not how many were ever recorded"],
+  "bump": "patch"
+}
