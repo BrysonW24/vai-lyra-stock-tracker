@@ -172,6 +172,13 @@ export function HeadlineFigure({
   );
 }
 
+/**
+ * The row whose own view is open beside the list, as kit-charts-lyra-draw-1-v3.html draws the pane on a laptop: a blue
+ * tint to both edges of the `ListCard` or `Sheet` it sits in, which have the same 16px sides.
+ * It starts with a space, so a row that is not picked keeps its classes exactly.
+ */
+const PICKED = ' -mx-4 bg-blue-tint px-4';
+
 /** One thing in a list: its name, its value or state, and at most one muted line under them. */
 export function PlainRow({
   name,
@@ -193,6 +200,7 @@ export function PlainRow({
   valueNoteTone,
   strong = false,
   mark,
+  picked = false,
 }: {
   name: string;
   /** Leave out for a menu row, which names a place and has no value. */
@@ -203,6 +211,8 @@ export function PlainRow({
    * name, beside it. Drawn only with a value.
    */
   valueNote?: string;
+  /** What the row opens is showing beside the list. See `TickerRow`. */
+  picked?: boolean;
   /** Green or red for a note that is itself a move, as chart-candles-v3.html draws "+2.5% on the day" under a close. Quiet without it. */
   valueNoteTone?: keyof typeof TONE;
   /** The value at 16px and semibold in ink, as chart-candles-v3.html draws a day's prices: for a row whose figure is what it is for. */
@@ -315,13 +325,13 @@ export function PlainRow({
   );
   const look = `flex ${big ? 'min-h-[52px]' : 'min-h-11'} py-1.5 ${rowish ? 'items-center gap-3' : 'flex-col justify-center'}`;
   return (
-    <li className="border-b border-line last:border-b-0">
+    <li data-picked={picked || undefined} className={`border-b border-line last:border-b-0${picked ? PICKED : ''}`}>
       {href ? (
-        <Link href={href} prefetch={loadsAhead(href)} className={`${look} transition hover:bg-panel`}>
+        <Link href={href} prefetch={loadsAhead(href)} aria-current={picked || undefined} className={`${look} transition${picked ? '' : ' hover:bg-panel'}`}>
           {inside}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} className={`${look} w-full text-left transition hover:bg-panel`}>
+        <button type="button" onClick={onClick} aria-current={picked || undefined} className={`${look} w-full text-left transition${picked ? '' : ' hover:bg-panel'}`}>
           {inside}
         </button>
       ) : (
@@ -832,6 +842,11 @@ type TickerRowBase = {
    * no bell and nothing to open, the company takes the full width too on a phone, with `spark` at its end.
    */
   reasons?: Reason[];
+  /**
+   * What the row opens is showing beside the list (a pane on a laptop): the row is tinted blue and a screen reader hears
+   * "current". One row a list, in a `ListCard` or a `Sheet`. Leave it out on a phone, where the sheet covers the list.
+   */
+  picked?: boolean;
 };
 
 type TickerRowProps = TickerRowBase &
@@ -894,6 +909,7 @@ export function TickerRow({
   opened,
   openLabel,
   onOpen,
+  picked = false,
 }: TickerRowProps) {
   const why = shownReasons(reasons);
   const figure =
@@ -930,7 +946,7 @@ export function TickerRow({
     // What spans the row takes its width from it and never widens the symbol's column.
     const across = 'col-span-full w-0 min-w-full';
     return (
-      <li className={`relative grid min-w-0 ${columns} items-center gap-x-[12px] border-b border-line py-[12px] last:border-b-0`}>
+      <li data-picked={picked || undefined} className={`relative grid min-w-0 ${columns} items-center gap-x-[12px] border-b border-line py-[12px] last:border-b-0${picked ? PICKED : ''}`}>
         <span className={`col-start-1 row-start-1 flex ${both}`}>
           <LogoTile symbol={symbol} name={company} />
         </span>
@@ -939,6 +955,7 @@ export function TickerRow({
             <Link
               href={href}
               prefetch={prefetch}
+              aria-current={picked || undefined}
               className="relative z-10 -my-[calc((44px-1lh)/2)] inline-block min-w-11 max-w-full truncate py-[calc((44px-1lh)/2)] align-top text-body font-semibold text-ink hover:underline"
             >
               {symbol}
@@ -986,7 +1003,7 @@ export function TickerRow({
             {opened}
           </RowOpener>
         ) : onOpen ? (
-          <RowButton label={openLabel ?? `${symbol} details`} onClick={onOpen} />
+          <RowButton label={openLabel ?? `${symbol} details`} onClick={onOpen} current={picked} />
         ) : null}
       </li>
     );
@@ -1044,20 +1061,20 @@ export function TickerRow({
     inside
   );
   const head = onOpen ? (
-    <button type="button" onClick={onOpen} className={`${frame} w-full text-left transition hover:bg-panel`}>
+    <button type="button" onClick={onOpen} aria-current={picked || undefined} className={`${frame} w-full text-left transition${picked ? '' : ' hover:bg-panel'}`}>
       {body}
     </button>
   ) : href ? (
-    <Link href={href} prefetch={prefetch} className={`${frame} transition hover:bg-panel`}>
+    <Link href={href} prefetch={prefetch} aria-current={picked || undefined} className={`${frame} transition${picked ? '' : ' hover:bg-panel'}`}>
       {body}
     </Link>
   ) : (
     <div className={frame}>{body}</div>
   );
   // The line between rows sits on the li: on the head, the row's only child, `last:` always matched it.
-  if (!extra) return <li className="border-b border-line last:border-b-0">{head}</li>;
+  if (!extra) return <li data-picked={picked || undefined} className={`border-b border-line last:border-b-0${picked ? PICKED : ''}`}>{head}</li>;
   return (
-    <li className="min-w-0 border-b border-line pb-2 last:border-b-0">
+    <li data-picked={picked || undefined} className={`min-w-0 border-b border-line pb-2 last:border-b-0${picked ? PICKED : ''}`}>
       {head}
       {facts?.length || factsTag ? <FactLine facts={facts ?? []} join={factsJoin} end={factsTag} /> : null}
       {below}
@@ -1148,7 +1165,8 @@ export function ListCard({
         // -mx-4 undoes the card's 15px sides, so the title starts 16px in, as drawn (12px above, 4px below).
         <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
       ) : null}
-      <ul>{children}</ul>
+      {/* A picked first or last row has the card's own corners: its tint reaches the card's edges. */}
+      <ul className={`${title ? '' : '[&>li:first-child]:rounded-t-panel'} ${actions || foot?.length ? '' : '[&>li:last-child]:rounded-b-panel'}`}>{children}</ul>
       {actions ? <div data-card-actions className="grid gap-[12px] py-[16px]">{actions}</div> : null}
       {foot?.length ? <p className="pb-[12px] pt-[6px] text-small leading-[1.4] text-ink-3"><Sentences plain headline={foot[0]} lines={foot.slice(1)} /></p> : null}
     </section>
@@ -1356,6 +1374,10 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
 /**
  * Up to six names side by side: one column a name, one row a measure. The measure column stays put
  * while the names scroll sideways on a phone. The caller formats every figure.
+ *
+ * `tight` is for short columns that must all show at once, as the four spans of kit-charts-lyra-draw-1-v3.html ("1D",
+ * "1W", "1M", "3M"): the columns shrink to their figures, and the words go to 12px under 360 wide. Four figures of up to
+ * six characters fit a 320 phone; anything longer still scrolls.
  */
 export function CompareTable({
   caption,
@@ -1363,6 +1385,7 @@ export function CompareTable({
   rows,
   sorted,
   onSort,
+  tight = false,
 }: {
   /** Says what is compared; read out, not drawn. */
   caption: string;
@@ -1372,17 +1395,20 @@ export function CompareTable({
   sorted?: { measure: string; direction: 'ascending' | 'descending' };
   /** With it, a tap on a measure sorts the names by it (explore-comparison.html). */
   onSort?: (measure: string) => void;
+  /** Columns no wider than their figures, so four spans show at once on a phone. */
+  tight?: boolean;
 }) {
+  const side = tight ? 'px-[4px]' : 'px-2';
   const shown = names.slice(0, 6);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
+      <table data-tight={tight || undefined} className={`w-full border-collapse text-sm ${tight ? 'max-[359px]:text-small' : ''}`}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             <td className="sticky left-0 bg-panel" />
             {shown.map((name) => (
-              <th key={name} scope="col" className="min-w-[72px] px-2 py-2 text-right text-base font-semibold text-ink">
+              <th key={name} scope="col" className={`${tight ? 'max-[359px]:text-small' : 'min-w-[72px]'} ${side} py-2 text-right text-base font-semibold text-ink`}>
                 {name}
               </th>
             ))}
@@ -1394,7 +1420,7 @@ export function CompareTable({
               <th
                 scope="row"
                 aria-sort={sorted?.measure === row.measure ? sorted.direction : undefined}
-                className={`sticky left-0 bg-panel text-left font-normal text-ink-2 ${onSort ? 'p-0' : 'py-3 pr-3'}`}
+                className={`sticky left-0 bg-panel text-left font-normal text-ink-2 ${onSort ? 'p-0' : tight ? 'py-3 pr-[4px]' : 'py-3 pr-3'}`}
               >
                 {onSort ? (
                   <button
@@ -1411,7 +1437,7 @@ export function CompareTable({
                 )}
               </th>
               {shown.map((name, index) => (
-                <td key={name} className={`px-2 py-3 text-right font-mono tabular-nums ${TONE[row.values[index]?.tone ?? 'flat']}`}>
+                <td key={name} className={`${side} py-3 text-right font-mono tabular-nums ${TONE[row.values[index]?.tone ?? 'flat']}`}>
                   {row.values[index]?.text ?? '-'}
                 </td>
               ))}
