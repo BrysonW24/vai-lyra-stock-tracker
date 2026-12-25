@@ -35,15 +35,15 @@ const STATES = [
 /** The three phone widths the founder has every screen checked at, and a laptop. */
 const WIDTHS = [320, 375, 430, 1280];
 /** Dark changes colours and not layout, so the narrowest and widest phones are pictured in light alone. */
-const themesAt = (width: number, darkAt320 = false) => ((width === 320 && !darkAt320) || width === 430 ? (['light'] as const) : (['light', 'dark'] as const));
+const themesAt = (width: number) => (width === 320 || width === 430 ? (['light'] as const) : (['light', 'dark'] as const));
 const safari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
 /** Where this engine's pictures go. */
 const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 'signed-in-pictures');
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
-/** A screen is an address and, for a sheet or a card state, the steps that reach it. `only` names the account states it exists in, and `darkAt320` adds the narrowest phone in dark. */
-type Screen = { name: string; path: string; only?: string[]; darkAt320?: boolean; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; open?: (page: Page) => Promise<void> };
+/** A screen is an address and, for a sheet or a card state, the steps that reach it. `only` names the account states it exists in. */
+type Screen = { name: string; path: string; only?: string[]; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; open?: (page: Page) => Promise<void> };
 const SCREENS: Screen[] = [
   { name: 'account-notifications', path: '/account/notifications' },
   {
@@ -264,7 +264,7 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of screen.darkToo ? (['light', 'dark'] as const) : themesAt(width, screen.darkAt320)) {
+    for (const theme of screen.darkToo ? (['light', 'dark'] as const) : themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });

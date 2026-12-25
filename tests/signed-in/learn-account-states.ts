@@ -3,7 +3,7 @@ import { reader } from './session';
 
 /**
  * Learn, Account, Support and Live trading, for a person to set beside their v3 drawings. Each is the page as it
- * opens for a reader with alerts on. The founder's drawings show 320 in dark as well, so these are taken there too.
+ * opens for a reader with alerts on. The founder's drawings show 320 in dark as well, so these are taken in dark at every width.
  */
 const PAGES = {
   'learn-home': '/education',
@@ -18,6 +18,7 @@ const PAGES = {
   'account-advanced': '/account/advanced',
   'account-knows': '/account/knows',
   'account-data': '/account/data',
+  'account-ai': '/account/ai',
   'account-activity': '/usage',
   'account-scan-list': '/settings',
   'account-strategy-rules': '/settings/rules',
@@ -53,7 +54,7 @@ const LESSONS: Array<{ name: string; path: string; open: (page: Page) => Promise
   },
 ];
 
-const each = { user: reader('alerts-reader@example.test'), darkAt320: true };
+const each = { user: reader('alerts-reader@example.test'), darkToo: true };
 export const LEARN_ACCOUNT_STATES = [
   ...Object.entries(PAGES).map(([name, path]) => ({ name, path, ...each })),
   ...LESSONS.map((lesson) => ({ ...lesson, ...each })),
