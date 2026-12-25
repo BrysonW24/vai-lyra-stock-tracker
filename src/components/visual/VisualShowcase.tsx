@@ -20,6 +20,7 @@ import type { StockDots } from '@/lib/market/dot-plot';
 import { shadeOf } from '@/lib/market/heat-words';
 import { treeMap } from '@/lib/tree-map';
 import { formatMove } from '@/lib/updates/flat-band';
+import { ColumnKeys, ColumnsChart } from '@/components/ScreenKitColumns';
 import { StepBars } from '@/components/charts/StepBars';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { PixelChart } from '@/components/ScreenKitPixels';
@@ -274,6 +275,16 @@ export function VisualShowcase() {
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
       {frame('The two ends of a scale', <EndsLine left="Below 30 oversold" right="Above 70 overbought" />)}
+      {frame('Upright columns, standing, hanging and in two parts', <div className="grid gap-4">
+        <ColumnsChart label="Example: what a yearly fee takes by year, from 800 in year 1 to 15,400 in year 8" foot="ends" format={(value) => (value === 0 ? '0' : `${value / 1000}k`)} columns={[800, 1900, 3200, 4900, 6800, 9200, 12000, 15400].map((value, at) => ({ name: `Year ${at + 1}`, value, tone: 'negative' as const }))} />
+        <ColumnsChart label="Example: what is left when one share halves" marks={[100, 50, 0]} format={(value) => (value === 100 ? 'All' : value === 50 ? 'Half' : 'None')} columns={([['In 1', 50], ['Yours', 81], ['In 10', 95], ['In 25', 98]] as const).map(([name, left]) => ({ name, value: left, over: { value: 100 - left, tone: 'negative' as const }, text: `-${100 - left}%` }))} />
+        <ColumnKeys label="Example colours, what is left" keys={[{ tone: 'plain', says: 'Still there' }, { tone: 'negative', says: 'Gone when one halves' }]} />
+        <ColumnsChart label="Example: twenty made-up years, three of them down, the worst by 37%" foot="ends" format={(value) => `${value}%`} columns={[16, 5, -37, 26, 15, 2, 16, 32, 14, 1, 12, 22, -4, 31, 18, 28, -18, 26, 25, 18].map((value, at) => ({ name: `Year ${at + 1}`, value, tone: value < 0 ? 'negative' as const : 'positive' as const, tip: value === -37 ? 'Year 3, -37%' : undefined }))} />
+        <ColumnsChart label="Example: how made-up years were spread, most between 0% and 30%" unit="Example years" foot={[{ says: '-50%', edge: 0 }, { says: '0%', edge: 5 }, { says: '+60%', edge: 11 }]} columns={[1, 2, 3, 6, 14, 15, 21, 18, 13, 4, 1].map((value, at) => ({ name: `Band ${at + 1}`, value, tone: at < 5 ? 'negative' as const : 'positive' as const, tip: at === 6 ? 'Average 10.0%' : undefined }))} />
+        <ColumnKeys label="Example colours, years" keys={[{ tone: 'negative', figure: '26', says: 'years fell' }, { tone: 'positive', figure: '72', says: 'years rose' }]} />
+        <ColumnsChart label="Example: four names against a limit of 20%, two past it" level={{ value: 20, name: 'Your limit' }} format={(value) => `${value}%`} columns={[{ name: 'EXA', value: 38, text: '38%' }, { name: 'EXB', value: 27, text: '27%' }, { name: 'EXC', value: 20 }, { name: 'EXD', value: 15 }]} />
+        <ColumnKeys label="Example colours, limit" keys={[{ tone: 'past', says: 'Past your limit' }, { tone: 'plain', says: 'Inside it' }]} />
+      </div>)}
       {frame('Lines against an index, their legend, a split bar and up and down bars', (() => {
         const slot = seriesSlots(['EXA', 'EXB', 'EXC']);
         return (

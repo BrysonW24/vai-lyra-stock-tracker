@@ -332,6 +332,12 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `MoveBars`: up and down bars from one line ("What moved your portfolio today", "Biggest moves"),
   green right and red left, the figure at the row's end. The name has 84px: pass the symbol. The caller orders the rows and formats
   each figure.
+- `ColumnsChart` (`src/components/ScreenKitColumns.tsx`, goal-teach-b-v3.html, the founder's yes, 25 Dec 2026): upright
+  columns on one scale, for something that builds year by year, a spread of years, or a few names against a limit. A
+  gain stands on nought and a fall hangs from it; `over` stands a second part on the first. A figure over a column for
+  five or fewer, up to 20 columns without. `level` is a dashed limit across, and what is over it turns amber. `tip` is
+  dark words on one column: an average along the foot is a column, never a line across. `ColumnKeys` under it says
+  what each colour means. `label` carries the figures. A figure that is not known leaves its place empty.
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
