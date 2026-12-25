@@ -1,7 +1,7 @@
 {
   "title": "Lyra checks if a pretend trade's stop or target was reached",
   "highlights": [
-    "Each night Lyra checks the prices of a pretend buy up to its sale, and marks the first day its stop or target was reached. Nothing is sold and no alert is sent. No page shows this yet."
+    "Each night Lyra checks the prices of a pretend buy, from the trading day after it up to its sale. Track Record then shows the first day your stop or target was reached, or that it was not reached yet. Nothing is sold and no alert is sent."
   ],
   "bump": "patch"
 }
