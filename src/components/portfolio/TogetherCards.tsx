@@ -105,19 +105,20 @@ export function TogetherView({ holdings, read, limitPct, onAgain }: { holdings: 
   // Nothing held has a worth to weigh a day by. The page above says which names have no price.
   if (!card) return null;
   const slots = seriesSlots(card.names);
+  const shared = card.first.kind === 'one' ? null : card.shared;
   const foot = <SourceLine source={card.source} linkLabel="How it is counted" onOpen={() => setOpen({ kind: 'how' })} />;
   return (
     <Section title={card.title}>
       <div className="grid items-start gap-[12px] xl:grid-cols-3 xl:gap-[16px]">
         <div className="grid min-w-0 gap-[12px]">
           <First first={card.first} names={card.names} onOpen={setOpen} />
-          {/* On a phone the other two cards are a screen further down, so these figures have their day here too. */}
-          <div className="xl:hidden">{foot}</div>
+          {/* On a phone the other two cards are a screen further down, so these figures have their day here too. Alone, the card has the line at the foot. */}
+          {shared || card.falls ? <div className="xl:hidden">{foot}</div> : null}
         </div>
-        {card.shared && card.first.kind !== 'one' ? <Shared shared={card.shared} slots={slots} /> : null}
+        {shared ? <Shared shared={shared} slots={slots} /> : null}
         {card.falls ? <Falls card={card.falls} limitPct={limitPct} single={single ? card.names[0]! : null} onOpen={(name) => setOpen({ kind: 'fall', name })} /> : null}
       </div>
-      {card.shared?.credit ? <SectorCredit values={false} /> : null}
+      {shared?.credit ? <SectorCredit values={false} /> : null}
       {foot}
       {/* Each kind of sheet is its own, so what is read out starts at its top. */}
       {open ? <Opened key={open.kind} open={open} card={card} slots={slots} onOpen={setOpen} onClose={() => setOpen(null)} /> : null}
@@ -409,7 +410,9 @@ function OneFall({ fall, card, slots, onClose }: { fall: ReadyFall; card: Togeth
         {fall.out.length ? <ul className={SUB}>{fall.out.map(({ symbols, why }) => <li key={symbols.join()}>{nameList(symbols)}: {why}</li>)}</ul> : null}
         <p className="text-xs leading-relaxed text-ink-3">
           <span className="block">S&amp;P 500 over the same days: {moveWords(fall.pct)}</span>
-          <span className="block">Today&apos;s money and prices: {card.source.replace('Prices: ', '')}</span>
+          <span className="block">{card.source.replace('Prices: ', 'Past prices: ')}</span>
+          {/* What is held is worth what the page above says, which moves during the day: it is newer than the last close. */}
+          <span className="block">Today&apos;s money: as at the top of this page</span>
         </p>
       </div>
     </Sheet>

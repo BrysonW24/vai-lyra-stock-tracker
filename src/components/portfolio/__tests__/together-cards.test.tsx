@@ -2,7 +2,7 @@
 /** How your holdings move together, on the page: what it reads, what a press opens, and that every figure has its day. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { made, STATES } from '@/app/visual-library/moves-together/sample';
+import { DAYS, made, STATES } from '@/app/visual-library/moves-together/sample';
 import { TogetherCards, TogetherView } from '@/components/portfolio/TogetherCards';
 import { FellGrid } from '@/components/TogetherPictures';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
@@ -58,6 +58,18 @@ describe('what it shows', () => {
     expect(screen.getAllByText(/^Prices: Yahoo Finance, .*Wed 23 Dec/).length).toBeGreaterThan(0);
   });
 
+  it('has its source line once when the first card is alone, and under that card too when another follows', () => {
+    const { names } = stateOf('one');
+    // The index's days are known and its closes are not, so there is no card of its falls.
+    const { holdings, read } = made(names, { dates: DAYS, closes: DAYS.map(() => Number.NaN) });
+    render(<TogetherView holdings={holdings} read={read} limitPct={null} onAgain={() => {}} />);
+    expect(screen.getByText('One holding, nothing to compare')).toBeTruthy();
+    expect(screen.getAllByText(DAY)).toHaveLength(1);
+    cleanup();
+    show('one');
+    expect(screen.getAllByText(DAY)).toHaveLength(2);
+  });
+
   it('draws nine names, then all of them', () => {
     const { container } = show('thirty');
     expect(container.querySelectorAll('[data-grid-name]')).toHaveLength(9);
@@ -106,7 +118,9 @@ describe('what a press opens', () => {
     show('drawn');
     fireEvent.click(screen.getByRole('button', { name: /^2022/ }));
     expect(within(sheet()).getByText('NWRQ made 57% of the fall')).toBeTruthy();
-    expect(within(sheet()).getByText(DAY)).toBeTruthy();
+    // Today's money moves with the page's own prices during the day, so the last close is not given as its day.
+    expect(within(sheet()).getByText('Past prices: Yahoo Finance, Wed 23 Dec close')).toBeTruthy();
+    expect(within(sheet()).getByText("Today's money: as at the top of this page")).toBeTruthy();
     cleanup();
     show('drawn');
     fireEvent.click(screen.getAllByRole('button', { name: 'How it is counted' })[0]!);

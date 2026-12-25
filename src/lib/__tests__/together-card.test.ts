@@ -63,6 +63,14 @@ describe('the first card', () => {
     expect(outLines([], [{ symbol: 'NWRQ', reason: 'read' }], read.closes, '2026-12-23')).toEqual([{ symbols: ['NWRQ'], why: 'prices could not be read just now' }]);
   });
 
+  it('gives a share in a third currency a reason that is true though the US dollar rate was read', () => {
+    const { holdings, read } = made(FOUR);
+    const london = { ...holdings[0]!, symbol: 'VOD.L', currency: 'GBP' };
+    const drawn = togetherCard([...holdings, london], { ...read.closes, 'VOD.L': read.closes.NWRQ! }, read.market.audPerUsd, { USD: read.market.indices.USD!, AUD: read.market.indices.AUD })!;
+    expect(read.market.audPerUsd).not.toBeNull();
+    expect(drawn.first).toMatchObject({ kind: 'ready', counts: { out: [{ symbols: ['VOD.L'], why: 'no rate for its currency today' }] } });
+  });
+
   it('has one card for one holding, and one for one left to count', () => {
     expect(state('one')).toMatchObject({ title: 'How your holding moves', first: { kind: 'one', held: 'one', counts: null } });
     expect(state('one left')).toMatchObject({ title: 'How your holdings move together', first: { kind: 'one', held: 'more', counts: { line: "Counts 1 of your 2, 89% of today's money" } } });

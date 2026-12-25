@@ -27,9 +27,15 @@ for (const engine of [chromium, webkit]) {
         const edge = state.getBoundingClientRect().right + 1;
         const outside = boxes('[data-together] *').filter(({ node, box }) => box.right > edge && !node.closest('.sr-only')).map(({ node }) => `${name}: ${node.textContent?.slice(0, 30)} runs off the side`);
         const small = boxes('button').filter(({ node, box }) => !node.hasAttribute('aria-hidden') && box.height < 43.5).map(({ node }) => `${name}: ${node.textContent} is ${box.height} tall`);
-        return [...cut, ...touching, ...outside, ...small];
+        // The laptop's bar has no height of its own: each part must be as tall as its row, in Safari's engine too.
+        const bars = boxes('[data-money-bar="upright"]').flatMap(({ node: whole }) => {
+          const rows = [...whole.children].map((row) => ({ row: row.getBoundingClientRect().height, bar: row.querySelector('[role="img"]')?.getBoundingClientRect().height ?? 0 }));
+          return rows.length && rows.every(({ row, bar }) => bar >= 20 && Math.abs(bar - row) <= 1) ? [] : [`${name}: the upright bar is ${JSON.stringify(rows)}`];
+        });
+        return [...cut, ...touching, ...outside, ...small, ...bars];
       }));
       expect(wrong, `at ${width}`).toEqual([]);
+      await expect(page.locator(`[data-state="drawn"] [data-money-bar="${width < 1280 ? 'across' : 'upright'}"]`)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `sideways at ${width}`).toBeLessThanOrEqual(0);
     }
     await page.setViewportSize({ width: 320, height: 852 });

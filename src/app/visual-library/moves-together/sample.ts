@@ -80,7 +80,8 @@ export const FOUR: Made[] = [
 const FIVE_MORE: Made[] = [
   { symbol: 'OAKQ', aud: 12_300, beta: 1.2 },
   { symbol: 'BRN.AX', aud: 7_300, beta: 0.5 },
-  { symbol: 'VLD.AX', aud: 6_200, beta: 0.9 },
+  // As long as an ASX name comes, for the first column.
+  { symbol: 'VHDQ.AX', aud: 6_200, beta: 0.9 },
   { symbol: 'MWM.AX', aud: 4_100, beta: 0.3 },
   { symbol: 'TRR.AX', aud: 2_300, beta: 0.2 },
 ];

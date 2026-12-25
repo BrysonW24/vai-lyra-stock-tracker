@@ -50,7 +50,8 @@ const PLACES = ['The', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh',
 const WHY_NOT: Record<Exclude<NotInFigure['reason'], 'then'>, string> = {
   unclear: SHARES_UNCLEAR,
   price: 'no price today',
-  rate: 'no US dollar rate today',
+  // The rate missing can be a third currency's: Lyra holds only the US dollar's.
+  rate: 'no rate for its currency today',
   read: 'prices could not be read just now',
 };
 
