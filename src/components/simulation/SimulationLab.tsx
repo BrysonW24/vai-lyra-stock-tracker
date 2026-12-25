@@ -1,5 +1,6 @@
 'use client';
 
+import { sharedCloseDay } from '@/lib/price-as-of';
 import { useEffect, useId, useState, useMemo, type ReactNode } from 'react';
 import { Clock, PieChart, Trophy } from 'lucide-react';
 import { changesMoney, tradeCurrency } from '@/lib/symbols';
@@ -285,6 +286,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
   // Why the price is empty, for a name Lyra knows is priced in another currency. A ticker it does not know
   // (or one still being typed) gets no claim about its currency. No-break spaces keep "US dollars" whole at 320.
   const symbol = ticker.trim();
+  // The price Lyra put in the box is not something the reader typed: said while it is still there.
+  const scan = signals.find((signal) => signal.symbol === symbol);
+  const scanDay = scan && sharedCloseDay([{ symbol, stamp: scan.lastUpdated, priceDay: scan.priceDay, priceFinal: scan.priceFinal }]);
+  const filled = scan && !scan.sample && entryPrice > 0 && entryPrice === scan.close ? ` and Yahoo Finance's ${symbol} price${scanDay ? `, ${scanDay} close` : ''}` : '';
   const heldHere = activePortfolio.find((h) => h.symbol === symbol);
   const pricedIn = tradeCurrency(symbol, heldHere?.currency);
   const known = symbol === EXAMPLE_TICKER || heldHere !== undefined || signals.some((signal) => signal.symbol === symbol);
@@ -594,7 +599,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
           {scenarioReady && tradeAmount > availableCash && (
             <Notice kind="caution" headline="Larger than your cash" lines={['This trade needs money you have not entered.']} />
           )}
-          <SourceLine words="Worked out from what you typed. Not a forecast." />
+          <SourceLine words={`Worked out from what you typed${filled}. Not a forecast.`} />
         </div>
       </section>
     </div>

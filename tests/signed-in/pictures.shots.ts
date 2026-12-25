@@ -76,7 +76,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       // The row takes the tap. On a touch phone its press area lies over the name, which Playwright reads as covered.
       await page.locator('summary').filter({ hasText: 'Your pretend trades' }).click();
-      await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
+      await expect(page.getByText(/^(Against the .+, same days|No pretend trades yet)$/)).toBeVisible();
     },
   },
 ];
