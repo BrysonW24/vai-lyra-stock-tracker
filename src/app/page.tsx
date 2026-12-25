@@ -50,6 +50,7 @@ import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { SimpleSetupsLines } from '@/components/simple/SimpleSetupsLines';
+import { readHomeWatchReasons } from '@/components/simple/read-watch-reasons';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
@@ -87,8 +88,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal] = await Promise.all([
-    getDashboardData(),
+  const dashboard = getDashboardData();
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, watchReasons] = await Promise.all([
+    dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
     getSetupStatus(),
@@ -105,6 +107,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getFxRatesLive().catch(() => null),
     getHomeAccount(),
     readSavedGoal(),
+    // The contracts and insider purchases behind Ones to watch. Read before the page is drawn, so no row grows later.
+    dashboard.then((read) => readHomeWatchReasons(read)),
   ]);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
@@ -175,8 +179,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} unavailable={!calendar || Boolean(calendar.unavailable)} />,
       // The card is drawn at once without its small lines; they join it when the 30 days of closes are read.
       setupsSlot: (
-        <Suspense fallback={<SimpleSetups data={data} />}>
-          <SimpleSetupsLines data={data} />
+        <Suspense fallback={<SimpleSetups data={data} sourced={watchReasons.bySymbol} />}>
+          <SimpleSetupsLines data={data} sourced={watchReasons.bySymbol} />
         </Suspense>
       ),
     }).map((widget) => [widget.id, widget]),
@@ -303,7 +307,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}
         {issuesOn ? <FeedbackCard /> : null}
 
-        <HomeFootLink data={data} />
+        <HomeFootLink data={data} also={watchReasons.sources} />
       </div>
     </AppShell>
   );

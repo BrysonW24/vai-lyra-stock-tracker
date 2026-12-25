@@ -69,11 +69,15 @@ export function homeSource(data: DashboardData, now?: Date): string | undefined 
   return `${prices}${together ? ', scores: Lyra' : ''}, ${session.day}'s close`;
 }
 
-/** The one small line under the widgets: where the figures are from and which close, that this is research, and how it works. */
-export function HomeFootLink({ data }: { data?: DashboardData }) {
+/**
+ * The one small line under the widgets: where the figures are from and which close, that this is research, and how it works.
+ * `also` are the sources of what else Home shows, written as on the stock page: "Contracts: USAspending", each on one line.
+ */
+export function HomeFootLink({ data, also = [] }: { data?: DashboardData; also?: readonly string[] }) {
+  const sources = [data ? homeSource(data) : undefined, ...also.map((source) => source.replace(/ /g, '\u00a0'))].filter(Boolean);
   return (
     <div className="px-1 pt-1">
-      <SourceLine source={data ? homeSource(data) : undefined} />
+      <SourceLine source={sources.join('\u00a0· ') || undefined} />
     </div>
   );
 }
