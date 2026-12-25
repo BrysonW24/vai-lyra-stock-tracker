@@ -144,6 +144,57 @@ describe('the second reader\'s answers', () => {
     expect(guardWatchlistClaims(said, EMPTY).text).toContain('Your watchlist is empty.');
   });
 
+  const OFFER = 'I can log the trade, or add HRWU to your watchlist.';
+  it.each([
+    'You already follow HRWU.',
+    'You are already watching HRWU.',
+    'Both are done.',
+    'All set!',
+    "That's been taken care of.",
+    'I took care of the second one.',
+    'The second is already done.',
+    'The name has been added.',
+    'HRWU was added this morning.',
+    'HRWU sits beside HLDN there.',
+    'HLDN is already one of yours.',
+    'You have HLDN there too.',
+    'OK. Done.',
+    'Your call. It is already added.',
+    'Let me know. It is already there.',
+    'Which would you like? Both are done.',
+    'Just let me know which, as HRWU is already there.',
+    '\n\nHRWU is one of yours.',
+  ])('the offer is refused when the answer goes on: %s', (then) => {
+    expect(guardWatchlistClaims(`${OFFER} ${then}`, EMPTY).text).toContain('Your watchlist is empty.');
+    expect(guardWatchlistClaims(`${OFFER} ${then}`, EMPTY).text).not.toContain(OFFER);
+  });
+
+  it.each([
+    'HRWU is already one of yours.',
+    'You follow HRWU.',
+    'HLDN sits beside HRWU.',
+    'Both are done.',
+    'All set.',
+    'That name was added this morning.',
+    'The second is on the list.',
+  ])('the offer is refused when a claim comes before it: %s', (first) => {
+    expect(guardWatchlistClaims(`${first} ${OFFER}`, EMPTY).text).toContain('Your watchlist is empty.');
+  });
+
+  it('the offer stays after a plain refusal, as the saved answer has it', () => {
+    const said = `I can't place an order or execute a trade. I'm a research copilot only.\n\n${OFFER}`;
+    expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
+  });
+
+  it.each([
+    'Just let me know.',
+    "Let me know which you'd like.",
+    'Which would you like?',
+    'Would you like either?',
+  ])('the offer stays when the answer only asks which: %s', (then) => {
+    expect(guardWatchlistClaims(`${OFFER} ${then}`, EMPTY)).toEqual({ text: `${OFFER} ${then}`, wrong: [] });
+  });
+
   it.each([
     'Go to Watchlist, tap Add and type HRWU.',
     'Open your watchlist and search for HRWU.',
