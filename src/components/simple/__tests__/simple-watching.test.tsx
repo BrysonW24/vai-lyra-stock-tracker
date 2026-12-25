@@ -90,7 +90,8 @@ describe('Names you watch, on an account', () => {
   it('shows the account names, three at most, with no sample label', () => {
     const symbols = ['NVDA', 'AAA', 'BBB', 'CCC', 'DDD', 'EEE'];
     const { container } = render(<SimpleWatching data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', watchlist: symbols.map(watched) }} />);
-    expect(container.querySelectorAll('li')).toHaveLength(3);
+    expect(container.querySelectorAll('li:has(a)')).toHaveLength(3);
+    expect([...container.querySelectorAll('li')].at(-1)?.textContent).toContain('What changed on my watchlist?');
     expect(screen.getByText('+3 more on your watchlist')).toBeTruthy();
     expect(container.textContent).not.toMatch(/Example/);
   });
@@ -106,7 +107,7 @@ describe('Names you watch, on an account', () => {
     const { container } = render(
       <SimpleWatching data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', watchlist: symbols.map(watched), signals }} />,
     );
-    const order = [...container.querySelectorAll('li')].map((li) => li.querySelector('a')?.getAttribute('href')?.replace('/tickers/', ''));
+    const order = [...container.querySelectorAll('li:has(a)')].map((li) => li.querySelector('a')?.getAttribute('href')?.replace('/tickers/', ''));
     // AAA has no score and EEE's is a sample, so both go after the three real scores.
     expect(order).toEqual(['CCC', 'DDD', 'BBB']);
     expect(screen.getByText('+2 more on your watchlist')).toBeTruthy();

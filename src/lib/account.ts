@@ -8,6 +8,8 @@
  * key, if entered, also stays in this browser and overrides the hosted server key.
  */
 
+import { OWN_NAMES, isVisitor, ownKey, readOwn, removeOwn, writeOwn, type OwnName } from '@/lib/device-owner';
+
 /**
  * 'hosted' = Lyra's server-side OpenAI beta key; 'free' = a free/open provider selected by the
  * user; 'byo' = the user's own key. 'off' is legacy and migrates to the hosted default.
@@ -103,10 +105,12 @@ const KEYS = {
 
 export const UNLOCK_FLAG = 'lyra.account.unlocked';
 
+const isOwn = (key: string): key is OwnName => (OWN_NAMES as readonly string[]).includes(key);
+
 function load<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = isOwn(key) ? readOwn(key) : window.localStorage.getItem(key);
     if (!raw) return fallback;
     return { ...fallback, ...(JSON.parse(raw) as Partial<T>) };
   } catch {
@@ -116,6 +120,7 @@ function load<T>(key: string, fallback: T): T {
 
 function save<T>(key: string, value: T): boolean {
   if (typeof window === 'undefined') return false;
+  if (isOwn(key)) return writeOwn(key, JSON.stringify(value));
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
     return true;
@@ -133,12 +138,7 @@ export const saveProfile = (value: AccountProfile) => save(KEYS.profile, value);
  * Any other code could not have been a default. Reads only; nothing is written or changed.
  */
 export function chosenProfileCurrency(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    if (window.localStorage.getItem(KEYS.profile) === null) return null;
-  } catch {
-    return null;
-  }
+  if (readOwn(KEYS.profile) === null) return null;
   const profile = loadProfile();
   const code = (profile.baseCurrency ?? '').trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(code)) return null;
@@ -146,6 +146,8 @@ export function chosenProfileCurrency(): string | null {
 }
 
 export const loadAi = (): AiSettings => {
+  // Only a signed-in person can choose these on a site with accounts, so a visitor has none.
+  if (isVisitor()) return DEFAULT_AI;
   const ai = load<AiSettings>(KEYS.ai, DEFAULT_AI);
   // AI is always on now. Legacy "off" migrates to hosted OpenAI unless a user key was already
   // stored, in which case preserve that provider and mark it BYO.
@@ -159,6 +161,12 @@ export const saveAi = (value: AiSettings) => save(KEYS.ai, value);
 /** Return the same AI configuration with its browser-held credential removed. */
 export function withoutAiKey(value: AiSettings): AiSettings {
   return { ...value, apiKey: '' };
+}
+
+/** For Sign out: the reader's own AI key leaves this browser. Their other AI choices stay with their account. */
+export function removeAiKey(): void {
+  const ai = loadAi();
+  if (ai.apiKey && !saveAi(withoutAiKey(ai))) removeOwn(KEYS.ai);
 }
 
 export const loadLock = () => load<LockSettings>(KEYS.lock, DEFAULT_LOCK);
@@ -267,8 +275,10 @@ export interface LocalCopy {
 export function buildLocalCopy(storage: Storage, now: Date = new Date()): LocalCopy {
   const data: Record<string, unknown> = {};
   for (const [key, allowed] of Object.entries(LOCAL_COPY_KEYS)) {
-    const raw = storage.getItem(key);
-    if (raw === null) continue;
+    // The reader's own values, never another account's, under the plain name.
+    const at = isOwn(key) ? ownKey(key) : key;
+    const raw = at && storage.getItem(at);
+    if (!raw) continue;
     let value: unknown = raw;
     try {
       value = JSON.parse(raw);

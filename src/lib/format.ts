@@ -3,6 +3,14 @@ import { formatDistanceToNowStrict } from 'date-fns/formatDistanceToNowStrict';
 import type { SignalStatus } from '@/types/scanner';
 import { tradeCurrency } from '@/lib/symbols';
 
+const toPlaces = (value: number, digits: number): string =>
+  value.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+
+/** Whether a figure prints as nothing at this many places, so its sign and colour can agree with what is printed. */
+export function roundsToNothing(value: number, digits = 1): boolean {
+  return Number.isFinite(value) && !/[1-9]/.test(toPlaces(value, digits));
+}
+
 export function formatNumber(value: number, digits = 1): string {
   // Non-finite input reads as MISSING, never as a plausible zero - '0.0' masked upstream
   // data errors as real readings (RSI 0.0 looks like extreme oversold; 2026-08-11 audit).
@@ -10,10 +18,8 @@ export function formatNumber(value: number, digits = 1): string {
     return '-';
   }
 
-  return value.toLocaleString('en-US', {
-    maximumFractionDigits: digits,
-    minimumFractionDigits: digits,
-  });
+  // A small fall that rounds to nothing is "0.0", never "-0.0": there is no such figure.
+  return toPlaces(roundsToNothing(value, digits) ? 0 : value, digits);
 }
 
 /** Show fractional shares to four places across the book and trade log. */
@@ -32,7 +38,9 @@ export function formatSignedNumber(value: number, digits = 1): string {
   // Unmeasured reads as missing, not as a signed zero-ish artefact ("+-" / "--").
   if (!Number.isFinite(value)) return '-';
   const formatted = formatNumber(Math.abs(value), digits);
-  return `${value >= 0 ? '+' : '-'}${formatted}`;
+  if (value >= 0) return `+${formatted}`;
+  // As in formatNumber: a fall that rounds to nothing carries no minus.
+  return roundsToNothing(value, digits) ? formatted : `-${formatted}`;
 }
 
 export function formatSignedPercent(value: number, digits = 1): string {

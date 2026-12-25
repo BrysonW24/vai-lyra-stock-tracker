@@ -9,6 +9,9 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { TAP } from '@/lib/tap';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
+import { moveSession } from '@/lib/home-words';
+import { dayLabel, localDayIso } from '@/lib/local-day';
+import { listingOf, sharedCloseDay } from '@/lib/price-as-of';
 import { formatListingPrice, formatNumber, formatSignedNumber, formatSignedPercent } from '@/lib/format';
 
 /**
@@ -35,10 +38,26 @@ const dayChange = (s: SignalRow) => s.priceChange1d;
 /** A price that is not above zero is not a price. */
 const price = (s: SignalRow) => (known(s.close) && s.close > 0 ? s.close : null);
 
+/** The move's own name for sorting; the row is headed by its session (moveHeading). */
+const MOVE = 'Day move';
+/** The session a name's move is from: "Today" only while that day's own session is open, else its date. Null when none is stored. */
+function sessionOf(s: SignalRow, now: Date): string | null {
+  const session = s.sample ? null : moveSession(s);
+  if (!session) return null;
+  return session.open && session.day === localDayIso(now, listingOf(s.symbol).zone) ? 'Today' : dayLabel(session.day);
+}
+/** One session heads the row by name. Names from different sessions cannot share one, so each figure then carries its own. */
+function moveHeading(names: SignalRow[], now: Date): { heading: string; each: boolean } {
+  const sessions = new Set(names.filter((s) => known(dayChange(s))).map((s) => sessionOf(s, now)));
+  const [only] = sessions;
+  if (sessions.size > 1) return { heading: 'Last session', each: true };
+  return { heading: !only ? 'Last session' : only === 'Today' ? only : `Move on ${only}`, each: false };
+}
+
 /** The table leads with the price and its move; the score and what it is made of follow. */
 const MEASURES: Measure[] = [
   { name: 'Price', read: price, format: (v, s) => formatListingPrice(v, s.symbol) },
-  { name: 'Today', read: dayChange, format: (v) => formatSignedPercent(v), signed: true },
+  { name: MOVE, read: dayChange, format: (v) => formatSignedPercent(v), signed: true },
   { name: 'Score', read: shownScore, format: (v) => `${v}` },
   { name: 'Change in score', read: (s) => s.scoreDelta, format: (v) => formatSignedNumber(v, 0), signed: true },
   { name: 'Momentum (RSI)', read: (s) => s.rsi, format: (v) => formatNumber(v, 1) },
@@ -97,6 +116,15 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   const chosen = selected.map((t) => bySymbol.get(t)).filter((s): s is SignalRow => Boolean(s));
   const measure = MEASURES.find((m) => m.name === sort.measure) ?? SCORE;
   const ordered = orderNames(chosen, measure, sort.direction);
+  // The table is only drawn once names are chosen in the browser, so reading the clock here never differs from the server.
+  const now = new Date();
+  const move = moveHeading(chosen, now);
+  const headed = (name: string) => (name === MOVE ? move.heading : name);
+  const figure = (m: Measure, s: SignalRow) => {
+    const shown = cell(m, s);
+    const session = m.name === MOVE && move.each && known(m.read(s)) ? sessionOf(s, now) : null;
+    return session ? { ...shown, text: `${shown.text} ${session}` } : shown;
+  };
 
   // At six, a seventh name is refused out loud; the list is left as the reader made it.
   const add = (symbol: string) => {
@@ -128,6 +156,9 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   const matches = query
     ? scanned.filter((s) => !selected.includes(s.symbol) && (s.symbol.toLowerCase().includes(query) || s.companyName.toLowerCase().includes(query))).slice(0, 8)
     : [];
+  // Every figure is the scan's, so one line covers them: whose prices, and the close when all of them share it.
+  const closeDay = sharedCloseDay(chosen.map((s) => ({ symbol: s.symbol, stamp: s.lastUpdated, priceDay: s.priceDay, priceFinal: s.priceFinal })));
+  const from = chosen.some((s) => s.sample) ? '' : `, on Yahoo Finance prices${closeDay ? ` to ${closeDay}` : ''}`;
   const about = (s: SignalRow) => [s.companyName, industry.get(s.symbol)].filter(Boolean).join(' · ');
 
   return (
@@ -171,9 +202,9 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
             <CompareTable
               caption={`${ordered.map((s) => s.symbol).join(', ')} side by side, ordered by ${sort.measure.toLowerCase()}`}
               names={ordered.map((s) => s.symbol)}
-              rows={MEASURES.map((m) => ({ measure: m.name, values: ordered.map((s) => cell(m, s)) }))}
-              sorted={sort}
-              onSort={sortBy}
+              rows={MEASURES.map((m) => ({ measure: headed(m.name), values: ordered.map((s) => figure(m, s)) }))}
+              sorted={{ ...sort, measure: headed(sort.measure) }}
+              onSort={(heading) => sortBy(heading === move.heading ? MOVE : heading)}
             />
           </section>
         </>
@@ -182,7 +213,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
       <Action quiet={chosen.length > 0} wide onClick={usePortfolio}>
         Use my portfolio
       </Action>
-      <SourceLine words={chosen.length ? 'From the latest scan only. No history is kept per name yet' : 'From the latest scan only'} />
+      <SourceLine words={chosen.length ? `From the latest scan only${from}. No history is kept per name yet` : 'From the latest scan only'} />
     </div>
   );
 }

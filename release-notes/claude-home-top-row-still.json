@@ -1,0 +1,5 @@
+{
+  "title": "Home's top row keeps still on a small phone",
+  "highlights": ["On a small phone, the date at the top of Home stays on one line with the Sample tag under it, so nothing on the page moves once it is drawn."],
+  "bump": "patch"
+}

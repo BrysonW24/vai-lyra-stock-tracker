@@ -19,7 +19,7 @@ const TOP = 5;
 const ALL = 'all';
 const SEVERAL = 'several';
 
-export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows: SmallCapRow[]; themes: SmallCapTheme[]; failed?: boolean; fundNote?: string }) {
+export function SmallCapsList({ rows, themes, failed = false, fundNote, scan }: { rows: SmallCapRow[]; themes: SmallCapTheme[]; failed?: boolean; fundNote?: string; scan?: string }) {
   const router = useRouter();
   const [choice, setChoice] = useState(ALL);
   const [open, setOpen] = useState(false);
@@ -57,7 +57,7 @@ export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows
       {header}
       {fundNote ? <Notice kind="caution" headline={fundNote} lines={['Fund backing may be missing from the names below.']} /> : null}
       {/* One sentence to a line, the house rule (lyra-ux/PATTERNS.md): the render runs the two together. */}
-      <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', "Scores are research scores, not today's scan."]} />
+      <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', scan ? `Only the price part of a score is from ${scan}.` : "Scores are research scores, not today's scan."]} />
       {choice === ALL && rows.length > 0 ? (
         <section className={`${panelClass} p-4`}>
           <HeadlineFigure label="On the shortlist" value={String(rows.length)} note={`in ${themeCount} ${themeCount === 1 ? 'theme' : 'themes'}`} />

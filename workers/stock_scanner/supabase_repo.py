@@ -39,6 +39,8 @@ _NO_ECHO = ReturnMethod.minimal
 # when it cuts a result off. The outcome job once labelled only the oldest 1,000 setups a night.
 _PAGE_ROWS = 1000
 _WRITE_BATCH = 500
+# A stored close stands for today's price this long: past the longest holiday weekend, and no further.
+CLOSE_MAX_AGE = timedelta(days=7)
 
 
 # The most rows this process has seen the server return in one response. The server's max rows is one
@@ -828,6 +830,32 @@ class SupabaseRepository:
         )
         return [dict(row) for row in rows]
 
+    def load_saved_outcomes(self, since: datetime) -> list[dict[str, Any]]:
+        """Every outcome saved for a setup since `since`, with its figures: the nightly job leaves a saved figure
+        as it is. Before migration 124 there are no yardstick columns, so it is read again without them."""
+        if not self.client:
+            return []
+        keys = "symbol, signal_candle_time, signal_type, signal_status, sample_horizon_bars"
+        returns = ", ".join(f"return_{h}" for h in ("1d", "5d", "20d", "60d"))
+        yardsticks = ", ".join(f"{kind}_return_{h}" for kind in ("scan", "index") for h in ("1d", "5d", "20d", "60d"))
+
+        def read(columns: str) -> list[dict[str, Any]]:
+            return _every_row(
+                lambda: self.client.table("signal_outcomes")
+                .select(columns)
+                .gte("signal_candle_time", since.isoformat())
+                .order("signal_candle_time", desc=False)
+                .order("id", desc=False)
+            )
+
+        try:
+            return [dict(row) for row in read(f"{keys}, {returns}, {yardsticks}")]
+        except Exception as exc:  # noqa: BLE001 - only the missing-column case is read again; the rest re-raises
+            text = str(exc)
+            if not ("does not exist" in text or "schema cache" in text) or "_return_" not in text:
+                raise
+            return [dict(row) for row in read(f"{keys}, {returns}")]
+
     def load_existing_outcome_keys(self, since: datetime) -> set[tuple[str, str, str, str]]:
         """Keys already labeled, so the nightly job stays idempotent and cheap."""
         if not self.client:
@@ -868,6 +896,27 @@ class SupabaseRepository:
         value = rows[0].get("close") if rows else None
         return float(value) if value is not None else None
 
+    def last_close_between(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> tuple[datetime, float] | None:
+        """(time, close) of the newest stored candle from `start` up to, and not including, `end`: where a review of a
+        name that ended stops. None when no candle covers it."""
+        if not self.client:
+            return None
+        rows = (
+            self.client.table("stock_candles")
+            .select("candle_time, close")
+            .eq("symbol", symbol)
+            .eq("timeframe", timeframe)
+            .gt("close", 0)
+            .gte("candle_time", start.isoformat())
+            .lt("candle_time", end.isoformat())
+            .order("candle_time", desc=True)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        return (datetime.fromisoformat(str(rows[0]["candle_time"]).replace("Z", "+00:00")), float(rows[0]["close"])) if rows else None
+
     def latest_stored_candle(self, symbol: str, timeframe: str) -> tuple[datetime, float] | None:
         """(time, close) of the newest stored candle with a usable close, or None when none is stored. One
         row: the scan compares the provider's price with it before storing anything (ticker_health)."""
@@ -889,7 +938,8 @@ class SupabaseRepository:
         return datetime.fromisoformat(str(rows[0]["candle_time"]).replace("Z", "+00:00")), float(rows[0]["close"])
 
     def latest_close(self, symbol: str, timeframe: str) -> float | None:
-        """Close of the most recent stored candle for the symbol. None when never scanned."""
+        """Close of the newest stored candle, when it is recent enough to be what the name is worth now. None when
+        never scanned, or when the name stopped: a review to 31 December must not end on October's last price."""
         if not self.client:
             return None
         result = (
@@ -897,6 +947,7 @@ class SupabaseRepository:
             .select("close")
             .eq("symbol", symbol)
             .eq("timeframe", timeframe)
+            .gte("candle_time", (datetime.now(timezone.utc) - CLOSE_MAX_AGE).isoformat())
             .order("candle_time", desc=True)
             .limit(1)
             .execute()
@@ -954,12 +1005,16 @@ class SupabaseRepository:
         ]
 
     def load_outcomes_without_yardsticks(self) -> list[dict[str, Any]]:
-        """Keys (and the score the table requires) of stored outcomes that carry no scan average yet."""
+        """Stored outcomes that carry no scan average yet: their keys, the score the table requires, and their
+        figures as saved, so a yardstick is only ever added, never changed."""
         if not self.client:
             return []
         rows = _every_row(
             lambda: self.client.table("signal_outcomes")
-            .select("symbol, signal_candle_time, signal_type, signal_status, signal_score")
+            .select(
+                "symbol, signal_candle_time, signal_type, signal_status, signal_score, sample_horizon_bars, "
+                + ", ".join(f"{kind}_{h}" for kind in ("return", "scan_return", "index_return") for h in ("1d", "5d", "20d", "60d"))
+            )
             .is_("scan_return_1d", "null")
             .order("signal_candle_time", desc=False)
             .order("id", desc=False)

@@ -10,7 +10,7 @@
  * counted once for each purchase, on both sides alike.
  */
 import { FUND, type IndexSeries, type LeftOutReason } from '@/lib/portfolio-frame';
-import { costOf, currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
+import { costOf, currencyOf, hasCost, isPriced, noWorth } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { SoldLeftOutReason, SoldShares } from '@/lib/true-return/sold-shares';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -34,7 +34,7 @@ export interface Parcel {
 export interface ReturnLeftOut {
   symbol: string;
   currency: string;
-  /** Null for shares still held. */
+  /** Null for shares still held, and for a sale with no day: its reason is `day`. */
   soldOn: string | null;
   /** `currency`: in neither US nor Australian dollars. */
   reason: LeftOutReason | SoldLeftOutReason | 'currency';
@@ -103,7 +103,7 @@ export function closeOn(series: IndexSeries, day: string): number | null {
 
 /** The first reason that holds, in the order `compareWithIndex` gives them. */
 function whyNotHeld(holding: PortfolioHolding): LeftOutReason | null {
-  if (!isPriced(holding)) return 'price';
+  if (!isPriced(holding)) return noWorth(holding);
   if (holding.splitCheck) return holding.splitCheck === 'pending' ? 'checking' : 'split';
   if (!hasCost(holding)) return 'cost';
   return holding.purchaseDate ? null : 'date';

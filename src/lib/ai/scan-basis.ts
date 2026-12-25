@@ -1,4 +1,5 @@
-import { pageGuide } from './prompts/page-guide';
+import { dateWords } from '@/lib/date-words';
+import { pageGuide, type PageReader } from './prompts/page-guide';
 /**
  * What the chat is told about HOW FRESH its figures are and WHERE the reader is (board row 561).
  * Facts, not instructions the model can ignore: the scan's age and basis go into the grounding, the
@@ -29,12 +30,8 @@ export function ageWords(iso: string | null | undefined, now: Date): string | nu
 export function scanBasisLine(finishedAt: string | null | undefined, now: Date, timeZone?: string): string {
   const age = ageWords(finishedAt, now);
   const zone = validTimezone(timeZone);
-  const at = age && finishedAt && zone
-    ? new Intl.DateTimeFormat('en-AU', {
-        timeZone: zone, year: 'numeric', month: 'short', day: 'numeric',
-        hour: 'numeric', minute: '2-digit', hour12: true,
-      }).format(new Date(finishedAt))
-    : null;
+  const words = age && finishedAt && zone ? dateWords(new Date(finishedAt), zone) : null;
+  const at = words && `${words.day} ${words.month} ${words.year}, ${words.clock}`;
   const date = at && zone
     ? ` Prices and scores were last read at ${at} (${zone}). When asked when those figures were read, use this timestamp.`
     : '';
@@ -202,10 +199,10 @@ export function cleanScreen(value: unknown): string | null {
   return typeof value === 'string' && /^\/(?!\/)(?:tickers\/[A-Za-z0-9.-]{1,12}|[A-Za-z0-9/_-]{0,60})$/.test(value) ? value : null;
 }
 
-export function screenLine(path: string | null, soloMode = false): string {
+export function screenLine(path: string | null, reader: PageReader = 'account'): string {
   if (!path) return '';
   const ticker = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(path);
-  const guide = pageGuide(path, soloMode);
+  const guide = pageGuide(path, reader);
   const label = guide?.[0] ?? (ticker ? `the page for ${ticker[1]!.toUpperCase()}` : SCREENS.find(([re]) => re.test(path))?.[1]);
   const facts = guide ? ` ${guide[1]} These are page features only. Never invent visible rows, settings, figures or actions taken.` : '';
   return label
@@ -248,6 +245,13 @@ export function catalystListLines(now: Date, catalysts: Catalyst[] = CATALYSTS, 
 /** "there are no upcoming events", "nothing is coming up": what a hand-kept list can never show. */
 const NOTHING_COMING = /\b(?:nothing(?:\s+(?:big|major|notable|significant|else))?\s+(?:is\s+)?(?:coming|ahead|scheduled|on the horizon|upcoming)|no\s+(?:upcoming|scheduled|known)\s+(?:catalysts?|events?)|(?:are|is)\s+no\s+(?:catalysts?|events?)\s+(?:coming|ahead|scheduled|upcoming))\b/i;
 
+/** The same words with a "not" in front of them: "not a guarantee nothing is coming", "that does not mean there are no events ahead". */
+const NOT_SAYING_SO = new RegExp(
+  String.raw`\b(?:not|never|cannot|no|\w+n['\u2019]t)\s+(?:(?:a|an|any|necessarily|actually|by itself)\s+)*(?:guarantee|promise|proof|prove|sign|mean|show|say)(?:s|ing)?\s+(?:that\s+)?(?:there\s+(?:(?:is|are)\s+)?)?${NOTHING_COMING.source}`,
+  'gi',
+);
+const saysNothingComing = (sentence: string) => NOTHING_COMING.test(sentence.replace(NOT_SAYING_SO, ' '));
+
 /** The words that tie an answer to one item on the list: its leading name, and what kind of moment it is. */
 const MOMENT: Record<Catalyst['category'], RegExp> = {
   ipo: /\b(?:ipo|listing|listed|lists|float)\b/i,
@@ -275,7 +279,7 @@ export function datedCatalystAnswer(text: string, context: string, catalysts: Ca
   const listTruth = updated ? `Lyra's catalyst list is kept by hand and was last updated ${updated}, so it cannot show that nothing is coming.` : null;
   // The stored calendar, when the model was given it, decides first: a sentence it makes true is left alone.
   const fixes = splitSentences(text)
-    .filter((sentence) => NOTHING_COMING.test(sentence))
+    .filter(saysNothingComing)
     .flatMap((sentence) => {
       const byCalendar = calendarNothingComing(sentence, context);
       const truth = byCalendar === undefined ? listTruth : byCalendar;

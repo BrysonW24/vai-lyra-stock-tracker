@@ -3,7 +3,7 @@
  * priced in each currency (in Australian dollars), and how the same money would have gone in a
  * market index. Figures only - it says what is, never what to do.
  */
-import { currencyOf, hasCost, isPriced, uniqueNames } from '@/lib/portfolio-totals';
+import { currencyOf, hasCost, isPriced, noWorth, SHARES_UNCLEAR, uniqueNames } from '@/lib/portfolio-totals';
 import { dayWords } from '@/lib/track-record';
 import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -64,7 +64,7 @@ export interface IndexSeries {
 }
 
 /** Why a purchase is not in the comparison: the first of these that holds, in this order. */
-export type LeftOutReason = 'price' | 'checking' | 'split' | 'cost' | 'date' | 'early';
+export type LeftOutReason = 'unclear' | 'price' | 'checking' | 'split' | 'cost' | 'date' | 'early';
 
 export interface LeftOut {
   symbol: string;
@@ -127,7 +127,7 @@ function closeAt(series: IndexSeries, date: string): number | null {
 }
 
 function whyLeftOut(holding: PortfolioHolding, series: IndexSeries): LeftOutReason | null {
-  if (!isPriced(holding)) return 'price';
+  if (!isPriced(holding)) return noWorth(holding);
   // A check still running is not one that failed: the first clears by itself, the second does not.
   if (holding.splitCheck) return holding.splitCheck === 'pending' ? 'checking' : 'split';
   if (!hasCost(holding)) return 'cost';
@@ -230,7 +230,7 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
     counted: uniqueNames(counted).length,
     skipped: uniqueNames(skipped.map(({ holding }) => holding)).length,
     leftOut: namedLeftOut(skipped, counted),
-    coveredPct: skipped.some(({ why }) => why === 'price') || !(held > 0) ? null : (value / held) * 100,
+    coveredPct: skipped.some(({ why }) => why === 'price' || why === 'unclear') || !(held > 0) ? null : (value / held) * 100,
     seriesFrom: series.dates[0]!,
   };
 }
@@ -385,6 +385,7 @@ export function leftOutWords(leftOut: LeftOut[], seriesFrom: string | null, fund
   if (leftOut.length === 0) return null;
   const figures = fund ? 'fund figures' : 'index figures';
   const why: Record<LeftOutReason, string> = {
+    unclear: SHARES_UNCLEAR,
     price: 'no price',
     checking: 'checking for a split',
     split: 'split not checked',

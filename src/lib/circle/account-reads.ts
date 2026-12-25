@@ -36,7 +36,7 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { Headline, IpoListing } from '@/lib/world/news';
 import { NOT_ADVICE } from './ui';
 import { budgetedWriter } from './personal-budget';
-import { delivered as reached, recentReads } from './send-edition';
+import { delivered as reached, goalCompanyToday, recentReads } from './send-edition';
 import { NEW_LOOK, withFullRead, type ShortReads, type ShortReadsIo } from './short-reads';
 import { composeRead, hasOwnNote, namesBlocks, noteInputs, ownNoteWriter, personalise, poolNoteWriter, writeOwnNote, type ComposedRead, type NoteWriter } from './reads';
 import type { CircleStore } from './store';
@@ -306,11 +306,12 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
       // Their short read, from what their reads of the past week showed and when the last one went.
       const past = ready.short ? await recentReads(io.client, reader.userId, nowMs).catch(() => []) : [];
       const before = ready.short ? (await reached(io.client, past)).filter((read) => Date.parse(read.created_at ?? '') < nowMs) : [];
+      const goalCompany = ready.short ? (await goalCompanyToday(io.client, reader.userId, nowMs)).filter((symbol) => !reader.names.includes(symbol)) : [];
       const mine =
         ready.short?.for({
           holdings: reader.held,
           watched: reader.names.filter((symbol) => !reader.held.includes(symbol)),
-          mutedSymbols: reader.mutedSymbols,
+          mutedSymbols: [...reader.mutedSymbols, ...goalCompany],
           mutedThemes: reader.mutedThemes,
           previous: new Set(before.flatMap((read) => read.payload?.editionKeys ?? [])),
           lastRead: before.length ? Date.parse(before[0]!.created_at!) : null,

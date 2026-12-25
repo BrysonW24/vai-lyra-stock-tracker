@@ -71,6 +71,13 @@ describe('the market part of the Full read', () => {
     expect(themes({ themeRanks: null }).foot).toEqual([expect.stringMatching(/^US figures are from Fri,? 18 Dec\.$/)]);
   });
 
+  it("names where a day's results dates came from, and nothing when no source was stored", () => {
+    const on = (source: string | null) => said(byId(market({ companies: [{ symbol: 'NVDA' }] as MarketInputs['companies'], earnings: [{ symbol: 'NVDA', date: DATE, source }] }), 'coming-up')!).find((row) => row.includes('1 company Lyra follows reports'));
+    expect(on('Finnhub earnings and economic calendar')).toContain('Finnhub earnings calendar');
+    expect(on('Company filing')).toContain('Company filing');
+    expect(on(null)).not.toMatch(/Finnhub|filing|null/);
+  });
+
   it('has no empty section on a day with nothing on file', () => {
     const sections = marketSections(quiet(null), MS, DATE);
     expect(sections.map((s) => s.id)).toEqual(['coming-up']);

@@ -23,6 +23,7 @@ import { AlertModeChoice, ImportantAlerts } from './AlertModeChoice';
 import { alertStatus } from '@/lib/alert-status';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { focusButton, PhoneRow, READ_SAVE_ERROR, saveMarketReads, savedChannel, TelegramConnect, TelegramConnectedControls, usePhonePush, verifiedDestination, WaitingButton, type Channel, type NotificationApiState } from './DeliveryChannels';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 /** The ways this page can reach a reader, in the order it sets them up. */
 const CHANNEL_NAMES = ['push', 'Telegram', 'WhatsApp', 'Slack'] as const;
@@ -44,10 +45,11 @@ interface NotificationTestResult {
 
 type Panel = Channel | 'Voice' | 'More alerts' | 'Minimum score' | 'How alerts work';
 const channels = { telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' };
-const voices = { analyst: 'Neutral', coach: 'Warm and direct', minimal: 'No introduction', narrator: 'Story style' };
+const voices = { analyst: 'Precise and neutral', coach: 'Warm and direct', minimal: 'Just the numbers', narrator: 'Told as a story' };
 const moreAlerts = [
   ['instantAlerts', 'Instant alerts'],
-  ['orderApprovalAlerts', 'Order approval alerts'],
+  // Nothing sends an order alert: a practice draft lives only in the tab that made it.
+  ['orderApprovalAlerts', 'Order approval alerts', 'Not sent yet'],
   ['themeAlerts', 'Theme alerts'],
   ['macroAlerts', 'Macro alerts'],
   ['dailyDigest', 'Daily digest'],
@@ -145,7 +147,7 @@ export function PushNotificationSetup() {
   }, []);
 
   function open(next: Panel) {
-    // How alerts work is words only, so it opens for anyone; signed out, it is where signing in is offered.
+    // How alerts work is words only, so it opens for anyone.
     if (waiting || !(ready || next === 'How alerts work')) return;
     if (next === 'whatsapp' || next === 'slack') {
       setDestination(savedChannel(account, next)?.destination ?? '');
@@ -383,7 +385,7 @@ export function PushNotificationSetup() {
               <StaticChips items={moves} label="Holding moves up or down" />
             </li>
           )}
-          <SwitchRow name="My watchlist" checked={ready && prefs.watchlistMovementAlerts}
+          <SwitchRow name="My watchlist" second={WATCHLIST_ALERTS_SENT ? undefined : 'Moves and score rules, not sent yet'} checked={ready && prefs.watchlistMovementAlerts}
             onChange={(watchlistMovementAlerts) => updatePrefs({ watchlistMovementAlerts })} />
           <SwitchRow name="Price levels I set" checked={ready && prefs.levelAlerts} onChange={(levelAlerts) => updatePrefs({ levelAlerts })} />
           <SwitchRow name="Paper bot" checked={ready && prefs.paperTradeAlerts} onChange={(paperTradeAlerts) => updatePrefs({ paperTradeAlerts })} />
@@ -407,7 +409,7 @@ export function PushNotificationSetup() {
         {account.briefingsOnly && !panel && feedback}
       </fieldset>
       )}
-      {/* Outside the form, so a signed-out reader can open it: signing in is offered there. */}
+      {/* Outside the form, so a signed-out reader can open it. */}
       {status !== 'loading' && !account.briefingsOnly && (
         <p className="text-center text-xs text-ink-3">
           Each channel stays off until you turn it on.{' '}
@@ -420,7 +422,7 @@ export function PushNotificationSetup() {
             <ul>
               <ImportantAlerts important={prefs.alertMode === 'quiet'} muted={choice === 'muted'} busy={waiting}
                 onImportant={(on) => void writeAlerts(onlyImportantPatch(on))} />
-              {moreAlerts.map(([key, title]) => <SwitchRow key={key} name={title} disabled={waiting} checked={prefs[key]} onChange={(on) => updatePrefs({ [key]: on })} />)}
+              {moreAlerts.map(([key, title, second]) => <SwitchRow key={key} name={title} second={second} disabled={waiting} checked={prefs[key]} onChange={(on) => updatePrefs({ [key]: on })} />)}
             </ul>
           )}
           {panel === 'Minimum score' && (
@@ -450,14 +452,18 @@ export function PushNotificationSetup() {
                 choices={VOICE_PRESETS.map(({ id, name }) => ({ value: id, label: name, second: voices[id] }))}
                 onChange={(voice) => updatePrefs({ voice })} />
               <VoicePreview voice={prefs.voice} firstName={account.voiceFirstName} />
-              <p className="text-xs text-ink-3">Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
+              <p className="text-xs text-ink-3">The numbers never change, only the wording.</p>
+              <details className="text-xs text-ink-3">
+                <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center text-blue-info underline underline-offset-2 [&::-webkit-details-marker]:hidden">More</summary>
+                <p>Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
+              </details>
             </>
           )}
           {panel === 'How alerts work' && (
             <>
               {scoreHelp}
               <p className="text-sub text-ink-2">Holdings use the price you paid.</p>
-              <p className="text-sub text-ink-2">Watchlist moves start from the price when you added the name.</p>
+              <p className="text-sub text-ink-2">{WATCHLIST_ALERTS_SENT ? 'Watchlist moves start from the price when you added the name.' : 'Watchlist moves are not sent yet.'}</p>
               <p className="text-sub text-ink-2">Set a price level on your Watchlist to hear when it crosses.</p>
               <p className="text-sub text-ink-2">On iPhone, open Lyra from the Home Screen before enabling push.</p>
               <TextAction href="/account/schedule" label="Message times" />

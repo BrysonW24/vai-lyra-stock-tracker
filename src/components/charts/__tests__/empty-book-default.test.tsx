@@ -44,7 +44,7 @@ describe('Charts first tab', () => {
     expect(book.textContent).toContain('since you bought');
     expect(screen.getByRole('region', { name: 'By sector' })).toBeTruthy();
     // The book's figures say when their prices are from, or at least what the gain is.
-    expect(document.body.textContent).toContain('Gain is before tax.');
+    expect(document.body.textContent).toMatch(/Yahoo Finance\. Gain is before tax\.|Gain is before tax, on prices from Yahoo Finance\./);
   });
 
   it('opens the marked sample Markets board only in the demo tour', () => {

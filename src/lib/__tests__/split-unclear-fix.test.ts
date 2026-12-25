@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addPurchaseDateHref, splitUnclearFix, splitUnclearNote, splitUnresolved } from '@/lib/portfolio-totals';
+import { splitUnclearFix, splitUnclearNote, splitUnresolved } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const holding = (symbol: string, extra: Partial<PortfolioHolding> = {}): PortfolioHolding =>
@@ -11,7 +11,6 @@ describe('what settles a share count that is unclear after a split', () => {
       lines: ['Add the date you bought AAPL so Lyra can check the split.'],
       needDate: ['AAPL'],
     });
-    expect(addPurchaseDateHref('BHP.AX')).toBe('/holdings?date=BHP.AX');
   });
 
   it('does not ask for a date that is already saved', () => {

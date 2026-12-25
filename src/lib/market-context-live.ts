@@ -62,6 +62,39 @@ const unavailableSnapshot = (): MarketContextSnapshot => ({
   source: 'unavailable',
 });
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Each figure's own trading day. A snapshot stored before the days were kept has one, the S&P 500's, and that
+ * day is given to no other figure.
+ */
+function daysOf(payload: Record<string, unknown>): NonNullable<MarketContextSnapshot['days']> {
+  const stored = payload.session_dates;
+  const all = stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+  const day = (value: unknown) => (typeof value === 'string' && DAY.test(value) ? value : undefined);
+  return {
+    sp500: day(all.sp500) ?? day(payload.us_session_date),
+    nasdaq: day(all.nasdaq),
+    ndx: day(all.ndx),
+    dow: day(all.dow),
+    axjo: day(all.axjo),
+    gold: day(all.gold),
+    audusd: day(all.audusd),
+    vix: day(all.vix),
+    yield_10y: day(all.yield_10y),
+    oil: day(all.oil),
+  };
+}
+
+/** When each unfinished figure last traded. Undefined on a snapshot from before the times were kept. */
+function movingOf(payload: Record<string, unknown>): MarketContextSnapshot['movingAt'] {
+  const stored = payload.moving_at;
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return undefined;
+  const all = stored as Record<string, unknown>;
+  const at = (value: unknown) => (typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : undefined);
+  return { sp500: at(all.sp500), nasdaq: at(all.nasdaq), ndx: at(all.ndx), dow: at(all.dow), axjo: at(all.axjo), gold: at(all.gold) };
+}
+
 /** Latest hourly snapshot, mapped to the frontend shape. */
 export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
   const supabase = await createSupabaseServerClient();
@@ -81,7 +114,9 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
 
     const regime = REGIMES.has(String(row.regime)) ? (row.regime as MarketRegime) : 'neutral';
     return {
-      capturedAt: row.captured_at ?? String(payload.captured_at ?? new Date().toISOString()),
+      capturedAt: row.captured_at ?? String(payload.captured_at ?? ''),
+      days: daysOf(payload),
+      movingAt: movingOf(payload),
       sp500Price: num(payload, 'sp500_price'),
       sp500ChangePct: num(payload, 'sp500_change_pct'),
       nasdaqPrice: num(payload, 'nasdaq_price'),
@@ -159,6 +194,7 @@ export function macroRowsFromEconomy(indicators: EconomyIndicator[]): {
       source: 'RBA',
       sourceUrl: cash.sourceUrl,
       implication: `${periodLabel(cash.period)} average`,
+      period: periodLabel(cash.period),
     };
     stance =
       cash.direction === 'up'
@@ -273,7 +309,8 @@ async function readMarketSnapshotRow(): Promise<SnapshotRow | null> {
 
 /**
  * The day's exchange rate for the book's total (board row 297): AUD/USD from the latest hourly market
- * snapshot, dated by when that snapshot was taken. Null when there is no snapshot or no AUD/USD in it,
+ * snapshot, dated by the rate's own day. A snapshot stored before that day was kept knows only when it was
+ * taken, so the rate then says it was read that day. Null when there is no snapshot or no AUD/USD in it,
  * in which case the book keeps showing other currencies beside the total rather than guessing a rate.
  */
 export async function getFxRatesLive(): Promise<FxRates | null> {
@@ -281,7 +318,9 @@ export async function getFxRatesLive(): Promise<FxRates | null> {
   if (!row?.payload) return null;
   const captured = row.captured_at ? new Date(row.captured_at) : null;
   if (!captured || Number.isNaN(captured.getTime())) return null;
-  const asOf = captured.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+  const words = (at: Date, timeZone: string) => at.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone });
+  const own = daysOf(row.payload).audusd;
+  const asOf = own ? words(new Date(`${own}T12:00:00Z`), 'UTC') : `read ${words(captured, 'Australia/Sydney')}`;
   return fxFromAudUsd(num(row.payload, 'audusd_price'), asOf);
 }
 
@@ -323,6 +362,10 @@ export async function getMacroContextLive(
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
+          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
+          source: 'Yahoo Finance',
+          sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/',
+          readAt: row?.captured_at ?? undefined,
         };
       }
     }
@@ -337,6 +380,10 @@ export async function getMacroContextLive(
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
+          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
+          source: 'Yahoo Finance',
+          sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/',
+          readAt: row?.captured_at ?? undefined,
         };
       }
     }

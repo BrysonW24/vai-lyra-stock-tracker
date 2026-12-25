@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
 import { forgetDraft } from '@/lib/feedback/draft';
+import { forgetAccount } from '@/lib/feedback/own';
 import { MARK } from '@/lib/feedback/personal';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist } from '@/lib/local-watchlist';
@@ -14,9 +15,10 @@ import { saveLocalWatchlist } from '@/lib/local-watchlist';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
 
 let session: object | null;
+let whoAsked: number;
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => true,
-  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session } }) } }),
+  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => { whoAsked += 1; return { data: { session } }; } } }),
 }));
 
 const issue = { number: 12, url: 'https://github.com/owner/repo/issues/12', at: '2026-12-21T04:00:00Z' };
@@ -28,6 +30,8 @@ const asked: string[] = [];
 
 beforeEach(() => {
   session = null;
+  whoAsked = 0;
+  forgetAccount();
   channel = { ok: true, publicRepo: 'owner/repo', privateContact: false };
   account = async () => Response.json({ ok: true, own: [] });
   reply = { ok: true, filed: true, issue, keep: null };
@@ -46,6 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -109,9 +114,48 @@ describe('a public post from the feedback box', () => {
     account = async () => Response.json({ ok: false }, { status: 500 });
     await write('NVDA shows $120');
     expect(await screen.findByText('Lyra could not check for tickers you hold or watch.')).toBeTruthy();
-    expect(screen.getByText('Take them out of your words if you want them kept private.')).toBeTruthy();
+    expect(screen.getByText('Lyra will check again before it posts.')).toBeTruthy();
     expect(card().textContent).toContain(`Bug: NVDA shows ${A}`);
     expect(screen.getByText('Lyra took out 1 amount.')).toBeTruthy();
+    press('Post it on GitHub');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Posting' })).toBeNull());
+    expect(posts).toEqual([]);
+    expect(screen.getByText('Nothing was posted.')).toBeTruthy();
+    expect(card().textContent).toContain(`Bug: NVDA shows ${A}`);
+  });
+
+  it.each([
+    ['fails', (_limit: AbortController, answer: (r: Response) => void) => answer(Response.json({ ok: false }, { status: 500 }))],
+    ['runs past its limit', (limit: AbortController) => limit.abort(new DOMException('too slow', 'TimeoutError'))],
+  ])('sends nothing when the read of their tickers %s after the button is pressed, says so, and checks again on the next press', async (_what, end) => {
+    session = { user: { id: 'u1' } };
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    let answer: (r: Response) => void = () => {};
+    account = () => new Promise((resolve, reject) => {
+      answer = resolve;
+      limit.signal.addEventListener('abort', () => reject(limit.signal.reason));
+    });
+    await write('NVDA is blank');
+    await waitFor(() => expect(asked).toContain('/api/feedback/own'));
+    expect(timeout).toHaveBeenCalledWith(5_000);
+    press('Post it on GitHub');
+    end(limit, answer);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Posting' })).toBeNull());
+    expect(posts).toEqual([]);
+    expect(screen.getAllByText('Lyra could not check for tickers you hold or watch.')).toHaveLength(1);
+    expect(screen.getByText('Nothing was posted.')).toBeTruthy();
+    expect(card().textContent).toContain('Bug: NVDA is blank');
+
+    account = async () => Response.json({ ok: true, own: ['NVDA'] });
+    press('Try again');
+    await screen.findByRole('button', { name: 'Post it on GitHub' });
+    expect(card().textContent).toContain(`Bug: ${T} is blank`);
+    expect(screen.queryByText(/could not check|Nothing was posted/)).toBeNull();
+    expect(posts).toEqual([]);
+    press('Post it on GitHub');
+    await screen.findByText('#12');
+    expect(posts).toEqual([{ type: 'bug', message: `${T} is blank`, email: '', agreedPublic: true }]);
   });
 
   it('shows the post again and sends nothing when their tickers arrive after the button is pressed and change it', async () => {
@@ -130,6 +174,30 @@ describe('a public post from the feedback box', () => {
     press('Post it on GitHub');
     await screen.findByText('#12');
     expect(posts).toEqual([{ type: 'bug', message: `${T} is blank`, email: '', agreedPublic: true }]);
+  });
+
+  it('sends nothing when the sign-in is gone before the sheet opens, says to sign in, and checks once they have', async () => {
+    session = { user: { id: 'u1' } };
+    const page = render(<FeedbackWidget open={false} onClose={() => {}} />);
+    await waitFor(() => expect(whoAsked).toBeGreaterThan(0));
+    session = null;
+    page.rerender(<FeedbackWidget open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Bug' }));
+    type('NVDA is blank');
+    expect(await screen.findByText('Sign in again before you post.')).toBeTruthy();
+    press('Post it on GitHub');
+    expect(await screen.findByText('Lyra could not find your sign-in.')).toBeTruthy();
+    expect(screen.getByText('Nothing was posted.')).toBeTruthy();
+    expect(card().textContent).toContain('Bug: NVDA is blank');
+    expect(posts).toEqual([]);
+
+    // Signed in again, in another tab.
+    session = { user: { id: 'u1' } };
+    account = async () => Response.json({ ok: true, own: ['NVDA'] });
+    press('Try again');
+    await screen.findByRole('button', { name: 'Post it on GitHub' });
+    expect(card().textContent).toContain(`Bug: ${T} is blank`);
+    expect(posts).toEqual([]);
   });
 
   it('posts from the first press when the tickers that arrive change nothing', async () => {

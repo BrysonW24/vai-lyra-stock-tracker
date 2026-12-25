@@ -6,14 +6,17 @@ import { DataUnavailable } from '@/components/DataUnavailable';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { useState } from 'react';
+import { useKeptOpen } from '@/components/themes/use-kept-open';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { writtenDay } from '@/lib/local-day';
+import { noTickerPageWords, type TickerPageState } from '@/lib/scan-coverage';
 import {
-  ACTION_TONE,
+  EXPOSURE_WORDS,
   FILING_CAVEAT,
-  SIZE_LABEL,
+  SIZE_WORDS,
+  STATE_WORDS,
   themeStageLine,
   type CapitalEvent,
   type Investor,
@@ -28,18 +31,25 @@ import {
   capitalEventWords,
   crowdingWord,
   newsWord,
+  scoreParts,
 } from '@/lib/world-radar';
 
 interface ThemeDossierProps {
   theme: Theme;
+  /** Where Back goes: the theme's own page when this is its longer idea, else the theme list. */
+  backHref?: string;
   nodes: SupplyChainNode[];
   companies: ScoredCompany[];
   events: CapitalEvent[];
+  /** Whether each company has a stock page to open. A symbol not named here was not read. */
+  tickerPages?: Record<string, TickerPageState>;
   investors: Investor[];
   /** True when the stored filings could not be read: the hand-typed list is then NOT shown in their place. */
   investorsFailed?: boolean;
   /** False on a site with no database: the filings are not connected, which is not the same as none naming this theme. */
   filingsConnected?: boolean;
+  /** True when today's scan could not be read: a company's momentum is then unavailable, not unmeasured. */
+  scanFailed?: boolean;
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
@@ -181,12 +191,11 @@ function quarterOf(periodEnd: string | undefined): string | null {
 /** How many companies show before Show all, as the render keeps the list short. */
 const TOP_COMPANIES = 5;
 
-export function ThemeDossier({ theme, nodes, companies, events, investors: allInvestors, investorsFailed = false, filingsConnected = true }: ThemeDossierProps) {
+export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
-  const [openCompany, setOpenCompany] = useState<string | null>(null);
-  const [allCompanies, setAllCompanies] = useState(false);
+  const [{ company: openCompany, all: allCompanies }, keepOpen] = useKeptOpen();
 
   const sortedNodes = [...nodes].sort((a, b) => a.layer - b.layer);
   const sortedEvents = [...events].sort((a, b) => b.date.localeCompare(a.date));
@@ -206,7 +215,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
   return (
     <div className="min-w-0 space-y-[12px]">
       {/* The render writes the stage into the sub ("Early · 16 companies"), in the same words as the theme list. */}
-      <PageHeader title={theme.name} sub={themeStageLine(theme.maturity, companies.length)} backHref="/themes" />
+      <PageHeader title={theme.name} sub={themeStageLine(theme.maturity, companies.length)} backHref={backHref} />
       <section className="terminal-panel rounded-card p-[16px]">
         <h2 className="text-body font-semibold text-ink">The idea</h2>
         <p className="mt-1 text-sub text-ink-2">{theme.thesis}</p>
@@ -245,11 +254,12 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
         {shownCompanies.map((company) => {
           const open = openCompany === company.symbol;
           const what = nodeName(company);
+          const tickerPage = tickerPages[company.symbol] ?? 'unread';
           return (
             <li key={company.symbol} className="border-b border-line last:border-b-0">
               <button
                 type="button"
-                onClick={() => setOpenCompany(open ? null : company.symbol)}
+                onClick={() => keepOpen({ company: open ? null : company.symbol })}
                 aria-expanded={open}
                 className="flex min-h-[52px] w-full items-center gap-[12px] py-[10px] text-left"
               >
@@ -262,40 +272,24 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
               </button>
               {open && (
                 <div className="mb-3 space-y-2 rounded-control bg-ground p-[12px]">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className={`rounded border px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.08em] ${ACTION_TONE[company.score.action]}`}>
-                      {company.score.action}
-                    </span>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs text-ink-2">
-                      {SIZE_LABEL[company.sizeBucket]}
-                    </span>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs text-ink-2">
-                      {company.exposure}
-                    </span>
-                    <span className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-xs text-blue-info">
-                      {company.score.state}
-                    </span>
+                  <div className="space-y-1 text-sub">
+                    <KeyValueLine label="Company size" value={SIZE_WORDS[company.sizeBucket]} />
+                    <KeyValueLine label="Tie to the theme" value={EXPOSURE_WORDS[company.exposure]} />
                   </div>
+                  <DetailBlock label="The research so far" body={STATE_WORDS[company.score.state]} />
+                  {/* A button must lead somewhere: the stock page only for a name the scan carries, and otherwise the words that say why not. */}
+                  {tickerPage === 'scanned' ? (
+                    <Action quiet wide href={`/tickers/${encodeURIComponent(company.symbol)}`} prefetch={false}>Open {company.symbol}</Action>
+                  ) : (
+                    <p className="text-sub text-ink-2">{noTickerPageWords(company.symbol, tickerPage)}</p>
+                  )}
                   <DetailBlock label="Why it matters" body={company.whyItMatters} tone="text-pending" />
                   <DetailBlock label="Evidence" body={company.evidenceSummary} tone="text-positive" />
-                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-                    {(
-                      [
-                        ['Theme fit', company.score.themeFit, 'text-ink-title'],
-                        ['Bottleneck', company.score.bottleneck, 'text-ink-title'],
-                        ['Evidence', company.score.evidence, 'text-ink-title'],
-                        ['Momentum', company.score.momentum, 'text-ink-title'],
-                        ['Quality', company.score.financialQuality, 'text-ink-title'],
-                        ['Capital', company.score.capitalFlow, 'text-ink-title'],
-                        ['Liquidity', company.score.liquidity, 'text-ink-title'],
-                        ['Penalty', -company.score.riskPenalty, 'text-negative-soft'],
-                      ] as const
-                    ).map(([label, value, tone]) => (
-                      <div key={label} className="rounded border border-line bg-panel p-1.5">
-                        <p className="text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
-                        <p className={`mt-0.5 font-mono text-xs font-semibold ${tone}`}>{value}</p>
-                      </div>
-                    ))}
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">The main parts of its score, each out of 100</p>
+                    <div className="mt-1 space-y-1 text-sub">
+                      {scoreParts(company.score, scanFailed).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
+                    </div>
                   </div>
                   {company.risks.length > 0 && (
                     <div>
@@ -309,7 +303,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
           );
         })}
       </ListCard>
-      {companies.length > shownCompanies.length && <Action quiet wide onClick={() => setAllCompanies(true)}>{`Show all ${companies.length}`}</Action>}
+      {companies.length > shownCompanies.length && <Action quiet wide onClick={() => keepOpen({ all: true })}>{`Show all ${companies.length}`}</Action>}
 
       <Action quiet wide href={`/supply-chain?theme=${theme.slug}`}>See who supplies whom</Action>
 

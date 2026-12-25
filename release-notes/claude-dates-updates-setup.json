@@ -1,0 +1,8 @@
+{
+  "title": "Set-up, Full read and Stored data give each date its true meaning",
+  "highlights": [
+    "A price found while setting up shows its own exchange's day.",
+    "Stored data says when Lyra stored a figure, never that it was read then.",
+    "The Full read's date says it is the day it was read."
+  ]
+}

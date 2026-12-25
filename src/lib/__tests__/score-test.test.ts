@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_SPELLS, ROUND_TRIP_COST_PCT, oncePerSetup, testScore, verdictWords, type ScoreTestRow } from '../score-test';
+import { MIN_SPELLS, ROUND_TRIP_COST_PCT, oncePerSetup, oncePerStretch, testScore, verdictWords, type ScoreTestRow } from '../score-test';
 
 /**
  * These keep the test of the score honest: one count per setup, the same hours for both sides, costs charged
@@ -46,7 +46,48 @@ describe('oncePerSetup', () => {
   });
 });
 
+describe('oncePerStretch', () => {
+  it('counts a stock once in each four weeks, however often it comes back', () => {
+    // Out of the band for over a week each time, so the first counting would count all five.
+    const rows = [setup('NVDA', 0, 1), setup('NVDA', 9, 2), setup('NVDA', 27, 3), setup('NVDA', 40, 4), setup('NVDA', 57, 5)];
+    expect(oncePerStretch(rows, START).map((row) => row.return_20d)).toEqual([1, 4, 5]);
+  });
+
+  it('counts again on the first day of the next stretch, and counts names and bands apart', () => {
+    const rows = [setup('NVDA', 28, 2), setup('NVDA', 27, 1), setup('AMD', 28, 3), setup('NVDA', 28, 4, 0, 0, 'watchlist_setup')];
+    expect(oncePerStretch(rows, START).map((row) => row.return_20d)).toEqual([1, 2, 3, 4]);
+  });
+});
+
 describe('testScore', () => {
+  it('judges on one count per stock per stretch, and keeps the first counting beside it', () => {
+    // One stock comes back in the same stretch with a big win: the first counting takes both, this one the first only.
+    const rows = [setup('A', 0, 1.3), setup('A', 14, 21.3), setup('B', 1, 1.3), setup('B', 30, 1.3)];
+    const test = testScore(rows);
+    expect(test.bands[0].setups).toBe(3);
+    expect(month(rows).scan).toMatchObject({ n: 3, spells: 2 });
+    expect(month(rows).scan!.differencePct).toBeCloseTo(1, 10);
+    expect(test.firstCounting).toMatchObject({ setups: 4, scan: { n: 4 }, index: { n: 4 } });
+    expect(test.firstCounting!.scan!.differencePct).toBeCloseTo(6, 10);
+  });
+
+  it('counts its stretches from the first signal in the record, though that one cannot be measured', () => {
+    const rows = [setup('A', 0, null), setup('B', 27, 2), setup('C', 28, 2)];
+    expect(month(rows).scan).toMatchObject({ n: 2, spells: 2 });
+  });
+
+  it('says which score it tests and the day it started', () => {
+    expect(testScore([setup('A', 0, 1)])).toMatchObject({ basis: 'hourly', startedOn: '2026-06-15', restartedOn: null });
+  });
+
+  it('starts again when the score changed: setups before that day are spent', () => {
+    const rows = [...spells([3, 2, 4, 3, 2, 3]), setup('NEW', 200, 1.3)];
+    const day = new Date(START + 200 * DAY).toISOString().slice(0, 10);
+    const test = testScore(rows, day);
+    expect(test).toMatchObject({ startedOn: day, restartedOn: day, passMark: 'too_early', firstCounting: { setups: 1 } });
+    expect(test.bands[0].setups).toBe(1);
+  });
+
   it('compares averages over the same setups, and takes the cost of trading off the setup', () => {
     const rows = [setup('A', 0, 4, 1, 2), setup('B', 1, 2, 1, 2), setup('C', 2, 50, null, null), setup('D', 3, null, 9, 9)];
     const { scan, index } = month(rows);
@@ -55,6 +96,24 @@ describe('testScore', () => {
     expect(scan!.differencePct).toBeCloseTo(2 - ROUND_TRIP_COST_PCT, 10);
     expect(index).toMatchObject({ n: 2, setupPct: 3, yardstickPct: 2 });
     expect(index!.differencePct).toBeCloseTo(1 - ROUND_TRIP_COST_PCT, 10);
+  });
+
+  it('gives the gap one stretch at a time, on the setups the verdict rests on', () => {
+    const rows = [
+      setup('A', 0, 5), setup('B', 3, 1),
+      // Back within the stretch: not counted again. Then no yardstick, and a stretch with nothing measured.
+      setup('A', 12, 40), setup('C', 5, 9, null), setup('A', 30, null),
+      setup('A', 57, -2, 1), setup('W', 57, 30, 0, 0, 'watchlist_setup'),
+    ];
+    const { scan, stretches } = month(rows);
+    expect(stretches).toEqual([
+      { from: '2026-06-15', n: 2, differencePct: expect.closeTo(3 - ROUND_TRIP_COST_PCT, 10) },
+      { from: '2026-08-10', n: 1, differencePct: expect.closeTo(-3 - ROUND_TRIP_COST_PCT, 10) },
+    ]);
+    // Together they are the gap and the count shown above them.
+    expect(stretches!.reduce((sum, s) => sum + s.n, 0)).toBe(scan!.n);
+    expect(stretches!.reduce((sum, s) => sum + s.n * s.differencePct, 0) / scan!.n).toBeCloseTo(scan!.differencePct, 10);
+    expect(month(rows, 'watchlist_setup')).not.toHaveProperty('stretches');
   });
 
   it('says nothing where no row has a yardstick', () => {
@@ -111,6 +170,30 @@ describe('testScore', () => {
     it('cannot pass on a market that only ever rose', () => {
       const rose = Array.from({ length: 8 }, (_, spell) => Array.from({ length: 5 }, (_, i) => setup(`S${spell}N${i}`, spell * 28 + i, 8 + (spell % 3) * 0.1, 5, 5))).flat();
       expect(testScore(rose).passMark).toBe('too_early');
+    });
+
+    // One setup a day, each a different name, ahead throughout; the market falls only on the days `fell` picks.
+    const daily = (fell: (day: number) => boolean) =>
+      Array.from({ length: 8 * 28 }, (_, day) => setup(`D${day}`, day, (fell(day) ? -2 : 2) + 6 + (day % 3) * 0.1, fell(day) ? -2 : 2, fell(day) ? -2 : 2));
+
+    it('gives the first counting its own mark, which can differ', () => {
+      expect(testScore(run(3, 3)).firstCounting!.passMark).toBe('passed');
+      // Each stock comes back ten days later at a heavy loss: counted at first, left out now.
+      const rows = run(3, 3);
+      const back = rows.map((row) => ({ ...row, return_20d: row.return_20d! - 12, signal_candle_time: new Date(Date.parse(row.signal_candle_time!) + 10 * DAY).toISOString() }));
+      expect(testScore([...rows, ...back])).toMatchObject({ passMark: 'passed', firstCounting: { passMark: 'not_passed' } });
+    });
+
+    it('cannot pass on one falling stretch, however its days sit in the calendar', () => {
+      const rows = daily((day) => Math.floor(day / 28) === 4);
+      expect(month(rows)).toMatchObject({ scan: { spells: 8, verdict: 'ahead' }, rising: { spells: 7 }, falling: { spells: 1 } });
+      expect(testScore(rows).passMark).toBe('too_early');
+    });
+
+    it('counts two falling stretches as two, though the falls came close together', () => {
+      const rows = daily((day) => day >= 4 * 28 - 3 && day < 4 * 28 + 3);
+      expect(month(rows).falling).toMatchObject({ n: 6, spells: 2 });
+      expect(testScore(rows).passMark).toBe('passed');
     });
   });
 

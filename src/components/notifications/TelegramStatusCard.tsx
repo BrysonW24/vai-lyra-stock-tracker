@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { dateWords } from '@/lib/date-words';
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { Notice, Tag, TextAction } from '@/components/ScreenKit';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
@@ -27,7 +28,8 @@ export function TelegramSignInLine() {
 }
 
 function when(at: string): string {
-  return new Date(at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const words = dateWords(new Date(at));
+  return words ? `${words.weekday}, ${words.day} ${words.month}, ${words.clock}` : 'a time that was not recorded';
 }
 
 type Status = 'loading' | 'signedOut' | 'failed' | 'ready' | 'solo';

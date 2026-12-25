@@ -68,7 +68,7 @@ describe('golden days', () => {
     const why = story.beats[1].facts;
     expect(why).toHaveLength(1);
     expect(why[0].text).toBe('Reported as: “Wall Street slides as Treasury yields jump” - Reuters, Thu, 10 Dec, 4:00 pm.');
-    expect(why[0].source).toEqual({ name: 'Reuters', url: 'https://example.com/a' });
+    expect(why[0].source).toEqual({ name: 'Reuters', url: 'https://example.com/a', publishedAt: '2026-12-10T05:00:00.000Z' });
     expect(story.beats[0].facts.map((f) => f.kind)).toEqual(['index_move', 'regime', 'cross_asset']);
   });
 
@@ -162,6 +162,8 @@ describe('golden days', () => {
     expect(fact?.text).toBe('3 sources active on NVDA in the 10 trading days to Wed, 9 Dec: company filings, contract awards, news.');
     expect(fact?.text).not.toMatch(/hype|will|expect|bullish|bearish|2026-12-09/i);
     expect([fact?.source.url, ...(fact?.moreSources ?? []).map((s) => s.url)]).toEqual(['https://www.sec.gov/x', 'https://usaspending.gov/y', 'https://theverge.com/z']);
+    // Each source keeps its own read time, not the newest one's.
+    expect([fact?.source.readAt, ...(fact?.moreSources ?? []).map((x) => x.readAt)]).toEqual(['2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z', '2026-12-09T23:00:00Z']);
     expect(story.beats.find((b) => b.beat === 'yours')!.facts.some((f) => f.kind === 'crossover')).toBe(false);
   });
 
@@ -306,5 +308,61 @@ describe('a Friday headline is still told on the Tuesday after a holiday Monday'
     expect(facts.some((f) => f.kind === 'headline')).toBe(true);
     const noClose = buildFacts(base({ now, snapshot: snapshot({ sp500ChangePct: -2, capturedAt: '2027-01-15T21:05:00Z' }), headlines: [friday], previousCloseAt: null }));
     expect(noClose.some((f) => f.kind === 'headline')).toBe(false); // without a close, the 36 hour cap still applies
+  });
+});
+
+describe('when a fact was read', () => {
+  it('keeps an event to come apart from when its date was read', () => {
+    const event = (readAt?: string | null) => buildFacts(base({ catalysts: [{ ...nvdaEarnings, readAt }] })).find((f) => f.kind === 'catalyst')!;
+    expect(event('2026-12-09T20:00:00Z').observedAt).toBe('2026-12-09T20:00:00Z');
+    expect(event('2026-12-09T20:00:00Z').values.date).toBe('2026-12-16');
+    expect(event(null).observedAt).toBe('');
+    expect(event().observedAt).toBe('');
+  });
+
+  it('keeps the two newest headlines, newest first, by when they were published', () => {
+    const heads = [30, 2, 9].map((hours) => ({ ...headline(`Wall Street slides ${hours}`, hours), url: `https://example.com/${hours}` }));
+    const why = buildFacts(base({ snapshot: snapshot({ sp500ChangePct: -2.1 }), headlines: heads })).filter((f) => f.kind === 'headline');
+    expect(why.map((f) => f.source.url)).toEqual(['https://example.com/2', 'https://example.com/9']);
+    expect(why.map((f) => f.observedAt)).toEqual(['', '']);
+    expect(why[0]!.source.publishedAt).toBe(heads[1]!.at);
+  });
+});
+
+describe('the day each figure is from', () => {
+  const moved = (over: Partial<NonNullable<StoryInputs['snapshot']>>) =>
+    buildFacts(base({ snapshot: snapshot({ sp500ChangePct: 1.2, nasdaqChangePct: 1.8, dowChangePct: 0.4, ...over }) })).filter((f) => f.beat === 'moved').map((f) => f.text);
+  const days = { sp500: '2026-12-09', nasdaq: '2026-12-09', dow: '2026-12-09' };
+
+  it('names the close the indices share, not when Lyra read them', () => {
+    expect(moved({ days, movingAt: {} })[0]).toBe('S&P 500 +1.2%, Nasdaq +1.8%, Dow +0.4% at the Wed 9 Dec close.');
+    expect(moved({ days })[0]).toBe('S&P 500 +1.2%, Nasdaq +1.8%, Dow +0.4% on Wed 9 Dec.');
+  });
+
+  it('gives each index its own when they differ, and a trading time while one is still moving', () => {
+    expect(moved({ days: { ...days, dow: '2026-12-08' }, movingAt: {} })[0]).toBe(
+      'S&P 500 +1.2% at the Wed 9 Dec close, Nasdaq +1.8% at the Wed 9 Dec close, Dow +0.4% at the Tue 8 Dec close.',
+    );
+    const at = '2026-12-09T15:30:00Z';
+    expect(moved({ days, movingAt: { sp500: at, nasdaq: at, dow: at } })[0]).toMatch(/Dow \+0\.4% at Thu, 10 Dec, 2:30\s?am\.$/);
+  });
+
+  it('says it was read then when no day was kept', () => {
+    expect(moved({})[0]).toMatch(/Dow \+0\.4% read Thu, 10 Dec, 6:30\s?pm\.$/);
+  });
+
+  it('dates an unusual move by its own day, and claims a close only where the snapshot can tell', () => {
+    expect(moved({ vixChangePct: 22, days: { ...days, vix: '2026-12-08' }, movingAt: {} }).at(-1)).toBe('VIX +22.0% on Tue 8 Dec.');
+    expect(moved({ goldChangePct: 3, days: { ...days, gold: '2026-12-09' }, movingAt: {} }).at(-1)).toBe('Gold +3.0% at the Wed 9 Dec close.');
+  });
+
+  it("dates a name's move and score, and gives no read time for a row whose time is its price's", () => {
+    const told = (over: Partial<StorySignal>) => buildFacts(base({ signals: [sig('NVDA', -6.4, over)] })).filter((f) => f.symbols.includes('NVDA'));
+    const [move, read] = told({ move: { day: '2026-12-09', open: false }, scoreDay: '2026-12-09', readAt: null });
+    expect(move.text).toBe('NVDA -6.4% on Wed 9 Dec, the biggest move among the names you hold or watch.');
+    expect(read.text).toBe('NVDA (held): score 62 (+3), watchlist setup, -6.4% on Wed 9 Dec.');
+    expect([move.observedAt, read.observedAt]).toEqual(['', '']);
+    const [, open] = told({ move: { day: '2026-12-09', open: true }, scoreDay: '2026-12-08' });
+    expect(open.text).toBe('NVDA (held): score 62 (+3) at the Tue 8 Dec close, watchlist setup, -6.4% in the Wed 9 Dec session so far.');
   });
 });
