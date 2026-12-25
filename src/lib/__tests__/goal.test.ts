@@ -74,6 +74,16 @@ describe('the goal sentence agrees with the figures beside it', () => {
     expect(g.headline).toContain('$1,000.00 of $2,500.00');
   });
 
+  it('in a card that writes whole dollars, the sentences write whole dollars too', () => {
+    const g = computeGoalProgress({ equity: 9000, investedBasis: 9600, currency: 'USD', wholeMoney: true });
+    expect(g.returnLine).toContain('the $9,600 you put in');
+    expect(g.subline).not.toContain('.00');
+    expect(g.headline).toContain('$9,000 of $10,000');
+    expect(computeGoalProgress({ equity: 1000, investedBasis: 0, cashAvailable: 1000, currency: 'AUD', wholeMoney: true }).paceLine).toContain('A$1,500 to go');
+    // Cents are rounded, never cut: $9,600.50 is $9,601.
+    expect(computeGoalProgress({ equity: 9000, investedBasis: 9600.5, currency: 'USD', wholeMoney: true }).returnLine).toContain('the $9,601 you put in');
+  });
+
   it('writes them in the base currency', () => {
     const g = computeGoalProgress({ equity: 1000, investedBasis: 0, cashAvailable: 1000, currency: 'AUD' });
     expect(g.subline).toContain('A$1,500.00 to go');
