@@ -16,6 +16,7 @@ vi.mock('next/link', () => ({
 import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { TrackRecordView } from '@/components/track-record/TrackRecordView';
 import { aggregateTrackRecord, dayWords, type OutcomeRow } from '@/lib/track-record';
+import { NAV_ITEMS } from '@/lib/nav-pages';
 
 afterEach(() => {
   cleanup();
@@ -67,8 +68,10 @@ describe('Track record uplift', () => {
     reply({ ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
     render(<TrackRecordView />);
     const headline = await screen.findByRole('group', { name: '20-day performance' });
-    // The menu's name for the page, not the drawing's "Track Record".
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How past signals did');
+    // One name for the page, the menu's own, with what it holds under it.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Track Record');
+    expect(NAV_ITEMS.find((item) => item.href === '/track-record')!.label).toBe('Track Record');
+    expect(screen.getByText('How past signals did')).toBeTruthy();
     expect(headline.textContent).toContain('Strong setups above costs after 20 days');
     expect(headline.textContent).toContain('60%');
     expect(headline.textContent).toContain('of 30');

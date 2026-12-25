@@ -196,7 +196,7 @@ describe('a picture-first lesson', () => {
   it('opens a screen by its name alone where that says it', () => {
     play('indicators-and-their-limits', 7);
     const row = screen.getByRole('link', { name: /Try it/ });
-    expect(row.textContent).toBe('Try itHow past signals did');
+    expect(row.textContent).toBe('Try itTrack Record');
     expect(row.getAttribute('href')).toBe('/track-record');
   });
 

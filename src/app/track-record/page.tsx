@@ -4,7 +4,7 @@ import { getDashboardData } from '@/lib/data';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata = {
-  title: 'How past signals did',
+  title: 'Track Record',
   description: 'How Lyra\'s signals have actually resolved - measured from real labelled outcomes, not a backtest.',
 };
 

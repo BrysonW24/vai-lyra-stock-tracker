@@ -190,7 +190,7 @@ test('Look around: the same idea and its evidence, and a plain ask to sign in be
   expect(await tradesKept(), 'a visitor bought something').toEqual(['NVDA']);
 
   await page.goto('/track-record#pretend-trades');
-  await expect(page.getByRole('heading', { name: 'How past signals did' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Track Record' }).first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(page.getByText('Your pretend trades')).toHaveCount(0);
   await expectNoCrash(page);

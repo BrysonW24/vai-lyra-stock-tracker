@@ -43,8 +43,9 @@ interface TrackRecordResponse extends TrackRecord {
   proof?: PicksProof | null;
 }
 
-/** The page's name: the one the menu opens it by (the 21 Dec titles ruling), not the drawing's "Track Record". */
-const TITLE = 'How past signals did';
+/** The page's one name, here, in the menu and on every link to it (ruled 26 Dec 2026). What it holds goes under it. */
+const TITLE = 'Track Record';
+const UNDER_TITLE = 'How past signals did';
 
 const STATUS_LABEL: Record<string, string> = {
   strong_setup: 'Strong setup',
@@ -419,7 +420,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
 
   return (
     <div className={`mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6 ${test ? 'xl:max-w-none' : ''}`}>
-      <PageHeader title={TITLE} sub={calibration ? flagsWhen(calibration) : undefined} />
+      <PageHeader title={TITLE} sub={calibration ? flagsWhen(calibration) : UNDER_TITLE} />
 
       {state === 'loading' && (
         // The shape the verdict card will take, so the page does not jump when it arrives.

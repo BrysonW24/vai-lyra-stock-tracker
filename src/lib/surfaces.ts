@@ -42,7 +42,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/trading': 'Live trading (switched off)',
   '/simulation': 'What-if tests',
   '/strategy-lab': 'Test a rule',
-  '/track-record': 'How past signals did',
+  '/track-record': 'Track Record',
   '/calculators': 'Calculators',
   '/education': 'Guides',
   '/settings': 'Scan list',
