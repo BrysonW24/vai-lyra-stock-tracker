@@ -1,0 +1,9 @@
+{
+  "title": "Is it the stock, or is everything rising?",
+  "highlights": [
+    "A stock's page now shows how far it is ahead of, or behind, its own sector and its market's index.",
+    "Choose 3 months, 6 months or a year. Above the middle line the stock did better.",
+    "See it month by month, and what the stock, the sector and the index each did on their own."
+  ],
+  "bump": "minor"
+}

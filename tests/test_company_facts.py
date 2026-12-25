@@ -129,10 +129,14 @@ def test_one_model_alone_never_checks_its_own_sentence():
     assert facts.write_sentence(SECTION, CHAIN[:1], models) == (None, "no_second_model") and models.asked == []
 
 
+def price_xml(price):
+    return '<footnoteId id="F1"/>' if price == "footnote" else f"<value>{price}</value>"
+
+
 def form4(role="isOfficer", title="Chief Executive Officer", name="Su Lisa T", rows=(("S", "D", 100, 50),), issuer=7, planned=False):
     trades = "".join(
         f"<nonDerivativeTransaction><transactionCoding><transactionCode>{code}</transactionCode></transactionCoding><transactionAmounts>"
-        f"<transactionShares><value>{shares}</value></transactionShares><transactionPricePerShare><value>{price}</value></transactionPricePerShare>"
+        f"<transactionShares><value>{shares}</value></transactionShares><transactionPricePerShare>{price_xml(price)}</transactionPricePerShare>"
         f"<transactionAcquiredDisposedCode><value>{side}</value></transactionAcquiredDisposedCode></transactionAmounts></nonDerivativeTransaction>"
         for code, side, shares, price in rows
     )
@@ -145,7 +149,7 @@ def form4(role="isOfficer", title="Chief Executive Officer", name="Su Lisa T", r
 
 def test_only_open_market_trades_count_and_no_person_is_kept():
     read = insiders.trades(form4(rows=(("P", "A", 10, 5), ("S", "D", 100, 50), ("A", "A", 999, 9), ("M", "A", 999, 9), ("F", "D", 999, 9), ("S", "D", 5, 0))))
-    assert read == {"role": "o", "bought": 50.0, "sold": 5000.0, "planned_sold": 0.0, "shares_bought": 10.0, "shares_sold": 100.0, "unpriced": 1}
+    assert read == {"role": "o", "bought": 50.0, "sold": 5000.0, "planned_sold": 0.0, "shares_bought": 10.0, "shares_sold": 100.0, "noted_bought": 0.0, "noted_sold": 0.0, "planned": False, "unpriced": 1}
     strip = insiders.totals([("2026-12-02", read), ("2026-12-09", insiders.trades(form4(planned=True))), ("2026-11-30", insiders.trades(form4(role="isDirector")))])
     assert strip == {"2026-11": {"d": [0, 5000, 0]}, "2026-12": {"o": [50, 10000, 5000]}}
     assert "Su" not in json.dumps(strip) and "99" not in json.dumps(strip)
@@ -159,6 +163,34 @@ def test_the_newest_trade_is_kept_for_each_role_and_side():
     ]
 
 
+def test_a_sale_priced_only_in_a_footnote_is_kept_and_counted_but_never_given_a_price():
+    sale = form4(rows=(("S", "D", 5000, "footnote"),))
+    rows, counts, *_ = go({**PAGES, "submissions/": company(DEC), "dec.xml": sale})
+    strip = rows[("NWR", "insiders")]["value"]
+    assert strip["months"] == {"2026-12": {"o": [0, 0, 0, 0, 1]}}
+    assert strip["latest"] == [["o", "s", "2026-12-10", 0, 0, "0000000007-26-000050", 0, 5000]]
+    assert counts["insider_filings_priced_in_a_footnote"] == 1 and counts["insider_trades_without_a_price"] == 0
+
+
+def test_only_the_part_with_a_price_is_in_the_dollars():
+    both = insiders.trades(form4(planned=True, rows=(("S", "D", 100, 50), ("S", "D", 30, "footnote"), ("P", "A", 7, "footnote"), ("A", "A", 9, "footnote"))))
+    assert insiders.totals([("2026-12-02", both), ("2026-12-03", insiders.trades(form4()))]) == {"2026-12": {"o": [0, 10000, 5000, 1, 1]}}
+    assert sorted(insiders.newest([("2026-12-02", "a", both)])) == [["o", "b", "2026-12-02", 0, 0, "a", 0, 7], ["o", "s", "2026-12-02", 5000, 100, "a", 1, 30]]
+    # A plan is said of a sale even when no part of it has a price.
+    assert insiders.newest([("2026-12-02", "a", insiders.trades(form4(planned=True, rows=(("S", "D", 5, "footnote"),))))])[0][6] == 1
+
+
+def test_a_strip_from_before_footnote_prices_has_its_whole_year_read_again():
+    noted = {**PAGES, "nov.xml": form4(role="isDirector", rows=(("S", "D", 40, "footnote"),))}
+    rows, *_ = go(noted)
+    stored = {"NWR": {fact: row for (_, fact), row in rows.items()}}
+    old = {**stored["NWR"]["insiders"], "value": {"from": "2026-01", "to": "2026-12", "months": {"2026-12": {"o": [0, 5000, 0]}}, "latest": []}}
+    later = datetime(2026, 12, 31, 7, tzinfo=timezone.utc)
+    again, _, _, web = go(noted, {"NWR": {**stored["NWR"], "insiders": old}}, now=later)
+    assert any("nov.xml" in url for url in web.asked)
+    assert again[("NWR", "insiders")]["value"]["months"] == {"2026-11": {"d": [0, 0, 0, 0, 1]}, "2026-12": {"o": [0, 5000, 0]}}
+
+
 def test_reading_a_month_again_replaces_it_and_old_months_leave():
     before = {"months": {"2025-12": {"o": [1, 1, 0]}, "2026-01": {"o": [2, 2, 0]}, "2026-11": {"o": [3, 3, 0]}, "2026-12": {"o": [4, 4, 0]}}}
     before["latest"] = [
@@ -166,7 +198,7 @@ def test_reading_a_month_again_replaces_it_and_old_months_leave():
     ]
     after = insiders.merged(before, {"2026-12": {"o": [9, 9, 0]}}, [["o", "s", "2026-12-05", 9, 1, "w", 0]], "2026-12", NOW.date())
     assert [row[1:3] for row in after.pop("latest")] == [["s", "2026-12-05"], ["b", "2026-11-01"]]
-    assert after == {"from": "2026-01", "to": "2026-12", "months": {"2026-01": {"o": [2, 2, 0]}, "2026-11": {"o": [3, 3, 0]}, "2026-12": {"o": [9, 9, 0]}}}
+    assert after == {"v": 2, "from": "2026-01", "to": "2026-12", "months": {"2026-01": {"o": [2, 2, 0]}, "2026-11": {"o": [3, 3, 0]}, "2026-12": {"o": [9, 9, 0]}}}
     assert insiders.merged(before, {}, [], "2026-12", NOW.date())["months"].keys() == {"2026-01", "2026-11"}
 
 
@@ -400,7 +432,7 @@ def test_no_strip_is_stored_when_a_filing_could_not_be_read():
 
 def test_a_year_without_trades_is_stored_as_that_and_not_as_unknown():
     rows, *_ = go({**PAGES, "submissions/": company()})
-    assert rows[("NWR", "insiders")]["value"] == {"from": "2026-01", "to": "2026-12", "months": {}, "latest": []}
+    assert rows[("NWR", "insiders")]["value"] == {"v": 2, "from": "2026-01", "to": "2026-12", "months": {}, "latest": []}
 
 
 def test_the_next_week_reads_only_this_months_filings_and_writes_no_new_sentence():

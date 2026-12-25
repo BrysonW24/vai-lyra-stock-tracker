@@ -6,7 +6,8 @@ import { IDEA, pictures, signIn, startAgain, started } from './loop-page';
 /**
  * The goal's second line, walked in a browser: set a goal, see an idea with its evidence and its risk, try it with
  * pretend money in two taps, then see a result in Track Record. The trade made here cannot have a result on the day
- * it is made, so the reader also has one finished trade, and its result is what the last step reads.
+ * it is made, so the reader also has one finished trade, made up in loop-rows.json with its result already in it, and
+ * that is what the last step reads. This does not show Lyra working out a result itself.
  */
 /** Every pretend trade the stand-in holds, whoever made it. */
 async function tradesKept(): Promise<string[]> {
@@ -14,7 +15,7 @@ async function tradesKept(): Promise<string[]> {
   return rows.map((row) => row.symbol);
 }
 
-/** Home lists the idea with its reasons, and a tap opens the stock, which gives the same evidence. */
+/** Home lists the idea, and a tap opens the stock, which gives the reasons for it. */
 async function openTheIdea(page: Page) {
   const row = page.locator(`a[href="/tickers/${IDEA}"]:visible`).first();
   await expect(row).toBeVisible();
@@ -111,7 +112,7 @@ test('signed in: an amount typed before the app has started is kept, and saves',
   await expect(page.locator('#goal').getByText(/^Towards .*60,000$/)).toBeVisible();
 });
 
-test('Look around: the same idea, evidence and risk rules, and a plain ask to sign in before anything is kept', async ({ page }) => {
+test('Look around: the same idea and its evidence, and a plain ask to sign in before anything is kept', async ({ page }) => {
   await page.context().addCookies([{ name: 'lyra_demo', value: '1', domain: 'localhost', path: '/' }]);
 
   await page.goto('/?goal=1');

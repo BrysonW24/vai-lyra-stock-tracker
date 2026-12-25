@@ -67,7 +67,7 @@ const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
  * plot. A figure a little past the last gridline (under 15% of a step) stretches the plot to itself, so a line
  * that ends at +41% does not buy an empty band up to +60%; further past, the next gridline is drawn.
  */
-function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
+export function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
   const floor = Math.min(low, 0);
   const ceiling = Math.max(high, 0);
   const span = ceiling - floor || 1;
@@ -88,7 +88,7 @@ function scaleFor(low: number, high: number): { marks: number[]; top: number; bo
  * "Apr 2026" after it met, or all but met in a wider font, so there a year goes under its month, in the room the chart
  * already keeps below it.
  */
-function FootDays({ days }: { days: string[] }) {
+export function FootDays({ days }: { days: string[] }) {
   return days.map((day, position) => {
     const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
     const lean = at === 0 ? '' : at === 100 ? '-translate-x-full text-right' : '-translate-x-1/2 text-center';
@@ -256,9 +256,10 @@ export type MoveBar = { name: string; value: number; text: string; slot?: Series
  * and the largest rise leave it, so a day with small falls does not waste half the width. A `slot` puts the
  * name's own colour dot before it. The caller orders the rows and formats each figure. `label` names the
  * list for a screen reader. The name has 84px, enough for a symbol: pass the symbol, not the company. A
- * longer name is cut with its full words kept for a pointer and a screen reader.
+ * longer name is cut with its full words kept for a pointer and a screen reader. `words` gives it 96px, for
+ * short names made of words ("China debt").
  */
-export function MoveBars({ rows, label }: { rows: MoveBar[]; label: string }) {
+export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; label: string; words?: boolean }) {
   const shown = rows.filter((row) => Number.isFinite(row.value));
   if (shown.length === 0) return null;
   const rise = Math.max(0, ...shown.map((row) => row.value));
@@ -271,7 +272,7 @@ export function MoveBars({ rows, label }: { rows: MoveBar[]; label: string }) {
         const width = span > 0 ? (Math.abs(value) / span) * 100 : 0;
         const tone = value > 0 ? 'text-positive' : value < 0 ? 'text-negative-soft' : 'text-ink';
         return (
-          <li key={name} className="grid min-h-[28px] grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-[8px]">
+          <li key={name} className={`grid min-h-[28px] items-center gap-[8px] ${words ? 'grid-cols-[96px_minmax(0,1fr)_auto]' : 'grid-cols-[84px_minmax(0,1fr)_auto]'}`}>
             <span className="inline-flex min-w-0 items-center gap-[6px] font-semibold text-ink">
               {slot === undefined ? null : <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${look(slot).bg}`} />}
               <span className="truncate" title={name}>{name}</span>

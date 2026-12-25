@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
+import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
+import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
 import { read, startStandIn, tokenFor } from './stand-in.mjs';
 
@@ -30,6 +33,13 @@ describe('the stand-in for Supabase', () => {
     expect(unknown.data.user).toBeNull();
   });
 
+  it('names each table of sample rows once: joining two branches can name one twice, and the first list is then lost', () => {
+    const text = readFileSync('tests/signed-in/rows.json', 'utf8');
+    const named = [...text.slice(text.indexOf('\n "tables": {')).matchAll(/^ {2}"(\w+)": /gm)].map((found) => found[1]);
+    expect(new Set(named)).toEqual(new Set(Object.keys(JSON.parse(text).tables)));
+    expect(named.filter((name, i) => named.indexOf(name) !== i)).toEqual([]);
+  });
+
   it('gives each reader their own row: one with stock alerts, one in Briefs only', async () => {
     const alerts = await as(ALERTS).from('user_alert_preferences').select('*').eq('user_id', ALERTS).maybeSingle();
     const briefs = await as(BRIEFS).from('user_alert_preferences').select('*').eq('user_id', BRIEFS).maybeSingle();
@@ -50,6 +60,18 @@ describe('the stand-in for Supabase', () => {
     await as(ALERTS).from('profiles').update({ display_name: 'Changed' }).eq('id', ALERTS);
     const after = await as(ALERTS).from('profiles').select('display_name').eq('id', ALERTS).maybeSingle();
     expect(after.data?.display_name).toBe('Sample Reader');
+  });
+
+  it('holds a busy day of market charts that the app reads whole', async () => {
+    const read = await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT}`, 'sample-anon-key');
+    if (read.status !== 'ok' || !read.full) throw new Error(`the charts read as ${read.status}`);
+    const states = [...daysOf(read.full).values()].map(({ state }) => state);
+    const count = (state: string) => states.filter((one) => one === state).length;
+    expect({ ok: count('ok'), late: count('late'), stuck: count('stuck'), none: count('none') }).toEqual({ ok: read.latest.summary.current, late: 2, stuck: 1, none: 0 });
+    const { changed, moves, pair } = worldOf(read.full);
+    expect(changed.charts).toBeGreaterThan(30);
+    expect(changed.groups.map(({ title }) => title)).toEqual(['Trend turned', 'Crossed an average', 'Yearly high or low']);
+    expect([moves.length > 0, pair !== null]).toEqual([true, true]);
   });
 
   it('keeps a pretend buy once, with its idea, and shows one reader the scan only they have', async () => {
@@ -112,6 +134,9 @@ describe('the stand-in, with the loop test\'s rows', () => {
     await fetch(`http://127.0.0.1:${PORT + 10}/start-again`, { method: 'POST' });
     expect(await goal()).toBeNull();
     expect(await ideas()).toEqual([['NVDA', 4.2]]);
+    // The world's charts are made apart from the rows file, and a fresh start keeps them too.
+    resetWorldTodayForTests();
+    expect((await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT + 10}`, 'sample-anon-key')).status).toBe('ok');
   });
 
   it('keeps a logged buy with the day given, today when none is, and no day when it is not known', async () => {
