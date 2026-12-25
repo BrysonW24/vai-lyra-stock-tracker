@@ -72,6 +72,12 @@ export function commissionFor(notional: number, model: CostModel = DEFAULT_COST_
   return round2(Math.max((n * model.commissionRatePct) / 100, model.minCommission));
 }
 
+/** What changing money costs on one side of a trade: 0 when the share is in the account's own currency. */
+export function currencyCostFor(notional: number, changesMoney: boolean, model: CostModel = DEFAULT_COST_MODEL): number {
+  const n = Math.max(0, Number.isFinite(notional) ? notional : 0);
+  return changesMoney ? round2((n * model.fxSpreadPct) / 100) : 0;
+}
+
 export interface TradeCostInput {
   /** Position notional in base currency (shares * entry price). */
   notional: number;

@@ -56,6 +56,13 @@ def _names_agree(ours: str, theirs: str) -> bool:
     )
 
 
+def renamed_to(symbol: str, company: str, name: str) -> bool:
+    """Whether the provider's name for these letters is another security's. Needs both names: a ticker saved with no
+    company name has nothing to compare."""
+    known = bool(company) and company.upper() != symbol.upper()
+    return known and bool(name) and not _names_agree(company, name)
+
+
 def _weekdays_after(last: date, today: date) -> int:
     return sum((last + timedelta(days=n)).weekday() < 5 for n in range(1, (today - last).days + 1))
 

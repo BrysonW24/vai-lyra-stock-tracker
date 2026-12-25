@@ -10,6 +10,7 @@ import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
 import { gapShowsFrom, scoreVerdict, strongMonth } from '@/lib/score-verdict';
+import { PretendTradesCard, usePretendTrades } from './PretendTrades';
 import { SignalList } from './SignalList';
 import {
   type TrackRecord,
@@ -205,20 +206,33 @@ function StretchBars({ gaps }: { gaps: StretchGap[] }) {
   );
 }
 
+/** Two missed nights. The record is measured after each night's results, and again when someone opens the page. */
+const MEASURED_LATE_MS = 2 * DAY_MS;
+
+/** "Measured 25 Dec", in the reader's own day; over two days old, that nothing newer has been measured. Null when a reply gives no time. */
+function measuredWords(measuredAt: string | undefined, now: Date): string | null {
+  const at = new Date(measuredAt ?? '');
+  if (Number.isNaN(at.getTime())) return null;
+  const day = `Measured ${at.getDate()} ${MONTHS[at.getMonth()]}`;
+  return now.getTime() - at.getTime() > MEASURED_LATE_MS ? `${day}, and the measuring has not run since` : day;
+}
+
 /**
  * The page's answer, first and largest: does the score beat simply holding? Two or three words, ONE sentence
  * on what they mean for a reader, then the picture and the two comparisons they rest on. Nothing else: the
  * founder's "why so much writing" (24 December 2026) is about this view, so every rule, gap size and date is
- * one tap down. A fail is said as plainly as a pass (src/lib/score-verdict.ts). The figure stays in ink: only
+ * one tap down, but the day it was all measured: a kept answer can be 30 days old, and must say so here. A fail is said as plainly as a pass (src/lib/score-verdict.ts). The figure stays in ink: only
  * the bars are green and red.
  */
-export function ScoreVerdictCard({ test }: { test: ScoreTest }) {
+export function ScoreVerdictCard({ test, measuredAt, now = new Date() }: { test: ScoreTest; measuredAt?: string; now?: Date }) {
   const month = strongMonth(test);
   const verdict = scoreVerdict(test);
+  const measured = measuredWords(measuredAt, now);
   return (
     <ListCard label="Does the score beat simply holding?">
       <li className="border-b border-line py-[12px]">
         <HeadlineFigure label="Does the score beat simply holding?" value={verdict.short} sub={verdict.say} />
+        {measured ? <p className="mt-[4px] text-xs text-ink-3">{measured}</p> : null}
       </li>
       {month ? <StretchBars gaps={stretchesOf(month)} /> : null}
       <YardstickRow name="Average scanned stock" result={month?.scan ?? null} />
@@ -278,10 +292,12 @@ function firstCountWords({ firstCounting }: ScoreTest): string | null {
 
 const STALE_RECORD_DAYS = 14;
 
-export function TrackRecordView() {
+/** `mine` is for someone with an account here: it adds their own pretend trades, read apart from the public record. */
+export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<TrackRecordResponse | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const pretend = usePretendTrades(mine);
 
   useEffect(() => {
     let alive = true;
@@ -311,6 +327,9 @@ export function TrackRecordView() {
   // The test is never drawn from a demo reply, and a reply cached before the test existed carries none.
   const test = measured && !data.demo ? (data.scoreTest ?? null) : null;
 
+  // Under whatever the record comes to: a person's own trades do not wait on the public record being readable.
+  const pretendTrades = <PretendTradesCard read={pretend.read} onRetry={pretend.retry} />;
+
   return (
     <div className={`mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6 ${test ? 'xl:max-w-none' : ''}`}>
       <PageHeader title={TITLE} />
@@ -330,6 +349,7 @@ export function TrackRecordView() {
           {/* One sentence: the button under it says what to do. */}
           <Notice kind="trouble" headline="Could not load the track record." />
           <Action quiet wide onClick={() => { setState('loading'); setAttempt((value) => value + 1); }}>Try again</Action>
+          {pretendTrades}
         </>
       )}
 
@@ -339,6 +359,7 @@ export function TrackRecordView() {
             {/* Signals but no group: the score has just changed, and the count started again with it. */}
             <EmptyState icon={Clock} line={data.provenance === 'measured' && !data.demo ? 'No results since the score last changed.' : 'Not measured yet.'} />
           </section>
+          {pretendTrades}
           <SourceLine words={data.demo ? 'Solo has no outcome history connected.' : 'Lyra never shows a rate it has not measured.'} href={howItWorks('trackRecord')} />
         </>
       )}
@@ -351,14 +372,14 @@ export function TrackRecordView() {
           )}
 
           <div className={test ? 'grid gap-[12px] xl:grid-cols-[3fr_2fr] xl:items-start xl:gap-[16px]' : 'grid gap-[12px]'}>
-            {test ? <ScoreVerdictCard test={test} /> : null}
+            {test ? <ScoreVerdictCard test={test} measuredAt={data.measuredAt} /> : null}
 
             <div className="grid gap-[12px]">
               <ListCard>
                 {/* The win rate, one tap down: on its own at the top it read as "it works" on a day the test
                     says that is not shown. */}
                 {strong && (
-                  <OpeningRow name="How often Strong setups rose" second={roseWords(strongMonth)} icon={Percent} chevron="right">
+                  <OpeningRow name="How often Strong setups rose" second={roseWords(strongMonth)} icon={Percent} group="practice" chevron="right">
                     <div className="grid gap-[12px]">
                       {strongMonth && strongMonth.n >= MIN_SAMPLE_FOR_CONFIDENCE && strongMonth.winRatePct !== null && (
                         <div role="group" aria-label="20-day performance">
@@ -378,7 +399,7 @@ export function TrackRecordView() {
                     </div>
                   </OpeningRow>
                 )}
-                <OpeningRow name="By score band" icon={ChartPie} chevron="right">
+                <OpeningRow name="By score band" icon={ChartPie} group="practice" chevron="right">
                   <div className="grid gap-[12px]">
                     {/* How many signals the record holds and the days they span. totalOutcomes counts every
                         stored row, measured or not, so it is "recorded"; each figure states its own count. */}
@@ -425,21 +446,25 @@ export function TrackRecordView() {
                 </OpeningRow>
                 {/* Not drawn from a sample: the list is only the signals Lyra has measured. */}
                 {!data.demo && (
-                  <OpeningRow name="Every signal and what happened" icon={List} chevron="right">
+                  <OpeningRow name="Every signal and what happened" icon={List} group="practice" chevron="right">
                     <SignalList recorded={data.totalOutcomes} bandName={statusLabel} />
                   </OpeningRow>
                 )}
                 {test ? (
-                  <OpeningRow name="How the test works" icon={Ruler} chevron="right">
+                  <OpeningRow name="How the test works" icon={Ruler} group="practice" chevron="right">
                     <HowTheTestWorks test={test} />
                   </OpeningRow>
                 ) : null}
               </ListCard>
 
-              {/* Drawn on every screen: where there is no share sheet, it copies the link. */}
+              {pretendTrades}
+
+              {/* Drawn on every screen: where there is no share sheet, it copies the link. It names what it sends,
+                  since a reader's own trades are above it and are never sent. */}
               <ShareButton
                 variant="wide"
                 copyWithoutSheet
+                label="Share the score test"
                 title="Lyra - measured signal track record"
                 text="How Lyra's signals have actually resolved - real labelled outcomes, not a backtest."
                 url="/track-record"
