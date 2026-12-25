@@ -297,22 +297,29 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
 /** One part of a `SplitBar`. `tone` is its series colour, `'positive'` for a part that passed, `'ink'` for a plain dark one, or `'off'` for a hollow one. */
 export type SplitPart = { name: string; share: number; tone: SeriesSlot | 'positive' | 'ink' | 'off' };
 
+const SPLIT = {
+  thin: 'flex h-[8px] gap-[2px] overflow-hidden rounded-full',
+  tall: 'flex h-[32px] gap-[2px] overflow-hidden rounded-control',
+  upright: 'flex w-[72px] shrink-0 flex-col gap-[2px] overflow-hidden rounded-control',
+} as const;
+
 /**
  * One bar split into named parts, as the renders draw a book by holding (each part its holding's colour, as
  * wide as its share) and a company's health checks (a filled green part for a pass, a hollow one for a check
  * that did not pass: it differs by shape, never by red, the founder, 24 Dec 2026). 8px high, 2px between
  * parts. The bar names nothing itself, so the rows under it carry the names and figures; `label` says the
  * same to a screen reader ("NVDA 34%, BHP.AX 27%, ..." or "Passes 4 of 5 checks"). A part with no share is
- * left out.
+ * left out. `size` is for a card whose picture is the bar itself (portfolio-move-together-v3.html): `tall` is 32px
+ * high, and `upright` stacks the parts top to bottom, 72px wide and as high as what holds it.
  */
-export function SplitBar({ parts, label }: { parts: SplitPart[]; label: string }) {
+export function SplitBar({ parts, label, size = 'thin' }: { parts: SplitPart[]; label: string; size?: keyof typeof SPLIT }) {
   const shown = parts.filter((part) => Number.isFinite(part.share) && part.share > 0);
   if (shown.length === 0) return null;
   return (
-    <div role="img" aria-label={label} className="flex h-[8px] gap-[2px] overflow-hidden rounded-full">
+    <div role="img" aria-label={label} className={SPLIT[size]}>
       {shown.map(({ name, share, tone }) => {
         const fill = tone === 'off' ? 'border-2 border-line-strong' : tone === 'positive' ? 'bg-positive' : tone === 'ink' ? 'bg-ink-2' : look(tone).bg;
-        return <span key={name} data-part={name} className={`block min-w-[2px] basis-0 ${fill}`} style={{ flexGrow: share }} />;
+        return <span key={name} data-part={name} className={`block ${size === 'upright' ? 'min-h-[2px]' : 'min-w-[2px]'} basis-0 ${fill}`} style={{ flexGrow: share }} />;
       })}
     </div>
   );

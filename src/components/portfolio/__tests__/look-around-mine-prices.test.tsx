@@ -32,6 +32,8 @@ vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => ({ spli
 vi.mock('@/components/portfolio/AddHoldingForm', () => ({ AddHoldingForm: () => null }));
 // It reads five years of closes and offers its own Try again when it has none; it has its own tests.
 vi.mock('@/components/portfolio/FallCards', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/components/portfolio/FallCards')>()), FallCards: () => null }));
+// The same for the cards under it, which read the same closes.
+vi.mock('@/components/portfolio/TogetherCards', () => ({ TogetherCards: () => null }));
 vi.mock('@/components/portfolio/PortfolioFrame', () => ({ PortfolioFrame: () => null }));
 vi.mock('@/components/portfolio/ImportHoldings', () => ({ ImportHoldings: () => null }));
 vi.mock('@/lib/request-quote', () => ({

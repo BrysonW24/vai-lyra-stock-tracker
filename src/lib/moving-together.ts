@@ -86,7 +86,7 @@ function finished(series: NonNullable<ClosesBySymbol[string]>): IndexSeries {
 }
 
 /** A name's finished closes, or null when there are none to read. */
-function readCloses(closes: ClosesBySymbol, symbol: string): IndexSeries | null {
+export function readCloses(closes: ClosesBySymbol, symbol: string): IndexSeries | null {
   const read = closes[symbol];
   const series = read ? finished(read) : null;
   return series && series.dates.length > 0 ? series : null;
@@ -176,7 +176,7 @@ export function movedTogether(holdings: PortfolioHolding[], closes: ClosesBySymb
 
 /* ---- what they share ---- */
 
-interface Worth {
+export interface Worth {
   aud: number;
   currency: string;
 }
@@ -192,7 +192,7 @@ export interface NotInFigure {
 }
 
 /** What each name is worth now in Australian dollars, its purchases added together. A name with any purchase that has no worth is left out whole. */
-function worthOf(holdings: PortfolioHolding[], audPerUsd: number | null): { worth: Map<string, Worth>; leftOut: NotInFigure[] } {
+export function worthOf(holdings: PortfolioHolding[], audPerUsd: number | null): { worth: Map<string, Worth>; leftOut: NotInFigure[] } {
   const worth = new Map<string, Worth>();
   const why = new Map<string, NotCounted>();
   for (const holding of holdings) {

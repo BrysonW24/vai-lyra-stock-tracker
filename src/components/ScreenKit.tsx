@@ -374,6 +374,7 @@ export function SourceLine({
   words,
   href = '/account/how-it-works',
   linkLabel = 'How it works',
+  onOpen,
 }: {
   /** Short, no full stop: "Prices: Yahoo Finance, read 9:41pm". */
   source?: string;
@@ -395,12 +396,17 @@ export function SourceLine({
    * work", "How the score works", "Why it stays off", "AI system card"). Leave out for How it works.
    */
   linkLabel?: string;
+  /** In place of `href`, where the screen's own explainer is a sheet on the same page ("How it is counted"). */
+  onOpen?: () => void;
 }) {
   // Blue as the renders draw it. The underline stays: the blue and the grey around it are the same
   // lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
-  const link = (
-    // Height by padding with the same margin taken back, so the line does not move.
-    <Link href={href} prefetch={loadsAhead(href)} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+  // Height by padding with the same margin taken back, so the line does not move.
+  const look = 'inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
+  const link = onOpen ? (
+    <button type="button" onClick={onOpen} className={look}>{linkLabel}</button>
+  ) : (
+    <Link href={href} prefetch={loadsAhead(href)} className={look}>
       {linkLabel}
     </Link>
   );
