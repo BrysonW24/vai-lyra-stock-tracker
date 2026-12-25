@@ -56,9 +56,20 @@ def test_an_everyday_word_or_a_place_never_counts_for_a_company():
         "Arm yourself against phishing this season",
         "Quantum Computing explained in five charts",
         "Southern states see higher fuel prices",
+        "NASA maps the burn scar left by the Eaton Fire",
+        "Smoke from the Eaton fire seen from orbit",
     ):
         assert cd.named(title, "") == (), title
     assert cd.named("IBM and Texas Instruments open a lab; TSMC and Constellation Energy join", "") == ("CEG", "IBM", "TSM", "TXN")
+    # The company is still counted where a story is about it, and in a story that has both.
+    assert cd.named("Eaton opens a switchgear plant", "") == ("ETN",)
+    assert cd.named("After the Eaton Fire, Eaton restores power equipment", "") == ("ETN",)
+
+
+def test_a_company_is_counted_by_the_name_a_feed_prints_not_only_its_parents():
+    assert cd.named("Google patches a flaw in Chrome under active attack", "") == ("GOOGL",)
+    assert cd.named("Alphabet reports its quarter", "") == ("GOOGL",)
+    assert cd.named("Google and Alphabet", "") == ("GOOGL",)
 
 
 def test_a_law_firms_advert_and_a_name_listed_outside_the_us_count_for_nobody():

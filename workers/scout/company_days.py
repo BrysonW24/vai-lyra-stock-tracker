@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from collections import Counter
 from collections.abc import Iterable
 from datetime import date, timedelta
@@ -47,6 +48,8 @@ OWN_NAMES: dict[str, tuple[str, ...]] = {
     "COHR": ("Coherent Corp",),
     "CRS": ("Carpenter Technology",),
     "GEV": ("GE Vernova",),
+    # A feed writes "Google" far more often than its parent's name.
+    "GOOGL": ("Alphabet", "Google"),
     "IBM": ("IBM",),
     "QUBT": ("Quantum Computing Inc",),
     "RRX": ("Regal Rexnord",),
@@ -55,6 +58,11 @@ OWN_NAMES: dict[str, tuple[str, ...]] = {
     "TSM": ("TSMC", "Taiwan Semiconductor"),
     "TXN": ("Texas Instruments",),
 }
+
+
+# Words that hold a company's name and are about something else: the Eaton Fire of January 2025 in California, which
+# NASA writes about, is not the company Eaton. Taken out here only, so the count by theme reads its stories as before.
+_NOT_A_COMPANY = re.compile(r"\bEaton\s+fire\b", re.IGNORECASE)
 
 
 @lru_cache(maxsize=1)
@@ -74,6 +82,7 @@ def named(title: str, summary: str) -> tuple[str, ...]:
     if _CLAIM_ADVERT.search(headline):
         return ()
     text = _without_ordinary_phrases(f"{headline} / {_plain(summary).replace(headline, ' ').strip()[:SUMMARY_CHARS]}")
+    text = _NOT_A_COMPANY.sub(" ", text)
     names = company_names()
     found = {symbol for symbol, known in names.items() if any(_pattern(name).search(text) for name in known)}
     return tuple(sorted(found | {symbol for symbol in detect_symbols(text) if symbol in names}))
