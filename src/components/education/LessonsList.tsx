@@ -9,7 +9,7 @@ import { useLearnProgress } from '@/components/education/LearnProgressViews';
 import { useProgressUnread } from '@/components/education/LessonsLine';
 import { LessonThumb } from '@/components/education/LessonThumb';
 import { doneInTrack, lessonKey, lessonsLearned, type LearnProgress } from '@/lib/learn-progress';
-import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, type Lesson, type Track } from '@/lib/lessons';
+import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, shownNumber, type Lesson, type Track } from '@/lib/lessons';
 
 const CARD = 'terminal-panel rounded-panel';
 
@@ -34,7 +34,7 @@ function DoneCard({ done }: { done: number }) {
   );
 }
 
-/** One lesson: its own picture small, its title, its number in the track and its mark. `done` is null until this device has said. */
+/** One lesson: its own picture small, its title, the number its own page shows and its mark. `done` is null until this device has said. */
 function LessonTile({ track, lesson, n, done }: { track: Track; lesson: Lesson; n: number; done: boolean | null }) {
   const picture = lessonPicture(lesson);
   return (
@@ -45,7 +45,7 @@ function LessonTile({ track, lesson, n, done }: { track: Track; lesson: Lesson; 
           <span className="break-words text-sub font-semibold text-ink">{lesson.title}</span>
         </span>
         <span className="flex min-h-[16px] items-center justify-between gap-[8px] text-small tabular-nums text-ink-3">
-          <span><span className="sr-only">Lesson </span>{n}</span>
+          <span><span className="sr-only">Lesson </span>{shownNumber(track, n)}</span>
           {done === null ? null : (
             <>
               <Mark done={done} />

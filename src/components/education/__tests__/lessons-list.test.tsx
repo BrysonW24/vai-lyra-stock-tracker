@@ -24,7 +24,7 @@ import LessonsPage from '@/app/education/tracks/(list)/page';
 import { LessonThumb } from '@/components/education/LessonThumb';
 import { LessonsList } from '@/components/education/LessonsList';
 import { LEARN_PROGRESS_KEY } from '@/lib/learn-progress';
-import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, type LessonPicture } from '@/lib/lessons';
+import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, shownNumber, type LessonPicture } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const seed = (...done: string[]) =>
@@ -55,6 +55,15 @@ describe('the lessons as tiles', () => {
         // The picture leads: the title follows it.
         expect(thumb.compareDocumentPosition(within(tile).getByText(lesson.title)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       });
+    }
+  });
+
+  it("prints the number the lesson's own page shows, which can carry on from the track before", async () => {
+    await open();
+    expect(TRACKS.some((track) => track.startsAt)).toBe(true);
+    for (const track of TRACKS) {
+      const numbers = tilesOf(track.title).map((tile) => tile.querySelector('.sr-only')!.parentElement!.textContent);
+      expect(numbers).toEqual(track.lessons.map((_, i) => `Lesson ${shownNumber(track, i + 1)}`));
     }
   });
 
@@ -168,6 +177,30 @@ describe('a small picture', () => {
     expect(up!.x).toBe(50);
     expect(down!.x + down!.width).toBeCloseTo(50, 1);
     expect(up!.width).toBeCloseTo(down!.width * 2, 1);
+  });
+
+  it('shades the part a lesson is about, dashes its levels and its average, and leaves its words off', () => {
+    const drawn = small({
+      kind: 'marked', top: 100, bottom: 0, days: ['Week 1', 'Week 4'], levels: [80, 20], shade: { from: 1, to: 3, tone: 'positive', level: 20 },
+      lines: [{ look: 'own', points: [80, 20, 40, 60] }, { look: 'dashed', points: [70, 60, 50, 50] }],
+      labels: [{ says: 'Sold here', look: 'plain', at: 1, value: 20 }], ...words,
+    });
+    expect(drawn.querySelectorAll('[data-thumb="level"]')).toHaveLength(2);
+    expect(Array.from(drawn.querySelectorAll('[data-thumb="line"]')).map((line) => line.hasAttribute('stroke-dasharray'))).toEqual([false, true]);
+    // From the low at 20 of 100 (32 down a thumb 40 high), along the line, and back at that height.
+    expect(drawn.querySelector('[data-thumb="shade"]')!.getAttribute('d')).toBe('M33.3 32.0 L66.7 24.0 L100.0 16.0 L100.0 32.0 L33.3 32.0 Z');
+    expect(drawn.textContent).toBe('');
+  });
+
+  it('shades the whole height where no level is given', () => {
+    const drawn = small({ kind: 'marked', top: 10, bottom: 0, days: ['Mon', 'Fri'], lines: [{ look: 'own', points: [9, 5, 4] }], shade: { from: 1, to: 2, tone: 'negative' }, ...words });
+    expect(drawn.querySelector('[data-thumb="shade"]')!.getAttribute('d')).toBe('M50.0 0 H100.0 V40 H50.0 Z');
+  });
+
+  it('stands the one height amounts are read against across every bar', () => {
+    const drawn = small({ kind: 'amounts', of: 2, mark: { at: 1, name: 'A normal day' }, rows: [{ name: 'Quiet', value: 0.5, text: '0.5x' }, { name: 'Busy', value: 2, text: '2.0x', tone: 'positive' }], ...words });
+    expect(drawn.querySelector('[data-thumb="mark"]')!.getAttribute('x1')).toBe('50.0');
+    expect(drawn.textContent).toBe('');
   });
 
   it('draws amounts as shares of the whole', () => {
