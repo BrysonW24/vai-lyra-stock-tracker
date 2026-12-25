@@ -119,6 +119,12 @@ interface BuiltOrder {
 }
 
 /**
+ * The reason tags the sheet shows for a name: worked out here from Lyra's own scan, at both taps, and never taken
+ * from the browser. The second tap's are kept with the trade, so Track Record can show what Lyra read when it was bought.
+ */
+const reasonsShown = (signal: SignalRow): WatchReason[] => onesToWatch([signal], [], false).ones[0]?.reasons ?? [];
+
+/**
  * Build the order from Lyra's own scan, or say why there is not one. `orderedAt` is the first tap, which the
  * order's id is made from. `now` is this tap: the price must be from
  * the exchange's current session or its last finished one, so a weekend or a holiday never refuses a good close.
@@ -137,7 +143,7 @@ async function buildOrder(symbol: string, quantity: number, orderedAt: Date, now
   const priceDay = priceDayOf(signal);
   if (!priceDay) return "Lyra can't tell which day its price for this is from, so it can't be tried yet.";
   if (priceDay < lastFinishedSession(name, now)) return `The latest price Lyra has for this is from ${dayAndMonth(priceDay)}, so it can't be tried yet.`;
-  const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: { ...snapshotOf(signal), priceDay }, evidenceRefs: [], now: orderedAt });
+  const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: { ...snapshotOf(signal), priceDay, reasons: reasonsShown(signal) }, evidenceRefs: [], now: orderedAt });
   return { intent, price, currency, signal, priceDay, prices: history.prices };
 }
 
@@ -208,7 +214,7 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
     price,
     currency,
     move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal], now)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
-    reasons: onesToWatch([signal], [], false).ones[0]?.reasons ?? [],
+    reasons: reasonsShown(signal),
     risk,
     account: room.currency,
     cash: round2(room.cash),

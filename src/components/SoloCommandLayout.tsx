@@ -192,6 +192,7 @@ export function SoloCommandLayout({
       watchedSymbols={localWatchlist.map((item) => item.symbol)}
       signals={sourceData.signals}
       fx={sourceData.fx}
+      baseCurrency={baseCurrency}
       riskComfort={summary?.riskComfort ?? null}
       maxPositionPct={capital?.maxPositionSizePct ?? null}
       nowIso={nowIso}

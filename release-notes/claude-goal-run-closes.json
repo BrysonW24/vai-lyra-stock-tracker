@@ -1,0 +1,8 @@
+{
+  "title": "The daily goal message keeps each day's close behind a company's 30-day run",
+  "highlights": [
+    "Nothing changes on any screen or in any message yet, and the daily goal message stays switched off.",
+    "When a company has already run, Lyra now keeps one closing price a day for that month, so a screen can draw the run as a line beside the figure."
+  ],
+  "bump": "patch"
+}

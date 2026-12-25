@@ -1,0 +1,7 @@
+{
+  "title": "Two small bars for a pretend trade",
+  "highlights": [
+    "The visual library has a bar for one trade: red from the stop to the price paid, green on to the target, and a line where the price is now or where it was sold.",
+    "It also has a bar for how far along a check is, with a tick at each day that matters. Both were drawn for the page Did it pay."
+  ]
+}

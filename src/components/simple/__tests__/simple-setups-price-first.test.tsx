@@ -6,7 +6,7 @@
  * have the reasons why". So a row reads the name, its price and the day's move, with the reasons under
  * it; a tap on the row opens the stock; and the score is not on Home at all.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -99,6 +99,20 @@ it('ends its names in a row that opens the radar and says how many names Lyra sc
   const rows = screen.getAllByRole('listitem');
   expect(rows[rows.length - 2]?.contains(radar)).toBe(true);
   expect(rows[rows.length - 1]?.textContent).toContain('Why is AAA on this list?');
+});
+
+it('hands Ask the first name\'s own facts, so the answer is the card\'s and not a guess', () => {
+  const sent = vi.fn();
+  const heard = (event: Event) => sent((event as CustomEvent).detail);
+  window.addEventListener('lyra:open-launcher', heard);
+  const sourced = { AAA: [{ short: 'US Army contract, US$48m so far', long: 'long', from: 'Award record · 1 Dec' }] };
+  render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 2, scoredDay: '2026-12-09' })])} sourced={sourced} lines={{ AAA: [day(1, 10), day(9, 11)] }} />);
+  fireEvent.click(screen.getByRole('button', { name: /Why is AAA on this list\?/ }));
+  window.removeEventListener('lyra:open-launcher', heard);
+  const { facts } = sent.mock.calls[0]![0].ask;
+  expect(facts.rows[0]).toEqual({ fact: 'US Army contract, US$48m so far', source: 'Award record · 1 Dec' });
+  expect(facts.rows[1]).toEqual({ fact: 'Volume 2 times its 20-day average', source: 'Daily prices · Wed 9 Dec' });
+  expect(facts.risk).toEqual({ fact: 'Already up 10% in 8 days', source: 'Daily closes to Wed 9 Dec' });
 });
 
 const day = (n: number, close: number | null) => ({ day: `2026-12-${String(n).padStart(2, '0')}`, close });

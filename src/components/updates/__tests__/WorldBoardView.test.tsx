@@ -6,6 +6,7 @@ import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { MOOD_WAIT_MS, moodFrom, WorldBoardLoader, WorldBoardView } from '../WorldBoardView';
 import { demoMarketContext } from '@/lib/market-context';
+import { DAY_BEFORE, FIVE, FOUR, THREE } from '@/app/visual-library/market-mood/states';
 
 afterEach(() => {
   cleanup();
@@ -226,6 +227,34 @@ describe('WorldBoardLoader', () => {
     const read = source.parentElement!.querySelector('time')!;
     expect(read.getAttribute('datetime')).toBe('2026-12-20T22:17:00Z');
     expect(source.parentElement!.textContent).toMatch(/alternative\.me, read .+ time$/);
+  });
+
+  it("puts Lyra's Market mood under US shares, with its day and source, and leaves the crypto figure its own row", async () => {
+    render(await WorldBoardLoader({
+      load: async () => gaugesBoard(), loadMood: async () => ({ index: 23, label: 'Extreme Fear', capturedAt: '2026-12-20T22:17:00Z' }),
+      loadShares: async () => ({ status: 'ok', latest: FOUR, before: DAY_BEFORE }),
+    }));
+    const shares = screen.getByRole('region', { name: 'US shares' });
+    expect(within(shares).getByRole('img', { name: 'Market mood is 39 out of 100, Nervous' })).toBeTruthy();
+    expect(shares.textContent).toContain('A mood gauge, not a signal to buy or sell.');
+    expect(shares.textContent).toContain("Wed 23 Dec close · Lyra's sum from Yahoo Finance closes");
+    expect(within(shares).getByRole('link', { name: /Market mood/ }).getAttribute('href')).toBe('/world/mood');
+    expect(shares.textContent).toContain('From 4 of 5 parts');
+    expect(shares.textContent).not.toContain('Crypto');
+    expect(card('Rates, currencies, commodities').textContent).toContain('23 Extreme Fear');
+  });
+
+  it('draws the board without Market mood when it has no reading, fails, or is slow', async () => {
+    const reads = [
+      async () => ({ status: 'ok' as const, latest: THREE, before: FIVE }), async () => ({ status: 'failed' as const }), async () => ({ status: 'empty' as const }),
+      async () => { throw new Error('down'); }, () => new Promise<never>(() => {}),
+    ];
+    for (const loadShares of reads) {
+      render(await WorldBoardLoader({ load: async () => gaugesBoard(), loadMood: async () => null, loadShares, moodWaitMs: 5 }));
+      expect(card('Rates, currencies, commodities')).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'US shares' })).toBeNull();
+      cleanup();
+    }
   });
 
   it('keeps the board when the mood figure cannot be read', async () => {

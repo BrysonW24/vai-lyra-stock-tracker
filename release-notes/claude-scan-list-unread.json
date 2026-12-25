@@ -1,0 +1,5 @@
+{
+  "title": "Advanced says when the scan list could not be read",
+  "highlights": ["On Advanced, the Scan list row now says Could not be read when your names could not be read. It used to show no count and no reason."],
+  "bump": "patch"
+}

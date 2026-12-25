@@ -10,14 +10,14 @@ import { SimulationLab } from '@/components/simulation/SimulationLab';
 import { readTradePlan } from '@/lib/ai/tools';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import type { TradePlan } from '@/lib/edge/trade-plan';
-import { fxRate } from '@/lib/fx';
 import { changesMoney } from '@/lib/symbols';
 import { checkTrade } from '@/lib/trade-check';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
 vi.mock('@/lib/ai/user-context', async (original) => ({ ...(await original<object>()), getUserConstraints: vi.fn() }));
-vi.mock('@/lib/fx', async (original) => ({ ...(await original<object>()), fxRate: vi.fn() }));
+// Ask converts at the rate that comes with the page data: 1.5 Australian dollars for one US dollar here.
+vi.mock('@/lib/data', async (original) => ({ ...(await original<object>()), getDashboardData: async () => ({ signals: [], fx: { asOf: '24 Dec', usdPer: { AUD: 1 / 1.5 } } }) }));
 
 beforeEach(installMemoryStorage);
 afterEach(cleanup);
@@ -47,7 +47,6 @@ describe('the rule', () => {
 describe("Ask's plan", () => {
   it.each(CASES)('%s account, %s: %s', async (account, symbol, changes) => {
     vi.mocked(getUserConstraints).mockResolvedValue({ cashAvailable: 10_000, baseCurrency: account, maxPositionSizePct: 20 } as never);
-    vi.mocked(fxRate).mockImplementation(async (from, to) => ({ rate: from === 'USD' ? 1.5 : 0.6667, from, to, session: '2026-12-24' }));
     const result = await readTradePlan({ symbol, entryPrice: 100, stopPrice: 90 }) as unknown as { plan: TradePlan };
     expect(result.plan.shares).toBeGreaterThan(0);
     expect(result.plan.cost.fx > 0).toBe(changes);

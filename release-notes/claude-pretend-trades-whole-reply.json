@@ -1,0 +1,7 @@
+{
+  "title": "Your pretend trades are shown whole or not at all",
+  "highlights": [
+    "On Track Record, if only part of your pretend trades could be read, the card now says it could not be read and offers to try again, where the page could have stopped working."
+  ],
+  "bump": "patch"
+}

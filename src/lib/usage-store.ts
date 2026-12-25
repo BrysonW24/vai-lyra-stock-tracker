@@ -31,6 +31,18 @@ export function getUsage(): UsageRecord {
   }
 }
 
+/** False when this browser's storage did not open, or what it holds is not a record. A browser with nothing kept reads fine. */
+export function usageReadable(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (raw) JSON.parse(raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function save(rec: UsageRecord): void {
   if (typeof window === 'undefined') return;
   try {

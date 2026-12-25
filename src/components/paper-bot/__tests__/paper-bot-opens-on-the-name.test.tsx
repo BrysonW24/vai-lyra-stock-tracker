@@ -87,7 +87,7 @@ describe('the Paper Bot opened from a link that names a company', () => {
       const start = readPaperBotStart(paramsOf(candidate.paperBot.route));
       render(<PaperBotView start={start ?? undefined} />);
 
-      expect(screen.getByRole('heading', { level: 1, name: 'Paper trade' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: 'Practice trade' })).toBeTruthy();
       expect(field('Ticker').value).toBe(candidate.symbol);
       expect(field('Shares').value).toBe(String(candidate.paperBot.defaultQuantity));
       // Opening the draft sends nothing to the Paper Bot: no proposal, approval, fill or typed command.
@@ -108,7 +108,7 @@ describe('the Paper Bot opened from a link that names a company', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Practice account' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Ticker' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Propose a paper trade/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Propose a practice trade/ }));
     expect(field('Ticker').value).toBe('NVDA');
     expect(field('Shares').value).toBe('10');
   });

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, unknown>;
-const db = vi.hoisted(() => ({ holdings: [] as Record<string, unknown>[], sold: [] as Record<string, unknown>[], fail: {} as Record<string, unknown> }));
+const db = vi.hoisted(() => ({ holdings: [] as Record<string, unknown>[], sold: [] as Record<string, unknown>[], fail: {} as Record<string, unknown>, asked: [] as unknown[] }));
 
 vi.mock('@/lib/supabase/ticker', () => ({ ensureTickerExists: async (symbol: string) => ({ ok: true, symbol: symbol === 'ZZR' ? 'ZZR.AX' : symbol }) }));
 vi.mock('@/lib/supabase/server', () => {
@@ -13,9 +13,9 @@ vi.mock('@/lib/supabase/server', () => {
     let act = () => ({ data: db.sold.filter((row) => tests.every((test) => test(row))), error: db.fail.select ?? null }) as { data: unknown; error: unknown };
     const query = {
       select: () => query,
-      eq: (column: string, value: unknown) => (tests.push((row) => row[column] === value), query),
+      eq: (column: string, value: unknown) => (db.asked.push(value), tests.push((row) => row[column] === value), query),
       is: (column: string, value: unknown) => (tests.push((row) => (row[column] ?? null) === value), query),
-      in: (column: string, values: unknown[]) => (tests.push((row) => values.includes(row[column])), query),
+      in: (column: string, values: unknown[]) => (db.asked.push(...values), tests.push((row) => values.includes(row[column])), query),
       order: () => query,
       range: (from: number, to: number) => {
         const all = act();
@@ -60,7 +60,7 @@ const send = async (sales: unknown, holdings: unknown[] = [lot]) =>
   (await POST(new Request('http://x/api/portfolio/import', { method: 'POST', body: JSON.stringify({ holdings, sales }) }) as never)).json();
 const live = () => db.sold.filter((row) => !row.undone_at);
 
-beforeEach(() => Object.assign(db, { holdings: [], sold: [], fail: {} }));
+beforeEach(() => Object.assign(db, { holdings: [], sold: [], fail: {}, asked: [] }));
 
 describe('POST /api/portfolio/import with sales', () => {
   it('keeps a sale as the reader\'s own, and counts the file sent again once', async () => {
@@ -107,10 +107,32 @@ describe('POST /api/portfolio/import with sales', () => {
     expect(await send([], [])).toMatchObject({ ok: false });
   });
 
-  it('does not keep a sale with no purchase, whatever sends it', async () => {
-    const [row] = soldLots([sale()]);
-    expect((await send([{ ...row, boughtOn: null, cost: null }])).sales).toEqual({ added: 0, already: 0, lost: ['ZZA.AX'] });
-    expect(db.sold).toEqual([]);
+  it('keeps a sale with no purchase as one whole row, once, and a piece of one not at all', async () => {
+    const bare = soldLots([], [sale({ pieces: [] })]);
+    expect((await send(bare)).sales).toEqual({ added: 1, already: 0, noPurchase: ['ZZA.AX'], lost: [] });
+    expect(db.sold).toMatchObject([{ user_id: 'u1', symbol: 'ZZA.AX', quantity: 10, bought_on: null, cost: null, sold_on: '2026-05-04', proceeds: 1490, source: 'import', piece: 1 }]);
+    expect((await send(bare)).sales).toEqual({ added: 0, already: 1, noPurchase: ['ZZA.AX'], lost: [] });
+    expect(db.sold).toHaveLength(1);
+    const [row] = soldLots([sale({ symbol: 'ZZB.AX' })]);
+    expect((await send([{ ...row, cost: null }, { ...row, boughtOn: null, cost: null, piece: 2 }])).sales).toEqual({ added: 0, already: 0, lost: ['ZZB.AX'] });
+    expect(db.sold).toHaveLength(1);
+  });
+
+  it('puts the purchase in the place of a sale kept with none, and removes nothing', async () => {
+    await send(soldLots([], [sale({ pieces: [] })]));
+    expect((await send(soldLots([sale()]))).sales).toEqual({ added: 0, already: 1, lost: [] });
+    expect(db.sold).toHaveLength(2);
+    expect(db.sold.filter((row) => !row.undone_at)).toMatchObject([{ bought_on: '2025-02-03', cost: 1010 }]);
+    // The short file again: the purchase stays, and the answer names no sale as having none.
+    expect((await send(soldLots([], [sale({ pieces: [] })]))).sales).toEqual({ added: 0, already: 1, lost: [] });
+    expect(db.sold).toHaveLength(2);
+  });
+
+  it('never asks the database by a share name, which would be in the address of the request', async () => {
+    await send(soldLots([sale()], [sale({ symbol: 'ZZB.AX', pieces: [] })]));
+    await send(soldLots([earlier], [sale({ symbol: 'ZZB.AX', pieces: [] })]));
+    expect(db.asked.length).toBeGreaterThan(0);
+    expect(db.asked.filter((value) => typeof value === 'string' && /^ZZ/.test(value))).toEqual([]);
   });
 
   it('marks a sale undone, and removes nothing, when a longer file shows earlier purchases for it', async () => {

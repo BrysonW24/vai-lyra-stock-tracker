@@ -21,9 +21,9 @@ beforeEach(() => {
   }));
 });
 /** The fx endpoint answers with this AUD-per-USD close of 17 Jul; everything else as before. */
-function withRate(audPerUsd: number | null) {
+function withRate(audPerUsd: number | null, source?: string) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url === '/api/portfolio/fx') return { ok: true, json: async () => ({ audPerUsd, rateSession: audPerUsd ? '2026-07-17' : null }) };
+    if (url === '/api/portfolio/fx') return { ok: true, json: async () => ({ audPerUsd, rateSession: audPerUsd ? '2026-07-17' : null, ...(source ? { source } : {}) }) };
     if (url === '/api/trades') return { json: async () => ({ demo: true }) };
     if (url === '/api/trades/reasons') return { json: async () => ({ ok: true, reasons: [] }) };
     return { json: async () => ({ valid: true, price: 150 }) };
@@ -168,6 +168,16 @@ describe('the Trade log, as drawn', () => {
     await logBuy('1');
     await screen.findByText(/Logged: bought 1 NVDA/);
     expect(screen.getByText('A$231.60 of your cash, at 1.544 AUD per USD (Yahoo Finance, Fri 17 Jul)')).toBeTruthy();
+  });
+
+  it("names on a logged row the source saved with the trade's rate, whoever published it", async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 10000 } });
+    withRate(1.544, 'European Central Bank');
+    render(<TradeLogView />);
+    await logBuy('1');
+    await screen.findByText(/Logged: bought 1 NVDA/);
+    expect(screen.getByText('A$231.60 of your cash, at 1.544 AUD per USD (European Central Bank, Fri 17 Jul)')).toBeTruthy();
+    expect(screen.queryByText(/Yahoo Finance, Fri 17 Jul/)).toBeNull();
   });
 
   it('says on the form and on the row when there is no rate, and leaves the cash alone', async () => {

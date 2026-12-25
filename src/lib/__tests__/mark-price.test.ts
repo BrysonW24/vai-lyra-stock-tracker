@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { markPrice } from '@/lib/mark-price';
+import { markPrice, markSessions, markSourceWords } from '@/lib/mark-price';
 
 const dashboard = vi.hoisted(() => ({ signals: [{ symbol: 'NVDA', close: 180, sample: true }] as Array<{ symbol: string; close: number; sample?: boolean }> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => dashboard }));
@@ -27,5 +27,45 @@ describe('paper marks', () => {
     dashboard.signals = [{ symbol: 'NVDA', close: 120 }];
     const [position] = (await getPaperAccountSummary()).positions;
     expect(position.currentPrice).toBe(120);
+  });
+});
+
+describe('where a marked price is from', () => {
+  const now = new Date('2026-12-25T10:00:00Z');
+  const us = { market: 'US', open: false, day: '2026-12-24' };
+  const asx = { market: 'ASX', open: false, day: '2026-12-25' };
+
+  it('names Yahoo Finance and the one close every name shares', () => {
+    expect(markSourceWords([us], now)).toBe("Prices: Yahoo Finance, Thursday's close");
+    expect(markSourceWords([{ ...us, open: true }, { ...asx, open: true }], now)).toBe('Prices: Yahoo Finance, session open');
+  });
+  it('names each exchange once where their closes differ', () => {
+    expect(markSourceWords([us, asx], now)).toBe("Prices: Yahoo Finance, US Thursday's close, ASX Friday's close");
+    expect(markSourceWords([us, { ...asx, open: true }], now)).toBe("Prices: Yahoo Finance, US Thursday's close, ASX session open");
+  });
+  it('gives both days when one exchange has prices from two days', () => {
+    expect(markSourceWords([{ ...us, oldest: '2026-12-21' }], now)).toBe('Prices: Yahoo Finance, closes from Monday to Thursday');
+    expect(markSourceWords([{ ...us, oldest: '2026-12-21' }, asx], now)).toBe("Prices: Yahoo Finance, US closes from Monday to Thursday, ASX Friday's close");
+    expect(markSourceWords([{ ...us, open: true, oldest: '2026-12-21' }], now)).toBe("Prices: Yahoo Finance, session open, the oldest from Monday's close");
+  });
+  it('finds the older day when two marked names on one exchange were last priced on different days', () => {
+    const row = (symbol: string, sessionDate: string) => ({ symbol, close: 100, sessionDate, priceFinal: true });
+    const signals = [row('NVDA', '2026-12-24'), row('AMD', '2026-12-21'), row('MSFT', '2026-12-18')] as never;
+    expect(markSessions({ signals, unavailable: false }, ['NVDA', 'AMD'])).toEqual([{ market: 'US', open: false, day: '2026-12-24', oldest: '2026-12-21' }]);
+    expect(markSessions({ signals, unavailable: false }, ['NVDA'])).toEqual([{ market: 'US', open: false, day: '2026-12-24' }]);
+  });
+  it('names no day for an exchange where one marked name has none', () => {
+    const signals = [{ symbol: 'NVDA', close: 100, sessionDate: '2026-12-24', priceFinal: true }, { symbol: 'AMD', close: 100 }, { symbol: 'BHP.AX', close: 40 }] as never;
+    expect(markSessions({ signals, unavailable: false }, ['NVDA', 'AMD'])).toEqual([{ market: 'US', open: false, day: '2026-12-24', undated: true }]);
+    expect(markSessions({ signals, unavailable: false }, ['BHP.AX'])).toEqual([{ market: 'ASX', open: false, day: '', undated: true }]);
+    expect(markSourceWords([{ ...us, undated: true }], now)).toBe('Prices: Yahoo Finance, the day was not read for every price');
+    expect(markSourceWords([us, { market: 'ASX', open: false, day: '', undated: true }], now)).toBe("Prices: Yahoo Finance, US Thursday's close, ASX the day was not read for every price");
+  });
+  it('names the older day while the exchange is open, and from a fortnight back', () => {
+    const signals = [{ symbol: 'NVDA', close: 100, sessionDate: '2026-12-24', priceFinal: false }, { symbol: 'AMD', close: 100, sessionDate: '2026-12-11', priceFinal: true }] as never;
+    expect(markSessions({ signals, unavailable: false }, ['NVDA', 'AMD'])).toEqual([{ market: 'US', open: true, day: '2026-12-24', oldest: '2026-12-11' }]);
+  });
+  it('says nothing when no price has a day', () => {
+    expect(markSourceWords([], now)).toBeNull();
   });
 });

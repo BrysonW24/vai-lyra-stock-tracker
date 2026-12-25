@@ -5,7 +5,7 @@ import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/live-signals', () => ({ recentCloses: read }));
-import { readWatchLines, WATCH_LINE_DAYS, WATCH_LINES_READ } from '@/lib/watch-lines';
+import { readScanLines, readWatchLines, WATCH_LINE_DAYS, WATCH_LINES_READ } from '@/lib/watch-lines';
 
 const NOW = Date.parse('2026-12-23T21:30:00Z');
 const CLOSES = [{ day: '2026-12-22', close: 10 }, { day: '2026-12-23', close: 11 }];
@@ -58,5 +58,37 @@ describe('readWatchLines', () => {
   it('with no account it takes no notice of a watchlist, which is on the reader’s device', async () => {
     await readWatchLines(account([one('AAA', 90, { scoredOn: undefined })], ['AAA'], { mode: 'solo' }), NOW);
     expect(read.mock.calls.map(([symbol]) => symbol)).toEqual(['AAA']);
+  });
+});
+
+describe('readScanLines', () => {
+  beforeEach(() => read.mockReset().mockResolvedValue(CLOSES));
+
+  it('reads every name with a score, twelve at a time, and gives the closes alone', async () => {
+    let now = 0;
+    let most = 0;
+    read.mockImplementation(async () => {
+      most = Math.max(most, ++now);
+      await Promise.resolve();
+      now--;
+      return CLOSES;
+    });
+    const lines = await readScanLines(account(Array.from({ length: 30 }, (_, index) => one(`S${index}`, 50))), NOW);
+    expect(Object.keys(lines)).toHaveLength(30);
+    expect(lines.S29).toEqual([10, 11]);
+    expect(most).toBe(12);
+  });
+
+  it('leaves out a sample row and a name that could not be read', async () => {
+    read.mockImplementation(async (symbol: string) => {
+      if (symbol === 'BAD') throw new Error('no answer');
+      return CLOSES;
+    });
+    expect(Object.keys(await readScanLines(account([one('BAD', 95), one('EXAMPLE', 93, { sample: true }), one('GOOD', 90)]), NOW))).toEqual(['GOOD']);
+  });
+
+  it('asks for nothing when the dashboard itself could not be read', async () => {
+    expect(await readScanLines(account([one('AAA', 90)], [], { unavailable: true }), NOW)).toEqual({});
+    expect(read).not.toHaveBeenCalled();
   });
 });

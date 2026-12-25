@@ -4,6 +4,7 @@
  * the same PIN checks, then help as four tiles with the tour and the release notes.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { TOUR_REPLAY_KEY } from '@/components/ProductTour';
@@ -24,6 +25,26 @@ async function page() {
 }
 
 describe('Advanced layout', () => {
+  it('says the scan list could not be read, and still opens it, when there is no count', async () => {
+    const { AccountSettings } = await import('@/components/AccountSettings');
+    render(<AccountSettings section="advanced" scanCount={null} />);
+    const row = screen.getByRole('link', { name: /^Scan list/ });
+    expect(row.textContent).toContain('Could not be read');
+    expect(row.getAttribute('href')).toBe('/settings');
+  });
+
+  it('says neither On nor Off for Device lock before this device has been read', async () => {
+    const { AccountSettings } = await import('@/components/AccountSettings');
+    // The first paint comes from the server, which cannot know this device's lock.
+    const first = renderToString(<AccountSettings section="advanced" scanCount={62} />);
+    expect(first).toContain('Device lock');
+    expect(first).not.toMatch(/>(On|Off)</);
+    // Once read, the row says which.
+    await page();
+    const lock = screen.getByRole('button', { name: 'Device lock' });
+    expect((lock.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)).toEqual(['Off']);
+  });
+
   it('lists Device lock with its state, the scan list, and the four Help tiles', async () => {
     await page();
     const lock = screen.getByRole('button', { name: 'Device lock' });

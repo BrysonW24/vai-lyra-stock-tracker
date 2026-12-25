@@ -29,7 +29,7 @@ const ATTENTION_WEIGHT = 0.5;
 const UNDATED_RECENCY = 45;
 
 const EARLY_STAGES: LifecycleStage[] = ['concept', 'funded', 'contracted'];
-const LATE_STAGES: LifecycleStage[] = ['scaling', 'crowded'];
+export const LATE_STAGES: LifecycleStage[] = ['scaling', 'crowded'];
 
 // --- Inputs (pure; the repo maps DB rows onto these) ---------------------------------------------
 

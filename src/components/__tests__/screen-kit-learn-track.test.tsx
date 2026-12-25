@@ -18,7 +18,7 @@ describe('LessonCard progress, the open track bar', () => {
     const line = screen.getByRole('heading', { name: 'Trade with a calm head.' });
     const bar = line.nextElementSibling!;
     expect(bar.getAttribute('aria-hidden')).toBe('true');
-    expect(classes(bar)).toEqual(expect.arrayContaining(['mt-[10px]', 'h-[8px]', 'rounded-full', 'bg-well', 'overflow-hidden']));
+    expect(classes(bar)).toEqual(expect.arrayContaining(['mt-[10px]', 'h-[8px]', 'rounded-full', 'bg-track', 'overflow-hidden']));
     const fill = bar.firstElementChild as HTMLElement;
     expect(classes(fill)).toEqual(expect.arrayContaining(['h-full', 'rounded-full', 'bg-blue']));
     expect(fill.style.width).toBe('40%');

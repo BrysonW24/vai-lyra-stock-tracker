@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /*
- * Tailwind mirror of the LYRA DESIGN TOKENS - v1.6.0 (2026-12-24).
+ * Tailwind mirror of the LYRA DESIGN TOKENS - v1.7.0 (2026-12-25).
  * Source of truth: lyra-ux/TOKENS.md + src/styles/lyra-tokens.css (same version).
  * v1.1.0 THEMING: colours reference the token RGB-channel vars via
  * `rgb(var(--lyra-x-rgb) / <alpha-value>)` - this keeps opacity modifiers (bg-panel/60)
@@ -36,6 +36,8 @@ const config: Config = {
           deep: 'rgb(var(--lyra-panel-deep-rgb) / <alpha-value>)',
         },
         well: 'rgb(var(--lyra-well-rgb) / <alpha-value>)',
+        // The empty part of a bar or a step strip.
+        track: 'rgb(var(--lyra-track-rgb) / <alpha-value>)',
         line: {
           DEFAULT: 'rgb(var(--lyra-line-rgb) / <alpha-value>)',
           strong: 'rgb(var(--lyra-line-strong-rgb) / <alpha-value>)',

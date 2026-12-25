@@ -6,7 +6,8 @@ const path = require('path');
 // (TradingView widget, Google favicons, Supabase, Vercel analytics) and tighten before flipping
 // to enforcing. Sources reflect what the app actually loads:
 //   - script/frame: TradingView embed widget    - img: data + https favicons/logos
-//   - connect: Supabase (REST + realtime WS) + Vercel insights   - style: Next.js inline styles
+//   - connect: Supabase (REST + realtime WS) + Vercel insights + Sentry (the browser sends to it
+//     directly) + Open-Meteo (the weather line)   - style: Next.js inline styles
 // AI provider calls are server-side (never browser), so no provider host is needed in connect-src.
 const cspReportOnly = [
   "default-src 'self'",
@@ -17,8 +18,10 @@ const cspReportOnly = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.tradingview.com https://*.vercel-insights.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.tradingview.com https://*.vercel-insights.com https://*.sentry.io https://*.open-meteo.com",
   "frame-src https://*.tradingview.com https://www.tradingview-widget.com",
+  // Where the reports go (src/app/api/csp-report).
+  "report-uri /api/csp-report",
 ].join('; ');
 
 // Baseline security headers (Phase 9 hardening). Applied to every route.

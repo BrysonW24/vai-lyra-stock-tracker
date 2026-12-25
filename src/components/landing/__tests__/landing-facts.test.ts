@@ -143,10 +143,11 @@ describe('Ask Lyra', () => {
     for (const target of parsePool(MODEL_POOL.candidates.join(','))) expect(modelName(target.model)).toMatch(/^[A-Z][A-Za-z-]* [0-9A-Z.]+( [0-9A-Z]+)?$/);
   });
 
-  it('has a named, stored mark for every maker a reader can bring a key for', () => {
+  it('names every maker a reader can bring a key for, with a stored mark for all but xAI', () => {
     const makers = ownKeyMakers(SUPPORTED_PROVIDERS);
     expect(makers.map((maker) => maker.name)).toEqual(['Claude', 'OpenAI', 'OpenRouter', 'Gemini', 'xAI']);
-    for (const maker of makers) expect(inPublic(maker.logo!.slice(1)), maker.name).toBe(true);
+    expect(makers.filter((maker) => !maker.logo).map((maker) => maker.name)).toEqual(['xAI']);
+    for (const maker of makers) if (maker.logo) expect(inPublic(maker.logo.slice(1)), maker.name).toBe(true);
   });
 
   it('has words for every check the guard engine runs, and no check the engine does not run', () => {

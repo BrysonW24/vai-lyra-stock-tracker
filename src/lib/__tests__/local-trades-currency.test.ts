@@ -33,13 +33,16 @@ function makeWindow() {
   };
 }
 
+/** What the rate's reply says about its source, beside the rate. Empty is a reply from before it said. */
+let rateSource: { source?: unknown } = {};
+
 /** The quote is 150 in `quoteCurrency` (none when null); the rate is `audPerUsd` AUD per USD, read 17 Jul. */
 function stub(audPerUsd: number | null, quoteCurrency: string | null = 'USD') {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
       url === '/api/portfolio/fx'
-        ? { ok: true, json: async () => ({ audPerUsd, rateSession: audPerUsd ? '2026-07-17' : null }) }
+        ? { ok: true, json: async () => ({ audPerUsd, rateSession: audPerUsd ? '2026-07-17' : null, ...rateSource }) }
         : { ok: true, json: async () => ({ valid: true, price: 150, ...(quoteCurrency ? { currency: quoteCurrency } : {}) }) },
     ),
   );
@@ -56,11 +59,30 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-07-20T00:00:00Z') });
 });
 afterEach(() => {
+  rateSource = {};
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('a trade in another currency than the saved cash', () => {
+  it("keeps the rate's source on the log as the rate's reply named it", async () => {
+    cash(10_000, 'AUD');
+    rateSource = { source: 'Yahoo Finance' };
+    stub(1.544);
+    expect(await buy('NVDA', 10)).toMatchObject({ fx_rate: 1.544, fx_session: '2026-07-17', fx_source: 'Yahoo Finance' });
+  });
+
+  it('keeps no source when the reply names none, or names something that is not plain words: none is filled in', async () => {
+    for (const source of [undefined, null, 42, '', '<b>Yahoo</b>', 'x'.repeat(80)]) {
+      cash(10_000, 'AUD');
+      rateSource = source === undefined ? {} : { source };
+      stub(1.544);
+      const log = await buy('NVDA', 1);
+      expect(log?.fx_rate, String(source)).toBe(1.544);
+      expect(log && 'fx_source' in log, String(source)).toBe(false);
+    }
+  });
+
   it('takes the converted amount: A$10,000 less 10 NVDA at US$150 at 1.5440 is A$7,684, with the rate and its day on the log', async () => {
     cash(10_000, 'AUD');
     stub(1.544);

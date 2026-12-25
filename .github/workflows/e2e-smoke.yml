@@ -20,11 +20,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  e2e:
+  # The suite runs as three jobs side by side, because one job no longer finished it: on 26 Dec 2026 it was cut at
+  # 25 minutes with about 1,100 of 1,163 tests done. `e2e` below is the one name to wait for.
+  e2e-tests:
+    name: end to end tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      # One red part does not stop the others, so every failing test shows in one run.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
+      # Each failure's text is printed when it happens, not only at the end, so a part that is cut still says why.
+      PLAYWRIGHT_LIST_PRINT_FAILURES_INLINE: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-app
@@ -32,12 +42,18 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Build (demo mode)
         run: npm run build
+      # Playwright splits the tests itself, and the split comes from the number of jobs above. Adding or removing a
+      # part re-splits every test, so none can be left out.
       - name: Smoke test
-        run: npm run test:e2e
+        env:
+          INDEX: ${{ strategy.job-index }}
+          PARTS: ${{ strategy.job-total }}
+        run: npm run test:e2e -- --shard="$((INDEX + 1))/$PARTS"
+      # A part cut by its time limit is cancelled, not failed, so both are named.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() || cancelled()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             playwright-report
             test-results
@@ -46,10 +62,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: import-shots
+          name: import-shots-${{ matrix.part }}
           path: import-shots
           if-no-files-found: ignore
           retention-days: 7
+
+  # `always()` matters: without it a failed part would leave this job skipped, and GitHub counts a
+  # skipped check as passed. A part that failed, was cancelled or never ran makes it red.
+  e2e:
+    if: always()
+    needs: [e2e-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          TESTS: ${{ needs.e2e-tests.result }}
+        run: |
+          echo "end to end tests=$TESTS"
+          [ "$TESTS" = success ]
 
   # A red browser run on main pages the operator, as ci.yml does.
   notify:

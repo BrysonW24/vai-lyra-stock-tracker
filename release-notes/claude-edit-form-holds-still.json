@@ -1,0 +1,7 @@
+{
+  "title": "Edit on the Watchlist brings the form into view and keeps it there",
+  "highlights": [
+    "Edit and Set level now bring the whole form above the bottom bar, and it stays there while your prices are still loading."
+  ],
+  "bump": "patch"
+}

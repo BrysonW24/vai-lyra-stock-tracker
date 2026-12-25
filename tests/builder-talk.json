@@ -46,7 +46,7 @@
   "src/lib/ai/system-card.ts": 2,
   "src/lib/capex-events.ts": 1,
   "src/lib/circle/handle.ts": 2,
-  "src/lib/demo-data.ts": 8,
+  "src/lib/demo-data.ts": 7,
   "src/lib/emerging-winner/demo.ts": 3,
   "src/lib/findings/genui.ts": 2,
   "src/lib/ipos.ts": 1,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent } from '@/lib/calendar';
-import { nextRows } from '@/lib/next-rows';
+import { nextRows, pastLimit } from '@/lib/next-rows';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import { needsALook, type LookInput } from '@/lib/portfolio-look';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -57,7 +57,9 @@ describe('needs a look', () => {
     const card = look({ holdings, calendar, reader });
     expect(said(card)[0]).toContain('CBA.AX is 38% of your portfolio');
     expect(said(card)[1]).toContain('NVDA reports in 6 days');
-    const home = nextRows({ ...reader, ...calendar, holdings, watchlist: [], watchedSymbols: [], now: NOW }).rows.map((row) => row.text);
+    const onHome = { ...reader, ...calendar, holdings, watchlist: [], watchedSymbols: [], now: NOW };
+    // A limit passed has a card of its own there, in the same words.
+    const home = [...pastLimit(onHome).map(({ symbol, said: share }) => `${symbol} is ${share}% of your portfolio`), ...nextRows(onHome).rows.map((row) => row.text)];
     expect(home).toEqual(expect.arrayContaining(card.rows.map((row) => row.text)));
   });
 

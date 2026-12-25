@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildRun, modelOn, verticalOptions, getModel, RECOMMENDED_CONFIG, LAB_MODELS, type LabConfig, type RunData } from '../lab';
+import { buildRun, modelOn, RunStopped, verticalOptions, getModel, RECOMMENDED_CONFIG, LAB_MODELS, type LabConfig, type RunData } from '../lab';
+import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import type { SignalRow } from '@/types/scanner';
 import type { EmergingWinnerResult, EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
@@ -345,5 +346,44 @@ describe('lab metadata', () => {
     const opts = verticalOptions(getModel('emerging'), d);
     expect(opts.find((o) => o.label === 'Quantum')?.count).toBe(2);
     expect(opts.find((o) => o.label === 'Robotics')?.count).toBe(0);
+  });
+});
+
+describe('buildRun - a run that stops', () => {
+  const sample = (queue: unknown[]) => ({ signals: [], tickers: [], ew: { ...DEMO_QUEUE, queue }, watchlist: [], portfolio: [], generatedFrom: 'demo' }) as unknown as RunData;
+  const without = (part: string) => DEMO_QUEUE.queue.map((r, i) => (i === 0 ? { ...r, [part]: undefined } : r));
+  const stopped = (config: LabConfig, data: RunData): RunStopped => {
+    try {
+      buildRun(config, data);
+    } catch (error) {
+      if (error instanceof RunStopped) return error;
+      throw error;
+    }
+    throw new Error('the run finished');
+  };
+
+  it.each([
+    ['domains', 1, 'Domain scores', null],
+    ['analogues', 3, 'Past look-alikes', 3],
+    ['risk', 5, 'Risk gates', 3],
+    ['timing_state', 6, 'Timing and network', 3],
+  ])('with no %s stored for one company, it stops at step %i, %s', (part, at, label, reviewed) => {
+    const run = stopped(RECOMMENDED_CONFIG, sample(without(part)));
+    expect([run.at, run.steps[run.at - 1]!.label, run.reviewed]).toEqual([at, label, reviewed]);
+    expect(run.done.map((s) => s.id)).toEqual(run.steps.slice(0, at - 1).map((s) => s.id));
+  });
+
+  it('names the step on the radar too', () => {
+    const signals = [sig('AAA', 60), sig('BBB', 50, { explanation: undefined })];
+    const run = stopped({ ...RECOMMENDED_CONFIG, modelKey: 'oversold', outcomeKey: 'recovery-score', universeKey: 'tracked' }, { ...sample([]), signals });
+    expect([run.at, run.steps.length, run.reviewed]).toEqual([4, 4, 2]);
+  });
+
+  it('names the highest resemblance, whatever the list is ranked by', () => {
+    const top = [...DEMO_QUEUE.queue].sort((a, b) => b.winner_similarity - a.winner_similarity)[0]!.symbol;
+    for (const { key } of getModel('emerging').outcomes) {
+      const run = buildRun({ ...RECOMMENDED_CONFIG, universeKey: 'tracked', outcomeKey: key }, sample(DEMO_QUEUE.queue));
+      expect(run.stages[1]!.logs!.join(' ')).toContain(`Highest resemblance: ${top} at`);
+    }
   });
 });

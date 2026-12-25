@@ -1,6 +1,6 @@
 /**
- * A small chart for each holding on Portfolio (portfolio-v3.html): what each tile prints and draws, over the period
- * picked on the first card. Pure, so it can be checked by hand; the kit's `HoldingTiles` draws it.
+ * A small chart for each holding on Portfolio (portfolio-v3.html, and portfolio-sparks-v3.html for the two days under
+ * each line): what each tile prints and draws, over the period picked on the first card. Pure, so it can be checked by hand; the kit's `HoldingTiles` draws it.
  *
  * Each tile is worked out on its own holding: its price in its own currency, over its own trading days. So no
  * exchange rate is needed, and one holding that cannot be drawn never costs another its line.
@@ -119,6 +119,9 @@ export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenO
       // Green or red only where the move itself is printed.
       dayTone: move === null || !dayWords.includes('%') ? 'flat' : tone(move),
       values: line && !short ? line.points : undefined,
+      // The line's own first and last day, named under it (portfolio-sparks-v3.html): a reader could not tell whether a
+      // line was this week. The day it really starts on, which is later for a share bought or first priced part way through.
+      days: line && !short ? { from: line.from, to: line.to } : undefined,
       // Since bought, 0% is the price paid, which is seldom the first close.
       start: span === 'Bought' ? 0 : undefined,
       slot: slotOf(symbol),

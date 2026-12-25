@@ -1,0 +1,5 @@
+{
+  "title": "Device lock no longer flashes Off",
+  "highlights": ["On Advanced, the Device lock row said Off for a moment before it was read, even with the lock on. It now waits until it knows."],
+  "bump": "patch"
+}

@@ -8,6 +8,20 @@ import type { UserConstraints } from '@/lib/ai/user-context';
 import { ACCOUNT_UNREAD, leavingOut, reconcileStatedVsRevealed, type Reconciliation } from '@/lib/twin/reconcile';
 import { SIGNAL_KIND_LABEL, type SignalKind } from '@/lib/signal-intelligence';
 
+/** One of the reader's own practice trades, as the claim about their risk counted it. */
+export interface TwinPracticeTrade {
+  symbol: string;
+  /** Its first day, YYYY-MM-DD. Null when the row holds none. */
+  day: string | null;
+  /** What was paid, in `currency`. Null when the row holds no size. A null currency is one Lyra cannot name. */
+  size: number | null;
+  currency: string | null;
+  /** The size as a percent of the practice account. Null when either is unknown. */
+  sizePct: number | null;
+  /** The company was already scaling or crowded: the other thing the claim counts. */
+  late: boolean;
+}
+
 export interface TwinReflection {
   hasEnoughData: boolean;
   headline: string;
@@ -20,6 +34,11 @@ export interface TwinReflection {
   topSignalKinds: Array<{ key: SignalKind; label: string; count: number }>;
   stageLean: TwinProfile['revealedRisk']['stageLean'];
   interactions: number;
+  /**
+   * The practice trades the comparison rests on, largest first. Only on the reader's own page: absent on anything a
+   * model is given, which never reads a practice trade.
+   */
+  practiceTrades?: TwinPracticeTrade[];
 }
 
 export function buildReflection(profile: TwinProfile, stated: UserConstraints | null): TwinReflection {

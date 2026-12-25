@@ -214,6 +214,7 @@ async function gate(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // api/csp-report is left out: a browser posts policy reports there in the background, with no reader behind it.
+    '/((?!_next/static|_next/image|api/csp-report|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

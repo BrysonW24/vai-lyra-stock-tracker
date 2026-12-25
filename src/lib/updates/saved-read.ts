@@ -10,52 +10,19 @@
  * given a short limit, as the store is, so neither a publish nor a page ever waits on it. A row is the read as everyone sees it,
  * with nothing personal in it. Server only: the table has no policy, so only the service role reads it.
  */
-import { z } from 'zod';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { COPY_LIMIT_MS, Saved, within, type Answer } from '@/lib/updates/saved-read-shape';
 import type { PublishedRead } from '@/lib/updates/store';
 
+export { COPY_LIMIT_MS };
+
 const TABLE = 'published_reads';
-/** A session is its New York day. */
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** How long the database is given. The page is already showing trouble when it asks; a publish must not wait. */
-export const COPY_LIMIT_MS = 1_500;
-
-/** `work`, or a refusal once `ms` has passed: a database that never answers is one that failed. */
-async function within<T>(ms: number, work: PromiseLike<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      work,
-      new Promise<never>((_, refuse) => {
-        timer = setTimeout(() => refuse({ code: 'timed_out' }), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-type Answer = { data?: unknown; error?: { code?: string } | null };
 
 /** The outcome only: never the read's words. */
 function note(event: string, error: unknown): void {
   console.warn(JSON.stringify({ at: 'published_reads', event, code: (error as { code?: string } | null)?.code ?? 'error' }));
 }
-
-/** A row is only shown when it is a whole read: a damaged one is no read, never half of one. */
-const Saved = z.object({
-  kind: z.literal('market_read'),
-  session: z.string().regex(DAY_RE),
-  factsHash: z.string(),
-  publishedAt: z.string().min(1),
-  updatedAt: z.string().optional(),
-  figures: z.array(z.object({ title: z.string(), lines: z.array(z.string()) })),
-  prose: z.string().nullable(),
-  proseNote: z.string().nullable(),
-  writer: z.object({ provider: z.string(), model: z.string() }).nullable(),
-});
 
 /** Keep a copy of a read that has just been published. True when the row was written. */
 export async function saveReadCopy(read: PublishedRead, client: SupabaseLike | null = createSupabaseServiceClient(), limitMs: number = COPY_LIMIT_MS): Promise<boolean> {

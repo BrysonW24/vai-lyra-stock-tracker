@@ -105,3 +105,17 @@ describe('PaperAccountPanel figures', () => {
     expect(screen.getByRole('link', { name: 'Set it in Your money' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 });
+
+describe('where the practice figures are from', () => {
+  it('names the prices\' source and close, and the rate\'s source and day, with no press', () => {
+    const { container } = render(<PaperAccountPanel {...props} account={{ ...australian, priceSessions: [{ market: 'ASX', open: false, day: '2026-12-24' }] }} />);
+    const source = container.querySelector('[data-practice-source]')!;
+    expect(source.closest('details')).toBeNull();
+    expect(source.textContent).toMatch(/Prices: Yahoo Finance, .+'s close/);
+    expect(source.textContent).toContain('Exchange rate for AUD: Yahoo Finance, 24 Dec');
+  });
+  it('names no source for prices when none was read', () => {
+    const { container } = render(<PaperAccountPanel {...props} account={{ ...account, positions: account.positions.filter((p) => p.priceMissing) }} />);
+    expect(container.querySelector('[data-practice-source]')).toBeNull();
+  });
+});

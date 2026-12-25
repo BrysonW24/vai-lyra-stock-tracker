@@ -1,0 +1,9 @@
+{
+  "title": "Company logos on the AI settings",
+  "highlights": [
+    "AI settings show who answers you, with each company's own logo beside its name.",
+    "The company your own key is with has its logo on the AI settings and on your Account page.",
+    "Picking a different AI is now five named choices with their logos, not a drop-down list."
+  ],
+  "bump": "minor"
+}

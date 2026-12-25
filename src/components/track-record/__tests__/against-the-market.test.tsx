@@ -24,7 +24,7 @@ const setups = (perSpell: number, spells: number, returnPct: number, held: numbe
 const show = (test: ScoreTest, today = '2026-12-24') =>
   render(
     <>
-      <ScoreVerdictCard test={test} />
+      <ScoreVerdictCard test={test} now={new Date(`${today}T01:00:00Z`)} />
       <HowTheTestWorks test={test} today={today} />
     </>,
   );
@@ -64,10 +64,46 @@ describe('The score verdict', () => {
     const words = plain(card());
     expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy.`);
     expect(words).not.toMatch(/Not passed|Passed so far/);
-    // When it will not be too early is one tap down, never on the first view.
+    // The gap it would take is one tap down, never on the first view.
     expect(words).not.toMatch(/would show|would not show|by then/);
     expect(said()).toContain('It is too early to say whether the score passes its market test.');
     expect(said()).toMatch(/A gap of 1 point would (show from about \d+ \w{3} \d{4}|not show until about \w{3} \d{4})\./);
+  });
+
+  describe('the row of dots while it is too early', () => {
+    const NOW = new Date('2026-12-25T01:00:00Z');
+    const waiting = (over: object = {}): ScoreTest => ({ ...testScore([]), waitingOn: { yardstick: 'scan', detectablePct: 1.4, enoughFrom: '2027-04-19', spells: 6, spellsNeeded: 16, ...over } });
+    const draw = (test: ScoreTest) => {
+      const { container } = render(<ScoreVerdictCard test={test} now={NOW} />);
+      const dots = [...(container.querySelector('[data-verdict-dots]')?.children ?? [])];
+      return { words: plain(card()), dots: dots.length, filled: dots.filter((dot) => dot.classList.contains('bg-blue')).length };
+    };
+
+    it('fills one dot for each stretch measured, of those the test needs, and says about when', () => {
+      const { words, dots, filled } = draw(waiting());
+      expect([filled, dots]).toEqual([6, 16]);
+      expect(words).toContain('6 of 16 four-week stretches measured');
+      expect(words).toContain('Verdict about 19 Apr 2027');
+    });
+
+    it('names only the month when that is more than a year off', () => {
+      expect(draw(waiting({ enoughFrom: '2028-08-02', spellsNeeded: 30 })).words).toContain('Verdict about Aug 2028');
+    });
+
+    it('says the count without dots when there would be too many to read', () => {
+      const { words, dots } = draw(waiting({ enoughFrom: '2034-08-02', spellsNeeded: 104 }));
+      expect(dots).toBe(0);
+      expect(words).toContain('6 of 104 four-week stretches measured');
+    });
+
+    it('draws none once there is a verdict, once the day has gone, or on a reply kept from before the counts', () => {
+      for (const test of [{ ...waiting(), passMark: 'passed' as const }, waiting({ enoughFrom: '2026-12-01' }), waiting({ spells: undefined, spellsNeeded: undefined }), testScore([])]) {
+        const { words, dots } = draw(test);
+        expect(dots).toBe(0);
+        expect(words).not.toMatch(/stretches measured|Verdict about/);
+        cleanup();
+      }
+    });
   });
 
   describe('the day it was measured, at the top', () => {
@@ -104,8 +140,11 @@ describe('The score verdict', () => {
 
   it('gives the date from the comparison still undecided, and says the lead over the fund is the list\'s', () => {
     show(testScore(levelWithList));
-    // The first view holds no date, no gap size and no caveat: only the verdict and the two rows.
-    expect(plain(card())).not.toMatch(/Apr 2027|could only show|comes from the list|by then/);
+    // The first view holds one date, as the design review page the founder approved on 25 December 2026 draws it: beside the
+    // row of dots. It holds that date once, and still no gap size and no caveat.
+    const first = plain(card());
+    expect(first).toContain('6 of 10 four-week stretches measuredVerdict about 19 Apr 2027');
+    expect(first.replace('Verdict about 19 Apr 2027', '')).not.toMatch(/Apr 2027|could only show|comes from the list|by then/);
     // One tap down, in whole sentences. 15 Jun 2026 plus eleven four-week stretches; the fund's own date is
     // decades on and is not shown.
     expect(said()).toContain('It is too early to say whether the score passes its market test.');
@@ -120,6 +159,7 @@ describe('The score verdict', () => {
   it('promises no date that has already gone', () => {
     show(testScore(levelWithList), '2027-06-01');
     expect(said()).not.toMatch(/would show from|would not show until|by then/);
+    expect(plain(card())).not.toMatch(/Verdict about|2027/);
     expect(said()).toContain('could only show a gap of about');
   });
 

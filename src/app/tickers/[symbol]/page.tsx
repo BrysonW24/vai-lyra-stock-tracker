@@ -7,6 +7,8 @@ import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { AskStock, AskStockLoading } from '@/components/tickers/AskStock';
 import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
+import { NewsAgainstUsual } from '@/components/tickers/NewsAgainstUsual';
+import { isCounted } from '@/lib/news/against-usual';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
@@ -21,6 +23,7 @@ import { WatchTags } from '@/components/tickers/WhyOneToWatch';
 import { scanReasons } from '@/components/tickers/scan-reasons';
 import { NameFallCard } from '@/components/portfolio/FallCards';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
+import { pricePaid } from '@/components/tickers/price-paid';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
@@ -97,6 +100,10 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
   const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} lookAround={data.lookAround === true} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
+  // News this week is read before the page is drawn (one small read, kept for the request), so what is below it
+  // never moves: a name with nothing counted has no card and no waiting shape. A sample row is not a real name's read.
+  const newsUsual = data.mode === 'supabase' && signal.sample !== true && isCounted(signal.symbol) ? await NewsAgainstUsual({ symbol: signal.symbol }) : undefined;
+
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
@@ -105,6 +112,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           signal={signal}
           watching={Boolean(watch)}
           series={history.series}
+          chartLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
+          paid={data.mode === 'supabase' ? pricePaid(held, signal.symbol, history.series?.currency) : null}
           // With a position the card says what is held, and the sentence under it is left to the watch rule.
           book={
             position ? (
@@ -161,6 +170,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               </>
             ) : undefined
           }
+          // Counted from the settled feeds' stored days, and read before the page is drawn: see `newsUsual` above.
+          newsUsual={newsUsual}
           // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
           // row is not a real name's read, and a copy with no database has nothing stored.
           whatIsNew={

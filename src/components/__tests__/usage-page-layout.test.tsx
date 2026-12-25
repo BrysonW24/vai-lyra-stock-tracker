@@ -30,6 +30,22 @@ beforeEach(() => installMemoryStorage());
 afterEach(cleanup);
 
 describe('/usage layout (account-usage.html)', () => {
+  it('says the record could not be read, not that there is no activity, and reads again on Try again', async () => {
+    window.localStorage.setItem('lyra.usage.v1', '{not a record');
+    render(<UsageDashboard />);
+    expect(await screen.findByText('Your activity could not be read')).toBeTruthy();
+    expect(screen.queryByText('No activity yet')).toBeNull();
+    seed();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect((await screen.findByRole('region', { name: 'Time on Lyra' })).textContent).toContain('1h 36m');
+  });
+
+  it('still says No activity yet for a browser with nothing kept', async () => {
+    render(<UsageDashboard />);
+    expect(await screen.findByText('No activity yet')).toBeTruthy();
+    expect(screen.queryByText('Your activity could not be read')).toBeNull();
+  });
+
   it('leads with one figure and the date it counts from, then four tiles', async () => {
     seed();
     render(<UsageDashboard />);

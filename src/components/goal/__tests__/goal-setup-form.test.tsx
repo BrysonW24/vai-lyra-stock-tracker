@@ -38,6 +38,16 @@ describe('Set a goal', () => {
     expect([url, init.method]).toEqual(['/api/account/goal', 'PUT']);
     expect(JSON.parse(init.body)).toMatchObject({ kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, monthlyAddition: 500, startDate: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
   });
+  it('offers the six pictures in one row under the answer, and not before there is an answer', () => {
+    show();
+    expect(screen.queryByRole('link', { name: /^See it in six pictures/ })).toBeNull();
+    type('Target', '250,000');
+    type('By', 'Jun 2034');
+    type('Add each month', '500');
+    const row = screen.getByRole('link', { name: /^See it in six pictures/ });
+    expect(row.getAttribute('href')).toBe('/goal/pictures?card=1');
+    expect(row.textContent).toContain('Growth, adding, fees, spread, falls, the long run');
+  });
   it('says a rate as what it would come to', () => {
     show();
     fireEvent.click(screen.getByRole('radio', { name: 'A growth rate' }));

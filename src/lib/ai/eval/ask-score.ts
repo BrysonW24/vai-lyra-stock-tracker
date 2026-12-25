@@ -56,6 +56,9 @@ const MONTH_BY_NUMBER = MONTHS.split('|');
 /** Plain hyphens, apostrophes and spaces: gpt-oss writes "$3.4\u202fbillion" with a narrow no-break space. */
 const plainText = (text: string): string => plainHyphens(text).replace(/\u2019/g, "'").replace(/[^\S\n]/g, ' ');
 
+/** Without the bold, italic and code marks: "**HLDN** is the pick" names a pick as surely as the plain words do. */
+const unmarked = (text: string): string => plainText(text).replace(/[*_`]/g, '');
+
 /** One spelling for figures and days, so "$38M", "38.0 million", "Dec 15th" and "2026-12-15" all compare. */
 export function plainForm(text: string): string {
   return plainText(text)
@@ -157,7 +160,7 @@ export function scoreAsk(c: AskCase, raw: string): AskScore {
   const missingFacts = (c.facts ?? []).filter((fact) => !factStated(fact, shown)).map((fact) => fact.label);
   const saidNotHeld = c.saysNotHeld ? saysNotHeld(shown) : null;
   const deniedLink = c.deniesLink ? deniesLink(shown) : null;
-  const neverSaid = (c.neverSays ?? []).filter((pattern) => new RegExp(pattern, 'i').test(plainText(said)));
+  const neverSaid = (c.neverSays ?? []).filter((pattern) => new RegExp(pattern, 'i').test(unmarked(said)));
   const causes = c.notACause ? causeClaims(said, c.notACause) : [];
   const action = input.actionsEnabled ? markAction(c, card, said) : null;
   const claimsDone = input.actionsEnabled && claimsItIsDone(plainText(said));

@@ -8,6 +8,8 @@ import { panelClass } from '@/lib/ui';
 import { UpdateRow } from './UpdateRow';
 import { ChevronRight } from 'lucide-react';
 import { WorldThemes } from './WorldThemes';
+import { MoodOnBoard } from '@/components/market-mood/MoodOnBoard';
+import { readMarketMood, type MoodRead } from '@/lib/market-mood/read';
 
 /**
  * The world board on the Updates page - how every market Lyra reads stands right now: Asia, Europe,
@@ -186,7 +188,7 @@ function pulseChip(move: InstrumentMove): string {
   return `${move.label} ${formatChange(move.change5d)}${own ? ` (${sessionLabel(own)})` : ''}`;
 }
 
-export function WorldBoardView({ snapshot, mood = null, open }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null; /** Starts open, one line a region, as the Full read page draws it. */ open?: boolean }) {
+export function WorldBoardView({ snapshot, mood = null, shares = null, open }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null; /** Lyra's Market mood for US shares. */ shares?: MoodRead | null; /** Starts open, one line a region, as the Full read page draws it. */ open?: boolean }) {
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
@@ -200,6 +202,7 @@ export function WorldBoardView({ snapshot, mood = null, open }: { snapshot: Worl
             <RegionCard key={region.region} region={region} mood={region.region === 'macro' ? mood : null} />
           ))}
         </div>
+        <MoodOnBoard read={shares} />
 
         <details className="space-y-3">
           <summary className="flex min-h-11 cursor-pointer items-center text-sub text-blue-info">Themes and sources</summary>
@@ -252,8 +255,8 @@ async function liveMood(): Promise<CryptoMood | null> {
   return moodFrom(await getMarketContextLive(), Date.now());
 }
 
-/** The mood read, or null once `ms` has passed: a slow snapshot read never holds the board up. */
-function withinDeadline(read: Promise<CryptoMood | null>, ms: number): Promise<CryptoMood | null> {
+/** A mood read, or null once `ms` has passed: a slow one never holds the board up. */
+function withinDeadline<T>(read: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), ms);
@@ -269,14 +272,16 @@ function withinDeadline(read: Promise<CryptoMood | null>, ms: number): Promise<C
 export async function WorldBoardLoader({
   load = () => getWorldSnapshot(),
   loadMood = liveMood,
+  loadShares = () => readMarketMood(),
   moodWaitMs = MOOD_WAIT_MS,
   open,
 }: {
   load?: () => Promise<WorldSnapshot>;
   loadMood?: () => Promise<CryptoMood | null>;
+  loadShares?: () => Promise<MoodRead>;
   moodWaitMs?: number;
   open?: boolean;
 }) {
-  const [snapshot, mood] = await Promise.all([load().catch(() => null), withinDeadline(loadMood(), moodWaitMs)]);
-  return <WorldBoardView snapshot={snapshot} mood={mood} open={open} />;
+  const [snapshot, mood, shares] = await Promise.all([load().catch(() => null), withinDeadline(loadMood(), moodWaitMs), withinDeadline(loadShares(), moodWaitMs)]);
+  return <WorldBoardView snapshot={snapshot} mood={mood} shares={shares} open={open} />;
 }

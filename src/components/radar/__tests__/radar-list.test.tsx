@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadarList } from '@/components/radar/RadarList';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -378,5 +378,19 @@ describe('the day over the count', () => {
   it('keeps the scan time where a row does not know its close', () => {
     draw({ signals: at(['2026-12-11', undefined]), readToday: false });
     expect(screen.getByText('Last scan')).toBeTruthy();
+  });
+});
+
+describe('Up the list', () => {
+  const row = () => screen.queryByText('Up the list');
+
+  it('is one tap from the list in score order, and only where there are daily scores', async () => {
+    const { rerender } = draw();
+    expect(row()).toBeNull();
+    await act(async () => rerender(list({ topEight: Promise.resolve(null) })));
+    expect(row()).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ticker, A to Z' }));
+    expect(row()).toBeNull();
   });
 });

@@ -92,6 +92,7 @@ interface Reply {
   doStep?: { type: string; symbol: string; label: string };
   goStep?: { label: string; href: string };
   research?: Array<{ symbol: string; lines: Array<{ title: string; detail: string; url?: string }> }>;
+  made?: { read: string[]; chose: string; filled: string; notChecked: string[] };
 }
 
 const ask = async (question: string, extra: Record<string, unknown> = {}): Promise<Reply> => {
@@ -441,6 +442,20 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(shown()).not.toContain('has NOT shared');
   });
 
+  it('says under the answer that a book kept private was not checked, and that a shared one was read', async () => {
+    const book = { holdings: [{ symbol: live.symbol, quantity: 12.5, averageBuyPrice: 101.25 }], watchlist: [], capital: { cashAvailable: 4321, baseCurrency: 'USD' } };
+
+    const kept = await ask('How is my book?', { soloContext: { ...book, withheld: true } });
+    expect(kept.made?.read.join(' ')).not.toMatch(/holdings|watchlist/);
+    expect(kept.made?.notChecked).toContain('Your holdings and watchlist, which you have not shared');
+
+    const shared = await ask('How is my book?', { soloContext: book });
+    expect(shared.made?.read).toContain('The holdings and watchlist kept on this device');
+    expect(shared.made?.notChecked.join(' ')).not.toMatch(/not shared/);
+    // Every answer says what it left out, in the same first two lines.
+    expect(shared.made?.notChecked[1]).toBe('The web');
+  });
+
   it('leaves trade turns out of what a model is shown unless the reader chose to share', async () => {
     const messages = [
       { role: 'user', content: 'I bought $731 of ZZZQ' },
@@ -696,11 +711,25 @@ describe('POST /api/ai/chat with the free pool', () => {
     ['I bought 10 shares of NVDA at $180', 'I can log 10 shares of NVDA at $180, your price, for $1,800 in all.'],
     ['I bought NVDA at $180', 'How much did you buy?'],
     ['log a $500 buy of NVDA', 'I can log a $500 buy in NVDA.'],
-    ['log a $500 sale of NVDA', "I can't log a sell yet"],
+    ['log a $500 sale of NVDA', 'Nothing was logged, because a sale needs the shares you sold and the price of each'],
+    ['I sold 10 shares of NVDA at $180', 'I can log a sale of 10 shares of NVDA at $180, your price, for $1,800 in all: confirming takes the shares off your holding'],
   ])('answers "%s" in code, with no model call', async (sentence, said) => {
     const reply = await ask(sentence);
     expect(reply.text).toContain(said);
     expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('offers a sale as a card that carries the typed shares and price, and says it places no order', async () => {
+    const reply = await ask('I sold 10 shares of NVDA at $180');
+    expect(reply.action).toMatchObject({ type: 'log_trade', side: 'sell', symbol: 'NVDA', notional: 1800, typedShares: 10, typedPrice: 180 });
+    expect(reply.text).toContain('and it places no order.');
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('offers no card for a sale with no share count: a sale is never worked out from an amount', async () => {
+    const reply = await ask('I sold $500 of NVDA');
+    expect(reply.action).toBeUndefined();
+    expect(reply.text).toContain('I sold 10 shares of NVDA at $180');
   });
 
   it('declines a buy, with no card, when a signed-in reader has saved no currency', async () => {
@@ -793,6 +822,13 @@ describe("POST /api/ai/chat and the reader's card", () => {
     expect(shown()).toContain('33.06% of the book');
     const holding = (mocks.data as DashboardData).portfolio[0];
     expect(shown()).not.toContain(`- ${holding.symbol}: $`);
+  });
+
+  it("reads the card at the exchange rate of the total on the reader's pages", async () => {
+    const fx = { asOf: '24 Dec', usdPer: { AUD: 0.65 }, source: 'European Central Bank' };
+    mocks.data = { ...demoDashboardData, mode: 'supabase', fx } satisfies DashboardData;
+    await ask('How much of my book is AMD?');
+    expect(mocks.loadReaderCard).toHaveBeenCalledWith(fx);
   });
 
   it('strips a figure that is neither on the card nor in the scan', async () => {

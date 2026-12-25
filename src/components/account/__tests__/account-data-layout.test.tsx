@@ -42,6 +42,23 @@ const saidWith = (row: HTMLElement) => document.getElementById(row.getAttribute(
 const after = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('Data and privacy layout', () => {
+  it('on Solo: a change this browser did not keep is said at the top, with no word about a connection', async () => {
+    configured = false;
+    await page();
+    // From here the browser refuses every change, as a locked-down or full one does. Reads still answer.
+    const working = window.localStorage;
+    const refuse = () => {
+      throw new Error('refused');
+    };
+    Object.defineProperty(window, 'localStorage', { value: { ...working, getItem: working.getItem, key: working.key, length: 0, setItem: refuse, removeItem: refuse, clear: refuse }, configurable: true });
+    fireEvent.click(screen.getByRole('switch', { name: 'Keep the tickers I open and search' }));
+    const notice = await screen.findByRole('alert');
+    expect(notice.textContent).toContain('Not saved');
+    expect(notice.textContent).toContain('This browser did not keep the change.');
+    expect(notice.textContent).not.toMatch(/connection/i);
+    expect(screen.getByRole('switch', { name: 'Keep the tickers I open and search' }).getAttribute('aria-checked')).toBe('true');
+  });
+
   it('on Solo: the title alone, then the three tiles and the two cards in order', async () => {
     configured = false;
     await page();
@@ -215,12 +232,28 @@ describe('How Lyra handles your data, on its own page', () => {
     expect(card.textContent).toContain('and it is never stored.');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How Lyra handles your data');
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account/data');
+    // Solo has no account for anyone to read, and its own words say what is sent.
+    expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
+    expect(document.body.textContent).not.toContain('The people who run Lyra');
+  });
+
+  it('with accounts says under the card who else can read it, with the way to the privacy policy', async () => {
+    configured = true;
+    await words();
+    const link = screen.getByRole('link', { name: 'Privacy policy' });
+    expect(link.getAttribute('href')).toBe('/privacy');
+    expect(link.closest('p')?.textContent).toBe(
+      'The people who run Lyra can read some of your data to run the service. Some of it goes to an AI service when one writes for you, as in Ask, your brief or your Telegram read. Privacy policy',
+    );
   });
 
   it('with accounts keeps the account words whole', async () => {
     configured = true;
     const { card, dataHandlingWords } = await words();
     expect(card.textContent).toBe(dataHandlingWords(false).join(' '));
+    // The same promise as Data and privacy's foot, and no "never sold".
+    expect(within(card).getByText('Private to you.').textContent).toBe('Private to you.');
+    expect(document.body.textContent).not.toMatch(/never sold/i);
     expect(within(card).getByText('On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage.')).toBeTruthy();
     expect(card.textContent).toContain('When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account');
   });

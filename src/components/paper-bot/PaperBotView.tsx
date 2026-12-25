@@ -31,7 +31,7 @@ import { runErrorText, type Account, type Action as PaperAction, type BotRun, ty
  */
 const NOT_SAVED = {
   headline: 'You are not signed in.',
-  lines: ['A paper fill is saved to an account.', 'A fill made now is not saved, and the practice account does not change.'],
+  lines: ['A practice fill is saved to an account.', 'A fill made now is not saved, and the practice account does not change.'],
   link: { label: 'Sign in', href: '/auth/login' },
 };
 
@@ -61,6 +61,8 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const [tour, setTour] = useState(false);
   const [form, setForm] = useState(Boolean(start));
   const [loading, setLoading] = useState(true);
+  /** The last read of the account failed: the figures on screen are an earlier reading. */
+  const [stale, setStale] = useState(false);
   const [closeError, setCloseError] = useState('');
   const [details, setDetails] = useState(false);
   const [attempt, setAttempt] = useState(false);
@@ -92,8 +94,10 @@ export function PaperBotView({ isTour, guest = false, start }: {
     try {
       const res = await fetch('/api/trading/paper-account');
       if (res.ok) setAccount((await res.json()) as Account);
+      // A failed read keeps the last reading on screen, and the page says that is what it is.
+      setStale(!res.ok);
     } catch {
-      /* Keep the last reading. */
+      setStale(true);
     } finally {
       setLoading(false);
     }
@@ -152,9 +156,9 @@ export function PaperBotView({ isTour, guest = false, start }: {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ line: `close ${symbol}`, ai: { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } }),
       });
-      if (!result.ok || !(await result.json()).ok) setCloseError('Could not close that paper position. Check the account before trying again.');
+      if (!result.ok || !(await result.json()).ok) setCloseError('Could not close that practice position. Check the account before trying again.');
     } catch {
-      setCloseError('Connection lost. Check the paper account before trying again.');
+      setCloseError('Connection lost. Check the practice account before trying again.');
     } finally {
       setClosing(null);
       loadAccount();
@@ -265,7 +269,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const gate = run?.report;
 
   return <div className="mx-auto max-w-xl space-y-3 pb-8">
-    <PageHeader title={form ? 'Paper trade' : 'Practice account'} onBack={form ? exit : undefined} />
+    <PageHeader title={form ? 'Practice trade' : 'Practice account'} onBack={form ? exit : undefined} />
     {form ? <>
       {tour && <Notice headline="Practice tour." lines={["The price and checks are examples.", "No fill is saved."]} />}
       {unsaved && <Notice kind="caution" headline={NOT_SAVED.headline} lines={NOT_SAVED.lines} link={NOT_SAVED.link} />}
@@ -280,15 +284,15 @@ export function PaperBotView({ isTour, guest = false, start }: {
           {liveQuote.price != null && ` ${quoteWhenWords(quoteWhen({ symbol: liveQuote.symbol, asOf: liveQuote.asOf, sessionDate: liveQuote.sessionDate }))}${liveQuote.source ? `, ${liveQuote.source}` : ''}`}</p>}
         {!tour && estimate !== null && <p className="text-sub">About {quoted(estimate)}. {free !== null && sameCurrency &&
           (estimate > free ? 'More than your cash.' : `Cash after: ${cashText(free - estimate, account?.currency)} before fees.`)}</p>}
-        <Action block disabled={!!busy || !quantity || !symbol.trim()} onClick={propose}>{busy ? 'Checking…' : 'Review paper trade'}</Action>
+        <Action block disabled={!!busy || !quantity || !symbol.trim()} onClick={propose}>{busy ? 'Checking…' : 'Review practice trade'}</Action>
       </section>}
       <div role="status" aria-live="polite" className="space-y-3">
         {error && <Notice kind="trouble" headline="Could not run." lines={[runErrorText(run.reason)]} />}
         {filled && run?.fill && <section className="terminal-panel space-y-1 rounded-panel p-4">
-          <h2 className="text-title font-bold">{tour ? 'Example fill' : 'Paper filled'}</h2>
+          <h2 className="text-title font-bold">{tour ? 'Example fill' : 'Practice trade filled'}</h2>
           <p>{run.fill.side} {run.fill.quantity} {run.fill.symbol} at {sharePrice(run.fill.fillPrice, run.fill.currency)}</p>
           <p className="text-sub text-ink-3">Fee {sharePrice(run.fill.simulatedFee, run.fill.currency)}{run.fill.currencyCost ? ` · Currency cost ${sharePrice(run.fill.currencyCost, run.fill.currency)}` : ''} · Slippage {sharePrice(run.fill.simulatedSlippage, run.fill.currency)}</p>
-          {tour && <p>This fill is only a walkthrough. Your paper account has not changed.</p>}
+          {tour && <p>This fill is only a walkthrough. Your practice account has not changed.</p>}
           {unsaved && <p>This fill was not saved, and the practice account has not changed.</p>}
         </section>}
         {run && !error && !filled && <>
@@ -303,32 +307,32 @@ export function PaperBotView({ isTour, guest = false, start }: {
             {run.costs?.currencyCost ? <p className="text-sub text-ink-3">This share is in another currency than your account, so you pay to change money.</p>
               : run.costs?.currencyCost === null && <p className="text-sub text-ink-3">This practice account has no currency set, so Lyra can&apos;t tell if money is changed.</p>}
           </section>
-          <ListCard label="Paper trade checks">
+          <ListCard label="Practice trade checks">
             <OpeningRow name="1 · Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>
               {verdict?.confidence != null && <p>Confidence {Math.round(verdict.confidence * 100)}%</p>}
               {[...verdict?.reasons ?? [], ...verdict?.missingEvidence ?? [], ...verdict?.citations ?? []].map((line,i) => <p key={i}>{line}</p>)}
             </OpeningRow>
-            <OpeningRow name="2 · Order built by code" second={intent ? `${intent.side} ${intent.quantity} ${intent.symbol} on paper` : 'No order was built'}>
+            <OpeningRow name="2 · Order built by code" second={intent ? `${intent.side} ${intent.quantity} ${intent.symbol} with pretend money` : 'No order was built'}>
               {intent?.aiExplanation ?? 'The AI explains the evidence. It cannot write an order.'}
             </OpeningRow>
             <OpeningRow name={gate ? gate.passed ? '3 · Risk check passed' : '3 · Risk check stopped it' : '3 · Risk check unavailable'}
               second={gate?.blocking?.[0]?.label ?? gate?.warnings?.[0]?.label ?? (gate?.passed ? 'No blocking checks' : 'Insufficient evidence')}>
               {[...gate?.blocking ?? [], ...gate?.warnings ?? []].map(c => <p key={c.id}>{c.label} {c.detail}</p>)}
-              <p>The server checks the order again before a paper fill.</p>
+              <p>The server checks the order again before a practice fill.</p>
             </OpeningRow>
             <li className="py-3"><strong>4 · {canApprove ? 'You approve' : 'Blocked'}</strong>
-              <p className="text-sub text-ink-3">{canApprove ? 'Nothing fills without your tap.' : gate?.blocking?.[0]?.detail ?? verdict?.missingEvidence?.[0] ?? 'No eligible paper order to approve.'}</p>
+              <p className="text-sub text-ink-3">{canApprove ? 'Nothing fills without your tap.' : gate?.blocking?.[0]?.detail ?? verdict?.missingEvidence?.[0] ?? 'No eligible practice order to approve.'}</p>
               {canApprove && unsaved && <p className="text-sub text-ink-2">This fill will not be saved: you are not signed in.</p>}</li>
           </ListCard>
         </>}
       </div>
       {run && (canApprove || filled ? <Action block onClick={filled ? exit : approveFill} disabled={!!busy || (!filled && attempt)}>
-        {filled ? 'Done' : busy ? 'Checking…' : 'Approve paper fill'}</Action> :
+        {filled ? 'Done' : busy ? 'Checking…' : 'Approve practice fill'}</Action> :
         <Action block onClick={resetProposal}>Change the order</Action>)}
       {!filled && <Action block quiet onClick={exit} disabled={!!busy}>Cancel</Action>}
     </> : <>
       {closeError && <Notice kind="trouble" headline={closeError} />}
-      <PaperAccountPanel account={account} loading={loading} onPropose={() => setForm(true)} closing={closing} onClosePosition={closePosition}>
+      <PaperAccountPanel account={account} loading={loading} stale={stale} onPropose={() => setForm(true)} closing={closing} onClosePosition={closePosition}>
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
           <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
         </OpeningRow>

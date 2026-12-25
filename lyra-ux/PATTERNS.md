@@ -332,6 +332,12 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `MoveBars`: up and down bars from one line ("What moved your portfolio today", "Biggest moves"),
   green right and red left, the figure at the row's end. The name has 84px: pass the symbol. The caller orders the rows and formats
   each figure.
+- `ColumnsChart` (`src/components/ScreenKitColumns.tsx`, goal-teach-b-v3.html, the founder's yes, 25 Dec 2026): upright
+  columns on one scale, for something that builds year by year, a spread of years, or a few names against a limit. A
+  gain stands on nought and a fall hangs from it; `over` stands a second part on the first. A figure over a column for
+  five or fewer, up to 20 columns without. `level` is a dashed limit across, and what is over it turns amber. `tip` is
+  dark words on one column: an average along the foot is a column, never a line across. `ColumnKeys` under it says
+  what each colour means. `label` carries the figures. A figure that is not known leaves its place empty.
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
@@ -368,12 +374,20 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   hands the drawing its width in pixels, so nothing is stretched and 12px words stay 12px.
   `PriceChart` (`src/components/ScreenKitPrice.tsx`): a price line with its prices at the right and any number of the
   reader's levels dashed across it. Work the gridlines out from the closes and the levels together
-  (`priceMarks`); the rows under the chart name the levels. `LineChart` stays the small line with one level.
+  (`priceMarks`). Draw only the levels that are switched on. A level given a `name` ("+5%", "Added", 8 letters at
+  most) has it in the margin at its line; without one, the rows under the chart name it. `alerts` shades the prices
+  an alert covers, so the reader sees the line enter it: say "You hear when the line enters a shaded part" above the
+  chart. `LineChart` stays the small line with one level.
   `CompareTable tight`: columns no wider than their figures, so four time spans show at once at 320.
   `CompareTable tinted`: a green or red cell with the figure in ink, for New or lasting. Only for a price that rose
   or fell, and every figure keeps its sign: the tint says which way, never how far, and never buy or sell.
   `TickerRow picked` and `PlainRow picked`: the row whose view is open, tinted blue to the card's edges. One a
   list, at every width: on a phone the sheet opens at half height with the list still in view.
+  `PayoffChart` (`src/components/ScreenKitShaded.tsx`, kit-charts-payoff-and-band-lyra-draw-7-v3.html, 25 Dec 2026):
+  what a trade makes or loses at each price a share could end on. Give it the line's corners; it works out the
+  break-even itself. Use it when the result depends on where a price ends, never for a price over time.
+  `BandChart` (same file): a price inside a shaded band, for how far it usually strays. Never call the band a limit: a
+  price can leave it and stay out. `ChartKeys` under it names the price (`own`) and the band (slot 0).
   `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
   From three names it starts with a back arrow, one step back.
   In a `Sheet`, rows go in a plain `ul`, and a chart goes in as it is: neither has sides of its own, so they
@@ -421,10 +435,19 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   on chips that are plain text (Notifications' move sizes): the drawn look, with nothing to tap.
 - The beginner walkthrough (15 Dec, learn-lesson.html): `LessonDots` under the header (8px dots, the
   current card a 22px blue bar); `LessonCard` with a small label, the one big line at 20px, an optional
-  picture and up to three 16px lines; a question card passes `LessonAnswers` as children (real radio
-  buttons; a tap shows that answer's why and tags the right one "Yes", even after a wrong tap; no
-  score). `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
+  picture and up to three 16px lines; `LessonAnswers` sit on the page under the question, not
+  in a card (learn-lesson-v3.html, 25 Dec): real radio buttons, each its own 60px box, 8px apart; a tap
+  turns that box blue, shows its why (12px, ink-2: ink-3 is too faint on the blue tint) and tags the
+  right one "Yes", even after a wrong tap; no red and no score. `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
   motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
+- A picture-first lesson (25 Dec, learn-lesson-visuals-1-9-c-v3.html): one card holds the picture, one headline, under 60
+  words the picture cannot say, and a "Try it" row to a screen that exists; the line that says it is made up sits under
+  the card. `MarkedChart` (`src/components/ScreenKitMarked.tsx`) draws a made-up shape with its parts named on it: at most
+  three labels, one shaded part, no scale down the side. Words about a point take its real value, with `side` to go over
+  or under it. Real figures need a scale, so they never use it. `RangeBar`
+  takes `positive` and `negative` fills, and `bare` when several bars share one key. An idea no chart can show is a
+  `sketch` in the lesson's entry, drawn by `LessonSketch`: lessons only. A short list under the reading is the entry's
+  `rows`: one under another when each has a small picture (`art`), two across when it is words alone.
 - Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
   as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
   so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"
@@ -445,6 +468,16 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   `href={null}` where leaving would lose the reader's place. `PageHeader backFallback="/welcome"`
   goes back when the page before is a Lyra page and to the given page when it is not (opened from a
   message, another site or a new tab); `useBackOr` is the same for a Back outside the header.
+- The parts from the design reviews (25 Dec 2026). `RiskCard` (`ScreenKitCards.tsx`): "What could go wrong", on the
+  first view of a screen that shows a price, a holding or an idea. Up to three stored facts, each with its source or
+  the reader's own limit under it. Never how far a price could move, which nothing stored says, and never "no risks":
+  with no facts it is not drawn, and where they could not be read, pass one that says so.
+  `RsiReading` (`ScreenKitLevel.tsx`): one RSI reading on its line from 0 to 100, 30 and 70 marked.
+  `StepStrip` (`ScreenKitForms.tsx`): how far a run has got, a part a step. `stopped` turns the next step red and says
+  "Stopped at 3 of 6". `NewsTag` (`ScreenKit.tsx`): "News 3x usual" with the usual week and this one as two bars, from
+  3 times and 5 stories. The red step and the news tag come from drawings the founder has not said yes to yet
+  (learn-model-lab-failed-run-v3, news-against-usual-v3): no screen uses either until that yes.
+  The empty part of a bar is `bg-track`, never `bg-well`: in dark the well is all but the card's own colour.
 - Setup's `StepHeader` (onboarding.html): back, a 6px bar with "1 of 8" under it, a quiet Skip. The
   page gives it its 10px 16px space. Setup's answers are `ChoiceList mark="pick"` in a card.
 - `ListCard title="Your book"` draws a card's own title inside it, 16px at weight 650, 12px above and
@@ -454,10 +487,16 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `HeadlineRow` is ticker.html's news row: a 16px title to two lines at line height 1.3, the source
   and age in 12px ink-3, a 16px ink-3 chevron when it opens the story, 8px above and below, the line
   on the row.
-- `ScoreMeter` sits under the big score (ticker.html): an 8px track filled to the score in its band's
+- `ScoreMeter` sits under the big score (ticker.html): an 8px `bg-track` filled to the score in its band's
   colour (amber Watch as drawn, green Strong, grey below the watch line) and a 2px ink-2 tick at the
   strong line, with the render's 12px above and 6px below. Keep "Strong setups start at 75" in words
   under it.
+- `TradeBar` (`src/components/ScreenKitTracks.tsx`, practice-track-record-did-it-pay-v3.html, the founder's yes, 25 Dec
+  2026): one finished or running trade on an 8px track, red from the stop to the price paid, green on to the target, an
+  ink line at the price now or the sale. It stands with only a stop or only a target. Before the buy, use `PlanLine`.
+- `ProgressTrack` (same file): how far along something is, blue on an 8px track with a 2px tick at each day that
+  matters. It has no words, so print "Day 2 of 60" beside it, and one `TrackKey` ("Days 5, 20") under the last bar.
+  `tone="accent"` in a Practice card. A score takes `ScoreMeter`.
 - `OfferCard` draws home.html's offer in pixels (the 15px root makes rem sizes miss): 16px inside,
   12px between, a 16px title at 650 and a 14px line beside the icon at the top. `large` is
   telegram-connect.html's head (20px bold, icon centred, line 2px lower, X in ink-3). `preview` sits

@@ -121,9 +121,9 @@ export const EDUCATION_MODULES: EducationModule[] = [
     definition:
       'Overextension occurs when a stock has risen significantly without pulling back-RSI above 75 AND price well above the 20-day MA AND histogram positive but flattening. Extended setups lack safe entry points.',
     whyItMatters:
-      'Overextended stocks risk sharp pullbacks with little support. Chasing these setups often results in buying near local tops. Better to wait for a retracement.',
+      'Overextended stocks risk sharp pullbacks with little support. Buying into one often means buying near a local top.',
     howConsoleUsesIt:
-      'The signal status "overextended" appears for extended setups. Portfolio holdings flagged as overextended receive an action state of "trim_review" to prompt risk reduction.',
+      'The signal status "overextended" appears for extended setups. A holding in that state is labelled "Extended".',
     liveExampleHint:
       'On the Radar, look for tickers with status "overextended" and note their high RSI and distance from support.',
   },
@@ -291,7 +291,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     whyItMatters:
       'Position sizing prevents catastrophic loss on a single bad trade. Proper sizing lets you compound small wins; poor sizing can wipe you out on one large loss.',
     howConsoleUsesIt:
-      'The portfolio section shows current position weights. Positions >10% of portfolio are flagged for trim_review if they weaken. The console guides position addition based on signal strength and current exposure.',
+      'The portfolio section shows current position weights. A holding over your own limit for one name is flagged with its share of the book. If you have not set a limit, Lyra uses 20%.',
     liveExampleHint:
       'Check the portfolio section to see your exposure per holding and note whether any single position dominates.',
   },

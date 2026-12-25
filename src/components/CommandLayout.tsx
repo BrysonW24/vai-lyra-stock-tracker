@@ -18,6 +18,7 @@ import {
   addWidget,
   clearCommandLayout,
   defaultLayout,
+  heldFromFirstRow,
   inListOrder,
   isAustralianReader,
   loadCommandLayout,
@@ -39,6 +40,8 @@ function Tile({ id }: { id: string }) {
   const [icon, group] = HOME_WIDGET_TILES[id] ?? [Plus, 'desk'];
   return <IconTile icon={icon} group={group} />;
 }
+
+const NONE_ALSO_ON: readonly string[] = [];
 
 interface CommandLayoutProps {
   sections: CommandSectionNode[];
@@ -63,6 +66,11 @@ interface CommandLayoutProps {
    * columns and no card is rebuilt once the app starts. Only a start: the real width is still checked here.
    */
   startWide?: boolean;
+  /**
+   * Cards that are on by default for this reader: the goal card, for a reader with a goal (founder, 24 Dec 2026).
+   * A default only. A reader who has saved their own Home keeps it as they saved it.
+   */
+  alsoOn?: readonly string[];
 }
 
 /** A widget a link asked for, and what Home says when that widget has nothing to draw. */
@@ -86,12 +94,13 @@ const QUIET_ICON_BUTTON =
  * on this device. The first paint is the plain default (the same on the server), in two columns where `startWide` says so; the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false, alsoOn = NONE_ALSO_ON }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
 
-  const [state, setState] = useState<CommandLayoutState>(() => defaultLayout(knownIds));
+  const alsoOnKey = alsoOn.join(',');
+  const [state, setState] = useState<CommandLayoutState>(() => defaultLayout(knownIds, false, alsoOn));
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const router = useRouter();
@@ -116,9 +125,9 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   };
 
   useEffect(() => {
-    setState(loadCommandLayout(knownIds, isAustralianReader()));
+    setState(loadCommandLayout(knownIds, isAustralianReader(), alsoOn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [knownKey]);
+  }, [knownKey, alsoOnKey]);
 
   const persist = (next: CommandLayoutState) => {
     setState(next);
@@ -136,7 +145,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   }, [focusAfter, state]);
   const reset = () => {
     clearCommandLayout();
-    setState(defaultLayout(knownIds, isAustralianReader()));
+    setState(defaultLayout(knownIds, isAustralianReader(), alsoOn));
   };
 
   const hiddenSet = new Set(state.hidden);
@@ -181,11 +190,14 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   // Asked for but unable to draw (its read failed): say so, never show nothing where the link pointed.
   const askedMissing = asked && byId.has(asked.id) && !byId.get(asked.id) ? asked.missing : null;
   const wide = laptop ? stacksThenRest(inPlace, knownIds) : null;
+  // Before the app starts, this one has a row of its own on a laptop, never half of Your portfolio's.
+  const ownRow = laptop ? null : heldFromFirstRow(inPlace);
   const cell = (id: string) => inPlace.includes(id) ? (
     <div
       key={id}
       data-widget={id}
-      className={`min-w-0 empty:hidden min-[1100px]:grow ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide ? 'min-[1100px]:basis-[40%]' : 'min-[1100px]:col-span-2 min-[1100px]:basis-full'}`}
+      // A card still being sent holds only a <template>, which is not empty and would keep a place, and its gap, for nothing.
+      className={`min-w-0 empty:hidden [&:not(:has(>:not(template)))]:hidden min-[1100px]:grow ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide && id !== ownRow ? 'min-[1100px]:basis-[40%]' : 'min-[1100px]:col-span-2 min-[1100px]:basis-full'}`}
     >
       {/* One widget that fails to draw never takes the rest of Home with it. */}
       <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>

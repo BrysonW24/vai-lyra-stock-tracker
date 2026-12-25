@@ -1,0 +1,7 @@
+{
+  "title": "How Lyra checks its AI, in plain words",
+  "highlights": [
+    "All six measures now says what each check means in plain words, and that the recovery check was run on made-up examples."
+  ],
+  "bump": "patch"
+}

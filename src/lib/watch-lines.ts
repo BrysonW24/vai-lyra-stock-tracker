@@ -26,6 +26,31 @@ export async function readWatchLines(data: DashboardData, nowMs: number = Date.n
   // The card leaves out what the reader watches or holds (SimpleSetups), so no line is read for those.
   const mine = solo ? [] : [...data.watchlist, ...data.portfolio].map((row) => row.symbol);
   const symbols = onesToWatch(data.signals, mine, solo).ones.slice(0, WATCH_LINES_READ).map(({ signal }) => signal.symbol);
+  return readLines(symbols, nowMs);
+}
+
+/** The closes alone, in day order, by symbol: what a small line is drawn from. A day with no close is null. */
+export type ScanLines = Record<string, Array<number | null>>;
+
+/** How many names' prices are asked for at once for the scan list. */
+const AT_ONCE = 12;
+
+/**
+ * The 30-day lines for every name with a score on the scan list. As on Home, each name's prices were read to
+ * score it, so they come from the same cached answer. It never throws: a name that cannot be read has no line.
+ */
+export async function readScanLines(data: DashboardData, nowMs: number = Date.now()): Promise<ScanLines> {
+  if (data.unavailable) return {};
+  const symbols = data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol);
+  const lines: ScanLines = {};
+  for (let at = 0; at < symbols.length; at += AT_ONCE) {
+    const read = await readLines(symbols.slice(at, at + AT_ONCE), nowMs);
+    for (const [symbol, closes] of Object.entries(read)) lines[symbol] = closes.map(({ close }) => close);
+  }
+  return lines;
+}
+
+async function readLines(symbols: string[], nowMs: number): Promise<WatchLines> {
   const read = await Promise.all(symbols.map((symbol) => recentCloses(symbol, WATCH_LINE_DAYS, nowMs).catch(() => null)));
   const lines: WatchLines = {};
   symbols.forEach((symbol, index) => {

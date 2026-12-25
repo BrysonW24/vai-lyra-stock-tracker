@@ -1,0 +1,7 @@
+{
+  "title": "Portfolio's one line for US and Australian shares",
+  "highlights": [
+    "Portfolio's first card now draws US and Australian shares together as one line in Australian dollars against the S&P 500, each day at that day's exchange rate, and names the European Central Bank as the source of the rates."
+  ],
+  "bump": "patch"
+}

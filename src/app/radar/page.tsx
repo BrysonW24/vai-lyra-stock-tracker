@@ -3,6 +3,7 @@ import { RadarList } from '@/components/radar/RadarList';
 import { getDashboardData } from '@/lib/data';
 import { groupName } from '@/lib/group-names';
 import { readScanList } from '@/lib/market/scan-list';
+import { readUpTheList } from '@/lib/market/up-the-list-read';
 import { scanWords, stockDots } from '@/lib/market/stock-dots';
 import { parseScoreBand } from '@/lib/score-bands';
 
@@ -32,11 +33,15 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
       }
     : undefined;
 
+  // Not waited for either. A list with no daily score has no closes to look back over.
+  const topEight = !data.unavailable && live.some((signal) => signal.scoredOn === 'daily') ? readUpTheList(live).catch(() => null) : undefined;
+
   return (
     <AppShell data={data}>
       <RadarList
         signals={data.signals}
         dots={dots}
+        topEight={topEight}
         groups={groups}
         portfolioSymbols={data.portfolio.map((holding) => holding.symbol)}
         watchlistSymbols={data.watchlist.map((item) => item.symbol)}

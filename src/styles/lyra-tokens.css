@@ -1,5 +1,5 @@
 /*
- * LYRA DESIGN TOKENS - v1.6.0 (2026-12-24)
+ * LYRA DESIGN TOKENS - v1.7.0 (2026-12-25)
  *
  * SINGLE SOURCE OF TRUTH: lyra-ux/TOKENS.md carries the same version and the canonical table.
  * The Tailwind theme (tailwind.config.ts) mirrors these values for utility classes; plain-CSS
@@ -30,6 +30,8 @@
   --lyra-panel: #0d141c;         --lyra-panel-rgb: 13 20 28;
   --lyra-panel-deep: #0d1117;    --lyra-panel-deep-rgb: 13 17 23;
   --lyra-well: #0a0e13;          --lyra-well-rgb: 10 14 19;
+  /* The empty part of a bar. The well is all but the card's own colour here, so a bar looked as if it ended at its fill. */
+  --lyra-track: #263241;         --lyra-track-rgb: 38 50 65;
 
   /* Lines and borders */
   --lyra-line: #1b2530;          --lyra-line-rgb: 27 37 48;
@@ -115,6 +117,7 @@
   --lyra-panel: #ffffff;         --lyra-panel-rgb: 255 255 255;
   --lyra-panel-deep: #f2f5f9;    --lyra-panel-deep-rgb: 242 245 249;
   --lyra-well: #e9eef4;          --lyra-well-rgb: 233 238 244;
+  --lyra-track: #e9eef4;         --lyra-track-rgb: 233 238 244;
 
   /* Lines and borders - soft slate hairlines */
   --lyra-line: #e2e8f0;          --lyra-line-rgb: 226 232 240;

@@ -51,8 +51,8 @@ export async function syncOperatorProfile(
 }
 
 /**
- * Resilient client helper to sync account settings to the backend.
- * Non-blocking; errors are logged but do not interrupt the UI.
+ * Client helper that saves account settings to the backend.
+ * It never throws: it answers true when the account took the save, false when it did not.
  */
 export async function syncAccountProfile(data: {
   displayName?: string;
@@ -61,7 +61,7 @@ export async function syncAccountProfile(data: {
   timezone?: string;
   theme?: string;
   defaultTimeframe?: string;
-}): Promise<void> {
+}): Promise<boolean> {
   try {
     const response = await fetch('/api/account', {
       method: 'POST',
@@ -73,25 +73,25 @@ export async function syncAccountProfile(data: {
     if (!response.ok) {
       const error = await response.json();
       console.warn('[account sync] HTTP error:', error);
-      // Silently fail - localStorage is the fallback.
-      return;
+      // The device's copy is kept; the caller says the account was not reached.
+      return false;
     }
 
     const result = await response.json();
     if (result.demo) {
       // Demo mode - no network available, that's fine.
-      return;
+      return true;
     }
 
     if (!result.ok) {
       console.warn('[account sync] API error:', result.error);
-      // Silently fail - localStorage is the fallback.
-      return;
+      return false;
     }
 
     console.debug('[account sync] Synced successfully');
+    return true;
   } catch (err) {
     console.warn('[account sync] Network error:', err instanceof Error ? err.message : String(err));
-    // Silently fail - localStorage is the fallback.
+    return false;
   }
 }

@@ -30,7 +30,8 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
     });
   const first = await read();
   // Read top to bottom, each column is in the order a phone shows the cards.
-  const PHONE = ['watching', 'telegram', 'setups', 'movers', 'new-this-week', 'coming-up', 'alerts'];
+  // Ones to watch is third on a phone since 25 Dec (after Next for you, ahead of the tapes), so it heads its column here.
+  const PHONE = ['setups', 'watching', 'telegram', 'world', 'movers', 'new-this-week', 'coming-up', 'alerts'];
   for (const side of [first.left, first.right]) expect(side.ids).toEqual(PHONE.filter((id) => side.ids.includes(id)));
   expect(first.left.ids).toContain('telegram');
   // Near each other: the blank beside the longer column is less than the smallest move could close, a short card's

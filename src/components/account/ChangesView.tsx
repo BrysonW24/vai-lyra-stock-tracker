@@ -80,7 +80,7 @@ function whenWords(at: string): string {
 function sheetLines(change: MadeChange): string[] {
   const parts = undoParts(change);
   if (parts) return parts;
-  return tradeUndoLines({ id: change.id, symbol: change.symbol, side: 'buy', quantity_delta: change.shares ?? 0 });
+  return tradeUndoLines({ id: change.id, symbol: change.symbol, side: change.sold ? 'sell' : 'buy', quantity_delta: (change.sold ? -1 : 1) * (change.shares ?? 0) });
 }
 
 function groupByDay(changes: MadeChange[]): Array<[string, MadeChange[]]> {

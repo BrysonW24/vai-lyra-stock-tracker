@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { Action } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { LookSomethingUp } from '@/components/education/LookSomethingUp';
@@ -36,6 +37,7 @@ export default async function EducationPage({ searchParams }: Props) {
         <LearnHome>
           <LookSomethingUp glossaryCount={GLOSSARY_TERM_COUNT} topicCount={EDUCATION_MODULES.length} />
         </LearnHome>
+        <Action quiet wide href="/education/tracks">Lessons in pictures</Action>
         <p className="px-[6px] text-center text-xs leading-[1.6] text-ink-3">
           <Sentences plain headline="Lessons teach how to think." lines={['Lyra never says buy or sell.']} />
         </p>

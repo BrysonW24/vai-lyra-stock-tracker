@@ -72,6 +72,29 @@ describe("Account > Appearance", () => {
     expect(screen.getByText(/Remembered on this device\./)).toBeTruthy();
   });
 
+  it("says a theme this browser did not keep lasts for this visit only, and nothing when it is kept", async () => {
+    const working = window.localStorage;
+    let refuses = true;
+    const storage = {
+      ...working,
+      getItem: working.getItem,
+      setItem: (key: string, value: string) => {
+        if (refuses) throw new Error("refused");
+        working.setItem(key, value);
+      },
+    };
+    Object.defineProperty(window, "localStorage", { value: storage, configurable: true });
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    const theme = screen.getByRole("region", { name: "Theme" });
+    fireEvent.click(await within(theme).findByRole("button", { name: "Dark" }));
+    expect(within(theme).getByRole("status").textContent).toBe("This browser did not keep your choice.It lasts for this visit only.");
+    expect(working.getItem(THEME_KEY)).toBeNull();
+    refuses = false;
+    fireEvent.click(within(theme).getByRole("button", { name: "Dark" }));
+    expect(within(theme).queryByRole("status")).toBeNull();
+    expect(working.getItem(THEME_KEY)).toBe("dark");
+  });
+
   it("ends on the one line with no link, so the only way out is Back", () => {
     render(<AppearanceSettings viewMode="simple" shortNav={false} />);
     expect(screen.getByText("Remembered on this device.").textContent).toBe("Remembered on this device.");

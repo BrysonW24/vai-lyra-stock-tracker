@@ -1,0 +1,8 @@
+{
+  "title": "A stock's page leads with a dated price chart",
+  "highlights": [
+    "A stock's page now opens on its price chart, with prices down the side, dates along the foot and a month, three months or a year to pick.",
+    "Your own price level and the price you paid are drawn across the chart and named under it."
+  ],
+  "bump": "patch"
+}

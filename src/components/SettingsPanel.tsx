@@ -1,15 +1,13 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Check, HardDrive, Search, X } from 'lucide-react';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
-import { DataUnavailable } from '@/components/DataUnavailable';
 import { TickerLogo } from '@/components/TickerLogo';
-import { sortedTableRows, type TableSort } from '@/components/tables/heading';
+import { known, useScanSort } from '@/components/settings/ScanSort';
 import { Action, HeadlineFigure, ICON, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
-import { ChartKeys, SplitBar } from '@/components/ScreenKitCharts';
-import { scanCoverageLine } from '@/lib/scan-coverage';
+import { SplitBar } from '@/components/ScreenKitCharts';
 import { Chips, Sheet } from '@/components/ScreenKitForms';
 
 interface SettingsPanelProps {
@@ -18,63 +16,17 @@ interface SettingsPanelProps {
   navigation?: ReactNode;
 }
 
-type SortKey = 'symbol' | 'companyName' | 'sector' | 'industry' | 'exchange';
-type Direction = 'ascending' | 'descending';
-const SORTS: { value: 'default' | SortKey; label: string }[] = [
-  { value: 'default', label: 'Default order' },
-  { value: 'symbol', label: 'Ticker' },
-  { value: 'companyName', label: 'Company' },
-  { value: 'sector', label: 'Sector' },
-  { value: 'industry', label: 'Industry' },
-  { value: 'exchange', label: 'Exchange' },
-];
-const DIRECTIONS: { value: Direction; label: string }[] = [
-  { value: 'ascending', label: 'A to Z' },
-  { value: 'descending', label: 'Z to A' },
-];
-
 /** The first few names; "Show all" opens the rest. A search shows every match. */
 const FIRST = 5;
 
-const known = (value?: string | null) => (value && value.trim() && value.trim().toLowerCase() !== 'unknown' ? value.trim() : null);
-
-/** How many sectors get a part of their own on the bar; the rest, and names with no known sector, are Other. */
-const OWN_PARTS = 4;
-
-/** The names by sector, largest first, then Other. Nothing when they do not span more than one. */
-function sectorsOf(rows: TickerSetting[]): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const { sector } of rows) {
-    const name = known(sector);
-    if (name && name !== 'Other') counts.set(name, (counts.get(name) ?? 0) + 1);
-  }
-  if (counts.size < 2) return [];
-  const own = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, OWN_PARTS);
-  const other = rows.length - own.reduce((sum, { count }) => sum + count, 0);
-  return other > 0 ? [...own, { name: 'Other', count: other }] : own;
-}
-
+/** The scan list with no account, as account-scan-list-v3.html draws it. With an account it is ScanSettings. */
 export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   const [dataOpen, setDataOpen] = useState(false);
   // No database: there is no worker or scan list, only the names scored from daily prices.
-  const solo = data.mode !== 'supabase';
   const scored = new Set(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol));
-  // An account says what it scans in one line; the long list is behind one fold (row 438, V4-075).
-  const paused = data.tickers.filter((ticker) => !ticker.isActive).length;
-  // The scan reads names that are both active and switched on for it - the count the worker reports.
-  const unscanned = data.tickers.filter((ticker) => ticker.isActive && ticker.scanEnabled === false).length;
-  const enabled = data.tickers.length - paused - unscanned;
   return (
     <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
-      {data.unavailable ? <div data-scan-unavailable><DataUnavailable what="the scan list" /></div> : <ScanList
-        solo={solo}
-        rows={data.tickers}
-        scored={scored}
-        enabled={enabled}
-        paused={paused}
-        unscanned={unscanned}
-        coverage={scanCoverageLine(data.latestRun?.coverage)}
-      />}
+      <ScanList rows={data.tickers} scored={scored} />
 
       {/* account-scan-list-v3.html: the count and the names first, then the rows to the other settings. */}
       <aside className="space-y-3">
@@ -84,9 +36,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
         </ListCard>
         <Sheet open={dataOpen} title="Where your data lives" onClose={() => setDataOpen(false)}>
           <p className="text-sub text-ink-2">
-            {solo
-              ? "This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. If you add the Daily brief to Home, it sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read."
-              : "RSI, MACD, scores, action states, portfolio risk, watchlist triggers, and alerts are worked out by Lyra's scanner, not on this screen."}
+            {"This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. If you add the Daily brief to Home, it sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read."}
           </p>
           <p className="mt-[8px] text-sub text-ink-2">
             Your name, AI key and notifications are in{' '}
@@ -99,11 +49,9 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
       </aside>
 
       {/* Solo's foot comes last on a phone, under both columns. */}
-      {solo && (
-        <div className="lg:col-span-2">
-          <SourceLine words="Solo scores the names it has daily prices for." />
-        </div>
-      )}
+      <div className="lg:col-span-2">
+        <SourceLine words="Solo scores the names it has daily prices for." />
+      </div>
     </section>
   );
 }
@@ -111,53 +59,28 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 /**
  * The scan list as account-scan-list-v3.html draws it: the count with a bar of what kind of names they are,
  * then a search, a filter, and rows. Nothing the old sortable table did is gone: every name is a row and the
- * sort is one menu. A name that is scanned (or scored every day, on Solo) carries a tick; only the others
- * (on its page, paused, not scanned) carry a word, so the exceptions stand out.
+ * sort is one menu. A name scored every day carries a tick; only one scored on its own page carries a word,
+ * so the exceptions stand out.
  */
-function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: {
-  solo: boolean;
-  rows: TickerSetting[];
-  scored: Set<string>;
-  enabled: number;
-  paused: number;
-  unscanned: number;
-  /** "All 99 scored on the last scan", for an account; null when the counts are unavailable. */
-  coverage: string | null;
-}) {
+function ScanList({ rows, scored }: { rows: TickerSetting[]; scored: Set<string> }) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'in' | 'all'>('in');
-  const [sortId, setSortId] = useState<'default' | SortKey>('default');
-  const [direction, setDirection] = useState<Direction>('ascending');
   const [openAll, setOpenAll] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
+  const { manySectors, sorted, button, sheet } = useScanSort(rows);
 
-  const isIn = (ticker: TickerSetting) => (solo ? scored.has(ticker.symbol) : ticker.isActive && ticker.scanEnabled !== false);
+  const isIn = (ticker: TickerSetting) => scored.has(ticker.symbol);
   const inRows = rows.filter(isIn);
   const outside = rows.length - inRows.length;
-  const status = (ticker: TickerSetting) => (solo ? (scored.has(ticker.symbol) ? 'Daily' : 'On its page') : !ticker.isActive ? 'Paused' : ticker.scanEnabled === false ? 'Not scanned' : 'Scanned');
+  const status = (ticker: TickerSetting) => (isIn(ticker) ? 'Daily' : 'On its page');
 
-  // The sector is worth a place on a row, and in the sort menu, only once the list spans more than one.
-  const manySectors = new Set(rows.map((ticker) => known(ticker.sector)).filter(Boolean)).size > 1;
-  const sortOptions = SORTS.filter((item) => manySectors || item.value !== 'sector');
-  const chosen = sortOptions.find((item) => item.value === sortId && item.value !== 'default');
-  const sort: TableSort<SortKey> = chosen && chosen.value !== 'default' ? { key: chosen.value, direction } : null;
   const needle = query.trim().toLowerCase();
-  const shown = useMemo(() => {
-    // A search reaches every name, so none is hidden behind the chip.
-    const pool = view === 'in' && outside > 0 && !needle ? inRows : rows;
-    const matched = needle ? pool.filter((ticker) => `${ticker.symbol} ${ticker.companyName}`.toLowerCase().includes(needle)) : pool;
-    return sortedTableRows(matched, sort, (ticker, key) => known(ticker[key]));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, view, needle, sortId, direction, outside]);
+  // A search reaches every name, so none is hidden behind the chip.
+  const pool = view === 'in' && outside > 0 && !needle ? inRows : rows;
+  const shown = sorted(needle ? pool.filter((ticker) => `${ticker.symbol} ${ticker.companyName}`.toLowerCase().includes(needle)) : pool);
   const visible = needle || openAll ? shown : shown.slice(0, FIRST);
 
-  // Solo scores every listed name: these every day for Radar, the rest on their own pages (and on Updates).
-  const inWord = solo ? 'Every day' : 'Scanned';
   // Solo scores the names it has daily prices for, so scoring none means they did not arrive.
-  const notLoaded = solo && inRows.length === 0;
-  // The button says the whole choice, so A to Z and Z to A read differently: "company, Z to A".
-  const sortWord = chosen ? `${chosen.label.toLowerCase()}, ${direction === 'ascending' ? 'A to Z' : 'Z to A'}` : 'default';
-  const sectors = solo ? [] : sectorsOf(inRows);
+  const notLoaded = inRows.length === 0;
 
   return (
     <div className="space-y-3">
@@ -165,28 +88,11 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
         {/* The figure below says the count; a screen reader hears it once, here and not twice. */}
         <h2 className="sr-only">Scan list</h2>
         <HeadlineFigure
-          label={solo ? 'Scored every day' : 'What Lyra scans'}
-          value={String(solo ? inRows.length : enabled)}
-          unit={(solo ? inRows.length : enabled) === 1 ? 'name' : 'names'}
+          label="Scored every day"
+          value={String(inRows.length)}
+          unit={inRows.length === 1 ? 'name' : 'names'}
         />
-        {!solo && (coverage || paused > 0 || unscanned > 0) ? (
-          // The figure above says the count; this says only what it does not.
-          <p className="mt-2 text-xs leading-5 text-ink-3">
-            {coverage ? <span data-scan-scored>{coverage}</span> : null}
-            {coverage && (paused > 0 || unscanned > 0) ? ' · ' : null}
-            {paused > 0 || unscanned > 0 ? <span data-scan-summary>{[paused > 0 ? `${paused} paused` : '', unscanned > 0 ? `${unscanned} on file, not scanned` : ''].filter(Boolean).join(' · ')}</span> : null}
-          </p>
-        ) : null}
-        {sectors.length > 0 ? (
-          <div className="mt-[12px] grid gap-[8px]">
-            <SplitBar
-              label={`By sector: ${sectors.map(({ name, count }) => `${name} ${count}`).join(', ')}`}
-              parts={sectors.map(({ name, count }, place) => ({ name, share: count, tone: name === 'Other' ? 'other' : place }))}
-            />
-            <ChartKeys label="Names by sector" keys={sectors.map(({ name, count }, place) => ({ name, value: String(count), slot: name === 'Other' ? 'other' : place }))} />
-          </div>
-        ) : null}
-        {solo && outside > 0 ? (
+        {outside > 0 ? (
           <div className="mt-[12px] grid gap-[8px]">
             <SplitBar
               label={`${inRows.length} scored every day, ${outside} on ${outside === 1 ? 'its own page' : 'their own pages'}`}
@@ -235,30 +141,13 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
           label="Which names"
           value={view}
           onChange={(next) => { setView(next); setOpenAll(false); }}
-          options={[{ value: 'in', label: inWord }, { value: 'all', label: `All ${rows.length}` }]}
+          options={[{ value: 'in', label: 'Every day' }, { value: 'all', label: `All ${rows.length}` }]}
         />
       )}
 
-        <Action quiet onClick={() => setSortOpen(true)}>{`Sort: ${sortWord}`}</Action>
+        {button}
       </div>
-      <Sheet open={sortOpen} title="Sort" onClose={() => setSortOpen(false)}>
-        <Chips label="Direction" value={direction} onChange={setDirection} options={DIRECTIONS} />
-        <ul>
-          {sortOptions.map((item) => (
-            <li key={item.value} className="border-b border-line last:border-b-0">
-              <button
-                type="button"
-                aria-pressed={item.value === sortId}
-                onClick={() => { setSortId(item.value); setSortOpen(false); }}
-                className={`flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-body ${item.value === sortId ? 'font-semibold text-blue-info' : 'text-ink'}`}
-              >
-                {item.label}
-                {item.value === sortId ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0 text-blue-info" /> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Sheet>
+      {sheet}
 
       {shown.length === 0 ? (
         <section aria-label="Names" className="terminal-panel grid gap-[12px] rounded-panel p-[16px]">

@@ -7,6 +7,7 @@ import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow, RowActi
 import { ChartKeys } from '@/components/ScreenKitCharts';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { GoalPath } from '@/components/goal/GoalPath';
+import { PICTURES_ROW_LINE, PICTURES_ROW_NAME, PICTURES_START_HREF } from '@/lib/goal-pictures-row';
 import { formatWholeCurrency } from '@/lib/format';
 import { formatRate, type GoalKind, type GoalPlan, type GoalRead } from '@/lib/goal';
 import { monthWords, roundly } from '@/lib/goal-chart';
@@ -133,6 +134,12 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
         )}
         {plan?.read.highLines.length && !failed ? <Notice kind="caution" headline={plan.read.highLines[0]!} lines={plan.read.highLines.slice(1)} /> : null}
         {plan && !failed ? <LowerIt ways={waysToLower(plan.plan)} onPick={(way) => change(way.fill)} /> : null}
+        {/* One row under the answer (goal-teach-b-v3.html, frame 0). The pictures use the goal as saved, so before the first save they run on an example and say so. */}
+        {plan && !failed ? (
+          <ListCard>
+            <PlainRow name={PICTURES_ROW_NAME} second={PICTURES_ROW_LINE} href={PICTURES_START_HREF} chevron />
+          </ListCard>
+        ) : null}
       </div>
       <form
         className="grid min-w-0 gap-[16px]"

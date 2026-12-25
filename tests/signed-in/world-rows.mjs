@@ -31,6 +31,14 @@ function lastRun(now) {
 export function worldRows(now) {
   const at = lastRun(now);
   const day = (ago) => new Date(at - ago * DAY).toISOString().slice(0, 10);
+  const part = (name, score, measure, unit, from) => ({ part: name, score, measure, unit, as_of: day(0), source: 'Yahoo Finance', from, why: null });
+  const mood = {
+    as_of: day(0), reading: 44, parts_used: 5, parts_total: 5,
+    parts: [
+      part('trend', 31.4, 1.2, 'percent', ['SPY']), part('calm', 62.6, 11.8, 'percent', ['SPY']), part('spread', 47.5, 54.5, 'percent', ['XLK', 'XLF']),
+      part('shares_or_bonds', 55.1, 0.9, 'points', ['SPY', 'IEF']), part('appetite', 23.2, -0.4, 'points', ['HYG', 'IEF']),
+    ],
+  };
   const late = charts.filter(({ kind, source }) => source === 'rba' && kind === 'yield').slice(0, 2);
   const stuck = charts.find(({ kind }) => kind === 'crypto');
   const notCurrent = new Map([...late.map((chart) => [chart, 'behind']), [stuck, 'not_updating']]);
@@ -56,9 +64,12 @@ export function worldRows(now) {
   rose.divergence = { with: fell.chart_id, corr: 0.7, z: 1.9, pair_z: -1.8, diverging: true };
   return {
     indicator_days: rows,
+    // `mood` is Market mood as the same run stores it. This database answers whole rows whatever columns are asked for,
+    // so the names the app's reads give its parts (mood, day, reading) are here beside it.
     indicator_summaries: [{
+      mood, day: mood.as_of, reading: mood.reading,
       as_of: day(0), charts: charts.length, current: charts.length - notCurrent.size, compiled_at: new Date(at + 5_000).toISOString(),
-      summary: { enough_for_a_read: true, not_current: [...notCurrent].map(([{ name }, why]) => ({ chart: name, why })) },
+      summary: { mood, enough_for_a_read: true, not_current: [...notCurrent].map(([{ name }, why]) => ({ chart: name, why })) },
     }],
   };
 }
