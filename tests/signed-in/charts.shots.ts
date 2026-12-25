@@ -56,6 +56,9 @@ const FRAMES: Frame[] = [
   },
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
+  // A company with something stored for every card its page has.
+  { name: 'stock-page', path: '/tickers/PLTR', chart: main, noMap: true },
+
   { name: 'heat-home', path: '/', chart: (page) => page.locator('[data-market-map]') },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
