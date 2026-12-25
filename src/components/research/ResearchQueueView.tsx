@@ -174,7 +174,7 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
           );
         })}
       </ListCard>
-      <SourceLine words={`${ON_THIS_DEVICE} ${closeDay ? `Scores at the last close, ${closeDay}.` : 'Scores from the latest available scan.'}`} href={howItWorks('watchlistPortfolio')} />
+      <SourceLine words={`${ON_THIS_DEVICE} ${closeDay ? `Scores at the last close, ${closeDay}, from Yahoo Finance prices.` : 'Scores from the latest available scan of Yahoo Finance prices.'}`} href={howItWorks('watchlistPortfolio')} />
     </>
   );
 }
