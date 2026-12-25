@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Scan } from '@/lib/circle/briefing-edition';
 import { goalIdeas, ownCompanies, strongRecord, type GoalIdeaRows } from '@/lib/circle/goal-ideas';
 import { composeGoalNote } from '@/lib/circle/goal-note';
+import { isTradingDayOn } from '@/lib/market-calendar';
 import type { ScoreTestRow } from '@/lib/score-test';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 
@@ -237,37 +238,44 @@ describe('the reader\'s own names', () => {
 });
 
 describe('the closes a run is drawn from', () => {
-  const closes = [
-    { symbol: 'HLSX', on: '2026-12-23', close: 118.4 },
-    { symbol: 'HLSX', on: '2026-11-23', close: 106.67 },
-    { symbol: 'hlsx', on: '2026-12-08', close: 110 },
-    { symbol: 'BNTX', on: '2026-12-08', close: 22 },
-  ];
+  // Every day New York traded from Mon 23 Nov to Wed 23 Dec 2026, from the app's own calendar.
+  const DAYS: string[] = [];
+  for (let day = '2026-11-23'; day <= '2026-12-23'; day = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) {
+    if (isTradingDayOn(day, 'US')) DAYS.push(day);
+  }
+  const price = (on: string) => (on === '2026-11-23' ? 106.67 : on === '2026-12-23' ? 118.4 : 110);
+  // Stored in no order, and under a ticker in either case.
+  const closes = [...DAYS].reverse().map((on, i) => ({ symbol: i % 2 ? 'hlsx' : 'HLSX', on, close: price(on) }));
+  const others = [{ symbol: 'BNTX', on: '2026-12-08', close: 22 }];
   const drawn = (over: Partial<GoalIdeaRows>) => (risk('run', over) as { closes?: unknown } | undefined)?.closes;
 
-  it('are one a day, the oldest first, from the day the run is measured from to the day it is for', () => {
-    expect(drawn({ closes })).toEqual([
-      { on: '2026-11-23', close: 106.67 },
-      { on: '2026-12-08', close: 110 },
-      { on: '2026-12-23', close: 118.4 },
-    ]);
+  it('are one for every day the market traded, the oldest first, from the day the run is measured from to the day it is for', () => {
+    expect(DAYS).toHaveLength(22);
+    expect(DAYS).not.toContain('2026-11-26');
+    expect(drawn({ closes: [...closes, ...others] })).toEqual(DAYS.map((on) => ({ on, close: price(on) })));
     expect(risk('run', { closes })).toMatchObject({ days: 30, source: 'Yahoo Finance', on: '2026-12-23' });
   });
 
   it('are left out when they are not the run the figure tells, and the figure is still told', () => {
-    const [last, first, middle] = closes;
+    const last = closes[0]!;
+    const first = closes[closes.length - 1]!;
+    const middle = closes.slice(1, -1);
     const not = [
       undefined,
       null,
       [],
       // Two ends alone are no line.
-      [last!, first!],
+      [last, first],
+      // A day in the middle is missing, so the line would be drawn as if it had not been.
+      closes.filter((row) => row.on !== '2026-12-08'),
+      [last, first, middle[0]!],
       // It ends at another price, or starts on another day.
-      [{ ...last!, close: 120 }, first!, middle!],
-      [last!, { ...first!, on: '2026-11-24' }, middle!],
-      // Two closes for one day.
+      [{ ...last, close: 120 }, first, ...middle],
+      [last, { ...first, on: '2026-11-24' }, ...middle],
+      // Two closes for one day, or a close on a day the market was shut.
       [...closes, { symbol: 'HLSX', on: '2026-12-08', close: 111 }],
-      [last!, first!, { ...middle!, close: Number.NaN }],
+      [...closes, { symbol: 'HLSX', on: '2026-11-26', close: 108 }],
+      [last, first, ...middle.map((row, i) => (i === 3 ? { ...row, close: Number.NaN } : row))],
     ];
     for (const rows of not) {
       expect(drawn({ closes: rows })).toBeUndefined();

@@ -17,7 +17,7 @@
 import { finite, nameDays, type Company, type Earning, type Scan } from '@/lib/circle/briefing-edition';
 import { isDay, type DayClose, type Idea, type OwnName, type Reason, type Risk, type SetupRecord } from '@/lib/circle/goal-note';
 import { INSIDER_WINDOW_DAYS, insiderReason } from '@/lib/ingestion/sourced-reasons';
-import { closeOn } from '@/lib/market-calendar';
+import { closeOn, exchangeOf, tradingDaysBetween } from '@/lib/market-calendar';
 import { oncePerStretch, SCORE_CHANGED_ON, testScore, type ScoreTestRow } from '@/lib/score-test';
 import { WIN_THRESHOLD_PCT } from '@/lib/track-record';
 
@@ -88,13 +88,17 @@ const FEWEST_CLOSES = 3;
 /**
  * One company's closes for the line of its run, the oldest first, or null when they are not the same run the figure
  * tells: the line must start at the price and day the run is measured from and end at the price and day it is for,
- * with one close a day between. A line that ends anywhere else would not agree with the figure beside it.
+ * with a close for every day its own exchange traded between, and no other. A line that ends anywhere else would not
+ * agree with the figure beside it, and one with a day missing would be drawn as if that day had not been.
  */
 export function runCloses(all: GoalIdeaRows['closes'], symbol: string, from: DayClose, to: DayClose): DayClose[] | null {
   const mine = (all ?? []).filter((row) => name(row.symbol) === symbol && isDay(row.on) && Number.isFinite(row.close) && row.close > 0).sort((a, b) => a.on.localeCompare(b.on));
   if (mine.length < FEWEST_CLOSES || new Set(mine.map((row) => row.on)).size !== mine.length) return null;
   const same = (a: DayClose, b: DayClose) => a.on === b.on && Math.abs(a.close - b.close) <= Math.abs(b.close) * 1e-6;
-  return same(mine[0]!, from) && same(mine[mine.length - 1]!, to) ? mine.map(({ on, close }) => ({ on, close })) : null;
+  if (!same(mine[0]!, from) || !same(mine[mine.length - 1]!, to)) return null;
+  // Both ends are counted. Each close is a day that market closed, so the right number of them is every such day.
+  if (mine.length !== tradingDaysBetween(from.on, to.on, exchangeOf(symbol)) + 1) return null;
+  return mine.map(({ on, close }) => ({ on, close }));
 }
 
 /** Each strong setup's move over the next 20 trading days, in percent, counted as `strongRecord` counts them. */
