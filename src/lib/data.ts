@@ -1,4 +1,5 @@
 import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -129,6 +130,8 @@ type PortfolioOverlayRecord = {
 type WatchlistItemRecord = {
   movement_alert_pcts?: number[] | null;
   move_steps_already_past?: number[] | null;
+  /** The price when the name was added. Null for a name added without one. */
+  reference_price?: number | null;
   id: string;
   symbol: string;
   target_price: number | null;
@@ -551,6 +554,7 @@ function mapWatchlist(
         ? readLevel(item.symbol, item.target_price, item.target_price_set_at ?? laterDate(item.created_at, item.updated_at), histories.get(item.symbol) ?? null)
         : null;
       const level = reading ? reading.level : null;
+      const startPrice = item.reference_price ? readLevel(item.symbol, item.reference_price, item.created_at, histories.get(item.symbol) ?? null).level : null;
       const unchecked = reading !== null && level === null;
       const distance = level !== null && Number.isFinite(currentPrice) ? ((currentPrice - level) / level) * 100 : Number.NaN;
       // A level changed since the scan wrote its overlay: the stored gap and state are about the old one.
@@ -565,6 +569,7 @@ function mapWatchlist(
       return {
         ...(item.id ? { id: item.id } : {}),
         ...(item.movement_alert_pcts !== undefined ? { movementAlertPcts: watchMoveSteps(item) } : {}),
+        ...(startPrice !== null ? { startPrice } : {}),
         symbol: item.symbol,
         companyName: ticker?.companyName ?? signal?.companyName ?? item.symbol,
         category: ticker?.category ?? ticker?.sector ?? 'Tracked',
@@ -945,8 +950,9 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
         retired,
       )
     ).map((holding) => (retired.has(holding.symbol) ? { ...holding, retired: true, suggestedAction: 'No longer covered' } : holding));
+    // A price saved with the name is only used to draw its moves, so it asks for nothing until those are sent.
     const histories = await splitHistories(
-      ((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).filter((row) => row.target_price && !retired.has(row.symbol)).map((row) => row.symbol),
+      ((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).filter((row) => (row.target_price || (WATCHLIST_ALERTS_SENT && row.reference_price)) && !retired.has(row.symbol)).map((row) => row.symbol),
     );
     const watchlist = mapWatchlist(
       (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
