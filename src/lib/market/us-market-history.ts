@@ -26,8 +26,8 @@ const FIRST_MONTH = '1926-07';
 /** The history had 1,204 months in October 2026. Fewer than this is a cut-off file. */
 const LEAST_MONTHS = 1200;
 
-/** The first file inside a zip, as text. Throws when it is not a zip this can open. */
-export function firstFileInZip(zip: Buffer): string {
+/** The first file inside a zip, as text. Throws when it is not a zip this can open, or is larger than `mostOpen` bytes once open. */
+export function firstFileInZip(zip: Buffer, mostOpen = MOST_OPEN): string {
   const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (end < 0) throw new Error('not a zip');
   const entry = zip.readUInt32LE(end + 16);
@@ -41,7 +41,7 @@ export function firstFileInZip(zip: Buffer): string {
   if (packed.length !== size) throw new Error('the zip is cut off');
   if (method === 0) return packed.toString('latin1');
   if (method !== 8) throw new Error('unknown packing');
-  return inflateRawSync(packed, { maxOutputLength: MOST_OPEN }).toString('latin1');
+  return inflateRawSync(packed, { maxOutputLength: mostOpen }).toString('latin1');
 }
 
 /**

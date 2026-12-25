@@ -125,6 +125,19 @@ describe('a holding opened on a phone', () => {
     expect(document.activeElement).toBe(tile());
   });
 
+  it('goes back to the row it was opened from when the small charts were drawn while it was open', async () => {
+    render(<PortfolioView data={book()} />);
+    const chart = () => document.querySelector('[data-holding-tiles] button[data-open-holding="lot-nvda"]');
+    expect(chart()).toBeNull();
+    const row = screen.getByRole('button', { name: 'NVDA details' });
+    row.focus();
+    fireEvent.click(row);
+    await waitFor(() => expect(chart()).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Portfolio' }));
+    await waitFor(() => expect(page()).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'NVDA details' }));
+  });
+
   it('goes back to the list from the Portfolio tab, which leads to this same page', () => {
     render(
       <>
