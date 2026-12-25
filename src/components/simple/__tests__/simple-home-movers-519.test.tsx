@@ -91,4 +91,28 @@ describe('What moved without headlines (row 519, A2), up beside down', () => {
     view({ ...solo, signals: [row('OPEN', 4, { priceFinal: false })] });
     expect(document.querySelector('[data-movers]')?.closest('section')?.textContent).toContain('Moving in the session now');
   });
+
+  it('names one day over the rows only when they share it, and otherwise gives each row its own', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-26T01:00:00Z'), toFake: ['Date'] });
+    try {
+      const closed = (symbol: string, move: number, priceDay: string) => row(symbol, move, { priceDay });
+      const card = (signals: DashboardData['signals']) => {
+        view({ ...solo, signals });
+        const words = document.querySelector('[data-movers]')!.closest('section')!.textContent ?? '';
+        const line = (symbol: string) => document.querySelector(`[data-movers] a[href="/tickers/${symbol}"]`)?.textContent ?? '';
+        const read = { words, up: line('NVDA'), down: line('BHP.AX') };
+        cleanup();
+        return read;
+      };
+      const same = card([closed('NVDA', 4, '2026-12-24'), closed('BHP.AX', -3, '2026-12-24')]);
+      expect(same.words).toMatch(/^What movedThursday/);
+      expect(same.up).not.toContain('Thursday');
+      const apart = card([closed('NVDA', 4, '2026-12-23'), closed('BHP.AX', -3, '2026-12-24')]);
+      expect(apart.words).toMatch(/^What movedUp|^What moved(?!Thursday|Wednesday)/);
+      expect(apart.up).toContain('on Wednesday');
+      expect(apart.down).toContain('on Thursday');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
