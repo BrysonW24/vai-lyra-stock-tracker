@@ -79,7 +79,8 @@ describe('why you are behind or ahead', () => {
     draw({ total: 87_250 });
     const line = screen.getByText('Everything else').closest('li')!;
     expect(line.textContent).toContain('+A$150');
-    expect(line.textContent).toContain('Money in or out, dividends, fees and the exchange rate');
+    // It is only what is left over, so no cause is named for it.
+    expect(line.textContent).toContain('The part not explained above');
   });
 
   it('puts the market beside the shares without blaming it', () => {
@@ -110,6 +111,14 @@ describe('a part that did not load', () => {
     expect(text()).toContain('This part did load');
     expect(text()).toContain('A$2,500 of A$3,000');
     for (const words of ['Your shares grew', 'The same six months', 'Your shares since']) expect(text()).not.toContain(words);
+  });
+
+  it('says nothing of the months to someone who adds nothing each month', () => {
+    const plan = { ...goal, monthlyAddition: 0 };
+    draw({ goal: plan, path: pathNow(plan, TODAY, 87_100)!, months: null });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(text()).toContain('Your shares grew');
+    expect(text()).not.toContain('You added');
   });
 
   it('keeps the shares and the market when the months did not load, and says the reason is not whole', () => {

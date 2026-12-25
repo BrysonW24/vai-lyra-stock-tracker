@@ -13,8 +13,9 @@ import type { PortfolioHolding } from '@/types/scanner';
  * The path assumes two things since the day it started: a monthly amount added, and growth on the rest. What happened
  * is set beside each one, and the parts add up to the gap exactly:
  *   gap = (added - what the path has added) + (what the shares did - what the path has growing) + everything else
- * "Everything else" is what neither of the two explains, such as cash changed by hand, a dividend or a moved exchange
- * rate. It is worked out as what is left and said as its own line, so it is never passed off as the shares' doing.
+ * "Everything else" is what neither of the two explains: cash changed by hand, a dividend, a moved exchange rate, or a
+ * starting amount typed a little wrong. It is worked out as what is left and said as its own line with no cause named, so
+ * it is never passed off as the shares' doing.
  * The market is set beside the shares. Nothing here says it caused anything.
  */
 
@@ -275,7 +276,9 @@ export interface GoalWhy {
 }
 
 export function goalWhy({ goal, path, months, shares, indexes, today }: { goal: SavedGoal; path: PathNow; months: readonly DepositMonth[] | null; shares: SharesSince; indexes: IndexMove[]; today: string }): GoalWhy {
-  const added = months ? addedSince(goal, months, today) : null;
+  // Someone who adds nothing each month has no months to miss, as on Your goal.
+  const said = months ?? (goal.monthlyAddition > 0 ? null : []);
+  const added = said ? addedSince(goal, said, today) : null;
   const assumed = goal.monthlyAddition * Math.floor(monthsBetween(goal.startDate, today));
   const pathGrew = path.pathSince - assumed;
   return {

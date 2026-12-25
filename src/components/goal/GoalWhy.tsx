@@ -76,8 +76,8 @@ function GapCard({ why }: { why: GoalWhy }) {
       </div>
       <PartBars why={why} />
       <ul className="px-4">
-        {/* What neither part explains is said as its own line, so the parts always add up to the gap. */}
-        {other !== null ? <PlainRow tall name="Everything else" second="Money in or out, dividends, fees and the exchange rate" value={signed(path.currency)(other)} /> : null}
+        {/* What neither part explains is said as its own line, so the parts always add up to the gap. No cause is named: a starting amount typed a little wrong lands here too. */}
+        {other !== null ? <PlainRow tall name="Everything else" second="The part not explained above" value={signed(path.currency)(other)} /> : null}
         {added ? <Unanswered added={added} currency={path.currency} /> : null}
       </ul>
     </section>
