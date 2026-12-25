@@ -195,6 +195,16 @@ describe('Every idea', () => {
     expect(screen.getByText('QRVO, 14 Sep').closest('li')?.textContent).toContain(bought);
   });
 
+  it('names a flag raised after the letters had passed on, counts it as left out and never as ahead', () => {
+    const proof = sums([...HAND, flagged('QRVO', '2026-10-06', 40, 1)]);
+    expect([proof.compared, proof.beatFund, proof.ideas]).toEqual([24, 12, 25]);
+    list(proof);
+    expect(screen.getByText('QRVO, 6 Oct').closest('li')?.textContent).toMatch(/Bought by Skyworks on 5 Oct 2026, before this flag$/);
+    cleanup();
+    card(proof);
+    expect(words()).toContain('Leaving out the 1 not comparable');
+  });
+
   it('keeps the plain words when the 20 days were over before the stock was bought', () => {
     list({ ...PROOF, noPrice: [{ symbol: 'QRVO', day: '2026-08-03' }] });
     expect(screen.getByText('QRVO, 3 Aug').closest('li')?.textContent).toMatch(/No price after 20 days$/);

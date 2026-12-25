@@ -121,6 +121,50 @@ describe('every idea is counted somewhere', () => {
   });
 });
 
+describe('a result is the flagged company\'s own', () => {
+  // Skyworks bought Qorvo on 5 October 2026: from that day QRVO is not Qorvo's price. Flags at 11:30am in New York.
+  const on = (day: string): Partial<ScoreTestRow> => ({ signal_candle_time: `${day}T15:30:00Z` });
+  const qorvo = (day: string, more: Partial<ScoreTestRow> = {}) => idea('QRVO', 0, 40, 1, { ...on(day), ...more });
+  const total = (proof: ReturnType<typeof picksProof>) =>
+    proof.compared + proof.waiting + proof.noPrice.length + proof.noResult.length + proof.noFund.length + proof.notItsOwn.length;
+
+  it('never counts a flag raised once the letters had passed on, saved with a result or not, from that very day', () => {
+    for (const day of ['2026-10-05', '2026-11-02']) {
+      const proof = picksProof([idea('GOOD', 0, 5, 1), qorvo(day)], { now: LATER });
+      expect(proof).toMatchObject({ ideas: 2, compared: 1, beatFund: 1, noPrice: [], notItsOwn: [{ symbol: 'QRVO', day }] });
+      expect(proof.money!.putIn).toBe(1000);
+      expect(total(proof)).toBe(proof.ideas);
+    }
+    const raised = [{ ...flag('QRVO', 0), signal_candle_time: '2026-11-02T15:30:00Z' }];
+    expect(picksProof([idea('GOOD', 0, 5, 1)], { now: LATER, raised })).toMatchObject({ notItsOwn: [{ symbol: 'QRVO', day: '2026-11-02' }], noResult: [] });
+  });
+
+  it('does not use a figure saved for an earlier flag when it was read on or after that day', () => {
+    // Flagged Friday 4 September. Labor Day is a holiday, so its 20th trading day is 5 October itself.
+    const proof = picksProof([qorvo('2026-09-04')], { now: LATER });
+    expect(proof).toMatchObject({ compared: 0, money: null, noPrice: [{ symbol: 'QRVO', day: '2026-09-04' }], notItsOwn: [] });
+    expect(total(proof)).toBe(1);
+    // The day before, the 20th trading day is Friday 2 October, the last one that was Qorvo's.
+    expect(picksProof([qorvo('2026-09-03')], { now: LATER })).toMatchObject({ compared: 1, noPrice: [] });
+  });
+
+  it('goes by the length of time asked for', () => {
+    const row = qorvo('2026-09-04', { return_5d: 3, index_return_5d: 1 });
+    expect(picksProof([row], { now: LATER, horizon: '5d' })).toMatchObject({ compared: 1, noPrice: [] });
+  });
+
+  it('does not wait for a result that can no longer come', () => {
+    const row = qorvo('2026-09-28', { return_20d: null, index_return_20d: null });
+    expect(picksProof([row], { now: new Date('2026-10-07T20:00:00Z') })).toMatchObject({ waiting: 0, noPrice: [{ symbol: 'QRVO', day: '2026-09-28' }] });
+  });
+
+  it('never lends one flag\'s result to a later flag of the same stock', () => {
+    const proof = picksProof([idea('AAA', 0, 10, 0)], { now: LATER, raised: [flag('AAA', 0), flag('AAA', 40)] });
+    expect(proof).toMatchObject({ ideas: 2, compared: 1, noResult: [{ symbol: 'AAA', day: '2026-07-25' }] });
+    expect(proof.finished[0].day).toBe('2026-06-15');
+  });
+});
+
 describe('what may be claimed', () => {
   // Every other four weeks the market falls. `gap` is what the ideas made over holding, before costs.
   const run = (gap: number, count = 8) =>

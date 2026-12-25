@@ -26,17 +26,17 @@ function made(count: number, lastDay: string, lean: number, more: Partial<PicksP
     ideas: 0, compared: count, waiting: 0, finished,
     running: [{ symbol: 'NWR', day: '2026-12-23', endsOn: null }, { symbol: 'QBIT', day: '2026-12-14', endsOn: '2027-01-13' }, { symbol: 'DUNE', day: '2026-11-24', endsOn: '2026-12-23' }],
     // QRVO is real, for its written reason: the longest line this list draws.
-    noPrice: [{ symbol: 'QRVO', day: '2026-09-14' }, { symbol: 'ORRA', day: '2026-08-12' }], noResult: [{ symbol: 'VEXO', day: '2026-09-03' }], noFund: [{ symbol: 'TMBL', day: '2026-10-08' }],
+    noPrice: [{ symbol: 'QRVO', day: '2026-09-14' }, { symbol: 'ORRA', day: '2026-08-12' }], noResult: [{ symbol: 'VEXO', day: '2026-09-03' }], noFund: [{ symbol: 'TMBL', day: '2026-10-08' }], notItsOwn: [],
     raisedChecked: true, money: count ? { putIn: 1000 * count, picks, fund, gap: picks - fund } : null,
     beatFund: finished.filter((idea) => idea.pickPct > idea.fundPct).length, few: count < 20,
     mark: 'too_early', firstMark: 'too_early', mayClaim: false, listBeatFund: false, ...more,
   };
   proof.waiting = proof.running.length;
-  proof.ideas = proof.compared + proof.waiting + proof.noPrice.length + proof.noResult.length + proof.noFund.length;
+  proof.ideas = proof.compared + proof.waiting + proof.noPrice.length + proof.noResult.length + proof.noFund.length + proof.notItsOwn.length;
   return proof;
 }
 
-const NONE = { noPrice: [], noResult: [], noFund: [] };
+const NONE = { noPrice: [], noResult: [], noFund: [], notItsOwn: [] };
 const EARLY = made(120, '2026-11-23', 3);
 const STATES: Array<[string, PicksProof | null, boolean?]> = [
   ['early', EARLY],
