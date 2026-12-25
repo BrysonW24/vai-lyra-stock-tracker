@@ -64,7 +64,7 @@ describe('Portfolio’s figures, from the stored scan to the tiles', () => {
     render(<PortfolioView data={data} firstView />);
     const total = await screen.findByRole('region', { name: 'Portfolio total' });
     await waitFor(() => expect(total.textContent).toContain('+2.0%'));
-    expect(total.textContent).toContain('Worth now');
+    expect(total.textContent).toContain('Worth');
     expect(total.textContent).not.toMatch(/not known|leaves out|of 2 holdings/i);
   });
 

@@ -76,7 +76,7 @@ describe('the portfolio first view', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const total = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
     // Whole dollars, as the render draws book money.
-    expect(total.textContent).toContain('Worth now$1,200');
+    expect(total.textContent).toContain('Worth$1,200');
     const stats = container.querySelector('[data-book-stats]')!;
     expect(stats.textContent).toContain('Since you bought+$200');
     expect(stats.closest('details')?.open).toBe(false);
