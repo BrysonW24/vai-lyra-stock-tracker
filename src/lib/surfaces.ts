@@ -48,6 +48,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/settings': 'Scan list',
   '/saved': 'Saved',
   '/goal': 'Your goal',
+  '/goal/pictures': 'Your goal in six pictures',
   '/goal/set': 'Set a goal',
   '/whats-new': "What's New",
   '/tickers': 'Ticker detail',

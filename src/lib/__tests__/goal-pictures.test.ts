@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_PLAN, FALL_YEARS_DRAWN, MOST_YEARS, allAtOnce, equalSpreadLoss, feeTaken, growthByYear, halvedLoss, madeUpFall, marketPictures, marketYears, picturePlan, type PicturePlan } from '@/lib/goal-pictures';
+import { EXAMPLE_PLAN, FALL_YEARS_DRAWN, MOST_YEARS, allAtOnce, equalSpreadLoss, feeTaken, growthByYear, halvedLoss, madeUpFall, marketPictures, marketYears, nameShares, picturePlan, type PicturePlan } from '@/lib/goal-pictures';
 
-const example: PicturePlan = { ...EXAMPLE_PLAN, currency: 'AUD', example: true };
+const example: PicturePlan = { ...EXAMPLE_PLAN, currency: 'AUD', example: true, shortened: false };
 /** A history of whole years from January: each year is eleven level months and one month of `move`. */
 const yearsOf = (firstYear: number, moves: number[]) => ({ firstMonth: `${firstYear}-01`, moves: moves.flatMap((move) => [...Array.from({ length: 11 }, () => 1), move]) });
 
 describe('the plan the pictures are drawn from', () => {
   it('is the reader’s own goal when it has a rate above nought and a year or more to run', () => {
-    expect(picturePlan({ startAmount: 82_000, monthlyAmount: 500, yearlyPct: 10.2, months: 96, currency: 'AUD' }, 'USD')).toEqual({ startAmount: 82_000, monthlyAmount: 500, yearlyPct: 10.2, years: 8, currency: 'AUD', example: false });
+    expect(picturePlan({ startAmount: 82_000, monthlyAmount: 500, yearlyPct: 10.2, months: 96, currency: 'AUD' }, 'USD')).toEqual({ startAmount: 82_000, monthlyAmount: 500, yearlyPct: 10.2, years: 8, currency: 'AUD', example: false, shortened: false });
   });
 
   it('draws a long goal to its most years and no further', () => {
-    expect(picturePlan({ startAmount: 1, monthlyAmount: 0, yearlyPct: 5, months: 480, currency: 'AUD' }, 'AUD').years).toBe(MOST_YEARS);
+    expect(picturePlan({ startAmount: 1, monthlyAmount: 0, yearlyPct: 5, months: 480, currency: 'AUD' }, 'AUD')).toMatchObject({ years: MOST_YEARS, shortened: true });
   });
 
   it('is the example, in the reader’s currency, with no goal or a goal with no growth to draw', () => {
     const own = { startAmount: 82_000, monthlyAmount: 500, yearlyPct: 10.2 as number | null, months: 96 as number | null, currency: 'AUD' };
     for (const goal of [null, { ...own, yearlyPct: null }, { ...own, yearlyPct: 0 }, { ...own, months: null }, { ...own, months: 3 }, { ...own, startAmount: 0, monthlyAmount: 0 }]) {
-      expect(picturePlan(goal, 'USD')).toEqual({ startAmount: 10_000, monthlyAmount: 0, yearlyPct: 8, years: 8, currency: 'USD', example: true });
+      expect(picturePlan(goal, 'USD')).toEqual({ startAmount: 10_000, monthlyAmount: 0, yearlyPct: 8, years: 8, currency: 'USD', example: true, shortened: false });
     }
   });
 });
@@ -97,13 +97,29 @@ describe('cards 5 and 6, the market’s calendar years', () => {
 });
 
 describe('the second limit’s made-up year', () => {
-  it('climbs to its peak, then falls to exactly the reader’s limit below it', () => {
+  it('starts at its peak and ends exactly at the reader’s limit below it, never deeper', () => {
     const line = madeUpFall(25);
     expect(line).toHaveLength(12);
-    expect(Math.max(...line)).toBe(1);
-    expect(line.indexOf(1)).toBe(3);
-    expect(line.at(-1)).toBeCloseTo(0.75, 9);
-    expect(Math.min(...line)).toBeCloseTo(0.75, 9);
-    expect(madeUpFall(0).slice(3)).toEqual(Array.from({ length: 9 }, () => 1));
+    expect(line[0]).toBe(0);
+    expect(line.at(-1)).toBe(-25);
+    expect(Math.min(...line)).toBe(-25);
+    expect(Math.max(...line)).toBe(0);
+    expect(madeUpFall(0)).toEqual(Array.from({ length: 12 }, () => 0));
+  });
+});
+
+describe('each name’s part of what is held', () => {
+  it('adds the lots of one name, leaves out what has no worth, and puts the largest first', () => {
+    const shares = nameShares([
+      { holding: { symbol: 'AAA' }, value: 100 },
+      { holding: { symbol: 'BBB' }, value: 500 },
+      { holding: { symbol: 'AAA' }, value: 300 },
+      { holding: { symbol: 'CCC' }, value: 0 },
+      { holding: { symbol: 'DDD' }, value: Number.NaN },
+      { holding: { symbol: 'EEE' }, value: 100 },
+    ]);
+    expect(shares).toEqual([{ symbol: 'BBB', pct: 50 }, { symbol: 'AAA', pct: 40 }, { symbol: 'EEE', pct: 10 }]);
+    expect(nameShares([])).toEqual([]);
+    expect(nameShares([{ holding: { symbol: 'AAA' }, value: 0 }])).toEqual([]);
   });
 });

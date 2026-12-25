@@ -77,7 +77,7 @@ export function AddingMore({ road }: { road: ReadyRoad }) {
   );
 }
 
-const Credit = ({ name, href }: { name: string; href: string }) => (
+export const Credit = ({ name, href }: { name: string; href: string }) => (
   <a href={href} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>{name}</a>
 );
 

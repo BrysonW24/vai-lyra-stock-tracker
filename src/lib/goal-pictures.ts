@@ -19,6 +19,8 @@ export interface PicturePlan {
   currency: string;
   /** The reader has no goal with a rate and a date, so the cards run on an example and say so. */
   example: boolean;
+  /** The goal runs longer than the cards draw, so they stop at MOST_YEARS and say so. */
+  shortened: boolean;
 }
 
 /** The example the cards run on with no goal yet: 10,000 at 8% a year for 8 years, nothing added. */
@@ -33,9 +35,9 @@ export const MOST_YEARS = 30;
 export function picturePlan(goal: { startAmount: number; monthlyAmount: number; yearlyPct: number | null; months: number | null; currency: string } | null, exampleCurrency: string): PicturePlan {
   const whole = goal && goal.yearlyPct !== null && goal.months !== null ? Math.round(goal.months / 12) : 0;
   if (!goal || goal.yearlyPct === null || !(goal.yearlyPct > 0) || whole < 1 || !(goal.startAmount > 0 || goal.monthlyAmount > 0)) {
-    return { ...EXAMPLE_PLAN, currency: exampleCurrency, example: true };
+    return { ...EXAMPLE_PLAN, currency: exampleCurrency, example: true, shortened: false };
   }
-  return { startAmount: Math.max(0, goal.startAmount), monthlyAmount: Math.max(0, goal.monthlyAmount), yearlyPct: goal.yearlyPct, years: Math.min(whole, MOST_YEARS), currency: goal.currency, example: false };
+  return { startAmount: Math.max(0, goal.startAmount), monthlyAmount: Math.max(0, goal.monthlyAmount), yearlyPct: goal.yearlyPct, years: Math.min(whole, MOST_YEARS), currency: goal.currency, example: false, shortened: whole > MOST_YEARS };
 }
 
 const at = (plan: PicturePlan, pct: number, months: number, startAmount = plan.startAmount, monthlyAmount = plan.monthlyAmount) => valueAfter(startAmount, monthlyAmount, pct, months);
@@ -156,14 +158,33 @@ export function marketPictures(history: MarketHistory): MarketPictures | null {
   };
 }
 
+/** How the made-up year falls: each month's share of the way down to the limit. It dips, comes back to its peak, then goes down. */
+const WAY_DOWN = [0, 0.1, 0.04, 0, 0.15, 0.3, 0.42, 0.6, 0.72, 0.88, 0.95, 1];
+
 /**
- * The second limit's picture: a made-up year, month by month, as parts of the peak. It climbs to the peak, falls
- * to exactly the reader's limit below it, and ends there, so the line shows where "stop and look" sits. The shape
- * is the same for everyone; only the depth is theirs.
+ * The second limit's picture: a made-up year, month by month, as depths below the peak in percent (0 or below). It
+ * ends exactly at the reader's limit, so the line shows where "stop and look" sits. The shape is the same for
+ * everyone; only the depth is theirs.
  */
 export function madeUpFall(limitPct: number): number[] {
-  const low = 1 - Math.min(Math.max(limitPct, 0), 100) / 100;
-  const climb = [0.93, 0.96, 0.98, 1];
-  const down = [0.15, 0.3, 0.42, 0.6, 0.72, 0.88, 0.95, 1].map((part) => 1 - (1 - low) * part);
-  return [...climb, ...down];
+  const limit = Math.min(Math.max(limitPct, 0), 100);
+  return WAY_DOWN.map((part) => (part === 0 ? 0 : -limit * part));
+}
+
+/** One name's part of everything held, in percent. */
+export interface NameShare {
+  symbol: string;
+  pct: number;
+}
+
+/**
+ * Each name's part of the holdings that could be valued, largest first, lots of one name added together. Empty when
+ * nothing is valued. Cash is not a share, so it is left out: these are parts of what is invested.
+ */
+export function nameShares(valued: ReadonlyArray<{ holding: { symbol: string }; value: number }>): NameShare[] {
+  const bySymbol = new Map<string, number>();
+  for (const { holding, value } of valued) if (Number.isFinite(value) && value > 0) bySymbol.set(holding.symbol, (bySymbol.get(holding.symbol) ?? 0) + value);
+  const total = [...bySymbol.values()].reduce((sum, value) => sum + value, 0);
+  if (!(total > 0)) return [];
+  return [...bySymbol].map(([symbol, value]) => ({ symbol, pct: (value / total) * 100 })).sort((a, b) => b.pct - a.pct || a.symbol.localeCompare(b.symbol));
 }
