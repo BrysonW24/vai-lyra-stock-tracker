@@ -1,7 +1,8 @@
 {
-  "title": "Messages say the Strong list is a reading list",
+  "title": "Messages say a setup is a reading list",
   "highlights": [
-    "Every Telegram message that shows a score or a strong setup now says, in one line, that it is a reading list, not yet shown to beat the average stock: the new strong setup alert, the daily read, the day and week summaries and the follow-up on a past setup.",
-    "The button under a new strong setup alert now reads What Lyra read. It used to read Why it qualified, which sounded like a test had been passed."
+    "Four Telegram messages now say in one line that a setup is a reading list, not yet shown to beat the average stock: the new strong setup alert, the daily read, the day and week summaries and the follow-up on a past setup. The morning read, the full read and WhatsApp do not carry the line yet.",
+    "The button under a new strong setup alert now reads What Lyra read. It used to read Why it qualified, which sounded like a test had been passed.",
+    "The daily read and the morning guide no longer describe a strong setup as Lyra's highest reading."
   ]
 }

@@ -111,6 +111,8 @@ def test_partial_session_is_labelled():
     assert "only the first 2 hourly bars" in dr.build_sheet(facts).text
     message = dr.compose_message(facts, None, month_to_date=0, budget=10, reader_zone=SYDNEY)
     assert "US session of Tue 6 Oct (first 2 bars only)" in message
+    # A session with no change of status says so, under the heading, its meaning, the score line and the previous close.
+    assert "strong = beaten-down name turning up · watch = one forming\nA reading list: not yet shown to beat the average stock.\nPrevious close: 0 strong · 0 on watch\nNo status changes over the session" in message
 
 
 def test_sheet_registers_every_figure_with_its_owner():
