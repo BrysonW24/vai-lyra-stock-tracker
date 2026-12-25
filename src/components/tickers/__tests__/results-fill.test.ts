@@ -4,7 +4,7 @@
  * The company, its figures and SEC's answers are made up.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createElement } from 'react';
+import { createElement, type FunctionComponent } from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
 import { Writable } from 'node:stream';
 import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
@@ -55,7 +55,7 @@ it('shows on the view after the first, and the first never waits for SEC', async
 const page = (symbol: string) => new Promise<string>((done, fail) => {
   let html = '';
   const into = new Writable({ write(chunk, _encoding, next) { html += String(chunk); next(); }, final(next) { next(); done(html); } });
-  const { pipe } = renderToPipeableStream(createElement(WhatIsNew as unknown as () => null, { symbol } as never), { onAllReady: () => pipe(into), onError: fail });
+  const { pipe } = renderToPipeableStream(createElement(WhatIsNew as unknown as FunctionComponent<{ symbol: string }>, { symbol }), { onAllReady: () => pipe(into), onError: fail });
 });
 
 it('shows on the first view too, from the read of the accounts the page makes anyway', async () => {
