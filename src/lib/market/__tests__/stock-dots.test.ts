@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { chipsThatFit, dotLabels, measures, nearestDot, offWords, wholeMove, type Dot } from '@/lib/market/dot-plot';
 import type { ScanListRow } from '@/lib/market/scan-list';
-import { costScale, latestSession, moveScale, stockDots } from '@/lib/market/stock-dots';
+import { costScale, moveScale, scanWords, stockDots } from '@/lib/market/stock-dots';
 import type { NoFigure } from '@/lib/sec/company-value';
 import type { SignalRow } from '@/types/scanner';
 
@@ -137,9 +137,9 @@ describe('a strip', () => {
   });
 });
 
-it('names the newest session of the prices, and whether it is still open', () => {
-  const on = (sessionDate: string, priceFinal = true) => ({ symbol: 'X', sessionDate, priceFinal }) as unknown as SignalRow;
-  expect(latestSession([on('2026-12-22'), on('2026-12-23')])).toEqual({ day: 'Wed 23 Dec', open: false });
-  expect(latestSession([on('2026-12-23', false)]).open).toBe(true);
-  expect(latestSession([])).toEqual({ day: null, open: false });
+it('names a day only when every price is from it', () => {
+  const on = (sessionDate: string, priceFinal = true, symbol = 'X') => ({ symbol, sessionDate, priceFinal }) as unknown as SignalRow;
+  expect(scanWords([on('2026-12-23'), on('2026-12-23')])).toEqual({ sub: '2 US names · Wed 23 Dec', source: 'Prices: Yahoo Finance, Wed close' });
+  expect(scanWords([on('2026-12-23', false)])).toEqual({ sub: '1 US name · Wed 23 Dec', source: 'Prices: Yahoo Finance, session open' });
+  expect(scanWords([on('2026-12-23'), on('2026-12-24', true, 'CBA.AX')])).toEqual({ sub: '2 names · different days', source: "Prices: Yahoo Finance, each name's last price" });
 });

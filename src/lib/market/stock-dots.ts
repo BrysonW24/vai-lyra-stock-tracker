@@ -6,8 +6,9 @@
  * Nothing is dropped. The names on the chart, the ones off it, the ones with no profit and the ones with a figure
  * missing add up to the whole scan, and a missing figure is never drawn as 0.
  */
-import { moveSession } from '@/lib/home-words';
+import { moveSession, sharedSession } from '@/lib/home-words';
 import { dayLabel } from '@/lib/local-day';
+import { priceSource } from '@/lib/market/heat-words';
 import type { ScanListRow } from '@/lib/market/scan-list';
 import { NO_FIGURE_WORDS } from '@/lib/sec/company-value';
 import type { Dot, DotName, Scale, StockDots } from '@/lib/market/dot-plot';
@@ -104,9 +105,13 @@ export function stockDots(rows: readonly ScanListRow[]): StockDots {
 
 const lower = (words: string) => (/^(US|SEC) /.test(words) ? words : `${words[0]!.toLowerCase()}${words.slice(1)}`);
 
-/** The newest session any of these prices is from: "Wed 23 Dec", and whether it is still open. */
-export function latestSession(signals: readonly SignalRow[]): { day: string | null; open: boolean } {
-  const sessions = signals.flatMap((signal) => moveSession(signal) ?? []);
-  const latest = sessions.map(({ day }) => day).sort().at(-1);
-  return { day: latest ? dayLabel(latest) : null, open: sessions.some(({ day, open }) => day === latest && open) };
+/** The words over and under the scan. A day is named only when every price is from it. */
+export function scanWords(live: readonly SignalRow[]): { sub: string; source: string } {
+  const shared = sharedSession(live);
+  const day = shared ? dayLabel(moveSession(live[0]!)!.day) : null;
+  const names = `${live.length} ${live.some((signal) => signal.symbol.includes('.')) ? '' : 'US '}${live.length === 1 ? 'name' : 'names'}`;
+  return {
+    sub: `${names} · ${day ?? 'different days'}`,
+    source: shared ? priceSource({ day, open: shared.open }) : "Prices: Yahoo Finance, each name's last price",
+  };
 }
