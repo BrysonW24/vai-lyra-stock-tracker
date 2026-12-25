@@ -26,7 +26,9 @@ it('names no theme when there are none or several, and says how many', () => {
 
 it('says a figure did not load, and never gives it as nought', () => {
   render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: null, contracts: null, themes: null }} />);
-  expect(tiles().map(([figure, label]) => [figure, label])).toEqual([['-', 'Small caps did not load'], ['-', 'Government contracts did not load'], ['-', 'Themes did not load']]);
+  expect(tiles().map(([figure, label]) => [figure, label])).toEqual([['-', 'Small caps did not load'], ['-', 'Contracts did not load'], ['-', 'Themes did not load']]);
+  // Shorter on the tile so it keeps one line at 320; a screen reader hears which contracts.
+  expect(names()).toEqual(['Small caps did not load', 'Government contracts did not load', 'Themes did not load']);
 });
 
 it('holds the same three tiles while it waits, with no figure', () => {

@@ -664,6 +664,9 @@ export type ThemeBlock = { name: string; weight: number; move: number; text: str
 
 type Box = { left: number; top: number; width: number; height: number };
 
+/** 80 of the 254px a map has on a 320 phone: the longest theme name in the widest font a phone falls back to, and its edges. */
+const LEAST_WIDTH = (80 / 254) * 100;
+
 /** The map is drawn about 2.6 times as wide as it is high, and a block reads best about twice as wide as high. */
 const MAP_SHAPE = 2.6;
 const BLOCK_SHAPE = 2;
@@ -671,9 +674,34 @@ const offShape = (box: Box) => (box.width > 0 && box.height > 0 ? Math.abs(Math.
 
 /**
  * Splits a box among blocks so each one's area is its share of the weight: the heavier part first, side by side
- * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in.
+ * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in. With `least`,
+ * no block is narrower than that many percent of the map where the map has room: `besideWidth` moves the cut.
  */
-function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>) {
+function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>, least = 0) {
+  layOutIn(blocks, box, out, least);
+}
+
+/** The narrowest block these get in this box. */
+function narrowest(blocks: ThemeBlock[], box: Box, least: number): number {
+  const out: Array<{ block: ThemeBlock; box: Box }> = [];
+  layOutIn(blocks, box, out, least);
+  return Math.min(...out.map((placed) => placed.box.width));
+}
+
+/**
+ * How wide the first of two parts is, side by side, so that no block in either is narrower than `least`. A part's
+ * blocks widen with it, so a part whose narrowest block falls short needs that much more, and takes it from the part
+ * beside it as far as that one can spare. With no room for both, each gets its share of what they need.
+ */
+function besideWidth(first: ThemeBlock[], rest: ThemeBlock[], box: Box, share: number, least: number): number {
+  const natural = box.width * share;
+  const needs = (blocks: ThemeBlock[], width: number) => (width * least) / narrowest(blocks, { ...box, width }, least);
+  const [firstNeeds, restNeeds] = [needs(first, natural), needs(rest, box.width - natural)];
+  if (firstNeeds + restNeeds > box.width) return (box.width * firstNeeds) / (firstNeeds + restNeeds);
+  return Math.min(Math.max(natural, firstNeeds), box.width - restNeeds);
+}
+
+function layOutIn(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>, least: number) {
   if (blocks.length === 0) return;
   if (blocks.length === 1) {
     out.push({ block: blocks[0]!, box });
@@ -687,11 +715,12 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
     cut += 1;
   }
   const share = head / total;
-  const beside: [Box, Box] = [{ ...box, width: box.width * share }, { ...box, left: box.left + box.width * share, width: box.width * (1 - share) }];
+  const across = least > 0 ? besideWidth(blocks.slice(0, cut), blocks.slice(cut), box, share, least) : box.width * share;
+  const beside: [Box, Box] = [{ ...box, width: across }, { ...box, left: box.left + across, width: box.width - across }];
   const stacked: [Box, Box] = [{ ...box, height: box.height * share }, { ...box, top: box.top + box.height * share, height: box.height * (1 - share) }];
   const [firstBox, restBox] = offShape(beside[0]) + offShape(beside[1]) <= offShape(stacked[0]) + offShape(stacked[1]) ? beside : stacked;
-  layOut(blocks.slice(0, cut), firstBox, out);
-  layOut(blocks.slice(cut), restBox, out);
+  layOutIn(blocks.slice(0, cut), firstBox, out, least);
+  layOutIn(blocks.slice(cut), restBox, out, least);
 }
 
 /**
@@ -700,7 +729,8 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
  * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
  * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
  * screen reader. A block with `href` opens the theme. 120px high, or 288 with `tall`: the height at which the
- * smallest of Home's five themes can still be pressed on a 320 phone. The caller picks
+ * smallest of Home's five themes can still be pressed on a 320 phone. There a narrow block is also kept wide enough
+ * for its name, so an area can be a little off its share (on Home the two smallest are 8% over, AI 3% under). The caller picks
  * the themes; the heaviest sits first. `label` names the list ("Themes this week").
  *
  * It is the money map too (portfolio-v3.html): one block a holding, `weight` the money held in it, `move`
@@ -710,7 +740,7 @@ export function ThemeMap({ blocks, label, tall = false }: { blocks: ThemeBlock[]
   const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
   if (shown.length === 0) return null;
   const placed: Array<{ block: ThemeBlock; box: Box }> = [];
-  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
+  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed, tall ? LEAST_WIDTH : 0);
   return (
     <ul aria-label={label} className={`relative ${tall ? 'h-[288px]' : 'h-[120px]'}`}>
       {placed.map(({ block, box }) => {
