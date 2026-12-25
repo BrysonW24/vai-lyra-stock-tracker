@@ -44,7 +44,8 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   book: { label: 'Your book', group: 'money', on: true, side: 'left' },
   'needs-you': { label: 'Next for you', group: 'money', on: true, side: 'left' },
   watching: { label: 'Names you watch', group: 'money', on: true, side: 'right' },
-  telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },
+  // On the left since 25 Dec: with it on the right that stack ran about 650px past the other on a laptop.
+  telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'left' },
   setups: { label: 'Ones to watch', group: 'setups', on: true, side: 'left' },
   movers: { label: 'Biggest moves', group: 'markets', on: true, side: 'right' },
   'themes-week': { label: 'Themes this week', group: 'markets', on: true, wide: true },
