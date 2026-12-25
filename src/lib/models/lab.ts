@@ -15,6 +15,8 @@ import { championWords } from '@/lib/models/champion';
 import type { SignalRow, TickerSetting, PortfolioHolding, WatchlistRow } from '@/types/scanner';
 import type { EmergingWinnerQueue, EmergingWinnerResult } from '@/lib/emerging-winner/types';
 import { isKnown } from '@/lib/score-words';
+import { runDay } from '@/lib/emerging-winner/run-time';
+import { sharedCloseDay } from '@/lib/price-as-of';
 
 // ---------------------------------------------------------------------------
 // Availability - four unambiguous states (replaces the old built/designed pair)
@@ -453,6 +455,10 @@ export interface RunSummary {
   surfaced: number;
   universeLabel: string;
   illustrative: boolean;
+  /** The Sydney day the stored run behind these names started ("19 Dec"). Absent on a sample and on a live scan. */
+  ranOn?: string;
+  /** Whose figures these are and their day, for the line under them. Absent on a sample, which is marked as one instead. */
+  source?: string;
   version: string;
   marketLabel?: string;
   capBandLabel?: string;
@@ -466,6 +472,70 @@ export interface RunResult {
   results: LabResult[];
   summary: RunSummary;
 }
+
+/**
+ * A run that stopped: the step whose part of the data could not be read, and the steps finished before it. A stored
+ * company is loaded as it was logged, so one with a part missing stops the run at the step that reads that part.
+ */
+export class RunStopped extends Error {
+  constructor(
+    /** Every step of the run in order; those before `at` finished. */
+    readonly steps: { id: string; label: string }[],
+    readonly done: RunStage[],
+    /** Companies in the run, or null when it stopped before they were counted. */
+    readonly reviewed: number | null,
+    readonly about: Pick<RunSummary, 'universeLabel' | 'illustrative' | 'version' | 'source'>,
+    cause: unknown,
+  ) {
+    super(`The run stopped at step ${done.length + 1} of ${steps.length}`, { cause });
+    this.name = 'RunStopped';
+  }
+
+  /** The step it stopped at, counted from 1. */
+  get at(): number {
+    return this.done.length + 1;
+  }
+}
+
+type StepWork = Omit<RunStage, 'id' | 'label' | 'state'> & { state?: StageState };
+
+/** Works a run's steps out one at a time, in order, so a failure is named by the step it happened in. */
+function stepper(steps: { id: string; label: string }[], about: RunStopped['about']) {
+  const done: RunStage[] = [];
+  let reviewed: number | null = null;
+  return {
+    done,
+    /** What the step hands to later ones, and what it reports. The first step hands on the companies in the run. */
+    next<T>(work: () => { keep: T; stage: StepWork }): T {
+      try {
+        const { keep, stage } = work();
+        if (done.length === 0 && Array.isArray(keep)) reviewed = keep.length;
+        done.push({ state: 'queued', ...stage, ...steps[done.length]! });
+        return keep;
+      } catch (cause) {
+        throw new RunStopped(steps, done, reviewed, about, cause);
+      }
+    },
+  };
+}
+
+const RADAR_STEPS = [
+  { id: 'resolve', label: 'Resolve universe' },
+  { id: 'load', label: 'Load market + indicator data' },
+  { id: 'drivers', label: 'Compute the five score drivers' },
+  { id: 'rank', label: 'Rank candidates' },
+];
+
+const EW_STEPS = [
+  { id: 'm1', label: 'Domain scores' },
+  { id: 'm2', label: 'Winner classifier' },
+  { id: 'm3', label: 'Past look-alikes' },
+  { id: 'm4', label: 'Type and ranking' },
+  { id: 'm5', label: 'Risk gates' },
+  { id: 'm6', label: 'Timing and network' },
+];
+
+const present = (lines: string[]) => lines.filter(Boolean);
 
 function toneFor(v: number): ResultTone {
   if (v >= 60) return 'strong';
@@ -499,127 +569,134 @@ function marketIsEmpty(config: LabConfig): boolean {
   return key !== 'us' && key !== 'global';
 }
 
+/** Whose scores the radar shows, and the close they count to. Names scored on different days each give their own, on their card. */
+function radarSource(signals: SignalRow[]): string {
+  const day = sharedCloseDay(signals.map((s) => ({ symbol: s.symbol, stamp: s.lastUpdated, priceDay: s.scoredDay ?? s.priceDay, priceFinal: s.scoredDay ? true : s.priceFinal })));
+  return `Scores: Lyra, on Yahoo Finance prices${day ? ` to the ${day} close` : " · each name's day is on its card"}`;
+}
+
 function buildRadarRun(config: LabConfig, data: RunData): RunResult {
   const model = getModel(config.modelKey);
-  const sectorBySymbol = new Map<string, string>();
-  for (const t of data.tickers) {
-    const sec = t.sector || t.category;
-    if (sec) sectorBySymbol.set(t.symbol.toUpperCase(), sec);
-  }
-
-  const uniSet = symbolSetForUniverse(config, data);
-  const only = tickerSet(config);
-  const selectedSectors = config.verticals.map((v) => v.toLowerCase());
   const emptyMarket = marketIsEmpty(config);
+  const universeLabel = UNIVERSES.find((u) => u.key === config.universeKey)?.label || 'Tracked universe';
+  // Demo-dataset runs are ALWAYS illustrative - signals merely existing proved nothing,
+  // since the bundled sample book has signals too (2026-08-11 audit).
+  const illustrative = data.generatedFrom !== 'supabase' || data.signals.length === 0;
+  const run = stepper(RADAR_STEPS, { universeLabel, illustrative, version: model.version, ...(illustrative ? {} : { source: radarSource(data.signals) }) });
+  const sectorBySymbol = new Map<string, string>();
 
-  const considered = emptyMarket
-    ? []
-    : data.signals.filter((s) => {
-        const sym = s.symbol.toUpperCase();
-        if (uniSet && !uniSet.has(sym)) return false;
-        if (only && !only.has(sym)) return false;
-        if (selectedSectors.length) {
-          const sec = (sectorBySymbol.get(sym) || '').toLowerCase();
-          if (!selectedSectors.some((v) => sec.includes(v))) return false;
-        }
-        return true;
-      });
+  const considered = run.next(() => {
+    for (const t of data.tickers) {
+      const sec = t.sector || t.category;
+      if (sec) sectorBySymbol.set(t.symbol.toUpperCase(), sec);
+    }
+    const uniSet = symbolSetForUniverse(config, data);
+    const only = tickerSet(config);
+    const selectedSectors = config.verticals.map((v) => v.toLowerCase());
+    const names = emptyMarket
+      ? []
+      : data.signals.filter((s) => {
+          const sym = s.symbol.toUpperCase();
+          if (uniSet && !uniSet.has(sym)) return false;
+          if (only && !only.has(sym)) return false;
+          if (selectedSectors.length) {
+            const sec = (sectorBySymbol.get(sym) || '').toLowerCase();
+            if (!selectedSectors.some((v) => sec.includes(v))) return false;
+          }
+          return true;
+        });
+    return {
+      keep: names,
+      stage: {
+        sources: ['Lyra deterministic signals'],
+        output: `${nf(names.length)} tracked names in scope`,
+        logs: present([
+          `${nf(names.length)} name${names.length === 1 ? '' : 's'} in the ${universeLabel.toLowerCase()}`,
+          only ? `Filtered to your list: ${[...only].slice(0, 6).join(', ')}` : '',
+          selectedSectors.length ? `Sectors: ${config.verticals.join(', ')}` : '',
+        ]),
+      },
+    };
+  });
+  const names = `name${considered.length === 1 ? '' : 's'}`;
+
+  run.next(() => ({
+    keep: null,
+    stage: {
+      sources: ['Market and volume data'],
+      output: `${nf(considered.length)} names with a current scan`,
+      logs: [
+        `${nf(considered.length)} ${names} with a current hourly scan`,
+        'Deterministic indicators from market + volume data (no recompute in the client)',
+      ],
+    },
+  }));
 
   // A name with no score yet has nothing to rank or headline, so it is left out of a score run.
-  const ranked = considered
-    .flatMap((s) => (isKnown(s.score) ? [{ ...s, score: s.score }] : []))
-    .sort((a, b) => {
+  const scored = run.next(() => ({
+    keep: considered.flatMap((s) => (isKnown(s.score) ? [{ signal: { ...s, score: s.score }, strongest: topDrivers(s) }] : [])),
+    stage: {
+      sources: ['RSI', 'MACD', 'price location', 'trend', 'volume'],
+      output: `5 deterministic drivers x ${nf(considered.length)} names`,
+      logs: [
+        `5 drivers x ${nf(considered.length)} ${names}`,
+        'RSI reset, MACD turn, price location, trend, volume confirmation',
+        'TS + Python golden-vector parity',
+      ],
+    },
+  }));
+
+  const results = run.next(() => {
+    const ranked = [...scored].sort(({ signal: a }, { signal: b }) => {
       if (config.outcomeKey === 'momentum') return b.histogramSlope + b.rsiDelta - (a.histogramSlope + a.rsiDelta);
       return b.score - a.score;
     });
-
-  const results: LabResult[] = ranked.map((s) => ({
-    symbol: s.symbol,
-    companyName: s.companyName,
-    kind: 'radar',
-    headlineValue: s.score,
-    headlineLabel: 'score',
-    tone: toneFor(s.score),
-    subtitle: s.status.replace(/_/g, ' '),
-    group: sectorBySymbol.get(s.symbol.toUpperCase()) || 'Uncategorised',
-    strongest: topDrivers(s),
-    primaryRisk: s.explanation.riskNotes[0] || 'No risk note flagged',
-    // A name too new for a 60-bar low has no distance to give.
-    evidence: [`${s.rsi.toFixed(0)} RSI`, Number.isFinite(s.distanceFromLow) ? `${s.distanceFromLow.toFixed(1)}% off low` : null, `${s.volumeRatio.toFixed(2)}x vol`].filter(Boolean).join(' · '),
-    radar: s,
-  }));
-
-  const universeLabel = UNIVERSES.find((u) => u.key === config.universeKey)?.label || 'Tracked universe';
-  const rScores = ranked.map((s) => s.score);
-  const rMin = rScores.length ? Math.min(...rScores) : 0;
-  const rMax = rScores.length ? Math.max(...rScores) : 0;
-  const topS = ranked[0];
-  const cleanR = (a: string[]) => a.filter(Boolean);
-  const stages: RunStage[] = [
-    {
-      id: 'resolve',
-      label: 'Resolve universe',
-      sources: ['Lyra deterministic signals'],
-      output: `${nf(considered.length)} tracked names in scope`,
-      logs: cleanR([
-        `${nf(considered.length)} name${considered.length === 1 ? '' : 's'} in the ${universeLabel.toLowerCase()}`,
-        only ? `Filtered to your list: ${[...only].slice(0, 6).join(', ')}` : '',
-        selectedSectors.length ? `Sectors: ${config.verticals.join(', ')}` : '',
-      ]),
-      state: 'queued',
-    },
-    {
-      id: 'load',
-      label: 'Load market + indicator data',
-      sources: ['Market and volume data'],
-      output: `${nf(considered.length)} names with a current scan`,
-      logs: cleanR([
-        `${nf(considered.length)} name${considered.length === 1 ? '' : 's'} with a current hourly scan`,
-        'Deterministic indicators from market + volume data (no recompute in the client)',
-      ]),
-      state: 'queued',
-    },
-    {
-      id: 'drivers',
-      label: 'Compute the five score drivers',
-      sources: ['RSI', 'MACD', 'price location', 'trend', 'volume'],
-      output: `5 deterministic drivers x ${nf(considered.length)} names`,
-      logs: cleanR([
-        `5 drivers x ${nf(considered.length)} name${considered.length === 1 ? '' : 's'}`,
-        'RSI reset, MACD turn, price location, trend, volume confirmation',
-        'TS + Python golden-vector parity',
-      ]),
-      state: 'queued',
-    },
-    {
-      id: 'rank',
-      label: 'Rank candidates',
-      sources: ['Deterministic score'],
-      output: `${nf(results.length)} ranked by ${config.outcomeKey === 'momentum' ? 'momentum' : 'recovery score'}`,
-      logs: cleanR([
-        `Ranked ${nf(results.length)} by ${config.outcomeKey === 'momentum' ? 'momentum' : 'recovery score'}`,
-        topS ? `Top: ${topS.symbol} at ${topS.score}` : '',
-        rScores.length ? `Score range ${rMin}-${rMax}` : '',
-      ]),
-      state: 'queued',
-    },
-  ];
+    const listed: LabResult[] = ranked.map(({ signal: s, strongest }) => ({
+      symbol: s.symbol,
+      companyName: s.companyName,
+      kind: 'radar',
+      headlineValue: s.score,
+      headlineLabel: 'score',
+      tone: toneFor(s.score),
+      subtitle: s.status.replace(/_/g, ' '),
+      group: sectorBySymbol.get(s.symbol.toUpperCase()) || 'Uncategorised',
+      strongest,
+      primaryRisk: s.explanation.riskNotes[0] || 'No risk note flagged',
+      // A name too new for a 60-bar low has no distance to give.
+      evidence: [`${s.rsi.toFixed(0)} RSI`, Number.isFinite(s.distanceFromLow) ? `${s.distanceFromLow.toFixed(1)}% off low` : null, `${s.volumeRatio.toFixed(2)}x vol`].filter(Boolean).join(' · '),
+      radar: s,
+    }));
+    const scores = ranked.map(({ signal }) => signal.score);
+    const top = ranked[0]?.signal;
+    const by = config.outcomeKey === 'momentum' ? 'momentum' : 'recovery score';
+    return {
+      keep: listed,
+      stage: {
+        sources: ['Deterministic score'],
+        output: `${nf(listed.length)} ranked by ${by}`,
+        logs: present([
+          `Ranked ${nf(listed.length)} by ${by}`,
+          top ? `Top: ${top.symbol} at ${top.score}` : '',
+          scores.length ? `Score range ${Math.min(...scores)}-${Math.max(...scores)}` : '',
+        ]),
+      },
+    };
+  });
 
   const notes: string[] = [];
   if (emptyMarket) notes.push(`${marketFor(config.market).label} listings arrive with the international dataset - the engine scans US (SEC) today.`);
   if ((config.capBand ?? 'all') !== 'all') notes.push('Cap band applies to the Emerging Winner engine (market-cap tagged); the recovery radar has no cap tag, so all sizes are shown.');
 
   return {
-    stages,
+    stages: run.done,
     results,
     summary: {
       reviewed: considered.length,
       passed: results.length,
       surfaced: Math.min(results.length, 25),
       universeLabel,
-      // Demo-dataset runs are ALWAYS illustrative - signals merely existing proved nothing,
-      // since the bundled sample book has signals too (2026-08-11 audit).
-      illustrative: data.generatedFrom !== 'supabase' || data.signals.length === 0,
+      illustrative,
+      ...(illustrative || considered.length === 0 ? {} : { source: radarSource(considered) }),
       version: model.version,
       marketLabel: marketFor(config.market).label,
       capBandLabel: capBandFor(config.capBand).label,
@@ -647,34 +724,96 @@ function topDrivers(s: SignalRow): string[] {
 
 function buildEwRun(config: LabConfig, data: RunData): RunResult {
   const model = getModel(config.modelKey);
-  const uniSet = symbolSetForUniverse(config, data);
-  const only = tickerSet(config);
-  const selected = config.verticals.map((v) => v.toLowerCase());
   const band = capBandFor(config.capBand);
   const emptyMarket = marketIsEmpty(config);
   const focus = (config.domainFocus ?? []).filter(Boolean);
+  const about = {
+    universeLabel: modelOn(model, data.ew).universeNote,
+    illustrative: !isStoredRun(data.ew),
+    version: data.ew.engine_version || model.version,
+    ...(isStoredRun(data.ew) ? { source: `Run on ${runDay(data.ew.generated_at)} · Prices and market value: Yahoo Finance` } : {}),
+  };
+  const run = stepper(EW_STEPS, about);
 
   // The "Small + micro caps" universe is a REAL filter now: names under $2B market cap (where cap is sourced).
   const smallMicroCeil = config.universeKey === 'small-micro' ? 2e9 : null;
 
   let capExcluded = 0;
-  const considered = emptyMarket
-    ? []
-    : data.ew.queue.filter((r) => {
-        const sym = r.symbol.toUpperCase();
-        if (uniSet && !uniSet.has(sym)) return false;
-        if (only && !only.has(sym)) return false;
-        if (selected.length) {
-          const arche = r.archetype.toLowerCase();
-          if (!selected.some((v) => arche.includes(v))) return false;
-        }
-        if (smallMicroCeil != null && (r.market_cap == null || r.market_cap >= smallMicroCeil)) return false;
-        if (!inBand(r.market_cap, band)) {
-          if (band.key !== 'all') capExcluded += 1;
-          return false;
-        }
-        return true;
-      });
+  const considered = run.next(() => {
+    const uniSet = symbolSetForUniverse(config, data);
+    const only = tickerSet(config);
+    const selected = config.verticals.map((v) => v.toLowerCase());
+    const names = emptyMarket
+      ? []
+      : data.ew.queue.filter((r) => {
+          const sym = r.symbol.toUpperCase();
+          if (uniSet && !uniSet.has(sym)) return false;
+          if (only && !only.has(sym)) return false;
+          if (selected.length) {
+            const arche = r.archetype.toLowerCase();
+            if (!selected.some((v) => arche.includes(v))) return false;
+          }
+          if (smallMicroCeil != null && (r.market_cap == null || r.market_cap >= smallMicroCeil)) return false;
+          if (!inBand(r.market_cap, band)) {
+            if (band.key !== 'all') capExcluded += 1;
+            return false;
+          }
+          return true;
+        });
+    // Honest per-step aggregates for the inspectable logs (all derived from real run data).
+    const covered = names.reduce((sum, r) => sum + r.domains.filter((d) => d.coverage !== 'unavailable').length, 0);
+    const missing = (names[0]?.domains ?? []).filter((d) => d.coverage === 'unavailable').map((d) => d.label);
+    const candidates = `candidate${names.length === 1 ? '' : 's'}`;
+    return {
+      keep: names,
+      stage: {
+        sources: ['Market', 'Fundamentals', 'Themes', 'Government awards', 'Liquidity'],
+        output: `10 domains scored x ${nf(names.length)} ${candidates}`,
+        logs: [
+          `Scored all 10 winner domains for ${nf(names.length)} ${candidates}`,
+          `Average coverage ${names.length ? Math.round(covered / names.length) : 0}/10 domains per name`,
+          missing.length ? `Left unavailable (data gate): ${missing.slice(0, 4).join(', ')}` : 'Every domain covered on the sample',
+        ],
+      },
+    };
+  });
+  const names = `name${considered.length === 1 ? '' : 's'}`;
+
+  // The name nearest to past winners, whatever the list is ranked by.
+  const highest = run.next(() => {
+    const top = considered.reduce<EmergingWinnerResult | undefined>((best, r) => (best && best.winner_similarity >= r.winner_similarity ? best : r), undefined);
+    const sims = considered.map((r) => r.winner_similarity);
+    return {
+      keep: top,
+      stage: {
+        sources: ['Domain profile'],
+        output: `Resemblance scored for ${nf(considered.length)} (real-v1, trained on real outcomes)`,
+        logs: present([
+          'real-v1 calibrated logistic over the domain profile - trained on real historical outcomes (survivor-biased backtest corpus)',
+          top ? `Highest resemblance: ${top.symbol} at ${Math.round(top.winner_similarity)}/100` : 'No candidates in scope',
+          sims.length ? `Resemblance range ${Math.round(Math.min(...sims))}-${Math.round(Math.max(...sims))} across ${nf(sims.length)} ${names}` : '',
+        ]),
+      },
+    };
+  });
+
+  run.next(() => {
+    // Every name is matched, so one with no matches stored stops the run here, not further down the page.
+    const nearest = new Map(considered.map((r) => [r.symbol, r.analogues.nearest_winners[0]]));
+    const match = highest ? nearest.get(highest.symbol) : undefined;
+    return {
+      keep: null,
+      stage: {
+        sources: ['Illustrative analogue library'],
+        output: `Matched against the reference library`,
+        logs: present([
+          'Cosine match of each domain profile against the reference analogue library',
+          highest && match ? `${highest.symbol} closest winner: ${match.name} (${Math.round(match.similarity)})` : '',
+          'Illustrative library until the point-in-time winner dataset lands',
+        ]),
+      },
+    };
+  });
 
   // Domain focus: mean score across the user's chosen domains (coverage-aware). When set, it becomes the
   // primary sort so the names strongest in the domains the user cares about rise - honest re-ranking, not
@@ -713,141 +852,81 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     }
   };
 
-  const ranked = [...considered].sort((a, b) => sortKey(b) - sortKey(a));
-
-  const results: LabResult[] = ranked.map((r) => {
-    const headline = headlineForEw(r, config.outcomeKey);
+  const results = run.next(() => {
+    const ranked = [...considered].sort((a, b) => sortKey(b) - sortKey(a));
+    const listed: LabResult[] = ranked.map((r) => {
+      const headline = headlineForEw(r, config.outcomeKey);
+      return {
+        symbol: r.symbol,
+        companyName: r.symbol,
+        kind: 'ew',
+        headlineValue: headline.value,
+        headlineLabel: headline.label,
+        tone: toneFor(headline.tone),
+        subtitle: r.stage_label,
+        group: r.archetype,
+        strongest: r.strongest_domains.slice(0, 3),
+        primaryRisk: r.risks[0] || (r.weakest_domains[0] ? `Weak: ${r.weakest_domains[0]}` : 'No blocking risk flagged'),
+        confidence: r.confidence,
+        evidence: `${r.domains.filter((d) => d.coverage !== 'unavailable').length}/${r.domains.length} domains covered · ${Math.round(
+          r.completeness * 100,
+        )}% complete`,
+        marketCap: r.market_cap,
+        ew: r,
+      };
+    });
+    const archetypes = [...new Set(considered.map((r) => r.archetype))];
+    const types = `${archetypes.length} archetype${archetypes.length === 1 ? '' : 's'}`;
     return {
-      symbol: r.symbol,
-      companyName: r.symbol,
-      kind: 'ew',
-      headlineValue: headline.value,
-      headlineLabel: headline.label,
-      tone: toneFor(headline.tone),
-      subtitle: r.stage_label,
-      group: r.archetype,
-      strongest: r.strongest_domains.slice(0, 3),
-      primaryRisk: r.risks[0] || (r.weakest_domains[0] ? `Weak: ${r.weakest_domains[0]}` : 'No blocking risk flagged'),
-      confidence: r.confidence,
-      evidence: `${r.domains.filter((d) => d.coverage !== 'unavailable').length}/${r.domains.length} domains covered · ${Math.round(
-        r.completeness * 100,
-      )}% complete`,
-      marketCap: r.market_cap,
-      ew: r,
+      keep: listed,
+      stage: {
+        sources: ['Theme context', 'Nearest-winner prior'],
+        output: `${types}, priority-ranked`,
+        logs: present([
+          `${types}: ${archetypes.slice(0, 4).join(', ') || 'none'}`,
+          `Priority-ranked ${nf(listed.length)} name${listed.length === 1 ? '' : 's'}`,
+          ranked[0] ? `Top research action: ${ranked[0].action.replace(/_/g, ' ')}` : '',
+        ]),
+      },
     };
   });
 
-  const distinctArchetypes = new Set(considered.map((r) => r.archetype)).size;
-  const gateStats = considered.reduce(
-    (acc, r) => {
-      for (const g of r.risk.gates) {
-        if (g.verdict === 'pass') acc.pass += 1;
-        else if (g.verdict === 'block') acc.block += 1;
-      }
-      return acc;
-    },
-    { pass: 0, block: 0 },
-  );
-  const nonBlocked = considered.filter((r) => !r.risk.blocked).length;
+  const nonBlocked = run.next(() => {
+    const verdicts = considered.flatMap((r) => r.risk.gates.map((g) => g.verdict));
+    const passes = verdicts.filter((v) => v === 'pass').length;
+    const blocks = verdicts.filter((v) => v === 'block').length;
+    const blockedSyms = considered.filter((r) => r.risk.blocked).map((r) => r.symbol);
+    const cleared = considered.length - blockedSyms.length;
+    return {
+      keep: cleared,
+      stage: {
+        sources: ['Liquidity', 'Dilution', 'Manipulation', 'Downside', 'Survivability'],
+        output: `5 gates · ${nf(passes)} pass / ${nf(blocks)} block · ${nf(cleared)} cleared`,
+        logs: [
+          `5 gates x ${nf(considered.length)} ${names} = ${nf(considered.length * 5)} checks`,
+          `${nf(passes)} pass · ${nf(blocks)} block`,
+          blockedSyms.length ? `Blocked (excluded from the queue): ${blockedSyms.slice(0, 6).join(', ')}` : 'No blocks - every name cleared risk',
+        ],
+        state: blocks > 0 ? 'warning' : 'queued',
+      },
+    };
+  });
 
-  // Honest per-step aggregates for the inspectable logs (all derived from real run data).
-  const covAvg = considered.length
-    ? Math.round(considered.reduce((s, r) => s + r.domains.filter((d) => d.coverage !== 'unavailable').length, 0) / considered.length)
-    : 0;
-  const sampleR = considered[0];
-  const unavailableDomains = sampleR ? sampleR.domains.filter((d) => d.coverage === 'unavailable').map((d) => d.label) : [];
-  const sims = ranked.map((r) => r.winner_similarity);
-  const simMin = sims.length ? Math.round(Math.min(...sims)) : 0;
-  const simMax = sims.length ? Math.round(Math.max(...sims)) : 0;
-  const topR = ranked[0];
-  const blockedSyms = considered.filter((r) => r.risk.blocked).map((r) => r.symbol);
-  const archNames = [...new Set(considered.map((r) => r.archetype))];
-  const timingCounts = considered.reduce((acc, r) => {
-    acc[r.timing_state] = (acc[r.timing_state] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-  const timingSummary = Object.entries(timingCounts).map(([k, v]) => `${v} ${k.replace(/_/g, ' ')}`).join(', ') || 'none';
-  const clean = (a: string[]) => a.filter(Boolean);
-
-  const stages: RunStage[] = [
-    {
-      id: 'm1',
-      label: 'Domain scores',
-      sources: ['Market', 'Fundamentals', 'Themes', 'Government awards', 'Liquidity'],
-      output: `10 domains scored x ${nf(considered.length)} candidate${considered.length === 1 ? '' : 's'}`,
-      logs: clean([
-        `Scored all 10 winner domains for ${nf(considered.length)} candidate${considered.length === 1 ? '' : 's'}`,
-        `Average coverage ${covAvg}/10 domains per name`,
-        unavailableDomains.length
-          ? `Left unavailable (data gate): ${unavailableDomains.slice(0, 4).join(', ')}`
-          : 'Every domain covered on the sample',
-      ]),
-      state: 'queued',
-    },
-    {
-      id: 'm2',
-      label: 'Winner classifier',
-      sources: ['Domain profile'],
-      output: `Resemblance scored for ${nf(considered.length)} (real-v1, trained on real outcomes)`,
-      logs: clean([
-        'real-v1 calibrated logistic over the domain profile - trained on real historical outcomes (survivor-biased backtest corpus)',
-        topR ? `Highest resemblance: ${topR.symbol} at ${Math.round(topR.winner_similarity)}/100` : 'No candidates in scope',
-        sims.length ? `Resemblance range ${simMin}-${simMax} across ${nf(sims.length)} name${sims.length === 1 ? '' : 's'}` : '',
-      ]),
-      state: 'queued',
-    },
-    {
-      id: 'm3',
-      label: 'Past look-alikes',
-      sources: ['Illustrative analogue library'],
-      output: `Matched against the reference library`,
-      logs: clean([
-        'Cosine match of each domain profile against the reference analogue library',
-        topR && topR.analogues.nearest_winners[0]
-          ? `${topR.symbol} closest winner: ${topR.analogues.nearest_winners[0].name} (${Math.round(topR.analogues.nearest_winners[0].similarity)})`
-          : '',
-        'Illustrative library until the point-in-time winner dataset lands',
-      ]),
-      state: 'queued',
-    },
-    {
-      id: 'm4',
-      label: 'Type and ranking',
-      sources: ['Theme context', 'Nearest-winner prior'],
-      output: `${distinctArchetypes} archetype${distinctArchetypes === 1 ? '' : 's'}, priority-ranked`,
-      logs: clean([
-        `${distinctArchetypes} archetype${distinctArchetypes === 1 ? '' : 's'}: ${archNames.slice(0, 4).join(', ') || 'none'}`,
-        `Priority-ranked ${nf(results.length)} name${results.length === 1 ? '' : 's'}`,
-        topR ? `Top research action: ${topR.action.replace(/_/g, ' ')}` : '',
-      ]),
-      state: 'queued',
-    },
-    {
-      id: 'm5',
-      label: 'Risk gates',
-      sources: ['Liquidity', 'Dilution', 'Manipulation', 'Downside', 'Survivability'],
-      output: `5 gates · ${nf(gateStats.pass)} pass / ${nf(gateStats.block)} block · ${nf(nonBlocked)} cleared`,
-      logs: clean([
-        `5 gates x ${nf(considered.length)} name${considered.length === 1 ? '' : 's'} = ${nf(considered.length * 5)} checks`,
-        `${nf(gateStats.pass)} pass · ${nf(gateStats.block)} block`,
-        blockedSyms.length
-          ? `Blocked (excluded from the queue): ${blockedSyms.slice(0, 6).join(', ')}`
-          : 'No blocks - every name cleared risk',
-      ]),
-      state: gateStats.block > 0 ? 'warning' : 'queued',
-    },
-    {
-      id: 'm6',
-      label: 'Timing and network',
-      sources: ['Temporal', 'Network clusters'],
-      output: `Annotated (shadow challenger - contributes nothing to ranking)`,
-      logs: clean([
-        `Timing states: ${timingSummary}`,
-        'Shadow challenger: annotates each name but never steers the ranking',
-      ]),
-      state: 'queued',
-    },
-  ];
+  run.next(() => {
+    const timing = new Map<string, number>();
+    for (const r of considered) timing.set(r.timing_state, (timing.get(r.timing_state) ?? 0) + 1);
+    return {
+      keep: null,
+      stage: {
+        sources: ['Temporal', 'Network clusters'],
+        output: `Annotated (shadow challenger - contributes nothing to ranking)`,
+        logs: [
+          `Timing states: ${[...timing].map(([state, n]) => `${n} ${state.replace(/_/g, ' ')}`).join(', ') || 'none'}`,
+          'Shadow challenger: annotates each name but never steers the ranking',
+        ],
+      },
+    };
+  });
 
   const domainLabel = new Map(domainOptions(data).map((d) => [d.key, d.label]));
   const focusLabels = focus.map((k) => domainLabel.get(k) ?? k);
@@ -866,22 +945,21 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
   const surfacedListed = results.filter((r) => !r.ew?.risk.blocked);
   const weakListed = surfacedListed.filter((r) => r.tone === 'weak').length;
   if (weakListed > 0) {
-    notes.push(`Surfaced means no risk gate blocked a name, not that its result is strong: ${nf(weakListed)} of the ${nf(surfacedListed.length)} surfaced rate weak, under 40 of 100.`);
+    notes.push(`Surfaced means no risk gate blocked a name, not that its result is strong: ${nf(weakListed)} of the ${nf(surfacedListed.length)} surfaced rate weak, under 40 of 100 by Lyra's own rule.`);
   }
   if (focusLabels.length) {
     notes.push(`Ranked by your focus domains: ${focusLabels.join(', ')} - names strongest in these rise, others sink.`);
   }
 
   return {
-    stages,
+    stages: run.done,
     results,
     summary: {
+      ...about,
       reviewed: considered.length,
       passed: nonBlocked,
       surfaced: surfacedListed.length,
-      universeLabel: model.universeNote,
-      illustrative: true,
-      version: data.ew.engine_version || model.version,
+      ...(isStoredRun(data.ew) ? { ranOn: runDay(data.ew.generated_at) } : {}),
       marketLabel: marketFor(config.market).label,
       capBandLabel: band.label,
       focusLabels,
@@ -923,7 +1001,31 @@ function headlineForEw(r: EmergingWinnerResult, outcomeKey: string): { value: nu
   }
 }
 
-/** Build a full, honest run from a config. Pure - deterministic given the same data. */
+/**
+ * A finished run over real companies, read from the ledger with the day it started. Anything short of that keeps
+ * the sample label: the bundled set, a failed read, no finished run, or a run with no time.
+ */
+function isStoredRun(ew: EmergingWinnerQueue): ew is EmergingWinnerQueue & { generated_at: string } {
+  return ew.demo === false && !ew.unavailable && !ew.empty && Number.isFinite(Date.parse(ew.generated_at ?? ''));
+}
+
+const STORED_CAPTION: Record<string, string> = {
+  emerging: 'Steps through the latest finished run with real-v1, a classifier trained on real past outcomes from a survivor-biased set, so it is research only.',
+  analogue: 'Matches the companies in the latest finished run against an illustrative library of past profiles, and labels every match with that caveat.',
+  'risk-gate': 'The five gates from the latest finished run: missing data reads INSUFFICIENT, never a silent pass.',
+};
+
+/** The model with the words for what it runs on here: the illustrative set, or the latest stored run. */
+export function modelOn(model: LabModel, ew: EmergingWinnerQueue): LabModel {
+  if (model.family !== 'ew' || !isStoredRun(ew)) return model;
+  return {
+    ...model,
+    universeNote: model.key === 'analogue' ? 'Companies in the latest finished run, against an illustrative library' : 'Companies in the latest finished run',
+    runCaption: STORED_CAPTION[model.key] ?? model.runCaption,
+  };
+}
+
+/** Build a full, honest run from a config. Pure - deterministic given the same data. Throws `RunStopped` when a step cannot be worked out. */
 export function buildRun(config: LabConfig, data: RunData): RunResult {
   const model = getModel(config.modelKey);
   return model.family === 'radar' ? buildRadarRun(config, data) : buildEwRun(config, data);

@@ -15,7 +15,7 @@
  * Lyra stores no person's name or title for an insider, so none is returned.
  */
 
-import { NEW_CONTRACT_KIND, plainDescription } from '@/lib/ingestion/new-contracts';
+import { NEW_CONTRACT_KIND, plainWords } from '@/lib/ingestion/new-contracts';
 
 /** A purchase is filed within two business days and is "new" for about a month. */
 export const INSIDER_WINDOW_DAYS = 30;
@@ -119,20 +119,26 @@ export function insiderReason(row: Row, wanted: ReadonlySet<string>): SourcedRea
   };
 }
 
-/** What `plainDescription` writes when a record says nothing about what was bought. */
-const NO_PURPOSE = plainDescription('', undefined);
+/** What `plainWords` writes when a record says nothing about what was bought. */
+const NO_PURPOSE = plainWords('', undefined);
 
-/** The record's own words. Absent when it has none, including the sentence `normaliseAward` writes in their place. */
+/**
+ * How many records open, before they say what was bought: "The purpose of this blanket purchase agreement (BPA)
+ * order/call is to support...". Taken off, so the row leads with what was bought.
+ */
+const LEAD_IN = /^(?:the\s+)?purpose of (?:this|the)\s[^.;:]{1,120}?\sis\s+(?:to|for)\s+(?=\S)/i;
+
+/** The record's own words, none of them cut. Absent when it has none, including the sentence `normaliseAward` writes in their place. */
 function awardPurpose(row: Row, agency: string): string | undefined {
   const summary = typeof row.summary === 'string' ? row.summary.trim() : '';
   const recipient = typeof row.recipient === 'string' ? row.recipient.trim() : '';
   if (summary === `${agency} contract award to ${recipient}.`) return undefined;
-  const text = plainDescription(summary, undefined);
-  return text === NO_PURPOSE ? undefined : text;
+  const text = plainWords(summary.replace(LEAD_IN, ''), undefined);
+  return text === NO_PURPOSE ? undefined : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** One contract can be stored by both award readers, under two ids and one record link. */
-function withoutCopies(reasons: SourcedReason[]): SourcedReason[] {
+export function withoutCopies(reasons: SourcedReason[]): SourcedReason[] {
   const isRecord = (r: SourcedReason) => r.kind === 'gov_award' && new URL(r.sourceUrl).pathname.startsWith('/award/');
   const signed = new Set(reasons.filter((r) => isRecord(r) && r.kind === 'gov_award' && !r.dateIs).map((r) => `${r.symbol} ${r.sourceUrl}`));
   return reasons.filter((r) => !(isRecord(r) && r.kind === 'gov_award' && r.dateIs && signed.has(`${r.symbol} ${r.sourceUrl}`)));

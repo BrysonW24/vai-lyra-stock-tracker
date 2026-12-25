@@ -82,6 +82,7 @@ from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _sess
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 from workers.stock_scanner.ended_listings import ended_words, retired_symbols
 from workers.stock_scanner.ticker_health import renamed_to
+from workers.stock_scanner.nyse_calendar import NYSE_EARLY_CLOSES, NYSE_HOLIDAYS
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.scheduled_send import CAPPED, send_counted
@@ -111,21 +112,6 @@ QUOTE_TIMEOUT = 10
 # The layout's version: stored on the record, so a change in the reviews can be traced to it.
 LAYOUT = "morning-guide/2: greeting and what moved the book, priorities, today in the market, loose ends, coverage, US markets"
 PROMPT_VERSION = prompt_version(JOB_NAME, LAYOUT)
-
-# NYSE full closures and 1:00pm early closes, as nyse.com lists them (read 2026-10-13). Extend
-# the table each year; a date past its end is treated as an ordinary weekday.
-NYSE_HOLIDAYS: dict[date, str] = {
-    date(2026, 1, 1): "New Year's Day", date(2026, 1, 19): "Martin Luther King Jr. Day", date(2026, 2, 16): "Washington's Birthday",
-    date(2026, 4, 3): "Good Friday", date(2026, 5, 25): "Memorial Day", date(2026, 6, 19): "Juneteenth", date(2026, 7, 3): "Independence Day",
-    date(2026, 9, 7): "Labor Day", date(2026, 11, 26): "Thanksgiving", date(2026, 12, 25): "Christmas Day",
-    date(2027, 1, 1): "New Year's Day", date(2027, 1, 18): "Martin Luther King Jr. Day", date(2027, 2, 15): "Washington's Birthday",
-    date(2027, 3, 26): "Good Friday", date(2027, 5, 31): "Memorial Day", date(2027, 6, 18): "Juneteenth", date(2027, 7, 5): "Independence Day",
-    date(2027, 9, 6): "Labor Day", date(2027, 11, 25): "Thanksgiving", date(2027, 12, 24): "Christmas Day",
-    date(2028, 1, 17): "Martin Luther King Jr. Day", date(2028, 2, 21): "Washington's Birthday", date(2028, 4, 14): "Good Friday",
-    date(2028, 5, 29): "Memorial Day", date(2028, 6, 19): "Juneteenth", date(2028, 7, 4): "Independence Day", date(2028, 9, 4): "Labor Day",
-    date(2028, 11, 23): "Thanksgiving", date(2028, 12, 25): "Christmas Day",
-}
-NYSE_EARLY_CLOSES: set[date] = {date(2026, 11, 27), date(2026, 12, 24), date(2027, 11, 26), date(2028, 7, 3), date(2028, 11, 24)}
 
 AI_REASONS = {
     "billing": "the Anthropic credit balance is too low",
@@ -338,7 +324,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
         setup = {
             "invalidated": "its strong setup failed during the session",
             "lost": f"its setup faded from strong to {_status_words(ticker.status) if ticker else 'a weaker reading'}",
-            "strong": "it turned into a strong setup, Lyra's highest early-turn reading",
+            "strong": "it turned into a strong setup, a beaten-down name turning up",
             "watch": "a setup started forming on it",
         }.get(label or "", "")
         if moved:
@@ -351,7 +337,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
             sentence = {
                 "invalidated": f"{symbol}'s strong setup failed during the session.",
                 "lost": f"{symbol}'s setup faded from strong to {_status_words(ticker.status) if ticker else 'a weaker reading'}.",
-                "strong": f"{symbol} turned into a strong setup, Lyra's highest early-turn reading.",
+                "strong": f"{symbol} turned into a strong setup, a beaten-down name turning up.",
                 "watch": f"A setup started forming on {symbol}.",
             }[label]
         falling = label in ("invalidated", "lost") or (moved and change < 0)

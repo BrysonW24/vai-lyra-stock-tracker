@@ -1,17 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { HandsOver } from '@/components/HandsOver';
 import { HeadlineFigure, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
-import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, PinKeys, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
 import { Segmented, SpanSwitch } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
+import { OnYourLine, type WaysIn } from '@/components/portfolio/OnYourLine';
+import { onYourLine, type OnYourLine as LineRead } from '@/lib/line-marks';
 import type { ClosesRange } from '@/lib/market/daily-closes';
-import { canDrawYou, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
+import { canChartHome, canDrawYou, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
 import { namesBySize, rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
-import { addPurchaseDateHref } from '@/lib/portfolio-totals';
+import { ADD_PURCHASE_DATE_HREF } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
+import { inAustralianDollars, rateFacts } from '@/lib/market/in-australian-dollars';
 import { requestPortfolioFrame, type FrameMarket } from '@/lib/request-portfolio-frame';
+import { readSales, type SalesRead } from '@/lib/saved-sales-client';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const SPANS: Array<{ value: LineSpan; label: string }> = [
@@ -21,11 +26,15 @@ const SPANS: Array<{ value: LineSpan; label: string }> = [
   { value: 'Bought', label: 'Since bought' },
 ];
 const INDEX = 'S&P 500';
+/** Said in place of the one line when a book in both currencies has no daily rates to be restated with. */
+const NO_RATES = 'The daily exchange rates could not be read just now, so no one line is drawn.';
+/** By holding, in place of the rate facts' first line: the lines there are not restated, only the figure over them. */
+const FIGURE_IN_AUD = ["The figure above is in Australian dollars, each day at that day's exchange rate.", "Each line here is in its share's own currency."];
 /** A broker file can leave thirty holdings without a date: the sentence counts them, and the first few can be opened from here. */
 const LINKS = 3;
 
 /** The lines under a picture, one sentence to a line, and the holdings a reader can open to add what is missing. */
-function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
+export function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
   if (facts.length === 0 && open.length === 0) return null;
   return (
     <div className="mt-[8px]">
@@ -38,7 +47,9 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
         <div className="mt-[8px]">
           <RowActions>
             {open.slice(0, LINKS).map((symbol) => (
-              <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+              <HandsOver key={symbol} to="purchase-date" symbol={symbol} className="inline-flex">
+                <TextAction href={ADD_PURCHASE_DATE_HREF} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+              </HandsOver>
             ))}
           </RowActions>
         </div>
@@ -52,33 +63,41 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
  * against the S&P 500 as a picture, as one line or a line for each holding, over a week, a month, a year or
  * since you bought. What it says and draws is worked out in `@/lib/portfolio-first-card`; this places kit pieces.
  *
- * A book with holdings outside US dollars has no "You" view: one figure against a US index needs each day's
- * exchange rate, which is not read yet. The card then shows a line for each holding and says nothing of the rest.
+ * A book with US and Australian dollar holdings has its one line too: both are restated in Australian dollars at each
+ * day's exchange rate (`inAustralianDollars`), the S&P 500 beside them, and the card names the rates' source under the
+ * line. With no daily rates the one line says so and draws nothing. A book with no US dollar holding has a line for each
+ * holding only.
  */
-export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS }: {
+export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS, period, onPeriod, onOpen, hrefOf }: {
   holdings: PortfolioHolding[];
   account?: boolean;
   /** What the card calls these holdings. Yours unless said otherwise, such as a sample's. */
   labels?: CardLabels;
-}) {
+  /** The page's own period, where other charts follow this card's switch. Without them the card keeps its own. */
+  period?: LineSpan;
+  onPeriod?: (period: LineSpan) => void;
+} & WaysIn) {
   const held = holdingsKey(holdings);
-  const you = canDrawYou(holdings);
-  const [view, setView] = useState<CardView>(() => firstView(holdings));
-  const [span, setSpan] = useState<LineSpan>(() => firstSpan(holdings));
-  const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null } | null>(null);
+  const you = !labels.eachOnly && canChartHome(holdings);
+  const [view, setView] = useState<CardView>(() => (labels.eachOnly ? 'holdings' : firstView(holdings)));
+  const [own, setOwn] = useState<LineSpan>(() => firstSpan(holdings));
+  const span = period ?? own;
+  const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null; sales: SalesRead | null } | null>(null);
+  /** The mark whose words are open. It is one of the period's own, so another period opens with none. */
+  const [pin, setPin] = useState<{ span: LineSpan; place: number } | null>(null);
   const [closes, setCloses] = useState<Partial<Record<ClosesRange, { key: string; read: ClosesBySymbol | null }>>>({});
   const range = rangeFor(span);
 
   useEffect(() => {
     let live = true;
-    // Both before anything is drawn, so the comparison never changes its basis while it is being read.
-    Promise.all([requestPortfolioFrame(), held ? requestHoldingActions(held, account) : null]).then(([market, actions]) => {
-      if (live) setBase({ market, actions });
+    // All before anything is drawn, so the comparison never changes its basis and no mark arrives after the line.
+    Promise.all([requestPortfolioFrame(), held ? requestHoldingActions(held, account) : null, held && account && you ? readSales() : null]).then(([market, actions, sales]) => {
+      if (live) setBase({ market, actions, sales });
     });
     return () => {
       live = false;
     };
-  }, [held, account]);
+  }, [held, account, you]);
 
   useEffect(() => {
     if (!held) return undefined;
@@ -106,7 +125,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   const switches = (
     <div className="mt-[12px] grid gap-[8px]">
       {you ? <Segmented label="What the chart draws" value={shown} onChange={setView} options={[{ value: 'you', label: labels.one }, { value: 'holdings', label: 'By holding' }]} /> : null}
-      <SpanSwitch label="Period" value={span} onChange={setSpan} options={SPANS} />
+      <SpanSwitch label="Period" value={span} onChange={onPeriod ?? setOwn} options={SPANS} />
     </div>
   );
 
@@ -125,6 +144,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
     </div>
   );
 
+  let onLine: LineRead | null = null;
   if (!loading && !market) {
     body = (
       <div className="mt-[12px]">
@@ -133,12 +153,18 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
     );
   } else if (!loading && market) {
     // The whole book's figure, where there is one, leads both views: By holding changes the picture, not the figure.
-    const mine = you ? youCard(holdings, market, read!.read, base!.actions, span, labels) : null;
-    const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span) : null;
+    // US dollars alone as they are; with Australian dollar holdings, everything restated in Australian dollars.
+    const inAud = you && !canDrawYou(holdings) ? inAustralianDollars(holdings, read!.read, market, base!.actions, market.rates ?? null) : null;
+    const unrated = you && !canDrawYou(holdings) && !inAud;
+    const rateLines = inAud ? rateFacts(inAud, INDEX) : [];
+    // By holding draws each line in its share's own currency, so there the money is said of the figure, not of the lines.
+    const figureRateLines = rateLines.length ? [...FIGURE_IN_AUD, ...rateLines.slice(1)] : [];
+    const mine = !you || unrated ? null : inAud ? youCard(inAud.holdings, inAud.market, inAud.closes, inAud.actions, span, labels, 'AUD') : youCard(holdings, market, read!.read, base!.actions, span, labels);
+    const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span, labels) : null;
     const figure = mine?.head;
     // The figure keeps its own words over either picture: the days it covers and how much of the book it is for. What
     // the lines are is said with them, unless the figure's words have said it.
-    const notes = figure?.value ? figure.notes : each ? each.notes : figure!.notes;
+    const notes = figure?.value ? figure.notes : each ? each.notes : (figure?.notes ?? []);
     const ofLines = each && notes !== each.notes ? each.notes.filter((note) => !notes.includes(note)) : [];
     const overLines = figure?.value ? mine!.overLines : [];
     head = (
@@ -168,28 +194,41 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
             />
           ) : null}
           <ChartKeys label="Holdings in the chart" keys={keys} />
-          <Under facts={[...overLines, ...each.facts]} open={figure?.value ? [...new Set([...each.open, ...mine!.open])] : each.open} />
+          <Under facts={[...overLines, ...each.facts, ...(figure?.value ? figureRateLines : []), ...(unrated ? [NO_RATES] : [])]} open={figure?.value ? [...new Set([...each.open, ...mine!.open])] : each.open} />
+        </div>
+      );
+    } else if (!mine) {
+      // The one line needs each day's rate. None is filled in: the reason is said in the line's place.
+      body = (
+        <div className="mt-[12px]">
+          <Under facts={[NO_RATES, 'By holding still has a line for each one.']} />
         </div>
       );
     } else {
-      const card = mine!;
+      const card = mine;
+      onLine = card.chart ? onYourLine({ holdings, sales: base!.sales, actions: base!.actions, line: card.chart }) : null;
+      const pins = onLine?.pins ?? [];
       body = (
         <div className="mt-[12px]">
-          {card.chart ? <AgainstIndexChart own={card.chart.own} index={card.chart.index} days={card.chart.days} label={card.chart.label} /> : null}
+          {card.chart ? <AgainstIndexChart own={card.chart.own} index={card.chart.index} days={card.chart.days} label={card.chart.label} pins={pins} openPin={pin?.span === span ? pin.place : null} onPin={(place) => setPin(place === null ? null : { span, place })} /> : null}
           <ChartKeys label="Lines in the chart" keys={card.indexKey ? [{ ...card.indexKey, slot: 'index' }] : []} />
-          <Under facts={card.facts} open={card.open} />
+          <PinKeys label="Marks on the line" kinds={pins.flatMap(({ kind }) => (kind ? [kind] : []))} />
+          <Under facts={[...card.facts, ...(card.chart ? rateLines : [])]} open={card.open} />
         </div>
       );
     }
   }
 
   return (
-    <section className="terminal-panel rounded-panel p-4" aria-label={labels.period} aria-busy={loading || undefined} data-against-index={shown}>
-      {head}
-      {switches}
-      {body}
-      {/* The days are said over the picture; this says whose closes they are. Nothing read, nothing named. */}
-      {!loading && market && closesRead ? <p className="mt-[8px] text-xs text-ink-3">Daily closes: Yahoo Finance</p> : null}
-    </section>
+    <>
+      <section className="terminal-panel rounded-panel p-4" aria-label={labels.period} aria-busy={loading || undefined} data-against-index={shown}>
+        {head}
+        {switches}
+        {body}
+        {/* The days are said over the picture; this says whose closes they are. Nothing read, nothing named. */}
+        {!loading && market && closesRead ? <p className="mt-[8px] text-xs text-ink-3">Daily closes: Yahoo Finance</p> : null}
+      </section>
+      {onLine ? <OnYourLine read={onLine} onOpen={onOpen} hrefOf={hrefOf} /> : null}
+    </>
   );
 }

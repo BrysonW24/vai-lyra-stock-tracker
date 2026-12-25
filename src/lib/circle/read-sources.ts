@@ -47,7 +47,7 @@ const sydneyDate = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { ti
 const plusDays = (ms: number, n: number) => sydneyDate(ms + n * 86_400_000);
 
 /** Every scanned name at one hourly bar: the newest before `before`. */
-async function scanAt(client: SupabaseLike, before: number): Promise<Scan[]> {
+export async function scanAt(client: SupabaseLike, before: number): Promise<Scan[]> {
   const [bar] = await rows<{ candle_time: string }>(
     client
       .from('stock_signals')
@@ -72,7 +72,7 @@ async function scanAt(client: SupabaseLike, before: number): Promise<Scan[]> {
  * The latest bar, and the last bar of the session before it: a US session's hourly bars span six and a
  * half hours, so the newest bar at least twelve hours older is the previous session's close.
  */
-async function recentScan(client: SupabaseLike, ms: number): Promise<{ scans: Scan[]; prior: Scan[] }> {
+export async function recentScan(client: SupabaseLike, ms: number): Promise<{ scans: Scan[]; prior: Scan[] }> {
   const scans = await scanAt(client, ms);
   const last = scans[0]?.candle_time;
   const prior = last ? await scanAt(client, Date.parse(last) - 12 * 3_600_000) : [];

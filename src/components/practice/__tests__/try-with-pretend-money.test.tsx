@@ -9,7 +9,7 @@ const size = (amount: number | null, shares: number, cost: number, over: Partial
   amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, currencyCost: 0, cashLeft: 10_000 - cost, accountShare: shares ? shares * 1.2939 : null, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
 });
 const OFFER: PaperTryOffer = {
-  ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, currency: 'USD',
+  ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, priceFrom: 'Yahoo Finance', currency: 'USD',
   move: { text: '+1.8% today', tone: 'up' }, reasons: [{ short: 'Volume 2.1x usual', long: 'Volume 2.1x usual on Wed 23 Dec' }],
   risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
   account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 134.13, smallest: 500,
@@ -123,7 +123,7 @@ describe('the first tap', () => {
   it.each([
     ['too little practice cash', { ...OFFER, cash: 312.4, sizes: [] }, 200, 'You have A$312.40 of practice cash left.'],
     ['a price too old to use', { ok: false, reason: "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet." }, 200, "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet."],
-    ['no exchange rate', { ok: false, reason: 'Lyra has no exchange rate for NWR right now, so try again.' }, 200, 'Lyra has no exchange rate for NWR right now, so try again.'],
+    ['no exchange rate', { ok: false, reason: 'Lyra has no exchange rate it can use right now, so try again.' }, 200, 'Lyra has no exchange rate it can use right now, so try again.'],
     ['nobody signed in', { ok: false, signIn: true, reason: 'Sign in to keep a pretend trade.' }, 401, 'Sign in to keep a pretend trade.'],
   ])('offers nothing to buy with %s, and says why', async (what, answer, status, words) => {
     const sheet = await open(answer, undefined, status);
@@ -222,6 +222,103 @@ describe('the second tap', () => {
     expect(buyButton(sheet)).toHaveProperty('disabled', true);
   });
 
+  const ABOVE = 'Needs to be above the price.';
+  const targetOf = (sheet: ReturnType<typeof within>) => sheet.getByRole('textbox', { name: 'Target (US$)' });
+  const type = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
+
+  const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  it.each([[84.1, ['1', '10', '100']], [5.2, ['1', '12']]])('at %s, does not call a target wrong while it is typed, and keeps Buy off until it is right', async (price, keys) => {
+    const sheet = await open({ ...OFFER, price });
+    for (const text of keys) {
+      type(targetOf(sheet), text);
+      expect(sheet.queryByRole('alert')).toBeNull();
+      expect(buyButton(sheet)).toHaveProperty('disabled', text !== keys.at(-1));
+    }
+  });
+
+  it('says so when the box is left', async () => {
+    const sheet = await open();
+    type(targetOf(sheet), '80');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    fireEvent.blur(targetOf(sheet));
+    expect(sheet.getByText(ABOVE)).toBeTruthy();
+  });
+
+  it('says so a second after the last key, counted again from each key', async () => {
+    const sheet = await open();
+    vi.useFakeTimers();
+    type(targetOf(sheet), '1');
+    await pause(900);
+    type(targetOf(sheet), '10');
+    await pause(900);
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    await pause(100);
+    expect(sheet.getByText(ABOVE)).toBeTruthy();
+    type(targetOf(sheet), '100');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    expect(buyButton(sheet)).toHaveProperty('disabled', false);
+  });
+
+  it('is heard once by a screen reader, however many times the person pauses', async () => {
+    const sheet = await open();
+    vi.useFakeTimers();
+    // An alert is read out when it appears and when its words change, so both are counted.
+    const heard: string[] = [];
+    const watch = new MutationObserver((changes) => {
+      for (const { type: kind, target, addedNodes } of changes) {
+        const node = kind === 'characterData' ? target.parentElement : [...addedNodes].map((added) => (added instanceof Element ? added : added.parentElement)).find((part) => part?.closest('[role="alert"]') || part?.querySelector('[role="alert"]'));
+        const alert = node?.closest('[role="alert"]') ?? node?.querySelector('[role="alert"]');
+        if (alert) heard.push(alert.textContent!);
+      }
+    });
+    watch.observe(document.body, { childList: true, characterData: true, subtree: true });
+    for (const text of ['1', '10', '1', '10']) {
+      type(targetOf(sheet), text);
+      await pause(1500);
+    }
+    fireEvent.blur(targetOf(sheet));
+    await pause(1500);
+    expect(heard).toEqual([ABOVE]);
+    type(targetOf(sheet), '100');
+    await pause(1500);
+    watch.disconnect();
+    expect(heard).toEqual([ABOVE]);
+  });
+
+  it('keeps saying so until the number is right, then stops at once', async () => {
+    const sheet = await open();
+    type(targetOf(sheet), '80');
+    fireEvent.blur(targetOf(sheet));
+    type(targetOf(sheet), '8');
+    expect(sheet.getByText(ABOVE)).toBeTruthy();
+    type(targetOf(sheet), '85');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+    expect(buyButton(sheet)).toHaveProperty('disabled', false);
+    // Typed again from the start, it waits again.
+    type(targetOf(sheet), '');
+    type(targetOf(sheet), '9');
+    expect(sheet.queryByText(ABOVE)).toBeNull();
+  });
+
+  it('lets a price under a dollar be typed, and takes "90." as 90', async () => {
+    const sheet = await open({ ...OFFER, price: 0.045 });
+    for (const start of ['0', '0.', '0.0']) {
+      type(targetOf(sheet), start);
+      expect(sheet.queryByText('Enter a price.')).toBeNull();
+      expect(buyButton(sheet)).toHaveProperty('disabled', true);
+    }
+    fireEvent.blur(targetOf(sheet));
+    expect(sheet.getByText('Enter a price.')).toBeTruthy();
+    type(targetOf(sheet), '0.5');
+    expect(sheet.queryByText('Enter a price.')).toBeNull();
+    cleanup();
+    const dearer = await open();
+    type(targetOf(dearer), '90.');
+    expect(dearer.queryByText('Enter a price.')).toBeNull();
+    expect(buyButton(dearer)).toHaveProperty('disabled', false);
+  });
+
   it('promises no result on a copy of Lyra that keeps none', async () => {
     const sheet = await open();
     answers.push({ body: { ...BOUGHT, checks: null } });
@@ -246,6 +343,24 @@ describe('from a plan', () => {
     fireEvent.click(buyButton(sheet)!);
     await sheet.findByText('2 NWR bought with pretend money');
     expect(sent[1].body).toMatchObject({ quantity: 2, upTo: planned(2, 263.64).sizes[0].costOwn, idea: { cameFrom: 'plan', stopPrice: 77.4, targetPrice: 98 } });
+  });
+
+  it("says at once that the plan's own target is no longer above the price", async () => {
+    const sheet = await open(planned(2, 263.64), { ...PLAN, target: 8 });
+    expect(sheet.getByText('Needs to be above the price.')).toBeTruthy();
+    expect(buyButton(sheet)).toHaveProperty('disabled', true);
+  });
+
+  it('offers the second view again only once a changed number of shares is priced', async () => {
+    const sheet = await open(planned(2, 263.64), PLAN);
+    const link = () => sheet.queryByRole('button', { name: 'How the dollar changes this' });
+    expect(link()).toBeTruthy();
+    answers.push({ body: planned(4, 522.3) });
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Shares, from your plan' }), { target: { value: '4' } });
+    // The old count's sum is never shown under a new count.
+    expect(link()).toBeNull();
+    expect(await sheet.findByText('A$522')).toBeTruthy();
+    expect(link()).toBeTruthy();
   });
 
   it('prices a changed number of shares before it can be bought', async () => {
@@ -278,5 +393,66 @@ describe('from a plan', () => {
     expect(sheet.getByText(refused.headline)).toBeTruthy();
     expect(sheet.getByText(refused.line)).toBeTruthy();
     expect(buyButton(sheet)).toBeNull();
+  });
+});
+
+describe('the exchange rate on the sheet (practice-trade-currency-v3.html)', () => {
+  const LINE = { ok: true, days: ['2026-09-23', '2026-10-15', '2026-11-06', '2026-12-23'], audPerUsd: [1.52, 1.48, 1.56, 1.5385], source: 'European Central Bank', worked: 'Worked out by Lyra from euro rates' };
+  const toTheDollar = async (answer: unknown) => {
+    const sheet = await open();
+    answers.push({ body: answer });
+    fireEvent.click(sheet.getByRole('button', { name: 'How the dollar changes this' }));
+    await screen.findByRole('dialog', { name: 'The dollar and this trade' });
+    return sheet;
+  };
+
+  it('says the shares in their own currency and the rate with its day, under what it costs', async () => {
+    const sheet = await open();
+    expect(sheet.getByText('US$588.70 of shares.')).toBeTruthy();
+    expect(sheet.getByText("US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.")).toBeTruthy();
+    expect(sheet.getByText('Price from Yahoo Finance.')).toBeTruthy();
+    // Nothing more is asked for until the second view is opened.
+    expect(sent).toHaveLength(1);
+  });
+
+  it("says there is no exchange for a share priced in the account's own currency, and offers no second view", async () => {
+    const sheet = await open({ ...OFFER, currency: 'AUD', rate: null });
+    expect(sheet.getByText('Priced in Australian dollars, so there is no exchange.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'How the dollar changes this' })).toBeNull();
+  });
+
+  it("one tap down: the sum at the rate the buy uses, three months of the rate named as the bank's, and the way back", async () => {
+    const sheet = await toTheDollar(LINE);
+    expect(sent.at(-1)).toEqual({ address: '/api/trading/paper-try', body: { action: 'dollar' } });
+    // 7 at US$84.10 is US$588.70, A$905.71 at 1.5385. The rest of the A$911.19 is the costs, so the rows add up.
+    for (const text of ['US$588.70 at A$1.5385', 'A$905.71', 'A$5.48', 'A$911.19', 'Fee', "Rate used: US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.", 'If the Australian dollar rises 5%', 'These shares are worth A$863, with no change in the share price.', 'No real money and no real order.']) {
+      expect(sheet.getByText(text)).toBeTruthy();
+    }
+    expect((await sheet.findByRole('img')).getAttribute('aria-label')).toBe('From 23 Sep to 23 Dec: A$1.52 at the start and A$1.54 at the end, between A$1.48 and A$1.56.');
+    expect(sheet.getByText('European Central Bank daily rates to Wed 23 Dec.')).toBeTruthy();
+    expect(sheet.getByText('Worked out by Lyra from euro rates.')).toBeTruthy();
+    // Nothing in this view buys.
+    expect(buyButton(sheet)).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Back to the trade' }));
+    await screen.findByRole('dialog', { name: 'Try it with pretend money' });
+    expect(buyButton(sheet)?.textContent).toBe('Buy 7 with pretend money');
+    expect(sent.filter(({ body }) => body.action === 'buy')).toEqual([]);
+    // The reader's place is back on the link that opened the view.
+    expect(document.activeElement).toBe(sheet.getByRole('button', { name: 'How the dollar changes this' }));
+  });
+
+  it('keeps the sum, and draws no line, when the three months cannot be read', async () => {
+    const sheet = await toTheDollar({ ok: false });
+    expect(await sheet.findByText('The three-month line could not be read just now.')).toBeTruthy();
+    expect(sheet.getByText('The sum below does not need it.')).toBeTruthy();
+    expect(sheet.queryByRole('img')).toBeNull();
+    expect(sheet.getByText('A$911.19')).toBeTruthy();
+  });
+
+  it('names the exchange in the costs when the buy paid a currency cost', async () => {
+    const sheet = await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { currencyCost: 1.82 })] });
+    answers.push({ body: LINE });
+    fireEvent.click(sheet.getByRole('button', { name: 'How the dollar changes this' }));
+    expect(await sheet.findByText('Fee and exchange')).toBeTruthy();
   });
 });

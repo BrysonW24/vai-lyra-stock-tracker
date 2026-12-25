@@ -47,6 +47,22 @@ const UPSTASH_TIMEOUT_MS = 1_500;
 
 // --- Upstash REST backend ------------------------------------------------------------------
 
+/** Why a call to the shared store failed. /api/health is public, so these words are all it may say. */
+type StoreFailure = 'timed-out' | 'refused' | 'over-limit' | 'other';
+
+class StoreError extends Error {
+  constructor(readonly why: StoreFailure) {
+    super(`upstash ${why}`);
+  }
+}
+
+/** Upstash documents 401 for a bad key, and an error text, with no status, for a used-up plan. The text is read here and goes no further. */
+function whyRefused(status: number, said: string): StoreFailure {
+  if (status === 429 || /\b(limit|quota)\b.*\bexceeded/i.test(said)) return 'over-limit';
+  if (status === 401 || status === 403 || /\b(WRONGPASS|NOAUTH|NOPERM)\b/.test(said)) return 'refused';
+  return 'other';
+}
+
 function upstashConfig(): { url: string; token: string } | null {
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim() || process.env.KV_REST_API_URL?.trim();
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || process.env.KV_REST_API_TOKEN?.trim();
@@ -63,9 +79,9 @@ function upstashBackend(cfg: { url: string; token: string }): CacheBackend {
       cache: 'no-store',
       signal: signal ?? AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
     });
-    if (!res.ok) throw new Error(`upstash ${res.status}`);
+    if (!res.ok) throw new StoreError(whyRefused(res.status, await res.text()));
     const json = (await res.json()) as { result?: unknown; error?: string };
-    if (json.error) throw new Error(json.error);
+    if (json.error) throw new StoreError(whyRefused(res.status, json.error));
     return json.result;
   };
   return {
@@ -184,17 +200,18 @@ export function cacheBackendName(): 'upstash' | 'memory' {
 /**
  * Verified backend status for /api/health. Because every cache operation swallows errors
  * (cache is an optimisation, never a requirement), this probe is the ONE place a broken
- * Redis can surface: a dead/revoked Upstash reports 'upstash-unreachable' instead of
+ * Redis can surface: a dead/revoked Upstash reports 'upstash-unreachable-' and why, instead of
  * silently missing forever. Never throws; bounded at ~800ms; health's ok stays unconditional.
  */
-export async function cacheBackendStatus(): Promise<'upstash' | 'upstash-unreachable' | 'memory'> {
+export async function cacheBackendStatus(): Promise<'upstash' | `upstash-unreachable-${StoreFailure}` | 'memory'> {
   const b = getBackend();
   if (b.name !== 'upstash') return 'memory';
   try {
     await b.ping?.();
     return 'upstash';
-  } catch {
-    return 'upstash-unreachable';
+  } catch (error) {
+    if (error instanceof StoreError) return `upstash-unreachable-${error.why}`;
+    return error instanceof Error && error.name === 'TimeoutError' ? 'upstash-unreachable-timed-out' : 'upstash-unreachable-other';
   }
 }
 
@@ -206,11 +223,16 @@ export function resetCacheForTests(): void {
 /** Read a cached JSON value. Any backend error reads as a miss, never a failure. */
 export async function cacheGet<T>(key: string): Promise<T | null> {
   try {
-    const hit = await getBackend().get(key);
-    return hit !== null ? (JSON.parse(hit) as T) : null;
+    return await cacheGetOrThrow<T>(key);
   } catch {
     return null;
   }
+}
+
+/** The same read for the few callers that must tell "nothing kept" (null) from "could not be read" (a throw). */
+export async function cacheGetOrThrow<T>(key: string): Promise<T | null> {
+  const hit = await getBackend().get(key);
+  return hit !== null ? (JSON.parse(hit) as T) : null;
 }
 
 /** Store a JSON value best-effort. AWAIT this (it never throws): on serverless, un-awaited

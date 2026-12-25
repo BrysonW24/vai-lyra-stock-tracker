@@ -83,17 +83,18 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
   await expect(page).toHaveURL(/localhost:\d+\/$/);
 });
 
-test('Home holds the setup row until the tour closes, then its controls are full size', async ({ page }) => {
+test('Home has the setup row in place under the tour, and its controls are full size', async ({ page }) => {
   await asReturningVisitor(page);
   await page.context().addCookies([{ name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' }]);
   await page.goto('/');
   const tour = page.getByRole('dialog', { name: 'Quick tour, 1 of 3' });
   const row = page.locator('summary').filter({ hasText: 'Finish setting up' });
   await expect(tour).toBeVisible();
-  await expect(row).toHaveCount(0);
+  const under = await row.boundingBox();
   await page.keyboard.press('Escape');
   await expect(tour).toHaveCount(0);
   await expect(row).toBeVisible();
+  expect(await row.boundingBox(), 'closing the tour moves nothing').toEqual(under);
   // Nothing is added on this device, so the row is already open on its steps.
   await expect(row.locator('xpath=..')).toHaveAttribute('open', '');
   await checkTargets(row.locator('xpath=..').locator('a:visible, button:visible'), 4);

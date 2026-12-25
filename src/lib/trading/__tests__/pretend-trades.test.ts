@@ -50,32 +50,58 @@ describe('the day a result is due', () => {
     expect(trade({ symbol: 'BHP.AX', bought_at: '2026-11-23T23:00:00Z' }).boughtOn).toBe('2026-11-24');
   });
 
+  it("says how many of the exchange's trading days the trade has run, and nought on the day of the buy", () => {
+    // Now is Wed 23 Dec in New York. Bought Mon 21 Dec: Tuesday and Wednesday have traded.
+    expect(trade({ bought_at: '2026-12-21T15:00:00Z' }).daysIn).toBe(2);
+    // Bought Fri 20 Nov: Thanksgiving, Thu 26 Nov, is shut and not counted.
+    expect(trade({ bought_at: '2026-11-20T15:00:00Z' }).daysIn).toBe(22);
+    expect(trade({ bought_at: '2026-12-23T15:00:00Z' }).daysIn).toBe(0);
+    // Past the end of the holiday list the count would be a guess.
+    expect(pretendTrade(row({ bought_at: '2026-12-21T15:00:00Z' }), new Date('2031-06-02T15:00:00Z')).daysIn).toBeNull();
+  });
+
   it('counts from the day the price is from, and from the day of the buy when that is missing or cannot be right', () => {
     // 9am on Monday 7 December in New York, before the open, at the close of Friday the 4th.
     const due = (price_day?: string | null) => {
       const bought = trade({ bought_at: '2026-12-07T14:00:00Z', paper_trades: { entry_price: 182, price_day, exit_time: null, exit_price: null } });
       expect(bought.boughtOn).toBe('2026-12-07');
-      return bought.steps[0].dueOn;
+      return bought;
     };
-    expect(due('2026-12-04')).toBe('2026-12-11');
-    for (const missing of [undefined, null, '', 'soon', '2026-99-99', '2026-12-09']) expect(due(missing)).toBe('2026-12-14');
+    expect(due('2026-12-04')).toMatchObject({ countedFrom: '2026-12-04', steps: [{ dueOn: '2026-12-11' }, {}, {}] });
+    for (const missing of [undefined, null, '', 'soon', '2026-99-99', '2026-12-09']) {
+      expect(due(missing)).toMatchObject({ countedFrom: '2026-12-07', steps: [{ dueOn: '2026-12-14' }, {}, {}] });
+    }
   });
 
   it('stays due for five days after its day, then is not read, and shows a figure that turns up later', () => {
     // Bought Friday 11 December: the fifth trading day is Friday 18 December, which the job saves on Monday.
     const bought = row({ bought_at: '2026-12-11T15:00:00Z' });
     const first = (at: string, over: Partial<IdeaRow> = {}) => pretendTrade({ ...bought, ...over }, new Date(at)).steps[0];
-    const due = { days: 5, dueOn: '2026-12-18', state: 'due', move: null };
+    const due = { days: 5, dueOn: '2026-12-18', state: 'due', late: false, move: null };
     expect(first('2026-12-18T22:00:00Z')).toEqual(due);
-    expect(first('2026-12-21T15:00:00Z')).toEqual(due);
+    // Its day has passed and the nightly read has not come: still due, and marked late so no page names the 18th as ahead.
+    expect(first('2026-12-21T15:00:00Z')).toEqual({ ...due, late: true });
     // The last minute of Wednesday 23 December in New York, then the first of Thursday.
-    expect(first('2026-12-24T04:59:00Z')).toEqual(due);
+    expect(first('2026-12-24T04:59:00Z')).toEqual({ ...due, late: true });
     expect(first('2026-12-24T05:01:00Z')).toEqual({ ...due, state: 'not_read' });
     expect(first('2026-12-30T15:00:00Z', { return_5d: 1.1, index_return_5d: 0.4 })).toEqual({ ...due, state: 'in', move: { pct: 1.1, indexPct: 0.4 } });
   });
 });
 
 describe('one pretend trade', () => {
+  it("gives the tags Lyra's scan showed at the buy with the day its price is from, and none for a trade kept before they were", () => {
+    const kept = (reasons: unknown, price_day = '2026-11-20') => trade({ paper_trades: { entry_price: 182, price_day, reasons, exit_time: null, exit_price: null } }).lyraReasons;
+    const shown = [{ short: 'Volume 2.4x usual', long: 'Volume 2.4 times its 20-day average' }, { short: 'Near its 60-day low', long: '3% above its 60-day low' }];
+    expect(kept(shown)).toEqual({ tags: ['Volume 2.4x usual', 'Near its 60-day low'], day: '2026-11-20' });
+    // Kept, and no tags were shown: not the same as none kept.
+    expect(kept([])).toEqual({ tags: [], day: '2026-11-20' });
+    expect(trade().lyraReasons).toBeNull();
+    expect(kept(null)).toBeNull();
+    expect(kept('Volume 2.4x usual')).toBeNull();
+    // A part that is not a tag is left out, never printed as one.
+    expect(kept([{ short: 'Above its 50-day line' }, { long: 'no short form' }, 7, null, { short: '  ' }])?.tags).toEqual(['Above its 50-day line']);
+  });
+
   it("keeps the reader's own reason, and none when they gave none", () => {
     expect(trade({ reason: 'Data centre orders are growing' }).reason).toBe('Data centre orders are growing');
     expect(trade().reason).toBeNull();
@@ -111,12 +137,33 @@ describe('one pretend trade', () => {
     expect(sideOfIndex(alone)).toBe('no_index');
   });
 
+  it('compares nothing while the newest result waits for its index, though an earlier one has it', () => {
+    const waiting = trade({ return_5d: 1.1, index_return_5d: 0.4, return_20d: 4.2, index_return_20d: null });
+    expect(waiting.latest).toEqual({ days: 20, pct: 4.2, indexPct: null });
+    expect(countPretendTrades([waiting])).toEqual({ kept: 1, ahead: 0, behind: 0, level: 0, noResult: 0, noIndex: 1 });
+  });
+
   it('gives a stop and a target with the day reached and the last day checked, and nothing for one never set', () => {
     const levels = trade({ stop_price: 168, target_price: 196, target_reached_on: '2026-12-18', levels_checked_to: '2026-12-23' });
     expect(levels.stop).toEqual({ price: 168, reachedOn: null, checkedTo: '2026-12-23' });
     expect(levels.target).toEqual({ price: 196, reachedOn: '2026-12-18', checkedTo: '2026-12-23' });
     expect(trade({ stop_price: 168 }).stop).toEqual({ price: 168, reachedOn: null, checkedTo: null });
     expect(trade().stop).toBeNull();
+  });
+
+  it('says neither price was reached before the sale only when every day up to it was read', () => {
+    const soldAt = (exit_time: string | null, over: Partial<IdeaRow>) =>
+      trade({ stop_price: 168, target_price: 196, paper_trades: { entry_price: 182, exit_time, exit_price: 185 }, ...over }).atSale;
+    // Friday 11 December, 1pm in New York.
+    const friday = '2026-12-11T18:00:00Z';
+    expect(soldAt(friday, { levels_checked_to: '2026-12-11' })).toBe('neither_reached');
+    expect(soldAt(friday, { levels_checked_to: '2026-12-10' })).toBe('not_known');
+    expect(soldAt(friday, { levels_checked_to: null })).toBe('not_known');
+    // Sunday, and Monday before the open: Friday is the last day there was.
+    for (const later of ['2026-12-13T18:00:00Z', '2026-12-14T14:00:00Z']) expect(soldAt(later, { levels_checked_to: '2026-12-11' })).toBe('neither_reached');
+    expect(soldAt(friday, { levels_checked_to: '2026-12-11', stop_reached_on: '2026-12-09' })).toBeNull();
+    expect(soldAt(friday, { stop_price: null, target_price: null })).toBeNull();
+    expect(soldAt(null, { levels_checked_to: '2026-12-11' })).toBeNull();
   });
 
   it('gives the move to the sale, against the index to the same day', () => {

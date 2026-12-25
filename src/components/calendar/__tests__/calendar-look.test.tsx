@@ -47,7 +47,7 @@ describe('/calendar', () => {
 
   it('ends on one source line: where the newest read came from, the day in the reader\'s zone, and How it works', () => {
     const { container } = view();
-    expect(words(container)).toContain('Finnhub calendar, read Sat 19 Dec · How it works');
+    expect(words(container)).toContain('Finnhub calendar, read Sat 19 Dec, and published schedules · How it works');
   });
 
   it('names the source of the rows listed, never of a row it left out', () => {

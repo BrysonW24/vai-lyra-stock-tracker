@@ -13,6 +13,7 @@ import { loadProfile } from '@/lib/account';
 import { readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { ALERTS_CHOICES, alertsChoice, alertsChoicePatch } from '@/lib/alerts-control';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
+import { forgetCardChats } from '@/components/chat/card-answers';
 import { OPEN_TOUR_EVENT, TOUR_REPLAY_KEY } from '@/components/ProductTour';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { signOutOfThisDevice } from '@/lib/auth/sign-out';
@@ -104,6 +105,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
     if (supabase) {
       signOutOfThisDevice(supabase.auth);
       forgetAccount();
+      forgetCardChats();
       router.push('/welcome');
       router.refresh();
     }

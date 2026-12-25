@@ -12,6 +12,7 @@
  * date - never under the cash market's close.
  */
 import { dateWords } from '@/lib/date-words';
+import { fiveSessionsTo } from '@/lib/world/pulse-days';
 import { sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
@@ -191,6 +192,18 @@ export function regionParts(region: RegionMoves): RegionParts {
   };
 }
 
+/**
+ * What a region's heading may say of the figures under it: "Trading now" only when all of them are from a session still
+ * going, "Fri 25 Dec, some still trading" when others there are, and "Fri 25 Dec close" when none is. A figure from another day says its own.
+ */
+export function regionStatus(region: RegionMoves, shown: readonly InstrumentMove[] = region.moves): string {
+  const day = sessionLabel(region.session);
+  const today = (moves: readonly InstrumentMove[]) => moves.filter((move) => move.kind !== 'future' && move.session === region.session);
+  const mine = today(shown);
+  if (mine.length > 0 && mine.every((move) => move.trading)) return 'Trading now';
+  return today(region.moves).some((move) => move.trading) ? `${day}, some still trading` : `${day} close`;
+}
+
 /** Where the facts tie a figure to its own day, when that is not the day of the block it sits in. */
 function ownSessionFact(move: InstrumentMove, against: string | null): string {
   const own = ownDay(move, against);
@@ -314,7 +327,7 @@ export function regionHtml(region: RegionMoves): string {
   const { current, earlier, futures } = regionParts(region);
   // A region read only through its futures has no close to name: the futures line carries its own date.
   const cash = current.length > 0 || earlier.length > 0;
-  const status = region.region === 'macro' || !cash ? '' : region.trading ? ' - trading now' : ` - ${sessionLabel(region.session)} close`;
+  const status = region.region === 'macro' || !cash ? '' : ` - ${regionStatus(region).replace('Trading', 'trading')}`;
   const lines = [`${REGION_EMOJI[region.region]} <b>${escapeHtml(region.label)}</b>${escapeHtml(status)}`];
   const asOf = (group: { session: string; moves: InstrumentMove[] }, format: (move: InstrumentMove) => string) =>
     `As of ${escapeHtml(sessionLabel(group.session))}: ${group.moves.map(format).join(' · ')}`;
@@ -338,12 +351,17 @@ export function regionHtml(region: RegionMoves): string {
   return lines.join('\n');
 }
 
-/** The tech pulse line: the description, then the biggest falls and rises behind it. */
-export function techPulseHtml(pulse: TechPulse): string {
+/**
+ * The tech pulse line: the description, then the biggest falls and rises behind it. `counted` is the names the
+ * pulse counts (pulse-days.ts `pulseMoves`), so the sentence can say which day its five sessions end on; without
+ * them, or with no session that can be read, it names no day.
+ */
+export function techPulseHtml(pulse: TechPulse, counted: readonly InstrumentMove[] = []): string {
   if (pulse.level === 'unknown') return '';
+  const over = fiveSessionsTo(counted, (session) => escapeHtml(sessionLabel(session))) ?? 'five sessions';
   const icon = pulse.level === 'selloff' ? '⚠️' : pulse.level === 'weak' ? '🔻' : pulse.level === 'rally' || pulse.level === 'firm' ? '🔺' : '➖';
   const lines = [
-    `${icon} <b>Tech pulse: ${escapeHtml(PULSE_WORDS[pulse.level])}</b> - ${pulse.down5d} of ${pulse.count} tech names and gauges are down over five sessions (average ${formatChange(pulse.avg5d)}).`,
+    `${icon} <b>Tech pulse: ${escapeHtml(PULSE_WORDS[pulse.level])}</b> - ${pulse.down5d} of ${pulse.count} tech names and gauges are down over ${over} (average ${formatChange(pulse.avg5d)}).`,
   ];
   if (pulse.worst.length) lines.push(`Biggest falls: ${pulse.worst.map((move) => chip(move, '5d', move.regionSession)).join(' · ')}`);
   if (pulse.best.length && (pulse.level === 'firm' || pulse.level === 'rally' || pulse.level === 'steady')) {
@@ -425,8 +443,8 @@ export function worldCard(snapshot: WorldSnapshot, freshUntil: string): WorldCar
         symbol: index.symbol,
         change: formatChange(change, index.unit),
         tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
-        trading: region.trading,
-        day: `${sessionLabel(region.session)} ${region.trading ? 'session' : 'close'}`,
+        trading: index.trading,
+        day: `${sessionLabel(region.session)} ${index.trading ? 'session' : 'close'}`,
         session: region.session,
         since: since ? sessionLabel(since) : null,
       };

@@ -3,11 +3,13 @@ import { behindItsRegion, dayChangeSince, type InstrumentMove, type RegionMoves,
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
+import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, regionStatus, sessionLabel } from '@/lib/world/text';
 import { panelClass } from '@/lib/ui';
 import { UpdateRow } from './UpdateRow';
 import { ChevronRight } from 'lucide-react';
 import { WorldThemes } from './WorldThemes';
+import { MoodOnBoard } from '@/components/market-mood/MoodOnBoard';
+import { readMarketMood, type MoodRead } from '@/lib/market-mood/read';
 
 /**
  * The world board on the Updates page - how every market Lyra reads stands right now: Asia, Europe,
@@ -70,13 +72,26 @@ function MoodRow({ mood }: { mood: CryptoMood }) {
   );
 }
 
-/** "23 of 30 tech names down": each technology name's day move at its region's last close, as the region cards count. */
+/**
+ * "23 of 30 tech names down · Thu 24 Dec close": each technology name's day move on its own region's day, as the region
+ * cards count. Regions can stand on different days and some may still be trading, and the count says so.
+ */
 export function techBreadth(moves: InstrumentMove[]): string | undefined {
   const onTheDay = moves.filter((move) => move.tech && !move.themeOnly && move.change1d !== null && !behindItsRegion(move));
   const up = onTheDay.filter((move) => move.change1d! > 0).length;
   const down = onTheDay.filter((move) => move.change1d! < 0).length;
   if (!onTheDay.length || up === down) return undefined;
-  return `${Math.max(up, down)} of ${onTheDay.length} tech names ${up > down ? 'up' : 'down'}`;
+  return `${Math.max(up, down)} of ${onTheDay.length} tech names ${up > down ? 'up' : 'down'} · ${countedOn(onTheDay)}`;
+}
+
+/** The day, or days, a count's moves are from, in the region cards' words. */
+function countedOn(moves: InstrumentMove[]): string {
+  const days = [...new Set(moves.map((move) => move.session))].sort();
+  const first = sessionLabel(days[0]!);
+  const trading = moves.filter((move) => move.trading).length;
+  const still = trading === moves.length ? ', still trading' : ', some still trading';
+  if (days.length === 1) return trading ? `${first}${still}` : `${first} close`;
+  return `each market's ${trading ? 'latest day' : 'last close'} (${first} to ${sessionLabel(days[days.length - 1]!)})${trading ? still : ''}`;
 }
 
 function tone(move: InstrumentMove, value: number | null): string {
@@ -130,11 +145,11 @@ function RegionCard({ region, mood }: { region: RegionMoves; mood?: CryptoMood |
   const { current, earlier, futures } = regionParts(region);
   // A region read only through its futures has no close to name: the futures carry their own date.
   const cash = current.length > 0 || earlier.length > 0;
-  // The macro gauges trade on different calendars, so the card names the day its undated rows are from.
-  const status = region.region === 'macro' ? `${sessionLabel(region.session)} unless dated` : !cash ? '' : region.trading ? 'Trading now' : `${sessionLabel(region.session)} close`;
   // Do not mix yesterday's holiday closes, later sessions or overnight futures into the breadth count.
   const sameDay = current.filter((move) => move.session === region.session && move.change1d !== null);
   const index = sameDay.find((move) => move.kind === 'index');
+  // The macro gauges trade on different calendars, so the card names the day its undated rows are from.
+  const status = region.region === 'macro' ? `${sessionLabel(region.session)} unless dated` : !cash ? '' : regionStatus(region, index ? [index] : sameDay);
   const up = sameDay.filter((move) => move.change1d! > 0).length;
   const down = sameDay.filter((move) => move.change1d! < 0).length;
   const breadth = index && sameDay.length > 1 && up !== down ? `${Math.max(up, down)} of ${sameDay.length} ${up > down ? 'up' : 'down'}` : '';
@@ -186,9 +201,11 @@ function pulseChip(move: InstrumentMove): string {
   return `${move.label} ${formatChange(move.change5d)}${own ? ` (${sessionLabel(own)})` : ''}`;
 }
 
-export function WorldBoardView({ snapshot, mood = null, open }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null; /** Starts open, one line a region, as the Full read page draws it. */ open?: boolean }) {
+export function WorldBoardView({ snapshot, mood = null, shares = null, open }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null; /** Lyra's Market mood for US shares. */ shares?: MoodRead | null; /** Starts open, one line a region, as the Full read page draws it. */ open?: boolean }) {
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
+  // The names techPulse counts, a market shut since an earlier day among them: its five sessions end on that day.
+  const pulsed = snapshot.moves.filter((move) => move.tech && !move.themeOnly && move.change5d !== null);
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
   // The closed row counts the last close, as the region cards do. The five-session pulse is under Themes and sources.
   const summary = techBreadth(snapshot.moves);
@@ -200,6 +217,7 @@ export function WorldBoardView({ snapshot, mood = null, open }: { snapshot: Worl
             <RegionCard key={region.region} region={region} mood={region.region === 'macro' ? mood : null} />
           ))}
         </div>
+        <MoodOnBoard read={shares} />
 
         <details className="space-y-3">
           <summary className="flex min-h-11 cursor-pointer items-center text-sub text-blue-info">Themes and sources</summary>
@@ -217,7 +235,7 @@ export function WorldBoardView({ snapshot, mood = null, open }: { snapshot: Worl
             <div className="space-y-1 rounded-control bg-well p-3">
               <p className="text-xs text-ink">
                 <span className="font-semibold">Tech pulse: {PULSE_WORDS[pulse.level]}.</span> {pulse.down5d} of {pulse.count} technology names and gauges are down over
-                five sessions (average {formatChange(pulse.avg5d)}).
+                the five sessions to {pulsed.length ? countedOn(pulsed) : 'the latest close'}. Average {formatChange(pulse.avg5d)}.
               </p>
               {pulse.worst.length ? <p className="text-xs text-ink-muted">Biggest falls: {pulse.worst.map(pulseChip).join(' · ')}</p> : null}
             </div>
@@ -252,8 +270,8 @@ async function liveMood(): Promise<CryptoMood | null> {
   return moodFrom(await getMarketContextLive(), Date.now());
 }
 
-/** The mood read, or null once `ms` has passed: a slow snapshot read never holds the board up. */
-function withinDeadline(read: Promise<CryptoMood | null>, ms: number): Promise<CryptoMood | null> {
+/** A mood read, or null once `ms` has passed: a slow one never holds the board up. */
+function withinDeadline<T>(read: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), ms);
@@ -269,14 +287,16 @@ function withinDeadline(read: Promise<CryptoMood | null>, ms: number): Promise<C
 export async function WorldBoardLoader({
   load = () => getWorldSnapshot(),
   loadMood = liveMood,
+  loadShares = () => readMarketMood(),
   moodWaitMs = MOOD_WAIT_MS,
   open,
 }: {
   load?: () => Promise<WorldSnapshot>;
   loadMood?: () => Promise<CryptoMood | null>;
+  loadShares?: () => Promise<MoodRead>;
   moodWaitMs?: number;
   open?: boolean;
 }) {
-  const [snapshot, mood] = await Promise.all([load().catch(() => null), withinDeadline(loadMood(), moodWaitMs)]);
-  return <WorldBoardView snapshot={snapshot} mood={mood} open={open} />;
+  const [snapshot, mood, shares] = await Promise.all([load().catch(() => null), withinDeadline(loadMood(), moodWaitMs), withinDeadline(loadShares(), moodWaitMs)]);
+  return <WorldBoardView snapshot={snapshot} mood={mood} shares={shares} open={open} />;
 }

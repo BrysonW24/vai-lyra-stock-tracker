@@ -19,6 +19,12 @@ describe('the changes Lyra made', () => {
     expect(changeTitle(list[0]!)).toBe('Logged: bought 20 NVDA at $120.20');
   });
 
+  it('names a sale confirmed in Ask as sold, never as bought', () => {
+    const [sold] = buildChanges({ adds: [], trades: [trade({ quantity_delta: -4 })], targets: targets([]) });
+    expect(changeTitle(sold!)).toBe('Logged: sold 4 NVDA at $120.20');
+    expect(sold).toMatchObject({ shares: 4, sold: true });
+  });
+
   it('puts the newest change first, adds and trades together', () => {
     const list = buildChanges({
       adds: [add({ at: at(10) })],

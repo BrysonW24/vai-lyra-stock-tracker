@@ -1,9 +1,0 @@
-{
-  "title": "Trade log amounts and names read whole on a phone",
-  "highlights": [
-    "An amount in the Trade log stays on one line on every phone, so a large one never loses its last digit",
-    "The company's whole name shows under each trade, with the day",
-    "The dates under Portfolio's chart no longer print over each other on the narrowest phones"
-  ],
-  "bump": "patch"
-}

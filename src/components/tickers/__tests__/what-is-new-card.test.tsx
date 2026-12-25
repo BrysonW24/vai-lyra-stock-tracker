@@ -10,10 +10,14 @@ import { HowItIsDoing } from '@/components/tickers/HowItIsDoing';
 import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
 import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), closes: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn(), events: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
+// The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
+vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
 vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.read }));
-vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters }));
+vi.mock('@/components/tickers/read-events', () => ({ readEvents: mocks.events, eventsNow: mocks.events }));
+vi.mock('next/server', () => ({ after: mocks.later }));
+vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters, quartersAreDue: () => false, refreshQuarters: vi.fn() }));
 vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: mocks.client }));
 
@@ -27,6 +31,7 @@ beforeEach(() => {
   mocks.quarters.mockResolvedValue(null);
   mocks.index.mockResolvedValue(null);
   mocks.closes.mockResolvedValue(null);
+  mocks.events.mockResolvedValue({ items: [], failed: [], cut: false });
 });
 afterEach(cleanup);
 
@@ -45,7 +50,16 @@ describe('What is new, as drawn', () => {
 
   it('a contract says what was bought, in the words of its record', () => {
     render(<WhatIsNewCard items={whatIsNew([{ ...AWARD, purpose: 'Warehouse robots' }])} />);
-    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toBe('Department of Defense, warehouse robotsContract · 11 SepUS$48mso far');
+    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toBe('Warehouse robotsContract · Department of Defense · 11\u00a0SepUS$48m so far');
+  });
+
+  it('cuts no word of either line, with or without numbered dots', () => {
+    const items = whatIsNew([{ ...AWARD, purpose: 'Support the U.S. citizenship and immigration services\' (USCIS) office of information technology (OIT) office of the chief technology officer...' }]);
+    for (const numbers of [{}, { [items[0]!.id]: 1 }]) {
+      const { container, unmount } = render(<WhatIsNewCard items={items} numbers={numbers} />);
+      expect(container.querySelector('li')!.innerHTML).not.toMatch(/line-clamp|truncate/);
+      unmount();
+    }
   });
 
   it('a contract with no amount has no figure and no "so far": never a zero', () => {
@@ -156,7 +170,7 @@ describe('the latest results among the rows', () => {
     mocks.read.mockResolvedValue({});
     mocks.quarters.mockResolvedValue(KEPT);
     render(await WhatIsNew({ symbol: 'NWR' }));
-    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toMatch(/^Sales up 22% on a year earlierResults · filed \d+ \w+US\$412m$/);
+    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toMatch(/^Sales up 22% on a year earlierResults to \d+ \w+ · filed \d+ \w+US\$412m$/);
     const line = render(await SourcedSourceLine({ symbol: 'NWR', readAt: null }));
     expect(line.container.textContent!.replace(/\s/g, ' ')).toContain('Filings: SEC');
   });
@@ -188,5 +202,45 @@ describe('the source line under the page', () => {
   it('with no price read it still names the rows\u2019 own source, and no source of prices', async () => {
     mocks.read.mockResolvedValue({ NWR: [AWARD] });
     expect(await words(null)).toBe('Contracts: USAspending · Research, not advice · How it works');
+  });
+});
+
+describe('Everything older', () => {
+  const OLD: NewReason = { ...AWARD, date: '2024-03-04', sourceUrl: 'https://www.usaspending.gov/award/CONT_AWD_9' };
+  const all = (...reasons: NewReason[]) => mocks.events.mockResolvedValue({ items: whatIsNew(reasons), failed: [], cut: false });
+  const last = () => within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem').at(-1)!;
+
+  it('ends the card and opens the full list when there is something the card does not show', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    all(BUY, OLD);
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(last().textContent).toBe('Everything older');
+    const link = within(last()).getByRole('link', { name: 'Everything older' });
+    expect(link.getAttribute('href')).toBe('/tickers/NWR/events');
+    expect(link.getAttribute('target')).toBeNull();
+  });
+
+  it('is not there when the card already shows everything, or the full list did not come back', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    all(BUY);
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(last().textContent).toContain('An officer bought shares');
+    cleanup();
+    mocks.events.mockRejectedValue(new Error('down'));
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(last().textContent).toContain('An officer bought shares');
+  });
+
+  it('is the card\u2019s one row for a company with older events and nothing new', async () => {
+    mocks.read.mockResolvedValue({});
+    all(OLD);
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Everything older']);
+  });
+
+  it('keeps the space of the dots beside the rows that have one', () => {
+    const items = whatIsNew([BUY]);
+    render(<WhatIsNewCard items={items} numbers={{ [items[0]!.id]: 1 }} olderHref="/tickers/NWR/events" />);
+    expect(last().querySelector('[data-no-dot]')).toBeTruthy();
   });
 });

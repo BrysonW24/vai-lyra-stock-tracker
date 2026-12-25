@@ -17,10 +17,12 @@
  * The proof matters as much as the deploy. If the Preview environment ever gains Supabase
  * variables, this build would silently become an accounted site on the Solo domain - so the script
  * fails unless /api/health reports the demo/no-database mode and /api/trades answers as Solo does.
+ * It warns, without failing, when health's shared cache line is not "upstash".
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { settle } from './lib/settle.mjs';
+import { checkSharedCache } from './lib/shared-cache.mjs';
 
 const DOMAIN = process.env.SOLO_DOMAIN || 'solo.lyra.vivacityai.com.au';
 const expected = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -78,7 +80,7 @@ let served = null;
 const problems = await settle(async () => {
   const health = await getJson('/api/health');
   const trades = await getJson('/api/trades');
-  served = health.version;
+  served = health;
   const found = [];
   if (health.version !== expected) found.push(`version is ${health.version}, expected ${expected}`);
   if (health.mode !== 'demo') found.push(`mode is "${health.mode}" - the Preview environment has database variables in scope, so this is NOT Solo`);
@@ -91,4 +93,7 @@ if (problems.length) {
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
-console.log(`[deploy-solo] ok - ${DOMAIN} serves v${served} in Solo mode.`);
+console.log(`[deploy-solo] ok - ${DOMAIN} serves v${served.version} in Solo mode.`);
+const down = await checkSharedCache(served, () => getJson('/api/health'));
+if (down) console.warn(`[deploy-solo] WARNING - ${down}.`);
+else console.log('[deploy-solo] ok - shared cache: upstash');

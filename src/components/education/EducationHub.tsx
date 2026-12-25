@@ -2,12 +2,22 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, X } from 'lucide-react';
+import { Coins, LineChart, Search, Shield, X, type LucideIcon } from 'lucide-react';
+import { dayLabel } from '@/lib/local-day';
 import type { SignalRow } from '@/types/scanner';
 import { Action, ListCard, PlainRow, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { CandleCloseVisuals } from '@/components/education/CandleCloseVisuals';
-import { EDUCATION_MODULES, firstSentence, getCategories, getModuleHref, hasLiveExample, topicNames, type EducationModule } from '@/lib/education';
+import { RsiReading } from '@/components/education/RsiReading';
+import { rowMove } from '@/components/radar/words';
+import { priceText } from '@/lib/ticker-screen';
+import { EDUCATION_MODULES, firstSentence, getCategories, getModuleHref, hasLiveExample, topicNames, type EducationCategory, type EducationModule } from '@/lib/education';
+
+/** A topic's kind, told apart by its icon without reading (learn-topic-v3.html, the list). */
+const KIND_ICON: Record<EducationCategory, LucideIcon> = { Technical: LineChart, Risk: Shield, Fundamental: Coins };
+
+/** The sample's reading where no scanned name fits: the drawing's made-up 38. */
+const SAMPLE_RSI = 38;
 
 /** Topics shown before "Show all". */
 const TOP = 8;
@@ -71,7 +81,7 @@ export function EducationHub() {
       ) : (
         <ListCard label="Topics">
           {visibleModules.map((module) => (
-            <PlainRow key={module.id} name={topicNames(module.title).short} second={module.category} href={getModuleHref(module.id)} chevron />
+            <PlainRow key={module.id} icon={KIND_ICON[module.category]} group="learn" name={topicNames(module.title).short} second={module.category} href={getModuleHref(module.id)} chevron />
           ))}
           {/* As drawn: "Show all 21" is the last row of the list, with its arrow, not a button under the card. */}
           {!showAll && !narrowed && filteredModules.length > TOP ? (
@@ -94,16 +104,55 @@ function useTopicBack() {
 }
 
 /**
- * One topic (learn-topic.html, one topic): its idea as the headline, the three blocks as rows that
- * open to their full text, a live example when the scan holds one that fits, and the way to the Radar.
+ * One topic (learn-topic-v3.html, one topic): its idea as the headline, then the idea on a live name where the
+ * scan holds one that fits, the rows that open to the longer words, and the way to the Radar as the main button.
+ * RSI draws its reading on the 0 to 100 line (`RsiReading`); with no name that fits, a made-up one, said to be so.
  */
 export function TopicView({ module, example, sample = false }: { module: EducationModule; example: SignalRow | null; /** The scan is the built-in sample (Solo with no data yet): the example says so. */ sample?: boolean }) {
   const back = useTopicBack();
   const { short, long } = topicNames(module.title);
+  // Only the demo tour shows invented figures. A single sample row in a real scan never reaches here: the page leaves
+  // it out before choosing (`topicExample`).
+  const made = sample;
+  const mode = made ? 'demo' : 'supabase';
+  const move = example ? rowMove(example, mode) : null;
+  const isRsi = module.id === 'rsi';
+  const isDay = (day: string | null | undefined): day is string => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day);
+  // A real reading is shown only with the close it was read at: with no day to name, the figure comes out.
+  const rsiDay = example && !made && isDay(example.scoredDay) ? dayLabel(example.scoredDay) : null;
+  const rsi = example && Number.isFinite(example.rsi) && (made || rsiDay) ? example.rsi : null;
+  // The price is the latest bar's, which can be newer than the scored one: it says its own time.
+  const priceWhen = !example || made ? null : isDay(example.priceDay) ? (example.priceFinal ? `at the ${dayLabel(example.priceDay)} close` : `during the ${dayLabel(example.priceDay)} session`) : 'day not known';
+  const foot = example && !made ? [...(isRsi && rsiDay ? [`RSI at the ${rsiDay} close.`] : []), `Price ${priceWhen}.`, 'Source: Yahoo Finance prices.'] : undefined;
+  const turn = example && Number.isFinite(example.rsiDelta) && example.rsiDelta !== 0 ? (example.rsiDelta > 0 ? ' · strengthening' : ' · weakening') : '';
   return (
     <div className="space-y-3">
       <PageHeader title={short} sub={long ? `${module.category} · ${long}` : module.category} onBack={back} />
-      <p className="text-body font-semibold leading-snug text-ink">{module.plain}</p>
+      <p className="text-title font-bold leading-tight text-ink">{module.plain}</p>
+
+      {hasLiveExample(module.id) ? (
+        <ListCard title="Live example" foot={foot}>
+          {isRsi && (rsi !== null || !example) ? (
+            <li>
+              <RsiReading reading={rsi ?? SAMPLE_RSI} name={example ? `RSI of ${example.symbol}` : 'A made-up RSI reading'} />
+              <p className="pb-[8px] text-small text-ink-2">{example ? (made ? `RSI of ${example.symbol}, a sample reading` : `RSI of ${example.symbol} at the ${rsiDay} close${turn}`) : 'RSI, a made-up reading'}</p>
+            </li>
+          ) : null}
+          {example ? (
+            <TickerRow
+              symbol={example.symbol}
+              company={isRsi && rsi !== null ? `${example.companyName} · RSI ${Math.round(rsi)}` : example.companyName}
+              value={priceText(example, mode)}
+              sub={move?.text}
+              subTone={move?.tone}
+              href={`/tickers/${example.symbol}`}
+              note={made ? <Tag kind="caution">Sample</Tag> : undefined}
+            />
+          ) : (
+            <PlainRow name="No live example right now" second={isRsi ? 'The reading above is a sample.' : 'No scanned name fits this topic in the latest scan.'} />
+          )}
+        </ListCard>
+      ) : null}
 
       <ListCard label="About this topic">
         <OpeningRow name="Definition" second={firstSentence(module.definition)}>
@@ -124,19 +173,9 @@ export function TopicView({ module, example, sample = false }: { module: Educati
 
       {module.id === 'candle-closes' && <CandleCloseVisuals />}
 
-      {hasLiveExample(module.id) ? (
-        <ListCard title="Live example">
-          {example ? (
-            <TickerRow symbol={example.symbol} company={example.companyName} score={example.score} word href={`/tickers/${example.symbol}`} note={sample ? <Tag kind="caution">Sample</Tag> : undefined} />
-          ) : (
-            <PlainRow name="No live example right now" second="No scanned name fits this topic in the latest scan." />
-          )}
-        </ListCard>
-      ) : null}
-
-      {/* As drawn: one quiet button. The topic is for reading, so nothing on it is the coloured button, and
-          Portfolio is a tab on every screen, so it needs no button of its own here. */}
-      <Action quiet wide href="/radar">Open the Radar</Action>
+      {/* As drawn in v3: the way to the Radar is the screen's one main button. Portfolio is a tab on every
+          screen, so it needs no link of its own here. */}
+      <Action wide href="/radar">Open the Radar</Action>
       <SourceLine />
     </div>
   );

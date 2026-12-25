@@ -1,4 +1,5 @@
 'use client';
+import { HandsOver } from '@/components/HandsOver';
 import { ChevronRight, Search } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
@@ -11,15 +12,16 @@ import { usePlanQuote } from '@/components/plan/use-plan-quote';
 import { companyLine } from '@/lib/group-names';
 import { changesMoney, normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
+import { takePlanFigures } from '@/lib/hand-over';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
-import { anniversaryOf } from '@/lib/cgt';
+import { CGT_SOURCE_LINES, anniversaryOf, cgtRuleLines } from '@/lib/cgt';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { dayWords } from '@/lib/track-record';
 import { tradeCheckHref } from '@/lib/trade-check';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTradePlan, MAX_PORTFOLIO_HEAT_PCT, renderTradePlanText, type TradePlan, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
 import { historyShort, historyWords, type SignalHistory } from '@/lib/outcomes';
@@ -178,14 +180,16 @@ export function planSizeCheck({ positionValue, heldOfName, account, limitPct }: 
  * buy price, at the dated rate for the other currency. Undefined when one holding cannot be valued in
  * it: then none is counted rather than part of the book.
  */
-function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
+export function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
   let sum = 0;
   let unvalued = 0;
   const byName = new Map<string, number>();
   for (const holding of holdings) {
     const value = holding.quantity * (closeOf(holding.symbol) || holding.averageBuyPrice);
     const from = tradeCurrency(holding.symbol);
-    const inCurrency = !Number.isFinite(value)
+    // A holding saved with no known cost is kept at a price of 0. With no close either it comes to 0, which is a
+    // value nobody has: it is left out and counted as one that could not be valued, never added as worth nothing.
+    const inCurrency = !Number.isFinite(value) || !(value > 0)
       ? null
       : from === currency
         ? value
@@ -351,6 +355,32 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const accountSize: number | string = typedAccount ?? autoAccount;
   const exampleInUse = !capitalOnFile && typedAccount === null;
 
+  // "Take this to a trade plan" on the position size calculator hands over the figures typed there. The account and
+  // risk fill their boxes now. The entry and stop wait for the first company chosen, since the calculator has none.
+  const [handedPrices, setHandedPrices] = useState<{ entry: number; stop?: number } | null>(null);
+  const askedFigures = useRef(false);
+  useEffect(() => {
+    if (askedFigures.current) return;
+    askedFigures.current = true;
+    const { account, riskPct: risk, prices } = takePlanFigures();
+    if (account) setTypedAccount(String(account));
+    if (risk) setRiskPct(risk);
+    if (prices) setHandedPrices(prices);
+  }, []);
+  // A name outside the scan has no known currency until its price is read.
+  const companyKnown = picked !== '' && !reading;
+  useEffect(() => {
+    if (!handedPrices || !companyKnown) return;
+    setHandedPrices(null);
+    // The calculator's prices have no currency and these boxes are in the account's. For a share priced in another
+    // one, 160 could mean either, so the plan keeps its own converted price.
+    if (!sameCurrency) return;
+    // Both boxes or neither: a stop set for the calculator's entry says nothing about one typed here while a price was read.
+    if (manualPrice !== null || stopPrice !== '') return;
+    setManualPrice(String(handedPrices.entry));
+    if (handedPrices.stop) setStopPrice(String(handedPrices.stop));
+  }, [handedPrices, companyKnown, sameCurrency, manualPrice, stopPrice]);
+
   const onPickSymbol = (next: string) => {
     if (next !== symbol) {
       setPicked(next);
@@ -475,6 +505,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           )}
         </div>
         {emptyWhy && <p role="status" data-plan-empty className="rounded-panel bg-blue-tint p-3 text-sub text-ink-2">{emptyWhy}</p>}
+        {!symbol && results.length > 0 && <p className="text-sub text-ink-2">Choose a company first, then its plan opens.</p>}
         {ownResults.length > 0 && (
           <>
             <GroupLabel>Your names</GroupLabel>
@@ -507,11 +538,13 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   // A close is named once, in the source line ("Fri close"), as drawn. Words sit under the price only when they
   // add to that: an open session's time, a price with no day, or a close that is stale.
   // A looked-up price says its own time, as the name's page does.
+  // A scanned name's time while its session is open is when Lyra read it, never the price's own.
+  const readMark = ctx?.priceFinal === false ? 'read at ' : '';
   const priceWords = lookedUp
     ? lookedUp.sessionDate ? `Close, ${dayInWords(lookedUp.sessionDate)}` : lookedUp.asOf ? <LocalTime iso={lookedUp.asOf} /> : 'Price date unavailable'
-    : !mark ? 'scan price' : mark.label.startsWith('close, ') ? (mark.stale ? 'last close' : null) : mark.label;
+    : !mark ? 'scan price' : mark.label.startsWith('close, ') ? (mark.stale ? 'last close' : null) : `${readMark}${mark.label}`;
   const priceTime = ctx ? sourceTimeWords(stamp) : null;
-  const source = ctx ? `Prices: Yahoo Finance${priceTime ? `, ${priceTime}` : ''}` : lookedUp ? `Prices: ${lookedUp.source}` : SUMS;
+  const source = ctx ? `Prices: Yahoo Finance${priceTime ? `, ${readMark}${priceTime}` : ''}` : lookedUp ? `Prices: ${lookedUp.source}` : SUMS;
   const rateTime = audRate ? sourceTimeWords({ symbol: 'AUDUSD=X', priceDay: audRate.session, priceFinal: true }) : null;
   // The check before the trade. Size: this name in the account, counting what is already held of it. With the
   // example amount no holding is counted, as everywhere on this page, and the row says the account is an
@@ -671,6 +704,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                       costs={costsAt === null ? null : { price: costsAt, text: `Costs covered: ${cur(costsAt)}` }}
                       loss={lossText}
                       gain={gainText}
+                      gainIsLoss={gain !== null && gain < 0}
                       label={planLineLabel}
                     />
                   </div>
@@ -695,12 +729,14 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                       <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
                     </Link>
                     {holdsName && (
-                      <Link prefetch={false} href={tradeCheckHref(symbol, 'sell')} className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
-                        <span className="min-w-0 flex-1">
-                          <Sentences headline="Selling instead?" headlineClassName="text-ink" facts={[`Check a sale of ${symbol} on Portfolio`]} />
-                        </span>
-                        <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
-                      </Link>
+                      <HandsOver to="trade-check" symbol={symbol} className="block">
+                        <Link prefetch={false} href={tradeCheckHref('sell')} className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
+                          <span className="min-w-0 flex-1">
+                            <Sentences headline="Selling instead?" headlineClassName="text-ink" facts={[`Check a sale of ${symbol} on Portfolio`]} />
+                          </span>
+                          <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
+                        </Link>
+                      </HandsOver>
                     )}
                   </div>
                 </OpeningRow>
@@ -721,8 +757,15 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                 </li>
                 {taxDay && (
                   <li className="border-b border-line py-[12px] last:border-b-0">
-                    <p className="mb-[6px] text-sub text-ink-2">12-month tax discount</p>
-                    <SpanDashes from="Today" to={taxDay} label={`The 12-month tax discount starts ${taxDay}`} />
+                    <p className="mb-[6px] text-sub text-ink-2">12 months held</p>
+                    <SpanDashes from="Today" to={taxDay} label={`Bought today, you reach 12 months held on ${taxDay}`} />
+                    {/* The rule changes on 1 July 2027, so no discount is promised on that date. */}
+                    <div data-cgt-rule className="mt-[6px] text-small text-ink-2">
+                      {cgtRuleLines(today!).map((line) => <p key={line}>{line}</p>)}
+                    </div>
+                    <div className="mt-[2px] text-small text-ink-3">
+                      {CGT_SOURCE_LINES.map((line) => <p key={line}>{line}</p>)}
+                    </div>
                   </li>
                 )}
               </ListCard>

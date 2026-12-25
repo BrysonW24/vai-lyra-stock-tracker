@@ -4,7 +4,8 @@
  * today's moving bar, and a read of "the session" must never be written from it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveSession, buildScoreHistory, newYorkDay } from '@/lib/live-signals';
+import { buildLiveSession, buildScoreHistory, buildStrongDays, newYorkDay } from '@/lib/live-signals';
+import { STRONG_SCORE } from '@/lib/score-bands';
 
 const OPEN_UTC_SECONDS = (13 * 60 + 30) * 60; // 09:30 New York in summer
 
@@ -119,6 +120,15 @@ describe('buildScoreHistory', () => {
     expect(history.at(-2)).toEqual({ day: '2026-11-04', score: Math.round(live.prior.score) });
     expect(history.map(({ day }) => day)).toEqual([...history.map(({ day }) => day)].sort());
     expect(new Set(history.map(({ score }) => score)).size).toBeGreaterThan(1);
+  });
+
+  it("calls each of the same sessions strong or not by the engine's own rule", async () => {
+    stubYahoo(yahooChart('2026-11-05', { periodDay: '2026-11-05' }));
+    const [strong, scores, live] = [await buildStrongDays('NVDA', 30, CLOSED), await buildScoreHistory('NVDA', 30, CLOSED), (await buildLiveSession('NVDA', CLOSED))!];
+    expect(strong.map(({ day }) => day)).toEqual(scores.map(({ day }) => day));
+    expect(strong.at(-1)!.strong).toBe(live.session.status === 'strong_setup');
+    // Away from the line itself, where rounding could cross it, a strong day is one that scored over it.
+    for (const [index, { score }] of scores.entries()) if (score !== STRONG_SCORE) expect(strong[index]!.strong).toBe(score > STRONG_SCORE);
   });
 
   it('leaves out the bar still trading', async () => {

@@ -11,7 +11,7 @@ const size = (amount: number | null, shares: number) => ({
   amount, shares, cost: shares * 193, costOwn: shares * 85.15, currencyCost: shares * 0.26, cashLeft: 10_000 - shares * 193, accountShare: shares ? shares * 1.29 : null, mostShares: false, token: shares ? `sample-${shares}` : null,
 });
 const offer = {
-  ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics International Holdings', price: 84.1, currency: 'USD', move: { text: '+1.8% today', tone: 'up' },
+  ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics International Holdings', price: 84.1, priceFrom: 'Yahoo Finance', currency: 'USD', move: { text: '+1.8% today', tone: 'up' },
   reasons: [{ short: 'Volume 2.1x usual', long: 'Volume 2.1x usual on Wed 23 Dec' }],
   risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
   account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 193, smallest: 500,
@@ -125,8 +125,12 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
   const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
   const target = sheet.getByRole('textbox', { name: 'Target (US$)' });
   await target.focus();
-  await target.fill('1');
+  // A person types some time after they tap: the sheet has settled round the box before the words under it appear.
+  await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
   const wrong = sheet.getByText('Needs to be above the price.');
+  await target.fill('1');
+  // Said once the person stops typing, which makes the field taller.
+  await expect(wrong).toBeVisible();
   for (const part of [target, wrong]) {
     await expect.poll(() => hidden(part)).toBe(0);
     await expect(part).toBeInViewport({ ratio: 1 });
@@ -139,6 +143,28 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
   });
   expect(gap).toBeLessThanOrEqual(2);
   await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeDisabled();
+});
+
+test('pressing Buy while it is off says what is wrong with a half-typed target, clear of Buy', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await asReturningVisitor(page);
+  await page.route('**/api/trading/paper-try', (route) => route.fulfill({ json: { ...offer, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }));
+  await page.goto('/visual-library/pretend-trade');
+  await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+  const target = sheet.getByRole('textbox', { name: 'Target (US$)' });
+  await target.focus();
+  await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
+  await target.fill('1');
+  // The button is off, so the press goes to the place on the screen, as a finger does.
+  const at = (await sheet.getByRole('button', { name: 'Buy 7 with pretend money' }).boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  const wrong = sheet.getByText('Needs to be above the price.');
+  await expect(wrong).toBeVisible();
+  for (const part of [target, wrong]) {
+    await expect.poll(() => hidden(part)).toBe(0);
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('a buy with no clear answer leads to the practice account, and never to a second buy', async ({ page }) => {
@@ -156,6 +182,74 @@ test('a buy with no clear answer leads to the practice account, and never to a s
   await expect(sheet.getByText('Lyra did not get an answer.')).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByRole('button', { name: /^Buy/ })).toHaveCount(0);
 });
+
+/** Three months of a made-up rate, a figure for each weekday, as the server sends the bank's. */
+const dollarLine = (() => {
+  const days: string[] = [];
+  const audPerUsd: number[] = [];
+  for (let at = Date.parse('2026-09-23T00:00:00Z'); at <= Date.parse('2026-12-23T00:00:00Z'); at += 86_400_000) {
+    const day = new Date(at);
+    if (day.getUTCDay() === 0 || day.getUTCDay() === 6) continue;
+    days.push(day.toISOString().slice(0, 10));
+    audPerUsd.push(Math.round((1.52 + 0.03 * Math.sin(days.length / 6)) * 10_000) / 10_000);
+  }
+  return { ok: true, days, audPerUsd, source: 'European Central Bank', worked: 'Worked out by Lyra from euro rates' };
+})();
+
+for (const [width, height, theme] of [[320, 568, 'dark'], [375, 740, 'light'], [1280, 800, 'light']] as const) {
+  test(`the dollar and this trade is one tap down, whole at ${width} in ${theme}, and buys nothing`, async ({ page, problems }) => {
+    await page.setViewportSize({ width, height });
+    if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('lyra-theme', 'dark'));
+    await asReturningVisitor(page);
+    const sent: string[] = [];
+    await page.route('**/api/trading/paper-try', (route) => {
+      const { action } = route.request().postDataJSON() as { action: string };
+      sent.push(action);
+      return route.fulfill({ json: action === 'dollar' ? dollarLine : { ...offer, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } });
+    });
+    await page.goto('/visual-library/pretend-trade');
+    await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+    await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeEnabled();
+    // Under what it costs: the shares in their own currency, and the rate with its day.
+    await expect(sheet.locator('[data-rate-line]').getByText('US$588.70 of shares.')).toBeVisible();
+    await expect(sheet.locator('[data-rate-line]').getByText("US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.")).toBeVisible();
+    await expect(sheet.locator('[data-price-from]')).toHaveText('Price from Yahoo Finance.');
+    expect(sent).toEqual(['offer']);
+
+    await sheet.getByRole('button', { name: 'How the dollar changes this' }).click();
+    const view = page.getByRole('dialog', { name: 'The dollar and this trade' });
+    await expect(view.getByRole('img')).toBeVisible();
+    await expect(view.getByText('European Central Bank daily rates to Wed 23 Dec.')).toBeVisible();
+    await expect(view.getByText('Worked out by Lyra from euro rates.')).toBeVisible();
+    // 7 at US$84.10 is US$588.70, A$905.71 at the rate, and the three rows add up to what is paid.
+    await expect(view.getByText('US$588.70 at A$1.5385')).toBeVisible();
+    for (const figure of ['A$905.71', 'A$445.29', 'A$1,351.00']) await expect(view.getByText(figure, { exact: true })).toBeVisible();
+    await expect(view.getByText("Rate used: US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.")).toBeVisible();
+    await expect(view.getByText('These shares are worth A$863, with no change in the share price.')).toBeVisible();
+    const seen = await view.evaluate((panel) => {
+      const edge = panel.getBoundingClientRect();
+      const outside = [...panel.querySelectorAll('*')].filter((part) => {
+        const box = part.getBoundingClientRect();
+        return box.width > 0 && !part.closest('.sr-only') && (box.left < edge.left - 0.5 || box.right > edge.right + 0.5);
+      });
+      const split = [...panel.querySelectorAll('b')].filter((figure) => /\d/.test(figure.textContent ?? '')).filter((figure) => {
+        const words = document.createRange();
+        words.selectNodeContents(figure);
+        return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size > 1;
+      });
+      const chart = panel.querySelector('[data-rate-chart] svg')!.getBoundingClientRect();
+      return { outside: outside.map((part) => part.textContent), split: split.map((figure) => figure.textContent), onScreen: edge.left >= 0 && edge.right <= window.innerWidth && edge.bottom <= window.innerHeight + 0.5, drawn: chart.width > 100 && chart.height > 60 };
+    });
+    expect(seen).toEqual({ outside: [], split: [], onScreen: true, drawn: true });
+    await expect(view.getByRole('button', { name: /^Buy/ })).toHaveCount(0);
+
+    await view.getByRole('button', { name: 'Back to the trade' }).click();
+    await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeEnabled();
+    expect(sent).toEqual(['offer', 'dollar']);
+    expect(problems.filter((problem) => problem.startsWith('uncaught'))).toEqual([]);
+  });
+}
 
 for (const width of [320, 375, 430]) {
   test(`picking an amount moves nothing above it, and its share of the account is whole at ${width}`, async ({ page }) => {

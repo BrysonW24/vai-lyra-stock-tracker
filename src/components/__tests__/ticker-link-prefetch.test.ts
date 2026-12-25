@@ -23,6 +23,8 @@ const OWN: Record<string, number> = {
   // The who row opens More about the name on show, and Back on that screen returns to it: neither prefetches.
   // More about also draws the names Lyra scores now as link chips, for a name it does not score.
   'app/tickers/[symbol]/more/page.tsx': 2,
+  // Back on the full list of events returns to the name it is about.
+  'app/tickers/[symbol]/events/page.tsx': 1,
   // A story opened from the ticker page goes back to that name.
   'app/intelligence/[story]/page.tsx': 1,
   'components/TickerDetail.tsx': 1,
@@ -36,6 +38,9 @@ const OWN: Record<string, number> = {
   'components/GoalCockpit.tsx': 2,
   'components/HoldingsMomentumBoard.tsx': 1,
   'components/NextBestActions.tsx': 1,
+  // A sector's names, and the ones with no company value: the scan list again, so they can be the reader's own.
+  'components/market/SectorMap.tsx': 1,
+  'components/market/UnsizedNames.tsx': 1,
   // The scan list is the reader's to choose (Settings), so the names it ranks can be their own.
   'components/PrimeSetupsBoard.tsx': 1,
   'components/SignalDrawer.tsx': 2,
@@ -51,11 +56,12 @@ const OWN: Record<string, number> = {
   'components/portfolio/PortfolioView.tsx': 3,
   // Open on a name opened from the radar.
   'components/radar/WhyItScored.tsx': 1,
+  // Every name in the scan, as a row under its dot and in the list.
+  'components/radar/ScanDots.tsx': 1,
   // The row, and its Open.
   'components/research/ResearchQueueView.tsx': 2,
   // Rank and list the reader's own holdings and watchlist names on Home.
   'components/simple/SimpleCheckNext.tsx': 1,
-  'components/simple/SimpleNeedsYou.tsx': 1,
   // Your holdings in depth: the reader's own book.
   'components/simple/SimpleHoldings.tsx': 1,
   'components/simple/SimpleNearLevels.tsx': 1,

@@ -51,7 +51,8 @@ for (const width of [1280, 768]) {
     await expect(table).toBeHidden();
     const list = page.locator('[data-watch-list]');
     await expect(list).toBeVisible();
-    const rows = list.locator('a[href^="/tickers/"]');
+    // The row's own link. A closed row keeps its opened part in the page, hidden, and that part has an Open link too.
+    const rows = list.locator('a[href^="/tickers/"]:visible');
     await expect(rows).toHaveCount(RULES.length);
     const fit = await list.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }));
     expect(fit.scroll, `Simple rows in a ${fit.client}px box`).toBeLessThanOrEqual(fit.client);

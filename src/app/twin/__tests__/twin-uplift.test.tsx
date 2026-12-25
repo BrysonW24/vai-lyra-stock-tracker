@@ -58,6 +58,56 @@ describe('How you trade', () => {
     expect(screen.getAllByText(SUMMARY)).toHaveLength(1);
   });
 
+  describe('the practice trades behind the gap', () => {
+    const trades = (count: number) => Array.from({ length: count }, (_, i) => ({ symbol: `N${i}`, day: '2026-12-01', size: 1500 - i, currency: 'USD', sizePct: 15 - i / 100, late: i === 0 }));
+    const show = async (count: number, over: object = {}) => {
+      twin.value = { ...reflection([], 5), practiceTrades: trades(count), ...over };
+      render(await TwinPage());
+      return screen.queryByText(/practice trades? behind this$/)?.closest('details') ?? null;
+    };
+
+    it('opens them from their count, each with its day, size and share of the cash', async () => {
+      const opened = (await show(3))!;
+      expect(within(opened).getByText('3 practice trades behind this')).toBeTruthy();
+      const first = within(opened).getAllByRole('listitem', { hidden: true })[0];
+      expect(first.textContent).toBe('N01 Dec 2026 · scaling or crowded$1,50015.0% of cash');
+    });
+
+    it('calls the gap an early read under 20 trades, and names it from 20', async () => {
+      await show(19);
+      expect(screen.getByText('Early read')).toBeTruthy();
+      expect(screen.queryByText('Bolder than you said')).toBeNull();
+      cleanup();
+      await show(20);
+      expect(screen.queryByText('Early read')).toBeNull();
+      expect(screen.getByText('Bolder than you said')).toBeTruthy();
+    });
+
+    it('keeps the ones past ten behind one more tap, and leaves none out', async () => {
+      const opened = (await show(14))!;
+      const rest = within(opened).getByText('Show the other 4').closest('details')!;
+      expect(within(rest).getByText('N10')).toBeTruthy();
+      expect(within(rest).queryByText('N9')).toBeNull();
+      expect(within(opened).getAllByText(/^N\d+$/)).toHaveLength(14);
+    });
+
+    it('offers the limits when the trades run bolder, and not when they are in line', async () => {
+      await show(20);
+      expect(screen.getByText('Check your limits').closest('a')!.getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
+      cleanup();
+      await show(20, { reconciliation: { ...reflection([], 5).reconciliation, gap: 'aligned' } });
+      expect(screen.queryByText('Check your limits')).toBeNull();
+    });
+
+    it('says a missing size, and draws no count when there are none', async () => {
+      const opened = (await show(0, { practiceTrades: [{ symbol: 'N1', day: null, size: null, currency: null, sizePct: null, late: false }] }))!;
+      expect(within(opened).getByText('1 practice trade behind this')).toBeTruthy();
+      expect(within(opened).getByText('No size kept')).toBeTruthy();
+      cleanup();
+      expect(await show(0)).toBeNull();
+    });
+  });
+
   it('says how often each signal showed up', async () => {
     twin.value = { ...reflection([], 5), topSignalKinds: [{ key: 'momentum', label: 'Early turns', count: 9 }, { key: 'bottleneck', label: 'Bottlenecks', count: 1 }] };
     render(await TwinPage());
@@ -80,6 +130,9 @@ describe('How you trade, with no profile to show', () => {
     twin.value = { ...reflection([], 2), hasEnoughData: false, observations: ['Watch a few names, build your watchlist, and paper-trade some setups.'] };
     render(await TwinPage());
     expect(screen.getByText('Lyra is still learning how you trade')).toBeTruthy();
+    // How many it has is said; what it would read from two is not.
+    expect(screen.getByText('2 things so far, and it takes 3.')).toBeTruthy();
+    expect(screen.queryByText(/%|attention/)).toBeNull();
     expect(screen.queryByText(/paper-trade/)).toBeNull();
     expect(link('Add a name to watch')).toBe('/watchlist');
   });

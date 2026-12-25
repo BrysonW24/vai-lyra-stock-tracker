@@ -9,7 +9,7 @@ test('a link that names a company opens the Paper Bot draft on it, and places no
 
   await page.goto('/paper-bot?symbol=AMD&quantity=15');
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { level: 1, name: 'Paper trade' })).toBeVisible();
+  await expect(main.getByRole('heading', { level: 1, name: 'Practice trade' })).toBeVisible();
   await expect(main.getByRole('textbox', { name: 'Ticker' })).toHaveValue('AMD');
   await expect(main.getByRole('textbox', { name: 'Shares' })).toHaveValue('15');
   expect(sent).toEqual([]);

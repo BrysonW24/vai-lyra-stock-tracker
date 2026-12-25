@@ -2,6 +2,7 @@
 /** Portfolio's first card (portfolio-v3.html): the holdings against the S&P 500, as one line or a line for each holding. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { takeHandOver } from '@/lib/hand-over';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { requestHoldingActions } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
@@ -146,18 +147,58 @@ describe('a book in US dollars', () => {
     expect(within(card).getByText('1 of your 2 holdings, 75% of their value.')).toBeTruthy();
     expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Left out: AMD (no purchase date).')).toBeTruthy();
-    expect(within(card).getByRole('link', { name: 'Open AMD to add its purchase date' }).getAttribute('href')).toBe('/holdings?date=AMD');
+    const way = within(card).getByRole('link', { name: 'Open AMD to add its purchase date' });
+    expect(way.getAttribute('href')).toBe('/holdings');
+    // Its own box, so the line of actions keeps its height.
+    expect(way.parentElement!.classList.contains('contents')).toBe(false);
+    document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+    fireEvent.click(way);
+    expect(takeHandOver('purchase-date')).toBe('AMD');
   });
 });
 
 describe('a book with Australian dollar holdings', () => {
-  it('draws a line for each holding against the S&P 500, with no one figure and no word about it', async () => {
-    render(<AgainstIndexCard holdings={[held({ symbol: 'CBA.AX', currency: 'AUD' }), held({})]} />);
+  /** The bank's rate on each of the days above: one US dollar is A$1.50 throughout. */
+  const RATES = { dates: DAYS, audPerUsd: DAYS.map(() => 1.5), source: 'European Central Bank', readOn: '2026-12-05' };
+  const both = [held({ symbol: 'CBA.AX', currency: 'AUD' }), held({})];
+
+  it("draws US and Australian shares as one line in Australian dollars, and names the rates' source when opened", async () => {
+    frame.mockResolvedValue({ audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: index, AUD: null }, rates: RATES });
+    render(<AgainstIndexCard holdings={both} />);
     const card = theCard();
+    // A$1,500 of NVDA and A$1,000 of CBA paid; now A$2,250 and A$1,500: 3,750 on 2,500. The index is up 20% in either money at one rate.
+    expect(await within(card).findByText('+30.0 points')).toBeTruthy();
+    expect(within(card).getByText('+50.0% against +20.0%')).toBeTruthy();
+    expect(radio(card, 'You').getAttribute('aria-checked')).toBe('true');
+    expect(within(card).getByRole('img', { name: 'Your return since you bought, +50.0%, against the same money in the S&P 500, +20.0%' })).toBeTruthy();
+    for (const said of ["Both lines are in Australian dollars, each day at that day's exchange rate.", "Today's values use the rate of 4 Dec, the day the S&P 500 last closed.", 'Exchange rates: European Central Bank.', 'Daily rates, worked out by Lyra from the euro rate of each dollar.']) {
+      expect(card.textContent, said).toContain(said);
+    }
+    expect(card.textContent).not.toContain('ASX 200');
+    // By holding draws each share in its own currency: the money is then said of the figure, and the bank is still named.
+    fireEvent.click(radio(card, 'By holding'));
+    await within(card).findByRole('list', { name: 'Holdings in the chart' });
+    expect(card.textContent).not.toContain('Both lines');
+    expect(card.textContent).toContain("The figure above is in Australian dollars, each day at that day's exchange rate.");
+    expect(card.textContent).toContain("Each line here is in its share's own currency.");
+    expect(card.textContent).toContain('Exchange rates: European Central Bank.');
+  });
+
+  it('keeps the switch and says why when the daily rates were not read: no line from a single rate, and By holding still draws', async () => {
+    render(<AgainstIndexCard holdings={both} />);
+    const card = theCard();
+    expect(await within(card).findByText('The daily exchange rates could not be read just now, so no one line is drawn.')).toBeTruthy();
+    expect(radio(card, 'You').getAttribute('aria-checked')).toBe('true');
+    expect(within(card).queryByRole('img')).toBeNull();
+    expect(card.textContent).not.toMatch(/points|same money/);
+    fireEvent.click(radio(card, 'By holding'));
     expect(await within(card).findByRole('img', { name: 'Each holding since you bought it: NVDA +50.0%, CBA.AX +8.0%. The S&P 500 +20.0%' })).toBeTruthy();
-    expect(within(card).getByText('Your holdings against the S&P 500')).toBeTruthy();
-    expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
-    expect(within(card).getByText('Each line starts on the day you bought.')).toBeTruthy();
+  });
+
+  it('draws a line for each holding only, with no one figure, when nothing held is in US dollars', async () => {
+    render(<AgainstIndexCard holdings={[held({ symbol: 'CBA.AX', currency: 'AUD' })]} />);
+    const card = theCard();
+    expect(await within(card).findByRole('img', { name: /^Each holding since you bought it: CBA\.AX \+8\.0%/ })).toBeTruthy();
     // No "You" view to choose, and the period switch is still there.
     expect(within(card).queryByRole('radiogroup', { name: 'What the chart draws' })).toBeNull();
     expect(within(card).getByRole('radiogroup', { name: 'Period' })).toBeTruthy();
@@ -196,7 +237,7 @@ describe('a book with no purchase dates, as a broker file brings it', () => {
 
 describe('holdings that are not the reader\'s own', () => {
   it('takes its names from the page: the region, the figure and the switch', async () => {
-    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together' };
+    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together', bought: 'Since each was bought', held: 'the sample holdings', buyDay: 'the day it was bought' };
     render(<AgainstIndexCard holdings={[held({})]} labels={labels} />);
     const card = screen.getByRole('region', { name: 'Sample holdings against the S&P 500' });
     expect(await within(card).findByText('A sample against the S&P 500')).toBeTruthy();

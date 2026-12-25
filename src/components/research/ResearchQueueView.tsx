@@ -8,6 +8,7 @@ import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms'
 import { companyLine } from '@/lib/group-names';
 import { tradeCurrency } from '@/lib/symbols';
 import { priceSinceSaved, splitSinceSaved } from '@/lib/saved-price-since';
+import { dayLabel } from '@/lib/local-day';
 import { sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { moveDayWords } from '@/lib/home-words';
 import type { Split } from '@/lib/holding-splits';
@@ -30,6 +31,8 @@ export interface CurrentSnapshot {
   /** The exchange's session day (YYYY-MM-DD) of that close and whether the session had finished: the day every page names it by. */
   priceDay?: string | null;
   priceFinal?: boolean;
+  /** The close the score counts to: while a session is open, the one before it. */
+  scoreDay?: string | null;
   companyName: string;
   group?: string;
   status: string;
@@ -150,8 +153,8 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
               }
               opened={
                 <>
-                  <Snapshot label={`When saved, ${day}`} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} />
-                  <Snapshot label={nowLabel(item.symbol, cur, closeDay)} symbol={item.symbol} score={cur?.score ?? undefined} price={cur?.close} />
+                  <Snapshot label={savedLabel(item)} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} scoreDay={otherDay(item.savedScoreDay, item.savedPriceFinal)} />
+                  <Snapshot label={nowLabel(item.symbol, cur, closeDay)} symbol={item.symbol} score={cur?.score ?? undefined} price={cur?.close} scoreDay={otherDay(cur?.scoreDay, cur?.priceFinal)} />
                   {priceSince != null && splitSinceSaved(item.symbol, item.savedAt, history, cur?.closeAt) && (
                     <p className="text-xs text-ink-3">A share split since then is counted in the change, not in these two prices.</p>
                   )}
@@ -171,7 +174,7 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
           );
         })}
       </ListCard>
-      <SourceLine words={`${ON_THIS_DEVICE} ${closeDay ? `Scores at the last close, ${closeDay}.` : 'Scores from the latest available scan.'}`} href={howItWorks('watchlistPortfolio')} />
+      <SourceLine words={`${ON_THIS_DEVICE} ${closeDay ? `Scores at the last close, ${closeDay}, from Yahoo Finance prices.` : 'Scores from the latest available scan of Yahoo Finance prices.'}`} href={howItWorks('watchlistPortfolio')} />
     </>
   );
 }
@@ -210,6 +213,19 @@ function nowLabel(symbol: string, cur: CurrentSnapshot | undefined, listDay: str
   return listDay ? 'Now' : `Now, ${day}`;
 }
 
+/**
+ * "When saved", with the day the price was from. The day of the tap is on the row already and can be a day later,
+ * so a save from before the price's day was kept gives no day here.
+ */
+function savedLabel(item: SavedItem): string {
+  if (!item.savedPriceDay) return 'When saved';
+  const session = item.savedPriceFinal === undefined ? '' : item.savedPriceFinal ? ' close' : ' session';
+  return `When saved, ${dayLabel(item.savedPriceDay)}${session}`;
+}
+
+/** The score's own close, said only beside a price from a session still open: a finished one is the score's too. */
+const otherDay = (scoreDay: string | null | undefined, priceFinal: boolean | undefined) => (priceFinal === false && scoreDay ? scoreDay : undefined);
+
 /** Open, Add to Watchlist and Remove. A name already on the list links to it instead. */
 function SavedActions({ symbol, watching: onAccountList, mode }: { symbol: string; watching: boolean; mode: DashboardData['mode'] }) {
   const { watching, busy, problem, add, place, said } = useWatchlistAdd(symbol, onAccountList, mode);
@@ -234,9 +250,9 @@ function shortDay(stamp: string) {
     : 'date unavailable';
 }
 
-function Snapshot({ label, symbol, score, price }: { label: string; symbol: string; score?: number; price?: number }) {
+function Snapshot({ label, symbol, score, price, scoreDay }: { label: string; symbol: string; score?: number; price?: number; scoreDay?: string }) {
   const figures = [
-    Number.isFinite(score) ? `score ${score}` : null,
+    Number.isFinite(score) ? `score ${score}${scoreDay ? ` (${dayLabel(scoreDay)} close)` : ''}` : null,
     price && price > 0 ? formatCurrency(price, tradeCurrency(symbol)) : null,
   ].filter(Boolean);
   return (

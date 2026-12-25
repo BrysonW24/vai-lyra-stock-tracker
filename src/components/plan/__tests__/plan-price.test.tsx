@@ -186,3 +186,22 @@ describe('what is asked', () => {
     expect(lookups()).toEqual([]);
   });
 });
+
+describe("a scanned name's time", () => {
+  const show = (over: Partial<PlanSymbolContext>) => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T15:30:00Z'), toFake: ['Date'] });
+    try {
+      return render(<TradePlanCard symbols={[{ ...scanned[0], lastUpdated: '2026-12-23T15:00:00Z', ...over }]} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile soloMode={false} />).container.textContent;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('is called a read while its session is open, and a close once it has one', () => {
+    expect(show({ priceDay: '2026-12-23', priceFinal: false })).toContain('Prices: Yahoo Finance, read at 10:00 New York');
+    cleanup();
+    const closed = show({ priceDay: '2026-12-22', priceFinal: true });
+    expect(closed).toContain('Prices: Yahoo Finance, Tue close');
+    expect(closed).not.toContain('read at');
+  });
+});

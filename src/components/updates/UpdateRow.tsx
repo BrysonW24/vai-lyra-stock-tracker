@@ -11,7 +11,8 @@ const rows = {
   'Strong setups': { icon: Target, group: 'research', chevron: 'right' },
   'Biggest moves': { icon: ArrowDownUp, group: 'discover', chevron: 'right' },
   'By group': { icon: ChartNoAxesColumn, group: 'discover', chevron: 'right' },
-  'World markets': { icon: Globe, group: 'discover', chevron: 'right' },
+  // Its closed line ends with the day, or days, its count is from, so it is never cut.
+  'World markets': { icon: Globe, group: 'discover', chevron: 'right', secondWraps: true },
   'Evening briefing': { icon: Sunrise, group: 'research', chevron: 'right' },
 } as const;
 

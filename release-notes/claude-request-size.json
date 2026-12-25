@@ -1,5 +1,0 @@
-{
-  "title": "Saves have a size limit",
-  "highlights": ["Saving your preferences, alerts, a watchlist name or a whole portfolio now has a size limit, far above the biggest real save. If something is too big, Lyra says so and saves nothing."],
-  "bump": "patch"
-}

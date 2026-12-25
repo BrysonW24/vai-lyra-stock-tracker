@@ -1,3 +1,4 @@
+import { priceDayOf } from '@/lib/price-as-of';
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
@@ -146,7 +147,8 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:col-start-2 lg:row-start-1" data-testid="ticker-save-share">
-          <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score ?? undefined} price={signal.close} />
+          <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score ?? undefined} price={signal.close}
+            priceDay={priceDayOf(signal)} priceFinal={signal.priceFinal} scoreDay={signal.scoredDay} />
           <ShareButton
             title={`${signal.symbol} on Lyra`}
             text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, ${isKnown(signal.score) ? `score ${signal.score}` : NO_SCORE_YET}`}

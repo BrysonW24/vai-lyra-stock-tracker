@@ -1,7 +1,8 @@
+import { FEW, serveFlags } from '../signed-in/flags-sample';
 import type { Locator, Page } from '@playwright/test';
 import { measureMobile, CONTROL_FLOOR_PX, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { testScore, type ScoreTestRow } from '../../src/lib/score-test';
-import { asReturningVisitor, expect, expectNoCrash, stubTickerLookup, test } from './support';
+import { asReturningVisitor, expect, expectNoCrash, started, stubTickerLookup, test } from './support';
 
 /**
  * The screens added from the rival comparison, each in a real browser with made-up data: the comparison with an
@@ -97,6 +98,25 @@ test.describe('new screens on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  test('the track record draws whether stronger flags paid, and opens a band', async ({ page, problems }) => {
+    await asReturningVisitor(page);
+    await serveFlags(page, FEW);
+    await page.goto('/track-record');
+    const chart = page.getByRole('region', { name: 'Did stronger flags pay?' });
+    await expect(chart).toContainText('3 of the 7 times');
+    await expect(chart).toContainText('Too few for a bar yet');
+    await expect(chart.locator('[data-band-bar]')).toHaveCount(2);
+    await fits(page);
+    await shot(page, '4-stronger-flags');
+    await chart.getByRole('button', { name: /^85 to 89/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Scored 85 to 89, after 20 days' });
+    await expect(sheet).toContainText('11 beat it, 13 did not.');
+    await sheet.getByRole('button', { name: '20 more' }).click();
+    await expect(sheet.getByRole('list', { name: 'Flags scored 85 to 89' }).getByRole('listitem')).toHaveCount(24);
+    await fits(page);
+    expect(problems).toEqual([]);
+  });
+
   test('a typed price alert waits for Confirm, and needs an account to be saved', async ({ page }) => {
     await asReturningVisitor(page);
     await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
@@ -116,7 +136,9 @@ test.describe('new screens on a phone', () => {
       return route.fulfill({ json: { ok: true, data: { id: 'w1' } } });
     });
     await page.goto('/');
-    await page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first().click();
+    const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+    await started(ask);
+    await ask.click();
     await page.getByRole('textbox', { name: 'Message to Lyra' }).fill('Tell me if NVDA drops below $150');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const log = page.getByRole('log', { name: 'Conversation with Lyra' });

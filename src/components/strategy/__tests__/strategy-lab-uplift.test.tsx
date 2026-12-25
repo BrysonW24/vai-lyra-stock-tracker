@@ -278,7 +278,10 @@ describe('Strategy Lab uplift', () => {
     try {
       const dated = signals.map((signal) => ({ ...signal, priceDay: '2026-12-11', priceFinal: true }));
       const { container } = render(<StrategyLab signals={dated} />);
-      expect(container.textContent).toMatch(/Seven rule sets\. Matches from the last scan, Fri 11 Dec\./);
+      expect(container.textContent).toMatch(/Seven rule sets\. Matches from the last scan, Fri 11 Dec, on Yahoo Finance prices\./);
+      cleanup();
+      // Samples are nobody's prices, so no source is named for them.
+      expect(render(<StrategyLab signals={dated.map((signal) => ({ ...signal, sample: true }))} />).container.textContent).not.toContain('Yahoo');
     } finally {
       vi.useRealTimers();
     }

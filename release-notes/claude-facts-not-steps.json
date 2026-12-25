@@ -1,0 +1,9 @@
+{
+  "title": "Sample notes and lessons state facts",
+  "highlights": [
+    "The sample notes in Look around say what was measured, not what to do with a share.",
+    "The lesson on overextended shares no longer says to wait for a better price.",
+    "The lesson on position size now gives the limit Lyra really uses: yours, or 20% if you have not set one."
+  ],
+  "bump": "patch"
+}

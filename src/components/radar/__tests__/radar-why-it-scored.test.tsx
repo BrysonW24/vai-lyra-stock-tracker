@@ -134,8 +134,9 @@ describe('a name opened on the radar', () => {
 
   it('shows the count and no rate under 20 results, and says so when there are none', () => {
     const few = render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
-    expect(screen.getByText('Only 12 strong setups have a 20-day result so far.')).toBeTruthy();
-    expect(screen.getByText('Too few to judge')).toBeTruthy();
+    // Nine of twelve is said as that, here and one tap down, and never as 75 of 100 or 75%.
+    expect(words(screen.getByText('Setups like this before').closest('li'))).toBe('Setups like this before9 of 12 roseOver 20 days · Track Record');
+    expect(screen.getByText('9 of the 12 with a 20-day result rose more than 0.3%.')).toBeTruthy();
     expect(screen.queryByText(/75/)).toBeNull();
     few.unmount();
     render(<WhyItScored signal={signal} record={ready([], false)} />);
@@ -410,5 +411,35 @@ describe('guards on the opened name (#1107)', () => {
     fireEvent.click(again);
     await screen.findByText('61 of 100 rose');
     expect(calls).toEqual(['/api/track-record', '/api/track-record']);
+  });
+});
+
+describe('the day the track record is measured to', () => {
+  const dated = () => words(screen.getByText(/^Signals to /).closest('li'));
+
+  it('is on the view beside the figure, not behind a tap, for a rate and for a count', () => {
+    const rate = render(<WhyItScored signal={signal} record={ready([group(6558, 61)])} />);
+    expect(screen.getByText('61 of 100 rose')).toBeTruthy();
+    // A row of its own: the row that opens holds none of it.
+    expect(dated()).toMatch(/^Signals to 10 Dec 2026, (today|yesterday|\d+ days ago)$/);
+    rate.unmount();
+    render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
+    expect(screen.getByText('9 of 12 rose')).toBeTruthy();
+    expect(dated()).toMatch(/^Signals to 10 Dec 2026, /);
+  });
+
+  it('shows no figure when the record has no day to it', () => {
+    render(<WhyItScored signal={signal} record={{ ...ready([group(6558, 61)]), to: null } as StatusRecord} />);
+    expect(screen.queryByText(/of 100 rose/)).toBeNull();
+    expect(screen.queryByText(/^Signals to /)).toBeNull();
+    // Nor one tap down: the row that says how it is counted is not there to open.
+    expect(screen.queryByText(/61%/)).toBeNull();
+    expect(screen.queryByText('How this is counted')).toBeNull();
+    expect(screen.getByText('Data unavailable')).toBeTruthy();
+  });
+
+  it('is not shown where no figure is', () => {
+    render(<WhyItScored signal={signal} record={ready([group(6558, 61)])} solo />);
+    expect(screen.queryByText(/^Signals to /)).toBeNull();
   });
 });

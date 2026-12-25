@@ -88,6 +88,9 @@ class JobRepo:
     def load_active_tickers(self):
         return []
 
+    def load_saved_outcomes(self, since):
+        return []
+
     def load_outcomes_without_yardsticks(self):
         return self.older
 
@@ -132,9 +135,10 @@ def test_the_nightly_job_writes_no_component_efficacy(monkeypatch) -> None:
     repo = JobRepo(datetime.now(timezone.utc) - timedelta(days=3))
     repo.client = SimpleNamespace(table=lambda name: touched.append(name))
     # The owner's call record and the pretend buys ride the same run and have their own tests
-    # (test_call_outcomes.py, test_paper_idea_outcomes.py).
+    # (test_call_outcomes.py, test_paper_idea_outcomes.py, test_paper_idea_levels.py).
     monkeypatch.setattr(outcome_job, "label_calls", lambda _client: 0)
     monkeypatch.setattr(outcome_job, "label_pretend_buys", lambda _client: 0)
+    monkeypatch.setattr(outcome_job, "label_levels", lambda _client: 0)
     run_job(monkeypatch, repo, "120")
     assert repo.status == "success" and touched == []
 

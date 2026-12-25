@@ -29,6 +29,12 @@ export interface SampleSale {
   bought: { price: number; date: string };
 }
 
+/** The sample's own currency, as the drawing totals it. Nobody chose it: it is the made-up owner's. */
+export const SAMPLE_CURRENCY = 'AUD';
+
+/** The names on the sample watchlist, as watchlist-v3.html has them. Real shares, each at Lyra's own price and score. */
+export const SAMPLE_WATCH: readonly string[] = ['MSFT', 'CRWD', 'ADBE'];
+
 export const SAMPLE_LOTS: readonly SampleLot[] = [
   { symbol: 'CBA.AX', quantity: 120, averageBuyPrice: 117.36, purchaseDate: '2024-03-01', brokerageFee: 19.95 },
   { symbol: 'CSL.AX', quantity: 40, averageBuyPrice: 301.12, purchaseDate: '2024-08-15', brokerageFee: 19.95 },

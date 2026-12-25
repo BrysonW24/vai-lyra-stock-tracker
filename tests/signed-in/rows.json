@@ -1,5 +1,5 @@
 {
- "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Five readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) missed-reader (the newest Telegram message failed) and trying-reader (a practice account with no trades yet, and one priced stock, which only they are shown: Plan opens on a stock by itself only when it is the one with a price). A row with only_for is read by that reader alone, and a row with not_for by everyone but that reader. A value written @now-2h is a time that long before the run.",
+ "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Fourteen readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) missed-reader (the newest Telegram message failed) and trying-reader (a practice account with no trades yet, and one priced stock, which only they are shown: Plan opens on a stock by itself only when it is the one with a price), starting-reader (setup not finished) and five for the goal screens, whose rows are in goal-rows.mjs. A row with only_for is read by that reader alone, and a row with not_for by everyone but that reader. A value written @now-2h is a time that long before the run. charts-reader has a whole made-up scan (`scan`, one short line a name, which stand-in.mjs opens out into the app's own tables) and ten holdings, for the pictures of the charts; one-name-reader holds one name; bolder-reader has practice trades, in twin-rows.mjs. Their prices, moves and company figures are made up.",
  "users": [
   {
    "id": "00000000-0000-4000-8000-00000000a1e7",
@@ -94,9 +94,9 @@
    "user_metadata": {
     "onboarded": true
    },
-    "identities": []
-   },
-   {
+   "identities": []
+  },
+  {
    "id": "00000000-0000-4000-8000-00000005e700",
    "aud": "authenticated",
    "role": "authenticated",
@@ -112,10 +112,239 @@
    },
    "user_metadata": {},
    "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000905e7",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-set-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-00000009beb1",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-behind-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-00000009a4ed",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-ahead-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000900c4",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-new-reader-chromium@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000900a5",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-new-reader-webkit@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-00000000c4a7",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "charts-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000001e1",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "one-name-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000b01de",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "bolder-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
   }
  ],
  "rpc": {},
+ "scan": {
+  "only_for": [
+   "00000000-0000-4000-8000-00000000c4a7",
+   "00000000-0000-4000-8000-0000000001e1"
+  ],
+  "columns": [
+   "symbol",
+   "company",
+   "price",
+   "day move %",
+   "three-month move %",
+   "worth in $ billion",
+   "price for each $1 of profit"
+  ],
+  "names": [
+   ["NVDA", "NVIDIA Corporation", 188, 1.8, 16, 4580, 44],
+   ["AAPL", "Apple Inc.", 246, -0.4, 8, 3650, 37],
+   ["MSFT", "Microsoft Corporation", 498, 0.6, -3, 3700, 35],
+   ["AVGO", "Broadcom Inc.", 342, 2.4, 21, 1610, 69],
+   ["ORCL", "Oracle Corporation", 204, -2.6, -17, 573, 41],
+   ["PLTR", "Palantir Technologies", 176, 3.1, 24, 418, 310],
+   ["AMD", "Advanced Micro Devices", 214, -1.4, 31, 348, 92],
+   ["MU", "Micron Technology", 236, 2.2, 44, 264, 19],
+   ["CRM", "Salesforce", 252, -0.7, 2, 240, 33],
+   ["GOOGL", "Alphabet Inc.", 312, 0.9, 26, 3780, 29],
+   ["META", "Meta Platforms", 655, -1.2, -9, 1650, 27],
+   ["NFLX", "Netflix", 98, -0.6, -18, 415, 41],
+   ["AMZN", "Amazon", 228, -0.3, 4, 2430, 32],
+   ["TSLA", "Tesla", 452, -2.1, 11, 1500, 265],
+   ["HD", "Home Depot", 348, 0.2, -12, 346, 24],
+   ["MCD", "McDonald's", 314, 0.1, 3, 224, 27],
+   ["JPM", "JPMorgan Chase", 318, 0.7, 5, 866, 16],
+   ["V", "Visa", 346, 0.3, 1, 668, 32],
+   ["BAC", "Bank of America", 55, 1.1, 9, 402, 15],
+   ["LLY", "Eli Lilly", 1050, -1.9, 38, 940, 51],
+   ["JNJ", "Johnson & Johnson", 206, 0.4, 17, 497, 20],
+   ["UNH", "UnitedHealth Group", 326, -0.8, -6, 295, 18],
+   ["ABBV", "AbbVie", 224, null, -2, 396, 68],
+   ["XOM", "Exxon Mobil", 117, -1.3, 4, 494, 17],
+   ["CVX", "Chevron", 150, -1.0, -5, 301, 21],
+   ["COST", "Costco", 862, 0.0, -7, 382, 47],
+   ["WMT", "Walmart", 113, -0.2, 12, 900, 39],
+   ["PG", "Procter & Gamble", 144, -0.5, -6, 337, 21],
+   ["KO", "The Coca-Cola Company", 70, 0.4, 3, 301, 23],
+   ["GE", "GE Aerospace", 308, 1.3, 6, 325, 40],
+   ["CAT", "Caterpillar", 582, -0.9, 23, 273, 30],
+   ["NEE", "NextEra Energy", 81, 0.5, 8, 168, 26],
+   ["LIN", "Linde", 428, -0.1, -8, 200, 28],
+   ["PLD", "Prologis", 129, null, 14, 120, 37],
+   ["SNOW", "Snowflake", 224, -3.4, -4, null, "loss"],
+   ["RIVN", "Rivian", 19, 4.2, 37, null, "loss"],
+   ["TSM", "Taiwan Semiconductor", 298, 1.6, 10, null, null],
+   ["ASML", "ASML Holding", 1060, 0.8, 13, null, null]
+  ]
+ },
  "tables": {
+  "paper_accounts": [
+   {
+    "id": "80000000-0000-4000-8000-00000000a1e7",
+    "user_id": "00000000-0000-4000-8000-00000000a1e7",
+    "name": "Practice account",
+    "starting_cash": 5000,
+    "current_cash": 5000,
+    "currency": "USD",
+    "created_at": "2026-02-01T00:00:00Z"
+   },
+   {
+    "id": "80000000-0000-4000-8000-0000000771e5",
+    "user_id": "00000000-0000-4000-8000-0000000771e5",
+    "name": "Practice account",
+    "starting_cash": 5000,
+    "current_cash": 5000,
+    "currency": "USD",
+    "created_at": "2026-02-01T00:00:00Z"
+   }
+  ],
+  "paper_positions": [],
+  "paper_trades": [],
   "profiles": [
    {
     "id": "00000000-0000-4000-8000-00000000a1e7",
@@ -134,6 +363,16 @@
    },
    {
     "id": "00000000-0000-4000-8000-0000000fa11d",
+    "display_name": "Sample Reader",
+    "created_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "00000000-0000-4000-8000-00000000c4a7",
+    "display_name": "Sample Reader",
+    "created_at": "2026-01-05T00:00:00Z"
+   },
+   {
+    "id": "00000000-0000-4000-8000-0000000001e1",
     "display_name": "Sample Reader",
     "created_at": "2026-01-05T00:00:00Z"
    }
@@ -841,6 +1080,204 @@
     "needs_snapshot": false,
     "created_at": "2026-04-14T00:00:00Z",
     "updated_at": "2026-04-14T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70001",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "NVDA",
+    "quantity": 40,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70002",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "MSFT",
+    "quantity": 14,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70003",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "AAPL",
+    "quantity": 22,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70004",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "AVGO",
+    "quantity": 10,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70005",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "JPM",
+    "quantity": 12,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70006",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "LLY",
+    "quantity": 3,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70007",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "XOM",
+    "quantity": 20,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70008",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "COST",
+    "quantity": 2,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70009",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "KO",
+    "quantity": 12,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70010",
+    "user_id": "00000000-0000-4000-8000-00000000c4a7",
+    "symbol": "AMD",
+    "quantity": 6,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
+   },
+   {
+    "id": "70000000-0000-4000-8000-0000c4a70011",
+    "user_id": "00000000-0000-4000-8000-0000000001e1",
+    "symbol": "NVDA",
+    "quantity": 10,
+    "average_buy_price": 50.0,
+    "brokerage_fee": 3,
+    "purchase_date": "2026-02-03",
+    "target_allocation_pct": null,
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "notes": null,
+    "is_active": true,
+    "is_enriched": true,
+    "needs_snapshot": false,
+    "created_at": "2026-02-03T00:00:00Z",
+    "updated_at": "2026-02-03T00:00:00Z"
    }
   ],
   "paper_trade_ideas": [
@@ -959,6 +1396,8 @@
   ],
   "stock_tickers": [
    {
+    "newest": [{ "close": 188 }],
+    "older": [{ "close": 162 }],
     "not_for": "00000000-0000-4000-8000-0000000771e5",
     "symbol": "NVDA",
     "company_name": "NVIDIA Corporation",
@@ -1073,19 +1512,6 @@
     "alerts_sent": 0,
     "payload": {}
    }
-  ],
-  "paper_accounts": [
-   {
-    "id": "80000000-0000-4000-8000-0000000771e5",
-    "user_id": "00000000-0000-4000-8000-0000000771e5",
-    "name": "Practice account",
-    "starting_cash": 5000,
-    "current_cash": 5000,
-    "currency": "USD",
-    "created_at": "2026-02-01T00:00:00Z"
-   }
-  ],
-  "paper_trades": [],
-  "paper_positions": []
+  ]
  }
 }

@@ -2,7 +2,7 @@ import { asReturningVisitor, expect, test } from './support';
 
 /**
  * The kit's Plan a trade pieces, `PlanLine`, `RangeBar` and `SpanDashes`, on their frame in the visual
- * library: a full plan, a buy alone, a plan whose costs sit past the target (its buy 5% from the target),
+ * library: a full plan, a buy alone, a plan whose costs sit past the target, so it loses there too (its buy 5% from the target),
  * a size bar with two fills and a mark, and a span in dashes. Only a browser can say where the words land.
  */
 for (const width of [375, 320]) {
@@ -44,6 +44,9 @@ for (const width of [375, 320]) {
             buy: middle(line.querySelector('[data-plan-dot="buy"]')!),
             target: target ? middle(target) : null,
             buyWords: middle(line.querySelector('[data-plan-word="buy"]')!),
+            greens: line.querySelectorAll('[class*="positive"]').length,
+            buyFill: getComputedStyle(line.querySelector('[data-plan-dot="buy"]')!).backgroundColor,
+            stopFill: line.querySelector('[data-plan-dot="stop"]') ? getComputedStyle(line.querySelector('[data-plan-dot="stop"]')!).backgroundColor : null,
             keys: [...line.querySelectorAll('[data-plan-key]')].map((key) => key.textContent),
           };
         });
@@ -79,7 +82,10 @@ for (const width of [375, 320]) {
       // for its figure, so that is under the picture too.
       expect(costsPast.words).toBe(3);
       expect(costsPast.tick).toBeNull();
-      expect(costsPast.keys).toEqual(['+$600.00 at the target', 'Costs covered: $104.00']);
+      expect(costsPast.keys).toEqual(['-$1,800.00 at the target', 'Costs covered: $104.00']);
+      // It loses at the target, so nothing in it is the gain's green, and its buy dot is not the red beside it.
+      expect(costsPast.greens).toBe(0);
+      expect(costsPast.buyFill).not.toBe(costsPast.stopFill);
       // Each fill is as wide as its share of the track.
       expect(found.fills).toHaveLength(2);
       expect(Math.abs(found.fills[0] - 0.365)).toBeLessThan(0.01);

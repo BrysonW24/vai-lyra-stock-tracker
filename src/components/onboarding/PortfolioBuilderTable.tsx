@@ -92,7 +92,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                     {h.lastPrice != null && (
                       <span data-price className="font-mono text-[12px] tabular-nums text-ink-2">
                         {formatPrice(h.lastPrice, h.currency)}
-                        {h.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(h.priceAsOf)}</span>}
+                        {h.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(h.priceAsOf, h.symbol)}</span>}
                       </span>
                     )}
                     <button

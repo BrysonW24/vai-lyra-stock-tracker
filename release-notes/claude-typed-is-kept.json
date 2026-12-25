@@ -1,7 +1,0 @@
-{
-  "title": "What you type on a slow phone stays",
-  "highlights": [
-    "Fixed: a goal amount typed while Home was still getting ready was wiped. It now stays, and Save uses it."
-  ],
-  "bump": "patch"
-}

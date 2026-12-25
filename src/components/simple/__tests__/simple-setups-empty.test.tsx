@@ -29,7 +29,7 @@ const holding = (symbol: string): PortfolioHolding => ({ ...demoDashboardData.po
 const account = (signals: SignalRow[], watch: string[] = [], held: string[] = []): DashboardData =>
   ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: watch.map(watched), portfolio: held.map(holding) }) as DashboardData;
 /** The rows that are names, without the card's last row, which opens the radar. */
-const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
+const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText(/^(Open radar|Ask about this)$/));
 
 it('says nothing is new to watch on a quiet day, and offers the radar', () => {
   render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal')])} />);
@@ -125,4 +125,16 @@ it('leaves a row kept from the authored sample out of the list and the count', (
   expect(screen.getByText('2 on Friday')).toBeTruthy();
   expect(screen.queryByText('OLD')).toBeNull();
   expect(buildDailyBrief(data, demoMarketContext).headline).toContain('2 strong setups');
+});
+
+it('names a day over the list only when every name on it is from that day', () => {
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 80, 'strong_setup', { priceDay: '2026-12-10' })])} />);
+  expect(screen.getByText('2 names')).toBeTruthy();
+  expect(screen.queryByText(/^2 on/)).toBeNull();
+});
+
+it("does not date the list by a name that is not on it", () => {
+  // A newer close elsewhere in the scan says nothing about when this name's figures are from.
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { priceDay: '2026-12-10' }), sig('BBB', 40, 'no_signal', { volumeRatio: 1 })])} />);
+  expect(screen.getByText('1 on Thursday')).toBeTruthy();
 });

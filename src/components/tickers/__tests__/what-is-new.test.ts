@@ -65,16 +65,13 @@ describe('the rows', () => {
     expect(whatIsNew([awarded({ purpose: '  ' })])[0]).not.toHaveProperty('purpose');
   });
 
-  it('a contract says who bought, then what, as drawn', () => {
-    const title = (purpose?: string) => whatIsNew([awarded({ agency: 'US Army', ...(purpose === undefined ? {} : { purpose }) })])[0]!.title;
-    expect(title('Warehouse robots')).toBe('US Army, warehouse robots');
-    // A code, a short form or a name keeps its capitals.
-    expect(title('MH-60T spare parts')).toBe('US Army, MH-60T spare parts');
-    expect(title('IT support')).toBe('US Army, IT support');
-    expect(title('Red Hat licences')).toBe('US Army, Red Hat licences');
-    // With no words of its own the row says who bought and nothing more.
-    expect(title()).toBe('US Army');
-    expect(title('  ')).toBe('US Army');
+  it('a contract leads with what was bought, and names the buyer on the small line', () => {
+    const words = (over: Partial<AwardReason>) => { const [row] = whatIsNew([awarded({ agency: 'US Army', ...over })]); return [row!.title, row!.meta]; };
+    expect(words({ purpose: 'Warehouse robots' })).toEqual(['Warehouse robots', 'Contract · US Army · 11\u00a0Sep']);
+    expect(words({ purpose: 'Warehouse robots', dateIs: 'started' })).toEqual(['Warehouse robots', 'Contract · US Army · work from 11\u00a0Sep']);
+    // With no words of its own the buyer leads, and is not said twice.
+    expect(words({})).toEqual(['US Army', 'Contract · 11 Sep']);
+    expect(words({ purpose: '  ' })).toEqual(['US Army', 'Contract · 11 Sep']);
   });
 
   it('a contract dated by the day its work starts is never worded as signed, and has no dot', () => {
@@ -126,8 +123,8 @@ describe('each row carries what the dot rule needs', () => {
 describe('the reasons added to "Why it is one to watch"', () => {
   it('each carries its amount, the contract first', () => {
     expect(sourcedWatchReasons([bought(), awarded()])).toEqual([
-      { short: 'Department of Defense contract, US$48m so far', long: 'Department of Defense contract, signed 11 Sep, US$48m committed so far' },
-      { short: 'An officer bought US$1.0m', long: 'An officer bought US$1.0m of shares on 10 Dec' },
+      { short: 'Department of Defense contract, US$48m so far', long: 'Department of Defense contract, signed 11 Sep, US$48m committed so far', from: 'Award record · 11 Sep' },
+      { short: 'An officer bought US$1.0m', long: 'An officer bought US$1.0m of shares on 10 Dec', from: 'SEC filing · bought 10 Dec' },
     ]);
   });
 
@@ -140,12 +137,14 @@ describe('the reasons added to "Why it is one to watch"', () => {
   });
 
   it('says less when the amount is not known, never a zero', () => {
-    expect(sourcedWatchReasons([awarded({ amountUsd: undefined })])).toEqual([{ short: 'Department of Defense contract', long: 'Department of Defense contract, signed 11 Sep' }]);
-    expect(sourcedWatchReasons([bought({ valueUsd: undefined })])).toEqual([{ short: 'An officer bought shares', long: 'An officer bought shares on 10 Dec' }]);
+    expect(sourcedWatchReasons([awarded({ amountUsd: undefined })])).toEqual([{ short: 'Department of Defense contract', long: 'Department of Defense contract, signed 11 Sep', from: 'Award record · 11 Sep' }]);
+    expect(sourcedWatchReasons([bought({ valueUsd: undefined })])).toEqual([{ short: 'An officer bought shares', long: 'An officer bought shares on 10 Dec', from: 'SEC filing · bought 10 Dec' }]);
   });
 
   it('a filing with no trade date is said to be a filing', () => {
     expect(sourcedWatchReasons([bought({ dateIs: 'filed', date: '2026-12-14' })])[0]!.long).toBe('An officer bought US$1.0m of shares in a filing of 14 Dec');
+    expect(sourcedWatchReasons([bought({ dateIs: 'filed', date: '2026-12-14' })])[0]!.from).toBe('SEC filing · filed 14 Dec');
+    expect(sourcedWatchReasons([awarded({ dateIs: 'started', date: '2026-10-01' })])[0]!.from).toBe('Award record · work from 1 Oct');
   });
 
   it('no reason and no row says the price moved', () => {

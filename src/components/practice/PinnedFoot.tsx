@@ -26,13 +26,13 @@ function useKeyboard(typing: boolean): number {
 /**
  * The body of a kit `Sheet` whose last part stays in view while the rest scrolls behind it: the total and its
  * button. It covers the sheet's own bottom padding, sits above a phone's keyboard, and anything given to `clear`,
- * or a box that is focused, is scrolled until none of it is behind.
+ * or a box that is focused, is scrolled until none of it is behind, and again when that box grows, as it may when it is left.
  */
 export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foot: ReactNode; /** Scrolled into view when it appears. */ clear?: { part: RefObject<HTMLElement | null>; when: unknown } }) {
-  const [typing, setTyping] = useState(false);
+  /** The field being typed in, or null. */
+  const [field, setField] = useState<Element | null>(null);
   const pinned = useRef<HTMLDivElement>(null);
-  const box = useRef<Element | null>(null);
-  const covered = useKeyboard(typing);
+  const covered = useKeyboard(field !== null);
 
   const show = useCallback((part: Element | null) => {
     const sheet = pinned.current?.closest('[role="dialog"]');
@@ -45,8 +45,14 @@ export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foo
   }, []);
 
   useEffect(() => {
-    if (typing) show(box.current);
-  }, [typing, covered, show]);
+    if (!field) return;
+    show(field);
+    // What is wrong with it appears under the box as it is typed in, and makes the field taller.
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => show(field));
+    watch.observe(field);
+    return () => watch.disconnect();
+  }, [field, covered, show]);
   const when = clear?.when;
   useEffect(() => {
     if (when) show(clear?.part.current ?? null);
@@ -61,11 +67,20 @@ export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foo
       onFocus={(event) => {
         if (!(event.target instanceof HTMLInputElement) || event.target.type === 'radio') return;
         // The whole field, so its label above and what is wrong with it below are in view too.
-        box.current = event.target.closest('[data-field]') ?? event.target;
-        setTyping(true);
-        requestAnimationFrame(() => show(box.current));
+        const part = event.target.closest('[data-field]') ?? event.target;
+        setField(part);
+        requestAnimationFrame(() => show(part));
       }}
-      onBlur={() => setTyping(false)}
+      onBlur={(event) => {
+        setField(null);
+        // Leaving a box can be what brings up the words under it, and nothing is watching its size by then.
+        const left = event.target.closest('[data-field]');
+        if (!left) return;
+        const before = left.getBoundingClientRect().height;
+        requestAnimationFrame(() => {
+          if (left.isConnected && left.getBoundingClientRect().height > before) show(left);
+        });
+      }}
     >
       <div className="space-y-3">{children}</div>
       <div

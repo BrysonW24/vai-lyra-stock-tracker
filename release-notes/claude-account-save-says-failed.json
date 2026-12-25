@@ -1,0 +1,5 @@
+{
+  "title": "Profile says when your account did not take a save",
+  "highlights": ["On Profile, the Saved tick now waits for your account. If the account could not be reached, the page says your change is kept on this device and offers Try again."],
+  "bump": "patch"
+}

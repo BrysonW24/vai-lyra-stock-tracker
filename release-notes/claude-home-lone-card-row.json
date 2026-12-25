@@ -1,7 +1,0 @@
-{
-  "title": "No blank half on Home when you take a card off",
-  "bump": "patch",
-  "highlights": [
-    "On a laptop, taking a card off Home no longer leaves half a row blank: a card with nothing beside it fills the row."
-  ]
-}

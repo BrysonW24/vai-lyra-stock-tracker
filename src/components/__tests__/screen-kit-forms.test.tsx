@@ -367,12 +367,13 @@ const answers = [
 ] as const;
 
 describe('LessonAnswers, a lesson question (9)', () => {
-  it('shows no why and no Yes before a tap, every answer 16px medium', () => {
+  it('shows no why and no Yes before a tap, every answer in its own box', () => {
     render(<LessonAnswers label="What helps most?" answers={[...answers]} right="pause" picked={null} onPick={() => undefined} />);
     expect(screen.getByRole('group', { name: 'What helps most?' })).toBeTruthy();
     expect(screen.queryByText('Yes')).toBeNull();
     expect(screen.queryByText('A pause breaks the urge.')).toBeNull();
-    expect(screen.getByText('Double the next trade').className).toContain('font-medium');
+    for (const { label } of answers) expect(screen.getByText(label).closest('label')?.className).toContain('min-h-[60px]');
+    expect(screen.getByText('Double the next trade').closest('label')?.className).not.toContain('bg-blue-tint');
   });
 
   it("shows the tapped answer's why and tags the right one Yes, even after a wrong tap", () => {
@@ -380,13 +381,13 @@ describe('LessonAnswers, a lesson question (9)', () => {
     const { rerender } = render(<LessonAnswers label="What helps most?" answers={[...answers]} right="pause" picked="double" onPick={pick} />);
     const wrong = screen.getByRole('radio', { name: 'Double the next trade', description: 'Bigger size, less thought.' });
     expect((wrong as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText('Bigger size, less thought.').className).toContain('text-sub text-ink-2');
+    expect(screen.getByText('Bigger size, less thought.').className).toContain('text-small text-ink-2');
     expect(screen.getByText('Yes').closest('label')?.textContent).toContain('Step away for an hour');
     fireEvent.click(screen.getByRole('radio', { name: 'Step away for an hour' }));
     expect(pick).toHaveBeenCalledWith('pause');
     rerender(<LessonAnswers label="What helps most?" answers={[...answers]} right="pause" picked="pause" onPick={pick} />);
-    expect(screen.getByText('Step away for an hour').className).toContain('font-semibold');
-    expect(screen.getByText('Step away for an hour').closest('li')?.className).toBe('border-t border-line');
+    expect(screen.getByText('Step away for an hour').closest('label')?.className).toContain('border-blue bg-blue-tint');
+    expect(screen.getByText('Double the next trade').closest('label')?.className).not.toContain('bg-blue-tint');
   });
 });
 
@@ -397,13 +398,20 @@ describe('StepHeader, setup (Lyra-walk E)', () => {
     render(<StepHeader step={1} of={8} onBack={back} onSkip={skip} />);
     const bar = screen.getByRole('progressbar', { name: 'Setup' });
     expect(bar.getAttribute('aria-valuetext')).toBe('1 of 8');
-    expect(bar.className).toContain('h-[6px] overflow-hidden rounded-full bg-well');
+    expect(bar.className).toContain('h-[6px] overflow-hidden rounded-full bg-track');
     expect((bar.firstElementChild as HTMLElement).style.width).toBe('12.5%');
     expect(screen.getByText('1 of 8').className).toContain('mt-[4px] text-xs text-ink-3');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(back).toHaveBeenCalledOnce();
     expect(skip).toHaveBeenCalledOnce();
+  });
+
+  it('says the words it is given in place of a count that would be wrong', () => {
+    render(<StepHeader step={8} of={8} says="Last step" />);
+    expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('Last step');
+    expect(screen.getByText('Last step')).toBeTruthy();
+    expect(screen.queryByText('8 of 8')).toBeNull();
   });
 
   it('leaves out back and Skip where a step has neither', () => {

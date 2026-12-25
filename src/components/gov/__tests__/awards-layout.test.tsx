@@ -36,6 +36,24 @@ describe('Gov Awards', () => {
     expect(rows[1].textContent).toContain('FEIM · Frequency Electronics · Power grid');
   });
 
+  it('says the date beside an award is the day its work begins, on its row and opened', () => {
+    render(<GovAwardsView awards={[award('usa-1'), award('usa-2', { date: '1970-01-01' })]} readStatus="complete" />);
+    const rows = within(screen.getByRole('region', { name: 'US government awards' })).getAllByRole('listitem');
+    expect(rows[0].textContent).toMatch(/Work from 24 Sept? 2025/);
+    expect(rows[1].textContent).toContain('Start date unavailable');
+    fireEvent.click(within(rows[0]).getByRole('button'));
+    expect(document.body.textContent).toMatch(/Contract · Work from 24 Sept? 2025/);
+  });
+
+  it('never says the work has started when its day is still to come', () => {
+    render(<GovAwardsView awards={[award('usa-1', { date: '2099-01-05' })]} readStatus="complete" />);
+    const row = within(screen.getByRole('region', { name: 'US government awards' })).getAllByRole('listitem')[0];
+    expect(row.textContent).toContain('Work from 5 Jan 2099');
+    fireEvent.click(within(row).getByRole('button'));
+    expect(document.body.textContent).toContain('Contract · Work from 5 Jan 2099');
+    expect(document.body.textContent).not.toMatch(/Started/i);
+  });
+
   it('heads the list with the page name, what it lists, and a back arrow', () => {
     render(<GovAwardsView awards={[award('usa-1')]} readStatus="complete" />);
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual(['Government contracts']);

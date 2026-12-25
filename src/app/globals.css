@@ -564,6 +564,54 @@ pre[class*='font-mono'] {
 }
 
 /*
+ * Home's setup row as the server sends it, before the browser's own answers are read. The early script
+ * (lib/setup-first-draw) leaves words in data-setup on <html>; a part drawn for one of them shows only with it, and a
+ * part that does not suit it goes. Only the first drawing carries these marks: once the app has read the browser they are gone.
+ */
+html:not([data-setup~='holds-us']) [data-setup-if='holds-us'],
+html:not([data-setup~='holds-other']) [data-setup-if='holds-other'],
+html:not([data-setup~='set-up']) [data-setup-if='set-up'],
+html:not([data-setup~='basics']) [data-setup-if='basics'],
+html:not([data-setup~='finished']) [data-setup-if='finished'],
+html:not([data-setup~='profile']) [data-setup-if='profile'],
+html:not([data-setup~='lists']) [data-setup-if='lists'],
+html:not([data-setup~='skipped']) [data-setup-if='skipped'],
+html:not([data-setup~='skip-profile']) [data-setup-if='skip-profile'],
+html:not([data-setup~='skip-markets']) [data-setup-if='skip-markets'],
+html:not([data-setup~='skip-strategy']) [data-setup-if='skip-strategy'],
+html:not([data-setup~='skip-capital']) [data-setup-if='skip-capital'],
+html[data-setup~='holds'] [data-setup-unless~='holds'],
+html[data-setup~='away'] [data-setup-unless~='away'],
+html[data-setup~='telegram-away'] [data-setup-unless~='telegram-away'],
+html[data-setup~='set-up'] [data-setup-unless~='set-up'],
+html[data-setup~='basics'] [data-setup-unless~='basics'],
+html[data-setup~='finished'] [data-setup-unless~='finished'],
+html[data-setup~='profile'] [data-setup-unless~='profile'],
+html[data-setup~='skip-profile'] [data-setup-unless~='skip-profile'],
+html[data-setup~='skip-markets'] [data-setup-unless~='skip-markets'],
+html[data-setup~='skip-strategy'] [data-setup-unless~='skip-strategy'],
+html[data-setup~='skip-capital'] [data-setup-unless~='skip-capital'],
+html[data-setup~='names'] [data-setup-closes] > :not(summary) {
+  display: none !important;
+}
+/*
+ * Home's place for the Telegram card goes with it, so it leaves no gap. A rule of its own: a browser that cannot read
+ * :has (Safari before 15.4) drops the whole rule it is in, and must not lose the list above with it.
+ */
+html[data-setup~='telegram-away'] [data-widget]:has(> [data-setup-unless~='telegram-away']) {
+  display: none !important;
+}
+html[data-setup~='names'] [data-setup-closes] > summary > svg {
+  /* Tailwind's own turn for an open row is the stronger rule without this. */
+  transform: none !important;
+}
+/* The account line has no line above it when it is the only thing left. */
+html[data-setup~='away'] [data-setup-visitor] > :last-child,
+html[data-setup~='finished']:not([data-setup~='basics']) [data-setup-visitor] > :last-child {
+  border-top-width: 0;
+}
+
+/*
  * A grid with only a breakpoint template has one implicit `auto` track below it, and auto tracks
  * grow to content width - which scrolled /watchlist and /simulation sideways (convention 03).
  */

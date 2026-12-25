@@ -54,7 +54,7 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
       const market = container.querySelector('[data-widget="market-story"]') as HTMLElement;
       expect(within(watch).getByText('This part did not load.')).toBeTruthy();
       expect(within(market).getByText('This part did not load.')).toBeTruthy();
-      expect(within(container).getByText('Your book')).toBeTruthy();
+      expect(within(container).getByRole('heading', { name: 'Your portfolio' })).toBeTruthy();
       failures.watch = false;
       fireEvent.click(within(watch).getByRole('button', { name: 'Try again' }));
       expect(within(watch).getByTestId('watch')).toBeTruthy();
@@ -86,10 +86,10 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
 
   it('draws the reader\u2019s names, the setups and coming up on arrival', () => {
     const { container } = view();
-    for (const text of ['Names you watch', 'Your book', 'Ones to watch', 'Coming up']) {
+    for (const text of ['Names you watch', 'Your portfolio', 'Ones to watch', 'Coming up']) {
       expect(within(container).getByText(text)).toBeTruthy();
     }
-    expect(container.textContent).not.toContain('What moved');
+    expect(container.textContent).not.toContain('Biggest moves in what');
   });
 
   it('calls Ones to watch by the same name in Customise as on its card', () => {
@@ -99,9 +99,9 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
     expect(customiseSheet().textContent).not.toContain('Setups turning up');
   });
 
-  it('shows no What moved box when there is no real move to show', () => {
+  it('shows no Biggest moves box when there is no real move to show', () => {
     const { container } = render(<AllWidgets {...props} />);
-    expect(container.textContent).not.toContain('What moved');
+    expect(container.textContent).not.toContain('Biggest moves in what');
     expect(container.textContent).not.toContain('Example headlines');
   });
 });

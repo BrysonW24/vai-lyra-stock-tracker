@@ -53,6 +53,8 @@ echo "migrate-from-zero: asserting undo keeps a lot the reader changed since the
 $PSQL -f scripts/undo-keeps-account-changes.sql
 echo "migrate-from-zero: asserting a buy undone and logged again is saved, and two open holdings alike are not (scripts/log-again-after-undo.sql)"
 $PSQL -f scripts/log-again-after-undo.sql
+echo "migrate-from-zero: asserting a sale takes shares off and adds cash, never more than held, and its undo puts both back (scripts/log-a-sale.sql)"
+$PSQL -f scripts/log-a-sale.sql
 echo "migrate-from-zero: asserting no currency is guessed: no default, a trade with none saved is refused and changes nothing (scripts/currency-not-guessed.sql)"
 $PSQL -f scripts/currency-not-guessed.sql
 echo "migrate-from-zero: asserting setup adds a ticker once under its lock and leaves lots alone (scripts/add-holdings-if-absent.sql)"
@@ -69,6 +71,8 @@ echo "migrate-from-zero: asserting a goal plan is its owner's alone and moves wi
 $PSQL -f scripts/account-goals-owner-only.sql
 echo "migrate-from-zero: asserting a monthly history is its owner's alone (scripts/account-deposits-owner-only.sql)"
 $PSQL -f scripts/account-deposits-owner-only.sql
+echo "migrate-from-zero: asserting a reader's own limit is theirs alone (scripts/account-fall-limits-owner-only.sql)"
+$PSQL -f scripts/account-fall-limits-owner-only.sql
 echo "migrate-from-zero: asserting a pretend trade is saved once, whole, and only by its owner (scripts/paper-trade-ideas-owner-only.sql)"
 $PSQL -f scripts/paper-trade-ideas-owner-only.sql
 

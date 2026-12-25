@@ -53,13 +53,34 @@ afterEach(() => {
 });
 
 describe('the ideas kept', () => {
+  it("counts a result's days from the day the price was from, and dates the buy on its own day", () => {
+    // Bought before the open on Monday 7 December, at Friday's close.
+    show(ready([row('AMD', '2026-12-07T14:00:00Z', 120, { return_5d: 1, index_return_5d: 0.5, paper_trades: { entry_price: 120, price_day: '2026-12-04', exit_time: null, exit_price: null } })]));
+    expect(plain(tradeRow('AMD'))).toContain('5 days from 4 Dec');
+    expect(lines('AMD')[0]).toContain('Bought Mon 7 Dec');
+  });
+
+  it('names the fund a trade is measured against, and both when the trades are in two markets', () => {
+    const nasdaq = row('AMD', '2026-12-16T15:00:00Z', 120, { index_symbol: 'QQQ' });
+    const asx = row('BHP.AX', '2026-11-23T01:00:00Z', 41.2, { index_symbol: 'STW.AX' });
+    const label = (rows: IdeaRow[]) => {
+      show(ready(rows));
+      const words = plain(screen.getByRole('region', { name: 'Your pretend trades' }));
+      cleanup();
+      return words;
+    };
+    expect(label([nasdaq])).toContain('Against the Nasdaq-100 fund, same days');
+    expect(label([nasdaq, asx])).toContain('Against the Nasdaq-100 or ASX 200 fund, same days');
+    expect(label([row('AMD', '2026-12-16T15:00:00Z', 120, { index_symbol: null })])).toContain('Against the index, same days');
+  });
+
   it('counts them against the index, with no rate and no average', () => {
     show(ready(SIX));
     const card = plain(screen.getByRole('region', { name: 'Your pretend trades' }));
     expect(card).toContain('6 ideas kept');
     expect(card).toContain('2 ahead, 2 behind');
     expect(card).toContain('Of 6 ideas you have kept. One has no result yet, one has no index price.');
-    expect(card).toContain('Price moves only, before dividends and fees.');
+    expect(card).toContain('Price moves only, from Yahoo Finance, before dividends and fees.');
     expect(card).not.toMatch(/average|win rate|record|of the time/i);
   });
 
@@ -69,7 +90,8 @@ describe('the ideas kept', () => {
     expect(plain(tradeRow('AMD'))).toContain('5 days from 16 Dec');
     expect(plain(tradeRow('AMD'))).toContain('-2.4%Index +0.6%');
     expect(plain(tradeRow('NVDA'))).toContain('20 days from 23 Nov');
-    expect(plain(tradeRow('NVDA'))).toContain('+4.2%Index +3.1%');
+    // NVDA was sold: its row says so, and the index for those 20 days is one tap down.
+    expect(plain(tradeRow('NVDA'))).toContain('+4.2%Sold 11 Dec');
     expect(plain(tradeRow('BHP.AX'))).toContain('+1.9%No index price');
     expect(plain(tradeRow('TXN'))).toContain('60 days from 28 Sep');
     const order = ['AAPL', 'AMD', 'NVDA', 'BHP.AX', 'MSFT', 'TXN'].map((symbol) => Array.from(list().children).indexOf(tradeRow(symbol)));
@@ -82,7 +104,7 @@ describe('the ideas kept', () => {
     expect(apple).toContain('First result due 29 Dec');
     expect(apple).toContain('US$198.40Bought 21 Dec');
     expect(apple).not.toContain('%');
-    expect(lines('AAPL')).toEqual(['Bought Mon 21 DecUS$198.40', 'After 5 daysDue 29 Dec', expect.stringMatching(/^After 20 daysDue \d+ Jan$/), expect.stringMatching(/^After 60 daysDue \d+ Mar$/)]);
+    expect(lines('AAPL')).toEqual(['Bought Mon 21 DecUS$198.40', "Lyra's reasonsNo reason kept", 'After 5 daysDue 29 Dec', expect.stringMatching(/^After 20 daysDue \d+ Jan$/), expect.stringMatching(/^After 60 daysDue \d+ Mar$/), 'Did it pay?']);
   });
 
   it('opens one to its reason, its other results, its sale and its levels', () => {
@@ -93,24 +115,51 @@ describe('the ideas kept', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(lines('NVDA')).toEqual([
       'Bought Mon 23 NovUS$182.00',
+      "Lyra's reasonsNo reason kept",
       'Your reasonData centre orders are growing',
       'After 5 days+1.1% Index +0.4%',
+      'After 20 days+4.2% Index +3.1%',
       expect.stringMatching(/^After 60 daysDue \d+ Feb$/),
       'Sold Fri 11 Dec+2.0% Index +1.5%',
       'Target US$196.00Reached 18 Dec',
       'Stop US$168.00Not reached by 23 Dec',
+      'Did it pay?',
     ]);
+    // Each opened trade links to its own page, by the trade's id: no stock in the address.
+    expect(within(opened('NVDA')).getByRole('link', { name: 'Did it pay?', hidden: true }).getAttribute('href')).toBe('/track-record/trade/id-NVDA');
   });
 
   it('says nothing of a stop or target nobody has checked, and gives no reason where none was given', () => {
     show(ready([row('AMD', '2026-12-16T15:00:00Z', 120, { stop_price: 100, target_price: 150 })]));
-    expect(plain(opened('AMD'))).not.toMatch(/Stop|Target|reason/);
+    expect(plain(opened('AMD'))).not.toMatch(/Stop|Target|Your reason/);
   });
 
   it('says a late result was not read, and never calls it due', () => {
     show(ready([row('AMD', '2026-12-01T15:00:00Z', 120)]));
     expect(plain(tradeRow('AMD'))).toContain('5-day result not read yet');
-    expect(lines('AMD')[1]).toBe('After 5 daysNot read yet');
+    expect(lines('AMD')[2]).toBe('After 5 daysNot read yet');
+  });
+
+  it('never names a due day that has passed as still to come', () => {
+    // Bought Friday 11 December: due Friday 18 December, and by Wednesday 23 December the nightly read has not come.
+    show(ready([row('AMD', '2026-12-11T15:00:00Z', 120)]));
+    expect(plain(tradeRow('AMD'))).toContain('5-day result due since 18 Dec');
+    expect(plain(tradeRow('AMD'))).not.toContain('First result due');
+    expect(lines('AMD')[2]).toBe('After 5 daysDue since 18 Dec');
+  });
+
+  it("shows the tags Lyra's scan showed at the buy, with the day they are from", () => {
+    const reasons = [{ short: 'Volume 2.4x usual', long: 'Volume 2.4 times its 20-day average' }, { short: 'Near its 60-day low', long: '3% above its 60-day low' }];
+    // Bought before the open on Monday 7 December, at Friday's close: the scan and its price are Friday's.
+    show(ready([row('AMD', '2026-12-07T14:00:00Z', 120, { paper_trades: { entry_price: 120, price_day: '2026-12-04', reasons, exit_time: null, exit_price: null } })]));
+    expect(lines('AMD').slice(0, 3)).toEqual(['Bought Mon 7 DecUS$120.00', 'Price fromFri 4 Dec', "Lyra's scan showed, Fri 4 DecVolume 2.4x usual, Near its 60-day low"]);
+  });
+
+  it('says only that no tags were shown when the kept list is empty, which is not the same as no reason kept', () => {
+    show(ready([row('AMD', '2026-12-16T15:00:00Z', 120, { paper_trades: { entry_price: 120, price_day: '2026-12-16', reasons: [], exit_time: null, exit_price: null } })]));
+    // Never "nothing to flag": the sheet also shows no tags for a name that is not a strong setup, whatever its volume.
+    expect(lines('AMD')[1]).toBe("Lyra's reasonsNo tags were shown");
+    expect(plain(opened('AMD'))).not.toContain('Price from');
   });
 
   it('never prints -0.0%, and gives a move of nothing no colour', () => {
@@ -208,6 +257,14 @@ describe('on Track Record', () => {
     render(<TrackRecordView mine />);
     expect(await screen.findByText('Could not load the track record.')).toBeTruthy();
     expect(await screen.findByText('6 ideas kept')).toBeTruthy();
+  });
+
+  it('calls a reply with trades and no count of them a failed read, and draws no trade from it', async () => {
+    const part = { state: 'ready', trades: [{ id: 'a', symbol: 'NVDA' }] };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/trading/pretend-trades' ? { ok: true, status: 200, json: async () => part } : { ok: false, status: 500, json: async () => ({}) })));
+    render(<TrackRecordView mine />);
+    expect(await screen.findByText('Could not be read')).toBeTruthy();
+    expect(screen.queryByText('NVDA')).toBeNull();
   });
 
   it('still shows the public record when their own trades cannot be read', async () => {

@@ -8,6 +8,7 @@ import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
+import { SKELETON } from '@/components/phone/Figure';
 import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
@@ -593,7 +594,8 @@ export function NextStepRow({
   fact: string;
   /** The date or the detail under it: "Results on Wed 30 Dec · on your watchlist". */
   second: string;
-  action: { label: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
+  /** `about` is said aloud after the label, for rows that all show one word: "Open", spoken "Open NVDA". */
+  action: { label: string; about?: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
   /** Left out, the row has no "Not now" and its button sits at the right of the words. */
   onNotNow?: () => void;
 }) {
@@ -604,14 +606,16 @@ export function NextStepRow({
       <span className="mt-[2px] block text-small text-ink-3">{second}</span>
     </span>
   );
+  // The space sits outside the hidden words: one inside them is dropped from the spoken name.
+  const label = action.about ? <span>{action.label} <span className="sr-only">{action.about}</span></span> : action.label;
   const button =
     action.href !== undefined ? (
       <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
-        {action.label}
+        {label}
       </Action>
     ) : (
       <Action quiet onClick={action.onClick} className="max-w-full">
-        {action.label}
+        {label}
       </Action>
     );
   if (!onNotNow) {
@@ -798,6 +802,48 @@ export function WeekDots({ days }: { days: WeekDay[] }) {
   );
 }
 
+/** One thing that could go wrong: the fact, then where it comes from or what it is set against. */
+export type Risk = { fact: string; from: string; href?: string };
+
+/**
+ * "What could go wrong", on the first view of a screen that shows a price, a holding or an idea (the design review of
+ * 25 Dec 2026, number 1). Up to three facts, each stored and each with its source or the reader's own limit under it
+ * ("EXA reports in 5 days", "You hold it · Results calendar"). Never a guess at how far a price could move:
+ * nothing stored says so. With no facts it draws nothing, since "no risks" is never true; where the facts could not
+ * be read, pass one that says that. A fact with an `href` opens what it is about.
+ */
+export function RiskCard({ risks }: { risks: Risk[] }) {
+  if (risks.length === 0) return null;
+  return (
+    <section aria-label="What could go wrong" className="terminal-panel rounded-panel p-[16px]">
+      <h2 className={kitLabelClass}>What could go wrong</h2>
+      <ul className="mt-[8px] grid gap-[8px]">
+        {risks.slice(0, 3).map(({ fact, from, href }) => {
+          const words = (
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-sub font-semibold text-ink">{fact}</span>
+              <span className="mt-[2px] block text-xs text-ink-2">{from}</span>
+            </span>
+          );
+          const look = 'flex min-h-[44px] items-center gap-[8px] rounded-control bg-accent-tint px-[12px] py-[8px]';
+          return (
+            <li key={fact}>
+              {href ? (
+                <Link href={href} prefetch={loadsAhead(href)} className={look}>
+                  {words}
+                  <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-2" />
+                </Link>
+              ) : (
+                <div className={look}>{words}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** The lesson card's head: a small label, then the one big line at 20px. */
 function LessonHead({ label, line, progress }: { label: string; line: string; progress?: number }) {
   return (
@@ -806,7 +852,7 @@ function LessonHead({ label, line, progress }: { label: string; line: string; pr
       <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{line}</h2>
       {progress !== undefined && Number.isFinite(progress) ? (
         // learn-home.html's track bar, 10px under the line; the label says it in words, so it is not read.
-        <div aria-hidden className="mt-[10px] h-[8px] overflow-hidden rounded-full bg-well">
+        <div aria-hidden className="mt-[10px] h-[8px] overflow-hidden rounded-full bg-track">
           <div className="h-full rounded-full bg-blue" style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
         </div>
       ) : null}
@@ -971,8 +1017,8 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
 
 /**
  * One card of a lesson, as learn-lesson.html draws it: a small label, one big line, an optional
- * picture, then up to three short lines at 16px. A question card passes its answers as `children`
- * (`LessonAnswers`) in place of the lines.
+ * picture, then up to three short lines at 16px. Anything else goes in as `children` in place of the
+ * lines. A question's answers do not: `LessonAnswers` are boxes of their own, on the page.
  */
 export function LessonCard({
   label,
@@ -1039,7 +1085,7 @@ export function WinCard({ title = 'Lesson done', line, track }: { title?: string
           aria-valuemax={of}
           aria-valuenow={done}
           aria-valuetext={`${done} of ${of}`}
-          className="h-[8px] overflow-hidden rounded-full bg-well"
+          className="h-[8px] overflow-hidden rounded-full bg-track"
         >
           <span className="block h-full rounded-full bg-blue" style={{ width: `${(done / of) * 100}%` }} />
         </div>
@@ -1100,7 +1146,7 @@ export function FactorMeters({ factors, label }: { factors: Factor[]; label?: st
               */}
               {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
             </span>
-            <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
+            <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-track">
               {shown ? <span className="block h-full rounded-full bg-blue" style={{ width: `${shown}%` }} /> : null}
             </span>
           </li>
@@ -1137,5 +1183,39 @@ export function FactorCard({
       ) : null}
       <FactorMeters factors={factors} />
     </section>
+  );
+}
+
+/**
+ * The room of a card that waits on a read, kept from the first drawing, so nothing under it moves when the answer
+ * arrives. `shape` is the card at its fullest, the most rows and lines it can show: it is laid out but never seen,
+ * heard or pressed, and every state is drawn over it. So the room is right at every width and text size, with no
+ * height typed in by hand.
+ *
+ * While `reading` has words, they are shown on one line ("Reading the month's prices") over a grey block that fills
+ * the rest of the room: a grey block alone reads as a fault. Then `children` is the answer, whichever it is: the
+ * figures, "nothing to say", or that the read failed. An answer fuller than `shape` is never cut: the room grows,
+ * which is the jump this piece is for, so `shape` has to be the fullest one. A shape of one line grows too, while it
+ * reads: the words and the grey block need 26px.
+ *
+ * Decide before the first drawing whether the card is there at all. A card that waits and then goes away moves the
+ * page as much as one that arrives late, so with nothing to say it says that.
+ */
+export function KeptRoom({ shape, reading, children }: { shape: ReactNode; reading?: string | null; children?: ReactNode }) {
+  return (
+    <div data-kept-room={reading ? 'reading' : 'read'} aria-busy={reading ? true : undefined} className="grid grid-cols-[minmax(0,1fr)]">
+      <div aria-hidden data-room-shape className="invisible col-start-1 row-start-1">{shape}</div>
+      {/* A plain block for the answer, as the shape is: in a flex column links stack and margins add up, so one answer had two heights. */}
+      <div data-room-state className={`col-start-1 row-start-1 min-w-0 ${reading ? 'flex flex-col' : ''}`}>
+        {reading ? (
+          <>
+            <p className="text-small text-ink-2">{reading}</p>
+            <span aria-hidden data-skeleton className={`mt-[8px] block min-h-0 flex-1 ${SKELETON}`} />
+          </>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
   );
 }

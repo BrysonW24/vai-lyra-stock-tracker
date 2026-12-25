@@ -1,0 +1,5 @@
+{
+  "title": "Support's Ask row says when it is opening",
+  "highlights": ["On Support, pressing Or ask Lyra now says Opening while it loads, and says so if it did not open, so a press is never met with nothing."],
+  "bump": "patch"
+}
