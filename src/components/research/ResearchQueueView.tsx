@@ -17,6 +17,7 @@ import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } fr
 import { howItWorks } from '@/lib/how-it-works-links';
 import { isKnown } from '@/lib/score-words';
 import { useWatchlistAdd } from '@/lib/use-watchlist-add';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 export interface CurrentSnapshot {
   /** null = no score yet. */
@@ -155,6 +156,7 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
                 <>
                   <Snapshot label={savedLabel(item)} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} scoreDay={otherDay(item.savedScoreDay, item.savedPriceFinal)} />
                   <Snapshot label={nowLabel(item.symbol, cur, closeDay)} symbol={item.symbol} score={cur?.score ?? undefined} price={cur?.close} scoreDay={otherDay(cur?.scoreDay, cur?.priceFinal)} />
+                  {(Number.isFinite(item.savedScore) || Number.isFinite(cur?.score)) && <ScoreLabel />}
                   {priceSince != null && splitSinceSaved(item.symbol, item.savedAt, history, cur?.closeAt) && (
                     <p className="text-xs text-ink-3">A share split since then is counted in the change, not in these two prices.</p>
                   )}

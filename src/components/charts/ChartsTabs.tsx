@@ -17,6 +17,7 @@ import type { ChartedRead } from '@/lib/world/charted';
 import { formatSignedPercent, toneClass } from '@/lib/format';
 import { STATUS_WORD } from '@/lib/score-words';
 import { dayInWords } from '@/lib/local-day';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Each scanned name once: no samples, and nothing without a score. */
 function scannedOnce(signals: SignalRow[]): SignalRow[] {
@@ -52,6 +53,7 @@ function ScanBreakdown({ scanned }: { scanned: SignalRow[] }) {
           <PlainRow key={status} name={STATUS_WORD[status]} value={String(count)} progress={count / scanned.length} />
         ))}
       </ul>
+      <ScoreLabel />
     </section>
   );
 }

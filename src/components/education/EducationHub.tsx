@@ -9,6 +9,7 @@ import { Action, ListCard, PlainRow, SourceLine, Tag, TickerRow } from '@/compon
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { CandleCloseVisuals } from '@/components/education/CandleCloseVisuals';
 import { EDUCATION_MODULES, firstSentence, getCategories, getModuleHref, hasLiveExample, topicNames, type EducationModule } from '@/lib/education';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Topics shown before "Show all". */
 const TOP = 8;
@@ -126,6 +127,7 @@ export function TopicView({ module, example, sample = false }: { module: Educati
       {module.id === 'candle-closes' && <CandleCloseVisuals />}
 
       {hasLiveExample(module.id) ? (
+        <>
         <ListCard title="Live example" foot={example && !sample && example.scoredDay ? [`${scoredAtWords(example.scoredDay)}, on Yahoo Finance prices.`] : undefined}>
           {example ? (
             <TickerRow symbol={example.symbol} company={example.companyName} score={example.score} word href={`/tickers/${example.symbol}`} note={sample ? <Tag kind="caution">Sample</Tag> : undefined} />
@@ -133,6 +135,8 @@ export function TopicView({ module, example, sample = false }: { module: Educati
             <PlainRow name="No live example right now" second="No scanned name fits this topic in the latest scan." />
           )}
         </ListCard>
+        {example ? <ScoreLabel /> : null}
+        </>
       ) : null}
 
       {/* As drawn: one quiet button. The topic is for reading, so nothing on it is the coloured button, and

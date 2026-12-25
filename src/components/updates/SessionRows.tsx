@@ -6,6 +6,7 @@ import { UpdateRow } from '@/components/updates/UpdateRow';
 import { formatMove } from '@/lib/updates/flat-band';
 import type { SessionView, ViewName } from '@/lib/updates/session-view';
 import { panelClass } from '@/lib/ui';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 const tickerHref = (symbol: string) => `/tickers/${encodeURIComponent(symbol)}`;
 const card = `${panelClass} px-[16px] [&>li>a]:py-[2px]`;
@@ -74,12 +75,14 @@ function SetupChanges({ view, closed }: { view: SessionView; closed: boolean }) 
   return closed && names.length ? (
     <UpdateRow name="Strong setups" second={changes}>
       <ul>{names}</ul>
+      <ScoreLabel />
       <TextAction label="Open Radar" href="/radar" />
     </UpdateRow>
   ) : (
     <>
       <PlainRow name="Strong setups" icon={Target} group="research" second={changes} href="/radar" chevron />
       {names}
+      {names.length > 0 && <li><ScoreLabel /></li>}
     </>
   );
 }

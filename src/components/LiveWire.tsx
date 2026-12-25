@@ -18,6 +18,7 @@ import type { FeedItem, FeedKind } from '@/lib/feed';
 import { STATUS_WORD } from '@/lib/score-words';
 import type { BriefingBook } from '@/lib/updates/book';
 import type { SignalRow } from '@/types/scanner';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Days on the page before "Show older", as explore-wire.html draws them, and rows of one day before the rest of it. */
 const DAYS = 2;
@@ -101,6 +102,7 @@ function SignalView({ item, sameDay }: { item: FeedItem; sameDay: FeedItem[] }) 
           </>
         )}
       </ListCard>
+      {read ? <ScoreLabel /> : null}
       {sameDay.length > 0 ? (
         <ListCard title="Headlines the same day">
           {sameDay.map((news) => <HeadlineRow key={news.id} title={news.text} meta={news.source} href={safeSourceUrl(news.url) ?? undefined} external />)}

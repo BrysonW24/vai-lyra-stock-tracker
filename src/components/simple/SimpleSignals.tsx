@@ -7,6 +7,7 @@ import { Notice, TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine } from '@/lib/home-words';
 import { changesSince, setupChanges } from '@/lib/setup-changes';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 const ROWS = 3;
 
@@ -29,6 +30,7 @@ export function SimpleSignals({ data }: { data: DashboardData }) {
   const companies = new Map(data.signals.map((signal) => [signal.symbol, signal.companyName]));
   return frame(
     since,
+    <>
     <ul data-changes>
       {changes.map((change) => (
         <TickerRow
@@ -42,7 +44,9 @@ export function SimpleSignals({ data }: { data: DashboardData }) {
           prefetch={false}
         />
       ))}
-    </ul>,
+    </ul>
+    <ScoreLabel />
+    </>,
     demo ? <DataLabel kind="sample" phrase="Some changes are examples, not today's" /> : undefined,
   );
 }

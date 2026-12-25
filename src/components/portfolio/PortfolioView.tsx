@@ -72,6 +72,7 @@ import { noTickerPageWords, tickerPageState } from '@/lib/scan-coverage';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { currencyLabel } from '@/lib/money-named';
 import { TAP_INLINE } from '@/lib/tap';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
 // (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
@@ -1129,6 +1130,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                     ))}
                   </tbody>
                 </table>
+                {/* The Signal column is the score. The short view has no such column, so no line. */}
+                {!firstView && holdings.some((holding) => holding.scanned !== false) && <ScoreLabel className="px-3" />}
               </div>
 
               <ul data-view="list" className={`px-[16px] ${simple ? '' : LIST_UNTIL}`}>

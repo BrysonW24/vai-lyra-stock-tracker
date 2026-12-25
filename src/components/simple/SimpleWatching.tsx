@@ -13,6 +13,7 @@ import { AskAbout } from '@/components/chat/AskAbout';
 import { askNamesYouWatch } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine } from '@/lib/home-words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Home shows three at most (home-widgets-money.html); the watchlist page has the rest. */
 const SHOWN = 3;
@@ -97,6 +98,8 @@ export function SimpleWatching({ data, sample = false }: { data: DashboardData; 
           );
         })}
       </ul>
+      {/* The chip on a row is the score, so the card says what the score is worth. */}
+      {shown.some((symbol) => { const signal = signals.get(symbol); return Boolean(signal && !signal.sample && Number.isFinite(signal.score)); }) && <ScoreLabel />}
       {symbols.length > shown.length && <p className="py-1 text-xs text-ink-3">+{symbols.length - shown.length} more on your watchlist</p>}
       <AskAbout ask={askNamesYouWatch(data)} />
     </>

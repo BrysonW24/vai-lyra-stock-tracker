@@ -18,6 +18,7 @@ import { plannedReason, savePlannedReason } from '@/lib/trade-check';
 import { LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { formatSignedPercent } from '@/lib/format';
 import { postSymbol } from '@/lib/request-signal';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 interface Trade {
   id: string;
@@ -149,6 +150,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           ? `Engine when you wrote it: score ${Math.round(saved.engineScore)}, ${(saved.engineStatus ?? 'no status').replaceAll('_', ' ')}.`
           : 'No engine reading was recorded.'}
       </p>
+      {saved.engineScore !== null && <ScoreLabel />}
       {due && <p className="text-xs leading-4 text-ink-2">
         {outcomes.map((outcome) => {
           const value =

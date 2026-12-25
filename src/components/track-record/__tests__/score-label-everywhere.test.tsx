@@ -11,7 +11,7 @@
  * screens that show the score with no label yet. Nothing here reads a file, so a new screen that shows the score
  * is not found by this test: whoever adds one draws it in LABELLED.
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -25,21 +25,35 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 vi.mock('@/components/TradingViewChart', async (original) => ({ ...(await original<typeof import('@/components/TradingViewChart')>()), TradingViewChart: () => null }));
 vi.mock('@/components/HoldingIntelSlide', () => ({ HoldingIntelSlide: () => null }));
 
+import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
+import { ChartsTabs } from '@/components/charts/ChartsTabs';
+import { TopicView } from '@/components/education/EducationHub';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { HoldingSetupSlide } from '@/components/HoldingSetupSlide';
+import { LiveWire } from '@/components/LiveWire';
+import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { RadarList } from '@/components/radar/RadarList';
 import { WhyItScored } from '@/components/radar/WhyItScored';
+import { ResearchQueueView } from '@/components/research/ResearchQueueView';
+import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { SimpleScores } from '@/components/simple/SimpleScores';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
+import { SimpleSignals } from '@/components/simple/SimpleSignals';
+import { SimpleWatching } from '@/components/simple/SimpleWatching';
+import { StrategyLab } from '@/components/strategy/StrategyLab';
 import { SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
 import { forgetMarkRead, MARK_URL, ScoreLabel } from '@/components/track-record/ScoreLabel';
+import { TradeJournal } from '@/components/trades/TradeJournal';
+import { SessionRows } from '@/components/updates/SessionRows';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
 import { demoDashboardData } from '@/lib/demo-data';
+import { getModule } from '@/lib/education';
+import { toggleSave } from '@/lib/research-queue';
 import { computeGoalProgress } from '@/lib/goal';
 import { SCORE_NOT_PROVEN, SCORE_PASSED, scoreLabel } from '@/lib/score-label';
 import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
@@ -60,7 +74,18 @@ const watched = {
 } as unknown as WatchlistRow;
 
 /** Every screen that carries the label, by the file that draws the score, each as a person would meet it. */
-const LABELLED: Record<string, () => ReactElement> = {
+/** A screen to draw. Some show the score only once opened, saved to, or answered by the server. */
+interface Shown {
+  draw: () => ReactElement;
+  /** Done before drawing, such as saving a name on this device. */
+  before?: () => void;
+  /** Done after drawing, such as opening a row. */
+  open?: () => unknown;
+  /** What the server answers for an address the screen asks. */
+  answers?: Record<string, unknown>;
+}
+
+const LABELLED: Record<string, (() => ReactElement) | Shown> = {
   'src/components/simple/SimpleSetups.tsx': () => <SimpleSetups data={account} />,
   'src/components/simple/SimpleScores.tsx': () => <SimpleScores data={account} />,
   'src/components/PrimeSetupsBoard.tsx': () => <PrimeSetupsBoard signals={[strong('AAA', { rsi: 42, macdState: 'improving', histDelta: 0.3, distanceFromLow: 4, volumeRatio: 1.6, priceVsSma200: 3 })]} />,
@@ -79,7 +104,51 @@ const LABELLED: Record<string, () => ReactElement> = {
   'src/components/tickers/SetupScorecard.tsx': () => <SetupScorecard signal={SIGNALS[0]!} />,
   'src/components/watchlist/WatchTriggers.tsx': () => <WatchTriggers rows={[watched]} signals={SIGNALS} soloMode={false} />,
   'src/components/watchlist/WatchlistCounts.tsx': () => <WatchlistCounts rows={[watched]} />,
+  'src/components/simple/SimpleWatching.tsx': () => <SimpleWatching data={{ ...account, watchlist: [watched] } as DashboardData} />,
+  'src/components/simple/SimpleCheckNext.tsx': () => <SimpleCheckNext signals={SIGNALS} portfolio={[]} watchlist={[]} />,
+  'src/components/simple/SimpleSignals.tsx': () => <SimpleSignals data={{ ...account, signals: [strong('AAA', { score: 91, scoreDelta: 20 }), strong('BBB', { score: 84, scoreDelta: 12 })] } as DashboardData} />,
+  'src/components/updates/SessionRows.tsx': () => (
+    <SessionRows closed={false} view={{ names: 3, up: 2, down: 1, flat: 0, middle: 0.4, strong: [{ symbol: 'AAA', company: 'Triple A', group: 'Chips', score: 91, isNew: true }], left: [], rises: [], falls: [], groups: [] }} />
+  ),
+  'src/components/calendar/CalendarEventDrawer.tsx': () => (
+    <CalendarEventDrawer
+      event={{ id: 'aaa-earnings', type: 'earnings', ticker: 'AAA', title: 'AAA earnings', date: '2026-12-30', importance: 'high' }}
+      signals={[strong('AAA', { sample: false, scoredDay: '2026-12-11' })]} source="live" todayIso="2026-12-14" held={false} watched={false} onClose={() => {}}
+    />
+  ),
+  'src/components/charts/ChartsTabs.tsx': () => <ChartsTabs portfolio={null} pageMode="supabase" defaultTab="Markets" signals={SIGNALS.map((signal) => ({ ...signal, sample: false }))} />,
+  'src/components/LiveWire.tsx': {
+    draw: () => (
+      <LiveWire items={[{ id: 's-AAA', kind: 'signal', tone: 'pos', ticker: 'AAA', text: 'AAA moved to Strong', time: '2026-12-13T10:00:00Z', source: 'Signal engine', change: 27, status: 'improving', read: { score: 91, was: 64, basis: 'daily', status: 'strong_setup', wasStatus: 'watchlist_setup' } }]} />
+    ),
+    open: () => fireEvent.click(screen.getByRole('button', { name: /AAA moved to Strong/ })),
+  },
+  'src/components/education/EducationHub.tsx': () => <TopicView module={getModule('rsi')!} example={strong('AAA', { rsi: 70 })} />,
+  'src/components/portfolio/PortfolioView.tsx': () => <PortfolioView data={{ ...account, portfolio: [holding] } as DashboardData} />,
+  'src/components/research/ResearchQueueView.tsx': {
+    before: () => void toggleSave({ symbol: 'AAA', kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: '2026-12-13T01:00:00Z' }),
+    draw: () => <ResearchQueueView current={{ AAA: { score: 72, scoreDelta: 1, close: 110, closeAt: '2026-12-11T21:30:00Z', priceDay: '2026-12-11', priceFinal: true, companyName: 'Triple A', status: 'watch' } }} watchlist={[]} mode="solo" />,
+    open: () => fireEvent.click(screen.getByText('Triple A')),
+  },
+  'src/components/strategy/StrategyLab.tsx': () => <StrategyLab signals={demoDashboardData.signals} />,
+  'src/components/trades/TradeJournal.tsx': {
+    draw: () => <TradeJournal trades={[{ id: 'trade-1', symbol: 'AAA', created_at: '2026-12-13T01:00:00Z' }]} />,
+    answers: { '/api/trades/reasons': { ok: true, account: true, owner: 'reader-1', reasons: [{ tradeLogId: 'trade-1', reason: 'It set up again.', engineScore: 64, engineStatus: 'watchlist_setup', createdAt: '2026-12-13T01:05:00Z' }] } },
+    open: async () => void (await screen.findByText('It set up again.')),
+  },
 };
+
+/** Draw a screen with the verdict the server holds, then do what brings its score into view. */
+async function show(file: string, mark: PassMark | null): Promise<HTMLElement> {
+  const entry = LABELLED[file]!;
+  const shown: Shown = typeof entry === 'function' ? { draw: entry } : entry;
+  verdict(mark, shown.answers);
+  shown.before?.();
+  render(shown.draw());
+  await shown.open?.();
+  // A drawer is drawn outside the screen's own box, so the whole page is searched.
+  return document.body;
+}
 
 /** Drawn only inside a labelled screen, which is where its label is. */
 const INSIDE: Record<string, string> = {
@@ -99,31 +168,26 @@ const NOT_YET: Record<string, string> = {
   'src/components/ScreenKitCards.tsx': 'the kit, as above',
   'src/components/ScreenKitForms.tsx': 'the kit, as above',
   'src/components/chat/ChatWidget.tsx': 'Ask: the cards under an answer. With Lyra-open-app.',
-  'src/components/simple/SimpleWatching.tsx': 'Home, Watching: a score chip on each row',
-  'src/components/simple/SimpleCheckNext.tsx': 'Home, Check next: a score chip on a row',
-  'src/components/simple/SimpleSignals.tsx': 'Home, signals: a score chip on each row',
-  'src/components/updates/SessionRows.tsx': 'Updates: a score chip on each row',
-  'src/components/calendar/CalendarEventDrawer.tsx': 'Calendar: "Score at last scan"',
-  'src/components/charts/ChartsTabs.tsx': 'Charts: names counted by status',
-  'src/components/LiveWire.tsx': 'Wire: a status row',
-  'src/components/education/EducationHub.tsx': 'Learn: an example row with its score',
-  'src/components/portfolio/PortfolioView.tsx': 'Portfolio: a status badge and a sort by score',
-  'src/components/research/ResearchQueueView.tsx': 'Saved: the score when saved and now',
-  'src/components/smallcaps/SmallCapsList.tsx': 'Small caps: a score chip on each row',
-  'src/components/strategy/StrategyLab.tsx': 'Strategy lab: a status badge and a score',
-  'src/components/trades/TradeJournal.tsx': 'Trades: the score when a trade was written down',
   'src/components/SignalTable.tsx': 'drawn by no screen today',
   'src/components/SignalDrawer.tsx': 'drawn by no screen today',
   'src/components/HoldingsMomentumBoard.tsx': 'drawn by no screen today',
   'src/components/WatchlistTriggerBoard.tsx': 'drawn by no screen today',
 };
 
-const verdict = (mark: PassMark | null) =>
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown) => ({
-    ok: true,
+/**
+ * A different score: not the setup score the market test is about, so the label would say something untrue of it.
+ * These carry no label and are not gaps.
+ */
+const ANOTHER_SCORE: Record<string, string> = {
+  'src/components/smallcaps/SmallCapsList.tsx': 'Small caps: the research score of a theme, from written research, not the setup score',
+};
+
+const verdict = (mark: PassMark | null, answers: Record<string, unknown> = {}) =>
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown) => {
     // The verdict comes only from the light read. The whole record, which other parts of a screen may ask for, gives none.
-    json: async () => (String(url) === MARK_URL ? { ok: true, mark } : String(url).includes('/api/track-record') ? { ok: true, window: null, groups: [], scoreTest: null } : {}),
-  })));
+    const body = String(url) in answers ? answers[String(url)] : String(url) === MARK_URL ? { ok: true, mark } : String(url).includes('/api/track-record') ? { ok: true, window: null, groups: [], scoreTest: null } : {};
+    return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+  }));
 const asked = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url));
 const labels = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-score-label]')];
 
@@ -200,43 +264,40 @@ describe('the one label', () => {
 });
 
 describe('every screen that shows the score carries the label', () => {
-  for (const [file, draw] of Object.entries(LABELLED)) {
+  for (const file of Object.keys(LABELLED)) {
     it(`${file}: the caution, linking to Track Record, while the test has not passed`, async () => {
-      verdict('too_early');
-      const { container } = render(draw());
-      const found = labels(container);
+      const page = await show(file, 'too_early');
+      const found = labels(page);
       expect(found.length, `${file} draws no score label`).toBeGreaterThan(0);
       for (const label of found) {
         expect(label.textContent).toBe(SCORE_NOT_PROVEN);
         expect(label.querySelector('a')?.getAttribute('href')).toBe('/track-record');
       }
       await waitFor(() => expect(asked()).toContain(MARK_URL));
-      expect(labels(container).every((label) => label.textContent === SCORE_NOT_PROVEN)).toBe(true);
+      expect(labels(page).every((label) => label.textContent === SCORE_NOT_PROVEN)).toBe(true);
     });
 
-    it(`${file}: the label is never a link inside a link`, () => {
-      verdict('too_early');
-      const { container } = render(draw());
-      expect(container.querySelectorAll('a a').length).toBe(0);
-      for (const label of labels(container)) expect(label.closest('a'), `${file} draws the label inside a link`).toBeNull();
+    it(`${file}: the label is never a link inside a link`, async () => {
+      const page = await show(file, 'too_early');
+      expect(page.querySelectorAll('a a').length).toBe(0);
+      for (const label of labels(page)) expect(label.closest('a'), `${file} draws the label inside a link`).toBeNull();
     });
 
     it(`${file}: changes by itself once the test passes`, async () => {
-      verdict('passed');
-      const { container } = render(draw());
-      await waitFor(() => expect(labels(container).map((label) => label.textContent)).toContain(SCORE_PASSED));
-      expect(labels(container).every((label) => label.textContent === SCORE_PASSED)).toBe(true);
+      const page = await show(file, 'passed');
+      await waitFor(() => expect(labels(page).map((label) => label.textContent)).toContain(SCORE_PASSED));
+      expect(labels(page).every((label) => label.textContent === SCORE_PASSED)).toBe(true);
     });
   }
 });
 
 describe('the lists of screens', () => {
   it('no screen is on two lists', () => {
-    const all = [...Object.keys(LABELLED), ...Object.keys(INSIDE), ...Object.keys(NOT_YET)];
+    const all = [...Object.keys(LABELLED), ...Object.keys(INSIDE), ...Object.keys(NOT_YET), ...Object.keys(ANOTHER_SCORE)];
     expect(new Set(all).size).toBe(all.length);
   });
 
   it('every gap and every inside screen says why', () => {
-    for (const why of [...Object.values(INSIDE), ...Object.values(NOT_YET)]) expect(why.length).toBeGreaterThan(10);
+    for (const why of [...Object.values(INSIDE), ...Object.values(NOT_YET), ...Object.values(ANOTHER_SCORE)]) expect(why.length).toBeGreaterThan(10);
   });
 });
