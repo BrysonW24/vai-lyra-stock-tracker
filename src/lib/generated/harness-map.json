@@ -378,6 +378,7 @@
         "src/lib/onboarding.ts",
         "src/lib/onboarding-save.ts",
         "src/lib/onboarding-beat.ts",
+        "src/lib/hold-time.ts",
         "src/lib/onboarding-progress.ts",
         "src/lib/onboarding-summary.ts",
         "src/lib/saved-profile.ts",

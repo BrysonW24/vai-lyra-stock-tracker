@@ -33,4 +33,11 @@ describe('how long do you hold', () => {
     expect(kept).toEqual({ investingStyle: 'learning', preferredTimeframe: 'intraday' });
     expect(holdTimeOf(kept)).toBe('unsure');
   });
+
+  it('Not sure yet after a picture takes back the time frame that picture gave', () => {
+    for (const hold of ['years', 'months', 'days'] as const) {
+      const said = withHoldTime({ riskComfort: 'balanced' }, hold);
+      expect(withHoldTime(said, 'unsure'), hold).toEqual({ riskComfort: 'balanced', investingStyle: 'learning' });
+    }
+  });
 });

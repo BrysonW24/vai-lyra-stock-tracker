@@ -10,7 +10,7 @@ const KEPT_AS: Record<HoldTime, { investingStyle: InvestingStyle; preferredTimef
   years: { investingStyle: 'long_term', preferredTimeframe: 'long_term' },
   months: { investingStyle: 'momentum_trader', preferredTimeframe: 'monthly' },
   days: { investingStyle: 'swing_trader', preferredTimeframe: 'daily' },
-  // It names no time, so a time frame saved before stays: the account keeps what it is not sent.
+  // It names no time. A time frame the reader gave before the pictures stays: the account keeps what it is not sent.
   unsure: { investingStyle: 'learning' },
 };
 export const HOLD_TIMES = Object.keys(KEPT_AS) as HoldTime[];
@@ -43,7 +43,14 @@ export function holdTimeOf(saved: Saved | null | undefined): HoldTime | null {
   }) ?? null;
 }
 
-/** The profile with this answer in it. The answer it already gives changes nothing, and every other answer stays. */
+/**
+ * The profile with this answer in it. The answer it already gives changes nothing, and every other answer stays.
+ * A picture's own time frame goes when that picture is changed to "Not sure yet"; one the reader gave themselves stays.
+ */
 export function withHoldTime(profile: OperatorProfile, hold: HoldTime): OperatorProfile {
-  return holdTimeOf(profile) === hold ? profile : { ...profile, ...KEPT_AS[hold] };
+  const before = holdTimeOf(profile);
+  if (before === hold) return profile;
+  const next: OperatorProfile = { ...profile, ...KEPT_AS[hold] };
+  if (before && before !== 'unsure' && hold === 'unsure') delete next.preferredTimeframe;
+  return next;
 }

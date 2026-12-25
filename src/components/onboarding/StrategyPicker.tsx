@@ -557,6 +557,8 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, riskCom
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
   const [specific, setSpecific] = useState(false);
+  /** The hold answer tapped here. An approach saved in the old words is none of the pictures, so it marks none. */
+  const [said, setSaid] = useState<HoldTime | null>(null);
   /** A set tapped in All seven. It is saved once the page holds it, as the save reads the page's answers. */
   const [using, setUsing] = useState<string | null>(null);
   const [initial] = useState(value);
@@ -584,6 +586,7 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, riskCom
     function answerHold(choice: HoldTime) {
       const { approach: _before, ...rest } = value.overrides;
       const kept = HOLD_APPROACH[choice];
+      setSaid(choice);
       answer(kept ? { ...rest, approach: kept } : rest);
     }
     return (
@@ -592,7 +595,7 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, riskCom
           {current === 'hold'
             ? HOLD_TIMES.map((time) => (
               <AnswerRow key={time} name={HOLD_WORDS[time].label} second={HOLD_WORDS[time].line} picture={<HoldPicture hold={time} />}
-                picked={HOLD_APPROACH[time] !== undefined && value.overrides.approach === HOLD_APPROACH[time]} onClick={() => answerHold(time)} />
+                picked={said === time} onClick={() => answerHold(time)} />
             ))
             : VOLATILITY.map(({ value: key, label: name }) => (
               <AnswerRow key={key} name={name} icon={REPLAY_ICON[key]}

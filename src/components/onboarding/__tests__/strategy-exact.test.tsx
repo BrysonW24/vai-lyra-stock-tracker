@@ -75,6 +75,13 @@ describe('its questions', () => {
     }
   });
 
+  it('marks no picture for an approach saved in the old words', () => {
+    render(<StrategyPicker value={{ strategyId: 'trend-continuation', overrides: { approach: 'compound', growth: 'steady' } }}
+      onChange={() => {}} onClose={() => {}} onNext={() => {}} hasSavedStrategy />);
+    expect(screen.getByRole('heading', { level: 1, name: 'How long do you hold?' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Years/ }).getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('marks an answer with the kit\'s 24px pick mark', () => {
     render(<Page onNext={() => {}} />);
     tap(/^A few months/);
