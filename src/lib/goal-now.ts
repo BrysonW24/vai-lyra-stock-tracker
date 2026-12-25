@@ -4,6 +4,7 @@ import { colourNote, type ColourNote, type GoalColour } from '@/lib/goal-colour'
 import type { SavedGoal } from '@/lib/goal-input';
 import { monthlyNow, type MonthlyNow } from '@/lib/goal-monthly';
 import type { SavedGoalRead } from '@/lib/goal-saved';
+import { heldPriceWords } from '@/lib/mark-price';
 import { currencyWord } from '@/lib/money-named';
 import { bookTotals, type Book } from '@/lib/portfolio-totals';
 import { pathNow, type PathNow } from '@/lib/goal-why';
@@ -15,6 +16,8 @@ export interface GoalNow {
   currency: string;
   /** What the total leaves out, such as a holding with no price. */
   note: string | null;
+  /** Where the prices in the amount are from, and which close. Null when no price is in it. */
+  prices?: string | null;
   /** Nothing is left out of the total (`Book.whole`). Left out here: go by whether there is a note. */
   whole?: boolean;
   /** Nothing is saved in Lyra: no holdings and no cash. */
@@ -38,7 +41,7 @@ export function goalNow(
   const base = money?.baseCurrency ?? null;
   const cash = base !== null && typeof money?.cashAvailable === 'number' ? money.cashAvailable : 0;
   const book = bookTotals(holdings, base, cash, fx);
-  return { amount: Math.max(0, book.value + cash), currency: book.currency, note: book.note, whole: book.whole ?? !book.note, empty: holdings.length === 0 && cash <= 0, uncounted: noneCounted(holdings, book) };
+  return { amount: Math.max(0, book.value + cash), currency: book.currency, note: book.note, prices: heldPriceWords(book.valued.map(({ holding }) => holding)), whole: book.whole ?? !book.note, empty: holdings.length === 0 && cash <= 0, uncounted: noneCounted(holdings, book) };
 }
 
 export type RoadStart = { amount: number; /** Nothing is saved in Lyra, so it is the amount they gave with the goal. */ given: boolean } | { lines: string[]; /** What would let it be drawn. */ fix: 'holdings' | 'goal' };

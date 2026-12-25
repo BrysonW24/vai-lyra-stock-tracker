@@ -103,6 +103,19 @@ describe('What it means', () => {
     expect(sheet.textContent).not.toMatch(/\$/);
   });
 
+  it('says whose exchange rate the share is worked out at, on the card and behind it, only where one was used', () => {
+    const fx = { asOf: '24 Dec', usdPer: { AUD: 0.25 }, source: 'European Central Bank, worked out by Lyra from euro rates' };
+    const said = 'Exchange rate: European Central Bank, worked out by Lyra from euro rates';
+    const holdings = [held('CBA.AX', 1000, { portfolioWeight: Number.NaN }), held('NVDA', 1000, { portfolioWeight: Number.NaN, currency: 'USD' })];
+    render(<NextForYou {...props({ holdings, fx })} />);
+    expect(within(card()!).getAllByText(said)).toHaveLength(1);
+    press('What it means');
+    expect(within(screen.getByRole('dialog')).getByText(said)).toBeTruthy();
+    cleanup();
+    render(<NextForYou {...props({ fx })} />);
+    expect(card()!.textContent).not.toContain('Exchange rate');
+  });
+
   it('asks Ask about it without the name going into an address, and only for an account, whose holdings Ask is given', () => {
     const asked = vi.fn();
     const listen = (event: Event) => asked((event as CustomEvent<LauncherRequest>).detail);

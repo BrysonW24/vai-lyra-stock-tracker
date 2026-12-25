@@ -45,6 +45,8 @@ export function colourSales(sold: Pick<SoldShares, 'parcels' | 'leftOut'>, today
 export interface CloseSeries {
   dates: string[];
   closes: number[];
+  /** False while the last day is still trading, so its figure is not yet a close. */
+  lastDayFinished?: boolean;
 }
 
 /** A close this many days before the day asked for is too old to stand for it: a long weekend is four. */
