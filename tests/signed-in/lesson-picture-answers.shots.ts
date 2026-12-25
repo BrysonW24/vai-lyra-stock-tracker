@@ -2,8 +2,8 @@ import { expect, expectNoCrash, test } from '../e2e/support';
 import { reader, signIn } from './session';
 
 /**
- * Check yourself answered with pictures, at the two phone widths, light and dark: three price lines to tap, a wrong
- * tap with its reply and redrawn picture, and points to tap on one picture, before and after a tap. Every option is
+ * Check yourself answered with pictures, at the two phone widths, light and dark: three small pictures to tap side by
+ * side, a wrong tap and the right one, and points to tap on one picture with a row under it, before and after a tap. Every option is
  * checked for 44px. Pictures land in signed-in-pictures/lesson-picture-answers.
  */
 for (const width of [320, 375]) {
@@ -40,14 +40,20 @@ for (const width of [320, 375]) {
       await toQuestion('/education/lesson/lyra-itself/price-and-momentum');
       await shot('pictures');
       await page.getByRole('button', { name: 'Rose, then turned down' }).click();
-      await expect(page.locator('[data-answer-reply]').getByText('Not quite')).toBeVisible();
+      await expect(page.locator('[data-answer-reply]').getByText('Not this one')).toBeVisible();
       await shot('pictures-wrong');
+      await page.getByRole('button', { name: 'Fell, then turned up' }).click();
+      await expect(page.locator('[data-answer-reply]').getByText('Right', { exact: true })).toBeVisible();
+      await shot('pictures-right');
 
       await toQuestion('/education/lesson/how-markets-fit-together/speed-and-change-of-speed');
       await shot('points');
       await page.getByRole('button', { name: 'The first week' }).click();
-      await expect(page.locator('[data-answer-reply]').getByText('Not quite')).toBeVisible();
+      await expect(page.locator('[data-answer-reply]').getByText('Not this one')).toBeVisible();
       await shot('points-wrong');
+      await page.getByRole('button', { name: 'The last week' }).click();
+      await expect(page.locator('[data-answer-reply]').getByText('Right', { exact: true })).toBeVisible();
+      await shot('points-right');
     });
   }
 }

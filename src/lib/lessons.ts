@@ -40,16 +40,21 @@ export type LessonPicture = { label: string; caption: string } & (
 
 /**
  * One answer to a lesson's question. As written it is a row of words. It can also be answered with a picture
- * (`LessonPictureAnswers`), in one of two ways, and every answer of a question takes the same way:
- * `picture` makes the answer a small picture to tap; `spot` makes it a point on the question's own picture (`on`).
- * `label` stays in both: it is the button's spoken name. `shows` is the reply to a tap: the picture drawn again with the
- * mistake marked, under the `why`. Nothing about an answer is saved.
+ * (`LessonPictureAnswers`, learn-lessons-new-instruments-b-v3.html), in one of two ways:
+ * - every answer has a `picture`: three small pictures to tap, side by side;
+ * - the question has `on`, and an answer with a `spot` is a ring to tap on that picture. An answer with no spot is a
+ *   row under the picture ("It never fills"). At least one answer has a spot.
+ * `label` stays in both: it is the button's spoken name, and is not printed on a picture, where it would give the
+ * answer away. `shows` is the reply to a tap: the picture drawn again with the mistake marked. For a picture answer it
+ * is drawn under the `why`; for a point it takes the place of the question's own picture. Nothing about an answer is saved.
  */
 export type LessonAnswerData = {
   value: string;
   label: string;
   why: string;
   picture?: LessonPicture;
+  /** One to three words printed under a picture or on a row ("$4,000 yours"). Left out, a picture gets its letter, A to C, and a row its label. */
+  says?: string;
   /**
    * Where the point sits on the question's picture: hundredths of the width and of the height of the plot itself, from
    * its top left. The plot is the chart's own box (a 'marked' picture's `[data-marked-chart]`, else its first drawing),
@@ -98,8 +103,8 @@ export type LessonCardData =
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
   | { kind: 'list'; label: string; line: string; rows: Array<{ name: string; line: string }> }
   /**
-   * One question with two or three answers, each with the one line that says why. With `on`, the answers are points to
-   * tap on that one picture, and each needs its `spot`.
+   * One question with two or three answers, each with the one line that says why. With `on`, the answers are tapped on
+   * that one picture: see `LessonAnswerData`.
    */
   | { kind: 'question'; line: string; answers: LessonAnswerData[]; right: string; on?: LessonPicture };
 
@@ -547,8 +552,8 @@ export const TRACKS: Track[] = [
             },
             answers: [
               { value: 'first', label: 'The first week', why: 'That week adds 4, the fastest of the four.', spot: [12, 80] },
-              { value: 'middle', label: 'The middle weeks', why: 'They add 3, then 2: slowing, but not yet the slowest.', spot: [50, 30] },
-              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [86, 12] },
+              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [88, 5] },
+              { value: 'nowhere', label: 'Nowhere, it rises the same each week', says: 'It rises the same each week', why: 'Each week adds less than the one before: 4, 3, 2, then 1.' },
             ],
             right: 'last',
           },
@@ -1065,9 +1070,9 @@ export const TRACKS: Track[] = [
             kind: 'question',
             line: 'Tap the chart where the 50-day average has crossed above the 200-day.',
             answers: [
-              { value: 'under', label: 'The 50 is still under the 200', why: 'It is getting closer, but the lines have not crossed.', picture: { kind: 'sketch', ...AVERAGES_CHECK.under, label: 'The 50-day line starts below the 200-day line and ends below it, closer', caption: 'Made-up shares over the same year' } },
-              { value: 'below', label: 'The 50 has crossed below the 200', why: 'That is the other way round, so look for a 50 that ends on top.', picture: { kind: 'sketch', ...AVERAGES_CHECK.below, label: 'The 50-day line starts above the 200-day line and ends below it', caption: 'Made-up shares over the same year' } },
-              { value: 'above', label: 'The 50 has crossed above the 200', why: 'Averages turn late, so the cross comes after much of the move.', picture: { kind: 'sketch', ...AVERAGES_CHECK.above, label: 'The 50-day line starts below the 200-day line and ends above it', caption: 'Made-up shares over the same year' } },
+              { value: 'under', label: 'The 50-day starts below and ends below, closer', why: 'The 50 is getting closer to the 200, but it is still under it.', picture: { kind: 'sketch', ...AVERAGES_CHECK.under, label: 'The 50-day line starts below the 200-day line and ends below it, closer', caption: 'Made-up shares over the same year' } },
+              { value: 'below', label: 'The 50-day starts above and ends below', why: 'Here the 50 crossed below the 200, so look for a 50 that ends on top.', picture: { kind: 'sketch', ...AVERAGES_CHECK.below, label: 'The 50-day line starts above the 200-day line and ends below it', caption: 'Made-up shares over the same year' } },
+              { value: 'above', label: 'The 50-day starts below and ends above', why: 'Averages turn late, so the cross comes after much of the move.', picture: { kind: 'sketch', ...AVERAGES_CHECK.above, label: 'The 50-day line starts below the 200-day line and ends above it', caption: 'Made-up shares over the same year' } },
             ],
             right: 'above',
           },
@@ -1145,9 +1150,9 @@ export const TRACKS: Track[] = [
             kind: 'question',
             line: 'Tap the share that is still rising, but more slowly.',
             answers: [
-              { value: 'faster', label: 'Still rising, and faster', why: 'Look for one that is still going up, but by less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.faster, label: 'A line that climbs slowly at first and steeply at the end', caption: 'Made-up shares over the same 12 weeks' } },
-              { value: 'slower', label: 'Still rising, but more slowly', why: 'Momentum has faded, and the direction has not changed.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.slower, label: 'A line that climbs steeply at first and flattens near the top', caption: 'Made-up shares over the same 12 weeks' } },
-              { value: 'falling', label: 'Falling', why: 'Look for one that is still going up, but by less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.falling, label: 'A line that goes down from start to end', caption: 'Made-up shares over the same 12 weeks' } },
+              { value: 'faster', label: 'Climbs slowly at first and steeply at the end', why: 'This one is speeding up, so look for one that adds less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.faster, label: 'A line that climbs slowly at first and steeply at the end', caption: 'Made-up shares over the same 12 weeks' } },
+              { value: 'slower', label: 'Climbs steeply at first and flattens near the top', why: 'Momentum has faded, and the direction has not changed.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.slower, label: 'A line that climbs steeply at first and flattens near the top', caption: 'Made-up shares over the same 12 weeks' } },
+              { value: 'falling', label: 'Goes down from start to end', why: 'This one is falling, so look for one that is still going up, but by less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.falling, label: 'A line that goes down from start to end', caption: 'Made-up shares over the same 12 weeks' } },
             ],
             right: 'slower',
           },
@@ -1187,9 +1192,9 @@ export const TRACKS: Track[] = [
             line: 'Tap where the price has been jumpiest.',
             on: { kind: 'sketch', ...BAND_CHECK, label: 'A made-up price in its band from July to December: narrow until August, wider in September, widest in December', caption: 'Made-up figures over six months' },
             answers: [
-              { value: 'narrow', label: 'The band is narrow there', why: 'Narrow means quiet weeks, so look for the widest part.', spot: place(21, 47) },
-              { value: 'wider', label: 'The band is wider there, but not at its widest', why: 'Look for the most room between the two edges.', spot: place(48, 36) },
-              { value: 'widest', label: 'The band is widest there', why: 'Width is what the band measures, and it does not say which way.', spot: place(88, 67) },
+              { value: 'narrow', label: 'August, where the band is narrow', why: 'The band is narrow there, which means quiet weeks.', spot: place(21, 47) },
+              { value: 'wider', label: 'September, where the band is wider', why: 'The band is wider there, but look for the most room between its two edges.', spot: place(48, 36) },
+              { value: 'widest', label: 'December, where the band is widest', why: 'The band is widest there: width is what it measures, and it does not say which way.', spot: place(88, 67) },
             ],
             right: 'widest',
           },
@@ -1324,9 +1329,9 @@ export const TRACKS: Track[] = [
             line: 'Tap where RSI is under 30.',
             on: { kind: 'sketch', ...RSI_CHECK, label: 'A made-up RSI from September to December: over 70 early on, between the lines in October, under 30 in December', caption: 'Made-up figures over three months' },
             answers: [
-              { value: 'over', label: 'RSI is over 70 there', why: 'That is called overbought: the buying has been hard.', spot: placeBeside(31, 5) },
-              { value: 'between', label: 'RSI is between the two lines there', why: 'Between 30 and 70 it is neither overbought nor oversold.', spot: placeBeside(52, 46) },
-              { value: 'under', label: 'The selling has been hard', why: 'That is what oversold describes, and it does not say the fall is over.', spot: placeBeside(86, 87) },
+              { value: 'over', label: 'September, RSI near 95', why: 'RSI is over 70 there, which is called overbought: the buying has been hard.', spot: placeBeside(31, 5) },
+              { value: 'between', label: 'October, RSI near 54', why: 'Between 30 and 70, RSI is neither overbought nor oversold.', spot: placeBeside(52, 46) },
+              { value: 'under', label: 'December, RSI near 13', why: 'The selling has been hard, which is what oversold describes, and it does not say the fall is over.', spot: placeBeside(86, 87) },
             ],
             right: 'under',
           },
@@ -1413,9 +1418,9 @@ export const TRACKS: Track[] = [
             line: 'Tap where MACD is above zero and shrinking.',
             on: { kind: 'sketch', ...MACD_CHECK, label: 'A made-up MACD from September to December: below zero, then above it and growing, then above it and shrinking', caption: 'Made-up figures over three months' },
             answers: [
-              { value: 'below', label: 'MACD is below zero there', why: 'Below zero, the fast average is under the slow one.', spot: place(22, 64) },
-              { value: 'growing', label: 'MACD is above zero there, but growing', why: 'The gap is getting wider, so the move is gaining pace.', spot: place(40, 31) },
-              { value: 'shrinking', label: 'The move is losing pace', why: 'The fast average is still above the slow one, but by less.', spot: place(74, 29) },
+              { value: 'below', label: 'September, below zero', why: 'MACD is below zero there: the fast average is under the slow one.', spot: place(22, 64) },
+              { value: 'growing', label: 'October, above zero and climbing', why: 'The gap is getting wider there, so the move is gaining pace.', spot: place(40, 31) },
+              { value: 'shrinking', label: 'November, above zero and coming down', why: 'The move is losing pace: the fast average is still above the slow one, but by less.', spot: place(74, 29) },
             ],
             right: 'shrinking',
           },
@@ -1552,8 +1557,8 @@ export const TRACKS: Track[] = [
             line: 'Tap the part every indicator is worked out from.',
             on: { kind: 'sketch', ...NOT_KNOWN_CHECK, label: 'A made-up price from September to today, then a blank part for what comes next', caption: 'A made-up share' },
             answers: [
-              { value: 'past', label: 'The prices that already happened', why: 'RSI, MACD and the averages all rearrange that one part, and none of them has part B.', spot: place(30, 28) },
-              { value: 'next', label: 'What comes next', why: 'It has not happened yet, so no indicator has it.', spot: place(81, 50) },
+              { value: 'past', label: 'The prices up to today', why: 'RSI, MACD and the averages all rearrange that one part, and none of them has the part after today.', spot: place(30, 28) },
+              { value: 'next', label: 'The part after today', why: 'That part has not happened yet, so no indicator has it.', spot: place(81, 50) },
             ],
             right: 'past',
           },

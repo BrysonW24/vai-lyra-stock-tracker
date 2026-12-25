@@ -1,32 +1,70 @@
 'use client';
 
+import { Check, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Tag } from '@/components/ScreenKit';
+import { ChartKeys } from '@/components/ScreenKitCharts';
 import { LessonFigure } from '@/components/education/LessonFigure';
+import { LessonSketch } from '@/components/education/LessonSketch';
 import type { LessonAnswerData, LessonPicture } from '@/lib/lessons';
 
 /**
- * Check yourself, answered with pictures. Two ways, both from the question's own data (`src/lib/lessons.ts`):
+ * Check yourself, answered with pictures (learn-lessons-new-instruments-b-v3.html). Two ways, both from the question's
+ * own data (`src/lib/lessons.ts`):
  *
- * - `pictures`: every answer is a small picture to tap (three price lines, three payoff shapes).
- * - `points`: the question has one picture (`on`) and every answer is a point on it (`spot`), measured on the plot
- *   itself, so the days and the key under a chart do not move it.
+ * - `pictures`: every answer is a small picture to tap, three side by side, with a letter under it (or the answer's
+ *   `says`). The answer's words are not printed: they would give the picture away.
+ * - `points`: the question has one picture (`on`) and an answer with a `spot` is a ring to tap on it, measured on the
+ *   plot itself. An answer with no spot ("It never fills") is a row under the picture.
  *
- * Each option is a real button, 44px or more, named by the answer's `label`: the pictures themselves are silent, so a
- * screen reader hears the name and not three charts. A tap shows the answer's one-line why under the options, and its
- * `shows` picture when it has one: the same picture drawn again with the mistake marked. The right option is marked once
- * anything is picked. No score, and nothing is kept: the reader may tap another, as with the written answers.
+ * Each option is a real button, 44px or more, named by the answer's `label`; the pictures are silent. A tap marks that
+ * option with a cross or a tick, never colour alone, and a card under the answers says "Not this one" or "Right" and
+ * why. A picture answer's `shows` is drawn in that card; a point answer's `shows` takes the place of the question's own
+ * picture, with the mistake marked on it. A wrong tap does not give the right answer away, so the reader can try again.
+ * No score, and nothing is kept.
  */
 export type AnswerMode = 'pictures' | 'points' | 'words';
 
-/** How a question is answered. Anything short of a full set of pictures or points falls back to the written answers. */
+/** How a question is answered. A half-made set falls back to the written answers; `lesson-picture-answers.test` fails it. */
 export function answerMode(card: { answers: LessonAnswerData[]; on?: LessonPicture }): AnswerMode {
-  if (card.on && card.answers.every((answer) => answer.spot)) return 'points';
-  if (!card.on && card.answers.every((answer) => answer.picture)) return 'pictures';
-  return 'words';
+  if (card.on) return card.answers.some((answer) => answer.spot) && card.answers.every((answer) => !answer.picture) ? 'points' : 'words';
+  return card.answers.every((answer) => answer.picture && !answer.spot) ? 'pictures' : 'words';
 }
 
 const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
+const EDGE = { open: 'ring-1 ring-inset ring-line-strong', wrong: 'ring-2 ring-inset ring-negative', right: 'ring-2 ring-inset ring-positive' } as const;
+type Marked = keyof typeof EDGE;
+
+/** The tick or the cross in a small disc: the mark a tap leaves, so the answer is never colour alone. */
+function Mark({ kind, className = '' }: { kind: 'wrong' | 'right'; className?: string }) {
+  const Icon = kind === 'right' ? Check : X;
+  return (
+    <span aria-hidden data-answer-mark={kind} className={`flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 bg-panel ${kind === 'right' ? 'border-positive text-positive' : 'border-negative text-negative'} ${className}`}>
+      <Icon size={10} strokeWidth={3} />
+    </span>
+  );
+}
+
+/**
+ * The small shape in a tile: no scale, no words, since a tile is about 80px wide. A price line is drawn between its own
+ * top and bottom marks, so three tiles with the same marks share one scale. A sketch is drawn without its words. Any
+ * other kind is drawn as the lesson draws it.
+ */
+function TileShape({ picture }: { picture: LessonPicture }) {
+  if (picture.kind === 'line' && picture.points.length > 1) {
+    const top = picture.marks[0] ?? Math.max(...picture.points);
+    const foot = picture.marks.at(-1) ?? Math.min(...picture.points);
+    const y = (value: number) => (top === foot ? 30 : 6 + ((top - value) / (top - foot)) * 48);
+    const d = picture.points.map((value, at) => `${at === 0 ? 'M' : 'L'}${(2 + (at / (picture.points.length - 1)) * 78).toFixed(1)} ${y(value).toFixed(1)}`).join(' ');
+    return (
+      <svg data-tile-shape viewBox="0 0 82 60" className="block h-auto w-full overflow-visible">
+        <path d={d} fill="none" className="stroke-ink" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (picture.kind === 'sketch') return <LessonSketch size={picture.size} parts={picture.parts} label={picture.label} silent />;
+  return <LessonFigure picture={picture} short bare />;
+}
 
 type Plot = { left: number; top: number; width: number; height: number };
 
@@ -48,9 +86,16 @@ export function LessonPictureAnswers({
   on?: LessonPicture;
 }) {
   const chosen = answers.find((answer) => answer.value === picked) ?? null;
-  const answered = picked !== null;
-  const spoken = (answer: LessonAnswerData) => (answered && answer.value === right ? `${answer.label}, the right answer` : answer.label);
-  const caption = on?.caption ?? answers[0]?.picture?.caption;
+  const marked = (answer: LessonAnswerData): Marked => (picked !== answer.value ? 'open' : answer.value === right ? 'right' : 'wrong');
+  const spoken = (answer: LessonAnswerData) => {
+    const how = marked(answer);
+    return how === 'open' ? answer.label : `${answer.label}, ${how === 'right' ? 'right' : 'not this one'}`;
+  };
+  // A point answer's redrawn picture stands where the question's own picture stood.
+  const shown = on ? (chosen?.shows ?? on) : undefined;
+  const caption = shown?.caption ?? answers[0]?.picture?.caption;
+  const first = on ? undefined : answers[0]?.picture;
+  const tileKeys = first?.kind === 'sketch' ? first.keys : undefined;
   const sheet = useRef<HTMLDivElement>(null);
   const [plot, setPlot] = useState<Plot | null>(null);
 
@@ -71,75 +116,89 @@ export function LessonPictureAnswers({
     const watch = new ResizeObserver(measure);
     watch.observe(box);
     return () => watch.disconnect();
-  }, [on]);
+  }, [shown]);
+
+  const press = (answer: LessonAnswerData) => ({ type: 'button' as const, 'aria-label': spoken(answer), 'aria-pressed': picked === answer.value, onClick: () => onPick(answer.value) });
 
   return (
     <div data-picture-answers={on ? 'points' : 'pictures'}>
-      {on ? (
-        <div role="group" aria-label={label} className="terminal-panel rounded-card p-[16px]">
-          <div ref={sheet} className="relative">
-            {/* Nobody presses or hears the picture: the points carry the names. */}
-            <span aria-hidden className="pointer-events-none block">
-              <LessonFigure picture={on} bare />
-            </span>
-            {answers.map((answer, index) => {
-              const [x, y] = answer.spot!;
-              const isOn = picked === answer.value;
-              const isRight = answered && answer.value === right;
+      <div role="group" aria-label={label} className="terminal-panel rounded-card p-[16px]">
+        {shown ? (
+          <>
+            <div ref={sheet} className="relative">
+              {/* Nobody presses or hears the picture: the rings carry the names. */}
+              <span aria-hidden className="pointer-events-none block">
+                <LessonFigure picture={shown} bare />
+              </span>
+              {answers.map((answer) => {
+                if (!answer.spot) return null;
+                const [x, y] = answer.spot;
+                const how = marked(answer);
+                return (
+                  <button
+                    key={answer.value}
+                    {...press(answer)}
+                    data-answer-spot={how}
+                    style={plot ? { left: plot.left + (x / 100) * plot.width, top: plot.top + (y / 100) * plot.height } : { left: `${x}%`, top: `${y}%` }}
+                    className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-offset-2 ${RING} ${
+                      how === 'open' ? 'border-[1.5px] border-dashed border-blue bg-blue-tint/70' : how === 'right' ? 'bg-positive text-panel' : 'bg-negative text-panel'
+                    }`}
+                  >
+                    {how === 'open' ? <span aria-hidden className="h-[9px] w-[9px] rounded-full border-2 border-ink bg-panel" /> : how === 'right' ? <Check aria-hidden size={20} strokeWidth={3} /> : <X aria-hidden size={20} strokeWidth={3} />}
+                  </button>
+                );
+              })}
+            </div>
+            {answers.some((answer) => !answer.spot) ? (
+              <ul className="mt-[8px] grid gap-[8px]">
+                {answers.map((answer) => {
+                  if (answer.spot) return null;
+                  const how = marked(answer);
+                  return (
+                    <li key={answer.value}>
+                      <button {...press(answer)} data-answer-row={how} className={`flex min-h-[48px] w-full items-center justify-center gap-[8px] rounded-control px-[12px] text-small font-semibold text-ink ${EDGE[how]} -outline-offset-2 ${RING}`}>
+                        {answer.says ?? answer.label}
+                        {how === 'open' ? null : <Mark kind={how} />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <ul className="grid grid-cols-3 gap-[8px]">
+            {answers.map((answer, place) => {
+              const how = marked(answer);
               return (
-                <button
-                  key={answer.value}
-                  type="button"
-                  aria-label={spoken(answer)}
-                  aria-pressed={isOn}
-                  onClick={() => onPick(answer.value)}
-                  style={plot ? { left: plot.left + (x / 100) * plot.width, top: plot.top + (y / 100) * plot.height } : { left: `${x}%`, top: `${y}%` }}
-                  className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-sub font-semibold tabular-nums outline-offset-2 ${RING} ${
-                    isRight ? 'border-positive bg-positive-tint text-positive' : isOn ? 'border-blue bg-blue-tint text-ink' : 'border-line-strong bg-panel text-ink'
-                  }`}
-                >
-                  {index + 1}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <div role="group" aria-label={label}>
-          <ul className="grid gap-[8px] sm:grid-cols-3">
-            {answers.map((answer) => {
-              const isOn = picked === answer.value;
-              const isRight = answered && answer.value === right;
-              return (
-                <li key={answer.value} className={`relative rounded-card border p-[12px] ${isOn ? 'border-blue bg-blue-tint' : 'border-line-strong bg-panel'}`}>
+                <li key={answer.value} data-answer-tile={how} className={`relative grid min-h-[88px] content-start justify-items-center gap-[4px] rounded-control p-[6px] ${EDGE[how]}`}>
                   {/* Silent: the button over it carries the name, and the caption is said once under the set. */}
-                  <span aria-hidden className="pointer-events-none block">
-                    <LessonFigure picture={answer.picture!} short bare />
+                  <span aria-hidden className="pointer-events-none block w-full">
+                    <TileShape picture={answer.picture!} />
                   </span>
-                  <span aria-hidden className="mt-[8px] flex min-h-[24px] items-center justify-between gap-[8px] text-body font-semibold text-ink">
-                    {answer.label}
-                    {isRight ? <Tag kind="good">Yes</Tag> : null}
+                  <span aria-hidden className="text-center text-small font-semibold text-ink-2">
+                    {answer.says ?? 'ABC'[place] ?? String(place + 1)}
                   </span>
-                  {/* The whole box is the button: it lies over the picture and its name, and is what a reader hears. */}
-                  <button type="button" aria-label={spoken(answer)} aria-pressed={isOn} onClick={() => onPick(answer.value)} className={`absolute inset-0 min-h-11 rounded-card -outline-offset-2 ${RING}`} />
+                  {how === 'open' ? null : <Mark kind={how} className="absolute right-[4px] top-[4px]" />}
+                  {/* The whole tile is the button: it lies over the picture and its letter, and is what a reader hears. */}
+                  <button {...press(answer)} className={`absolute inset-0 min-h-11 rounded-control -outline-offset-2 ${RING}`} />
                 </li>
               );
             })}
           </ul>
-        </div>
-      )}
+        )}
+        {/* A tile draws no words, so what its colours stand for is said once, under the set. */}
+        {tileKeys ? <div className="mt-[8px]"><ChartKeys label="Lines in the pictures" keys={tileKeys} /></div> : null}
+      </div>
       {caption ? <p className="mt-[4px] text-xs text-ink-3">{caption}</p> : null}
       {/* Always in the page, so a screen reader hears the reply when it arrives. */}
       <div role="status" className="mt-[12px]">
         {chosen ? (
           <section data-answer-reply className="terminal-panel rounded-card p-[16px]">
-            <p className="flex flex-wrap items-center gap-[8px] text-body font-semibold text-ink">
-              {chosen.value === right ? null : <Tag kind="caution">Not quite</Tag>}
-              {chosen.label}
-            </p>
-            <p className="mt-[4px] text-sub text-ink-2">{chosen.why}</p>
-            {chosen.shows ? (
-              <div className="mt-[12px]">
+            <p>{chosen.value === right ? <Tag kind="good">Right</Tag> : <Tag kind="plain">Not this one</Tag>}</p>
+            <p className="mt-[8px] text-body text-ink">{chosen.why}</p>
+            {chosen.shows && !on ? (
+              <div className="mt-[16px]">
                 <LessonFigure picture={chosen.shows} />
               </div>
             ) : null}

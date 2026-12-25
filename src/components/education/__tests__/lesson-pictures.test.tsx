@@ -144,8 +144,13 @@ describe('a picture-first lesson', () => {
     expect(taps()).toHaveLength(options);
     for (const [place, answer] of question.answers.entries()) {
       fireEvent.click(taps()[place]!);
-      expect(within(screen.getByRole('status')).getByText(answer.why)).toBeTruthy();
+      const reply = within(screen.getByRole('status'));
+      expect(reply.getByText(answer.why)).toBeTruthy();
+      expect(reply.getByText(answer.value === question.right ? 'Right' : 'Not this one')).toBeTruthy();
     }
+    // Two lines in a tile need their key, said once for the three.
+    const keys = screen.queryAllByRole('list', { name: 'Lines in the pictures' }).map((list) => list.textContent);
+    expect(keys).toEqual(n === 2 && trackId === 'reading-a-chart' ? ['50-day200-day'] : []);
   });
 
   it('shades each four weeks of the rise from where they began, the last far smaller', () => {

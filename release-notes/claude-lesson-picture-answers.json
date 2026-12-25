@@ -2,7 +2,7 @@
   "title": "Check yourself, answered with pictures",
   "highlights": [
     "A lesson's question can now be answered by tapping a small picture, or a point on one picture.",
-    "A wrong tap says why and can draw the picture again with the mistake marked.",
+    "A tap is marked with a tick or a cross and says why; a wrong tap does not give the answer away.",
     "Two lessons use it first: Price and momentum, and Speed and change of speed."
   ],
   "bump": "minor"
