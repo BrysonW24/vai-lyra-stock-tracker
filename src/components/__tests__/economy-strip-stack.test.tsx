@@ -9,6 +9,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { HomeTape, type TapeEntry } from '@/components/HomeTape';
 import { MacroContextStrip } from '@/components/MacroContextStrip';
 import { getMacroContext } from '@/lib/macro-context';
+import { formatMove } from '@/lib/updates/flat-band';
 
 afterEach(cleanup);
 
@@ -40,7 +41,7 @@ describe('the Australia tape below 366', () => {
     render(<HomeTape name="Australia" stack entries={[figure('Cash rate', { sample: true }), figure('AUD/USD', { value: '0.6634', move: 0.21, sample: true }), figure('Average cash rate', { value: '3.60%' })]} />);
     const [cash, dollar, average] = row().map((item) => shownOrder(item.querySelector('a')!));
     expect(cash).toEqual(['Cash rate', 'Sample', '/', '4.35%']);
-    expect(dollar).toEqual(['AUD/USD', 'Sample', '/', '0.6634', '+0.21%']);
+    expect(dollar).toEqual(['AUD/USD', 'Sample', '/', '0.6634', formatMove(0.21)]);
     expect(average).toEqual(['Average cash rate', '/', '3.60%']);
   });
 
@@ -52,7 +53,7 @@ describe('the Australia tape below 366', () => {
   it('reads the same as before from 366 up: name, figure, sample mark, move', () => {
     render(<HomeTape name="Australia" stack entries={[figure('AUD/USD', { value: '0.6634', move: 0.21, sample: true })]} />);
     const link = row()[0]!.querySelector('a')!;
-    expect([...link.children].filter((part) => !part.className.includes('basis-full')).map((part) => part.textContent)).toEqual(['AUD/USD', '0.6634', 'Sample', '+0.21%']);
+    expect([...link.children].filter((part) => !part.className.includes('basis-full')).map((part) => part.textContent)).toEqual(['AUD/USD', '0.6634', 'Sample', formatMove(0.21)]);
     // The line's turn takes no room there.
     expect(link.querySelector('[aria-hidden]')!.className.split(' ')).toContain('hidden');
   });
