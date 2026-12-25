@@ -24,6 +24,11 @@ written from facts the app actually served. One session per run; the next firing
 A session the app never served (a holiday, a day it was down) is skipped, and an app that fails
 part-way through the look stops the run before anything is published.
 
+SAVED ONLY. When the app's shared store does not answer, the app checks the read as usual and keeps
+it in its database, where the Updates page finds it (`savedOnly` in its answer). Readers have their
+read, but something is wrong, so the run ends as a failure once the read is out: a fault that only
+ever finished green would be seen by nobody.
+
 The log carries counts, labels and reasons only - never the read, a figure or a URL: this
 repository's Actions logs are public.
 
@@ -303,6 +308,9 @@ def main() -> int:
     # Scored once it is out: a read the app refused is not a read anyone saw.
     report(score, logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
     capture_read(read, score, kept_by_app=bool(answer.get("prose")))
+    if answer.get("savedOnly"):
+        LOGGER.error("the read is published, but only to the app's saved copy: its shared store did not answer - failing the run so the fault is seen")
+        return 1
     return 0
 
 
