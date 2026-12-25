@@ -159,6 +159,17 @@ describe('How Lyra handles your data, on its own page', () => {
     expect(card.textContent).toContain('and it is never stored.');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How Lyra handles your data');
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account/data');
+    // Solo has no account for anyone to read, and its own words say what is sent.
+    expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
+    expect(document.body.textContent).not.toContain('The people who run Lyra');
+  });
+
+  it('with accounts says under the card who else can read it, with the way to the privacy policy', async () => {
+    configured = true;
+    await words();
+    const link = screen.getByRole('link', { name: 'Privacy policy' });
+    expect(link.getAttribute('href')).toBe('/privacy');
+    expect(link.closest('p')?.textContent).toBe('The people who run Lyra can read some of it to run the service, and Ask sends some of it to an AI service. Privacy policy');
   });
 
   it('with accounts keeps the account words whole', async () => {

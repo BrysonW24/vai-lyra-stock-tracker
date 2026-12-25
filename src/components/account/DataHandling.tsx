@@ -1,5 +1,6 @@
 'use client';
 
+import { SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
@@ -14,6 +15,14 @@ export const DATA_HANDLING_LABEL = 'How Lyra handles your data';
  * Data and privacy's foot, How Lyra handles your data, and the last step of setup.
  */
 export const PRIVATE_TO_YOU = 'Private to you.';
+
+/**
+ * With an account, what "Private to you." does not mean, as the privacy policy sets out in full: other users cannot
+ * read a reader's data, the people who run Lyra can read some of it, and Ask sends some of it to an AI service.
+ */
+export const WHO_ELSE_CAN_READ = 'The people who run Lyra can read some of it to run the service, and Ask sends some of it to an AI service.';
+export const PRIVACY_POLICY_HREF = '/privacy';
+export const PRIVACY_POLICY_LABEL = 'Privacy policy';
 
 /**
  * The privacy words, whole: what is kept on the device, what is saved to the account and what is sent
@@ -40,7 +49,8 @@ export function dataHandlingWords(solo: boolean): string[] {
  * How Lyra handles your data"). One card of words and the way back to Data and privacy.
  */
 export function DataHandling() {
-  const [first, ...rest] = dataHandlingWords(!isSupabaseConfigured());
+  const solo = !isSupabaseConfigured();
+  const [first, ...rest] = dataHandlingWords(solo);
   return (
     <div className="mx-auto max-w-xl space-y-2.5">
       <PageHeader backHref="/account/data" title={DATA_HANDLING_LABEL} />
@@ -49,6 +59,8 @@ export function DataHandling() {
           <Sentences plain headline={first} lines={rest} />
         </p>
       </section>
+      {/* Solo's own words already say what is sent and when; it has no account for anyone to read. */}
+      {solo ? null : <SourceLine words={WHO_ELSE_CAN_READ} href={PRIVACY_POLICY_HREF} linkLabel={PRIVACY_POLICY_LABEL} />}
     </div>
   );
 }

@@ -1,0 +1,7 @@
+{
+  "title": "How Lyra handles your data says who else can read it",
+  "highlights": [
+    "With an account, the page now says that the people who run Lyra can read some of your data to run the service, and that Ask sends some of it to an AI service. A link goes to the privacy policy, which sets it out in full."
+  ],
+  "bump": "patch"
+}
