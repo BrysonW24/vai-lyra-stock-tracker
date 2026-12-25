@@ -65,6 +65,6 @@ describe('the idea', () => {
     expect(pick({ data: { mode: 'demo', unavailable: false, signals, watchlist: [], portfolio: [] } })).toBeNull();
     expect(pick({ data: { mode: 'solo', unavailable: false, signals, watchlist: [], portfolio: [] } })).toBeNull();
     expect(pick({ data: { mode: 'supabase', unavailable: true, signals, watchlist: [], portfolio: [] } })).toBeNull();
-    expect(pick({ data: { mode: 'supabase', unavailable: false, signals: [strong('TOP', { status: 'watch' })], watchlist: [], portfolio: [] } })).toBeNull();
+    expect(pick({ data: { mode: 'supabase', unavailable: false, signals: [strong('TOP', { status: 'watchlist_setup' })], watchlist: [], portfolio: [] } })).toBeNull();
   });
 });
