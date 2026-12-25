@@ -6,7 +6,6 @@ import { GoalSetup } from '@/components/goal/GoalSetup';
 import { NoAccountGoal } from '@/components/goal/NoGoal';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
-import { getFxRatesLive } from '@/lib/market-context-live';
 import { goalNow, moneyUnread } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { draftFrom } from '@/lib/goal-setup';
@@ -17,8 +16,8 @@ export const dynamic = 'force-dynamic';
 
 /** goal-setup-v3.html: what the reader is aiming for, and the growth it needs. */
 export default async function SetGoalPage() {
-  const [data, saved, constraints, fx] = await Promise.all([getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null), getFxRatesLive().catch(() => null)]);
-  const now = goalNow(data.portfolio, constraints, fx);
+  const [data, saved, constraints] = await Promise.all([getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null)]);
+  const now = goalNow(data.portfolio, constraints, data.fx ?? null);
   const currency = constraints?.baseCurrency ?? null;
   // What they have now, when it is all in the account's currency and all of it was read.
   const haveNow = data.unavailable || now.currency !== currency ? null : now;

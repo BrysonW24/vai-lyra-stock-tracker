@@ -144,8 +144,8 @@ describe('Home on a laptop, with the reader\'s own money first (24 Dec)', () => 
     const stacks = homeStacks(['book', 'needs-you', 'markets-tape', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts']);
     expect(stacks.lead).toEqual(['book', 'needs-you']);
     expect(stacks.top).toEqual(['markets-tape']);
-    expect(stacks.left).toEqual(['setups', 'coming-up', 'alerts']);
-    expect(stacks.right).toEqual(['watching', 'telegram', 'movers']);
+    expect(stacks.left).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
+    expect(stacks.right).toEqual(['watching', 'movers']);
     expect(stacks.bottom).toEqual(['news-tape']);
   });
 
