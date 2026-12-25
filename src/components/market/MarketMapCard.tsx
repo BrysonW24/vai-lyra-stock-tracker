@@ -151,7 +151,7 @@ export function MarketMapPending() {
 /** The prices could not be read: nothing older is drawn as if it were today's. */
 export function MarketMapFailed({ lastRead }: { lastRead?: string | null }) {
   return (
-    <div data-market-map-failed className="grid gap-[12px]">
+    <div data-market-map-failed className="terminal-panel grid gap-[12px] rounded-panel p-[16px]">
       <Notice kind="trouble" headline="Today's prices did not load." lines={['Nothing is shown in its place.']} facts={lastRead ? [`Last good read ${lastRead}`] : undefined} />
       <TryAgain />
     </div>
