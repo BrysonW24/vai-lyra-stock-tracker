@@ -123,7 +123,7 @@ test('a made-up page that sends the reader to the front door is a fault, not a p
   expect(report.faults).toEqual([{ what: 'sent away', path: [HOME], detail: `${HOME} sends the signed in reader to /welcome` }]);
 });
 
-test('a connection the server was closing anyway is not a fault, and a page that drops its reader is', async ({ page: tab }) => {
+test('a made-up server closing a quiet connection is not a fault, and a page that drops its reader is', async ({ page: tab }) => {
   // Resets /asked on a connection that has already carried a request, as a server does when it closes a quiet one just as
   // the next request arrives. Resets /drops every time.
   const used = new WeakSet<object>();
