@@ -69,10 +69,11 @@ export function inAustralianDollars(holdings: PortfolioHolding[], closes: Closes
     const now = rateOn(rates, lastDay);
     // A purchase with no date keeps today's rate for its cost: the card leaves it out of "since bought" by its date.
     const then = holding.purchaseDate ? at(rates, holding.purchaseDate) : now?.audPerUsd ?? null;
-    // Only a dividend this lot was paid, from its purchase to the day it is valued, needs a rate.
+    // Only a dividend this lot was paid, from its purchase to the day it is valued, needs a rate. A lot with no
+    // purchase date is never counted a dividend, so it needs none.
     const known = actions?.[holding.symbol];
     const bought = holding.purchaseDate?.slice(0, 10) ?? '';
-    const unpriced = known?.currency === 'USD' && known.dividends.some(({ exDate }) => exDate >= bought && exDate <= lastDay && at(rates, exDate) === null);
+    const unpriced = Boolean(holding.purchaseDate) && known?.currency === 'USD' && known.dividends.some(({ exDate }) => exDate >= bought && exDate <= lastDay && at(rates, exDate) === null);
     if (!now || then === null || unpriced) {
       leftOut.push({ symbol: holding.symbol, why: 'rate' });
       continue;

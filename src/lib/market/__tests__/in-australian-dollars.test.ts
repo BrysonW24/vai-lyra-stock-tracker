@@ -82,6 +82,14 @@ describe('a book in both currencies, in Australian dollars', () => {
     expect(inAustralianDollars([held({})], null, market(), actions, gap)!.leftOut).toEqual([{ symbol: 'NVDA', why: 'rate' }]);
   });
 
+  it('keeps a holding with no purchase date whatever its old dividends: none is ever counted for it', () => {
+    const actions = { NVDA: { currency: 'USD', splits: [], closes: {}, dividends: [{ exDate: '2026-08-12', amount: 10 }] } } as unknown as ActionsBySymbol;
+    const own = inAustralianDollars([held({ purchaseDate: undefined })], closes, market(), actions, rates)!;
+    expect(own.leftOut).toEqual([]);
+    expect(own.holdings.map((holding) => holding.symbol)).toEqual(['NVDA']);
+    expect(own.actions?.NVDA?.dividends).toEqual([]);
+  });
+
   it('two lots of one share: the lot with a rate keeps its line and dividends when the other lot has none', () => {
     const actions = { NVDA: { currency: 'USD', splits: [], closes: {}, dividends: [{ exDate: '2026-12-02', amount: 10 }] } } as unknown as ActionsBySymbol;
     const own = inAustralianDollars([held({}), held({ purchaseDate: '2026-10-01' })], closes, market(), actions, rates)!;
