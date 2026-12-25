@@ -57,7 +57,7 @@ for (const width of [320, 375, 430]) {
     await shot('goal-and-risk');
     await page.getByRole('button', { name: 'Save answers' }).click();
     await expect(page).toHaveURL(/localhost:\d+\/$/);
-    // A first visit opens the quick tour over Home, and the setup row waits until it is closed.
+    // A first visit opens the quick tour over Home, with the setup row already in place under it.
     await page.getByRole('button', { name: 'Skip tour' }).click();
     for (const visit of ['saved', 'reloaded']) {
       if (visit === 'reloaded') await page.reload();

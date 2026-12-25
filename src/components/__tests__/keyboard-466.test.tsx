@@ -153,6 +153,48 @@ describe('the Quick tour', () => {
   });
 });
 
+describe('the page under an open panel', () => {
+  const layout = (shown: number) => Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: shown });
+  afterEach(() => {
+    delete (document.documentElement as { clientWidth?: number }).clientWidth;
+    document.body.removeAttribute('style');
+  });
+
+  it('keeps the room its scroll bar took, so nothing moves sideways, and gives it back on closing', () => {
+    layout(window.innerWidth - 8);
+    document.body.style.paddingRight = '4px';
+    render(<ProductTour />);
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.style.paddingRight).toBe('12px');
+    press('Escape');
+    expect(document.body.style.overflow).toBe('');
+    expect(document.body.style.paddingRight).toBe('4px');
+  });
+
+  it('measures the bar before the panel is on the page: measured after, Safari leaves the cover short of the screen', () => {
+    const panelWasThere: boolean[] = [];
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      get: () => {
+        panelWasThere.push(document.querySelector('[role="dialog"]') !== null);
+        return window.innerWidth - 8;
+      },
+    });
+    render(<ProductTour />);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(document.body.style.paddingRight).toBe('8px');
+    expect(panelWasThere.length).toBeGreaterThan(0);
+    expect(panelWasThere).not.toContain(true);
+  });
+
+  it('adds nothing on a phone, where the bar takes no room', () => {
+    layout(window.innerWidth);
+    render(<ProductTour />);
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.style.paddingRight).toBe('');
+  });
+});
+
 describe('the search box', () => {
   it('marks focus with a solid blue edge, not a half-strength one', () => {
     render(<TickerQuickSearch />);
