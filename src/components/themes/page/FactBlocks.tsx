@@ -53,9 +53,10 @@ export function Lines({ said }: { said: Said }) {
   return linesOf(said).map((line, at) => <Fragment key={line}>{at > 0 ? ' ' : ''}<span className="block text-pretty">{line}</span></Fragment>);
 }
 
-function Words({ title, second, children }: { title: string; second?: Said; children?: ReactNode }) {
+/** `whole`: never narrower than its longest word, so what stands beside it gives way before a word breaks in two. */
+function Words({ title, second, children, whole = false }: { title: string; second?: Said; children?: ReactNode; whole?: boolean }) {
   return (
-    <span className="min-w-0 flex-1">
+    <span className={`flex-1 ${whole ? 'min-w-min' : 'min-w-0'}`}>
       <span className="block break-words text-body font-semibold leading-[1.3] text-ink">{title}</span>
       {second ? <span className="block text-small text-ink-3"><Lines said={second} /></span> : null}
       {children}
@@ -112,10 +113,10 @@ function FactRowLine({ row, group }: { row: FactRow<string>; group: TileGroup })
             <span>{row.when.bottom}</span>
           </span>
         ) : null}
-        <Words title={row.title} second={row.second} />
+        <Words title={row.title} second={row.second} whole />
         {row.value || row.valueNote || row.tag ? (
-          <span className="shrink-0 text-right">
-            {row.value ? <b className="block whitespace-nowrap text-body tabular-nums text-ink">{row.value}</b> : null}
+          <span className="text-right">
+            {row.value ? <b className="block text-body tabular-nums text-ink">{row.value}</b> : null}
             {row.valueNote ? <span className="block text-small text-ink-3">{row.valueNote}</span> : null}
             {row.tag ? <Tag kind={row.tag.kind}>{row.tag.label}</Tag> : null}
           </span>
