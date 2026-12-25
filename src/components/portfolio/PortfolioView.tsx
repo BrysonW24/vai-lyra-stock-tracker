@@ -702,6 +702,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         noOpen={noOpenWords(holding)}
         onBack={closeHolding}
         onLog={soloMode ? () => setLogFor(symbol) : undefined}
+        logHref={!soloMode && !readOnly ? '/trades' : undefined}
         onRemove={readOnly ? undefined : () => {
           closeHolding();
           handleRemove(holding);
@@ -1236,7 +1237,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             : noOpenWords(holding) && <p className="text-ink-3">{noOpenWords(holding)}</p>}
                           {!readOnly && <RowActions>
                             <TextAction ariaLabel={`${planLabel} for ${holding.symbol}`} label={planLabel} onClick={() => openPlan(holding.symbol)} />
-                            {soloMode && <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} />}
+                            {soloMode ? <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} /> : (
+                              // An account's trades are logged on the trade log page, which opens its form on this name.
+                              <HandsOver to="trade" symbol={holding.symbol} className="inline-flex">
+                                <TextAction href="/trades" label="Log a trade" ariaLabel={`Log a trade in ${holding.symbol}`} />
+                              </HandsOver>
+                            )}
                             <HandsOver to="edit-holding" symbol={holding.symbol} className="inline-flex">
                               <TextAction href="/holdings" label="Edit" />
                             </HandsOver>

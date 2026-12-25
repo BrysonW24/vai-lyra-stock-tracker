@@ -111,6 +111,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TickerDetail
           signal={signal}
           watching={Boolean(watch)}
+          // Portfolio shows the trade check beside an account's holdings, so the link is offered only when there is one.
+          tradeCheck={data.mode === 'supabase' && data.lookAround !== true && data.portfolio.length > 0}
           series={history.series}
           chartLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
           paid={data.mode === 'supabase' ? pricePaid(held, signal.symbol, history.series?.currency) : null}
