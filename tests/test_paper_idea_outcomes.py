@@ -9,11 +9,11 @@ BOUGHT = "2026-12-01T15:00:00+00:00"
 
 
 def series(count, base, step):
-    """Weekday closes after the buy, each `step` above the last."""
+    """A close for each trading day after the buy, each `step` above the last. New York is shut on 25 December."""
     closes, day = [], date(2026, 12, 1)
     while len(closes) < count:
         day += timedelta(days=1)
-        if day.weekday() < 5:
+        if day.weekday() < 5 and day != date(2026, 12, 25):
             closes.append((day.isoformat(), base + step * (len(closes) + 1)))
     return closes
 
@@ -143,14 +143,29 @@ def test_a_share_split_since_the_buy_does_not_read_as_a_loss():
     assert client.updates["t1"]["return_5d"] == 5.0
 
 
-def test_an_unread_index_does_not_hold_back_the_share_nor_the_share_the_index():
+def test_neither_the_share_nor_the_index_is_kept_without_the_other():
     client = Client([idea()])
-    label_pretend_buys(client, History({"ZZZQ": BOTH["ZZZQ"]}), NOW)
-    assert client.updates["t1"]["return_5d"] == 5.0 and "index_return_5d" not in client.updates["t1"]
+    assert label_pretend_buys(client, History({"ZZZQ": BOTH["ZZZQ"]}), NOW) == 0
 
     client = Client([idea(paper_trade_id="unread"), idea(paper_trade_id="read", symbol="YYYQ")])
-    label_pretend_buys(client, History({"YYYQ": BOTH["ZZZQ"], "QQQ": BOTH["QQQ"]}), NOW)
-    assert client.updates["unread"]["index_return_5d"] == 5.0 and "return_5d" not in client.updates["unread"]
+    assert label_pretend_buys(client, History({"YYYQ": BOTH["ZZZQ"], "QQQ": BOTH["QQQ"]}), NOW) == 1
+    assert list(client.updates) == ["read"]
+
+
+@pytest.mark.parametrize("lost", ["ZZZQ", "QQQ"])
+def test_a_result_day_lost_for_either_one_keeps_neither_and_the_next_result_still_comes(lost):
+    # The 8th is the fifth trading day after the buy.
+    history = {**BOTH, lost: [(day, close) for day, close in BOTH[lost] if day != "2026-12-08"]}
+    client = Client([idea()])
+    label_pretend_buys(client, History(history), NOW)
+    assert client.updates["t1"] == {"return_20d": 20.0, "index_return_20d": 20.0, "results_updated_at": NOW.isoformat()}
+
+
+def test_a_day_lost_before_the_result_moves_neither_to_another_day():
+    history = {**BOTH, "ZZZQ": [(day, close) for day, close in BOTH["ZZZQ"] if day != "2026-12-03"]}
+    client = Client([idea()])
+    label_pretend_buys(client, History(history), NOW)
+    assert (client.updates["t1"]["return_5d"], client.updates["t1"]["index_return_5d"]) == (5.0, 5.0)
 
 
 def test_no_index_result_is_made_up_when_its_price_was_never_read():
