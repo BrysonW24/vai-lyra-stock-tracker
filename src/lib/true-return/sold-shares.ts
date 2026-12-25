@@ -48,7 +48,7 @@ export interface SoldParcel extends SaleIdentity {
 
 /** Dates only: whether a gain is taxed, and how, is for the reader and their accountant. */
 export interface SoldTax {
-  /** Twelve months after the purchase. The capital gains discount asks for a sale after this day. */
+  /** Twelve months after the purchase. Capital gains tax counts 12 months held from the day after this (the discount until 30 June 2027, indexation from 1 July 2027). */
   twelveMonthsOn: string;
   /** Sold after that day. */
   heldOverTwelveMonths: boolean;

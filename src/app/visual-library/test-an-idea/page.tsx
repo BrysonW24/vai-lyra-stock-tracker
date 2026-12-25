@@ -24,12 +24,12 @@ export default async function VisualLibraryTestAnIdeaPage() {
           <LoopGoalCard goal={LOOP_EXAMPLE_GOAL.ahead} />
           <LoopIdeaCard read={LOOP_EXAMPLE_IDEA} trying={false} action={tryIt} />
           <LoopTryingCard state="ready" rows={LOOP_EXAMPLE_TRYING} />
-          <LoopPaidCard state="ready" result={LOOP_EXAMPLE_PAID.yes} counts="2 ahead, 1 behind" />
+          <LoopPaidCard state="ready" result={LOOP_EXAMPLE_PAID.yes} counts="2 ahead, 1 behind" countsTo="2026-12-22" />
         </div>
         <div data-loop-frame="behind" className="space-y-[16px]">
           <LoopGoalCard goal={LOOP_EXAMPLE_GOAL.behind} />
           <LoopIdeaCard read={LOOP_EXAMPLE_IDEA} trying action={tryIt} />
-          <LoopPaidCard state="ready" result={LOOP_EXAMPLE_PAID.no} counts="1 ahead, 2 behind" />
+          <LoopPaidCard state="ready" result={LOOP_EXAMPLE_PAID.no} counts="1 ahead, 2 behind" countsTo="2026-12-22" />
         </div>
         <div data-loop-frame="first" className="space-y-[16px]">
           <LoopSteps on={[false, false, false, false]} />

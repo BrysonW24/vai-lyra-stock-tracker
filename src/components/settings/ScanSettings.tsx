@@ -8,10 +8,11 @@ import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow, SourceL
 import { Spark, SplitBar, lineRangeWords, oneScale, percentFromStart } from '@/components/ScreenKitCharts';
 import { TryAgain } from '@/components/TryAgain';
 import { known, useScanSort } from '@/components/settings/ScanSort';
-import { formatSignedPercent } from '@/lib/format';
+import { formatSessionDay, formatSignedPercent } from '@/lib/format';
 import { sharedSession } from '@/lib/home-words';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { scanCoverageLine } from '@/lib/scan-coverage';
+import { markSessions, markSourceWords } from '@/lib/mark-price';
 import { getStoredTheme } from '@/lib/theme';
 import { priceText } from '@/lib/ticker-screen';
 import type { ScanLines } from '@/lib/watch-lines';
@@ -46,6 +47,14 @@ function moveWords(signals: SignalRow[]): string {
   const session = sharedSession(signals);
   if (!session) return "Price and last session's move";
   return session.open ? "Price and today's move" : `Price and the move on ${session.day}`;
+}
+
+/** The day the small lines end on, or the first and last of those days where they end on different ones. */
+function linesEnd(ends: Array<string | null | undefined>): string {
+  const days = [...new Set(ends.filter((day): day is string => Boolean(day)))].sort();
+  const [first, last] = [days[0], days[days.length - 1]];
+  if (!first || !last) return '';
+  return first === last ? ` to ${formatSessionDay(last)}` : `, ending ${formatSessionDay(first)} to ${formatSessionDay(last)}`;
 }
 
 /**
@@ -107,9 +116,10 @@ function Count({ data }: { data: DashboardData }) {
   const scanned = data.tickers.filter(isScanned).length;
   const outside = outsideWords(data.tickers);
   const coverage = scanCoverageLine(data.latestRun?.coverage);
+  const finished = data.latestRun?.finishedAt;
   return (
     <section aria-label="Scan list" className="terminal-panel grid gap-[12px] rounded-panel p-4">
-      <HeadlineFigure label="Lyra scans" value={String(scanned)} unit={scanned === 1 ? 'name' : 'names'} note={coverage ? <span data-scan-scored>{coverage}</span> : undefined} />
+      <HeadlineFigure label="Lyra scans" value={String(scanned)} unit={scanned === 1 ? 'name' : 'names'} note={coverage ? <><span data-scan-scored>{coverage}</span>{finished ? <span>, <LocalTime iso={finished} /></span> : null}</> : undefined} />
       {outside.length > 0 && scanned > 0 ? (
         <div className="grid gap-[8px]">
           <SplitBar
@@ -143,8 +153,10 @@ function Names({ data, lines }: { data: DashboardData; lines: Promise<ScanLines>
       ? sorted(tickers)
       : scanned.slice(0, FIRST);
   // Percent changes on one scale for the rows on screen, so a name that went twice as far is drawn twice as tall.
-  const drawn = new Map(shown.filter((ticker) => isScanned(ticker) && signals.has(ticker.symbol) && closes[ticker.symbol]).map(({ symbol }) => [symbol, percentFromStart(closes[symbol]!)]));
+  const drawn = new Map(shown.filter((ticker) => isScanned(ticker) && signals.has(ticker.symbol) && closes[ticker.symbol]).map(({ symbol }) => [symbol, percentFromStart(closes[symbol]!.closes)]));
   const range = oneScale([...drawn.values()]);
+  // Named from the names on screen: New York and Sydney can close on different days, and a search keeps its day.
+  const priced = markSourceWords(markSessions(data, shown.filter(isScanned).map(({ symbol }) => symbol)));
   const outside = outsideWords(tickers);
   const more = !openAll && !needle && tickers.length > shown.length;
 
@@ -228,6 +240,14 @@ function Names({ data, lines }: { data: DashboardData; lines: Promise<ScanLines>
           {outside.length > 0 ? <p className="text-center text-xs text-ink-3">{outside.join(' · ')}</p> : null}
         </div>
       ) : null}
+      {/* The last thing in the card, so its words changing with a search move nothing above them. */}
+      <div data-scan-source className={`pb-[12px] text-xs text-ink-3 ${more ? '' : 'pt-[8px]'}`}>
+        {priced ? <p>{priced}</p> : null}
+        {/* The kit drops the small lines under 360px wide, and their source goes with them. */}
+        <p data-lines-source aria-hidden={drawn.size > 0 ? undefined : true} className="max-[359px]:hidden">
+          {drawn.size > 0 ? `Lines: Yahoo Finance daily closes${linesEnd([...drawn.keys()].map((symbol) => closes[symbol]?.to))}` : '\u00a0'}
+        </p>
+      </div>
     </section>
   );
 }

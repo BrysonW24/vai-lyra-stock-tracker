@@ -119,7 +119,7 @@ brief answers using real numbers from the dashboard.
 
 Walkthrough: `docs/walkthroughs/04-deploy-your-own.md`. Offer both paths with costs:
 
-- **Vercel (simplest, $0 Hobby)** - drive it yourself via the Vercel CLI, end to end:
+- **Vercel (simplest, $0 on Hobby after the edit in step 5)** - drive it yourself via the Vercel CLI, end to end:
   1. Install the CLI: `npm install -g vercel` (or use `npx vercel` throughout, no global).
   2. `vercel login` - this opens a browser auth flow; hand it to the user and wait for them
      to confirm they are logged in. `vercel whoami` verifies.
@@ -130,7 +130,10 @@ Walkthrough: `docs/walkthroughs/04-deploy-your-own.md`. Offer both paths with co
      and the same for `NEXT_PUBLIC_SUPABASE_ANON_KEY` (plus any optional server secrets the
      user wants hosted, e.g. `OPENAI_API_KEY`). Skip both Supabase vars if they stopped at
      demo mode.
-  5. Deploy to production: `vercel --prod`. Capture the URL it prints.
+  5. On the free Hobby plan, first take the `/api/notifications/briefings` entry out of `crons` in
+     `vercel.json` and commit it: it runs twelve times a day, Hobby allows once, and the deployment
+     fails otherwise. Tell the user this turns off the timed Telegram briefs. On Pro, leave it.
+     Then deploy to production: `vercel --prod`. Capture the URL it prints.
   6. Optional but recommended: `vercel git connect` so every push to their fork auto-deploys.
 - **Coolify (own server):** follow `docs/runbooks/coolify-deploy.md`. The critical detail: mark
   every `NEXT_PUBLIC_*` variable as a **Build Variable** - they are inlined at build time, and a

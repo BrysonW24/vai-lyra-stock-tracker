@@ -1,0 +1,8 @@
+{
+  "title": "A name opened on Today's scan names its price feed wherever Lyra can be sure of it",
+  "highlights": [
+    "When you open a name on Today's scan, the line under it now names Yahoo Finance for every score made from daily prices.",
+    "Where Lyra cannot be sure which feed a score came from, it names none."
+  ],
+  "bump": "patch"
+}

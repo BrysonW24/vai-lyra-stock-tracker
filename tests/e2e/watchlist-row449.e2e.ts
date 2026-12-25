@@ -21,6 +21,10 @@ test('Solo saved rule shows dated price context and opens its level for editing'
   await expect(row).toContainText('as of');
   await expect(row.getByRole('link', { name: /BHP\.AX/ })).toHaveAttribute('href', '/tickers/BHP.AX');
   await row.getByRole('button', { name: 'BHP.AX details', exact: true }).click();
+  // One main button on the opened name; Edit level and Remove are one tap down, in More.
+  await expect(row.getByRole('link', { name: 'Open BHP.AX' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Edit watch rule for BHP.AX' })).toBeHidden();
+  await row.locator('[data-row-more] summary').click();
   await row.getByRole('button', { name: 'Edit watch rule for BHP.AX' }).click();
   const level = page.locator('#watch-rule input[name="targetPrice"]');
   await expect(level).toHaveValue('50');

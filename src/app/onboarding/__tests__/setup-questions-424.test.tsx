@@ -158,9 +158,9 @@ describe('the risk question says what it changes', () => {
   });
 
   it.each([
-    ['Conservative', 'conservative', 'Conservative: Lyra flags a holding for review at a 6% fall or a 12% gain.'],
+    ['Conservative', 'conservative', 'Conservative: Lyra flags a holding for review at a 5% fall or a 12% gain.'],
     ['Aggressive', 'aggressive', 'Aggressive: Lyra flags a holding for review at a 12% fall or a 25% gain.'],
-    ['Experimental', 'experimental', 'Experimental: Lyra flags a holding for review at an 8% fall or an 18% gain (the same levels as Balanced).'],
+    ['Experimental', 'experimental', 'Experimental: Lyra flags a holding for review at a 12% fall or an 18% gain.'],
   ])('%s shows the levels the portfolio cards use', (label, value, line) => {
     render(<Form />);
     fireEvent.click(screen.getByText(label));

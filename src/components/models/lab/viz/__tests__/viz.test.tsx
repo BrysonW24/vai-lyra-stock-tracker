@@ -160,6 +160,36 @@ describe('OpportunityMap', () => {
   });
 });
 
+describe('pressing the map', () => {
+  // The narrowest map: a 320px phone, less the page's and the card's own sides.
+  const NARROWEST = 262;
+
+  it('gives every bubble at least 44px each way on a 320px phone, all of it inside the map', () => {
+    const corners = [labResult('AAA', 0, 1e9), labResult('BBB', 100, 1e9), labResult('CCC', 50, 1e9)];
+    corners[0]!.ew!.risk.penalty = 100;
+    corners[1]!.ew!.risk.penalty = 0;
+    const { container } = render(<OpportunityMap results={corners} />);
+    const [, , width, height] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number);
+    const areas = [...container.querySelectorAll('[role="button"] [data-press]')];
+    expect(areas).toHaveLength(3);
+    for (const area of areas) {
+      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((name) => Number(area.getAttribute(name)));
+      expect(Math.min(w!, h!) * (NARROWEST / width!)).toBeGreaterThanOrEqual(44);
+      expect(Math.min(x!, y!, width! - x! - w!, height! - y! - h!)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('opens the bubble nearest the press when two press areas overlap', () => {
+    const onSelect = vi.fn();
+    const { container } = render(<OpportunityMap results={[labResult('AAA', 50, 1e9), labResult('BBB', 56, 1e9)]} onSelect={onSelect} />);
+    vi.spyOn(container.querySelector('svg')!, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 360, height: 260 } as DOMRect);
+    const [a] = [...container.querySelectorAll('circle')];
+    // BBB is drawn last, so its area is on top of AAA's own middle.
+    fireEvent.click(screen.getByRole('button', { name: /^BBB/, hidden: true }), { clientX: Number(a!.getAttribute('cx')), clientY: Number(a!.getAttribute('cy')) });
+    expect(onSelect.mock.calls.map(([r]) => r.symbol)).toEqual(['AAA']);
+  });
+});
+
 describe('ConvictionFunnel', () => {
   it('shows the real upstream counts and open forward stages', () => {
     render(<ConvictionFunnel summary={SUMMARY} results={[labResult('AAA', 80, 1e9)]} universeNote="Real SEC-listed universe" />);

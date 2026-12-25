@@ -1,0 +1,8 @@
+{
+  "title": "A name opened on Today's scan shows the day its past results are measured to",
+  "highlights": [
+    "When you open a name on Today's scan, the line on how setups like it have done now shows the day those results run to, without a tap.",
+    "If Lyra cannot read that day, it shows no figure."
+  ],
+  "bump": "patch"
+}

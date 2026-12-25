@@ -48,7 +48,7 @@ describe('a lesson', () => {
   it('opens on its first card, with its track and number in the head, and a strip of steps', () => {
     play(1);
     expect(screen.getByRole('heading', { level: 1, name: 'What a share is' })).toBeTruthy();
-    expect(screen.getByText('Lyra itself · lesson 1')).toBeTruthy();
+    expect(screen.getByText('Lesson 1 of 6 · Lyra itself')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Card 1 of 4' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/education/tracks/lyra-itself');
   });
@@ -125,13 +125,13 @@ describe('the lessons as written', () => {
     lesson.title,
     lesson.learned,
     ...lesson.cards.flatMap((card) =>
-      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, ...(card.rows ?? []).flatMap((row) => [row.name, row.second]), 'says' in card.tryIt ? card.tryIt.says : card.tryIt.does, ...('note' in card.tryIt && card.tryIt.note ? card.tryIt.note : []), card.picture.caption, card.picture.label, ...(card.picture.kind === 'marked' ? [...(card.picture.labels ?? []).map((label) => label.says), ...(card.picture.signs ?? []).flatMap((sign) => [sign.name, ...(sign.second ? [sign.second] : [])])] : card.picture.kind === 'payoff' ? [card.picture.across, ...[card.picture.gain, card.picture.lose, card.picture.even].flatMap((says) => (says ? [says] : [])), ...card.picture.points.flatMap((point) => (point.says ? [point.says] : []))] : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, ...(card.rows ?? []).flatMap((row) => [row.name, row.second]), 'says' in card.tryIt ? card.tryIt.says : card.tryIt.does, ...('note' in card.tryIt && card.tryIt.note ? card.tryIt.note : []), card.picture.caption, card.picture.label, ...(card.picture.kind === 'band' ? [...(card.picture.notes ?? []).map((note) => note.says), ...card.picture.keys.map((key) => key.name)] : []), ...(card.picture.kind === 'marked' ? [...(card.picture.labels ?? []).map((label) => label.says), ...(card.picture.signs ?? []).flatMap((sign) => [sign.name, ...(sign.second ? [sign.second] : [])])] : card.picture.kind === 'payoff' ? [card.picture.across, ...[card.picture.gain, card.picture.lose, card.picture.even].flatMap((says) => (says ? [says] : [])), ...card.picture.points.flatMap((point) => (point.says ? [point.says] : []))] : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why, ...(a.says ? [a.says] : [])]), ...[card.on, ...card.answers.flatMap((a) => [a.picture, a.shows])].flatMap((picture) => (picture ? [picture.label, picture.caption] : []))],
     ),
   ];
 
   it('lists only what is written, track by track', () => {
-    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['how-markets-behave', 10], ['reading-patterns', 7], ['the-calendar', 4], ['putting-it-together', 5], ['what-you-can-own', 5], ['orders-and-instruments', 10], ['dividends-and-tax', 2]]);
-    expect(LESSON_COUNT).toBe(62);
+    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['how-markets-behave', 10], ['reading-a-chart', 6], ['indicators-and-their-limits', 7], ['the-calendar', 4], ['putting-it-together', 5], ['what-you-can-own', 5], ['orders-and-instruments', 10], ['dividends-and-tax', 2]]);
+    expect(LESSON_COUNT).toBe(68);
   });
 
   it('gives every lesson a stable id, unique in its track, that its link opens', async () => {
@@ -191,6 +191,12 @@ describe('the lessons as written', () => {
         expect(Math.max(...heights)).toBeLessThanOrEqual(picture.top);
         expect(Math.min(...heights)).toBeGreaterThanOrEqual(picture.bottom);
       }
+      if (picture.kind === 'band') {
+        // The same days for the price, its average and its band, and each note on a day it has.
+        expect([picture.band.length, picture.middle?.length]).toEqual([picture.points.length, picture.points.length]);
+        for (const day of picture.band) expect(day!.low).toBeLessThan(day!.high);
+        for (const note of picture.notes ?? []) expect(note.at).toBeLessThan(picture.points.length);
+      }
       if (picture.kind === 'sketch') {
         const [wide, high] = picture.size;
         for (const part of picture.parts) {
@@ -224,6 +230,21 @@ describe('the lessons as written', () => {
     expect(taught.filter(tellsToTrade)).toEqual([]);
   });
 
+  it('calls the lines at 30 and 70 and the width of the band usual settings, not findings of its own', () => {
+    const taught = (id: string) => lessons.flatMap(({ lesson }) => (lesson.id === id ? lesson.cards : [])).flatMap((card) => ('lines' in card ? card.lines : []));
+    const naming = (id: string, setting: RegExp) => taught(id).filter((line) => setting.test(line));
+    for (const [id, setting] of [['overbought-and-oversold', /above 70/i], ['what-rsi-is-saying', /above 70/i], ['bollinger-bands', /standard deviations/i]] as const) {
+      expect(naming(id, setting), id).toHaveLength(1);
+      expect(naming(id, setting)[0], id).toMatch(/\busual (setting|line)\b/);
+    }
+  });
+
+  it('says where a real person said it, and the day it was read, on the card that quotes them', () => {
+    const quoting = lessons.flatMap(({ lesson }) => lesson.cards).filter((card) => 'lines' in card && [card.line, ...card.lines].join(' ').includes('Druckenmiller'));
+    expect(quoting).toHaveLength(2);
+    for (const card of quoting) expect('lines' in card && card.lines.at(-1)).toMatch(/^Source: .+, read \d{1,2} [A-Z][a-z]{2} \d{4}\.$/);
+  });
+
   it.each(NAMES_ONE)('refuses a line that names a real share: %s', (line, share) => {
     expect(sharesNamed(line)).toEqual([share]);
   });
@@ -253,7 +274,7 @@ describe('the lesson pages', () => {
   it('serve a lesson by its stable id, the way a link from outside opens it', async () => {
     render(<>{await LessonPage({ params: Promise.resolve({ track: 'how-markets-fit-together', n: 'liquidity' }) })}</>);
     expect(screen.getByRole('heading', { level: 1, name: 'Liquidity' })).toBeTruthy();
-    expect(screen.getByText('How markets fit together · lesson 6')).toBeTruthy();
+    expect(screen.getByText('Lesson 6 of 8 · How markets fit together')).toBeTruthy();
     await expect(LessonPage({ params: Promise.resolve({ track: 'how-markets-fit-together', n: 'no-such-lesson' }) })).rejects.toThrow('not found');
   });
 

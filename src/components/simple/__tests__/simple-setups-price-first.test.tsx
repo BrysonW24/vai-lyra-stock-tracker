@@ -111,8 +111,8 @@ it('hands Ask the first name\'s own facts, so the answer is the card\'s and not 
   window.removeEventListener('lyra:open-launcher', heard);
   const { facts } = sent.mock.calls[0]![0].ask;
   expect(facts.rows[0]).toEqual({ fact: 'US Army contract, US$48m so far', source: 'Award record · 1 Dec' });
-  expect(facts.rows[1]).toEqual({ fact: 'Volume 2 times its 20-day average', source: 'Daily prices · Wed 9 Dec' });
-  expect(facts.risk).toEqual({ fact: 'Already up 10% in 8 days', source: 'Daily closes to Wed 9 Dec' });
+  expect(facts.rows[1]).toEqual({ fact: 'Volume 2 times its 20-day average', source: 'Yahoo Finance daily prices · Wed 9 Dec' });
+  expect(facts.risk).toEqual({ fact: 'Already up 10% in 8 days', source: 'Yahoo Finance daily closes to Wed 9 Dec' });
 });
 
 const day = (n: number, close: number | null) => ({ day: `2026-12-${String(n).padStart(2, '0')}`, close });

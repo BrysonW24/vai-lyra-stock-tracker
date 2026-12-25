@@ -398,9 +398,10 @@ class FakeClient:
         return FakeTable(self, name)
 
 
-def everything_fresh(registry, members, contract, now, settle):
+def everything_fresh(registry, members, contract, now, settle, recent=()):
     last = date(2026, 12, 11)
     raw = {symbol: walk(i, last) for i, symbol in enumerate(sorted(set(yahoo_symbols(registry)) | set(members)))}
+    raw |= {symbol: walk(i, last)[-62:] for i, symbol in enumerate(sorted(set(recent) - set(raw)))}  # three months
     for chart in registry["charts"]:
         if chart["source"] in PUBLISHED:
             raw[f"{chart['source']}:{chart['series']}"] = [(d, 3 + v / 100) for d, v in walk(len(raw), last)]
@@ -513,8 +514,8 @@ def refused_by_the_table(rows: list[dict]) -> list[tuple[str, str, str]]:
 def a_day_without(*sources: str, old: tuple[str, ...] = (), lost: int = 0):
     """Every chart fresh, except: nothing from these sources, a month-old series for these charts, and this
     many Yahoo charts that no other chart is worked out from not read."""
-    def fetch(registry, members, contract, now, settle):
-        raw, failed = everything_fresh(registry, members, contract, now, settle)
+    def fetch(registry, members, contract, now, settle, recent=()):
+        raw, failed = everything_fresh(registry, members, contract, now, settle, recent)
         used: set[str] = set()
         for chart in registry["charts"]:
             key = f"{chart['source']}:{chart['series']}"
@@ -683,9 +684,9 @@ def test_the_newest_stored_session_is_right_when_a_page_ends_inside_a_day():
     assert client.reads >= 2
 
 
-def lunar_new_year(registry, members, contract, now, settle):
+def lunar_new_year(registry, members, contract, now, settle, recent=()):
     """Every chart fresh but Shanghai's and Hong Kong's, which last traded eight weekdays ago."""
-    raw, failed = everything_fresh(registry, members, contract, now, settle)
+    raw, failed = everything_fresh(registry, members, contract, now, settle, recent)
     for chart in registry["charts"]:
         if chart["exchange"] in ("CN", "HK"):
             raw[chart["series"]] = walk(5, date(2026, 12, 1))

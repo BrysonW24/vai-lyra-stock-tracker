@@ -17,7 +17,7 @@ export interface MarketSession {
  * dated on its own exchange (`moveSession`): New York and Sydney close on different days for most of Sydney's day. An
  * exchange is open while any of its rows still moves; otherwise its day is its newest row's.
  */
-export function marketSessions(data: Pick<DashboardData, 'signals' | 'unavailable'>): MarketSession[] {
+export function marketSessions(data: { signals: readonly MoveSource[]; unavailable?: boolean }): MarketSession[] {
   if (data.unavailable) return [];
   const byMarket = new Map<string, MarketSession>();
   for (const signal of data.signals) {
@@ -60,7 +60,7 @@ export function latestSession(data: Pick<DashboardData, 'signals' | 'unavailable
   return { open: false, day: sessionDayWords(sessions.at(-1)!.day, now) };
 }
 
-type MoveSource = {
+export type MoveSource = {
   symbol: string;
   sample?: boolean;
   priceDay?: string | null;

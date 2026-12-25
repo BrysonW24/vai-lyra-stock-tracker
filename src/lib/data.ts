@@ -2,6 +2,7 @@ import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
+import { isStoredRead } from '@/lib/bar-basis';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
 import type { FxRates } from '@/lib/portfolio-totals';
 import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
@@ -492,6 +493,7 @@ function mapPortfolio(
         unrealisedPnlPercent,
         portfolioWeight: lotOverlay?.portfolio_weight_pct ?? 0,
         signalScore: roundOrNull(overlay?.signal_score ?? signal?.score),
+        ...(overlay?.signal_score != null || (signal && isKnown(signal.score) && isStoredRead(signal)) ? { hourlyScore: true as const } : {}),
         scoreDelta: signal ? signal.scoreDelta : (readings?.scoreDelta ?? null),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'no_signal') as SignalStatus,
         actionState: action,

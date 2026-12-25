@@ -36,6 +36,7 @@ import { forgetEndedSignups } from '@/lib/subscribe-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
+import { pulseMoves } from '@/lib/world/pulse-days';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { issueGuestTicket, validGuestTicket } from './guest-invite';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, readNamesReply } from './commands';
@@ -202,7 +203,7 @@ function worldNowHtml(snapshot: WorldSnapshot, member: CircleMember | null): str
   const regions = regionsFor(snapshot, order).sort((a, b) => Number(followed.has(b.region)) - Number(followed.has(a.region)));
   return [
     '🗺️ <b>Markets right now</b>',
-    techPulseHtml(snapshot.techPulse),
+    techPulseHtml(snapshot.techPulse, pulseMoves(snapshot)),
     ...regions.map((region) => regionHtml(region)),
     notableHtml(snapshot, 4),
     `<i>${NOT_ADVICE}</i>`,

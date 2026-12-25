@@ -70,6 +70,29 @@ describe('/goal', () => {
     render(await RoadOf(await GoalPage({})));
     expect(text()).toContain('road over 2 names');
   });
+  it('says where the prices behind what they have now are from, and which close, and nothing where no price is in it', async () => {
+    const lot = { ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD', marketValue: 4_000, priceBarDay: '2026-12-11', priceFinal: true, priceSessionDate: undefined, priceSource: undefined };
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T03:00:00Z') });
+    try {
+      at.data = { mode: 'supabase', portfolio: [lot] };
+      render(await GoalPage({}));
+      expect(text()).toContain('A$95,400 now');
+      expect(text()).toContain("Share prices: Yahoo Finance, Fri 11 Dec's close");
+      cleanup();
+      at.data = { mode: 'supabase', portfolio: [] };
+      render(await GoalPage({}));
+      expect(text()).toContain('A$91,400 now');
+      expect(text()).not.toContain('Share prices');
+      cleanup();
+      // The title has no amount of theirs here, so there is no price to date.
+      at.data = { mode: 'supabase', portfolio: [lot] };
+      at.money = { baseCurrency: 'USD', cashAvailable: 10 };
+      render(await GoalPage({}));
+      expect(text()).not.toContain('Share prices');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('draws no road from a book in another currency, and says why', async () => {
     at.money = { baseCurrency: 'USD', cashAvailable: 10 };
     render(await GoalPage({}));

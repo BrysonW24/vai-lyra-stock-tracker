@@ -39,6 +39,8 @@ const draw = async (data: DashboardData, lines: Promise<ScanLines> = Promise.res
   await act(async () => { view = render(<ScanSettings data={data} lines={lines} readAt={READ_AT} />); });
   return view;
 };
+/** A name's closes, ending on a day. */
+const to = (closes: Array<number | null>, day = '2026-12-23') => ({ closes, to: day });
 const names = () => screen.getByRole('region', { name: 'Names' });
 const rows = () => within(names()).queryAllByRole('listitem');
 const rowOf = (symbol: string) => rows().find((row) => row.textContent?.includes(symbol))!;
@@ -65,6 +67,13 @@ describe('the count', () => {
   ])('says how the last scan went: %o', async (coverage, words) => {
     await draw(account(undefined, { latestRun: { ...demoDashboardData.latestRun, coverage } }));
     expect(within(count()).getByText(words)).toBeTruthy();
+  });
+
+  it('says when that scan finished, on a phone as well', async () => {
+    const finishedAt = '2026-12-24T09:05:00Z';
+    await draw(account(undefined, { latestRun: { ...demoDashboardData.latestRun, finishedAt, coverage: { listed: 6, scored: 6, priceOnly: 0 } } }));
+    expect(count().querySelector('time')?.getAttribute('datetime')).toBe(finishedAt);
+    expect(count().querySelector('time')?.textContent).toMatch(/24 Dec|25 Dec/);
   });
 
   it('says nothing of the last scan when its counts are unavailable', async () => {
@@ -125,6 +134,41 @@ describe('the rows', () => {
   });
 });
 
+describe('where the prices are from', () => {
+  const source = () => names().querySelector('[data-scan-source]')!;
+
+  it('names the source and the day under the list, and keeps both while a search is typed', async () => {
+    await draw(account());
+    expect(source().textContent).toContain("Prices: Yahoo Finance, Wednesday's close");
+    search('AAAA');
+    expect(within(names()).getByRole('status').textContent).toBe('1 of 6 names');
+    expect(source().textContent).toContain("Prices: Yahoo Finance, Wednesday's close");
+  });
+
+  it('names each exchange and its day when the names are from different sessions', async () => {
+    await draw(account([ticker('AAAA'), ticker('BBBB.AX')], { signals: [signal('AAAA'), signal('BBBB.AX', { priceDay: '2026-12-24' })] }));
+    expect(source().textContent).toMatch(/^Prices: Yahoo Finance, .*US Wednesday's close/);
+    expect(source().textContent).toMatch(/ASX .*close/);
+  });
+
+  it('names no source for a list with no price, or only a sample', async () => {
+    await draw(account(undefined, { signals: [signal('AAAA', { sample: true })] }));
+    expect(source().textContent).not.toMatch(/Yahoo/);
+  });
+
+  it("names the lines' source and the day they end on, and both days when they differ", async () => {
+    const lines = () => names().querySelector('[data-lines-source]')!.textContent;
+    const { unmount } = await draw(account(), Promise.resolve({ AAAA: to([100, 102]) }));
+    expect(lines()).toBe('Lines: Yahoo Finance daily closes to Wed 23 Dec');
+    unmount();
+    await draw(account(), Promise.resolve({ AAAA: to([100, 102], '2026-12-22'), BBBB: to([50, 60]) }));
+    expect(lines()).toBe('Lines: Yahoo Finance daily closes, ending Tue 22 Dec to Wed 23 Dec');
+    cleanup();
+    await draw(account());
+    expect(lines()).toBe('\u00a0');
+  });
+});
+
 describe('the 30-day lines', () => {
   const span = () => names().querySelector('[data-lines-span]')!;
   /** How tall a row's line is drawn, in the picture's own 0 to 100. */
@@ -141,7 +185,7 @@ describe('the 30-day lines', () => {
     expect(rowOf('AAAA').querySelector('[data-line-room]')).toBeTruthy();
     expect(span().textContent).toBe('\u00a0');
     expect(span().getAttribute('aria-hidden')).toBe('true');
-    await act(async () => arrive({ AAAA: [10, null, 12], BBBB: [12, 11, 10] }));
+    await act(async () => arrive({ AAAA: to([10, null, 12]), BBBB: to([12, 11, 10]) }));
     expect(rowOf('AAAA').querySelector('[data-line]')?.getAttribute('data-line')).toBe('up');
     expect(rowOf('BBBB').querySelector('[data-line]')?.getAttribute('data-line')).toBe('down');
     expect(rowOf('CCCC').querySelector('[data-line]')).toBeNull();
@@ -149,13 +193,13 @@ describe('the 30-day lines', () => {
   });
 
   it('share one scale, printed once: a name that went ten times as far is drawn ten times as tall', async () => {
-    await draw(account(), Promise.resolve({ AAAA: [100, 102], BBBB: [50, 60] }));
+    await draw(account(), Promise.resolve({ AAAA: to([100, 102]), BBBB: to([50, 60]) }));
     expect(tall('BBBB') / tall('AAAA')).toBeCloseTo(10, 0);
     expect(span().textContent).toBe('lines show 30 days, 0% to +20%');
   });
 
   it('take the scale from the names on screen, not from one still behind Show all', async () => {
-    await draw(account(), Promise.resolve({ AAAA: [100, 102], BBBB: [50, 60], FFFF: [10, 30] }));
+    await draw(account(), Promise.resolve({ AAAA: to([100, 102]), BBBB: to([50, 60]), FFFF: to([10, 30]) }));
     expect(span().textContent).toBe('lines show 30 days, 0% to +20%');
     fireEvent.click(screen.getByRole('button', { name: 'Show all 6' }));
     expect(span().textContent).toBe('lines show 30 days, 0% to +200%');

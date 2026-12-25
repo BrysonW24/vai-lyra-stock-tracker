@@ -2,6 +2,11 @@ import type { Column, ColumnTone, FootWord } from '@/components/ScreenKitColumns
 import { displaySymbol, formatWholeCurrency } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { roundly } from '@/lib/goal-chart';
+import { worthWhen } from '@/lib/portfolio-figures';
+import type { FxRates } from '@/lib/portfolio-totals';
+import { currencyOf } from '@/lib/portfolio-totals';
+import { priceSources, priceStampOf } from '@/lib/price-as-of';
+import type { PortfolioHolding } from '@/types/scanner';
 import { FEES_BESIDE_PCT, FEE_DRAWN_PCT, MOST_YEARS, NEAR_AVERAGE_POINTS, SPREADS, SPREAD_STEP, allAtOnce, equalSpreadLoss, feeTaken, growthByYear, halvedLoss, madeUpFall, type MarketPictures, type NameShare, type PicturePlan } from '@/lib/goal-pictures';
 
 /**
@@ -129,8 +134,22 @@ export function feesCard(plan: PicturePlan): PictureCard {
   };
 }
 
+/**
+ * Where the prices behind the reader's parts came from and which day they are from, as the foot of a card writes it:
+ * "Prices: Yahoo Finance, at the Thu 24 Dec close". A part is a price times a share count, so it is as old as its
+ * price, and is never called today's. With no day read, it says so. Holdings in two currencies were put together at an
+ * exchange rate, so its day and who published it follow on a line of their own. Nothing is said for no holdings.
+ */
+export function holdingsPriceLines(holdings: readonly PortfolioHolding[], fx: FxRates | null, now: Date = new Date()): string[] {
+  if (holdings.length === 0) return [];
+  const when = worthWhen(holdings.map(priceStampOf), now);
+  const prices = `Prices: ${priceSources(holdings)}, ${when ? `${when.charAt(0).toLowerCase()}${when.slice(1)}` : 'day not known'}`;
+  const mixed = new Set(holdings.map((holding) => currencyOf(holding))).size > 1;
+  return mixed && fx ? [prices, `Exchange rate: ${[fx.asOf, fx.source].filter(Boolean).join(', ')}`] : [prices];
+}
+
 /** Card 4: one share halving, with the reader's biggest holding beside equal spreads. Without a holding, the spreads alone. */
-export function spreadCard(biggest: NameShare | null, leftOut: readonly string[] = [], /** The reader holds shares and none could be counted or read: the picture is the general one, and says so. */ uncounted = false): PictureCard {
+export function spreadCard(biggest: NameShare | null, leftOut: readonly string[] = [], /** The reader holds shares and none could be counted or read: the picture is the general one, and says so. */ uncounted = false, /** `holdingsPriceLines` for the holdings counted. */ priced: readonly string[] = []): PictureCard {
   const column = (name: string, loss: number): Column => ({ name, value: 100 - loss, over: { value: loss, tone: 'negative' }, text: `-${part(loss)}` });
   const spreads = SPREADS.map((count) => ({ name: `In ${count}`, loss: equalSpreadLoss(count) }));
   const own = biggest ? halvedLoss(biggest.pct) : null;
@@ -147,7 +166,7 @@ export function spreadCard(biggest: NameShare | null, leftOut: readonly string[]
     keys: [{ tone: 'plain', says: 'Still there' }, { tone: 'negative', says: 'Gone when one halves' }],
     beside: [],
     line: ['One bad result hurts less when no single share is most of your money.'],
-    foot: [...(biggest ? leftOutWords(leftOut) : uncounted ? ['Your holdings could not be counted'] : []), 'Arithmetic: one share halves and the others do not move', `${SPREADS[1]} and ${SPREADS[2]} shares in equal amounts`],
+    foot: [...(biggest ? [...priced, ...leftOutWords(leftOut)] : uncounted ? ['Your holdings could not be counted'] : []), 'Arithmetic: one share halves and the others do not move', `${SPREADS[1]} and ${SPREADS[2]} shares in equal amounts`],
   };
 }
 
@@ -228,7 +247,7 @@ export function leftOutWords(leftOut: readonly string[]): string[] {
  * limit is Lyra's usual one, because they set none. `leftOut` are the holdings the total could not count: with every
  * holding left out the card says they could not be counted, never that the reader holds none.
  */
-export function oneShareCard(limit: { pct: number; own: boolean }, shares: NameShare[], leftOut: readonly string[] = []): PictureCard {
+export function oneShareCard(limit: { pct: number; own: boolean }, shares: NameShare[], leftOut: readonly string[] = [], /** `holdingsPriceLines` for the holdings counted: the parts are as old as their prices. */ priced: readonly string[] = []): PictureCard {
   const biggest = shares[0] ?? null;
   const drawn = shares.slice(0, NAMES_DRAWN);
   const past = shares.filter(({ pct }) => pct > limit.pct).length;
@@ -237,7 +256,7 @@ export function oneShareCard(limit: { pct: number; own: boolean }, shares: NameS
     title: 'Most in one share',
     label: limit.own ? 'Your limit' : 'You set none, so Lyra uses',
     figure: part(limit.pct),
-    note: biggest ? `${displaySymbol(biggest.symbol)} is ${part(biggest.pct)} today` : leftOut.length > 0 ? 'Your holdings could not be counted' : 'You hold no shares yet',
+    note: biggest ? `${displaySymbol(biggest.symbol)} is ${part(biggest.pct)}` : leftOut.length > 0 ? 'Your holdings could not be counted' : 'You hold no shares yet',
     picture: drawn.length === 0 ? null : {
       kind: 'columns',
       columns: drawn.map(({ symbol, pct }) => ({ name: displaySymbol(symbol), value: pct, ...(pct > limit.pct ? { text: part(pct) } : {}) })),
@@ -249,7 +268,7 @@ export function oneShareCard(limit: { pct: number; own: boolean }, shares: NameS
     keys: drawn.length === 0 ? [] : [{ tone: 'past', says: 'Past the limit' }, { tone: 'plain', says: 'Inside it' }],
     beside: [],
     line: ['The most of your money you want riding on one company.'],
-    foot: [...(biggest ? leftOutWords(leftOut) : []), 'Lyra flags it', 'It never sells for you'],
+    foot: [...(biggest ? [...priced, ...leftOutWords(leftOut)] : []), 'Lyra flags it', 'It never sells for you'],
   };
 }
 

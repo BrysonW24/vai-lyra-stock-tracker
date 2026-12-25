@@ -149,6 +149,7 @@ export function ResultsView({
     <ListCard
       title={`Ranked names (${nf(results.length)})${sample ? ' · sample' : ''}`}
       titleLook="label"
+      foot={summary.source && results.length ? [summary.source] : undefined}
       actions={
         sorted.length > 3 ? (
           <Action quiet wide onClick={() => setShowAll((v) => !v)}>
@@ -165,7 +166,7 @@ export function ResultsView({
           open={r.symbol === openSymbol}
           onToggle={() => choose(r.symbol === openSymbol ? null : r.symbol)}
         >
-          <CandidateCard result={r} rank={sorted.indexOf(r) + 1} focus={focus} />
+          <CandidateCard result={r} rank={sorted.indexOf(r) + 1} focus={focus} source={summary.source} />
         </NameRow>
       ))}
 
@@ -355,7 +356,7 @@ function NameRow({
 }
 
 /** A name's own card, opened under its row, which already says its name, its kind and whether it was blocked. */
-function CandidateCard({ result, rank, focus }: { result: LabResult; rank: number; focus: string[] }) {
+function CandidateCard({ result, rank, focus, source }: { result: LabResult; rank: number; focus: string[]; /** The run's own source line. Absent on a sample. */ source?: string }) {
   const [detailOpen, setDetailOpen] = useState(false);
   const r = result;
   const ew = r.ew;
@@ -397,6 +398,7 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
           </>
         ) : null}
       </div>
+      {source ? <p className="mt-2 text-xs text-ink-3">{r.radar ? `Scored ${scoredWhen(r.radar)}, on Yahoo Finance prices.` : source}</p> : null}
 
       {/* Strongest domains */}
       {strongest.length ? (

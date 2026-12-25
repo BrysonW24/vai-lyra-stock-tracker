@@ -57,7 +57,7 @@ describe('"Set your goal and risk", with no account', () => {
     await answerAsNew();
     expect(screen.getByRole('button', { name: 'Answer 1 more to continue' })).toHaveProperty('disabled', true);
     press('Conservative');
-    expect(screen.getByText(/^Conservative: Lyra flags a holding for review at a 6% fall/)).toBeTruthy();
+    expect(screen.getByText(/^Conservative: Lyra flags a holding for review at a 5% fall/)).toBeTruthy();
     press('Save answers');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(loadOnboardingSummary()).toMatchObject({ tradedBefore: 'no', riskComfort: 'conservative' });

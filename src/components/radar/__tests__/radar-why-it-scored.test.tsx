@@ -132,6 +132,14 @@ describe('a name opened on the radar', () => {
     expect(screen.getByText(/^Signals to 10 Dec 2026/)).toBeTruthy();
   });
 
+  it('says its past results are for the hourly score, and names the daily one only above a daily score', () => {
+    const { rerender } = render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: '2026-12-11' }} record={ready([group(6558, 61)])} />);
+    expect(screen.getByText('These results are for scores from hourly prices.')).toBeTruthy();
+    expect(screen.getByText('The score above is from daily prices.')).toBeTruthy();
+    rerender(<WhyItScored signal={signal} record={ready([group(6558, 61)])} />);
+    expect(screen.queryByText('The score above is from daily prices.')).toBeNull();
+  });
+
   it('shows the count and no rate under 20 results, and says so when there are none', () => {
     const few = render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
     // Nine of twelve is said as that, here and one tap down, and never as 75 of 100 or 75%.
@@ -411,5 +419,53 @@ describe('guards on the opened name (#1107)', () => {
     fireEvent.click(again);
     await screen.findByText('61 of 100 rose');
     expect(calls).toEqual(['/api/track-record', '/api/track-record']);
+  });
+});
+
+describe('the day the track record is measured to', () => {
+  const dated = () => words(screen.getByText(/^Signals to /).closest('li'));
+
+  it('is on the view beside the figure, not behind a tap, for a rate and for a count', () => {
+    const rate = render(<WhyItScored signal={signal} record={ready([group(6558, 61)])} />);
+    expect(screen.getByText('61 of 100 rose')).toBeTruthy();
+    // A row of its own: the row that opens holds none of it.
+    expect(dated()).toMatch(/^Signals to 10 Dec 2026, (today|yesterday|\d+ days ago)$/);
+    rate.unmount();
+    render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
+    expect(screen.getByText('9 of 12 rose')).toBeTruthy();
+    expect(dated()).toMatch(/^Signals to 10 Dec 2026, /);
+  });
+
+  it('shows no figure when the record has no day to it', () => {
+    render(<WhyItScored signal={signal} record={{ ...ready([group(6558, 61)]), to: null } as StatusRecord} />);
+    expect(screen.queryByText(/of 100 rose/)).toBeNull();
+    expect(screen.queryByText(/^Signals to /)).toBeNull();
+    // Nor one tap down: the row that says how it is counted is not there to open.
+    expect(screen.queryByText(/61%/)).toBeNull();
+    expect(screen.queryByText('How this is counted')).toBeNull();
+    expect(screen.getByText('Data unavailable')).toBeTruthy();
+  });
+
+  it('is not shown where no figure is', () => {
+    render(<WhyItScored signal={signal} record={ready([group(6558, 61)])} solo />);
+    expect(screen.queryByText(/^Signals to /)).toBeNull();
+  });
+});
+
+describe('the price feed on the source line', () => {
+  const line = () => words(screen.getByRole('link', { name: 'How it works' }).closest('p'));
+
+  it('is named for a daily score even where its close could not be dated', () => {
+    render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: null }} record={null} />);
+    expect(line()).toBe('Prices from Yahoo Finance, read 9:05am, 14 Dec · How it works');
+  });
+
+  it('is not named for a row kept from the stored scan, whose feed the row does not carry', () => {
+    for (const scoredOn of [undefined, 'hourly'] as const) {
+      const view = render(<WhyItScored signal={{ ...signal, scoredOn, scoredDay: '2026-12-11' }} record={null} />);
+      expect(line()).toBe('Scanned 9:05am, 14 Dec · How it works');
+      expect(view.container.textContent).not.toMatch(/Yahoo|Stooq/);
+      view.unmount();
+    }
   });
 });

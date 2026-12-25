@@ -1,0 +1,8 @@
+{
+  "title": "One main button on an opened Watchlist name",
+  "highlights": [
+    "Open a name on Watchlist and there is one main button, to that name's page. Edit level and Remove are one tap down, in More.",
+    "Remove takes a name off at once, so it no longer sits beside the first thing you press."
+  ],
+  "bump": "patch"
+}

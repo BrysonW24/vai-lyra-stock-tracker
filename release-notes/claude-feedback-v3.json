@@ -1,0 +1,10 @@
+{
+  "title": "Your feedback, redrawn: send first, and a post opens in Lyra",
+  "highlights": [
+    "Send feedback is now the first thing on Your feedback, in a card with how many of your posts are open and a bar of open against closed.",
+    "Tapping a post opens it in Lyra, with what it is, when you posted it and where it stands. Open on GitHub is the first button there and Remove from this list the second, and removing still asks first.",
+    "After you post, the sheet shows the number and where it stands, with Done as the main button.",
+    "On a laptop the list sits beside the count."
+  ],
+  "bump": "minor"
+}

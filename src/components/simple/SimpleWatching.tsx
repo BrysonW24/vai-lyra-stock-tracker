@@ -8,6 +8,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { ListRow } from '@/components/phone/ListRow';
 import { Notice, TickerRow } from '@/components/ScreenKit';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { AskAbout } from '@/components/chat/AskAbout';
 import { askNamesYouWatch } from '@/components/chat/card-questions';
@@ -90,7 +91,7 @@ export function SimpleWatching({ data, sample = false }: { data: DashboardData; 
               score={scored?.score}
               word={Boolean(scored)}
               value={scored ? undefined : 'Not scored'}
-              note={scored ? <AsOfMark open={scored.priceFinal === false} scoredThrough={scored.scoredThrough} /> : undefined}
+              note={scored ? <>{hourlyMark(scored)}<AsOfMark open={scored.priceFinal === false} scoredThrough={scored.scoredThrough} /></> : undefined}
               href={`/tickers/${symbol}`}
               prefetch={false}
             />

@@ -1,6 +1,7 @@
 /** The two pretend-money cards of the Test an idea page, from trades shaped as the database holds them. */
 import { describe, expect, it } from 'vitest';
-import { CHECK_MARKS, aheadBehind, latestResult, tryingNow } from '@/lib/loop/trades';
+import { CHECK_MARKS, aheadBehind, checkedTo, latestResult, tryingNow } from '@/lib/loop/trades';
+import { didItPay } from '@/lib/trading/did-it-pay';
 import { countPretendTrades, pretendTrade, type IdeaRow } from '@/lib/trading/pretend-trades';
 
 // Thursday 24 December 2026, 9am in Sydney: still Wednesday 23 December in New York.
@@ -116,5 +117,38 @@ describe('did it pay', () => {
   it('counts ahead and behind, never a rate, and says nothing when no trade has both figures', () => {
     expect(aheadBehind(countPretendTrades(trades([win, loss, row('AAPL', '2026-12-21T15:00:00Z', 198.4)])))).toBe('1 ahead, 1 behind');
     expect(aheadBehind(countPretendTrades(trades([row('AAPL', '2026-12-21T15:00:00Z', 198.4)])))).toBeNull();
+  });
+});
+
+describe('one rule and one day for did it pay', () => {
+  const rows = [
+    row('TXN', '2026-09-22T15:00:00Z', 190, { return_5d: 1.2, return_20d: 4, return_60d: 9.6, index_return_5d: 0.5, index_return_20d: 2.2, index_return_60d: 6.3 }),
+    row('MSFT', '2026-09-22T15:00:00Z', 400, { return_5d: -0.2, return_20d: -0.5, return_60d: -0.04 }, 5),
+    row('AMD', '2026-12-10T15:00:00Z', 120, { return_5d: -2.4, index_return_5d: 0.6 }),
+    row('NVDA', '2026-09-22T15:00:00Z', 190, { return_5d: 1.2, return_20d: 4, return_60d: 9.6, index_exit_price: 603, paper_trades: { entry_price: 190, quantity: 10, exit_time: '2026-09-28T18:00:00Z', exit_price: 171 } }),
+    row('INTC', '2026-09-22T15:00:00Z', 30, { return_5d: 1.2, paper_trades: { entry_price: 30, quantity: 10, exit_time: '2026-09-28T18:00:00Z', exit_price: null } }),
+  ];
+
+  it("gives every trade the answer its own page gives: a move that rounds to nought is level, a sale answers by the sale", () => {
+    for (const trade of trades(rows)) {
+      const page = didItPay(trade, trade.shares ?? null);
+      const here = latestResult([trade]);
+      expect(here?.paid).toBe(page.state === 'sold_no_price' ? 'not_known' : page.answer);
+    }
+    expect(trades(rows).map((trade) => latestResult([trade])?.paid)).toEqual(['yes', 'level', 'no', 'no', 'not_known']);
+  });
+
+  it('dates the count ahead and behind by the newest check that is in, across every trade', () => {
+    const kept = trades(rows);
+    const [txn, msft, amd] = kept;
+    const lastCheck = (trade: (typeof kept)[number]) => trade.steps.find((step) => step.days === trade.latest?.days)?.dueOn as string;
+    // TXN and AMD have their fund's result, so they are in the count; the newer of their last checks dates it.
+    expect(checkedTo(kept)).toBe([lastCheck(txn), lastCheck(amd)].sort().at(-1));
+    expect(checkedTo(kept)).toMatch(/^2026-12-\d\d$/);
+    // MSFT's fund was not read, so it is in neither side and its checks never date the count.
+    expect(checkedTo([msft])).toBeNull();
+    expect(checkedTo([msft, amd])).toBe(lastCheck(amd));
+    expect(checkedTo(trades([row('AAPL', '2026-12-21T15:00:00Z', 198.4)]))).toBeNull();
+    expect(checkedTo([])).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ListChecks } from 'lucide-react';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
@@ -12,6 +13,7 @@ import { isKnown } from '@/lib/score-words';
 import { reportNextActions } from '@/lib/today';
 import type { CalendarEvent } from '@/lib/calendar';
 import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
+import { withRisk } from '@/lib/loss-mark';
 import { computeNextBestActions, type NbaHolding, type NbaProfile, type NbaSignal, type NbaWatch, type NextAction } from '@/lib/next-best-actions';
 
 /** Home shows this many. */
@@ -70,6 +72,7 @@ export function SimpleCheckNext({
   watchlist,
   tickers = [],
   events = null,
+  riskComfort,
 }: {
   signals: Scored[];
   portfolio: NbaHolding[];
@@ -78,6 +81,8 @@ export function SimpleCheckNext({
   tickers?: DashboardData['tickers'];
   /** The calendar's dates, or null when it was not read: then no row says a name reports. */
   events?: CalendarEvent[] | null;
+  /** The account's own risk setting, null for none set. Left out, the one saved in this browser is used. */
+  riskComfort?: string | null;
 }) {
   const [profile, setProfile] = useState<NbaProfile | null>(null);
   useEffect(() => {
@@ -85,8 +90,8 @@ export function SimpleCheckNext({
     if (s) setProfile({ experienceLevel: s.experienceLevel, riskComfort: s.riskComfort, watchlistCount: s.watchlistCount, portfolioCount: s.portfolioCount });
   }, []);
   const rows = useMemo(
-    () => reportNextActions(computeNextBestActions({ signals, portfolio, watchlist, profile }, 5)).filter((a) => a.symbol && a.kind !== 'add_watchlist'),
-    [signals, portfolio, watchlist, profile],
+    () => reportNextActions(computeNextBestActions({ signals, portfolio, watchlist, profile: withRisk(profile, riskComfort) }, 5)).filter((a) => a.symbol && a.kind !== 'add_watchlist'),
+    [signals, portfolio, watchlist, profile, riskComfort],
   );
   const scores = new Map(signals.map((s) => [s.symbol, s]));
   const watches = new Map(watchlist.map((w) => [w.symbol, w]));
@@ -120,6 +125,7 @@ export function SimpleCheckNext({
             company={company || undefined}
             score={scored}
             word={scored !== undefined}
+            note={scored !== undefined ? hourlyMark(signal) : undefined}
             value={fact.value}
             sub={fact.sub}
             tone={fact.tone ?? 'flat'}

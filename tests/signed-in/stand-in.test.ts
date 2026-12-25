@@ -43,6 +43,56 @@ describe('the stand-in for Supabase', () => {
     expect(unknown.data.user).toBeNull();
   });
 
+  it('joins and signs in as the form does: the emailed link works once, its code only for the browser that asked, and the PIN only once confirmed', async () => {
+    const kept = new Map<string, string>();
+    const browser = createClient(addressOf(server), 'sample-anon-key', {
+      auth: {
+        flowType: 'pkce',
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storage: { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => { kept.set(key, value); }, removeItem: (key) => { kept.delete(key); } },
+      },
+    });
+    const email = 'joining-reader@example.test';
+    const pin = '246813';
+    const token = (grant: string, body: unknown) =>
+      fetch(`${addressOf(server)}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+    const joinedUp = await browser.auth.signUp({ email, password: pin, options: { emailRedirectTo: 'http://localhost:3045/auth/callback', data: { first_name: 'Sam' } } });
+    expect(joinedUp.error).toBeNull();
+    expect(joinedUp.data.user?.email).toBe(email);
+    expect(joinedUp.data.session).toBeNull();
+    // Not before the email is confirmed.
+    expect((await token('password', { email, password: pin })).status).toBe(400);
+
+    const { link } = (await (await fetch(`${addressOf(server)}/sent-link?email=${encodeURIComponent(email)}`)).json()) as { link: string };
+    const opened = await fetch(link, { redirect: 'manual' });
+    expect(opened.status).toBe(303);
+    const back = new URL(opened.headers.get('location')!);
+    expect(`${back.origin}${back.pathname}`).toBe('http://localhost:3045/auth/callback');
+    const code = back.searchParams.get('code')!;
+    expect(code).toBeTruthy();
+
+    // Another browser, which did not ask, cannot use the code.
+    expect((await token('pkce', { auth_code: code, code_verifier: 'not-the-one-it-was-asked-with' })).status).toBe(400);
+    const swapped = await browser.auth.exchangeCodeForSession(code);
+    expect(swapped.error).toBeNull();
+    expect(swapped.data.user?.email).toBe(email);
+    expect((await browser.auth.getUser()).data.user).toMatchObject({ email, user_metadata: { first_name: 'Sam' } });
+    // The code is spent, and so is the link.
+    expect((await token('pkce', { auth_code: code, code_verifier: 'anything' })).status).toBe(404);
+    const again = await fetch(link, { redirect: 'manual' });
+    expect(new URL(again.headers.get('location')!).searchParams.get('error_code')).toBe('otp_expired');
+
+    expect((await browser.auth.signInWithPassword({ email, password: '111111' })).error?.message).toBe('Invalid login credentials');
+    const signedIn = await browser.auth.signInWithPassword({ email, password: pin });
+    expect(signedIn.error).toBeNull();
+    expect(signedIn.data.user?.email).toBe(email);
+    // A sample reader has no PIN, so nothing typed signs in as one.
+    expect((await token('password', { email: 'loop-reader@example.test', password: pin })).status).toBe(400);
+    expect((await fetch(`${addressOf(server)}/sent-link?email=nobody@example.test`)).status).toBe(404);
+  });
+
   it('gives Themes this week a figure for each of its five themes', async () => {
     const ranks = rankThemes(await readStoredSessions(Date.now(), fetch, addressOf(server), 'sample-anon-key'));
     const read = ranks.status === 'ok' ? ranks.themes.map(({ theme }) => theme) : [];

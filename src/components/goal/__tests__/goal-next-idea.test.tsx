@@ -37,7 +37,7 @@ describe('the goal card’s one idea', () => {
     expect(part().querySelector('[data-goal-next-facts]')?.textContent).toBe('Results 27 Jan 2027');
   });
 
-  it('until a trade started here can be kept, the one action opens the stock page and no trade is offered here', () => {
+  it('were a trade started here not able to be kept, the one action opens the stock page and no trade is offered here', () => {
     render(<GoalNextIdea idea={idea()} company="Top Co" price="US$118.40" twoTaps={false} />);
     expect(within(part()).queryByRole('button')).toBeNull();
     const open = within(part()).getByRole('link', { name: 'Open TOP to try it with pretend money' });
@@ -45,8 +45,8 @@ describe('the goal card’s one idea', () => {
     expect(part().textContent).toMatch(/No order is placed\./);
   });
 
-  it('the switch is off until migration 151 is applied', () => {
-    expect(GOAL_CARD_TRADES_KEPT).toBe(false);
+  it('the switch is on now that migration 151 is applied: Home offers the trade in two taps', () => {
+    expect(GOAL_CARD_TRADES_KEPT).toBe(true);
   });
 
   it('one button: the first tap opens the pretend trade for that name, kept as started from the goal card', () => {

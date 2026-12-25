@@ -11,7 +11,7 @@ const size = (amount: number | null, shares: number) => ({
   amount, shares, cost: shares * 193, costOwn: shares * 85.15, currencyCost: shares * 0.26, cashLeft: 10_000 - shares * 193, accountShare: shares ? shares * 1.29 : null, mostShares: false, token: shares ? `sample-${shares}` : null,
 });
 const offer = {
-  ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics International Holdings', price: 84.1, currency: 'USD', move: { text: '+1.8% today', tone: 'up' },
+  ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics International Holdings', price: 84.1, priceFrom: 'Yahoo Finance', currency: 'USD', move: { text: '+1.8% today', tone: 'up' },
   reasons: [{ short: 'Volume 2.1x usual', long: 'Volume 2.1x usual on Wed 23 Dec' }],
   risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
   account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 193, smallest: 500,
@@ -213,7 +213,8 @@ for (const [width, height, theme] of [[320, 568, 'dark'], [375, 740, 'light'], [
     await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeEnabled();
     // Under what it costs: the shares in their own currency, and the rate with its day.
     await expect(sheet.locator('[data-rate-line]').getByText('US$588.70 of shares.')).toBeVisible();
-    await expect(sheet.locator('[data-rate-line]').getByText('US$1 = A$1.5385, the rate from Wed 23 Dec.')).toBeVisible();
+    await expect(sheet.locator('[data-rate-line]').getByText("US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.")).toBeVisible();
+    await expect(sheet.locator('[data-price-from]')).toHaveText('Price from Yahoo Finance.');
     expect(sent).toEqual(['offer']);
 
     await sheet.getByRole('button', { name: 'How the dollar changes this' }).click();

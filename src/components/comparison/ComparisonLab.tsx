@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Action, CompareTable, HeadlineFigure, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
 import { TextField } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { DataMark } from '@/components/phone/DataLabel';
 import { TAP } from '@/lib/tap';
@@ -250,7 +251,7 @@ function NameRow({ signal, about, action, onAction, asOf = false }: { signal: Si
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-[8px] text-body font-semibold text-ink">
           {signal.symbol}
-          {signal.sample === true ? <DataMark kind="sample" /> : null}
+          {signal.sample === true ? <DataMark kind="sample" /> : hourlyMark(signal)}
         </span>
         {about ? <span className="block break-words text-xs text-ink-3">{about}</span> : null}
         {/* Each chosen name whose session is still open says its figures are a finished day's. */}

@@ -1,0 +1,7 @@
+{
+  "title": "AI Ops says what the recovery model was tested on",
+  "highlights": [
+    "AI Ops now says the recovery model was tested on made-up examples, not real prices."
+  ],
+  "bump": "patch"
+}

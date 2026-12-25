@@ -1,0 +1,5 @@
+{
+  "title": "A market read kept only as a backup is flagged",
+  "highlights": ["When the daily market read can only be kept in Lyra's backup copy, you still get the read, and the job that wrote it now reports the problem instead of finishing as if all was well."],
+  "bump": "patch"
+}
