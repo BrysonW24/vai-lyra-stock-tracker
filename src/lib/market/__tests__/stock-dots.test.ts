@@ -135,6 +135,13 @@ describe('a strip', () => {
     expect(chipsThatFit(['V', 'TSLA', 'AMD', 'ARM'], 154)).toBe(1);
     expect(chipsThatFit(['PLTR', 'TSLA', 'AMD', 'ARM'], 60)).toBe(0);
   });
+
+  it('goes by the letters, not by how many there are, so wide names never run onto a second line', () => {
+    // At 14 points in the widest font a reader is likely to have, WDAY is 47 wide, SNOW 45 and RIVN 34.
+    expect(chipsThatFit(['WDAY', 'SNOW'], 154, 14)).toBe(0);
+    expect(chipsThatFit(['RIVN', 'SNOW'], 154, 14)).toBe(2);
+    expect(chipsThatFit(['RIVN', 'SNOW'], 154, 16)).toBeLessThan(2);
+  });
 });
 
 it('names a day only when every price is from it', () => {

@@ -143,11 +143,16 @@ export function dotLabels(dots: readonly Dot[], size: Size, { most, held, picked
   return placed.map(({ symbol, side }) => ({ symbol, side }));
 }
 
+/** How wide each letter of a symbol is at 14 points, rounded up from the widest fonts a reader is likely to have. */
+const WIDTHS: Array<[string, number]> = [['IJ.-', 6], ['EFLPSTY0123456789', 9], ['ABCKRVXZ', 10], ['DGHNOQU', 11], ['MW', 14]];
+const symbolWidth = (symbol: string) => [...symbol].reduce((sum, letter) => sum + (WIDTHS.find(([letters]) => letters.includes(letter))?.[1] ?? 14), 0);
+const MORE = 42;
+
 /** How many of a strip's names fit on one line. When they do not all fit, room is kept for the "9 more" at its end. */
-export function chipsThatFit(symbols: readonly string[], width: number): number {
-  const chip = (words: string) => 34 + words.length * LETTER;
-  const upToCount = (count: number, end: number) => symbols.slice(0, count).reduce((sum, symbol) => sum + chip(symbol) + 8, 0) - 8 + end;
+export function chipsThatFit(symbols: readonly string[], width: number, side = 16): number {
+  const chip = (words: number) => 2 * side + 2 + words;
+  const upToCount = (count: number, end: number) => symbols.slice(0, count).reduce((sum, symbol) => sum + chip(symbolWidth(symbol)) + 8, 0) - 8 + end;
   if (upToCount(symbols.length, 0) <= width) return symbols.length;
-  for (let count = symbols.length - 1; count > 0; count -= 1) if (upToCount(count, 8 + chip(`${symbols.length - count} more`)) <= width) return count;
+  for (let count = symbols.length - 1; count > 0; count -= 1) if (upToCount(count, 8 + chip(symbolWidth(`${symbols.length - count}`) + MORE)) <= width) return count;
   return 0;
 }

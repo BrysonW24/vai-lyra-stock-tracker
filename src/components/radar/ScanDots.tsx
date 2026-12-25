@@ -19,12 +19,13 @@ const CARD = 'terminal-panel min-w-0 overflow-hidden rounded-panel';
 /**
  * A strip's room for names at 320, 375 and 430 wide, and beside the opened name on a laptop. Each class is written out
  * whole: the style builder reads this file as text, and a name put together in code is never made.
+ * A pressed name is bolder, so it has less at its sides and the line stays as it was.
  */
 const STRIP = [
-  { room: 154, where: 'flex [@container_(min-width:340px)]:hidden' },
-  { room: 206, where: 'hidden [@container_(min-width:340px)_and_(max-width:394.98px)]:flex' },
-  { room: 261, where: 'hidden [@container_(min-width:395px)_and_(max-width:899.98px)]:flex' },
-  { room: 396, where: 'hidden [@container_(min-width:900px)]:flex' },
+  { room: 154, side: 14, sides: 'px-[14px]', pressed: 'px-[11px]', where: 'flex [@container_(min-width:340px)]:hidden' },
+  { room: 206, side: 16, sides: 'px-[16px]', pressed: 'px-[13px]', where: 'hidden [@container_(min-width:340px)_and_(max-width:394.98px)]:flex' },
+  { room: 261, side: 16, sides: 'px-[16px]', pressed: 'px-[13px]', where: 'hidden [@container_(min-width:395px)_and_(max-width:899.98px)]:flex' },
+  { room: 396, side: 16, sides: 'px-[16px]', pressed: 'px-[13px]', where: 'hidden [@container_(min-width:900px)]:flex' },
 ];
 /** What the list shows before "12 more". */
 const FIRST = 4;
@@ -65,18 +66,18 @@ function NameRow({ name, signals, mode, open = true, below }: Shared & { name: D
 function Strip({ title, words = [], names, picked, onPick, onMore }: { title: string; words?: string[]; names: DotName[]; picked: string | null; onPick: (symbol: string) => void; onMore: () => void }) {
   if (names.length === 0) return null;
   const symbols = names.map((name) => name.symbol);
-  const chip = 'inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-[16px] text-sm';
-  const row = (width: number, where: string) => {
-    const count = chipsThatFit(symbols, width);
+  const chip = 'inline-flex min-h-11 items-center whitespace-nowrap rounded-full text-sm';
+  const row = ({ room, side, sides, pressed, where }: (typeof STRIP)[number]) => {
+    const count = chipsThatFit(symbols, room, side);
     return (
-      <span key={width} data-strip-room={width} className={`flex-wrap gap-[8px] ${where}`}>
+      <span key={room} data-strip-room={room} className={`flex-wrap gap-[8px] ${where}`}>
         {symbols.slice(0, count).map((symbol) => (
-          <button key={symbol} type="button" aria-pressed={symbol === picked} onClick={() => onPick(symbol)} className={`${chip} ${symbol === picked ? kitChipOnClass : kitChipClass}`}>
+          <button key={symbol} type="button" aria-pressed={symbol === picked} onClick={() => onPick(symbol)} className={`${chip} ${symbol === picked ? `${pressed} ${kitChipOnClass}` : `${sides} ${kitChipClass}`}`}>
             {symbol}
           </button>
         ))}
         {count < symbols.length ? (
-          <button type="button" onClick={onMore} aria-label={`${title}: ${count ? `${symbols.length - count} more` : nameCount(symbols.length)}, in the list`} className={`${chip} ${kitChipClass}`}>
+          <button type="button" onClick={onMore} aria-label={`${title}: ${count ? `${symbols.length - count} more` : nameCount(symbols.length)}, in the list`} className={`${chip} ${sides} ${kitChipClass}`}>
             {count ? `${symbols.length - count} more` : nameCount(symbols.length)}
           </button>
         ) : null}
@@ -89,7 +90,7 @@ function Strip({ title, words = [], names, picked, onPick, onMore }: { title: st
         <b className="block text-sub font-semibold text-ink">{title}</b>
         {words.map((line) => <span key={line} className="block">{line}</span>)}
       </span>
-      {STRIP.map(({ room, where }) => row(room, where))}
+      {STRIP.map(row)}
     </div>
   );
 }
