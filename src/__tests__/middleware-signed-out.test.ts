@@ -27,7 +27,9 @@ const session = (id: string, expires_at: number) => ({
 });
 const signIn = (id: string, expires_at = LATER) => jar.set(NAME, `base64-${encode(session(id, expires_at))}`);
 
-const ask = (path: string) => middleware(new NextRequest(`https://app.test${path}`, { headers: { cookie: [...jar].map((pair) => pair.join('=')).join('; ') } }));
+const ask = (path: string, accept = 'text/html,application/xhtml+xml,*/*;q=0.8') => middleware(new NextRequest(`https://app.test${path}`, { headers: { accept, cookie: [...jar].map((pair) => pair.join('=')).join('; ') } }));
+/** As a page asks for the next one ahead of a press, or an open screen for its figures. */
+const askBehind = (path: string) => ask(path, '*/*');
 const arrives = (response: NextResponse) => response.cookies.getAll().forEach(({ name, value, maxAge }) => keep(name, value, { maxAge }));
 const seen = (response: NextResponse) => response.headers.get('x-middleware-request-cookie') ?? '';
 
@@ -94,6 +96,17 @@ describe('a renewal that lands after Sign out', () => {
     expect(route.status).toBe(200);
     expect(seen(route)).toContain(SIGNED_OUT);
     expect(seen(route)).not.toContain(NAME);
+  });
+
+  it.each(['/welcome', '/auth/login', '/portfolio', '/api/holdings'])('a request made behind a page does not see it and changes nothing saved: %s', async (path) => {
+    await pressedWhileRenewing();
+    const behind = await askBehind(path);
+    expect(seen(behind)).not.toContain(NAME);
+    signIn('second');
+    const second = jar.get(NAME);
+    arrives(behind);
+    expect(jar.get(NAME)).toBe(second);
+    expect((await ask('/portfolio')).headers.get('location')).toBeNull();
   });
 
   it('is dropped however often it comes back', async () => {

@@ -1,0 +1,7 @@
+{
+  "title": "Signing in again straight after Sign out",
+  "bump": "patch",
+  "highlights": [
+    "Signing in again right after you sign out is steadier on a slow connection."
+  ]
+}
