@@ -13,6 +13,10 @@ import type { PortfolioHolding } from '@/types/scanner';
 
 /** The narrowest map a 320 phone gives, and the narrowest beside the rows on a laptop. */
 const PHONE: MapSize = { width: 254, height: 220 };
+/** Home's height, for more names than the drawing's four: at 220 most of ten names were joined in one "N smaller" tile. */
+const PHONE_TALL: MapSize = { width: 254, height: 320 };
+const phoneSize = (names: number) => (names > 5 ? PHONE_TALL : PHONE);
+const phoneHeight = (names: number) => (phoneSize(names) === PHONE_TALL ? 'h-[320px]' : 'h-[220px]');
 const LAPTOP: MapSize = { width: 490, height: 300 };
 /** The rows that stand beside the map without outgrowing it. The page's own list has every holding. */
 const BESIDE = 6;
@@ -65,7 +69,7 @@ export function HoldingsMapCard({
       if (!one) return { ...base, onPress: onRest };
       return onOpen ? { ...base, onPress: () => onOpen(one.holding) } : { ...base, href: hrefOf(one.holding) };
     });
-  const small = [...new Set(maps.flatMap((map) => treeMap(map.names, PHONE).filter((tile) => tile.tooSmall).flatMap((tile) => tile.items)))];
+  const small = [...new Set(maps.flatMap((map) => treeMap(map.names, phoneSize(map.names.length)).filter((tile) => tile.tooSmall).flatMap((tile) => tile.items)))];
   return (
     <div data-holdings-map className="[container-type:inline-size]">
       <div className="grid gap-[12px] [@container_(min-width:900px)]:grid-cols-[3fr_2fr] [@container_(min-width:900px)]:items-start [@container_(min-width:900px)]:gap-[16px]">
@@ -77,8 +81,8 @@ export function HoldingsMapCard({
           {maps.map(({ currency, names }) => (
             <div key={currency} className="mx-[16px] mt-[12px]">
               {maps.length > 1 ? <h3 className={`mb-[4px] ${kitLabelClass}`}>{currency}</h3> : null}
-              <div data-map="phone" className="h-[220px] [@container_(min-width:900px)]:hidden">
-                <HeatTiles tiles={tilesOf(names, PHONE)} label={maps.length > 1 ? `What you hold in ${currency}` : 'What you hold'} />
+              <div data-map="phone" className={`${phoneHeight(names.length)} [@container_(min-width:900px)]:hidden`}>
+                <HeatTiles tiles={tilesOf(names, phoneSize(names.length))} label={maps.length > 1 ? `What you hold in ${currency}` : 'What you hold'} />
               </div>
               <div data-map="laptop" className="hidden h-[300px] [@container_(min-width:900px)]:block">
                 <HeatTiles tiles={tilesOf(names, LAPTOP)} label={maps.length > 1 ? `What you hold in ${currency}` : 'What you hold'} />
@@ -122,13 +126,13 @@ export function HoldingsMapCard({
   );
 }
 
-/** The map's shape in grey while prices are read. */
-export function HoldingsMapPending() {
+/** The map's shape in grey while prices are read, as tall as the map that takes its place on a phone. */
+export function HoldingsMapPending({ names }: { names: number }) {
   return (
     <section aria-label="What you hold, by size" aria-busy className={`${CARD} p-[16px]`}>
       <span className="sr-only">Reading prices for the map</span>
       <span aria-hidden data-skeleton className={`block h-[14px] w-[180px] ${SKELETON}`} />
-      <span aria-hidden data-skeleton className={`mt-[12px] block h-[220px] ${SKELETON}`} />
+      <span aria-hidden data-skeleton className={`mt-[12px] block ${phoneHeight(names)} ${SKELETON}`} />
     </section>
   );
 }
