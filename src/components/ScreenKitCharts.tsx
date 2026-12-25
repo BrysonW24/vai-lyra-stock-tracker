@@ -83,6 +83,24 @@ function scaleFor(low: number, high: number): { marks: number[]; top: number; bo
   return { marks, top: Math.max(firstMark, ceiling), bottom: Math.min(lastMark, floor) };
 }
 
+/**
+ * The days along the foot of a chart, each at its own place in the period. Under 400 wide "Dec 2025" and the
+ * "Apr 2026" after it met, or all but met in a wider font, so there a year goes under its month, in the room the chart
+ * already keeps below it.
+ */
+function FootDays({ days }: { days: string[] }) {
+  return days.map((day, position) => {
+    const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
+    const lean = at === 0 ? '' : at === 100 ? '-translate-x-full text-right' : '-translate-x-1/2 text-center';
+    const [, month, year] = /^(\D+) (\d{4})$/.exec(day) ?? [];
+    return (
+      <span key={`${day}-${position}`} data-foot-day aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 max-[399px]:mt-[3px] max-[399px]:leading-[12px] ${lean}`} style={{ left: `${at}%` }}>
+        {year ? <>{month} <span className="max-[399px]:block">{year}</span></> : day}
+      </span>
+    );
+  });
+}
+
 const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value}%`;
 const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -186,15 +204,7 @@ export function LinesChart({
             {format(mark)}
           </span>
         ))}
-        {days.map((day, position) => {
-          const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
-          const lean = at === 0 ? '' : at === 100 ? '-translate-x-full' : '-translate-x-1/2';
-          return (
-            <span key={`${day}-${position}`} aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${at}%` }}>
-              {day}
-            </span>
-          );
-        })}
+        <FootDays days={days} />
       </div>
     </div>
   );
@@ -588,15 +598,7 @@ export function AgainstIndexChart({
             {format(mark)}
           </span>
         ))}
-        {days.map((day, position) => {
-          const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
-          const lean = at === 0 ? '' : at === 100 ? '-translate-x-full' : '-translate-x-1/2';
-          return (
-            <span key={`${day}-${position}`} aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${at}%` }}>
-              {day}
-            </span>
-          );
-        })}
+        <FootDays days={days} />
         {inOrder.map(({ pin, place }) => {
           const value = own[pin.at];
           if (!finite(value)) return null;
