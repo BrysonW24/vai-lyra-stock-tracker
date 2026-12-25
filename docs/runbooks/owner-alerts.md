@@ -25,7 +25,7 @@ Every job alert below goes out through one shared step, `.github/actions/notify-
 
 It needs one of these in the repository's secrets: `OPS_TELEGRAM_BOT_TOKEN` with `OPS_TELEGRAM_CHAT_ID`, or `OPS_SLACK_WEBHOOK_URL`. With all three set it goes to both places.
 
-The tables call this **the alert channel**. "Nothing more" means the alert channel is all it needs. A job with its own switch sends its alert on a timed run only while that switch is on.
+The tables call this **the alert channel**. "Nothing more" means the alert channel is all it needs. A job with its own switch sends its alert on a timed run only while that switch is on. `ENABLE_MORNING_GUIDE`, `ENABLE_DAILY_READ`, `ENABLE_AI_BRIEFING`, `ENABLE_CONTENT_JUDGE` and `ENABLE_TELEGRAM_ALERTS` count as on when they are not set.
 
 **To open a run:** tap the link in the message, open the job with the red cross, then the step with the red cross. The last lines of that step say what stopped it.
 
@@ -50,7 +50,7 @@ One message a night, however many parts failed. The first words say which part.
 |---|---|---|---|---|---|
 | `Lyra nightly FAILED:` | One or more of the three nightly parts failed. They are named after the colon. | Today | Read the detail line, then use the table below. | Nothing more | `.github/workflows/nightly-maintenance.yml` |
 | `Lyra nightly: schema-drift ONLY` | Only the database checks failed. The night's work and the daily digest went through. | Today | Read the detail line, then use the table below. | The alert channel, and `SUPABASE_POOLER_URL` | `.github/workflows/nightly-maintenance.yml` |
-| `Lyra database is past its 250 MB warning line` | The database is getting full. The detail line gives the size and the days left at the present growth. | This week. Today, if it says it is past the act-now line | Read the days left, then [DATA-ECONOMICS.md](../../DATA-ECONOMICS.md) for what can be trimmed. | The alert channel, and `SUPABASE_POOLER_URL`. Tuesday mornings only | `.github/workflows/nightly-maintenance.yml` |
+| `Lyra database is past its 250 MB warning line` | The database passed a line Lyra drew early, well below what the Supabase plan allows. The detail line gives the size, and the days left to Lyra's own next lines at the present growth. | This week | Read the days left, then [DATA-ECONOMICS.md](../../DATA-ECONOMICS.md) for what can be trimmed. | The alert channel, and `SUPABASE_POOLER_URL`. Tuesday mornings only | `.github/workflows/nightly-maintenance.yml` |
 
 **What the nightly detail line says**
 
@@ -88,8 +88,8 @@ One message a night, however many parts failed. The first words say which part.
 |---|---|---|---|---|---|
 | `Lyra delivery watch - a message was not delivered` | In the hour before, a message was refused, may not have arrived, or a read was never sent. Or the check itself stopped. | Now | Read the detail line, then use the table below. | The alert channel, and `DELIVERY_RECOVERY` | `.github/workflows/delivery-watch.yml` |
 | `Lyra delivery canary FAILED` | The test account's message did not go out and get recorded the way a reader's should. | Now | Check whether your own last read arrived. Then open the run, which names the stage that failed. | The alert channel, `ENABLE_DELIVERY_CANARY` and `CANARY_USER_ID` | `.github/workflows/delivery-canary.yml` |
-| `Lyra account reads FAILED` | Some morning or evening reads for people who connected Telegram did not go, or the app did not answer. | Wait once: it rings every half hour. Now, if two come in a row | Open the run. One line gives the counts of sent, failed and held. | The alert channel, `UPDATES_PUBLISH_SECRET`, and `ACCOUNT_READS_ENABLED` on the app | `.github/workflows/account-reads.yml` |
-| `Lyra circle read FAILED` | The circle's morning or evening read did not reach everyone. | Now, if it was the second try, half an hour after the first | Open the run. It says whether the market board could not be read or some sends failed. | The alert channel, `UPDATES_PUBLISH_SECRET`, and `CIRCLE_INVITE_CODE` on the app | `.github/workflows/circle-reads.yml` |
+| `Lyra account reads FAILED` | Some morning or evening reads for people who connected Telegram did not go, or the app did not answer. | Now, if the run says the shared store did not answer: that alert comes once a day and does not repeat. If it says some sends failed, wait for the next half hour | Open the run. One line gives the counts of sent, failed and held, or says that the store did not answer. For the store, go to incident-response.md. | The alert channel, `UPDATES_PUBLISH_SECRET`, and `ACCOUNT_READS_ENABLED` on the app | `.github/workflows/account-reads.yml` |
+| `Lyra circle read FAILED` | The circle's morning or evening read did not reach everyone. | Now, if the run says the shared store did not answer: that alert comes once for each read and does not repeat. If some sends failed, the second try is half an hour after the first: wait for it, and act if it alerts too | Open the run. It says whether the store did not answer, the market board could not be read or some sends failed. For the store, go to incident-response.md. | The alert channel, `UPDATES_PUBLISH_SECRET`, and `CIRCLE_INVITE_CODE` on the app | `.github/workflows/circle-reads.yml` |
 | `Lyra goal message FAILED` | The daily goal message failed for someone, or went out without a company in it. | Today | Open the run. The last line says which of the two it was. | The alert channel, `UPDATES_PUBLISH_SECRET`, and `GOAL_MESSAGE_ENABLED` on the app | `.github/workflows/goal-message.yml` |
 | `Lyra morning guide FAILED` | Your own morning guide was not delivered, or could not be built. | Wait. A later run the same morning tries again | If no guide has come by 10:30am Sydney, open the run. | The alert channel, `ENABLE_MORNING_GUIDE` and `DEFAULT_USER_ID` | `.github/workflows/morning-guide.yml` |
 | `Lyra reader guide FAILED` | One or more readers' guides failed. The others were still sent. | Wait once: it runs every hour | If two come in a row, open the run. | The alert channel, and `ENABLE_READER_GUIDE` or `ENABLE_SCHEDULED_UPDATES` | `.github/workflows/reader-guide.yml` |
@@ -99,7 +99,7 @@ One message a night, however many parts failed. The first words say which part.
 
 | Words in the detail | What it means | First thing to do |
 |---|---|---|
-| `refused_retry=` and a number above 0 | The service said "not now", or could not be reached, and the message has not gone yet. | Wait an hour, then ask whether it came. Lyra tries once more at most. |
+| `refused_retry=` and a number above 0 | The service said "not now", or could not be reached, and the message has not gone yet. | Do not wait for another try: the job makes its one retry before it sends this alert. Open the run to see how many, then tell the person what they missed if it matters. |
 | `refused_final=` and a number above 0 | The service said no for good: the person blocked the bot, the chat is gone, or the message was too long. | If it is one person, ask them if you know them. If it is several at once, open the run. |
 | `unknown=` and a number above 0 | No clear answer came back, so it may have arrived. Lyra does not send it twice. | Ask one person whether it came. |
 | `no_claim=` | A read was due and was never started. | Now. Open the live site, then go to incident-response.md. |
@@ -132,6 +132,12 @@ These also come to the owner's chats. None means that something is broken, unles
 | Another alert's name on a line of its own, then the reason and `Not financial advice.` | An alert on something you hold or watch, sent straight to your chat. | Nothing has to be done. | The same as the row above | `workers/stock_scanner/main.py` |
 | `Lyra Paper Bot` | A note from the pretend trading bot. No real money moves. | Open the paper bot page if it asks for a yes. | `TELEGRAM_BOT_TOKEN` and `TELEGRAM_PAPER_CHAT_ID`, on a copy of Lyra with no accounts | `src/lib/trading/notify-delivery.ts` |
 | `Bug`, `Feedback` or `Idea`, then `via in-app feedback` | A reader wrote to you. It can carry their email address, so do not forward it. | Read it. Answer a bug the same day if you can. | `SLACK_FEEDBACK_WEBHOOK_URL`, or `SLACK_FEEDBACK_BOT_TOKEN` with `SLACK_FEEDBACK_CHANNEL` | `src/lib/feedback.ts` |
+| `Messaging loop, last ` and the number of days | Friday evening's count of how people took each kind of message: how many stopped, rated it up or replied. | Read the line that starts "Doing worst". | `LOOP_REPORT_ENABLED` on the app, and `UPDATES_PUBLISH_SECRET`. It goes to the circle's owners | `src/lib/messaging/loop-report.ts` |
+| `💬`, then `Feedback from ` and a name | Someone in the circle rated a read, or wrote back about one. | Read it. Answer them yourself if they asked for something. | `CIRCLE_INVITE_CODE` and `TELEGRAM_BOT_TOKEN` on the app. It goes to the circle's owners | `src/lib/circle/ui.ts` |
+| `🔑`, a name, then `is now an owner of the circle.` | Someone used the owner link. Owners can read the circle's feedback and remove people. | Check at once that you know them and meant it. If not, change `CIRCLE_OWNER_CODE` on the app and redeploy first, so the link stops working. Then send `/kick` with their name. | `CIRCLE_INVITE_CODE` and `TELEGRAM_BOT_TOKEN` on the app. It goes to the circle's owners | `src/lib/circle/handle.ts` |
+| `👋`, a name, then `joined the circle.` | Someone used the invite link. | Nothing, if you know the name. If not, change `CIRCLE_INVITE_CODE` on the app and redeploy first, then send `/kick` with it. | `CIRCLE_INVITE_CODE` and `TELEGRAM_BOT_TOKEN` on the app. It goes to the circle's owners | `src/lib/circle/handle.ts` |
+| A name, then `left the circle.`, `was removed from the circle by ` or `is no longer an owner` | The circle changed. The last two name the owner who did it. | Nothing, unless you did not expect it. | `CIRCLE_INVITE_CODE` and `TELEGRAM_BOT_TOKEN` on the app. It goes to the circle's owners | `src/lib/circle/handle.ts` |
+| `🧪` and `Rehearsal`, then `only owners see this.` | A practice copy of a read, started by hand. Nobody else got it. | Read it as a check of the wording. | The same as the read it copies | `src/lib/circle/broadcast.ts` |
 | `Lyra v` and a number, then `shipped` | The notes for a new version. Sent by hand, after a deploy. | Nothing. | `SLACK_UPDATES_WEBHOOK_URL`, or `TELEGRAM_BOT_TOKEN` with `TELEGRAM_UPDATES_CHAT_ID`, or `WHATSAPP_UPDATES_TO` with the WhatsApp settings | `scripts/announce-release.mjs` |
 
 A message meant for every reader, such as the interest rate message or the daily digest, also reaches your own account. It is the same message everyone gets, so it is not listed here.
@@ -148,7 +154,7 @@ Found while writing this page. No wording was changed.
 |---|---|
 | `Lyra CI is RED on main` and `Lyra E2E smoke is RED on main` | One bad change can send both, a few minutes apart. `Lyra DEPLOY SMOKE FAILED` can follow for the same change. |
 | `Lyra broker samples FAILED` and `Lyra CI is RED on main` | Both run the broker file tests. |
-| `Lyra database is past its 250 MB warning line` and the nightly alert | Past the act-now line, both arrive on a Tuesday morning about the same thing. |
+| `Lyra database is past its 250 MB warning line` and the nightly alert | Past Lyra's 300 MB act-now line, both arrive on a Tuesday morning about the same thing. |
 | `Lyra delivery watch` and the nightly `schedule_watch` | The same missed read can be reported by both, hours apart. |
 | `Lyra daily read FAILED` and `Lyra free daily read FAILED`; `Lyra AI briefing FAILED` and `Lyra free briefing FAILED`; `Lyra content review FAILED` and `Lyra free content review FAILED` | Each pair is a paid job and a free one. The paid one does not say it is paid. |
 
