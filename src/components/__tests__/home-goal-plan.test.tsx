@@ -107,6 +107,18 @@ describe("Home's goal card when a read failed", () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(said).not.toMatch(/No goal set|Set a goal|Change goal|Sign in/);
   });
+  it('draws no progress toward the older dollar figure while the goal itself is unread', async () => {
+    Object.assign(at, { saved: { state: 'none' }, money: { ...settings, goalTargetAmount: 250_000 } });
+    expect(await cardText()).toContain('Towards');
+    expect(screen.getByRole('progressbar', { name: 'Towards your goal' })).toBeTruthy();
+    cleanup();
+    Object.assign(at, { saved: { state: 'unread' } });
+    const said = await cardText();
+    expect(said).toContain('Not read just now');
+    expect(said).not.toContain('Towards');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByText(/^\d+%$/)).toBeNull();
+  });
   it('still says there is no goal when that is what was read', async () => {
     Object.assign(at, { saved: { state: 'none' }, money: settings });
     const said = await cardText();

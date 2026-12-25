@@ -164,6 +164,11 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const inBase = book.currency === baseCurrency;
   const goalCurrency = savedGoal.state === 'saved' ? savedGoal.goal.currency : baseCurrency;
   const equity = book.value + cashAvailable;
+  // A goal that could not be read is never "no goal", nor is it when only the older dollar figure, kept with the
+  // reader's settings, could not be. While the goal is unread that figure is not drawn as the goal either: it may differ.
+  const figureUnread = Boolean(constraints?.goalUnread || (constraints?.unread && !constraints.fromProfile));
+  const goalUnread = data.mode === 'supabase' && !data.unavailable && (savedGoal.state === 'unread' || (savedGoal.state === 'none' && figureUnread));
+  const goalTarget = goalUnread ? null : (constraints?.goalTargetAmount ?? null);
   const goal = computeGoalProgress({
     equity,
     investedBasis: book.cost,
@@ -176,7 +181,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
     // A goal set before the account's currency changed is still in the old one: its figure is never read as the new one.
-    targetAmount: inBase && goalCurrency === baseCurrency ? (constraints?.goalTargetAmount ?? null) : null,
+    targetAmount: inBase && goalCurrency === baseCurrency ? goalTarget : null,
     primaryGoal: constraints?.primaryGoal ?? null,
   });
   const direct = directCallsAllowed({ email: user?.email, solo: soloMode });
@@ -204,9 +209,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
   const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, whole: book.whole, uncounted, today: localDayIso(new Date()), months: goalMonths, colour: goalColour });
-  // Nor is it "no goal" when only the older dollar figure, kept with the reader's settings, could not be read.
-  const figureUnread = Boolean(constraints?.goalUnread || (constraints?.unread && !constraints.fromProfile));
-  const goalUnread = data.mode === 'supabase' && !data.unavailable && (savedGoal.state === 'unread' || (savedGoal.state === 'none' && figureUnread));
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
@@ -314,7 +316,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn || goalUnread ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} goalUnread={goalUnread} cashUnread={Boolean(constraints?.unread)} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={goalTarget} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn || goalUnread ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} goalUnread={goalUnread} cashUnread={Boolean(constraints?.unread)} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },
