@@ -1,0 +1,8 @@
+{
+  "title": "Ask knows every company Lyra covers",
+  "highlights": [
+    "Ask about any company Lyra covers and Ask finds it, however long the list grows. The names you hold or watch always count.",
+    "When a company you name has no score yet, Ask says so instead of saying Lyra does not cover it."
+  ],
+  "bump": "patch"
+}
