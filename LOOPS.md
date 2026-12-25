@@ -1041,6 +1041,11 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                          -> settle check: yesterday's stored closes against today's fetch, counted
                          -> one summary: counts per class, highs and lows, this week's turns, biggest
                             moves, diverging pairs, quotable changes, what is not current
+                         -> market mood (mood.py), 0 to 100 for US shares, in the same summary: trend, calm,
+                            how many sectors are above their 50 day, shares against bonds, risky bonds
+                            against government bonds; each scored against its own last 756 sessions, equal
+                            weights. One part missing: "from 4 of 5". Under four: no reading. A mood gauge,
+                            not a signal to buy or sell
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
                        one publisher nothing could be read from (sources_down): its charts are set aside,
@@ -1067,6 +1072,8 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
   ledger payload, not in the summary the read is handed.
 - **Who reads the summary:** the read step, once a day, and only that day's summary (one left unread by a
   failed run is not read a day late). It writes only the `read_*` columns.
+- **Who reads the market mood:** no screen yet; the card waits for its drawing and the founder's yes. The
+  read is not told it (`facts_from_summary` picks its facts by name), and the run warns when a part is missing.
 - **Known open half-loop:** no screen or message reads `read_text` or `indicator_days` yet. The screen
   (mockup first, with Lyra-ux-ui) and a section of the morning read (Lyra-messaging) are the next steps.
 
