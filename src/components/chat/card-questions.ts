@@ -40,6 +40,9 @@ export function askStock(page: Pick<Page, 'mode'>, symbol: string, { results, re
   return { card: symbol, question: results ? 'What changed since its last results?' : `Why is ${symbol} one to watch?`, about: symbol };
 }
 
+/** One name in Model Lab's list, or the name a finding is about: what Lyra holds on it. Never on an example. */
+export const askOnRecord = (card: string, symbol: string): CardAsk => ({ card, question: `What does Lyra have on record for ${symbol}?`, about: symbol });
+
 /**
  * What moved your day: about the holding that moved it most. `dayOf` gives a scanned name's day in words ("today",
  * "on Thursday"), or null for a name the scan does not read: Ask has no move for that one, so it is not asked about.

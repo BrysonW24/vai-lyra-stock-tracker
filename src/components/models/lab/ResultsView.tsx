@@ -40,6 +40,8 @@ import { fmtCap } from '@/components/models/lab/viz/scale';
 import { sydneyDayTime } from '@/lib/models/lab-time';
 import { isKnown } from '@/lib/score-words';
 import { dayLabel } from '@/lib/local-day';
+import { openLauncher } from '@/lib/launcher-events';
+import { askOnRecord } from '@/components/chat/card-questions';
 import { barPriceAsOf } from '@/lib/price-as-of';
 import { directionsKnown } from '@/lib/emerging-winner/explanation';
 
@@ -166,7 +168,7 @@ export function ResultsView({
           open={r.symbol === openSymbol}
           onToggle={() => choose(r.symbol === openSymbol ? null : r.symbol)}
         >
-          <CandidateCard result={r} rank={sorted.indexOf(r) + 1} focus={focus} source={summary.source} />
+          <CandidateCard result={r} rank={sorted.indexOf(r) + 1} focus={focus} source={summary.source} sample={sample} />
         </NameRow>
       ))}
 
@@ -283,26 +285,33 @@ function SaveGhost({ result }: { result: LabResult }) {
   );
 }
 
+/** One of a name's quiet actions. */
+const GHOST = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-ink/12 bg-ink/[0.03] px-2.5 py-1.5 text-xs font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400';
+
 function GhostLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-ink/12 bg-ink/[0.03] px-2.5 py-1.5 text-xs font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+      className={GHOST}
     >
       {icon} {label}
     </Link>
   );
 }
 
-function GhostDisabled({ icon, label, title }: { icon: React.ReactNode; label: string; title: string }) {
+/** Opens Ask with a question about this name. On an example it stays off: what it shows is not on record. */
+function AskGhost({ symbol, sample }: { symbol: string; sample: boolean }) {
   return (
     <button
       type="button"
-      disabled
-      title={title}
-      className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5 text-xs font-medium text-ink-dim"
+      disabled={sample}
+      title={sample ? 'An example, so there is nothing on record to ask about' : undefined}
+      onClick={() => openLauncher('chat', askOnRecord('Ranked names', symbol))}
+      className={sample
+        ? 'inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5 text-xs font-medium text-ink-dim'
+        : GHOST}
     >
-      {icon} {label}
+      <MessageSquare aria-hidden size={12} /> Ask Lyra
     </button>
   );
 }
@@ -356,7 +365,7 @@ function NameRow({
 }
 
 /** A name's own card, opened under its row, which already says its name, its kind and whether it was blocked. */
-function CandidateCard({ result, rank, focus, source }: { result: LabResult; rank: number; focus: string[]; /** The run's own source line. Absent on a sample. */ source?: string }) {
+function CandidateCard({ result, rank, focus, source, sample }: { result: LabResult; rank: number; focus: string[]; /** The run's own source line. Absent on a sample. */ source?: string; /** Example names or figures: Ask is not asked about them. */ sample: boolean }) {
   const [detailOpen, setDetailOpen] = useState(false);
   const r = result;
   const ew = r.ew;
@@ -456,11 +465,7 @@ function CandidateCard({ result, rank, focus, source }: { result: LabResult; ran
         <GhostLink href="/comparison" icon={<GitCompare size={12} />} label="Compare" />
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        <GhostDisabled
-          icon={<MessageSquare size={12} />}
-          label="Ask Lyra"
-          title="Ask Lyra opens from the floating launcher - a per-candidate deep link is not wired yet"
-        />
+        <AskGhost symbol={r.symbol} sample={sample} />
         <GhostLink href="/paper-bot" icon={<Bot size={12} />} label="Paper Bot" />
       </div>
 

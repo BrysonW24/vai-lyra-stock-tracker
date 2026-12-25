@@ -1172,7 +1172,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Lyra copilot chat"
+        aria-label="Ask Lyra"
         className="flex h-full max-h-[100dvh] w-full flex-col overflow-hidden bg-ground shadow-2xl sm:max-w-[440px] sm:border-l sm:border-line-strong"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onClick={(e) => e.stopPropagation()}
