@@ -19,8 +19,9 @@ curl -s https://lyra.vivacityai.com.au/api/health
 | Nothing comes back, or an error page | The app or its host | [App down](#app-down) |
 | `"mode":"demo"` | The app was built without its database settings | [App down](#app-down) |
 | `scan` says `failed` and its `completedAt` is `null` | The app cannot read the database | [Database](#database-near-its-limit-or-not-answering) |
-| `scan` says anything else but `current` | The scanner | [Scans stopped](#scans-stopped) |
-| `cache` is not `upstash` | The shared store. Pages still open, so it can wait for the morning | - |
+| `scan` says `delayed` | Usually nothing: a scan is due or running. Look again in an hour | - |
+| `scan` says anything else but `current` | Usually the scanner | [Scans stopped](#scans-stopped) |
+| `cache` is not `upstash` | The shared store. Pages still open, but scheduled reads may not go out until it answers | [Messages](#messages-not-sent-or-sent-twice) |
 | All of it looks right | One part only: messages, a price, AI or sign-in | The part's own section below |
 
 Then see what ran at GitHub (type every `gh` command here from inside the Lyra folder), and whether the fault is somebody else's: [GitHub](https://www.githubstatus.com), [Vercel](https://www.vercel-status.com) (the app), [Supabase](https://status.supabase.com) (database and sign-in). If one of them is down, wait for it: changing Lyra will not help.
@@ -34,7 +35,7 @@ Four rules for tired hands:
 - **Change one thing, then look again.** Write down what you changed.
 - **Every "off" step here can be undone.** Deleting rows cannot, so never delete any during an incident.
 - **A setting changed in Vercel does nothing until the app is redeployed.**
-- **Roll back no further than a build from 14 December 2026.** GitHub's jobs always run today's code from `main`, and an older app does not know the newer message jobs.
+- **Roll back no further than a build from 14 December 2026.** GitHub's jobs always run today's code from `main`, and an app from before that day refuses the daily goal message.
 
 ## App down
 
@@ -52,14 +53,14 @@ Four rules for tired hands:
 gh run list --workflow hourly-stock-scanner.yml --limit 6
 ```
 
-  No runs at all: the job is switched off, or GitHub is down. Red runs: open the newest with `gh run view <run id> --log-failed`. Green runs but old prices: the price source gave nothing new. When the market is shut, the last bar is an old one and that is right.
+  No runs at all: the job is switched off, or GitHub is down. Red runs: open the newest with `gh run view <run id> --log-failed`. Green runs but old prices: the price source gave nothing new. When the market is shut, the last bar is an old one and that is right. If `scan` says `failed` but the last runs are green, it is the [database](#database-near-its-limit-or-not-answering).
 - **First safe step:** if it is off and nobody meant it to be, `gh workflow enable hourly-stock-scanner.yml`. Then start one scan by hand and wait for it:
 
 ```bash
 gh workflow run hourly-stock-scanner.yml
 ```
 
-- **Check after:** `scan` in the health answer says `current`. The Stored data page (`/data`) shows the same check in words.
+- **Check after:** `scan` in the health answer says `current` or `delayed`. The Stored data page (`/data`) shows the same check in words.
 
 ## Messages not sent, or sent twice
 
@@ -72,18 +73,21 @@ gh workflow run hourly-stock-scanner.yml
 | Morning and evening read, for an account | `account-reads.yml` |
 | Morning and evening read, for the circle | `circle-reads.yml` |
 | The operator's morning guide | `morning-guide.yml` |
+| The daily goal message | `goal-message.yml` |
+| Reader guides and scheduled updates, when switched on | `reader-guide.yml` |
 | Daily digest, and Friday's weekly report | `nightly-maintenance.yml` |
 | Reserve Bank decision | `rba-decision-alert.yml` |
+| A second try at a message that was refused | `nightly-maintenance.yml`, and `delivery-watch.yml` when switched on |
 | The briefings-only account's reads | The app itself, on Vercel's timer (`vercel.json`) |
 
-- **Not sent, first safe step:** read the job's last run. The two reads and the morning guide run more than once, and a later run tries again for anyone missed. The digest has one run a weekday. `off`, `too_early` and `already_sent` in a log are normal answers. One person only: check their channel is on in Settings and still connected. **Do not start a job with `force` ticked:** it can send to people who already have theirs.
-- **Sent twice, first safe step:** switch off that one job. A job switched off by hand stays off until you switch it on.
+- **Not sent, first safe step:** read the job's last run. The two reads and the morning guide run more than once, and a later run tries again for anyone missed. The digest has one run a weekday. `off`, `too_early` and `already_sent` in a log are normal answers. `store_unreachable` is not: look at the shared store's own dashboard (Upstash). Some copies may have gone, and a later run tries again without sending those twice. One person only: check their channel is on in Settings and still connected. **Do not start a job with `force` ticked:** it can send to people who already have theirs.
+- **Sent twice, first safe step:** switch off that one job. If the second copy came at a different time from the first, look at the second-try row too. A job switched off by hand stays off until you switch it on.
 
 ```bash
 gh workflow disable <file>
 ```
 
-  If you cannot tell which job it is, or the app is the sender, stop the app's Telegram messages: [kill-switch.md](kill-switch.md), section 1. Before you switch off `nightly-maintenance.yml` or `hourly-stock-scanner.yml`, remember they do other work too.
+  That does not stop a run already going: `gh run cancel <run id>` does. If you cannot tell which job it is, or the app is the sender, stop the app's Telegram messages: [kill-switch.md](kill-switch.md), section 1. Before you switch off `nightly-maintenance.yml` or `hourly-stock-scanner.yml`, remember they do other work too.
 - **Check after:** the message history of an account that got two. Once it is fixed, `gh workflow enable <file>`, and watch the next run send one.
 
 ## Wrong price shown
@@ -99,6 +103,7 @@ gh workflow disable <file>
 gh workflow disable hourly-stock-scanner.yml
 ```
 
+  If a scan is running now, stop it too with `gh run cancel <run id>`.
 - **Check after:** the fix belongs in the scanner or the source, never in the words on the screen. Switch the scan back on, check three companies against the exchange, and tell anyone who was sent a wrong price.
 
 ## AI answers gone
@@ -130,11 +135,11 @@ gh run list --workflow nightly-maintenance.yml --limit 3
 
   The 250 MB and 300 MB lines are Lyra's own early warnings, set below the old free plan's 500 MB. The database is on the paid Pro plan now, so passing one is a job for this week, not tonight. The real limit is on the usage page in the Supabase dashboard.
 - **First safe step:** near the limit, change nothing tonight. If it does not answer, check in the Supabase dashboard that the project is running, not paused or restricted. If it is refusing new rows, switch off the scan (it writes the most) and raise the limit there: that can cost money, so it is the owner's choice.
-- **Check after:** `scan` in the health answer says `current`, and the next nightly run is green. What may be cleaned up, and when, is in [DATA-ECONOMICS.md](../../DATA-ECONOMICS.md).
+- **Check after:** `scan` in the health answer says `current` or `delayed`, and the next nightly run is green. What may be cleaned up, and when, is in [DATA-ECONOMICS.md](../../DATA-ECONOMICS.md).
 
 ## When it is over
 
-- [ ] Everything you switched off is back on, or a note says why not. `gh workflow list --all` shows what is off. The three paid AI jobs are meant to be: AI Briefing, Content Review and Daily Read.
+- [ ] Everything you switched off is back on, or a note says why not. `gh workflow list --all` shows what is off. Three paid AI jobs were already off on 26 December 2026, so leave them: AI Briefing, Content Review and Daily Read.
 - [ ] Three lines written down: what people saw, what broke, what fixed it.
 - [ ] A test that would have caught it, in the same pull request as the fix.
 - [ ] The fix is live, not only merged: a merge deploys nothing ([deploy.md](deploy.md)).
