@@ -12,6 +12,7 @@ import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type Sc
 import type { FlagCalibration } from '@/lib/flag-calibration';
 import { gapShowsFrom, scoreVerdict, strongMonth, verdictProgress, type VerdictProgress } from '@/lib/score-verdict';
 import type { PicksProof } from '@/lib/picks-proof';
+import { STATUS_WORD } from '@/lib/score-words';
 import { ProofCard, ProofFailed } from './ProofCard';
 import { ProofIdeas, useIdeasOpen } from './ProofIdeas';
 import { PretendTradesCard, usePretendTrades } from './PretendTrades';
@@ -47,7 +48,7 @@ const TITLE = 'How past signals did';
 
 const STATUS_LABEL: Record<string, string> = {
   strong_setup: 'Strong setup',
-  watchlist_setup: 'Watchlist setup',
+  watchlist_setup: STATUS_WORD.watchlist_setup,
 };
 
 /** A count with thousands separators: 12688 reads as 12,688. */
@@ -57,7 +58,7 @@ export const withCommas = (n: number): string => n.toLocaleString('en-US');
 const setups = (n: number): string => `${withCommas(n)} setup${n === 1 ? '' : 's'}`;
 
 /**
- * Until the Strong tier's 20-day average leads the Watchlist tier's by a point (`MEANINGFUL_EDGE_PCT`), say
+ * Until the Strong tier's 20-day average leads the Forming tier's by a point (`MEANINGFUL_EDGE_PCT`), say
  * so in plain words: the word "Strong" is a score band, not a measured promise of better returns (row 433,
  * V4-062). Returns null when either is not measured or the lead is that clear.
  */
@@ -71,7 +72,7 @@ export function tierComparisonLines(groups: Array<{ signalStatus: string; horizo
   const lead = Number((strong.avgReturnPct - watch.avgReturnPct).toFixed(2));
   if (lead >= MEANINGFUL_EDGE_PCT) return null;
   return [
-    `So far the Strong tier ${lead > 0 ? 'is not clearly ahead of' : 'has not done better than'} the Watchlist tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}).`,
+    `So far the Strong tier ${lead > 0 ? 'is not clearly ahead of' : 'has not done better than'} the Forming tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}).`,
     'Strong means a higher score, not a measured edge.',
   ];
 }
@@ -308,8 +309,7 @@ export function HowTheTestWorks({ test, today = new Date().toISOString().slice(0
           'That changed on 24 Dec 2026, after some results had been seen.',
         ]
       : [`Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`]),
-    // The rows under these say both, in the ideas' own words, when the ideas are on the page.
-    ...(test.basis === 'hourly' && !withProof ? ['The scores tested here come from hourly prices.', 'Most other screens use daily prices.'] : []),
+    // The rows under these say it in the ideas' own words, when the ideas are on the page.
     ...(withProof ? [] : [`${ROUND_TRIP_COST_PCT}% comes off for trading costs.`]),
     'To pass, Strong setups must beat both, in rising and in falling markets.',
   ];

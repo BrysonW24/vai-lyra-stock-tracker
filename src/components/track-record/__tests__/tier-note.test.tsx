@@ -9,14 +9,14 @@ describe('track record wording (row 433, V4-062)', () => {
     expect(withCommas(12688)).toBe('12,688');
     expect(withCommas(999)).toBe('999');
   });
-  it('says plainly when Strong has not beaten Watchlist over 20 days', () => {
+  it('says plainly when Strong has not beaten Forming over 20 days', () => {
     const note = tierComparisonNote([group('strong_setup', -0.3), group('watchlist_setup', 0.3)]);
-    expect(note).toMatch(/Strong tier has not done better than the Watchlist tier/);
+    expect(note).toMatch(/Strong tier has not done better than the Forming tier/);
     expect(note).toMatch(/not a measured edge/);
   });
   it('says Strong is not clearly ahead while it leads by less than a point', () => {
     expect(tierComparisonNote([group('strong_setup', 2.23), group('watchlist_setup', 2.12)])).toBe(
-      'So far the Strong tier is not clearly ahead of the Watchlist tier over 20 days (average +2.2% against +2.1%). Strong means a higher score, not a measured edge.',
+      'So far the Strong tier is not clearly ahead of the Forming tier over 20 days (average +2.2% against +2.1%). Strong means a higher score, not a measured edge.',
     );
     expect(tierComparisonNote([group('strong_setup', 1.29), group('watchlist_setup', 0.3)])).toMatch(/not clearly ahead/);
     expect(tierComparisonNote([group('strong_setup', 0.3), group('watchlist_setup', 0.3)])).toMatch(/has not done better than/);
