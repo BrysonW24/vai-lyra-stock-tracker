@@ -15,7 +15,7 @@ import type { Lesson, Track } from '@/lib/lessons';
  * says the rule ends and does not teach the new one, so it has to be written again for July 2027.
  *
  * The sums: a sold $50 call pays $3 and no more; with the share bought at $50 it loses below $47, and without the
- * share it loses above $53 with no end. 100 units at $50, 51, 49, 46 and 44 move a $500 deposit by +100, -200, -300
+ * share it loses above $53 with no limit. 100 units at $50, 51, 49, 46 and 44 move a $500 deposit by +100, -200, -300
  * and -200, to $100 owed. A$1,000 behind an A$5,000 position loses A$500 on a 10% fall. A$100 of profit taxed at 30%
  * pays out A$70; at 15%, 30% and 45% the tax on the A$100 is 15, 30 and 45, against 30 already paid.
  */
@@ -48,12 +48,12 @@ export const SELLING_A_CALL: Lesson = {
           { line: '10,146 244,146', ink: 'rule' },
           { line: `10,141.2 ${at(50)},141.2 244,181.2`, ink: 'ink', thick: 2 },
           { dot: [at(50), 141.2], ink: 'ink' },
-          { says: 'No cap on the loss', at: [10, 176], tone: 'negative' },
+          { says: 'No limit on the loss', at: [10, 176], tone: 'negative' },
           { says: '$25', at: [10, 202], look: 'quiet' },
           { says: '$50', at: [127, 202], lean: 'middle', look: 'quiet' },
           { says: '$75', at: [244, 202], lean: 'end', look: 'quiet' },
         ],
-        label: 'The gain and loss of selling a $50 call for $3, with the share and without it: covered, the gain stops at $3 and a fall is still yours, and uncovered, the loss has no cap as the price rises',
+        label: 'The gain and loss of selling a $50 call for $3, with the share and without it: covered, the gain stops at $3 and a fall is still yours, and uncovered, the loss has no limit as the price rises',
         caption: 'Made-up figures, for one share bought at $50',
       },
       line: 'Selling an option pays you now and binds you later.',
@@ -61,7 +61,7 @@ export const SELLING_A_CALL: Lesson = {
         'Here you are paid $3 and must sell the share at $50 if asked.',
         'If you own it, a rise past $50 goes to the buyer.',
         'If you do not, it has to be bought at any price to hand over.',
-        'A price can rise without limit, so the loss has no cap.',
+        'A price can keep rising, so the loss has no limit.',
       ],
       tryIt: { screen: 'apple', does: 'see how far its price has moved', group: 'research' },
     },
@@ -76,7 +76,7 @@ export const SELLING_A_CALL: Lesson = {
       right: 'lose-27',
     },
   ],
-  learned: 'You can say why an uncovered sold call has no cap on its loss.',
+  learned: 'You can say why a call sold without the share has no limit on its loss.',
 };
 
 /** The deposit after each day, as a column: its foot on the nought line at 80, a tenth of a pixel to the dollar. */
@@ -241,11 +241,11 @@ const FRANKING: Lesson = {
         'Companies in the United States do not attach these credits.',
         'Lyra is not a tax adviser.',
       ],
-      tryIt: { screen: 'dividends', does: 'type a yield', note: ['For an Australian resident.', 'Lyra is not a tax adviser.'] },
+      tryIt: { screen: 'dividends', does: 'type a yield', note: ['For an Australian resident.', 'Medicare levy left out.', 'Lyra is not a tax adviser.'] },
     },
     {
       kind: 'question',
-      line: 'A company pays 30% tax and sends you a franked dividend, and your own rate is 15%: what happens?',
+      line: 'A company pays 30% tax and sends you a fully franked dividend, and your own rate is 15%: what happens?',
       answers: [
         { value: 'back', label: 'Some tax comes back to you', why: 'The company paid more tax on that profit than you owe.' },
         { value: 'more', label: 'You pay 15% more', why: 'The credit covers what you owe, and more.' },
@@ -288,7 +288,7 @@ const TAX_ON_A_SALE: Lesson = {
         'Lyra is not a tax adviser.',
         'A registered tax agent can say what applies to you.',
       ],
-      tryIt: { screen: 'check-a-trade', does: 'pick Selling', group: 'desk', note: ['Covers growth up to 30 June 2027.', 'Lyra is not a tax adviser.'] },
+      tryIt: { screen: 'check-a-trade', does: 'pick Selling', group: 'desk', note: ['For an Australian resident.', 'Covers growth up to 30 June 2027.', 'Lyra is not a tax adviser.'] },
     },
     {
       kind: 'question',

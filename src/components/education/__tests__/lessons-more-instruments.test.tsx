@@ -60,12 +60,12 @@ describe('the five newer lessons', () => {
     expect(container.textContent).toContain('Loss count from ASIC Report 828, January 2026; other figures made up');
     unmount();
     const sale = play('dividends-and-tax', 'tax-on-a-sale');
-    expect(sale.container.querySelector('[data-try-note]')!.textContent).toBe('Covers growth up to 30 June 2027. Lyra is not a tax adviser.');
+    expect(sale.container.querySelector('[data-try-note]')!.textContent).toBe('For an Australian resident. Covers growth up to 30 June 2027. Lyra is not a tax adviser.');
     expect(screen.getByText('For growth from 1 July 2027 the half goes, and a different rule starts.')).toBeTruthy();
     expect(screen.getByText('A registered tax agent can say what applies to you.')).toBeTruthy();
     sale.unmount();
     const franking = play('dividends-and-tax', 'dividends-and-franking');
-    expect(franking.container.querySelector('[data-try-note]')!.textContent).toBe('For an Australian resident. Lyra is not a tax adviser.');
+    expect(franking.container.querySelector('[data-try-note]')!.textContent).toBe('For an Australian resident. Medicare levy left out. Lyra is not a tax adviser.');
   });
 
   it('answers each question from the lesson\'s own figures', () => {

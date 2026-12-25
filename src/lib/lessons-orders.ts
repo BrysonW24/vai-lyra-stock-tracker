@@ -164,12 +164,12 @@ const LESSONS: Lesson[] = [
         answers: [
           { value: 'fifty', label: '$50 a share', why: 'That is the most it can gain, if the price falls to nought.' },
           { value: 'nothing', label: 'Nothing, if you wait', why: 'Waiting costs a fee, and the lender can ask for the shares back.' },
-          { value: 'no-ceiling', label: 'There is no ceiling', why: 'The price can keep rising, and the short must buy back at it.' },
+          { value: 'no-limit', label: 'There is no limit', why: 'The price can keep rising, and the short must buy back at it.' },
         ],
-        right: 'no-ceiling',
+        right: 'no-limit',
       },
     ],
-    learned: "You can say why a short's loss has no ceiling.",
+    learned: "You can say why a short's loss has no limit.",
   },
   {
     id: 'options-a-call',
