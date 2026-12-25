@@ -1,0 +1,8 @@
+{
+  "title": "Two chart pictures fixed",
+  "highlights": [
+    "The picture check of the Turning chart on Themes now presses Turning before it looks for the chart.",
+    "The chart pictures no longer pick up real prices saved by another copy of the app, so they draw the same sample figures every time."
+  ],
+  "bump": "patch"
+}
