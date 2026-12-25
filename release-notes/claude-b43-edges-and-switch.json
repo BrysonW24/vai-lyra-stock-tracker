@@ -1,0 +1,8 @@
+{
+  "title": "Clear edges on the map, and room in every switch",
+  "highlights": [
+    "Every block on the heat map has a clear edge in light and dark, small moves too.",
+    "Long names in a switch, such as A growth rate, keep room at both sides on a small phone."
+  ],
+  "bump": "patch"
+}

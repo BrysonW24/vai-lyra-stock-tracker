@@ -117,6 +117,8 @@ export function VisualShowcase() {
   const [kind, setKind] = useState<typeof states[number]>('ready');
   const [on, setOn] = useState(true);
   const [size, setSize] = useState('medium');
+  const [aim, setAim] = useState('amount');
+  const [side, setSide] = useState('sector');
   const [tickerTyped, setTickerTyped] = useState('');
   const [cash, setCash] = useState('10000');
   const [idea, setIdea] = useState('Example: show the price before the market opens.');
@@ -136,6 +138,8 @@ export function VisualShowcase() {
   const [trailLength, setTrailLength] = useState(EXAMPLE_TRAIL.length);
   const [themeOpens, setThemeOpens] = useState(0);
   const pressRow = (symbol: string) => setExampleRow((now) => (now === symbol ? null : symbol));
+  const aims = [{ value: 'amount', label: 'A dollar amount' }, { value: 'rate', label: 'A growth rate' }];
+  const sides = [{ value: 'sector', label: 'Communication services' }, { value: 'index', label: 'Nasdaq-100' }];
   const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
@@ -190,7 +194,7 @@ export function VisualShowcase() {
       {frame('Fields', <div className="grid gap-3"><TextField label="Starting cash" value={cash} onChange={setCash} inputMode="decimal" hint="Example field" /><SelectField label="Text size" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Back with its word, and rows that open a view', <div className="grid gap-3"><BackRow label="Portfolio" href="/visual-library" /><ListCard label="Example holdings"><TickerRow symbol="NVDA" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="AMD" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="MSFT" company="Example: tap to open" value="$2,551" bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} onOpen={() => undefined} /></ListCard></div>)}
       {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
-      {frame('Segmented, the time a chart covers, and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><SpanSwitch label="Example: time shown" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
+      {frame('Segmented, the time a chart covers, and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Segmented label="Example: long names" value={aim} onChange={setAim} options={aims} /><Segmented label="Example: a long word" value={side} onChange={setSide} options={sides} /><SpanSwitch label="Example: time shown" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Removing something', <div className="space-y-3"><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></div>)}
       {frame('A card that asks about itself, and next steps', <div className="grid gap-3"><ListCard title="Example card"><TickerRow symbol="NVDA" company="Example Semiconductors" value="$182.40" sub="+1.2% today" subTone="up" /></ListCard><section className="overflow-hidden rounded-panel border border-line bg-panel px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]"><AskRow question="Example: why did NVDA move today?" onAsk={(question) => openLauncher('chat', { question, card: 'Example card' })} /></section><StepsCard label="Example day" figure="+$410" tone="up"><AskAboutAtFoot padded ask={{ question: 'Example: why did KSL move on Friday?', card: 'Example day', about: 'KSL' }} /></StepsCard><ul className="rounded-panel border border-line bg-panel [&>li]:px-[16px]"><NextStepRow kind="setup" fact="Example: Telegram is not connected" second="Your evening read has nowhere to go" action={{ label: 'Connect Telegram', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow fact="Example: KSL reports in 6 days" second="Results on Wed 30 Dec · on your watchlist" action={{ label: 'Open KSL', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow kind="failed" fact="Example: a message to you failed" second="Telegram, 8:01pm Wed 23 Dec" action={{ label: 'Open messages', href: '/visual-library' }} onNotNow={() => undefined} /></ul></div>)}
       {frame('Biggest moves, ending with its question', <SimpleBiggestMoves moves={EXAMPLE_MOVES} ask={{ question: 'What moved the market today?', card: 'Biggest moves', about: 'the market' }} />)}
