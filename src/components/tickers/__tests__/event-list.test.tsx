@@ -6,7 +6,7 @@ import { EventList } from '../EventList';
 import { eventsFor, MOST_OF_A_KIND } from '../read-events';
 
 const kept = vi.hoisted(() => ({ quarters: vi.fn(), index: vi.fn() }));
-vi.mock('@/lib/sec/read', () => ({ keptQuarters: kept.quarters }));
+vi.mock('@/lib/sec/read', () => ({ keptQuarters: kept.quarters, quartersAreDue: () => false, readQuarters: vi.fn() }));
 vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: kept.index }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
 
@@ -103,6 +103,7 @@ describe('the list', () => {
     await show({ insider_buys: 'broken', gov_awards: 'broken' });
     expect(screen.getByRole('alert').textContent).toContain('Insider purchases and contracts did not load.');
     expect(screen.queryByText(/Nothing stored/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('names three kinds in one sentence', () => {
@@ -114,5 +115,24 @@ describe('the list', () => {
     await show({});
     expect(screen.getByText('Nothing stored about NWR yet')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('while results are read, calls nothing missing or empty, and still names another kind that failed', () => {
+    const { rerender } = render(<EventList symbol="NVDA" items={[]} cut={false} failed={['results']} waiting />);
+    expect(screen.getByRole('status').textContent).toBe('Reading the latest results.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Nothing stored/)).toBeNull();
+    rerender(<EventList symbol="NVDA" items={[]} cut={false} failed={['contracts', 'results']} waiting />);
+    expect(screen.getByRole('alert').textContent).toContain('Contracts did not load.');
+  });
+
+  it('says what became of the results under the list, so no row moves when they do not come', async () => {
+    const { items } = await eventsFor(database({ gov_awards: [award('2026-01-15', 2)] }), 'NWR', NOW);
+    const after = (line: HTMLElement) => Boolean(screen.getByRole('region', { name: '2026' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const { rerender } = render(<EventList symbol="NVDA" items={items} cut={false} failed={['results']} waiting />);
+    expect(after(screen.getByRole('status'))).toBe(true);
+    rerender(<EventList symbol="NVDA" items={items} cut={false} failed={['results']} />);
+    expect(after(screen.getByRole('alert'))).toBe(true);
   });
 });
