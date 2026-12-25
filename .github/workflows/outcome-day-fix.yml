@@ -1,0 +1,85 @@
+name: Outcome Day Fix
+run-name: "Outcome day fix: ${{ inputs.mode }}"
+
+# Run by hand, never on a schedule, and only by the repository's owner. One-off: the saved signal results
+# that were read one trading day late (workers/stock_scanner/outcome_day_fix.py has the whole account).
+#
+#   report  reads only, and prints one line of totals for each result length. No row is printed: this log
+#           is public.
+#   write   corrects those results, keeping each row's old figures first. It refuses unless a report has
+#           finished on this same commit, migration 145 is applied, and `expect` is the number that report
+#           gave. A second run changes nothing.
+#
+# Every share's prices are the stored ones. Each run asks once for the index fund's hourly prices, the same
+# request the nightly job makes every night, and nothing further back. The job is given no account, router
+# or chat secret, so it cannot message anyone.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: report reads only; write changes saved results
+        type: choice
+        options:
+          - report
+          - write
+        default: report
+        required: true
+      expect:
+        description: 'write only: the number of results the report said the write would change'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+# Same group as the nightly: it must not label while this corrects.
+concurrency:
+  group: nightly-maintenance
+  cancel-in-progress: false
+
+jobs:
+  day-fix:
+    if: ${{ github.actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      MODE: ${{ inputs.mode }}
+      EXPECT: ${{ inputs.expect }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: A write needs a report that finished on this same commit
+        if: ${{ inputs.mode == 'write' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reports=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow outcome-day-fix.yml --commit "$GITHUB_SHA" \
+            --status success --limit 100 --json displayTitle \
+            --jq '[.[] | select(.displayTitle == "Outcome day fix: report")] | length')
+          if [ "${reports:-0}" -lt 1 ]; then
+            echo "::error::No report has finished on commit $GITHUB_SHA. Start this workflow in report mode on this commit first. Nothing written."
+            exit 1
+          fi
+          if ! [[ "$EXPECT" =~ ^[0-9]+$ ]]; then
+            echo "::error::Write needs 'expect': the number of results the report said the write would change. Nothing written."
+            exit 1
+          fi
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Report, or write
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::The Supabase secrets are not set, so nothing would be read."
+            exit 1
+          fi
+          case "$MODE" in
+            report) python -m workers.stock_scanner.outcome_day_fix report ;;
+            write) python -m workers.stock_scanner.outcome_day_fix write --expect "$EXPECT" ;;
+            *) echo "::error::Unknown mode."; exit 1 ;;
+          esac
