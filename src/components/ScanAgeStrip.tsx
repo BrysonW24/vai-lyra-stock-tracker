@@ -3,7 +3,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { LocalTime } from '@/components/LocalTime';
 import { Sentences } from '@/components/Sentences';
-import { scanAge } from '@/lib/scan-freshness';
+import { scanAge, type ScanAge } from '@/lib/scan-freshness';
 
 const never = () => () => {};
 
@@ -13,13 +13,13 @@ const never = () => () => {};
  * same amber strip the offline notice uses. It draws nothing while the scan is fresh, and nothing from
  * 640px up, where the header's mark already says it.
  *
- * The age is read from the browser's clock only: the server's clock is a moment earlier, and a scan on
- * the two-hour line would be drawn on one side and not the other.
+ * `start` is the server's answer (AppShell), so the strip is in the first HTML. It used to be worked out only
+ * once the browser took over, so on a phone it arrived late and pushed every page down. After that the browser's
+ * own clock decides: only a scan crossing the two-hour line in that moment can change what is drawn.
  */
-export function ScanAgeStrip({ run }: { run: { status: string; finishedAt: string } }) {
+export function ScanAgeStrip({ run, start = null }: { run: { status: string; finishedAt: string }; start?: ScanAge | null }) {
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  if (!inBrowser) return null;
-  const age = scanAge(run);
+  const age = inBrowser ? scanAge(run) : start;
   if (!age) return null;
   // One sentence to a line, through the kit. Not a live region: the strip is there from the first read of the
   // page, and the offline notice beside it is the one that announces a change.

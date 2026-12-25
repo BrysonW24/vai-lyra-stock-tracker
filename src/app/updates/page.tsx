@@ -78,9 +78,12 @@ export default async function UpdatesPage() {
         // "Could not look" is never "there is none".
         <>
           <PlainRow name="Evening briefing" icon={Sunrise} group="research" second="Could not load just now" />
-          <li className="border-b border-line py-2 last:border-b-0">
-            <TryAgain />
-          </li>
+          {/* The read above failed too and has its own Try again, which reloads the whole page: one button, not two. */}
+          {latest?.failed && latest.read ? null : (
+            <li className="border-b border-line py-2 last:border-b-0">
+              <TryAgain />
+            </li>
+          )}
         </>
       ) : !briefing || briefingHasStopped(briefing.date, now.getTime()) ? (
         <PlainRow

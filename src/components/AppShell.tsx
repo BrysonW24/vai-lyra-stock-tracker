@@ -7,6 +7,7 @@ import { DirectCallsProvider } from '@/components/DirectCalls';
 import { HomeWidthNote } from '@/components/HomeWidthNote';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { lookingAroundNow } from '@/lib/looking-around-server';
+import { scanAge } from '@/lib/scan-freshness';
 import { getSessionUser } from '@/lib/supabase/server';
 
 /**
@@ -36,7 +37,7 @@ export async function AppShell({ viewMode, publicPage = false, ...props }: AppSh
   return (
     <DirectCallsProvider value={directCallsAllowed({ email: user?.email, solo })}>
       <HomeWidthNote />
-      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} lookingAround={await lookingAroundNow()} showBriefingInExplore={briefingIsOn()} showYourFeedback={issuesAreOn()} />
+      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} lookingAround={await lookingAroundNow()} scanAgeAtStart={props.data.latestRun ? scanAge(props.data.latestRun) : null} showBriefingInExplore={briefingIsOn()} showYourFeedback={issuesAreOn()} />
     </DirectCallsProvider>
   );
 }
