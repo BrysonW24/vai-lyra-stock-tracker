@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({
 
 import { LessonPictureAnswers, answerMode } from '@/components/education/LessonPictureAnswers';
 import { LessonPlayer } from '@/components/education/LessonPlayer';
-import { lessonKey, loadLearnProgress } from '@/lib/learn-progress';
+import { lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
 import { TRACKS, getLesson, lessonNumber, type LessonAnswerData, type LessonPicture } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -278,5 +278,25 @@ describe('in a lesson', () => {
     expect(within(reply()!).getByText('Right')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
     expect(screen.getByRole('link', { name: `Back to ${track.title}` })).toBeTruthy();
+  });
+
+  it('stays won when the reader taps a wrong answer afterwards to read its why', () => {
+    play('price-and-momentum');
+    fireEvent.click(screen.getByRole('button', { name: 'Fell, then turned up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Flat all along' }));
+    expect(within(reply()!).getByText('Not this one')).toBeTruthy();
+    expect(screen.getByText('Lesson done')).toBeTruthy();
+    expect(screen.queryByText('Not ticked yet')).toBeNull();
+    expect(ticked()).toBe(true);
+  });
+
+  it('never says "Not ticked yet" about a lesson this device already holds as done', () => {
+    markLessonDone(track.id, lessonNumber(track.id, 'price-and-momentum')!);
+    play('price-and-momentum');
+    // Read again, and passed over without an answer.
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Lesson done')).toBeTruthy();
+    expect(screen.queryByText('Not ticked yet')).toBeNull();
+    expect(ticked()).toBe(true);
   });
 });

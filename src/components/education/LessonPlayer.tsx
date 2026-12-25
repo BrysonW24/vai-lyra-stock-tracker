@@ -113,9 +113,21 @@ export function LessonPlayer({
   // A question answered with pictures has to be answered right for the tick. A wrong tap can be tried again, and Next
   // and the ways out are always there: going on without the right tap just leaves the lesson unticked.
   const asked = lesson.cards.flatMap((each, place) => (each.kind === 'question' && answerMode(each) !== 'words' ? [{ place, right: each.right }] : []));
-  const open = asked.find((question) => picked[question.place] !== question.right);
+  const allRight = asked.length > 0 && asked.every((question) => picked[question.place] === question.right);
+  // Once won it stays won: a later wrong tap, made to read its why, takes nothing back. A lesson this device already
+  // holds as done is won too, so reading it again never says otherwise.
+  const [wonNow, setWonNow] = useState(false);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    setHeld(Boolean(loadLearnProgress().done[lessonKey(trackId, n)]));
+  }, [trackId, n]);
+  useEffect(() => {
+    if (allRight) setWonNow(true);
+  }, [allRight]);
+  const earned = held || wonNow || allRight || asked.length === 0;
+  const open = earned ? undefined : asked.find((question) => picked[question.place] !== question.right);
   // The right tap on a lesson's last card is the win itself: it is ticked there and then, under the reply.
-  const wonHere = !open && asked.length > 0 && at === lesson.cards.length - 1 && asked.at(-1)?.place === at;
+  const wonHere = (wonNow || allRight) && at === lesson.cards.length - 1 && asked.at(-1)?.place === at;
   const won = !open && (at === lesson.cards.length || wonHere);
   const [unsaved, setUnsaved] = useState(false);
   const save = useCallback(() => {
