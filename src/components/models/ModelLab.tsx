@@ -136,6 +136,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
     if (view === 'run') runRef.current?.focus({ preventScroll: true });
   }, [view, nonce]);
 
+  const scanned = useMemo(() => new Set(data.signals.map((signal) => signal.symbol)), [data.signals]);
   const runData: RunData = useMemo(
     () => ({
       signals: data.signals,
@@ -351,6 +352,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
                       rankLabel={runMeta?.outcomeLabel}
                       selectedSymbol={selectedSymbol}
                       onSelectSymbol={setSelectedSymbol}
+                      scanned={scanned}
                     />
                     <Action quiet wide onClick={backToLab}>
                       Set up another run

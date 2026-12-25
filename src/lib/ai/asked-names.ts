@@ -53,13 +53,22 @@ function saysCompany(line: string[], company: string, shouted: boolean): boolean
   return Boolean(name[0] && name[0].length > 2 && !(name.length > 1 && GENERAL.has(name[0].toLowerCase())) && has(name.slice(0, 1)));
 }
 
+/** A stock's page, the pages under it, and its page in Rising names, Small Caps or New listings. */
+const STOCK_PAGE = /^\/(?:tickers\/([A-Za-z0-9.-]{1,12})(?:\/(?:more|events))?|(?:emerging-winners|small-caps|ipos)\/([A-Za-z0-9.-]{1,12}))$/;
+
+/** The stock a page is about, from its address, or null for a page about no one stock. */
+export function stockOnPage(path: string | null | undefined): string | null {
+  const [, ticker, listed] = STOCK_PAGE.exec(path ?? '') ?? [];
+  return (ticker ?? listed)?.toUpperCase() ?? null;
+}
+
 /**
  * The scanned names a question is about: the one whose page Ask was opened from, then the ones the reader wrote,
  * by ticker, company or the name most people use ("Google"). They are looked for in the scan's own rows, so any
  * name it scans can be found and none it does not scan is made up. Ask is given each one's row (buildGrounding, `asked`).
  */
 export function askedNames(signals: readonly Pick<SignalRow, 'symbol' | 'companyName'>[], typed: string, screen: string | null): string[] {
-  const open = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(screen ?? '')?.[1]?.toUpperCase();
+  const open = stockOnPage(screen);
   const said = new Set<string>();
   for (const line of typed.split('\n')) {
     const inLine = words(line);

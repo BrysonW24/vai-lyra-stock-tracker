@@ -36,7 +36,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.getByRole('textbox', { name: 'Message to Lyra' }).fill(question);
         await page.getByRole('button', { name: 'Send', exact: true }).click();
 
-        const sheet = page.getByRole('dialog', { name: 'Lyra copilot chat' });
+        const sheet = page.getByRole('dialog', { name: 'Ask Lyra' });
         const link = sheet.getByRole('list', { name: 'Learn' }).getByRole('link', { name: 'Learn: RSI in plain words' });
         await expect(link).toBeVisible();
         await expect(link).toHaveAttribute('href', '/education/lesson/lyra-itself/rsi-in-plain-words');

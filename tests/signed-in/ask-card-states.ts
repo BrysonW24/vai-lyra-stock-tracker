@@ -12,7 +12,7 @@ export const ASK_CARD_STATES = [
     },
     open: async (page: Page) => {
       await page.getByRole('main').getByRole('button', { name: /Why is \S+ on this list\?/ }).click();
-      const sheet = page.getByRole('dialog', { name: 'Lyra copilot chat' });
+      const sheet = page.getByRole('dialog', { name: 'Ask Lyra' });
       await expect(sheet.getByText('What could go wrong', { exact: true })).toBeVisible();
       await phoneFit(page, sheet);
     },

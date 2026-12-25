@@ -121,5 +121,9 @@ describe('finding the names a question is about', () => {
     expect(inScan('Compare INTC, CSCO, IBM, ADBE, ORCL and NFLX', '/tickers/NVDA')[0]).toBe('NVDA');
     expect(askedNames(data.signals, 'Is BHP a strong setup?', '/tickers/NVDA')).toEqual(['NVDA', 'BHP.AX']);
     expect(inScan('Why this score?', '/tickers/ZZZZ')).toEqual([]);
+    // The stock goes with the question from every page about it, not only its first.
+    for (const page of ['/tickers/NVDA/more', '/tickers/nvda/events', '/emerging-winners/NVDA', '/small-caps/NVDA', '/ipos/NVDA']) expect(inScan('Why this score?', page), page).toEqual(['NVDA']);
+    expect(askedNames(data.signals, 'What could go wrong?', '/tickers/BHP.AX/more')).toEqual(['BHP.AX']);
+    for (const page of ['/tickers', '/ipos', '/small-caps', '/tickers/NVDA/other', '/watchlist/NVDA']) expect(inScan('Why this score?', page), page).toEqual([]);
   });
 });

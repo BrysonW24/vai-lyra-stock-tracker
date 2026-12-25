@@ -26,6 +26,32 @@ export function isTopDialog(el: HTMLElement): boolean {
   return dialogStack[dialogStack.length - 1] === el;
 }
 
+// How many open panels hold the page still, and how the page was before the first of them.
+let pageHolds = 0;
+let pageBefore = { overflow: '', paddingRight: '' };
+
+/**
+ * Stops the page behind a panel from scrolling, until the returned function is called. Panels can open over each other
+ * and close in any order (Back closes the one underneath first), so the page is let go when the last one closes, as it
+ * was before the first opened. `room` is the page's right padding while its scroll bar is gone, where the bar takes room.
+ */
+export function holdPageStill(room: string | null = null): () => void {
+  const { style } = document.body;
+  if (pageHolds === 0) pageBefore = { overflow: style.overflow, paddingRight: style.paddingRight };
+  pageHolds += 1;
+  if (room) style.paddingRight = room;
+  style.overflow = 'hidden';
+  let holding = true;
+  return () => {
+    if (!holding) return;
+    holding = false;
+    pageHolds -= 1;
+    if (pageHolds > 0) return;
+    style.overflow = pageBefore.overflow;
+    style.paddingRight = pageBefore.paddingRight;
+  };
+}
+
 function isTabbable(el: HTMLElement): boolean {
   // tabindex="-1" takes a control out of the Tab order on purpose (a click-away backdrop, say).
   if (el.tabIndex < 0) return false;
