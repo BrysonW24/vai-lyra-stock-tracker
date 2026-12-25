@@ -8,6 +8,7 @@ import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { useState } from 'react';
 import { useKeptOpen } from '@/components/themes/use-kept-open';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { TickerLogo } from '@/components/TickerLogo';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { writtenDay } from '@/lib/local-day';
@@ -290,6 +291,8 @@ export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, ev
                     <div className="mt-1 space-y-1 text-sub">
                       {scoreParts(company.score, scanFailed).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
                     </div>
+                    {/* Momentum is the scan's own score, under the name this page gives it. */}
+                    {company.score.momentumMeasured && <ScoreLabel />}
                   </div>
                   {company.risks.length > 0 && (
                     <div>

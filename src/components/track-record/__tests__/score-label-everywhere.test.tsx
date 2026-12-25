@@ -27,11 +27,15 @@ vi.mock('@/components/HoldingIntelSlide', () => ({ HoldingIntelSlide: () => null
 
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 import { ChartsTabs } from '@/components/charts/ChartsTabs';
+import { ChartsView } from '@/components/charts/ChartsView';
+import { ComparisonLab } from '@/components/comparison/ComparisonLab';
 import { PracticeView } from '@/components/education/PracticeView';
+import { InvestigationDrawerStack } from '@/components/findings/InvestigationDrawerStack';
 import { GoalNextIdea } from '@/components/goal/GoalNextIdea';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { HoldingSetupSlide } from '@/components/HoldingSetupSlide';
 import { LiveWire } from '@/components/LiveWire';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { RadarList } from '@/components/radar/RadarList';
@@ -44,20 +48,29 @@ import { HomeFootLink } from '@/components/simple/SimpleHome';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { SimpleSignals } from '@/components/simple/SimpleSignals';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
+import { SmartMoneyCard } from '@/components/SmartMoneyCard';
 import { StrategyLab } from '@/components/strategy/StrategyLab';
+import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
 import { forgetMarkRead, MARK_URL, ScoreLabel, ScoreTag } from '@/components/track-record/ScoreLabel';
 import { TradeJournal } from '@/components/trades/TradeJournal';
+import { FullReadView } from '@/components/updates/FullReadView';
 import { WorthALook } from '@/components/updates/OneRead';
 import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
+import { HOURLY_SCREEN_LINES } from '@/lib/bar-basis';
+import type { FullSection } from '@/lib/circle/full-read';
 import { demoDashboardData } from '@/lib/demo-data';
+import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
+import { findingFromEvent } from '@/lib/findings/from-events';
 import { toggleSave } from '@/lib/research-queue';
 import { computeGoalProgress } from '@/lib/goal';
 import { SCORE_NOT_PROVEN, SCORE_PASSED, SCORE_TAG_NOT_PROVEN, SCORE_TAG_PASSED, scoreLabel } from '@/lib/score-label';
 import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import type { PassMark } from '@/lib/score-test';
+import { SMART_MONEY } from '@/lib/smart-money';
+import { getCapitalEvents, getNodesForTheme, getTheme, scoreThemeCompanies } from '@/lib/world-radar';
 import type { DashboardData, PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
 
 const base = demoDashboardData.signals[0]!;
@@ -72,6 +85,41 @@ const watched = {
   symbol: 'AAA', companyName: 'AAA Inc', currentPrice: 120, targetBuyZone: null, targetSignalScore: 75, signalScore: 91, scoreDelta: 2,
   triggerState: 'triggered', signalStatus: 'strong_setup', scanned: true,
 } as unknown as WatchlistRow;
+
+/** Names kept on this device, which Compare and Charts read. */
+const holds = (...symbols: string[]) =>
+  window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(symbols.map((symbol) => ({ symbol, quantity: 1, averageBuyPrice: 10 }))));
+
+/** A theme with one of its companies opened. Without a scan score its momentum is not measured. */
+const THEME = 'power-grid';
+const COMPANY = scoreThemeCompanies(THEME, {})[0]!.symbol;
+const theme = (scores: Record<string, number>) => (
+  <ThemeDossier
+    theme={getTheme(THEME)!} nodes={getNodesForTheme(THEME)} events={getCapitalEvents(THEME)} investors={[]}
+    companies={scoreThemeCompanies(THEME, scores).filter((company) => company.symbol === COMPANY)}
+  />
+);
+const openCompany = () => void fireEvent.click(screen.getAllByRole('button', { expanded: false }).find((button) => button.textContent?.includes(COMPANY))!);
+
+const FINDING = findingFromEvent({ id: 'evt-1', type: 'signal_alert', title: 'AAA setup firming', body: 'Volume confirming.', symbol: 'AAA', created_at: '2026-12-10T02:00:00Z', payload: { signal_score: 82 } });
+const finding = (one: typeof FINDING, example = false) => (
+  <InvestigationDrawerStack finding={one} stack={[{ type: 'finding', id: one.id }]} example={example} onPush={() => {}} onBack={() => {}} onClose={() => {}} />
+);
+
+const BACKED = SMART_MONEY[0]!;
+const smartMoney = (scores: Record<string, number>) => <SmartMoneyCard items={[BACKED]} live scores={scores} />;
+const openBacked = () => void fireEvent.click(screen.getByText(BACKED.catalyst));
+
+const yours = (foot?: string[]): FullSection[] => [{ id: 'your-names', title: 'Your names', foot, rows: [{ kind: 'company', symbol: 'AAA', company: 'AAA Inc', value: '+4.0%', tone: 'up', note: foot ? 'Score 70 to 81' : 'Not in the scan' }] }];
+const fullRead = (sections: FullSection[]) => <FullReadView market={[]} boardRead yours={{ kind: 'account', sections }} readAt="2026-12-13T21:04:00Z" />;
+
+/** What the server answers for the market story, for a reader who holds AAA. */
+const story = (score: number | null) => ({
+  now: '2026-12-14T02:00:00Z', mode: 'supabase', held: ['AAA'], watched: [], catalysts: [], headlines: [], official: [], crossovers: [],
+  previousCloseAt: '2026-12-11T21:00:00.000Z',
+  snapshot: { capturedAt: '2026-12-11T21:05:00Z', source: 'live', regime: 'risk_on', sp500ChangePct: 1.2, nasdaqChangePct: 1.8, dowChangePct: 0.6, vixPrice: 14, vixChangePct: -3, oilChangePct: null, yield10yChangePct: null, goldChangePct: null },
+  signals: [{ symbol: 'AAA', companyName: 'AAA Inc', score, scoreDelta: null, status: 'strong_setup', priceChange1d: 1.2, lastUpdated: '2026-12-11T21:00:00Z', dataSource: 'live' }],
+});
 
 /** A screen to draw. Some show the score only once opened, saved to, or answered by the server. */
 interface Shown {
@@ -114,6 +162,39 @@ const LABELLED: Record<string, (() => ReactElement) | Shown> = {
     />
   ),
   'src/components/charts/ChartsTabs.tsx': () => <ChartsTabs portfolio={null} pageMode="supabase" defaultTab="Markets" signals={SIGNALS.map((signal) => ({ ...signal, sample: false }))} />,
+  // The tab of the reader's own book: a card for each name, what makes up its score.
+  'src/components/charts/ChartsView.tsx': {
+    before: () => holds('AAA'),
+    draw: () => <ChartsView data={{ ...account, portfolio: [holding] } as DashboardData} />,
+    open: async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
+      await screen.findByText('Holdings: what makes up each score');
+    },
+  },
+  'src/components/comparison/ComparisonLab.tsx': {
+    before: () => holds('AAA', 'BBB'),
+    draw: () => <ComparisonLab data={{ ...demoDashboardData, signals: SIGNALS }} />,
+    open: () => void screen.getByText('Highest score'),
+  },
+  'src/components/market-story/MarketStoryCard.tsx': {
+    draw: () => <MarketStoryCard full />,
+    answers: { '/api/market-story': story(91) },
+    open: async () => void (await screen.findByText(/^AAA \(held\): score 91/)),
+  },
+  'src/components/SmartMoneyCard.tsx': {
+    draw: () => smartMoney({ [BACKED.ticker]: 82 }),
+    open: () => {
+      openBacked();
+      expect(document.body.textContent).toContain('Score at last scan');
+    },
+  },
+  'src/components/findings/InvestigationDrawerStack.tsx': () => finding(FINDING),
+  'src/components/themes/ThemeDossier.tsx': {
+    before: () => window.history.replaceState(null, ''),
+    draw: () => theme({ [COMPANY]: 72 }),
+    open: openCompany,
+  },
+  'src/components/updates/FullReadView.tsx': () => fullRead(yours(HOURLY_SCREEN_LINES)),
   'src/components/LiveWire.tsx': {
     draw: () => (
       <LiveWire items={[{ id: 's-AAA', kind: 'signal', tone: 'pos', ticker: 'AAA', text: 'AAA moved to Strong', time: '2026-12-13T10:00:00Z', source: 'Signal engine', change: 27, status: 'improving', read: { score: 91, was: 64, basis: 'daily', status: 'strong_setup', wasStatus: 'watchlist_setup' } }]} />
@@ -179,8 +260,6 @@ const NOT_YET: Record<string, string> = {
   'src/components/ScreenKit.tsx': 'the kit: the score chip itself; the screen that draws a row carries the label',
   'src/components/ScreenKitCards.tsx': 'the kit, as above',
   'src/components/ScreenKitForms.tsx': 'the kit, as above',
-  'src/components/comparison/ComparisonLab.tsx': 'Compare: the higher score, and the score\'s row in the table',
-  'src/components/charts/ChartsView.tsx': 'Charts: the score beside one name\'s chart. The scan\'s own card (ChartsTabs) carries the line.',
   'src/components/chat/ChatWidget.tsx': 'Ask: the cards under an answer. With Lyra-open-app.',
   'src/components/SignalTable.tsx': 'drawn by no screen today',
   'src/components/SignalDrawer.tsx': 'drawn by no screen today',
@@ -194,6 +273,8 @@ const NOT_YET: Record<string, string> = {
  */
 const ANOTHER_SCORE: Record<string, string> = {
   'src/components/education/GlossaryPictures.tsx': 'the glossary\'s picture of what a score is: a made-up 78, of no name',
+  'src/components/calendar/CalendarView.tsx': 'the Calendar\'s count of setups with an event near: no score is shown. An opened event (CalendarEventDrawer) carries the line.',
+  'src/components/smallcaps/SmallCapName.tsx': 'Small caps, a name opened: its research score. The scan is one bar of six there, with no figure.',
   'src/components/smallcaps/SmallCapsList.tsx': 'Small caps: the research score of a theme, from written research, not the setup score',
 };
 
@@ -397,6 +478,60 @@ describe('one line for a page, never one for each row', () => {
     render(<TradeJournal trades={[{ id: 't1', symbol: 'AAA', created_at: '2026-12-13T01:00:00Z' }, { id: 't2', symbol: 'BBB', created_at: '2026-12-13T01:00:00Z' }]} />);
     await screen.findByText('Why t2.');
     expect(labels(document.body).length).toBe(1);
+  });
+});
+
+describe('a screen with no score on show has no line', () => {
+  it('the wire: said once under the list, and not at all when only headlines are on show', () => {
+    verdict('too_early');
+    const wire = LABELLED['src/components/LiveWire.tsx'] as Shown;
+    render(wire.draw());
+    expect(labels(document.body).length).toBe(1);
+    cleanup();
+    render(<LiveWire items={[{ id: 'n-1', kind: 'news', tone: 'neutral', ticker: 'AAA', text: 'AAA opens a plant', time: '2026-12-13T10:00:00Z', source: 'Example Wire' }]} todayIso="2026-12-14" />);
+    expect(document.body.textContent).toContain('AAA opens a plant');
+    expect(labels(document.body)).toEqual([]);
+  });
+
+  it('the market story: a name with no score yet', async () => {
+    verdict('too_early', { '/api/market-story': story(null) });
+    render(<MarketStoryCard full />);
+    await screen.findByText(/^AAA \(held\): /);
+    expect(labels(document.body)).toEqual([]);
+  });
+
+  it('Smart Money: an opened event of a name Lyra does not score', () => {
+    verdict('too_early');
+    render(smartMoney({}));
+    openBacked();
+    expect(document.body.textContent).toContain('Backer');
+    expect(labels(document.body)).toEqual([]);
+  });
+
+  it('a finding: an example, whose score is made up, and one with no score', () => {
+    verdict('too_early');
+    render(finding(DEMO_FINDINGS[0]!, true));
+    expect(labels(document.body)).toEqual([]);
+    cleanup();
+    render(finding({ ...FINDING, scores: { total: 0 } }));
+    expect(document.body.textContent).toContain('NR');
+    expect(labels(document.body)).toEqual([]);
+  });
+
+  it('a theme: an opened company the scan does not cover', () => {
+    verdict('too_early');
+    window.history.replaceState(null, '');
+    render(theme({}));
+    openCompany();
+    expect(document.body.textContent).toContain('Not measured');
+    expect(labels(document.body)).toEqual([]);
+  });
+
+  it('the full read: no name in the scan', () => {
+    verdict('too_early');
+    render(fullRead(yours()));
+    expect(document.body.textContent).toContain('Not in the scan');
+    expect(labels(document.body)).toEqual([]);
   });
 });
 

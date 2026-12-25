@@ -274,6 +274,8 @@ export function LiveWire({
         </p>
       )}
       {children}
+      {/* A signal change on show says its score in its title: the line is said once, under the list. */}
+      {groups.some(({ rows }) => rows.some((item) => item.kind === 'signal' && !item.sample && item.read)) && <ScoreLabel />}
       {!empty && <SourceLine words={sourceWords(list, newsReadAt, zone, todayIso)} />}
 
       <Sheet open={Boolean(signal)} title={signal ? openedTitle(signal) : ''} onClose={() => setOpenId(null)}>

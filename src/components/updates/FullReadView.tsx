@@ -1,5 +1,7 @@
 import { Briefcase, Eye, Target } from 'lucide-react';
 import { HeadlineRow, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
+import { HOURLY_SCREEN_LINES } from '@/lib/bar-basis';
 import type { FullRow, FullSection } from '@/lib/circle/full-read';
 
 /** The message's order, with the reader's own names where it has them, then what the message leaves out. */
@@ -31,6 +33,9 @@ function Section({ section }: { section: FullSection }) {
     </ListCard>
   );
 }
+
+/** A card that says which prices its scores use is a card that shows a score. */
+const scored = (section: FullSection) => section.foot?.includes(HOURLY_SCREEN_LINES[0]!) ?? false;
 
 /** On Solo the reader's names are kept on the device, which the server cannot see: their own pages show them. */
 function OnThisDevice() {
@@ -77,6 +82,7 @@ export function FullReadView({ market, boardRead, yours, readAt }: { market: Ful
           </div>
         ) : null}
       </div>
+      {[...market, ...(yours.kind === 'account' ? yours.sections : [])].some(scored) ? <ScoreLabel /> : null}
       <SourceLine source={`Prices: Yahoo Finance daily closes, read ${at} Sydney time`} />
     </>
   );
