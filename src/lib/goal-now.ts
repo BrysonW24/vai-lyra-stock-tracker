@@ -1,5 +1,5 @@
 import { formatRate, pathLines, standingOn } from '@/lib/goal';
-import type { DepositMonth } from '@/lib/goal-deposits';
+import type { GoalMonths } from '@/lib/goal-months-read';
 import type { SavedGoal } from '@/lib/goal-input';
 import { monthlyNow, type MonthlyNow } from '@/lib/goal-monthly';
 import type { SavedGoalRead } from '@/lib/goal-saved';
@@ -71,7 +71,7 @@ export type GoalCardPlan =
     };
 
 /** `live` is the reader's own data, not the sample or Solo; `equity` is null when there is no book to compare; `uncounted` is `noneCounted`. */
-export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, note, uncounted, today, months }: { /** Their months as kept (account_deposits). Null or left out: not read, so nothing is asked. */ months?: DepositMonth[] | null; saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; note: string | null; uncounted: boolean; today: string }): GoalCardPlan | undefined {
+export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, note, uncounted, today, months }: { /** Their months as kept (account_deposits). Null or left out: not read, so nothing is asked. */ months?: GoalMonths | null; saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; note: string | null; uncounted: boolean; today: string }): GoalCardPlan | undefined {
   if (!live) return undefined;
   if (saved.state !== 'saved') return saved.state === 'none' ? { state: 'none' } : undefined;
   const { goal } = saved;
@@ -85,6 +85,6 @@ export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, 
     rate: goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : null,
     standing: known ? pathLines(standingOn(goal, today, equity)) : read && uncounted ? [NONE_COUNTED, ...(goal.targetDate ? [NO_ROAD] : [])] : [],
     road: amountNow !== null && goal.targetDate !== null ? { year: goal.targetDate.slice(0, 4), amountNow, currency: goal.currency, note: known ? note : null } : null,
-    ...(months ? { monthly: monthlyNow(goal, months, today) } : {}),
+    ...(months ? { monthly: monthlyNow(goal, months.months, today, { differs: months.differs, amountNow: known ? equity : null }) } : {}),
   };
 }

@@ -1,6 +1,7 @@
 import { formatWholeCurrency } from '@/lib/format';
+import { formatRate, readGoal } from '@/lib/goal';
 import { DEPOSIT_ANSWERS, NOT_ANSWERED, depositQuestion, depositToAsk, nextDeposit, ordinal, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
-import type { SavedGoal } from '@/lib/goal-input';
+import { GoalPlanInput, type SavedGoal } from '@/lib/goal-input';
 
 /**
  * The words of the monthly amount on a screen (goal-monthly-v3.html): the question in the goal card, the note that
@@ -28,13 +29,45 @@ export interface MonthlyNow {
   ask: (DepositDue & { question: [string, string] }) | null;
   /** The next amount still to come. */
   next: DepositDue | null;
+  /** An amount other than the agreed one can be kept (migration 146). */
+  differs: boolean;
+  /** The path as it would start again today, after a skipped or doubled month. Null when there is no path, or what they have now is not known. */
+  restart: PathRestart | null;
+}
+
+/** The goal as it is saved to start its path again: the same goal, from what the reader has today. */
+export interface PathRestart {
+  plan: Omit<SavedGoal, 'currency'>;
+  /** "The path starts again today." and, for an amount goal, what it now needs. */
+  lines: string[];
+}
+
+/**
+ * A skipped or doubled month moves the path: it starts again today from what the reader has, towards the same goal.
+ * So a month with nothing added does not read as behind for ever after. It also ends a lead. What the path needs is
+ * what the plan would take, never what will happen.
+ */
+export function pathRestart(goal: SavedGoal, amountNow: number | null, today: string): PathRestart | null {
+  if (amountNow === null || !Number.isFinite(amountNow) || amountNow < 0) return null;
+  const { currency, ...kept } = goal;
+  const plan = { ...kept, startAmount: Math.round(amountNow * 100) / 100, startDate: today };
+  // A goal the save would refuse, or one with no path, has no path to start again.
+  const read = readGoal({ ...plan, currency });
+  if (read.yearlyPct === null || !GoalPlanInput.safeParse(plan).success) return null;
+  return { plan, lines: ['The path starts again today.', ...(read.status === 'needs' ? [`It needs ${formatRate(read.yearlyPct)} a year.`] : [])] };
 }
 
 /** Null when they add nothing each month: there is then nothing to ask and nothing next. */
-export function monthlyNow(goal: SavedGoal, months: readonly DepositMonth[], today: string): MonthlyNow | null {
+export function monthlyNow(goal: SavedGoal, months: readonly DepositMonth[], today: string, { differs = false, amountNow = null }: { differs?: boolean; /** What they have today, in the goal's currency, when it is known. */ amountNow?: number | null } = {}): MonthlyNow | null {
   if (goal.monthlyAddition <= 0) return null;
   const ask = depositToAsk(goal, months, today);
-  return { today, usual: goal.monthlyAddition, additionDay: goal.additionDay, currency: goal.currency, ask: ask && { ...ask, question: depositQuestion(ask.dueOn) }, next: nextDeposit(goal, months, today) };
+  return {
+    today, usual: goal.monthlyAddition, additionDay: goal.additionDay, currency: goal.currency,
+    ask: ask && { ...ask, question: depositQuestion(ask.dueOn) },
+    next: nextDeposit(goal, months, today),
+    differs,
+    restart: pathRestart(goal, amountNow, today),
+  };
 }
 
 /** "Your A$500 for December". */
@@ -45,13 +78,21 @@ export const usualLine = (now: Pick<MonthlyNow, 'usual' | 'currency' | 'addition
 export const nextLine = (next: Pick<DepositDue, 'amount' | 'currency' | 'dueOn'>): string => `Next: ${money(next.amount, next.currency)} on ${shortDay(next.dueOn)}.`;
 
 /** The note that takes the question's place once it is answered. It never says a month was missed. */
-export function answeredNote(answer: DepositAnswer, ask: Pick<DepositDue, 'amount' | 'currency' | 'month'>, next: DepositDue | null): { headline: string; lines: string[] } {
+export function answeredNote(answer: DepositAnswer, ask: Pick<DepositDue, 'amount' | 'currency' | 'month'>, next: DepositDue | null, /** After the path has started again: `PathRestart.lines`. */ after: string[] = []): { headline: string; lines: string[] } {
   const headline = answer === 'added' ? `${money(ask.amount, ask.currency)} added for ${monthName(ask.month)}` : answer === 'skipped' ? `${monthName(ask.month)} skipped` : 'Double next month';
-  return { headline, lines: next ? [nextLine(next)] : [] };
+  return { headline, lines: [...(next ? [nextLine(next)] : []), ...after] };
 }
 
-/** What the reader said they added that month: the agreed amount, nothing for a skipped or put-off month, and null with no answer. */
-export const amountSaid = (kept: DepositMonth): number | null => (kept.answer === null ? null : kept.answer === 'added' ? kept.agreedAmount : 0);
+/** What is typed for a different amount, as an amount above zero in whole cents, or null. Commas and a currency sign are let through. */
+export function typedAmount(typed: string): number | null {
+  const text = typed.replace(/[\s,]/g, '').replace(/^[A-Za-z]{0,3}\$?/, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const amount = Number(text);
+  return amount > 0 && amount <= 2_000_000_000_000 ? amount : null;
+}
+
+/** What the reader said they added that month: the amount they gave or the agreed one, nothing for a skipped or put-off month, and null with no answer. */
+export const amountSaid = (kept: DepositMonth): number | null => (kept.answer === null ? null : kept.answer === 'added' ? (kept.addedAmount ?? kept.agreedAmount) : 0);
 /** "Had to skip the month · car repairs", or "Not answered". */
 export const saidWords = (kept: DepositMonth): string => (kept.answer ? `${DEPOSIT_ANSWERS[kept.answer]}${kept.reason ? ` · ${kept.reason}` : ''}` : NOT_ANSWERED);
 
@@ -62,7 +103,7 @@ export function saidTotal(months: readonly DepositMonth[]): string | null {
   const of = `${added.length} of ${months.length} ${months.length === 1 ? 'month' : 'months'}`;
   const currencies = new Set(added.map((kept) => kept.currency));
   if (currencies.size !== 1) return added.length === 0 ? `You added in ${of}.` : `You added in ${of}, in more than one currency.`;
-  return `You added ${money(added.reduce((sum, kept) => sum + kept.agreedAmount, 0), added[0]!.currency)}, in ${of}.`;
+  return `You added ${money(added.reduce((sum, kept) => sum + (kept.addedAmount ?? kept.agreedAmount), 0), added[0]!.currency)}, in ${of}.`;
 }
 
 /** The first line of a month opened from the list: "A$500, due 23 Sep." */
@@ -71,7 +112,7 @@ export const dueLine = (kept: DepositMonth): string => `${money(kept.agreedAmoun
 /** The three answers for a month opened from the list, each with what it would mean. Doubling is twice the usual amount and never more. */
 export function answerChoices(kept: DepositMonth, now: Pick<MonthlyNow, 'usual' | 'currency' | 'next'>): Array<{ value: DepositAnswer; label: string; second: string }> {
   return [
-    { value: 'added', label: DEPOSIT_ANSWERS.added, second: `${money(kept.agreedAmount, kept.currency)} for ${monthName(kept.month)}` },
+    { value: 'added', label: DEPOSIT_ANSWERS.added, second: `${money(kept.addedAmount ?? kept.agreedAmount, kept.currency)} for ${monthName(kept.month)}` },
     { value: 'double_next', label: DEPOSIT_ANSWERS.double_next, second: now.next ? `Next: ${money(now.usual * 2, now.currency)} on ${shortDay(now.next.dueOn)}` : 'Twice your usual amount next month' },
     { value: 'skipped', label: DEPOSIT_ANSWERS.skipped, second: 'You can say why, or not' },
   ];

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { daysBetween } from '@/lib/goal';
 import {
-  AnswerInput, AskedInput, DEPOSIT_COLUMNS, depositQuestion, depositToAsk, monthsFromRows, nextDeposit,
+  AnswerInput, AskedInput, depositQuestion, depositToAsk, nextDeposit,
   type DepositDue, type DepositMonth,
 } from '@/lib/goal-deposits';
+import { selectGoalMonths } from '@/lib/goal-months-read';
 import { GOAL_COLUMNS, planFromRow, type SavedGoal } from '@/lib/goal-input';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 /**
  * The signed-in reader's monthly amount (account_deposits, migration 133). GET answers what to ask, what
  * is next and their history. POST says the question has been shown, so it is not shown again. PUT keeps
- * an answer, from the question or later from the history. DELETE removes their whole history: every answer and
+ * an answer, from the question or later from the history, with the amount they added when it was not the agreed one. DELETE removes their whole history: every answer and
  * reason. Told their day, it keeps the latest month already asked about as asked, with no answer, so the question
  * does not come back.
  *
@@ -43,17 +44,16 @@ async function open(): Promise<{ supabase: Client; userId: string } | NextRespon
   return error?.name === 'AuthRetryableFetchError' ? failed() : signIn();
 }
 
-async function read({ supabase, userId }: { supabase: Client; userId: string }): Promise<{ goal: SavedGoal | null; months: DepositMonth[] } | NextResponse> {
+async function read({ supabase, userId }: { supabase: Client; userId: string }): Promise<{ goal: SavedGoal | null; months: DepositMonth[]; /** A different amount can be kept (migration 146). */ differs: boolean } | NextResponse> {
   const [plan, kept] = await Promise.all([
     supabase.from('account_goals').select(GOAL_COLUMNS).eq('user_id', userId).maybeSingle(),
-    supabase.from('account_deposits').select(DEPOSIT_COLUMNS).eq('user_id', userId).order('month', { ascending: false }),
+    selectGoalMonths(supabase, userId),
   ]);
-  const error = plan.error ?? kept.error;
-  if (error) return notApplied(error.code) ? unavailable() : failed();
-  const goal = plan.data ? planFromRow(plan.data) : null;
-  const months = monthsFromRows(kept.data);
+  if (plan.error) return notApplied(plan.error.code) ? unavailable() : failed();
   // A goal or a month that cannot be read is a failure, never "none".
-  return (plan.data && !goal) || !months ? failed() : { goal, months };
+  if ('error' in kept) return notApplied(kept.error) ? unavailable() : failed();
+  const goal = plan.data ? planFromRow(plan.data) : null;
+  return plan.data && !goal ? failed() : { goal, months: kept.months, differs: kept.differs };
 }
 
 /** The row for a month Lyra is asking about. A second write of the same month changes nothing. */
@@ -77,6 +77,7 @@ export async function GET(request: NextRequest) {
       ask: ask && { ...ask, question: depositQuestion(ask.dueOn) },
       next: goal && nextDeposit(goal, months, today),
       history: months,
+      differs: held.differs,
     });
   } catch {
     return failed();
@@ -107,9 +108,11 @@ export async function PUT(request: NextRequest) {
     if (session instanceof NextResponse) return session;
     const sent = AnswerInput.safeParse(await request.json().catch(() => null));
     if (!sent.success || !isToday(sent.data.today)) return refused();
-    const { today, month, answer, reason } = sent.data;
+    const { today, month, answer, reason, amount } = sent.data;
     const held = await read(session);
     if (held instanceof NextResponse) return held;
+    // Nowhere to keep a different amount yet: say so, and keep nothing in its place.
+    if (amount !== undefined && !held.differs) return unavailable();
     if (!held.months.some((kept) => kept.month === month)) {
       const ask = held.goal && depositToAsk(held.goal, held.months, today);
       if (ask?.month !== month) return refused();
@@ -121,7 +124,8 @@ export async function PUT(request: NextRequest) {
     const answeredOn = (before?.answer === answer && before.answeredOn) || today;
     const { data, error } = await session.supabase
       .from('account_deposits')
-      .update({ answer, reason: reason || null, answered_on: answeredOn })
+      // The amount they gave goes with "I did add it" alone. The same answer saved again with no amount keeps the one given before.
+      .update({ answer, reason: reason || null, answered_on: answeredOn, ...(held.differs && (answer !== 'added' || amount !== undefined) ? { added_amount: answer === 'added' ? amount : null } : {}) })
       .eq('user_id', session.userId)
       .eq('month', month)
       .select('month');

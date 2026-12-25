@@ -9,6 +9,8 @@ const db = vi.hoisted(() => ({
   signInError: null as { name: string } | null,
   tables: {} as Record<string, Array<Record<string, unknown>>>,
   fail: {} as Record<string, string>,
+  /** Columns the database does not have yet: a select or a write that names one fails as Postgres does. */
+  missing: [] as string[],
 }));
 
 function table(name: string) {
@@ -17,7 +19,9 @@ function table(name: string) {
   let action = 'select';
   let payload: Row = {};
   let one = false;
+  let columns = '';
   const run = async () => {
+    if (db.missing.some((column) => columns.includes(column) || column in payload)) return { data: null, error: { code: '42703' } };
     if (db.fail[`${name}.${action}`]) return { data: null, error: { code: db.fail[`${name}.${action}`] } };
     const found = rows().filter((row) => tests.every((test) => test(row)));
     if (action === 'upsert' && !rows().some((row) => row.user_id === payload.user_id && row.month === payload.month)) {
@@ -28,7 +32,7 @@ function table(name: string) {
     return { data: one ? (found[0] ?? null) : found, error: null };
   };
   const query = {
-    select: () => query,
+    select: (named = '') => ((columns = named), query),
     upsert: (given: Row[]) => ((action = 'upsert'), (payload = given[0]), query),
     update: (given: Row) => ((action = 'update'), (payload = given), query),
     delete: () => ((action = 'delete'), query),
@@ -58,7 +62,7 @@ const asked = { today: '2027-01-02', month: '2027-01-01' };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T20:00:00Z') }); // 7am on 2 January in Sydney
-  Object.assign(db, { configured: true, user: 'owner', signInError: null, fail: {}, tables: { account_goals: [{ ...goalRow }], account_deposits: [{ ...others }] } });
+  Object.assign(db, { configured: true, user: 'owner', signInError: null, fail: {}, missing: [], tables: { account_goals: [{ ...goalRow }], account_deposits: [{ ...others }] } });
 });
 afterEach(() => void vi.useRealTimers());
 
@@ -69,6 +73,8 @@ describe('the monthly amount', () => {
       ask: { month: '2027-01-01', dueOn: '2027-01-01', amount: 500, currency: 'AUD', doubled: false, question: ['The 1st has passed.', 'Did you add it?'] },
       next: { month: '2027-02-01', dueOn: '2027-02-01', amount: 500, currency: 'AUD', doubled: false },
       history: [],
+      // A different amount can be kept (the column of migration 146 is there).
+      differs: true,
     });
     expect((await post(asked)).status).toBe(200);
     const shown = await (await get()).json();
@@ -134,6 +140,40 @@ describe('the monthly amount', () => {
     await post(asked);
     db.tables.account_goals = [];
     expect(await (await get()).json()).toMatchObject({ ok: true, ask: null, next: null, history: [{ month: '2027-01-01' }] });
+  });
+});
+
+describe('a different amount', () => {
+  it('keeps the amount they gave with "I did add it", and it stays when the same answer is saved again', async () => {
+    expect((await put({ ...asked, answer: 'added', amount: 350 })).status).toBe(200);
+    expect(mine()).toMatchObject([{ agreed_amount: 500, answer: 'added', added_amount: 350 }]);
+    const shown = await (await get()).json();
+    expect(shown).toMatchObject({ differs: true, history: [{ month: '2027-01-01', agreedAmount: 500, addedAmount: 350 }] });
+    await put({ ...asked, answer: 'added' });
+    expect(mine()).toMatchObject([{ added_amount: 350 }]);
+  });
+
+  it('drops the amount when the answer is changed to another one', async () => {
+    await put({ ...asked, answer: 'added', amount: 350 });
+    await put({ ...asked, answer: 'skipped' });
+    expect(mine()).toMatchObject([{ answer: 'skipped', added_amount: null }]);
+  });
+
+  it('refuses an amount with any other answer, and one that is not above zero in whole cents', async () => {
+    for (const body of [{ answer: 'skipped', amount: 350 }, { answer: 'double_next', amount: 350 }, { answer: 'added', amount: 0 }, { answer: 'added', amount: -5 }, { answer: 'added', amount: 3.505 }, { answer: 'added', amount: '350' }]) {
+      expect((await put({ ...asked, ...body })).status).toBe(400);
+    }
+    expect(mine()).toEqual([]);
+  });
+
+  it('still asks and keeps answers before the column is there, and says a different amount has nowhere to go', async () => {
+    db.missing = ['added_amount'];
+    expect(await (await get()).json()).toMatchObject({ ok: true, differs: false, ask: { month: '2027-01-01' } });
+    expect((await put({ ...asked, answer: 'added' })).status).toBe(200);
+    expect(mine()).toMatchObject([{ answer: 'added' }]);
+    expect(mine()[0]).not.toHaveProperty('added_amount');
+    expect(await (await put({ ...asked, answer: 'added', amount: 350 })).json()).toEqual({ ok: false, unavailable: true });
+    expect(mine()[0]).not.toHaveProperty('added_amount');
   });
 });
 

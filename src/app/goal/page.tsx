@@ -50,8 +50,8 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
   const unread = moneyUnread(saved, constraints?.baseCurrency ?? null);
   const start = goal && !unread ? roadStart(goal, now) : null;
   // Their monthly amount and what they said, month by month. Left out when the months were not read, or they add nothing each month.
-  const monthly = goal && kept ? monthlyNow(goal, kept, localDayIso(new Date())) : null;
-  const months = monthly && kept ? <YourMonths monthly={monthly} months={kept} /> : null;
+  const monthly = goal && kept ? monthlyNow(goal, kept.months, localDayIso(new Date()), { differs: kept.differs }) : null;
+  const months = monthly && kept ? <YourMonths monthly={monthly} months={kept.months} /> : null;
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[16px] pb-28 text-ink lg:max-w-[1160px] xl:pb-6">

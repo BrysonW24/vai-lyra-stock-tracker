@@ -29,6 +29,8 @@ export interface DepositMonth {
   answer: DepositAnswer | null;
   reason: string | null;
   answeredOn: string | null;
+  /** What they said they added, when it was not the agreed amount (migration 146). Null or left out: the agreed amount. */
+  addedAmount?: number | null;
 }
 
 /** An amount that is or was due: the usual one, or twice it after "We'll double it next month". */
@@ -41,13 +43,20 @@ export interface DepositDue {
 }
 
 export const DEPOSIT_COLUMNS = 'month, agreed_amount, currency, due_on, asked_on, answer, reason, answered_on';
+/** With the amount they gave (migration 146). Until that is applied the select fails, and the months are read without it. */
+export const DEPOSIT_COLUMNS_WITH_AMOUNT = `${DEPOSIT_COLUMNS}, added_amount`;
+/** Postgres and PostgREST's ways of saying a column is not there. */
+export const columnMissing = (code: string | undefined): boolean => code === '42703' || code === 'PGRST204';
+export const MAX_DEPOSIT = 2_000_000_000_000;
 
 const answerKind = z.enum(['double_next', 'skipped', 'added']);
 const day = z.string().refine(isDay);
 const month = day.refine((text) => text.endsWith('-01'));
+const stored = z.union([z.number(), z.string().trim().min(1)]).pipe(z.coerce.number().finite().positive());
 const Row = z.object({
   month,
-  agreed_amount: z.union([z.number(), z.string().trim().min(1)]).pipe(z.coerce.number().finite().positive()),
+  agreed_amount: stored,
+  added_amount: stored.nullable().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   due_on: day,
   asked_on: day,
@@ -69,16 +78,27 @@ export function monthsFromRows(rows: unknown): DepositMonth[] | null {
     answer: row.answer,
     reason: row.reason,
     answeredOn: row.answered_on,
+    ...(row.added_amount != null ? { addedAmount: row.added_amount } : {}),
   }));
 }
 
 /** What a screen sends when the question has been shown. */
 export const AskedInput = z.object({ today: day, month }).strict();
-/** What a screen sends with an answer. A reason goes only with a skipped month, and is never required. */
+/**
+ * What a screen sends with an answer. A reason goes only with a skipped month, and is never required. An amount
+ * goes only with "I did add it", when it was not the agreed one: above zero, in whole cents.
+ */
 export const AnswerInput = z
-  .object({ today: day, month, answer: answerKind, reason: z.string().trim().max(MAX_REASON).optional() })
+  .object({
+    today: day,
+    month,
+    answer: answerKind,
+    reason: z.string().trim().max(MAX_REASON).optional(),
+    amount: z.number().finite().positive().max(MAX_DEPOSIT).refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6).optional(),
+  })
   .strict()
-  .refine((sent) => !sent.reason || sent.answer === 'skipped');
+  .refine((sent) => !sent.reason || sent.answer === 'skipped')
+  .refine((sent) => sent.amount === undefined || sent.answer === 'added');
 
 /** The month `count` months after this one, as its first day. */
 function monthAfter(from: string, count: number): string {
