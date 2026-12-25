@@ -5,11 +5,15 @@ import { usePathname } from 'next/navigation';
 import { Sentences } from '@/components/Sentences';
 import { useModalDialog } from '@/components/useModalDialog';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
-import type { OperatorProfile } from '@/lib/onboarding';
+import { holdTimeOf } from '@/lib/hold-time';
+import { OLD_PRESELECTED, type OperatorProfile } from '@/lib/onboarding';
 
 /**
  * Row 299: an account whose saved answers equal the old pre-selected set is shown the questions once
  * more, with nothing pre-selected. Saving or skipping is remembered on the account.
+ *
+ * Only that exact set opens this, so what is saved now is known, but not whether the reader chose it: the question says it.
+ * "Not sure yet" names no time frame, so saving it empties the pre-picked "Daily" and Ask is never told it.
  */
 export function SetupReconfirm() {
   const pathname = usePathname();
@@ -53,7 +57,7 @@ export function SetupReconfirm() {
     if (saving) return;
     setSaving(true);
     setFailed(false);
-    const res = await fetch('/api/onboarding', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile }) }).catch(() => null);
+    const res = await fetch('/api/onboarding', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile, ...(holdTimeOf(profile) === 'unsure' ? { timeframeNotSure: true } : {}) }) }).catch(() => null);
     const body = res?.ok ? ((await res.json().catch(() => null)) as { ok?: boolean } | null) : null;
     if (body?.ok) await done();
     else setFailed(true);
@@ -75,7 +79,7 @@ export function SetupReconfirm() {
             ]}
           />
         </p>
-        <OperatorProfileForm profile={profile} onChange={setProfile} onNext={() => void save()} nextLabel={saving ? 'Saving...' : 'Save answers'} />
+        <OperatorProfileForm profile={profile} onChange={setProfile} onNext={() => void save()} nextLabel={saving ? 'Saving...' : 'Save answers'} holdPictures savedNow={OLD_PRESELECTED} />
         {failed && (
           <p role="alert" className="text-sm text-negative-soft">
             <Sentences plain headline="Your answers did not save." lines={['Check your connection and try again.']} />
