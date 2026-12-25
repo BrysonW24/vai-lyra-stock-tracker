@@ -18,9 +18,14 @@ export const PRIVATE_TO_YOU = 'Private to you.';
 
 /**
  * With an account, what "Private to you." does not mean, as the privacy policy sets out in full: other users cannot
- * read a reader's data, the people who run Lyra can read some of it, and Ask sends some of it to an AI service.
+ * read a reader's data, the people who run Lyra can read some of it, and some of it goes to an AI service whenever one
+ * writes for the reader. Ask is not the only such place: the Home brief and the note on a Telegram read are too, so
+ * the words name all three and stay true for someone who uses none of them.
  */
-export const WHO_ELSE_CAN_READ = 'The people who run Lyra can read some of it to run the service, and Ask sends some of it to an AI service.';
+export const WHO_ELSE_CAN_READ = [
+  'The people who run Lyra can read some of your data to run the service.',
+  'Some of it goes to an AI service when one writes for you, as in Ask, your brief or your Telegram read.',
+].join(' ');
 export const PRIVACY_POLICY_HREF = '/privacy';
 export const PRIVACY_POLICY_LABEL = 'Privacy policy';
 

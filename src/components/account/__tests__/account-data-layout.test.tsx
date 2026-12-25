@@ -169,7 +169,9 @@ describe('How Lyra handles your data, on its own page', () => {
     await words();
     const link = screen.getByRole('link', { name: 'Privacy policy' });
     expect(link.getAttribute('href')).toBe('/privacy');
-    expect(link.closest('p')?.textContent).toBe('The people who run Lyra can read some of it to run the service, and Ask sends some of it to an AI service. Privacy policy');
+    expect(link.closest('p')?.textContent).toBe(
+      'The people who run Lyra can read some of your data to run the service. Some of it goes to an AI service when one writes for you, as in Ask, your brief or your Telegram read. Privacy policy',
+    );
   });
 
   it('with accounts keeps the account words whole', async () => {
