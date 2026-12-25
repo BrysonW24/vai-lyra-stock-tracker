@@ -1,0 +1,8 @@
+{
+  "title": "Forgot your PIN: a way back into your account",
+  "highlights": [
+    "Sign in now has a Forgot your PIN link, which emails you a link to choose a new PIN.",
+    "You type the new PIN twice, and you can choose to sign out your other devices afterwards."
+  ],
+  "bump": "patch"
+}

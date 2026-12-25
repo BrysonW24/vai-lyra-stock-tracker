@@ -24,6 +24,8 @@ export interface MadeChange {
   /** Shares and price the reader typed (a portfolio add or a trade). */
   shares: number | null;
   price: number | null;
+  /** A logged trade that was a sale. Absent for a buy and for an add. */
+  sold?: boolean;
   currency: string | null;
   state: ChangeState;
   /** Why Undo is not offered, for a change that can no longer be undone. */
@@ -119,6 +121,7 @@ export function buildChanges({ adds, trades, targets }: {
       symbol: trade.symbol,
       at: trade.created_at,
       shares: Math.abs(Number(trade.quantity_delta)),
+      ...(Number(trade.quantity_delta) < 0 ? { sold: true } : {}),
       price: Number(trade.fill_price),
       currency: trade.currency ?? null,
       state: trade.status === 'undone' ? 'undone' : 'done',
@@ -140,8 +143,8 @@ export function changeTitle(change: MadeChange): string {
   if (change.kind === 'add_watchlist') return `Added ${change.symbol} to your watchlist`;
   if (change.kind === 'add_portfolio') return `Added ${change.symbol} to your portfolio`;
   return change.shares != null && change.price != null
-    ? `Logged: bought ${shareCount(change.shares)} ${change.symbol} at ${money(change, change.price)}`
-    : `Logged: bought ${change.symbol}`;
+    ? `Logged: ${change.sold ? 'sold' : 'bought'} ${shareCount(change.shares)} ${change.symbol} at ${money(change, change.price)}`
+    : `Logged: ${change.sold ? 'sold' : 'bought'} ${change.symbol}`;
 }
 
 /** The figures the reader typed, for a portfolio add ("10 at $400.00"). */

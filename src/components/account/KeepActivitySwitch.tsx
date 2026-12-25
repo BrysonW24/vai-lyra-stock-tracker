@@ -5,11 +5,20 @@ import { Sentences } from '@/components/Sentences';
 import { Action, ListCard } from '@/components/ScreenKit';
 import { SwitchRow } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
-import { clearLocalRecent, localRecentOn, setLocalRecentOn } from '@/lib/recent-tickers';
+import { LOCAL_RECENT_KEY, clearLocalRecent, localRecentOn, setLocalRecentOn } from '@/lib/recent-tickers';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 /** Said when the switch goes off: what stops, and what is still there. */
 const OFF = ['New keeping has stopped.', 'What is already kept stays until you delete it.'];
+
+/** Whether this browser still holds what was kept. A browser whose storage will not open counts as still holding it: nothing is known. */
+function stillKept(): boolean {
+  try {
+    return window.localStorage.getItem(LOCAL_RECENT_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
 
 const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -53,7 +62,11 @@ export function KeepActivitySwitch({ onUnsaved }: { /** Told when a change did n
     setNote([]);
     if (solo) {
       setLocalRecentOn(next);
-      setOn(next);
+      // Read back, so the switch never shows a choice this browser did not keep.
+      const kept = localRecentOn() === next;
+      if (kept) setOn(next);
+      setUnsaved(kept ? null : next);
+      onUnsaved?.(!kept);
       return;
     }
     const response = await fetch('/api/account/capture', json('POST', { on: next })).catch(() => null);
@@ -71,7 +84,7 @@ export function KeepActivitySwitch({ onUnsaved }: { /** Told when a change did n
     setConfirming(false);
     if (solo) {
       clearLocalRecent();
-      setNote(['Deleted.']);
+      setNote(stillKept() ? ['That did not delete.', 'Try again.'] : ['Deleted.']);
       return;
     }
     const response = await fetch('/api/account/knows', json('DELETE', { item: 'noticed' })).catch(() => null);

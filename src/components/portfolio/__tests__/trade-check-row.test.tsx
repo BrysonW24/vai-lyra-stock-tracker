@@ -42,7 +42,10 @@ describe('Check a trade first', () => {
     expect(facts).toContain('Cost to sellAbout A$7.56');
     // $80 on the price of 4 shares, less US$5.04 to sell them.
     expect(facts).toContain('Gain after costs, before taxUS$74.96');
-    expect(facts).toMatch(/capital gains tax discount\.\s*You reach 12 months after \d+ \w{3} \d{4}, 26\d days away\./);
+    // The rule changes on 1 July 2027: the discount is promised only for gain made before it, with the source.
+    expect(facts).toMatch(/discount can apply to gain made before 1 July 2027\.\s*Gain made from 1 July 2027 gets no discount: the cost is adjusted for inflation instead\.\s*You reach 12 months after \d+ \w{3} \d{4}, 26\d days away\./);
+    expect(facts).toContain('Australian Taxation Office');
+    expect(facts).toContain('Lyra is not a tax adviser.');
     expect(facts).not.toMatch(/should|recommend/i);
     // Breaking even is only a buyer's question.
     expect(facts).not.toContain('would have to rise');

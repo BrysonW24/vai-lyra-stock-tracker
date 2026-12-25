@@ -10,6 +10,10 @@ test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 for (const path of ['/', '/account', '/radar']) {
   test(`${path} at 375: the footer clears the tab bar at full scroll`, async ({ page }) => {
     await asReturningVisitor(page);
+    // A first visit opens the Quick tour on Home, and the tour holds the page still: when it opened before the scroll
+    // below had ended, the foot was never reached (13 of the E2E runs of 24 and 25 Dec passed only on a second try; the
+    // picture kept by run 51767226109 shows the tour's card over Home). This test is about the footer.
+    await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
     await page.goto(path);
     const bar = page.getByRole('navigation', { name: 'Primary' });
     await expect(bar).toBeVisible();

@@ -70,29 +70,38 @@ const SHOWS: Record<Pattern, { right: string; instead: string }> = {
   falling: { right: 'It ends at its lowest close.', instead: 'Look again: it ends at its lowest close.' },
 };
 
-/** One past chart to read. The card keeps its place when it is answered: only the reason opens, under the answer picked. */
-function PatternCard({ chart, picked, onPick }: { chart: PatternChart; picked: Pattern | null; onPick: (value: Pattern) => void }) {
-  const { symbol, closes } = chart;
+/** A name and a past stretch of its closes, with the prices up the side and the first and last day under it. */
+function PastChart({ symbol, company, closes, from, to, feed }: Omit<PatternChart, 'pattern'>) {
   const first = closes[0]!;
   const currency = tradeCurrency(symbol);
   // Whole prices only where two gridlines, at least 1% apart, cannot round to the same one.
   const price = (value: number) => (first < 100 ? formatCurrency(value, currency) : formatWholeCurrency(value, currency));
   // The chart is drawn as the change from its first close, and its scale is printed as the prices those are.
-  const words = `${symbol} hourly closes, past data, ${day(chart.from, symbol)} to ${day(chart.to, symbol, true)}: starts at ${price(first)}, lowest ${price(Math.min(...closes))}, highest ${price(Math.max(...closes))}, ends at ${price(closes[closes.length - 1]!)}.`;
+  const words = `${symbol} hourly closes, past data, ${day(from, symbol)} to ${day(to, symbol, true)}: starts at ${price(first)}, lowest ${price(Math.min(...closes))}, highest ${price(Math.max(...closes))}, ends at ${price(closes[closes.length - 1]!)}.`;
   return (
-    <section aria-label="Spot the pattern" className={CARD}>
-      <h2 className={CARD_TITLE}>Spot the pattern · 1 minute</h2>
+    <>
       <ul className="px-[16px]">
-        <TickerRow symbol={symbol} company={chart.company ? `${chart.company} · past data, hourly` : 'Past data, hourly'} />
+        <TickerRow symbol={symbol} company={company ? `${company} · past data, hourly` : 'Past data, hourly'} />
       </ul>
       <div className="px-[16px] pb-[14px] pt-[4px]">
         <AgainstIndexChart
           own={closes.map((close) => (close / first - 1) * 100)}
-          days={[day(chart.from, symbol), day(chart.to, symbol, true)]}
+          days={[day(from, symbol), day(to, symbol, true)]}
           label={words}
           format={(change) => price(first * (1 + change / 100))}
         />
+        <p className="mt-[4px] text-xs text-ink-3">{`Hourly closes: ${feed ?? 'the feed was not kept'}`}</p>
       </div>
+    </>
+  );
+}
+
+/** One past chart to read. The card keeps its place when it is answered: only the reason opens, under the answer picked. */
+function PatternCard({ chart, picked, onPick }: { chart: PatternChart; picked: Pattern | null; onPick: (value: Pattern) => void }) {
+  return (
+    <section aria-label="Spot the pattern" className={CARD}>
+      <h2 className={CARD_TITLE}>Spot the pattern · 1 minute</h2>
+      <PastChart {...chart} />
       <p aria-hidden className="px-[16px] pb-[8px] text-body font-semibold text-ink">
         This chart is...
       </p>
@@ -133,10 +142,11 @@ function WhatHappened({ setup }: { setup: PastSetup }) {
               days={[day(setup.signalTime, symbol), day(after.to, symbol, true)]}
               label={`${symbol} from ${day(setup.signalTime, symbol)} to ${day(after.to, symbol, true)}: ended ${formatSignedPercent(returns.d20)}, lowest ${formatSignedPercent(Math.min(...after.points))}, highest ${formatSignedPercent(Math.max(...after.points))}.`}
             />
-            <p className="mt-[4px] text-xs text-ink-3">20 trading days, on Yahoo Finance prices</p>
           </div>
         ) : null}
         <StatTiles tiles={tiles} />
+        {/* With no line there is no end day to name, so the day it is counted from is. */}
+        <p className="text-xs text-ink-3">{`${after ? '20 trading days' : `Counted in trading days from ${day(setup.signalTime, symbol, true)}`}${setup.feed ? `, on ${setup.feed} prices` : ', and the price feed was not kept'}`}</p>
       </div>
       <ul className="border-t border-line px-[16px]">
         <PlainRow tall name="There is no right answer here." second="This is one past case, not a forecast." />
@@ -149,11 +159,15 @@ function WhatWouldYouDo({ setup, onNext }: { setup: PastSetup; onNext: (() => vo
   const [choice, setChoice] = useState<string>('');
   return (
     <>
-      <section aria-label="The setup" className={`${CARD} grid gap-[12px] p-[16px]`}>
-        <p className="text-body font-semibold text-ink">
-          {setup.symbol} scored {setup.score} on {day(setup.signalTime, setup.symbol)}.
-        </p>
-        <Chips label="What would you do?" value={choice} onChange={setChoice} options={CHOICES} />
+      {/* The chart stops on the day of the choice: what came after is drawn only once one is made. */}
+      <section aria-label="The setup" className={`${CARD} pt-[8px]`}>
+        <PastChart symbol={setup.symbol} company={setup.company} feed={setup.feed} {...setup.before} />
+        <div className="grid gap-[12px] px-[16px] pb-[16px]">
+          <p className="text-body font-semibold text-ink">
+            {setup.symbol} scored {setup.score} on {day(setup.signalTime, setup.symbol)}.
+          </p>
+          <Chips label="What would you do?" value={choice} onChange={setChoice} options={CHOICES} />
+        </div>
       </section>
       {choice ? (
         <>

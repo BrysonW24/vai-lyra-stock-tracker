@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
 import { HEIGHT_TILES, HomeMarkets, LAST_LINE_LETTERS, lastLine, LINES_WAIT_MS, marketTiles, ownDay, sameSpan, shortIndex, SimpleMarkets, type RegionLines } from '@/components/simple/SimpleMarkets';
+import { MoodRow } from '@/components/market-mood/MoodRow';
 import { HOME_WIDGETS, saveCommandLayout } from '@/lib/command-layout';
 import { BOARD_INSTRUMENTS } from '@/lib/world/instruments';
 import { recordedWorldCard, WORLD_CARD_INDEX_SYMBOLS, type WorldCard, type WorldCardRow } from '@/lib/world/text';
@@ -220,33 +221,57 @@ describe('the Markets card', () => {
     expect(document.body.textContent).not.toMatch(/trading/i);
   });
 
-  it('keeps the last line to the letters three lines hold at 320, whatever the board gives', () => {
+  it('says the last line whole when it fits, and shorter by steps when it does not', () => {
     const lines = 'Lines show 30 closes';
-    // Regions on the same other day are named together; one on its own is named with its day.
-    expect(lastLine(null, [['Asia', 'since Mon'], ['Europe', 'since Mon'], ['United States', 'Wed']], lines)).toBe('Since Mon: Asia, Europe · United States Wed · Source: Yahoo Finance');
-    expect(lastLine(null, [['Asia', 'since Mon'], ['Europe', 'since Mon']], lines)).toBe('Since Mon: Asia, Europe · Lines show 30 closes · Source: Yahoo Finance');
     expect(lastLine(null, [], lines)).toBe('Lines show 30 closes · Source: Yahoo Finance');
-    // Too long with the words about the lines: what must be said stays, and they go.
-    expect(lastLine('Was open: United States', [['Australia', '16 Dec'], ['Asia', '15 Dec']], lines)).toBe('Was open: United States · Australia 16 Dec · Asia 15 Dec · Source: Yahoo Finance');
-    // The longest there can be: Australia open, and the two longest names on two other days.
-    expect(lastLine('Was open: Australia', [['Europe', 'since Mon'], ['United States', '16 Dec']], lines)).toHaveLength(LAST_LINE_LETTERS);
-    // Every case four regions can give: any of them trading, the rest on up to three other days, fresh or not.
+    // Regions on the same other day are named together; one on its own is named with its day.
+    expect(lastLine(null, [['Asia', 'since Mon'], ['Europe', 'since Mon']], lines)).toBe('Since Mon: Asia, Europe · Lines show 30 closes · Source: Yahoo Finance');
+    expect(lastLine(null, [['Asia', 'Wed'], ['Europe', 'Wed'], ['United States', 'since Mon']], lines)).toBe('Wed: Asia, Europe · United States since Mon · Source: Yahoo Finance');
+    expect(lastLine(null, [['Asia', 'since Mon'], ['Europe', 'since Thu']], lines)).toBe('Since: Asia Mon, Europe Thu · Lines show 30 closes · Source: Yahoo Finance');
+    // Too long with the words about the lines: they go first.
+    expect(lastLine({ head: 'Was open', regions: ['United States'] }, [['Australia', '16 Dec'], ['Asia', '15 Dec']], lines)).toBe('Was open: United States · Australia 16 Dec · Asia 15 Dec · Source: Yahoo Finance');
+    // Still too long: "US". This is the 99-letter case, two regions back from different holidays and a third on another day.
+    expect(lastLine({ head: 'Was open', regions: ['Australia'] }, [['Asia', 'Mon'], ['Europe', 'since Thu'], ['United States', 'since Wed']], lines)).toBe('Was open: Australia · Asia Mon · Since: Europe Thu, US Wed · Source: Yahoo Finance');
+    // And still: the source by its name alone.
+    expect(lastLine({ head: 'Open now', regions: ['Australia'] }, [['Asia', '16 Dec'], ['Europe', '26 Nov'], ['United States', 'since Mon']], lines)).toBe('Open now: Australia · Asia 16 Dec · Europe 26 Nov · US since Mon · Yahoo Finance');
+  });
+
+  it('keeps the last line to the letters three lines hold at 320, in every case four regions can give', () => {
     const regions = ['Australia', 'Asia', 'Europe', 'United States'];
-    const days = ['since Mon', '16 Dec', '15 Dec'];
-    let longest = 0;
-    for (let mask = 0; mask < 16; mask += 1) {
-      const open = regions.filter((_, at) => mask & (1 << at));
-      const shut = regions.filter((_, at) => !(mask & (1 << at)));
-      // One of the shut regions gives the card its day; the others each have another.
-      for (const all of [shut.slice(1).map((region, at) => [region, days[at]!] as const), shut.map((region) => [region, 'since Mon'] as const)]) {
-        for (const head of ['Open now', 'Was open']) {
-          const line = lastLine(open.length ? `${head}: ${open.join(', ')}` : null, all, 'Lines start 12 Dec');
-          expect(line.endsWith('Source: Yahoo Finance'), line).toBe(true);
-          longest = Math.max(longest, line.length);
-        }
+    // What one region can be: open, a close on the card's day, a close on another day (this week or older), or a move
+    // measured since an earlier close.
+    const kinds = ['open', 'shared', 'Wed', '16 Dec', '26 Nov', '15 Dec', 'since Mon', 'since Tue', 'since Wed', 'since Thu'];
+    const closes = new Set(['shared', 'Wed', '16 Dec', '26 Nov', '15 Dec']);
+    let longest = '';
+    let cases = 0;
+    for (const a of kinds) for (const b of kinds) for (const c of kinds) for (const d of kinds) {
+      const mix = [a, b, c, d];
+      // The card's day is some shut region's day: one with a plain close on it, or one whose move is "since".
+      const shut = mix.filter((kind) => closes.has(kind));
+      if (shut.length > 0 && !shut.includes('shared') && !mix.some((kind) => kind.startsWith('since'))) continue;
+      const open = regions.filter((_, at) => mix[at] === 'open');
+      const own = regions.flatMap((region, at) => (mix[at] === 'open' || mix[at] === 'shared' ? [] : [[region, mix[at]!] as const]));
+      for (const head of ['Open now', 'Was open']) {
+        const line = lastLine(open.length ? { head, regions: open } : null, own, 'Lines start 12 Dec');
+        cases += 1;
+        // Whatever gives way, the source is named and every region with something to say is still in the line.
+        expect(line.endsWith('Yahoo Finance'), line).toBe(true);
+        for (const region of [...open, ...own.map(([region]) => region)]) expect(line.includes(region) || (region === 'United States' && /\bUS\b/.test(line)), `${region} in "${line}"`).toBe(true);
+        if (line.length > longest.length) longest = line;
       }
     }
-    expect(longest).toBeLessThanOrEqual(LAST_LINE_LETTERS);
+    expect(cases).toBeGreaterThan(18_000);
+    expect(longest.length, longest).toBeLessThanOrEqual(LAST_LINE_LETTERS);
+  });
+
+  it('carries Market mood under the tiles in every state of its own, whatever the mood row says', () => {
+    const { rerender } = render(<SimpleMarkets read={{ status: 'loading' }} mood={<MoodRow />} />);
+    for (const read of [{ status: 'loading' }, { status: 'failed' }, { status: 'empty' }, { status: 'stored', card: CARD }] as const) {
+      rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} mood={<MoodRow />} />);
+      const row = screen.getByRole('link', { name: /Market mood/ });
+      expect(row.getAttribute('href')).toBe('/world/mood');
+      expect(document.querySelector('[data-markets-foot]')!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it('keeps room for its last line in every state, so words about a region move nothing', () => {

@@ -6,7 +6,7 @@ import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/component
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { Sentences } from '@/components/Sentences';
-import { TickerLogo } from '@/components/TickerLogo';
+import { LogoTile } from '@/components/LogoTile';
 import { LocalTime } from '@/components/LocalTime';
 import { usePlanQuote } from '@/components/plan/use-plan-quote';
 import { companyLine } from '@/lib/group-names';
@@ -15,7 +15,7 @@ import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { takePlanFigures } from '@/lib/hand-over';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
-import { anniversaryOf } from '@/lib/cgt';
+import { CGT_SOURCE_LINES, anniversaryOf, cgtRuleLines } from '@/lib/cgt';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { dayWords } from '@/lib/track-record';
 import { tradeCheckHref } from '@/lib/trade-check';
@@ -180,14 +180,16 @@ export function planSizeCheck({ positionValue, heldOfName, account, limitPct }: 
  * buy price, at the dated rate for the other currency. Undefined when one holding cannot be valued in
  * it: then none is counted rather than part of the book.
  */
-function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
+export function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
   let sum = 0;
   let unvalued = 0;
   const byName = new Map<string, number>();
   for (const holding of holdings) {
     const value = holding.quantity * (closeOf(holding.symbol) || holding.averageBuyPrice);
     const from = tradeCurrency(holding.symbol);
-    const inCurrency = !Number.isFinite(value)
+    // A holding saved with no known cost is kept at a price of 0. With no close either it comes to 0, which is a
+    // value nobody has: it is left out and counted as one that could not be valued, never added as worth nothing.
+    const inCurrency = !Number.isFinite(value) || !(value > 0)
       ? null
       : from === currency
         ? value
@@ -470,7 +472,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     const row = (item: PlanSymbolContext) => (
       <li key={item.symbol} className="border-b border-line last:border-0">
         <button type="button" onClick={() => onPickSymbol(item.symbol)} className="flex min-h-[52px] w-full items-center gap-[12px] py-2 text-left hover:bg-well">
-          <TickerLogo symbol={item.symbol} companyName={item.name} size={36} drawn />
+          <LogoTile symbol={item.symbol} name={item.name} />
           <span className="min-w-0 flex-1 break-words">
             <b className="block text-body font-semibold">{item.symbol}</b>
             <span className="block text-xs text-ink-3">{companyLine(item.name, item.group)}</span>
@@ -623,7 +625,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             onClick={() => setChoosing(true)}
             className="terminal-panel flex min-h-[52px] w-full items-center gap-[12px] rounded-panel px-[16px] py-[12px] text-left"
           >
-            <TickerLogo symbol={symbol} companyName={ctx?.name} drawn size={36} />
+            <LogoTile symbol={symbol} name={ctx?.name} />
             {/* No min-w-0: the name is never narrower than its longest word, so it wraps between words and the
                 price column gives way first. */}
             <span className="flex-1 break-words">
@@ -755,8 +757,15 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                 </li>
                 {taxDay && (
                   <li className="border-b border-line py-[12px] last:border-b-0">
-                    <p className="mb-[6px] text-sub text-ink-2">12-month tax discount</p>
-                    <SpanDashes from="Today" to={taxDay} label={`The 12-month tax discount starts ${taxDay}`} />
+                    <p className="mb-[6px] text-sub text-ink-2">12 months held</p>
+                    <SpanDashes from="Today" to={taxDay} label={`Bought today, you reach 12 months held on ${taxDay}`} />
+                    {/* The rule changes on 1 July 2027, so no discount is promised on that date. */}
+                    <div data-cgt-rule className="mt-[6px] text-small text-ink-2">
+                      {cgtRuleLines(today!).map((line) => <p key={line}>{line}</p>)}
+                    </div>
+                    <div className="mt-[2px] text-small text-ink-3">
+                      {CGT_SOURCE_LINES.map((line) => <p key={line}>{line}</p>)}
+                    </div>
                   </li>
                 )}
               </ListCard>

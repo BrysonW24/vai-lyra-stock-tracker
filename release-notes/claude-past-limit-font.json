@@ -1,0 +1,6 @@
+{
+  "title": "Drawers: the top padding is set the way the sheets set theirs",
+  "highlights": [
+    "A drawer keeps clear of the notch exactly as before; its top padding now comes from the stylesheet, as the sheets already do."
+  ]
+}

@@ -1,5 +1,7 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { expect, test } from '../e2e/support';
-import { claim, stopWrites, walkPage, type Walk } from './walker';
+import { claim, stopWrites, walkPage, wrongWithAddress, type Walk } from './walker';
 
 /**
  * Proves, on every run, that the walk still catches each kind of fault. A made-up page holds one of each, beside a
@@ -119,4 +121,35 @@ test('a made-up page that sends the reader to the front door is a fault, not a p
   const walk: Walk = { as: 'signed in', width: info.project.name, origin: baseURL!, routes: [], problems, writes: [], browser, freshPage: async () => tab };
   const report = await walkPage(tab, HOME, walk);
   expect(report.faults).toEqual([{ what: 'sent away', path: [HOME], detail: `${HOME} sends the signed in reader to /welcome` }]);
+});
+
+test('a made-up server closing a quiet connection is not a fault, and a page that drops its reader is', async ({ page: tab }) => {
+  // Resets /asked on a connection that has already carried a request, as a server does when it closes a quiet one just as
+  // the next request arrives. Resets /drops every time.
+  const used = new WeakSet<object>();
+  const server = createServer((request, answer) => {
+    const again = used.has(request.socket);
+    used.add(request.socket);
+    if (request.url === '/drops' || (request.url === '/asked' && again)) return void request.socket.resetAndDestroy();
+    answer.setHeader('content-type', 'text/html');
+    answer.end(page('<h1>Here</h1>'));
+  });
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  try {
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    // Shows the made-up server resets as said. Without this the two passes below could mean nothing.
+    await tab.request.get(`${origin}/first`);
+    await expect(tab.request.get(`${origin}/asked`)).rejects.toThrow('ECONNRESET');
+
+    await stopWrites(tab, []);
+    await tab.goto(`${origin}/`);
+    // A page fetched ahead of time goes through the walk as well, and must leave no connection behind it.
+    expect(await tab.evaluate(() => fetch('/ahead', { headers: { 'next-router-prefetch': '1' } }).then((answer) => answer.status))).toBe(200);
+    expect(await wrongWithAddress(tab, new URL(`${origin}/asked`))).toBeNull();
+    expect(await wrongWithAddress(tab, new URL(`${origin}/asked`))).toBeNull();
+    expect(await wrongWithAddress(tab, new URL(`${origin}/drops`))).toContain('ECONNRESET');
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });

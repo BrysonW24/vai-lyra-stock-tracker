@@ -1,0 +1,7 @@
+{
+  "title": "Trade log: the groundwork for recording a sale",
+  "highlights": [
+    "Lyra's trade log can now take a sale you made as well as a buy: the shares come off your holding and the money goes into your available cash. It only records what you say you did and never places an order. Nothing on screen offers it yet; that comes next."
+  ],
+  "bump": "patch"
+}

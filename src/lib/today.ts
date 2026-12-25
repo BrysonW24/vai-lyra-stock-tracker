@@ -7,6 +7,7 @@ import type { CalendarEvent } from '@/lib/calendar';
 import { dayMove } from '@/lib/day-move';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
+import { lossMarkFrom, lossRead } from '@/lib/loss-mark';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
 import { oneNameLimit } from '@/lib/size-limit';
@@ -202,8 +203,9 @@ export function everyReached(input: TodayInput): ReachedFact[] {
     const base = { symbol: h.symbol, day: priceDay(h) };
     const facts: ReachedFact[] = [];
     if (h.riskState === 'invalidated') facts.push({ ...base, kind: 'broken', value: Number.NaN, line: null, text: `${h.symbol}: the setup Lyra scored has broken.` });
-    if (figuresSettled(h) && h.unrealisedPnlPercent <= t.cutLossPct) {
-      facts.push({ ...base, kind: 'loss', value: h.unrealisedPnlPercent, line: t.cutLossPct, text: `${h.symbol} is ${formatSignedPercent(h.unrealisedPnlPercent)} against cost, past the ${t.cutLossPct}% loss line.` });
+    const loss = lossRead(h, input.riskComfort);
+    if (loss?.past) {
+      facts.push({ ...base, kind: 'loss', value: loss.pct, line: loss.mark, text: `${h.symbol} is ${formatSignedPercent(loss.pct)} against cost, past the ${loss.mark}% loss line.` });
     }
     // The same risk read the block underneath shows, so the two never disagree.
     if (h.riskState === 'elevated_risk') facts.push({ ...base, kind: 'risk', value: Number.NaN, line: null, text: `${h.symbol}: Lyra reads rising risk.` });
@@ -303,7 +305,7 @@ export function reportPortfolioActions(
       case 'exit_invalidated':
         return say(`${a.symbol}: the setup has broken`, `${move}, ${score}.`);
       case 'cut_loss':
-        return say(`${a.symbol} is past the loss line`, `${move}. The line for this risk setting is ${t.cutLossPct}%.`);
+        return say(`${a.symbol} is past the loss line`, `${formatSignedPercent((h && lossRead(h, riskComfort)?.pct) ?? Number.NaN)} against cost, past the ${t.cutLossPct}% line ${lossMarkFrom(riskComfort)}.`);
       case 'reduce_risk':
         return say(`${a.symbol}: Lyra reads rising risk`, `${move}, ${score}.`);
       case 'take_profit':
@@ -335,7 +337,7 @@ export function reportNextActions(actions: NextAction[]): NextAction[] {
       case 'paper_test':
         return []; // a suggestion with no fact behind it
       case 'review_position':
-        return say(a.title.replace(/^Review (\S+) - /, '$1 is ') + ' against cost', 'Past the loss line, or Lyra reads rising risk.');
+        return say(a.title.replace(/^Review (\S+) - /, '$1 is ') + ' against cost', a.detail);
       case 'watch_setup':
         return say(a.title, 'Not on your watchlist or in your holdings.');
       case 'approaching_target':

@@ -62,6 +62,14 @@ describe('reading past setups', () => {
     expect(toPastSetup(row('AAA', SIGNAL), hours(5), null)).toBeNull();
   });
 
+  it('keeps the closes up to the signal for the choice, and none from after it', () => {
+    const later = closing([500, 600], '2026-07-14T17:00:00.000Z');
+    const { before } = toPastSetup(row('AAA', SIGNAL), [...later, ...closing(line(80, 100, 1))], null)!;
+    expect(before.closes).toEqual(line(60, 120, 1));
+    expect(before.to).toBe(SIGNAL);
+    expect(before.from).toBe('2026-07-12T04:00:00.000Z');
+  });
+
   it('draws the move after a signal only to a stored close that agrees with the measured result', () => {
     const before = closing(line(30, 100, 0));
     // One close an hour after the signal, up a tenth of a percent each: the 140th is up 14%.
@@ -142,6 +150,18 @@ describe('reading past setups', () => {
     expect(read.state).toBe('ready');
     expect(read.state === 'ready' && read.setups[0]).toMatchObject({ symbol: 'AAA', company: 'Acme', score: 81 });
     expect(calls).toEqual(expect.arrayContaining(['signal_outcomes.signal_status=strong_setup', 'signal_outcomes.return_20d not null', 'stock_candles.timeframe=1h']));
+  });
+
+  it('names the feed each stored close came from, and none where a row does not say', async () => {
+    const read = async (source: (at: number) => string | null) => {
+      const candles = hours(40).map((candle, at) => ({ ...candle, source: source(at) }));
+      const result = await loadPastSetups(fakeDb({ signal_outcomes: { data: [row('AAA', SIGNAL)] }, stock_candles: { data: candles } }));
+      return result.state === 'ready' ? result.setups[0]!.feed : result.state;
+    };
+    expect(await read(() => 'yfinance')).toBe('Yahoo Finance');
+    expect(await read((at) => (at < 20 ? 'yfinance' : 'stooq'))).toBe('Yahoo Finance and Stooq');
+    expect(await read((at) => (at < 39 ? 'yfinance' : null))).toBeUndefined();
+    expect(await read(() => 'something-new')).toBeUndefined();
   });
 
   it('says why there is nothing: no history here, none drawable, or a failed read', async () => {
@@ -248,6 +268,22 @@ describe('the Practice page', () => {
     expect(screen.queryByRole('region', { name: 'What happened' })).toBeNull();
   });
 
+  it('shows the name and its chart up to the day of the choice, before any choice is made', () => {
+    const before = { closes: line(60, 200, -1), from: '2026-07-02T15:00:00.000Z', to: SIGNAL };
+    render(<PracticeView read={{ ...ready, setups: [setup('AAA', { before, after: { points: [0, 8, 6.2], to: '2026-08-11T15:00:00.000Z' } })] }} solo />);
+    fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
+    const asked = screen.getByRole('region', { name: 'The setup' });
+    expect(within(asked).getByText('AAA Corp · past data, hourly')).toBeTruthy();
+    const chart = within(asked).getByRole('img', { name: /^AAA hourly closes, past data, 2 July to 14 July 2026: starts at \$200, lowest \$141, highest \$200/ });
+    // The question comes after the picture, and nothing from after that day is on the page.
+    expect(chart.compareDocumentPosition(within(asked).getByRole('button', { name: 'Skip it' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Aug/);
+    fireEvent.click(within(asked).getByRole('button', { name: 'Skip it' }));
+    expect(within(screen.getByRole('region', { name: 'What happened' })).getByRole('img', { name: /to 11 Aug 2026/ })).toBeTruthy();
+    // The first picture stays where it was, so the two read one after the other.
+    expect(within(asked).getByRole('img', { name: /to 14 July 2026/ })).toBeTruthy();
+  });
+
   it('never grades What would you do?, and shows what happened only after a choice', () => {
     const after = { points: [0, -4.1, 8, 6.2], to: '2026-08-11T15:00:00.000Z' };
     render(<PracticeView read={{ ...ready, setups: [setup('AAA', { after }), ready.setups[1]!] }} solo />);
@@ -269,6 +305,24 @@ describe('the Practice page', () => {
     const second = screen.getByRole('region', { name: 'What happened' });
     expect(within(second).queryByRole('img')).toBeNull();
     expect([...second.querySelectorAll('dl > div')].map((tile) => tile.textContent)).toEqual(['20 days later-3.1%', '5 days later+2.5%']);
+  });
+
+  it('names the feed under each past chart and under what happened, with a day even when no line can be drawn', () => {
+    const feed = 'Yahoo Finance';
+    render(<PracticeView read={{ ...ready, charts: charts.map((chart) => ({ ...chart, feed })), setups: [setup('AAA', { after: null, feed })] }} solo />);
+    expect(within(screen.getByRole('region', { name: 'Spot the pattern' })).getByText('Hourly closes: Yahoo Finance')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
+    expect(within(screen.getByRole('region', { name: 'The setup' })).getByText('Hourly closes: Yahoo Finance')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip it' }));
+    const happened = screen.getByRole('region', { name: 'What happened' });
+    expect(within(happened).queryByRole('img')).toBeNull();
+    expect(within(happened).getByText('Counted in trading days from 14 July 2026, on Yahoo Finance prices')).toBeTruthy();
+  });
+
+  it('names no feed when the stored closes do not say', () => {
+    render(<PracticeView read={ready} solo />);
+    expect(screen.getByText('Hourly closes: the feed was not kept')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Yahoo');
   });
 
   it('with nothing logged, Reflect says so and leads to logging a trade', async () => {

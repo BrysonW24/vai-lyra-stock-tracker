@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { longDate } from '@/lib/holding-splits';
-import { addLocalHolding, loadLocalHoldings, type LocalHolding } from '@/lib/local-portfolio';
+import { addLocalHolding, loadLocalHoldings, NOTE_LIMIT, type LocalHolding } from '@/lib/local-portfolio';
 import { formatShares } from '@/lib/format';
 import { readSplits } from '@/lib/local-trades';
 import { addToHolding, joinNotes } from '@/lib/merge-lots';
@@ -172,6 +172,14 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
             form.current?.querySelector<HTMLInputElement>('[name="symbol"]')?.focus();
             return;
           }
+          // A note kept on this device holds NOTE_LIMIT letters and a longer one would be cut when it is read back.
+          // Nothing is saved until it fits, and the reader is told how long theirs is.
+          if (formData.notes.length > NOTE_LIMIT) {
+            setMore(true);
+            setStatus({ type: 'error', message: `Your note is ${formData.notes.length} letters and a note holds ${NOTE_LIMIT}, so nothing was added: shorten it and add again.` });
+            window.requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('[name="notes"]')?.focus());
+            return;
+          }
           // Demo mode (no Supabase): persist locally so the holding shows in the book.
           const feeInput = noCost ? Number.NaN : parseFloat(formData.brokerageFee);
           const typedQuantity = Number(formData.quantity);
@@ -203,7 +211,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
             const split = sum.split?.splits.map((event) => `${event.label} split on ${longDate(event.date)}`).join(' and ');
             if ('unclear' in sum) {
               const why = `${symbol} had a ${split}, and Lyra can't tell if`;
-              const message = sum.unclear === 'held' ? `${why} your ${formatShares(held.quantity)} saved ${held.quantity === 1 ? 'share is' : 'shares are'} from before that, so nothing was added: type your total in today's shares and choose Replace.`
+              const message = sum.unclear === 'held' ? `${why} your ${formatShares(held.quantity)} saved ${held.quantity === 1 ? 'share is' : 'shares are'} from before that, so nothing was added: ${held.purchaseDate ? '' : 'add their purchase date in Holdings, or '}type your total in today's shares and choose Replace.`
                 : `${why} the ${formData.quantity} you typed ${typedQuantity === 1 ? 'is' : 'are'} from before that, so nothing was added: ${typed.purchaseDate ? "type them in today's shares and price" : 'type their purchase date'}.`;
               if (sum.unclear === 'added' && !typed.purchaseDate) setMore(true);
               setStatus({ type: 'error', message });

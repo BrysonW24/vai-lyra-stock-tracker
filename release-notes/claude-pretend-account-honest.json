@@ -1,0 +1,9 @@
+{
+  "title": "Practice account and plan: say what isn't known",
+  "highlights": [
+    "In the practice account's charts, a position Lyra has no price for now says \"No price yet\" and shows no profit worked from its entry price.",
+    "When the practice account can't be read again, the page says its figures are from the last reading.",
+    "On a trade plan, a holding saved with no cost that Lyra has no price for is counted as left out, never as worth nothing."
+  ],
+  "bump": "patch"
+}

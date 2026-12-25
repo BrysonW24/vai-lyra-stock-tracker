@@ -17,6 +17,7 @@ import { fxRate, tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
 import { readHoldingActions, type HoldingActions } from '@/lib/market/corporate-actions';
 import { readAcrossSplits, type SplitDoubt } from '@/lib/ai/split-reading';
+import type { AskRate } from '@/lib/ai/total-rate';
 import { todayHere } from '@/lib/today-here';
 
 export const CONTEXT_CARD_VERSION = 1;
@@ -67,6 +68,8 @@ export interface ContextCard {
   version: number;
   builtAt: string;
   currency: string;
+  /** The exchange rates its values were converted with. Only on a card read for Ask, and only when one was used. */
+  rates?: AskRate[];
   timeZone: string | null;
   /** From the preference profile, where the reader has one. */
   slots: { morning: string | null; evening: string | null } | null;
@@ -96,7 +99,7 @@ async function splitsWithin(symbols: string[], nowMs: number): Promise<Record<st
   return Promise.race([readHoldingActions(symbols, nowMs).catch(() => ({})), late]).finally(() => clearTimeout(timer));
 }
 
-const defaultDeps: ContextCardDeps = {
+export const defaultDeps: ContextCardDeps = {
   now: Date.now,
   rate: async (from, to) => (await fxRate(from, to))?.rate ?? null,
   retired: isRetired,

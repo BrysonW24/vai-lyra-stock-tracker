@@ -41,6 +41,24 @@ const page = () => (
 );
 
 describe('an account watch row', () => {
+  it('opens on one main button, with Edit level and Remove one tap down in More', () => {
+    const { container } = render(page());
+    fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));
+    const row = container.querySelector('[data-watch-list] > li')!;
+    // One main button, to the name's own page.
+    const main = [...row.querySelectorAll('a')].filter((link) => link.textContent === 'Open NVDA');
+    expect(main).toHaveLength(1);
+    expect(main[0]!.getAttribute('href')).toBe('/tickers/NVDA');
+    // The rest sit inside a closed More row, and nowhere else in the opened name.
+    const more = row.querySelector('[data-row-more] details')!;
+    expect(more.hasAttribute('open')).toBe(false);
+    expect(more.querySelector('summary')!.textContent).toContain('More');
+    const inMore = [...more.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'));
+    expect(inMore).toEqual(['Edit watch rule for NVDA', 'Stop watching NVDA']);
+    const outside = [...row.querySelectorAll('button')].filter((button) => !more.contains(button)).map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(outside.some((name) => /Edit watch rule|Stop watching/.test(name ?? ''))).toBe(false);
+  });
+
   it('saves an edited level to that row', async () => {
     render(page());
     fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));
@@ -52,6 +70,24 @@ describe('an account watch row', () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].method).toBe('PATCH');
     expect(sent[0].body).toMatchObject({ id: 'row-1', targetPrice: '120', notes: 'chips' });
+  });
+
+  it('takes focus without moving the page, then brings the form to the top, once', async () => {
+    const steps: unknown[] = [];
+    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus').mockImplementation(function (this: HTMLInputElement, how) { steps.push(['focus', this.name, how]); });
+    Element.prototype.scrollIntoView = function (this: Element, how) { steps.push(['scroll', this.id, how]); };
+    try {
+      render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Edit watch rule for NVDA' }));
+      await waitFor(() => expect(steps).toEqual([
+        ['focus', 'targetPrice', { preventScroll: true }],
+        ['scroll', 'watch-rule', { block: 'start' }],
+      ]));
+    } finally {
+      focus.mockRestore();
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
   });
 
   it('removes by id and reads the page again', async () => {

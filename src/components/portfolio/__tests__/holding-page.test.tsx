@@ -93,6 +93,30 @@ describe('a holding opened on a phone', () => {
     expect(document.querySelector('[data-portfolio-source]')!.textContent).toBe('Gain is before tax. How it works');
   });
 
+  it('on the list, gives each row its own day when the prices do not share one close, and none when they do', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-12T03:00:00Z') });
+    const rowDays = () => [...document.querySelectorAll('[data-view="list"] > li')].map((row) => row.querySelector('[data-testid="price-as-of"]')?.textContent ?? null);
+    const friday = { priceBarDay: '2026-12-11', priceFinal: true, priceAsOf: '2026-12-11T21:00:00Z' };
+    try {
+      // NVDA closed on Friday and AMD on Thursday: no one day fits under the list, so each row says its own.
+      const mixed = book(friday);
+      mixed.portfolio[1] = { ...mixed.portfolio[1]!, priceBarDay: '2026-12-10', priceFinal: true, priceAsOf: '2026-12-10T21:00:00Z' };
+      render(<PortfolioView data={mixed} />);
+      // An older close may also be marked stale, so only the day is checked.
+      expect(rowDays()).toEqual([expect.stringMatching(/^as of close, Fri 11 Dec/), expect.stringMatching(/^as of close, Thu 10 Dec/)]);
+      expect(document.querySelector('[data-portfolio-source]')!.textContent).not.toMatch(/last close/);
+      cleanup();
+      // Both from Friday's close: the day is said once, under the list, and no row repeats it.
+      const same = book(friday);
+      same.portfolio[1] = { ...same.portfolio[1]!, ...friday };
+      render(<PortfolioView data={same} />);
+      expect(rowDays()).toEqual([null, null]);
+      expect(document.querySelector('[data-portfolio-source]')!.textContent).toContain('Prices at the last close, Fri 11 Dec');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('dates its price in the last line', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-12T03:00:00Z') });
     try {

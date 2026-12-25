@@ -18,7 +18,8 @@ import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 import { fundStatusWords } from '@/lib/world-radar';
 import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
-import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
+import { askRateWords, rateForAsk, type AskRate } from '@/lib/ai/total-rate';
+import { tradingCurrency } from '@/lib/fx';
 import { onePerName } from '@/lib/portfolio-totals';
 import { byScoreDesc, changeText, isKnown, knownScores, NO_SCORE_YET } from '@/lib/score-words';
 import { oneNameLimit } from '@/lib/size-limit';
@@ -192,7 +193,7 @@ export async function readTradingTwin() {
  * them into a "go" signal.
  *
  * Prices passed in are in the share's own trading currency. The plan is worked in the reader's
- * currency, converted at a dated rate; with no rate, nothing is sized.
+ * currency, converted at the rate of the total on their pages; with no rate, nothing is sized.
  */
 export async function readTradePlan(args: {
   symbol: string;
@@ -240,9 +241,9 @@ export async function readTradePlan(args: {
   if (!priceCurrency) {
     return { hasPlan: false, note: `Lyra cannot tell which currency ${symbol} is priced in, so nothing was sized.` };
   }
-  let fx: FxRate | null = null;
+  let fx: AskRate | null = null;
   if (priceCurrency !== baseCurrency) {
-    fx = await fxRate(priceCurrency, baseCurrency);
+    fx = await rateForAsk(priceCurrency, baseCurrency, data.fx);
     if (!fx) {
       return {
         hasPlan: false,
@@ -285,7 +286,7 @@ export async function readTradePlan(args: {
     currency: baseCurrency,
     fx,
     text: fx
-      ? `${text}\n- All money figures are in ${baseCurrency}. ${symbol} is priced in ${fx.from}, converted at 1 ${fx.from} = ${fx.rate} ${fx.to} (${fx.session}).`
+      ? `${text}\n- All money figures are in ${baseCurrency}. ${symbol} is priced in ${fx.from}, converted at ${askRateWords(fx)}. Give the rate's day and source when you state a converted figure.`
       : text,
     disclaimer:
       "Deterministic sizing and cost math from the user's own capital and stop. Research only - present the flags honestly; never turn this into a recommendation to place the trade.",

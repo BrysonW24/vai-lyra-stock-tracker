@@ -19,8 +19,8 @@ for (const width of [320, 375, 400, 768]) {
       const counts = page.locator('[data-watch-counts]');
       const summary = counts.locator('summary');
       expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await expect(summary).toHaveText(/1\s*watching/);
-      const unit = summary.getByText('watching', { exact: true });
+      await expect(summary).toHaveText(/^1 name\b/);
+      const unit = summary.locator('[data-count-words]');
       expect(await unit.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(12);
       expect(await unit.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
       await summary.click();

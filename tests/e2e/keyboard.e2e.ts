@@ -63,6 +63,9 @@ test('the Explore menu keeps Tab inside, and Escape returns focus to its button'
   await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
   await page.goto('/');
   const opener = page.locator('button[aria-haspopup="dialog"][aria-expanded]').first();
+  // The button is on the page before the app has started on it, and pressed that soon it does nothing: the menu
+  // never opened once on GitHub and opened on a second try (run 51767526555). The same wait as tests/signed-in/loop-page.ts.
+  await expect.poll(() => opener.evaluate((button) => Object.keys(button).some((key) => key.startsWith('__reactProps')))).toBe(true);
   await opener.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: /Explore|Research/ });

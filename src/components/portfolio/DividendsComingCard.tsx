@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
-import { ChartKeys, ChartOutline, DatesLine, seriesSlots } from '@/components/ScreenKitCharts';
+import { ChartKeys, DatesLine, seriesSlots } from '@/components/ScreenKitCharts';
+import { SKELETON } from '@/components/phone/Figure';
 import { Sentences } from '@/components/Sentences';
 import { dividendSource, useHoldingActions } from '@/components/portfolio/DividendsPanel';
-import { dividendsComing, type DividendsComingInput } from '@/lib/portfolio-dividends';
+import { COMING_FACTS, dividendsComing, type DividendsComingInput } from '@/lib/portfolio-dividends';
 import { namesBySize } from '@/lib/portfolio-lines';
 import { requestPortfolioFrame } from '@/lib/request-portfolio-frame';
 
@@ -13,6 +14,25 @@ import { requestPortfolioFrame } from '@/lib/request-portfolio-frame';
 const SHOWN = 6;
 
 const Words = ({ words }: { words: string[] }) => <Sentences plain headline={words[0]!} lines={words.slice(1)} />;
+
+/**
+ * The card's own shape while dividends are read, so the holdings under it stay where they are when the dates arrive:
+ * room for its sentences, the line, a row for each holding up to the six it lists, Show all when there are more, and
+ * where the figures came from. How many of them pay is not known yet, so a book where few do still closes up.
+ */
+function ComingOutline({ holdings }: { holdings: number }) {
+  return (
+    <div aria-hidden>
+      <p className="invisible mt-[2px] text-xs"><Words words={["The total for the next three months, from last year's dates and amounts.", ...COMING_FACTS]} /></p>
+      <span data-skeleton className={`mx-[8px] mb-[28px] mt-[24px] block h-[2px] ${SKELETON}`} />
+      <div className="flex flex-wrap gap-x-[12px] gap-y-[4px]">
+        {Array.from({ length: Math.min(SHOWN, holdings) }, (_, place) => <span key={place} data-skeleton="row" className={`h-[24px] w-[170px] ${SKELETON}`} />)}
+      </div>
+      {holdings > SHOWN ? <div className="h-[28px]" /> : null}
+      <p className="invisible mt-[8px] text-xs">Where these came from, and when</p>
+    </div>
+  );
+}
 
 /**
  * "Dividends coming" (portfolio-v3.html, frame 1e): a dot for each date in the next three months, in its holding's
@@ -44,10 +64,10 @@ export function DividendsComingCard({ holdings, account, currencies, into }: Pic
   let body: ReactNode;
   if (reading) {
     body = (
-      <div className="mt-[12px]">
-        <ChartOutline />
+      <>
+        <ComingOutline holdings={held.length} />
         <span className="sr-only">Reading dividends</span>
-      </div>
+      </>
     );
   } else if (actions === null) {
     body = <p className="mt-[2px] text-xs text-ink-3">Dividends could not be read just now.</p>;

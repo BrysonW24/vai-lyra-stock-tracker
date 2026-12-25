@@ -3,6 +3,7 @@
 import { Zap } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import { DataLabel } from '@/components/phone/DataLabel';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { Notice, TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine } from '@/lib/home-words';
@@ -27,6 +28,7 @@ export function SimpleSignals({ data }: { data: DashboardData }) {
   const since = changesSince(data.signals);
   if (changes.length === 0) return frame(`No changes ${since.charAt(0).toLowerCase()}${since.slice(1)}`, null);
   const companies = new Map(data.signals.map((signal) => [signal.symbol, signal.companyName]));
+  const rows = new Map(data.signals.map((signal) => [signal.symbol, signal]));
   return frame(
     since,
     <ul data-changes>
@@ -38,6 +40,7 @@ export function SimpleSignals({ data }: { data: DashboardData }) {
           score={change.score}
           word
           sub={change.kind}
+          note={hourlyMark(rows.get(change.symbol))}
           href={`/tickers/${change.symbol}`}
           prefetch={false}
         />

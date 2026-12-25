@@ -31,9 +31,8 @@ const clipboard = (readText?: () => Promise<string>) =>
 async function open() {
   const { AccountSettings } = await import('@/components/AccountSettings');
   render(<AccountSettings section="ai" />);
-  await screen.findByTestId('ai-plain-line');
-  (document.getElementById('own-key') as HTMLDetailsElement).open = true;
-  return document.getElementById('acct-key') as HTMLInputElement;
+  fireEvent.click(await screen.findByRole('button', { name: /^Choose a different AI/ }));
+  return screen.getByLabelText('API key') as HTMLInputElement;
 }
 const paste = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Paste' })); });
 

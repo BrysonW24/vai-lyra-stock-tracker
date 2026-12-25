@@ -342,7 +342,7 @@ describe('ScoreMeter (K6)', () => {
   it('fills an 8px track to the score in amber for Watch, with a 2px tick at the strong line', () => {
     render(<ScoreMeter score={61} />);
     const meter = screen.getByRole('img', { name: 'Score 61 of 100; strong setups start at 75' });
-    expect(meter.className).toBe('relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-well');
+    expect(meter.className).toBe('relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-track');
     const [fill, tick] = [...meter.children] as HTMLElement[];
     expect(fill.className).toBe('absolute inset-y-0 left-0 rounded-full bg-accent');
     expect(fill.style.width).toBe('61%');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent } from '@/lib/calendar';
-import { nextRows } from '@/lib/next-rows';
+import { nextRows, pastLimit } from '@/lib/next-rows';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import { needsALook, type LookInput } from '@/lib/portfolio-look';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -11,6 +11,8 @@ const held = (symbol: string, weight: number, patch: Partial<PortfolioHolding> =
     symbol, quantity: 10, averagePrice: 100, currentPrice: 100, marketValue: weight * 100, unrealisedPnl: 0, unrealisedPnlPercent: 0, portfolioWeight: weight,
     currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', purchaseDate: '2024-03-01', riskState: 'neutral', priceAsOf: '2026-12-23T21:00:00Z', scanned: true, ...patch,
   }) as PortfolioHolding;
+/** A holding this far below the 1,000 paid for it. */
+const fallen = (percent: number) => ({ marketValue: 1000 - percent * 10, unrealisedPnl: -percent * 10, unrealisedPnlPercent: -percent });
 const month = (from: number, to: number): IndexSeries => ({ dates: ['2026-11-20', '2026-11-23', '2026-12-08', '2026-12-23'], closes: [from, from, (from + to) / 2, to] });
 const flat = month(100, 100);
 const results = (ticker: string, date: string): CalendarEvent => ({ id: `${ticker}-${date}`, date, type: 'earnings', ticker, title: 'Results', importance: 'high' });
@@ -57,7 +59,9 @@ describe('needs a look', () => {
     const card = look({ holdings, calendar, reader });
     expect(said(card)[0]).toContain('CBA.AX is 38% of your portfolio');
     expect(said(card)[1]).toContain('NVDA reports in 6 days');
-    const home = nextRows({ ...reader, ...calendar, holdings, watchlist: [], watchedSymbols: [], now: NOW }).rows.map((row) => row.text);
+    const onHome = { ...reader, ...calendar, holdings, watchlist: [], watchedSymbols: [], now: NOW };
+    // A limit passed has a card of its own there, in the same words.
+    const home = [...pastLimit(onHome).map(({ symbol, said: share }) => `${symbol} is ${share}% of your portfolio`), ...nextRows(onHome).rows.map((row) => row.text)];
     expect(home).toEqual(expect.arrayContaining(card.rows.map((row) => row.text)));
   });
 
@@ -81,7 +85,7 @@ describe('needs a look', () => {
 
   it('names limits it could not read, uses none in their place, and never says all is quiet', () => {
     const reader = { place: 'account' as const, mode: 'supabase' as const, signals: [], limitsUnread: true };
-    const holdings = [held('CBA.AX', 38, { unrealisedPnlPercent: -60 }), held('BHP.AX', 22), held('TLS.AX', 20), held('CSL.AX', 20)];
+    const holdings = [held('CBA.AX', 38, fallen(60)), held('BHP.AX', 22), held('TLS.AX', 20), held('CSL.AX', 20)];
     const card = look({ holdings, closes: Object.fromEntries(holdings.map((row) => [row.symbol, flat])), reader });
     expect(card).toEqual({ rows: [], quiet: null, notes: ['Your limits could not be read.'] });
     // The same holdings with the limits read, and none saved: Lyra's own are used.
@@ -89,7 +93,7 @@ describe('needs a look', () => {
   });
 
   it('gives a holding past its loss line one row, not two', () => {
-    const holdings = book.map((row) => (row.symbol === 'BHP.AX' ? { ...row, unrealisedPnlPercent: -20 } : row));
+    const holdings = book.map((row) => (row.symbol === 'BHP.AX' ? { ...row, ...fallen(20) } : row));
     const card = look({ holdings, closes: { ...Object.fromEntries(book.map((row) => [row.symbol, flat])), 'BHP.AX': month(100, 80) } });
     expect(card.rows.map((row) => row.key.split(':')[0])).toEqual(['loss']);
   });

@@ -4,7 +4,7 @@
  * would disagree about the same date.
  */
 import { describe, expect, it } from 'vitest';
-import { CGT_APPROACH_WINDOW_DAYS, CGT_HOLDING_DAYS, anniversaryOf, cgtBadgeClass, cgtStatusFor } from '../cgt';
+import { CGT_APPROACH_WINDOW_DAYS, CGT_CHANGE_DAY, CGT_HOLDING_DAYS, CGT_SOURCE, anniversaryOf, cgtBadgeClass, cgtRuleLines, cgtStatusFor } from '../cgt';
 
 describe('cgtStatusFor', () => {
   it('is eligible from the DAY AFTER the anniversary, not on it', () => {
@@ -67,5 +67,32 @@ describe('cgtStatusFor', () => {
       // Theme tokens only: a hard-coded dark fill stays dark on the light theme.
       expect(cgtBadgeClass(state)).not.toContain('[#');
     }
+  });
+});
+
+/** The rule changes on 1 July 2027: the 50% discount covers only gain made before that day. */
+describe('cgtRuleLines', () => {
+  it('promises the discount only for gain made before the change, for shares bought before it', () => {
+    for (const bought of ['2025-03-01', '2026-12-25', '2027-06-30']) {
+      expect(cgtRuleLines(bought)).toEqual([
+        'After 12 months, the 50% capital gains tax discount can apply to gain made before 1 July 2027.',
+        'Gain made from 1 July 2027 gets no discount: the cost is adjusted for inflation instead.',
+      ]);
+    }
+  });
+
+  it('promises no discount at all for shares bought from the day of the change', () => {
+    expect(CGT_CHANGE_DAY).toBe('2027-07-01');
+    for (const bought of ['2027-07-01', '2027-07-01T09:00:00Z', '2030-01-15']) {
+      const lines = cgtRuleLines(bought);
+      expect(lines[0]).toBe('Shares bought from 1 July 2027 get no 50% capital gains tax discount.');
+      expect(lines.join(' ')).not.toMatch(/can apply/);
+    }
+  });
+
+  it('names where the rule was read, and that Lyra is not a tax adviser', () => {
+    expect(CGT_SOURCE).toContain('Australian Taxation Office');
+    expect(CGT_SOURCE).toContain('updated 18 Dec 2026');
+    expect(CGT_SOURCE).toMatch(/Lyra is not a tax adviser\.$/);
   });
 });

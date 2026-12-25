@@ -2,7 +2,7 @@ import { FEW, serveFlags } from '../signed-in/flags-sample';
 import type { Locator, Page } from '@playwright/test';
 import { measureMobile, CONTROL_FLOOR_PX, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { testScore, type ScoreTestRow } from '../../src/lib/score-test';
-import { asReturningVisitor, expect, expectNoCrash, stubTickerLookup, test } from './support';
+import { asReturningVisitor, expect, expectNoCrash, started, stubTickerLookup, test } from './support';
 
 /**
  * The screens added from the rival comparison, each in a real browser with made-up data: the comparison with an
@@ -136,7 +136,9 @@ test.describe('new screens on a phone', () => {
       return route.fulfill({ json: { ok: true, data: { id: 'w1' } } });
     });
     await page.goto('/');
-    await page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first().click();
+    const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+    await started(ask);
+    await ask.click();
     await page.getByRole('textbox', { name: 'Message to Lyra' }).fill('Tell me if NVDA drops below $150');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const log = page.getByRole('log', { name: 'Conversation with Lyra' });

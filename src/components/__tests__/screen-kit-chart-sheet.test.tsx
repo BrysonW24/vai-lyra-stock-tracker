@@ -98,6 +98,34 @@ describe('PriceChart', () => {
     expect(container.querySelector('[data-line]')!.getAttribute('class')).toContain(colour);
   });
 
+  it('prints a level by its name in the margin, and the price it would sit on makes way', () => {
+    const { container } = render(<PriceChart {...chart} points={[21, 23, 24]} levels={[{ price: 24.1, name: '+5%' }, { price: 40, name: 'Off' }]} />);
+    expect([...container.querySelectorAll('[data-level-name]')].map((name) => name.textContent)).toEqual(['+5%']);
+    expect(screen.queryByText('$24')).toBeNull();
+    for (const kept of ['$26', '$22', '$20']) expect(screen.getByText(kept)).toBeTruthy();
+  });
+
+  it('keeps two close names apart, in order and on the chart', () => {
+    const { container } = render(<PriceChart {...chart} points={[21, 24]} levels={[{ price: 20, name: 'Stop' }, { price: 20.1, name: 'Added' }]} />);
+    const names = [...container.querySelectorAll<HTMLElement>('[data-level-name]')];
+    expect(names.map((name) => name.textContent)).toEqual(['Added', 'Stop']);
+    const [added, stop] = names.map((name) => parseFloat(name.style.top)) as [number, number];
+    // A line of words is 16px of the chart's 200.
+    expect(stop - added).toBeGreaterThanOrEqual(8);
+    expect(stop).toBeLessThanOrEqual(100);
+  });
+
+  it('shades only where an alert fires, and drops the wash under the line there', () => {
+    const area = (container: HTMLElement) => [...container.querySelectorAll('[data-alert-area]')].map((node) => [node.getAttribute('data-alert-area'), node.getAttribute('y'), node.getAttribute('height')]);
+    const { container, rerender } = render(<PriceChart {...chart} points={[21, 24]} alerts={[{ side: 'above', price: 24.5 }, { side: 'below', price: 21.5 }]} />);
+    expect(area(container)).toEqual([['above', '0.00', '25.00'], ['below', '75.00', '25.00']]);
+    expect(container.querySelector('[data-wash]')).toBeNull();
+    // An alert past the prices drawn has nowhere to be shaded.
+    rerender(<PriceChart {...chart} points={[21, 24]} alerts={[{ side: 'above', price: 30 }, { side: 'below', price: 10 }]} />);
+    expect(area(container)).toEqual([]);
+    expect(container.querySelector('[data-wash]')).toBeTruthy();
+  });
+
   it('draws nothing from one price', () => {
     const { container } = render(<PriceChart {...chart} points={[21, Number.NaN]} />);
     expect(container.innerHTML).toBe('');

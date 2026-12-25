@@ -49,10 +49,10 @@ describe('Paper Bot: the one action first (V4-045)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ ok: false }) })));
   });
 
-  it('puts "Propose a paper trade" above the explainer, the account and the command line', () => {
+  it('puts "Propose a practice trade" above the explainer, the account and the command line', () => {
     const { container } = render(<PaperBotView isTour={false} />);
     const text = container.textContent ?? '';
-    const propose = text.indexOf('Propose a paper trade');
+    const propose = text.indexOf('Propose a practice trade');
     const explainer = text.indexOf('How it works');
     expect(propose).toBeGreaterThan(-1);
     expect(explainer).toBeGreaterThan(propose);

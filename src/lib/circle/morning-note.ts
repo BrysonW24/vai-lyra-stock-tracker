@@ -13,9 +13,11 @@ import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import { SCORE_FROM_HOURLY } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { dayChangeSince, type InstrumentMove, type TechPulse, type WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
+import { fiveSessionsTo, pulseDays, pulseMoves } from '@/lib/world/pulse-days';
 import { formatChange as signedChange, formatLevel, byTime, notableHtml, regionParts, sessionLabel as withComma, unfinishedWords } from '@/lib/world/text';
 import { addDays, articles, companyReports, day, dollars, finite, https, inPast, link, nameDays, stamp, valid, type CalendarItem, type Inputs, type NameDay } from './briefing-edition';
 import { bellRung, forReader } from './daily-read';
@@ -165,17 +167,23 @@ export const TECH: Record<Exclude<TechPulse['level'], 'unknown'>, [string, strin
   rally: ['🔺', 'rallying'],
 };
 
-function tech(world: WorldSnapshot, allowed: (symbol: string) => boolean): Section | null {
+/** The Tech pulse part of the morning note. Exported so its words can be checked on their own. */
+export function tech(world: WorldSnapshot, allowed: (symbol: string) => boolean): Section | null {
   const read = world.techPulse;
   if (!read?.level || read.level === 'unknown') return null;
   const [emoji, word] = TECH[read.level];
-  const week = (list: InstrumentMove[], up: boolean) => dots(list.filter((m) => allowed(m.symbol) && m.change5d !== null && (up ? m.change5d > 0 : m.change5d < 0)).map((m) => `${label(m)} ${formatChange(m.change5d, m.unit)}`));
+  // The day, or days, the five sessions end on, from the names the pulse counts. Where those days differ, each
+  // fall and gain says its own; on one day they take the sentence's.
+  const counted = pulseMoves(world);
+  const over = fiveSessionsTo(counted, (session) => esc(dayLabel(session))) ?? 'five sessions';
+  const mixed = pulseDays(counted).length > 1;
+  const week = (list: InstrumentMove[], up: boolean) => dots(list.filter((m) => allowed(m.symbol) && m.change5d !== null && (up ? m.change5d > 0 : m.change5d < 0)).map((m) => `${label(m)} ${formatChange(m.change5d, m.unit)}${mixed ? ` (${esc(dayLabel(m.session))})` : ''}`));
   const falls = week(read.worst, false);
   const gains = week(read.best, true);
   return {
     head: `${emoji} ${bold(`Tech pulse: ${word}`)}`,
     lines: [
-      `${read.down5d} of ${read.count} tech names and gauges are down over five sessions (average ${formatChange(read.avg5d)}).`,
+      `${read.down5d} of ${read.count} tech names and gauges are down over ${over} (average ${formatChange(read.avg5d)}).`,
       falls && `🔻 Biggest falls: ${falls}`,
       gains && `🔺 Biggest gains: ${gains}`,
     ].filter(Boolean),
@@ -358,8 +366,8 @@ function economy(indicators: readonly EconomyIndicator[] | undefined): Section |
 /** The sections in messages. A break falls between two sections, and inside one only when it is longer than a message by itself. */
 function pack(parts: Section[][], intro: string): Array<Section[]> {
   const size = (sections: Section[]) => visibleText(sections.map(render).join('\n\n')).length;
-  // The heading, the opening words and the footer, whichever message they land in.
-  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - 60;
+  // The heading, the opening words, the line about the scores and the footer, whichever message they land in.
+  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - SCORE_FROM_HOURLY.length - 62;
   const all = parts.flat();
   if (size(all) <= room) return [all];
   return parts.flatMap((sections) => {
@@ -381,6 +389,9 @@ function split(section: Section, room: number): Section[] {
   return pieces;
 }
 /** The sections as messages: the title and the opening words on the first, the link and the footer on the last. */
+/** " · score 71", as scored(), standing() and the setup rows print it. Every one is the hourly scan's. */
+const SCORED = / · score \d/;
+
 export function inMessages(name: string, emoji: string, date: string, intro: string, parts: Section[][], app: string): MorningNote {
   const messages = pack(parts, intro);
   const title = `${emoji} ${bold(name)} · ${esc(dayLabel(date))}`;
@@ -391,6 +402,7 @@ export function inMessages(name: string, emoji: string, date: string, intro: str
       [
         [messages.length > 1 && i > 0 ? `${title} · ${i + 1} of ${messages.length}` : title, i === 0 ? intro : ''].filter(Boolean).join('\n'),
         ...sections.map(render),
+        ...(sections.some((s) => s.lines.some((line) => SCORED.test(line))) ? [esc(SCORE_FROM_HOURLY)] : []),
         ...(i === messages.length - 1 ? [open] : []),
       ].join('\n\n'),
     ),

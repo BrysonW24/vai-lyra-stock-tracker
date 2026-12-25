@@ -15,6 +15,8 @@ type Slot = 'noon' | 'evening';
 const note = (slot: Slot, input: MorningInputs, date = MON, ms = slot === 'noon' ? noonOf(date) : sixOf(date)) => composeDay(slot, date, ms, input, APP)!;
 const words = (...args: Parameters<typeof note>) => note(...args).messages.map((html) => visibleText(html)).join('\n\n');
 const part = (text: string, head: string) => text.split('\n\n').find((p) => p.split('\n')[0]!.includes(head)) ?? '';
+/** Said once in a message that prints a score. */
+const HOURLY = "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ.";
 const heads = (text: string) => text.split('\n\n').slice(1).map((p) => p.split('\n')[0]);
 
 /** As lib/world/compute.ts describes them: only an index, a share or a fund is ever `trading`. */
@@ -53,7 +55,7 @@ const evening = (): MorningInputs => ({
 
 describe('the midday read', () => {
   it('goes in the drawing’s order', () => {
-    expect(heads(words('noon', noon()))).toEqual(['🌏 Asia now', '🇦🇺 Australia now', '🌎 US futures now', '🧭 Macro now', '💼 Your names', '👀 Names you watch', '🎯 Setups near their lows - Fri 18 Dec close', '📰 Since this morning', '🗓️ Coming up', '🔗 Open the full read']);
+    expect(heads(words('noon', noon()))).toEqual(['🌏 Asia now', '🇦🇺 Australia now', '🌎 US futures now', '🧭 Macro now', '💼 Your names', '👀 Names you watch', '🎯 Setups near their lows - Fri 18 Dec close', '📰 Since this morning', '🗓️ Coming up', HOURLY.split('\n')[0], '🔗 Open the full read']);
   });
 
   it('gives only what is open now, and the usual hour of what is still to open', () => {
@@ -118,7 +120,7 @@ describe('the evening read', () => {
     const world = { ...evening().world!, notable: [{ ...chipShare('6857.T', 'Kaito Precision', -1.2), change5d: -7.5, flags: ['correction' as const] }] };
     expect(heads(words('evening', { ...evening(), world }))).toEqual([
       '🔻 Tech pulse, Asia: weak', '🌏 Asia - Mon 21 Dec close', '🇦🇺 Australia - Mon 21 Dec close', '🌍 Europe - Fri 18 Dec close, usually opens at 7pm', '🌎 United States tonight - opens at 1:30am', '🧭 Macro now',
-      '💼 Your names', '👀 Names you watch', '💡 Worth knowing', '📰 Since midday', '🗓️ Coming up', '🔗 Open the full read',
+      '💼 Your names', '👀 Names you watch', '💡 Worth knowing', '📰 Since midday', '🗓️ Coming up', HOURLY.split('\n')[0], '🔗 Open the full read',
     ]);
   });
 
@@ -172,7 +174,7 @@ describe('the evening read', () => {
     expect(part(christmas, 'Asia - ')).toContain('Nikkei 225 100.00 (-0.8%) · Hang Seng 100.00 (-0.4%, Thu 24 Dec)');
     const saturday = words('evening', { ...evening(), world: add(board(FRI), ...gauges(FRI, '2026-12-17'), move('BTC-USD', 'Bitcoin', 'macro', 1.1, 0, '2026-12-19', { kind: 'crypto', last: 89393 })), headlines: [] }, '2026-12-19');
     expect(saturday).toContain('No exchange Lyra follows traded today. Nothing new since this morning.');
-    expect(heads(saturday)).toEqual(['🧭 Macro now', '💼 Your names', '👀 Names you watch', '🗓️ Coming up', '🔗 Open the full read']);
+    expect(heads(saturday)).toEqual(['🧭 Macro now', '💼 Your names', '👀 Names you watch', '🗓️ Coming up', HOURLY.split('\n')[0], '🔗 Open the full read']);
     expect(part(saturday, 'Macro now')).toBe('🧭 Macro now\nBitcoin 89,393 (+1.1%)');
   });
 });
@@ -192,6 +194,12 @@ describe('both day reads', () => {
     for (const html of messages) expect(visibleText(html).length).toBeLessThanOrEqual(NOTE_CHARS);
     for (const symbol of symbols.slice(1)) expect(text.split('\n').filter((l) => l.endsWith(` ${symbol}`))).toHaveLength(1);
     expect(text).not.toMatch(/HAA|NVRB/);
+  });
+
+  it.each(['noon', 'evening'] as const)('%s: say once which prices the scores are from, and nothing when no score is printed', (slot) => {
+    const input = slot === 'noon' ? noon() : evening();
+    expect(words(slot, input).split(HOURLY)).toHaveLength(2);
+    expect(words(slot, { ...input, holdings: [], watched: [] })).not.toContain(HOURLY);
   });
 
   it('gives a move that rounds to nothing no sign', () => {

@@ -14,7 +14,11 @@ for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/subscribe');
 
-    const home = await page.locator('header a[href="/welcome"]').evaluate((el) => el.getBoundingClientRect().height);
+    // Drawn before it is measured. The page arrives behind the loading screen with its own parts in the document
+    // but hidden for a moment, and a hidden link measures 0px: that failed once on GitHub and passed on a second try.
+    const brand = page.locator('header a[href="/welcome"]');
+    await expect(brand).toBeVisible();
+    const home = await brand.evaluate((el) => el.getBoundingClientRect().height);
     expect(home, `the brand link is ${home}px tall`).toBeGreaterThanOrEqual(44);
 
     const start = page.getByRole('button', { name: 'Get the briefing' });

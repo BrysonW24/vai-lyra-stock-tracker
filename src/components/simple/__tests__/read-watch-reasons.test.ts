@@ -29,7 +29,7 @@ describe('readHomeWatchReasons', () => {
   it("gives the stock page's own words, the contract first, and names each source", async () => {
     read.mockResolvedValue({ AAA: [buy, award] });
     const found = await readHomeWatchReasons(account([one('AAA', 90), one('BBB', 80)]));
-    expect(found.bySymbol.AAA?.map(({ short }) => short)).toEqual(['Department of the Army contract, US$48m so far', 'An officer bought US$1.0m']);
+    expect(found.bySymbol.AAA?.map(({ short }) => short)).toEqual(['Department of the Army contract, US$48m so far, signed 10 Dec', 'An officer bought US$1.0m on 8 Dec']);
     expect(found.bySymbol.BBB).toBeUndefined();
     expect(found.sources).toEqual(['Filings: SEC', 'Contracts: USAspending']);
   });

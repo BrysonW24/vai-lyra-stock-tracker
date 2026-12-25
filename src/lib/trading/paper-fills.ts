@@ -13,7 +13,7 @@ import { DEFAULT_TRADING_SETTINGS } from './types';
 import type { OrderIntent, PreTradeCheck, PreTradeContext, PreTradeReport, TradingSettings } from './types';
 import { commissionFor, PAPER_SLIPPAGE_RATE } from '@/lib/edge/costs';
 import { getDashboardData } from '@/lib/data';
-import { markPrice } from '@/lib/mark-price';
+import { markPrice, orderPriceFrom, type OrderPriceFrom } from '@/lib/mark-price';
 import { priceDayOf } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
@@ -56,6 +56,8 @@ export interface BotRun {
   fill?: PaperFill;
   /** What a proposed order would cost on top of the shares, in the share's own currency. Shown before it is approved. */
   costs?: Pick<PaperFill, 'simulatedFee' | 'currencyCost' | 'currency'>;
+  /** Where the price the order or the fill was worked out from came from. Absent when the scan no longer has the name. */
+  price?: OrderPriceFrom;
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
@@ -162,12 +164,18 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
   return intent.notionalValue > settings.maxOrderNotional * 0.5;
 }
 
+/**
+ * No rate Lyra can use: none from the last week (an older one is refused, src/lib/fx.ts), or the read of it failed just
+ * now. The words are true of both, so one bad moment at the source is never told as a week without a rate.
+ */
+export const NO_RATE = 'Lyra has no exchange rate it can use right now, so try again.';
+
 /** What the reader's practice account has for this share, or why it cannot be told. */
 export async function readRoom(symbol: string): Promise<PracticeRoom | string> {
   const account = await getPaperAccountSummaryAuthAware();
   if (!account) return 'Lyra could not read your practice account, so try again.';
   if (account.needsCurrency) return "Your currency isn't set, so set it in Your money first.";
-  return (await practiceRoom(account, symbol)) ?? `Lyra has no exchange rate for ${symbol} right now, so try again.`;
+  return (await practiceRoom(account, symbol)) ?? NO_RATE;
 }
 
 const recount = (report: PreTradeReport, checks: PreTradeCheck[]): PreTradeReport => {
@@ -238,7 +246,7 @@ export async function executeBotRun(intent: OrderIntent, owner: string | null, i
   // The session store is shared by everyone on this server, so it is only for a site with no accounts.
   if (!kept && !siteHasAccounts()) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
   recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ ${moneyNamed(fill.fillPrice, fill.currency)} (notional ${moneyNamed(fill.notional, fill.currency)})` });
-  return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill };
+  return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill, ...(signal ? { price: orderPriceFrom(data, intent.symbol) } : {}) };
 }
 
 export interface CloseRun {

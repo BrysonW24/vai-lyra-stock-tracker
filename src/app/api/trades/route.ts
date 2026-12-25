@@ -4,13 +4,19 @@ import { validTimezone } from '@/lib/timezone';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
+import { holdingSplit, knownSplits, longDate } from '@/lib/holding-splits';
+import { readHoldingActions } from '@/lib/market/corporate-actions';
+import { sessionDay } from '@/lib/saved-price-since';
+import { readJsonCapped } from '@/lib/api/body';
 import { saveRefused } from '@/lib/api/save-refused';
+import { rateLimitShared } from '@/lib/ratelimit';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
 import { countTradeAfterMessage } from '@/lib/messaging/next-step';
 
 interface LogTradeRequest {
-  side: 'buy';
+  /** 'sell' records a sale the reader says they made (migration 149). Nothing here places an order. */
+  side: 'buy' | 'sell';
   symbol: string;
   notional: number | string;
   /** The share count and price the reader typed. Sent together; the amount is their product. */
@@ -47,6 +53,28 @@ const demoResponse = () =>
   );
 
 const unauthenticated = () => NextResponse.json({ ok: false, error: 'Sign in to log trades.' }, { status: 401 });
+
+/** One trade, with the sentence it was typed as: a few hundred bytes. */
+const TRADE_BODY_BYTES = 16 * 1024;
+/** The most of the typed sentence, and of where it came from, that is kept with a trade. */
+const RAW_TEXT_CHARS = 2000;
+const SOURCE_CHARS = 40;
+/** Each person may log or undo this many trades a minute: far more than a hand can type. */
+const CHANGES_A_MINUTE = { scope: 'trade-log', capacity: 30, windowMs: 60_000 };
+
+const kept = (value: unknown, most: number): string | undefined => (typeof value === 'string' && value ? value.slice(0, most) : undefined);
+
+/** The body, or the answer to give: too many in a minute, too big, or not readable. Nothing is saved on any of them. */
+async function sent<T extends object>(request: NextRequest, userId: string): Promise<{ body: T; refusal?: undefined } | { body?: undefined; refusal: NextResponse }> {
+  const limit = await rateLimitShared(`user:${userId}`, CHANGES_A_MINUTE);
+  if (!limit.allowed) {
+    return { refusal: NextResponse.json({ ok: false, code: 'too_many', error: 'That is a lot of trades in one minute, so nothing was changed: try again in a minute.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }) };
+  }
+  const { body, tooLarge } = await readJsonCapped<T>(request, TRADE_BODY_BYTES);
+  if (tooLarge) return { refusal: NextResponse.json({ ok: false, error: 'That is too much to send for one trade, so nothing was changed.' }, { status: 413 }) };
+  if (!body || typeof body !== 'object') return { refusal: NextResponse.json({ ok: false, error: 'That could not be read, so nothing was changed.' }, { status: 400 }) };
+  return { body };
+}
 
 async function ensureTicker(symbol: string, quote: Awaited<ReturnType<typeof lookupMarketQuote>>, currency: string, supabase: SupabaseServerClient) {
   const { data: existing } = await supabase.from('stock_tickers').select('symbol').eq('symbol', symbol).maybeSingle();
@@ -105,6 +133,8 @@ export async function POST(request: NextRequest) {
     const { data: userData } = await supabase.auth.getUser();
     const user = userData.user;
     if (!user) return unauthenticated();
+    const read = await sent<LogTradeRequest>(request, user.id);
+    if (read.refusal) return read.refusal;
 
     // Cash is held in the saved currency, and the database reads a missing one as US dollars: so with none
     // saved the trade is declined here, never logged against cash in a currency the reader did not choose.
@@ -113,13 +143,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, code: 'currency_not_set', error: "Your currency isn't set, so this trade was not logged (set it in Your money at /onboarding?beat=capital&only=1)." }, { status: 409 });
     }
 
-    const body = (await request.json()) as LogTradeRequest;
-    if (body.side !== 'buy') return NextResponse.json({ ok: false, error: 'Only buy trade logging is enabled in this beta.' }, { status: 400 });
+    const body = { ...read.body, rawText: kept(read.body.rawText, RAW_TEXT_CHARS), source: kept(read.body.source, SOURCE_CHARS) };
+    if (body.side !== 'buy' && body.side !== 'sell') return NextResponse.json({ ok: false, error: 'A trade is a buy or a sale.' }, { status: 400 });
+    const selling = body.side === 'sell';
 
     const typed = body.shares !== undefined || body.price !== undefined ? { shares: Number(body.shares), price: Number(body.price) } : null;
     if (typed && !isTypedPair(typed.shares, typed.price)) {
       return NextResponse.json({ ok: false, error: 'Provide a positive share count and price.' }, { status: 400 });
     }
+    // A sale is never worked out from an amount and a quote: the shares that left the holding have to be the reader's own count.
+    if (selling && !typed) return NextResponse.json({ ok: false, error: 'A sale needs the shares you sold and the price of each, so nothing was logged.' }, { status: 400 });
     // A fee and a day only mean something with a typed count and price; sent alone they are ignored, as on Solo.
     let fee = 0;
     let tradedOn: string | null = null;
@@ -158,6 +191,13 @@ export async function POST(request: NextRequest) {
     }
     if (quote.sessionDate && !typed) return NextResponse.json({ ok: false, error: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.' }, { status: 400 });
     const symbol = quote.symbol.toUpperCase();
+
+    if (selling && typed) {
+      // A sale always carries its day: the reader's own today when none was typed, never the database's UTC date.
+      if (body.dayUnknown === true) return NextResponse.json({ ok: false, error: 'A sale needs its day, so nothing was logged: leave the day out if you sold today.' }, { status: 400 });
+      const day = tradedOn ?? (validTimezone(body.timezone) ? localDayIso(new Date(), body.timezone) : new Date().toISOString().slice(0, 10));
+      return await logSale(supabase, user.id, { symbol, shares: round6(typed.shares), price: round4(typed.price), fee: round4(fee), tradedOn: day, currency, quotePrice: quote.price, source: body.source, rawText: body.rawText });
+    }
 
     const ticker = await ensureTicker(symbol, quote, currency, supabase);
     if (!ticker.ok) return NextResponse.json({ ok: false, error: ticker.error }, { status: 400 });
@@ -202,6 +242,58 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/**
+ * Why a sale cannot be taken off this holding, or null. An account's holding stays in the shares it was bought in and
+ * is only shown in today's (holding-splits-server.ts), while the database compares the typed count with the stored
+ * one. So a sale is refused, saving nothing, when a share split may sit between the two counts: the holding is from
+ * before a split, that cannot be told, the sale is dated before a split, or the split history could not be read.
+ * A holding the database will refuse anyway (none, or more than one open lot) is left to it.
+ */
+async function splitInTheWay(supabase: SupabaseServerClient, symbol: string, saleDay: string, quotePrice: number): Promise<string | null> {
+  const unread = `Lyra could not check ${symbol} for share splits right now, so this sale was not logged: try again in a minute.`;
+  const { data: lots, error } = await supabase.from('portfolio_positions').select('quantity, average_buy_price, purchase_date').eq('symbol', symbol).eq('is_active', true);
+  if (error) return unread;
+  if (!lots || lots.length !== 1) return null;
+  const history = knownSplits((await readHoldingActions([symbol]).catch(() => ({}) as Awaited<ReturnType<typeof readHoldingActions>>))[symbol]);
+  if (!history) return unread;
+  const today = sessionDay(new Date().toISOString(), symbol) ?? new Date().toISOString().slice(0, 10);
+  const lot = lots[0] as { average_buy_price: number | null; purchase_date: string | null };
+  const found = holdingSplit({ purchaseDate: lot.purchase_date, averagePrice: Number(lot.average_buy_price ?? 0) }, history, today, quotePrice);
+  const since = found && found.state !== 'after' ? found.splits.at(-1) : history.splits.filter((each) => each.date <= today && each.date > saleDay).at(-1);
+  if (!since) return null;
+  return `${symbol} had a ${since.label} share split on ${longDate(since.date)}, and Lyra can't yet take a sale off shares counted from before a split, so nothing was logged: change the holding in Portfolio.`;
+}
+
+/** A sale the reader says they made (migration 149): shares off the holding, the money into cash, one log row. */
+async function logSale(
+  supabase: SupabaseServerClient,
+  userId: string,
+  sale: { symbol: string; shares: number; price: number; fee: number; tradedOn: string; currency: string; quotePrice: number; source?: string; rawText?: string },
+) {
+  const split = await splitInTheWay(supabase, sale.symbol, sale.tradedOn, sale.quotePrice);
+  if (split) return NextResponse.json({ ok: false, code: 'sale_across_split', error: split }, { status: 400 });
+  const { data, error } = await supabase.rpc('log_sell_trade', {
+    p_symbol: sale.symbol,
+    p_quantity: sale.shares,
+    p_fill_price: sale.price,
+    p_source: sale.source || 'chat',
+    p_raw_text: sale.rawText || null,
+    p_currency: sale.currency,
+    ...(sale.fee > 0 ? { p_fee: sale.fee } : {}),
+    p_traded_on: sale.tradedOn,
+  });
+  // A refusal by the database has a code. With none, its answer was lost on the way back, so the sale may be saved.
+  if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
+  // The database has no such function yet: nothing ran, so nothing was saved.
+  if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+    return NextResponse.json({ ok: false, code: 'sale_not_ready', error: "Lyra can't log a sale yet, so nothing was saved: you can change or remove the holding in Portfolio." }, { status: 400 });
+  }
+  if (error) return NextResponse.json({ ok: false, error: saveRefused(error, 'trades.sell', 'Lyra could not log this sale, so nothing was saved and your holding and cash are as they were.') }, { status: 400 });
+
+  await countTradeAfterMessage(supabase, userId);
+  return NextResponse.json({ ok: true, data });
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -211,10 +303,14 @@ export async function DELETE(request: NextRequest) {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const body = (await request.json()) as UndoTradeRequest;
-    if (!body.id) return NextResponse.json({ ok: false, error: 'Missing trade log id.' }, { status: 400 });
+    const read = await sent<UndoTradeRequest>(request, user.id);
+    if (read.refusal) return read.refusal;
+    const body = read.body;
+    if (!body.id || typeof body.id !== 'string') return NextResponse.json({ ok: false, error: 'Missing trade log id.' }, { status: 400 });
 
-    const { data, error } = await supabase.rpc('undo_trade_log', { p_log_id: body.id });
+    // A sale has its own undo (migration 149): the buy undo takes shares off, and refuses a sale's row.
+    const { data: row } = await supabase.from('user_trade_logs').select('side').eq('id', body.id).maybeSingle();
+    const { data, error } = await supabase.rpc((row as { side?: string } | null)?.side === 'sell' ? 'undo_sell_trade' : 'undo_trade_log', { p_log_id: body.id });
     if (error) {
       // No code: the answer was lost on the way back, so the trade may be undone.
       const words = error.code

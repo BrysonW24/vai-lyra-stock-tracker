@@ -1,0 +1,9 @@
+{
+  "title": "Ask: log a sale you made",
+  "highlights": [
+    "Tell Ask \"I sold 10 shares of NVDA at $180\" and it offers a card to record the sale, with your own shares and price. It records what you did and places no order.",
+    "A sale typed without the shares or the price is asked for both, and nothing is logged until you give them.",
+    "Changes Lyra made names a logged sale as sold."
+  ],
+  "bump": "patch"
+}

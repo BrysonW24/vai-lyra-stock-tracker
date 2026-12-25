@@ -7,6 +7,7 @@ import requests
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.delivery_kind import recovery_on, tag_reason
 from workers.stock_scanner.models import SignalResult, Ticker
+from workers.stock_scanner.score_label import SCORE_FROM_HOURLY
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,11 @@ def measured_state(action_state: str | None) -> str:
     return _STATE_FACT.get(state, state.replace("_", " "))
 
 
+def _scored_from(signal: SignalResult) -> str:
+    """Which prices the score is from, once a message. A name scanned on other bars is not called hourly."""
+    return f"{SCORE_FROM_HOURLY}\n\n" if signal.timeframe == "1h" else ""
+
+
 def build_telegram_message(signal: SignalResult, ticker: Ticker, previous_score: float | None = None) -> str:
     title = "Tech Momentum Signal"
     if signal.signal_status == "watchlist_setup":
@@ -52,6 +58,7 @@ def build_telegram_message(signal: SignalResult, ticker: Ticker, previous_score:
         f"State: {measured_state(signal.action_state)}\n"
         f"Timeframe: {signal.timeframe}\n"
         f"{previous_line}\n"
+        f"{_scored_from(signal)}"
         "Metrics:\n"
         f"RSI: {float(metrics.get('rsi_14') or 0):.2f}\n"
         f"MACD Hist: {float(metrics.get('macd_histogram') or 0):.2f}\n"
@@ -72,6 +79,7 @@ def build_invalidation_message(signal: SignalResult, ticker: Ticker, previous_sc
         f"{signal.symbol} - {ticker.company_name or signal.symbol}\n"
         f"Previous score: {previous}\n"
         f"Current score: {signal.signal_score:.0f}/100\n\n"
+        f"{_scored_from(signal)}"
         "Reason:\n"
         "Momentum recovery failed or the score fell below the watchlist threshold.\n\n"
         "State:\n"

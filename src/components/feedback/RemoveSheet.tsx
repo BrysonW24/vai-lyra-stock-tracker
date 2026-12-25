@@ -58,7 +58,7 @@ export function RemoveSheet({ issue, onAccount, onClose, onRemoved }: { issue: R
     <Sheet open title="Remove from this list?" onClose={close}>
       <div className="grid gap-[12px]">
         <ListCard label="The post">
-          <IssueRow issue={issue} linked={false} />
+          <IssueRow issue={issue} />
         </ListCard>
         {step === 'failed' ? (
           <Notice kind="trouble" headline="Lyra could not remove it." lines={['It is still in your list.', 'Try again in a moment.']} />

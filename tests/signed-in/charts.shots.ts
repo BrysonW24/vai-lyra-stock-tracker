@@ -8,10 +8,13 @@ import { reader, signIn } from './session';
  * beside their drawings. They come from the copy of the app that reaches nothing outside, so a picture is the same
  * every run. The folder:
  *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>.png        the chart
- *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>-page.png   the page it is on
+ *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>-page.png   the page it is on; a page too tall for one
+ *                                                                         picture goes on in -page-2.png and so on
  * What a picture cannot be trusted for is checked here: a tile a finger can press with its words at the top, no word cut, no sideways scroll.
  */
 const WIDTHS = [320, 375, 430, 1280];
+/** Safari's engine takes no picture over 32,767px, and the visual library is longer than that on the narrowest phone. */
+const TALLEST = 30_000;
 const charts = reader('charts-reader@example.test');
 const MAP = '[data-heat-tile]';
 
@@ -63,6 +66,7 @@ const FRAMES: Frame[] = [
       await expect(page.locator('details[open]').first()).toBeVisible();
     },
   },
+  { name: 'up-the-list', path: '/visual-library', chart: (page) => page.locator('[data-up-the-list-states]'), noMap: true },
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
   // A company with something stored for every card its page has.
@@ -86,6 +90,15 @@ const FRAMES: Frame[] = [
       });
       expect(read).toBe(reading);
     },
+  },
+  { name: 'holding-up', path: '/market', chart: (page) => page.locator('[data-holding-up]'), noMap: true },
+  {
+    name: 'holding-up-year', path: '/market', chart: (page) => page.locator('[data-holding-up]'), noMap: true,
+    open: (page) => page.locator('[data-holding-up]').getByRole('radio', { name: '1Y' }).click(),
+  },
+  {
+    name: 'themes-turning', path: '/themes', chart: (page) => page.locator('[data-turning]:visible'), noMap: true,
+    open: (page) => page.getByRole('radio', { name: 'Turning' }).click(),
   },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
@@ -170,10 +183,15 @@ for (const [width, height] of [[375, 812], [320, 568]] as const) {
       if (view === 'Dots') await toDots(page);
       const first = view === 'Dots' ? page.locator('[data-dot-plot]').first() : page.locator('main li').filter({ has: page.locator('a[href^="/tickers/"]') }).first();
       await expect(first).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, 0));
+      // At once: the site scrolls smoothly, and a place read on the way is wrong.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       const bar = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
       const [card, top] = [(await strip.boundingBox())!, (await first.boundingBox())!];
       expect.soft(card.height, 'the strip is slim').toBeLessThan(130);
+      // The closed strip says where its figures are from, on the counts' own line.
+      const [counts, source] = [(await strip.getByText(/\d+\sup\s· \d+\sdown/).boundingBox())!, (await strip.getByText('Yahoo', { exact: true }).boundingBox())!];
+      expect.soft(source.y + source.height, 'the source shares the line of the counts').toBeLessThanOrEqual(counts.y + counts.height + 2);
       // The whole of the first row, or a clear part of the dots: 60px of them.
       expect(top.y + (view === 'Dots' ? 60 : top.height), `the ${view} is on screen above the bottom bar at ${Math.round(bar.y)}`).toBeLessThan(bar.y);
     });
@@ -215,7 +233,13 @@ for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {
         const length = await page.evaluate(() => document.documentElement.scrollHeight);
         if (length > height) await page.setViewportSize({ width, height: length });
         await chart(page).first().screenshot({ path: `${file}.png` });
-        await page.screenshot({ path: `${file}-page.png`, fullPage: true });
+        const whole = await page.evaluate(() => document.documentElement.scrollHeight);
+        if (whole <= TALLEST) await page.screenshot({ path: `${file}-page.png`, fullPage: true });
+        else
+          for (let part = 0; part * TALLEST < whole; part += 1) {
+            const y = part * TALLEST;
+            await page.screenshot({ path: `${file}-page${part ? `-${part + 1}` : ''}.png`, fullPage: true, clip: { x: 0, y, width, height: Math.min(TALLEST, whole - y) } });
+          }
       });
     }
   }

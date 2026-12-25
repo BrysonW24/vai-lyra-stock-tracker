@@ -6,6 +6,7 @@ import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { MOOD_WAIT_MS, moodFrom, WorldBoardLoader, WorldBoardView } from '../WorldBoardView';
 import { demoMarketContext } from '@/lib/market-context';
+import { DAY_BEFORE, FIVE, FOUR, THREE } from '@/app/visual-library/market-mood/states';
 
 afterEach(() => {
   cleanup();
@@ -86,11 +87,76 @@ describe('WorldBoardView', () => {
       ['AUDUSD=X', bars([...Array.from({ length: 69 }, () => 0.65), 0.6526], 'Europe/London')],
     ]), NOW);
     render(<WorldBoardView snapshot={snapshot} />);
-    expect(screen.getByText('2 of 3 tech names down')).toBeTruthy();
+    expect(screen.getByText(`2 of 3 tech names down · ${sessionLabel(snapshot.moves.find((move) => move.symbol === 'XLK')!.session)} close`)).toBeTruthy();
     const gauges = card('Rates, currencies, commodities').querySelector('summary')!;
     expect(gauges.textContent).toContain('AUD/USD 0.6526');
     expect(gauges.textContent).toContain('+0.4%');
     expect(screen.queryByText('Macro')).toBeNull();
+  });
+
+  describe('says which day its tech count is from', () => {
+    // 1pm on Thursday 24 December in Tokyo and Seoul; New York's last close is Wednesday's.
+    const MIDDAY = Date.parse('2026-12-24T04:00:00Z');
+    const asiaHours = { start: Date.parse('2026-12-24T00:00:00Z') / 1000, end: Date.parse('2026-12-24T06:30:00Z') / 1000 };
+    const line = (names: Array<[symbol: string, day: string, zone: string, hourUtc: number, open?: typeof asiaHours]>, now: number) => {
+      const board = new Map(names.map(([symbol, day, zone, hourUtc, open]) => [symbol, { ...weekdayBars([100, 97], day, zone, hourUtc), period: open ?? null }]));
+      render(<WorldBoardView snapshot={buildWorldSnapshot(board, now)} />);
+      return screen.getByText(/tech names/).textContent;
+    };
+    const SAMSUNG = ['005930.KS', '2026-12-24', 'Asia/Seoul', 3] as const;
+    const HYNIX = ['000660.KS', '2026-12-24', 'Asia/Seoul', 3] as const;
+
+    it('names one day when every market is on it', () => {
+      const evening = Date.parse('2026-12-24T22:00:00Z');
+      expect(line([[...SAMSUNG], ['XLK', '2026-12-24', 'America/New_York', 18]], evening)).toBe(`2 of 2 tech names down · ${sessionLabel('2026-12-24')} close`);
+    });
+
+    it('gives both days when the markets are on different ones', () => {
+      expect(line([[...SAMSUNG], ['XLK', '2026-12-23', 'America/New_York', 18]], MIDDAY)).toBe(
+        `2 of 2 tech names down · each market's last close (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')})`,
+      );
+    });
+
+    it('never calls a market that is still trading a close', () => {
+      expect(line([[...SAMSUNG, asiaHours], ['XLK', '2026-12-23', 'America/New_York', 18]], MIDDAY)).toBe(
+        `2 of 2 tech names down · each market's latest day (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')}), some still trading`,
+      );
+      cleanup();
+      expect(line([[...SAMSUNG, asiaHours], [...HYNIX, asiaHours]], MIDDAY)).toBe(`2 of 2 tech names down · ${sessionLabel('2026-12-24')}, still trading`);
+    });
+  });
+
+  describe('says which days its Tech pulse ends on', () => {
+    const ASIA = ['005930.KS', '000660.KS'];
+    const TOKYO = ['8035.T', '6857.T'];
+    const US = ['XLK', 'IGV'];
+    const pulse = (asia: string, tokyo: string, us: string, now: string, open: { start: number; end: number } | null = null) => {
+      const board = new Map([
+        ...ASIA.map((symbol) => [symbol, { ...weekdayBars([100, 90], asia, 'Asia/Seoul', 3), period: open }] as const),
+        ...TOKYO.map((symbol) => [symbol, weekdayBars([100, 90], tokyo, 'Asia/Tokyo', 3)] as const),
+        ...US.map((symbol) => [symbol, weekdayBars([100, 90], us, 'America/New_York', 18)] as const),
+      ]);
+      render(<WorldBoardView snapshot={buildWorldSnapshot(board, Date.parse(now))} />);
+      return screen.getByText(/^Tech pulse:/).closest('p')!.textContent;
+    };
+
+    it('names one day when every market is on it', () => {
+      expect(pulse('2026-12-24', '2026-12-24', '2026-12-24', '2026-12-24T22:00:00Z')).toContain(
+        `6 of 6 technology names and gauges are down over the five sessions to ${sessionLabel('2026-12-24')} close. Average -10.0%.`,
+      );
+    });
+
+    it('counts from the day of a market shut since an earlier one, which the closed row leaves out', () => {
+      const text = pulse('2026-12-23', '2026-12-24', '2026-12-24', '2026-12-24T22:00:00Z');
+      expect(text).toContain(`6 of 6 technology names and gauges are down over the five sessions to each market's last close (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')}).`);
+      expect(screen.getByText(/tech names/).textContent).toBe(`4 of 4 tech names down · ${sessionLabel('2026-12-24')} close`);
+    });
+
+    it('says when some are still trading', () => {
+      const open = { start: Date.parse('2026-12-24T00:00:00Z') / 1000, end: Date.parse('2026-12-24T06:30:00Z') / 1000 };
+      const text = pulse('2026-12-24', '2026-12-24', '2026-12-23', '2026-12-24T04:00:00Z', open);
+      expect(text).toContain(`over the five sessions to each market's latest day (${sessionLabel('2026-12-23')} to ${sessionLabel('2026-12-24')}), some still trading.`);
+    });
   });
 
   it('leaves the closed row without a line when the tech names are evenly split', () => {
@@ -226,6 +292,34 @@ describe('WorldBoardLoader', () => {
     const read = source.parentElement!.querySelector('time')!;
     expect(read.getAttribute('datetime')).toBe('2026-12-20T22:17:00Z');
     expect(source.parentElement!.textContent).toMatch(/alternative\.me, read .+ time$/);
+  });
+
+  it("puts Lyra's Market mood under US shares, with its day and source, and leaves the crypto figure its own row", async () => {
+    render(await WorldBoardLoader({
+      load: async () => gaugesBoard(), loadMood: async () => ({ index: 23, label: 'Extreme Fear', capturedAt: '2026-12-20T22:17:00Z' }),
+      loadShares: async () => ({ status: 'ok', latest: FOUR, before: DAY_BEFORE }),
+    }));
+    const shares = screen.getByRole('region', { name: 'US shares' });
+    expect(within(shares).getByRole('img', { name: 'Market mood is 39 out of 100, Nervous' })).toBeTruthy();
+    expect(shares.textContent).toContain('A mood gauge, not a signal to buy or sell.');
+    expect(shares.textContent).toContain("Wed 23 Dec close · Lyra's sum from Yahoo Finance closes");
+    expect(within(shares).getByRole('link', { name: /Market mood/ }).getAttribute('href')).toBe('/world/mood');
+    expect(shares.textContent).toContain('From 4 of 5 parts');
+    expect(shares.textContent).not.toContain('Crypto');
+    expect(card('Rates, currencies, commodities').textContent).toContain('23 Extreme Fear');
+  });
+
+  it('draws the board without Market mood when it has no reading, fails, or is slow', async () => {
+    const reads = [
+      async () => ({ status: 'ok' as const, latest: THREE, before: FIVE }), async () => ({ status: 'failed' as const }), async () => ({ status: 'empty' as const }),
+      async () => { throw new Error('down'); }, () => new Promise<never>(() => {}),
+    ];
+    for (const loadShares of reads) {
+      render(await WorldBoardLoader({ load: async () => gaugesBoard(), loadMood: async () => null, loadShares, moodWaitMs: 5 }));
+      expect(card('Rates, currencies, commodities')).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'US shares' })).toBeNull();
+      cleanup();
+    }
   });
 
   it('keeps the board when the mood figure cannot be read', async () => {

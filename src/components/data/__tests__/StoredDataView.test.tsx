@@ -21,6 +21,31 @@ const live = (n: number): StoredTableData[] => [
 ];
 
 describe('Stored data as tabs and rows', () => {
+  it('leads with a card above the tables in every state, so the tables stay put when another is picked', () => {
+    configured = true;
+    const tables = live(3);
+    tables[2] = { spec: fundamentals, rows: [], readAt: null, unavailable: true };
+    const { container } = render(<StoredDataView tables={tables} zone="UTC" />);
+    const tabs = () => container.querySelector('[aria-label="Stored tables"]')!;
+    const card = () => container.querySelector('section.terminal-panel')!;
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // Rows: the newest day, then the tables, then the day's rows.
+    expect(card().textContent).toContain('11 Dec');
+    expect(before(card(), tabs())).toBe(true);
+    expect(before(tabs(), screen.getByText('Friday 11 Dec'))).toBe(true);
+    // Nothing stored: the card says so, once, and is still above the tables.
+    fireEvent.click(screen.getByRole('button', { name: 'Valuations' }));
+    expect(card().textContent).toContain('None yet');
+    expect(card().textContent).toContain('Nothing stored here yet.');
+    expect(screen.getAllByText('Nothing stored here yet.')).toHaveLength(1);
+    expect(before(card(), tabs())).toBe(true);
+    // Not readable: the same.
+    fireEvent.click(screen.getByRole('button', { name: 'Fundamentals' }));
+    expect(card().textContent).toContain('Not read');
+    expect(screen.getAllByText('This table cannot be read just now.')).toHaveLength(1);
+    expect(before(card(), tabs())).toBe(true);
+  });
+
   it('orders day headings newest first, rounds opened rows, and says Direction in words', () => {
     configured = true;
     const tables = live(0);

@@ -1,0 +1,8 @@
+{
+  "title": "Your finished lessons stay ticked",
+  "highlights": [
+    "A lesson you have finished stays finished when lessons are added or moved.",
+    "Lessons you finished before today are kept."
+  ],
+  "bump": "patch"
+}

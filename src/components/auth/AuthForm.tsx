@@ -14,6 +14,7 @@ import { PageHeader, TextField } from '@/components/ScreenKitForms';
 import { comeAlongWords } from '@/lib/come-along';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist } from '@/lib/local-watchlist';
+import { keepForgotEmail } from '@/lib/auth/pin-link';
 
 /** The service's own words for the common failures, as a sentence that says what to do. */
 export function plainAuthError(message: string, mode: 'login' | 'signup'): string {
@@ -192,6 +193,12 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
             <Action type="submit" block disabled={loading}>
               {loading ? 'Working…' : signup ? 'Create account' : 'Sign in'}
             </Action>
+            {/* auth-forgot-pin-b-v3.html, frame 1. The email typed here goes with the reader, never in the address. */}
+            {!signup && (
+              <Link href="/auth/forgot-pin" onClick={() => keepForgotEmail(email)} className="inline-flex min-h-11 items-center justify-center px-3 text-sm font-semibold text-blue-info hover:underline">
+                Forgot your PIN?
+              </Link>
+            )}
             <Action quiet block href={signup ? '/auth/login' : '/auth/signup'}>
               {signup ? 'I have an account' : 'Create an account'}
             </Action>

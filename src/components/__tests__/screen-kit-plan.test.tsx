@@ -6,7 +6,7 @@
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { PlanLine, RangeBar, RangeKey, SpanDashes } from '@/components/ScreenKitPlan';
 
 afterEach(cleanup);
 
@@ -159,6 +159,18 @@ describe('RangeBar', () => {
     expect(key()).toEqual(['Limit 10%']);
   });
 
+  it('names one fill too when it has a figure, each figure after its name', () => {
+    render(<RangeBar fills={[{ name: 'CBA.AX', share: 0.38, tone: 'accent', figure: '38%' }]} mark={{ at: 0.2, name: 'Your limit', figure: '20%' }} label="CBA.AX is 38% of your portfolio" />);
+    expect(fills()).toEqual([['CBA.AX', '0%', '38%']]);
+    expect(key()).toEqual(['CBA.AX 38%', 'Your limit 20%']);
+  });
+
+  it('leaves its key out when several bars share one, and still marks the limit', () => {
+    render(<RangeBar bare fills={[{ name: 'Busy day', share: 0.8, tone: 'positive' }]} mark={{ at: 0.5, name: 'A normal day' }} label="Busy day, 2.0x, over a normal day" />);
+    expect(bar().querySelector('p')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Busy day, 2.0x, over a normal day' }).querySelector('[data-range-mark]')).toBeTruthy();
+  });
+
   it('stops at the end of the track', () => {
     render(<RangeBar fills={[{ name: 'Held', share: 0.8, tone: 'quiet' }, { name: 'This trade', share: 0.6, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
     expect(fills()).toEqual([['Held', '0%', '80%'], ['This trade', '80%', '20%']]);
@@ -170,6 +182,20 @@ describe('RangeBar', () => {
     expect(screen.getByRole('img').querySelector('[data-range-mark]')).toBeNull();
     expect(bar().querySelector('p')).toBeNull();
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA in your account: not known');
+  });
+
+  it('keeps a mark that is known on an empty track, with a name and figure over it', () => {
+    render(<RangeBar head={{ name: 'Since 23 Jun', figure: 'A$0' }} fills={[{ name: 'So far', share: 0, tone: 'blue' }]} mark={{ at: 0.6, name: 'Your path', known: true }} label="Your path so far" />);
+    expect(fills()).toEqual([]);
+    expect(screen.getByRole('img').querySelector<HTMLElement>('[data-range-mark]')?.style.left).toBe('60%');
+    expect(bar().querySelector('[data-range-head]')?.textContent).toBe('Since 23 Jun A$0');
+    expect(bar().textContent).toContain('Your path');
+  });
+
+  it('has one key for several bars when their marks are not named', () => {
+    render(<><RangeBar fills={[{ name: 'What happened', share: 0.4, tone: 'own' }]} mark={{ at: 0.5 }} label="You added" /><RangeKey fill={{ name: 'What happened', tone: 'own' }} mark="What the path assumed" /></>);
+    expect(bar().querySelector('p')).toBeNull();
+    expect(document.querySelector('[data-range-key]')?.textContent).toBe('What happenedWhat the path assumed');
   });
 });
 

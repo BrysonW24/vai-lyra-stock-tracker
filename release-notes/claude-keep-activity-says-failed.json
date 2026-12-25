@@ -1,0 +1,5 @@
+{
+  "title": "Suggestions says when a change was not kept",
+  "highlights": ["On Data and privacy, when this browser will not keep a change, the Suggestions switch now stays where it was and offers Try again, and a delete that did not happen is no longer called Deleted."],
+  "bump": "patch"
+}

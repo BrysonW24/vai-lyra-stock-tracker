@@ -35,15 +35,27 @@ afterEach(() => {
 });
 
 const REMOVE = 'Remove from this list';
-const rows = () => screen.getAllByRole('link', { name: /#\d+ · / }).map((row) => row.textContent);
+const rows = () => screen.getAllByRole('button', { name: /#\d+ · / }).map((row) => row.textContent);
+/** The first card: how many are open, the bar, and Send feedback. Not drawn while a state is not known. */
+const count = () => screen.queryByRole('region', { name: 'What you have sent' });
+const post = () => screen.getByRole('dialog', { name: /^#\d+$/ });
+const openRow = async (title: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }));
 
 describe('Your feedback', () => {
   it('lists the newest first, each with its state, its number, its day and its link', async () => {
     answer = says([BLANK, DARK], { 12: { state: 'open', at: DARK.at }, 9: { state: 'closed', at: BLANK.at } });
     render(<YourFeedbackView issuesOn />);
-    expect(await screen.findByText('2 here, 1 open')).toBeTruthy();
+    expect(await screen.findByText('2 here')).toBeTruthy();
     expect(rows()).toEqual(['Add a dark chartOpen · #12 · 14 Jan', 'The chart is blankClosed · #9 · 9 Jan']);
-    const link = screen.getByRole('link', { name: /Add a dark chart/ });
+    // The count is the first card, with the one main action in it.
+    expect(count()!.textContent).toMatch(/1\s*open/);
+    expect(within(count()!).getByRole('img', { name: '1 open, 1 closed' })).toBeTruthy();
+    expect(within(count()!).getByRole('button', { name: 'Send feedback' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Send feedback' })).toHaveLength(1);
+    // A row opens its post in Lyra, and the way to GitHub is in there.
+    expect(screen.queryByRole('link', { name: /Add a dark chart/ })).toBeNull();
+    await openRow(DARK.title);
+    const link = within(post()).getByRole('link', { name: 'Open on GitHub' });
     expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual([DARK.url, '_blank']);
     expect(screen.getByText(/^Read from GitHub, /)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#feedback');
@@ -67,8 +79,14 @@ describe('Your feedback', () => {
     render(<YourFeedbackView issuesOn />);
     expect(await screen.findByText('Closed, not planned')).toBeTruthy();
     expect(screen.getByText('Not found on GitHub')).toBeTruthy();
-    expect(screen.getByText('2 here, 0 open')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /The chart is blank/ }).getAttribute('href')).toBe(BLANK.url);
+    expect(screen.getByText('2 here')).toBeTruthy();
+    expect(count()!.textContent).toMatch(/0\s*open/);
+    expect(within(count()!).getByRole('img', { name: '0 open, 1 closed' })).toBeTruthy();
+    await openRow(BLANK.title);
+    expect(within(post()).getByRole('link', { name: 'Open on GitHub' }).getAttribute('href')).toBe(BLANK.url);
+    expect(within(post()).getByText('Posted 9 Jan.')).toBeTruthy();
+    expect(within(post()).getByText('Not found on GitHub.')).toBeTruthy();
+    expect(post().querySelector('[data-post-steps]')).toBeNull();
     expect(screen.queryByText(/removed|deleted/i)).toBeNull();
   });
 
@@ -78,8 +96,14 @@ describe('Your feedback', () => {
     expect(await screen.findByText('GitHub could not be read.')).toBeTruthy();
     expect(screen.getByText('1 here')).toBeTruthy();
     expect(rows()).toEqual(['Add a dark chart#12 · 14 Jan']);
-    expect(screen.getByRole('link', { name: /Add a dark chart/ })).toBeTruthy();
+    // No count and no bar: open or closed is not known. Send feedback sits under the rows.
+    expect(count()).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Send feedback' })).toHaveLength(1);
     expect(screen.queryByText(/Read from GitHub/)).toBeNull();
+    await openRow(DARK.title);
+    expect(within(post()).getByRole('link', { name: 'Open on GitHub' }).getAttribute('href')).toBe(DARK.url);
+    expect(within(post()).getByText('Posted 14 Jan.')).toBeTruthy();
+    expect(post().textContent).not.toMatch(/Open now|Closed/);
   });
 
   it('never calls a list it could not read empty', async () => {
@@ -89,7 +113,8 @@ describe('Your feedback', () => {
     expect(screen.queryByText(/Nothing here yet|What should Lyra do next/)).toBeNull();
     answer = says([DARK], { 12: { state: 'open', at: DARK.at } });
     act(() => screen.getByRole('button', { name: 'Try again' }).click());
-    expect(await screen.findByText('1 here, 1 open')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'What you have sent' })).toBeTruthy();
+    expect(screen.getByText('1 here')).toBeTruthy();
     expect(screen.queryByText('Your list could not be read.')).toBeNull();
   });
 
@@ -98,12 +123,35 @@ describe('Your feedback', () => {
     expect(await screen.findByText('What should Lyra do next?')).toBeTruthy();
     expect(screen.getByText('Nothing here yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send feedback' })).toBeTruthy();
+    // The three things GitHub can say, with none of them reached.
+    expect([...document.querySelectorAll('[data-post-steps] li')].map((step) => step.textContent)).toEqual(['You post it', 'It is open', 'It is closed']);
+    expect(document.querySelector('[data-post-steps] [data-on]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#feedback');
+  });
+
+  it('opens a post in Lyra with where it stands: posted, open now, and closed still ahead', async () => {
+    answer = says([DARK, BLANK], { 12: { state: 'open', at: DARK.at }, 9: { state: 'not_planned', at: BLANK.at } });
+    render(<YourFeedbackView issuesOn />);
+    await openRow(DARK.title);
+    expect(within(post()).getByText('Idea')).toBeTruthy();
+    expect(within(post()).getByText(DARK.title)).toBeTruthy();
+    expect(within(post()).getAllByRole('listitem').map((step) => step.textContent)).toEqual(['Posted 14 Jan', 'Open now', 'Closed']);
+    expect(within(post()).getByText('Open now').getAttribute('aria-current')).toBe('step');
+    expect(post().querySelectorAll('[data-post-steps] [data-on]')).toHaveLength(2);
+    // GitHub first, removing second.
+    expect([...post().querySelectorAll('a, button')].map((control) => control.textContent?.trim()).filter((words) => words && /GitHub|Remove/.test(words))).toEqual(['Open on GitHub', REMOVE]);
+    fireEvent.click(within(post()).getAllByRole('button', { name: 'Close' })[0]!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await openRow(BLANK.title);
+    expect(within(post()).getByText('Bug')).toBeTruthy();
+    expect(within(post()).getAllByRole('listitem').map((step) => step.textContent)).toEqual(['Posted 9 Jan', 'Open', 'Closed, not planned']);
+    expect(post().querySelectorAll('[data-post-steps] [data-on]')).toHaveLength(3);
   });
 
   it('promises no number or link where feedback is not posted on GitHub', async () => {
     render(<YourFeedbackView issuesOn={false} />);
     expect(await screen.findByText('What should Lyra do next?')).toBeTruthy();
-    expect(screen.queryByText(/number|GitHub|How it works/)).toBeNull();
+    expect(screen.queryByText(/number|GitHub|How it works|You post it|It is open/)).toBeNull();
   });
 
   it('says how many are on this device only when the account has the rest', async () => {
@@ -119,7 +167,53 @@ describe('Your feedback', () => {
     keepOnDevice(DARK);
     answer = says([], { 12: { state: 'open', at: DARK.at } });
     act(() => { window.dispatchEvent(new Event(FEEDBACK_POSTED_EVENT)); });
-    await waitFor(() => expect(screen.getByText('1 here, 1 open')).toBeTruthy());
+    await waitFor(() => expect(count()!.textContent).toMatch(/1\s*open/));
+    expect(screen.getByText('1 here')).toBeTruthy();
+  });
+});
+
+describe('posting from Your feedback', () => {
+  const NEW = issue(31, 'Show the price before the open', 21);
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      asked.push(url);
+      if (init?.method === 'POST') return { ok: true, status: 200, json: async () => ({ ok: true, filed: true, issue: { number: NEW.number, url: NEW.url, at: NEW.at }, keep: NEW }) };
+      if (url === '/api/feedback') return { ok: true, status: 200, json: async () => ({ ok: true, publicRepo: 'owner/repo', privateContact: false }) };
+      const { status, body } = await answer();
+      return { ok: status < 400, status, json: async () => body };
+    }));
+  });
+  /** Through the form itself, with the list's next read still on its way when the post lands. */
+  const postIt = async () => {
+    answer = () => new Promise(() => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    fireEvent.change(within(screen.getByRole('dialog', { name: 'Send feedback' })).getByRole('textbox', { name: 'What should change?' }), { target: { value: NEW.title } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Post it on GitHub' }));
+    return screen.findByRole('dialog', { name: 'Posted' });
+  };
+
+  it('keeps "Posted" open with its number when the list already had a post, though the count card goes', async () => {
+    answer = says([DARK], { 12: { state: 'open', at: DARK.at } });
+    render(<YourFeedbackView issuesOn />);
+    await screen.findByRole('region', { name: 'What you have sent' });
+    const posted = await postIt();
+    expect(within(posted).getByText('#31')).toBeTruthy();
+    // The new row is in the list with no state yet, so nothing is counted.
+    await waitFor(() => expect(rows()).toEqual(['Show the price before the open#31 · 21 Jan', 'Add a dark chartOpen · #12 · 14 Jan']));
+    expect(count()).toBeNull();
+    expect(within(screen.getByRole('dialog', { name: 'Posted' })).getByText('#31')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Posted' })).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps "Posted" open for a first post, as the empty page becomes the list', async () => {
+    render(<YourFeedbackView issuesOn />);
+    await screen.findByText('What should Lyra do next?');
+    const posted = await postIt();
+    expect(within(posted).getByText('#31')).toBeTruthy();
+    await waitFor(() => expect(rows()).toEqual(['Show the price before the open#31 · 21 Jan']));
+    expect(screen.queryByText('What should Lyra do next?')).toBeNull();
+    expect(within(screen.getByRole('dialog', { name: 'Posted' })).getByText('#31')).toBeTruthy();
   });
 });
 
@@ -143,7 +237,11 @@ describe('Remove from this list', () => {
       return { ok: status < 400, status, json: async () => body };
     }));
   });
-  const ask = async (title: string) => fireEvent.click(await screen.findByRole('button', { name: `${REMOVE}: ${title}` }));
+  /** Removing is one tap down now: open the post, then Remove from this list, which asks first. */
+  const ask = async (title: string) => {
+    await openRow(title);
+    fireEvent.click(within(post()).getByRole('button', { name: REMOVE }));
+  };
   const sheet = () => screen.getByRole('dialog', { name: 'Remove from this list?' });
   const press = (name: string) => fireEvent.click(within(sheet()).getByRole('button', { name }));
 
@@ -167,7 +265,8 @@ describe('Remove from this list', () => {
     press(REMOVE);
     expect(await screen.findByText('Removed from this list.')).toBeTruthy();
     expect(deleted).toEqual([{ url: DARK.url }]);
-    expect(screen.getByText('1 here, 0 open')).toBeTruthy();
+    expect(screen.getByText('1 here')).toBeTruthy();
+    expect(count()!.textContent).toMatch(/0\s*open/);
     expect(rows()).toEqual(['The chart is blankClosed · #9 · 9 Jan']);
     expect(screen.getByText('#12 is still on GitHub.')).toBeTruthy();
     const open = screen.getByRole('link', { name: 'Open #12' });
@@ -183,7 +282,7 @@ describe('Remove from this list', () => {
     press(REMOVE);
     expect(await screen.findByText('Lyra could not remove it.')).toBeTruthy();
     expect(screen.getByText('It is still in your list.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: `${REMOVE}: ${DARK.title}` })).toBeTruthy();
+    expect(rows()).toEqual(['Add a dark chartOpen · #12 · 14 Jan']);
     refuse = false;
     press(REMOVE);
     expect(await screen.findByText('Removed from this list.')).toBeTruthy();
@@ -233,7 +332,7 @@ describe('Remove from this list', () => {
   it('does not bring a removed post back when an answer asked for earlier lands late', async () => {
     answer = says([DARK, BLANK], states);
     render(<YourFeedbackView issuesOn />);
-    await screen.findByText('2 here, 1 open');
+    await screen.findByRole('region', { name: 'What you have sent' });
     let land: (value: Awaited<ReturnType<typeof answer>>) => void = () => {};
     const late = await answer();
     answer = () => new Promise((resolve) => { land = resolve; });

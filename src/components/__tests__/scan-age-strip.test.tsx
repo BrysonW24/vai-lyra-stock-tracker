@@ -5,6 +5,7 @@
  * scan is fresh, on sample data, or while the data could not be read at all (that has its own strip).
  */
 import { cleanup, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DashboardData } from '@/types/scanner';
 
@@ -97,6 +98,24 @@ describe('the strip', () => {
   it('is for widths under 640px only, where the header mark is not drawn', () => {
     render(<ScanAgeStrip run={{ status: 'success', finishedAt: before(30) }} />);
     expect(screen.getByTestId('scan-age').className.split(/\s+/)).toContain('sm:hidden');
+  });
+});
+
+// A phone's page jumped down by the strip's height once the browser took over: it was never in the first HTML.
+describe('the strip in the first HTML', () => {
+  const old = { status: 'success', finishedAt: before(6.5) };
+
+  it('is there from the server\'s answer, so nothing under it moves when the browser takes over', () => {
+    const html = renderToString(<ScanAgeStrip run={old} start={scanAge(old, NOW)} />);
+    expect(html).toContain('data-testid="scan-age"');
+    expect(html.replace(/\u00a0/g, ' ')).toContain('The last scan finished 6 hours');
+  });
+
+  it('is there through the frame, and is not there while the scan is fresh', () => {
+    const fresh = { status: 'success', finishedAt: before(0.4) };
+    const frame = (run: typeof old) => renderToString(<AppShellClient data={page({ latestRun: { ...run, timeframe: '1h' } as DashboardData['latestRun'] })} scanAgeAtStart={scanAge(run, NOW)}>x</AppShellClient>);
+    expect(frame(old)).toContain('data-testid="scan-age"');
+    expect(frame(fresh)).not.toContain('data-testid="scan-age"');
   });
 });
 

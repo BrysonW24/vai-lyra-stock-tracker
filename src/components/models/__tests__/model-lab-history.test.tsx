@@ -3,8 +3,8 @@
  * Review notes on #1070 (Lyra-comms, 17 Dec):
  * 1. Previous runs and Models and methods are history entries, so the phone's back gesture returns to
  *    the question instead of leaving /models; a reload clears a stale entry (as /calculators, #1072).
- * 2. The "Built, not switched on" notice shows on those two pages too, as the old banner sat above
- *    every tab.
+ * 2. The "Built, not switched on" notice shows on Models and methods too. Previous runs is drawn without
+ *    it in learn-model-lab-v3.html: that page is the reader's own runs, not the engine.
  * 3. The illustrative / real chip, and the scope chips beside it, are 12px.
  * 4. Before a run the heading and the question are centred, as the other reading pages are.
  */
@@ -67,12 +67,7 @@ describe('Model Lab sub-pages are history entries', () => {
 });
 
 describe('the notice, the chips and the centred question', () => {
-  it('shows "Built, not switched on" on Previous runs and on Models and methods', () => {
-    render(<ModelLab data={DATA} ew={EW} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Previous runs' }));
-    expect(notice()).toBeTruthy();
-    cleanup();
-    window.history.replaceState(null, '', window.location.href);
+  it('shows "Built, not switched on" on Models and methods', () => {
     render(<ModelLab data={DATA} ew={EW} />);
     fireEvent.click(screen.getByRole('button', { name: 'Models and methods' }));
     expect(notice()).toBeTruthy();

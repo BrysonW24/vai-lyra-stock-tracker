@@ -4,7 +4,7 @@
  * two rows of tabs, so the facts that matter are that every screen the tabs reached is still reachable from
  * here, once, and that a tile never claims a value nobody has read.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountHub } from '@/components/account/AccountHub';
 import { forgetOwner } from '@/lib/device-owner';
@@ -13,13 +13,20 @@ import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 let pathname = '/account';
 let configured = true;
 let session: object | null = { user: { id: 'u1' } };
+/** How the sign-in check ends when it does not answer: an error in its reply, or no reply at all. */
+let check: 'answers' | 'error' | 'throws' = 'answers';
 const signOut = vi.fn(async () => ({}));
 const push = vi.fn();
 
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => configured,
-  createSupabaseBrowserClient: () => (configured ? { auth: { getSession: async () => ({ data: { session } }), signOut } } : null),
+  createSupabaseBrowserClient: () => (configured ? { auth: { getSession: async () => {
+            if (check === 'throws') throw new Error('no reply');
+            return check === 'error' ? { data: { session: null }, error: new Error('no reply') } : { data: { session } };
+          },
+          signOut,
+        } } : null),
 }));
 
 beforeEach(() => {
@@ -27,6 +34,7 @@ beforeEach(() => {
   pathname = '/account';
   configured = true;
   session = { user: { id: 'u1' } };
+  check = 'answers';
 });
 afterEach(() => {
   cleanup();
@@ -97,6 +105,25 @@ describe('the Account list', () => {
     });
   });
 
+  it.each(['error', 'throws'] as const)('says the sign-in could not be checked (%s), never that the reader is signed out, and checks again on Try again', async (how) => {
+    check = how;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ account: { profile: { display_name: 'Sam' } } }))));
+    render(<AccountHub />);
+    expect(await screen.findByText('Your sign-in could not be checked just now.')).toBeTruthy();
+    expect(screen.queryByText('Not signed in')).toBeNull();
+    expect(screen.queryByText('Signed in')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Create a free account' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    // Every row still opens.
+    expect(screen.getByRole('link', { name: /Data and privacy/ })).toBeTruthy();
+
+    check = 'answers';
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Signed in')).toBeTruthy();
+    expect(screen.queryByText('Your sign-in could not be checked just now.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
   it('offers a visitor with no session an account, not sign out', async () => {
     session = null;
     const { container } = render(<AccountHub />);
@@ -140,7 +167,8 @@ describe('the Account list', () => {
     unmount();
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'anthropic', apiKey: 'sk-ant-test', model: '', mode: 'byo' }));
     const again = render(<AccountHub />);
-    expect(row(again.container)).toBe('AIYour keyAnthropic');
+    expect(row(again.container)).toBe('AIYour keyClaude');
+    expect(again.container.querySelector('a[href="/account/ai"] img')?.getAttribute('src')).toBe('/landing/ai/claude.png');
     again.unmount();
     // A key kept while the hosted model answers is not "your key" on the list.
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'openai', apiKey: 'sk-test', model: '', mode: 'hosted' }));

@@ -26,15 +26,16 @@ afterEach(() => {
 });
 
 describe('V4-072: what the score levels mean', () => {
-  it('explains 60 and 75 beside the minimum score, and ties the explanation to the slider', async () => {
+  // The slider is now a choice of More or Fewer (v3 review); the two score levels are still explained beside it.
+  it('explains 60 and 75 beside the choice of how many alerts', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: DEFAULT_NOTIFICATION_PREFERENCES }));
     render(<PushNotificationSetup />);
     await screen.findByRole('button', { name: 'On' });
-    fireEvent.click(screen.getByRole('button', { name: /^Minimum score/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^How many/ }));
     const help = document.getElementById('score-floor-help');
     expect(help?.textContent).toMatch(/60 and above is a setup that is forming/);
     expect(help?.textContent).toMatch(/75 and above is a strong one/);
-    expect(document.getElementById('score-floor')?.getAttribute('aria-describedby')).toBe('score-floor-help');
+    expect(screen.getByRole('radio', { name: 'More' })).toBeTruthy();
   });
 });
 
@@ -53,16 +54,17 @@ describe('V4-073: the schedule names its time zone beside the times', () => {
 describe('V4-074: the AI screen leads with one plain line', () => {
   it('keeps the vendor list and the key box inside an Advanced fold, with the practice account a row of its own', async () => {
     render(<AccountSettings section="ai" />);
-    expect((await screen.findByTestId('ai-plain-line')).textContent).toMatch(/Lyra explains in plain English/);
-    const fold = document.querySelector('details#own-key') as HTMLDetailsElement;
-    expect(fold.querySelector('summary')?.textContent).toMatch(/^Advanced/);
-    expect(within(fold).getByLabelText('Model')).toBeTruthy();
-    expect(within(fold).getByLabelText(/API key/)).toBeTruthy();
+    expect(await screen.findByText('Lyra explains in plain English.')).toBeTruthy();
+    expect(screen.queryByLabelText('Model')).toBeNull();
     // The "coming soon" bot switch turned nothing on, so a row to the practice account replaced it (Lyra-comms, 17 Dec).
     expect(screen.queryByText('Trading bot (paper)')).toBeNull();
     expect(screen.getByRole('link', { name: /Practice account/ }).getAttribute('href')).toBe('/paper-bot');
-    // The confirm-to-act switch is a real choice, so it stays outside the fold.
-    expect(within(fold).queryByText('Let Lyra suggest actions')).toBeNull();
+    // The confirm-to-act switch is a real choice, so it stays on the page and out of the key sheet.
     expect(screen.getByText('Let Lyra suggest actions')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Choose a different AI/ }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Use your own key' }));
+    expect(sheet.getByLabelText('Model')).toBeTruthy();
+    expect(sheet.getByLabelText('API key')).toBeTruthy();
+    expect(sheet.queryByText('Let Lyra suggest actions')).toBeNull();
   });
 });

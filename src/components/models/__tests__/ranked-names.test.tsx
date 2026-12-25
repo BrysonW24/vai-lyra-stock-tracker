@@ -4,8 +4,9 @@
  * the funnel and the weak-names note. A blocked name stays in the list, marked on its own row.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ResultsView } from '../lab/ResultsView';
+import { RunTimeline } from '../lab/RunTimeline';
 import { ConvictionFunnel } from '../lab/viz/ConvictionFunnel';
 import { buildRun, RECOMMENDED_CONFIG, type RunData } from '@/lib/models/lab';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
@@ -60,11 +61,38 @@ describe.each([
   });
 });
 
+describe('where the figures are from', () => {
+  const line = 'Run on 19 Dec · Prices and market value: Yahoo Finance';
+  const draw = (demo: boolean) => {
+    const ew = { ...DEMO_QUEUE, demo, generated_at: '2026-12-18T20:00:00Z' };
+    const run = buildRun(RECOMMENDED_CONFIG, { signals: [], tickers: [], ew, watchlist: [], portfolio: [], generatedFrom: 'supabase' } as unknown as RunData);
+    render(<RunTimeline run={run} mode="completed" modelName="Emerging Winner" family="ew" caption="" runId={null} startedAt={null} onDone={() => {}}><ResultsView run={run} /></RunTimeline>);
+    return run;
+  };
+
+  it('is on view under the counts and under the names, and again on a card that is opened', () => {
+    const run = draw(false);
+    expect(screen.getAllByText(line)).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(run.results[0]!.symbol) }));
+    expect(screen.getAllByText(line)).toHaveLength(3);
+  });
+
+  it('is never claimed for the made-up set', () => {
+    draw(true);
+    expect(screen.queryByText(/Yahoo Finance/)).toBeNull();
+  });
+});
+
 describe('the blocked mark', () => {
-  it('names the gate when the result carries one, and says only Blocked when it does not', () => {
+  it('is one word on every blocked name, with the gate in plain words under it when the result carries one', () => {
     const run = runWith(2);
     render(<ResultsView run={run} />);
-    expect(screen.getByText('Blocked by Liquidity')).toBeTruthy();
-    expect(screen.getAllByText('Blocked')).toHaveLength(1);
+    expect(screen.getAllByText('Blocked')).toHaveLength(2);
+    expect(screen.getAllByText(/^Did not pass/).map((line) => line.textContent)).toEqual(['Did not pass: Liquidity']);
+  });
+
+  it('counts the blocked names on the step that stopped them', () => {
+    render(<RunTimeline run={runWith(2)} mode="completed" modelName="Emerging Winner" family="ew" caption="" runId={null} startedAt={null} onDone={() => {}} />);
+    expect(screen.getByRole('button', { name: /Risk gates/ }).textContent).toContain('2 blocked');
   });
 });

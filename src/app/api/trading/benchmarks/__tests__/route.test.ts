@@ -69,4 +69,18 @@ describe('GET /api/trading/benchmarks', () => {
     down = false;
     expect(((await (await GET(request)).json()) as { benchmarks: unknown[] }).benchmarks).toHaveLength(2);
   });
+
+  it("gives the day each line ends on, on that exchange's own calendar, and passes over a day with no price", async () => {
+    const stamps: Record<string, number[]> = {
+      // New York's open on 22 and 23 Dec. Sydney's open on 23 and 24 Dec, which is still the evening before in UTC.
+      '^IXIC': ['2026-12-22T14:30:00Z', '2026-12-23T14:30:00Z', '2026-12-24T14:30:00Z'].map((at) => Date.parse(at) / 1000),
+      '^AXJO': ['2026-12-22T23:00:00Z', '2026-12-23T23:00:00Z', '2026-12-24T23:00:00Z'].map((at) => Date.parse(at) / 1000),
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const symbol = decodeURIComponent(url).includes('^IXIC') ? '^IXIC' : '^AXJO';
+      return new Response(JSON.stringify({ chart: { result: [{ meta: { symbol, regularMarketPrice: 1 }, timestamp: stamps[symbol], indicators: { quote: [{ close: [100, 110, null] }] } }] } }));
+    }));
+    const json = (await (await GET(request)).json()) as { benchmarks: { label: string; to?: string }[] };
+    expect(json.benchmarks.map(({ label, to }) => [label, to])).toEqual([['NASDAQ', '2026-12-23'], ['ASX 200', '2026-12-24']]);
+  });
 });

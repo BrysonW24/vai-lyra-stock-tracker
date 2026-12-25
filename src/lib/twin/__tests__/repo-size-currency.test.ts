@@ -65,6 +65,20 @@ afterEach(() => {
   world.calls = [];
 });
 
+describe('the practice trades behind the comparison', () => {
+  it('come largest first in the one currency, with one that has no rate last and in its own', async () => {
+    account(10_000, 'AUD');
+    world.rates = { USDAUD: 1.5 };
+    // BHP.AX looks larger than NVDA until US dollars are turned into Australian ones.
+    world.tables.paper_trades = [trade('VOD.L', 90, 100), trade('BHP.AX', 50, 24), { ...trade('NVDA', 100, 10), signal_snapshot: { stage: 'crowded' } }];
+    expect((await loadTwinReflection(NOW))?.practiceTrades).toEqual([
+      { symbol: 'NVDA', day: '2026-12-01', size: 1500, currency: 'AUD', sizePct: 15, late: true },
+      { symbol: 'BHP.AX', day: '2026-12-01', size: 1200, currency: 'AUD', sizePct: 12, late: false },
+      { symbol: 'VOD.L', day: '2026-12-01', size: 9000, currency: null, sizePct: null, late: false },
+    ]);
+  });
+});
+
 describe('average position, in the currency the cash is in', () => {
   it('turns US shares into Australian dollars before dividing by Australian cash', async () => {
     account(10_000, 'AUD');

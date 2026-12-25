@@ -87,6 +87,8 @@ vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<typeof im
   return { closes: Object.values(db.indexCloses), times: Object.keys(db.indexCloses).map((day) => Date.parse(`${day}T${hour}:00:00Z`) / 1000), timezone, period: null };
 } }));
 vi.mock('@/lib/ai/run-agent', () => ({ runTradeReadiness: model }));
+const bank = vi.hoisted(() => ({ rates: null as null | { dates: string[]; audPerUsd: number[]; source: string; readOn: string } }));
+vi.mock('@/lib/market/aud-per-usd-read', async (original) => ({ ...(await original<typeof import('@/lib/market/aud-per-usd-read')>()), readAudPerUsd: async () => bank.rates }));
 
 import { NextRequest } from 'next/server';
 import { listFlags } from '@/lib/trading/notifications-store';
@@ -105,7 +107,7 @@ const ask = async (body: unknown) => {
   return { ...answer, status: response.status };
 };
 type Size = { amount: number | null; shares: number; cost: number; costOwn: number; currencyCost: number | null; cashLeft: number; token: string | null; accountShare: number | null; mostShares: boolean; refused?: { headline: string; line: string } };
-type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
+type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; priceFrom: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
 const offer = async (over: object = {}) => (await ask({ action: 'offer', symbol: NAME, ...over })) as unknown as Offer;
 /** The first tap for a set number of shares, as a plan makes it: the one order it allows. */
 const check = async ({ quantity = 2, ...over }: { quantity?: number; symbol?: string } = {}) => {
@@ -151,6 +153,18 @@ describe('two taps', () => {
       name: 'save_paper_fill', p_order_id: first.order.id, p_symbol: NAME, p_quantity: 2, p_reason_code: 'paper_try',
       p_idea: { came_from: 'stock_page', reason: 'Sales are growing', stop_price: null, target_price: null },
     });
+  });
+
+  it('keeps with the trade the reason tags the sheet showed, worked out from the scan at the buy', async () => {
+    const first = await check();
+    const shown = (first as unknown as { reasons: Array<{ short: string; long: string }> }).reasons;
+    expect(Array.isArray(shown)).toBe(true);
+    expect(await ask({ action: 'buy', ...first.order, token: first.token, idea })).toMatchObject({ ok: true });
+    // The same tags, in the trade's own snapshot beside the day its price is from: Lyra's part, not the reader's reason.
+    const kept = (db.saves[0] as { p_signal: { reasons: unknown; priceDay: string } }).p_signal;
+    expect(kept.reasons).toEqual(shown);
+    expect(kept.priceDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(db.saves[0]).toMatchObject({ p_idea: { reason: 'Sales are growing' } });
   });
 
   it('writes the price, score and index itself, on that trade and that reader only', async () => {
@@ -387,14 +401,14 @@ describe('what each amount buys', () => {
   it("is worked out in the account's own currency, at a rate with its day", async () => {
     db.currency = 'AUD';
     const answer = await offer();
-    expect(answer).toMatchObject({ account: 'AUD', currency: 'USD', rate: { rate: 1.5, day: '2026-12-23' } });
+    expect(answer).toMatchObject({ account: 'AUD', currency: 'USD', priceFrom: 'Yahoo Finance', rate: { rate: 1.5, day: '2026-12-23' } });
     for (const size of answer.sizes) {
       expect(size.cost).toBeLessThanOrEqual(size.amount!);
       expect(size.cost).toBeCloseTo(size.costOwn * 1.5, 1);
       expect(size.currencyCost).toBeGreaterThan(0);
     }
     db.rate = null;
-    expect(await offer()).toMatchObject({ ok: false, reason: `Lyra has no exchange rate for ${NAME} right now, so try again.` });
+    expect(await offer()).toMatchObject({ ok: false, reason: 'Lyra has no exchange rate it can use right now, so try again.' });
   });
 
   it('is nothing, with no way to buy, when one share costs more than the amount', async () => {
@@ -453,6 +467,30 @@ describe('the second tap', () => {
   it('names the days Lyra looks again, from the day of the price, and the fund it is set against', async () => {
     // Thursday 24 December. Christmas Day, New Year's Day and Martin Luther King Day are not counted.
     expect(await buy()).toMatchObject({ checks: { index: 'QQQ', days: [{ days: 5, on: '2027-01-04' }, { days: 20, on: '2027-01-26' }, { days: 60, on: '2027-03-24' }] } });
+  });
+});
+
+describe('three months of the dollar, for the second view', () => {
+  const RATES = { dates: ['2026-06-01', '2026-09-23', '2026-11-06', '2026-12-23'], audPerUsd: [1.61, 1.52, 1.56, 1.5385], source: 'European Central Bank', readOn: '2026-12-24' };
+  afterEach(() => void (bank.rates = null));
+
+  it("gives the bank's days from three months back, names the bank, and saves nothing", async () => {
+    bank.rates = RATES;
+    const answer = await ask({ action: 'dollar' });
+    expect(answer).toMatchObject({ ok: true, status: 200, days: ['2026-09-23', '2026-11-06', '2026-12-23'], audPerUsd: [1.52, 1.56, 1.5385], source: 'European Central Bank', worked: 'Worked out by Lyra from euro rates' });
+    expect(db.saves).toEqual([]);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it('says there is no line when the bank cannot be read, and makes none up', async () => {
+    expect(await ask({ action: 'dollar' })).toEqual({ ok: false, status: 200 });
+  });
+
+  it('asks a visitor to sign in, and takes nothing with the action', async () => {
+    bank.rates = RATES;
+    expect(await ask({ action: 'dollar', symbol: NAME })).toMatchObject({ ok: false, status: 400 });
+    db.user = null;
+    expect(await ask({ action: 'dollar' })).toMatchObject({ ok: false, status: 401, signIn: true });
   });
 });
 

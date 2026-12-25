@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ChevronRight, Crosshair } from 'lucide-react';
 import type { DashboardData, SignalRow } from '@/types/scanner';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { Notice, Tag, TickerRow, ICON } from '@/components/ScreenKit';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { PrimeSetupsHelp } from '@/components/PrimeSetupsHelp';
@@ -53,6 +54,7 @@ function SetupRow({ item }: { item: PrimeSetup }) {
             <Tag kind={closing ? 'caution' : 'good'}>{closing ? 'Closing in' : 'Prime'}</Tag>
             <Meter on={item.confirming} closing={closing} />
             <span className="text-xs text-ink-2">{`${item.confirming} of 4 confirming`}</span>
+            {hourlyMark(signal)}
           </span>
           <span className="block break-words text-xs text-ink-2">{reasons}</span>
           {rising ? <span className="block text-xs text-ink-3">{rising}</span> : null}

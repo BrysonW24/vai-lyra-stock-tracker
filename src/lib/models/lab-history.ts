@@ -1,7 +1,7 @@
 /**
  * Model Lab run history - the user's own runs, stored locally in the browser. Honest and private:
- * nothing is claimed to be a server-side record. A run is appended when it completes; the list is
- * capped so it never grows unbounded. SSR-guarded so it is a no-op on the server.
+ * nothing is claimed to be a server-side record. A run is appended when it ends, finished or stopped; the
+ * list is capped so it never grows unbounded. SSR-guarded so it is a no-op on the server.
  */
 
 import type { LabConfig } from '@/lib/models/lab';
@@ -17,6 +17,10 @@ export interface RunHistoryEntry {
   surfaced: number;
   version: string;
   config: LabConfig;
+  /** Over the bundled example set. Absent on a run kept before this was recorded. */
+  sample?: boolean;
+  /** The step a stopped run stopped at, counted from 1. Absent on a run that finished. */
+  stoppedAt?: number;
 }
 
 const KEY = 'lyra.modellab.runs';

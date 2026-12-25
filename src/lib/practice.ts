@@ -29,10 +29,14 @@ export interface PastSetup {
   /** When the engine read the setup (the signal's candle time). */
   signalTime: string;
   score: number;
+  /** The stored closes up to the signal, oldest first, and the first and last of their times: all a reader may see before choosing. */
+  before: { closes: number[]; from: string; to: string };
   /** The measured move after the signal, in percent. Null where none was measured. */
   returns: { d1: number | null; d5: number | null; d20: number };
   /** Percent from the signal's close, one a stored close, ending on the measured 20-day move. Null when the stored closes do not reach it. */
   after: { points: number[]; to: string } | null;
+  /** Where the stored closes came from, as each row keeps it. Absent when a row does not say. */
+  feed?: string;
 }
 
 export type Pattern = 'turning' | 'breaking' | 'falling';
@@ -46,6 +50,8 @@ export interface PatternChart {
   from: string;
   to: string;
   pattern: Pattern;
+  /** Where the stored closes came from, as each row keeps it. Absent when a row does not say. */
+  feed?: string;
 }
 
 /** `charts` is empty when the stored closes give no fair question. */
@@ -87,7 +93,16 @@ interface Bar {
   time: string;
   close: number;
 }
-export type StoredCandle = { candle_time: string; close: number | string | null };
+export type StoredCandle = { candle_time: string; close: number | string | null; source?: string | null };
+
+/** The scanner's own names for its price feeds (workers/stock_scanner/market_data.py), in words. */
+const FEEDS: Record<string, string> = { yfinance: 'Yahoo Finance', stooq: 'Stooq' };
+
+/** The feed or feeds these closes were stored from. Nothing when any one of them does not say, or names one not known here. */
+function feedOf(candles: readonly StoredCandle[]): { feed?: string } {
+  const named = [...new Set(candles.map(({ source }) => (source ? FEEDS[source] : undefined)))];
+  return named.length > 0 && named.every(Boolean) ? { feed: named.join(' and ') } : {};
+}
 
 const barsOf = (candles: readonly StoredCandle[]): Bar[] =>
   candles
@@ -118,13 +133,16 @@ export function toPastSetup(row: OutcomeRead, candles: readonly StoredCandle[], 
   const bars = every.filter((c) => c.time <= row.signal_candle_time);
   if (bars.length < MIN_BARS) return null;
   const d20 = num(row.return_20d)!;
+  const shown = bars.slice(-BARS);
   return {
     symbol: row.symbol,
     company,
     signalTime: row.signal_candle_time,
     score: Math.round(num(row.signal_score)!),
+    before: { closes: shown.map((bar) => bar.close), from: shown[0]!.time, to: shown[shown.length - 1]!.time },
     returns: { d1: num(row.return_1d), d5: num(row.return_5d), d20 },
     after: moveAfter(bars[bars.length - 1]!.close, every.filter((c) => c.time > row.signal_candle_time), d20),
+    ...feedOf(candles),
   };
 }
 
@@ -168,7 +186,7 @@ export function pickCharts(names: ReadonlyArray<{ row: OutcomeRead; candles: rea
         const pattern = TURNS[(place + tried) % TURNS.length]!;
         const found = pattern === 'turning' ? (turned ? setup : null) : stretch(bars, pattern);
         if (!found) continue;
-        charts.push({ symbol: row.symbol, company, closes: found.map((b) => b.close), from: found[0]!.time, to: found[found.length - 1]!.time, pattern });
+        charts.push({ symbol: row.symbol, company, closes: found.map((b) => b.close), from: found[0]!.time, to: found[found.length - 1]!.time, pattern, ...feedOf(candles) });
         break;
       }
     });
@@ -210,7 +228,7 @@ export async function loadPastSetups(db: PracticeDb | null, count = 5): Promise<
     const names = await db.from('stock_tickers').select('symbol, company_name').in('symbol', picked.map((p) => p.symbol));
     const company = new Map(((names.data as Array<{ symbol: string; company_name: string | null }> | null) ?? []).map((t) => [t.symbol, t.company_name]));
 
-    const candlesOf = (symbol: string) => db.from('stock_candles').select('candle_time, close').eq('symbol', symbol).eq('timeframe', PRACTICE_TIMEFRAME);
+    const candlesOf = (symbol: string) => db.from('stock_candles').select('candle_time, close, source').eq('symbol', symbol).eq('timeframe', PRACTICE_TIMEFRAME);
     const reads = await Promise.all(
       picked.map(async (row) => {
         const [before, after] = await Promise.all([

@@ -1,0 +1,8 @@
+{
+  "title": "Watchlist opens on your names",
+  "highlights": [
+    "Watchlist now opens on your names, with the counts in one line under the title.",
+    "Add sits beside the title and takes you to the add form, which is now under the list."
+  ],
+  "bump": "patch"
+}

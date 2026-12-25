@@ -103,10 +103,10 @@ export default function SupportPage() {
               <span className="block">No. {BRAND_NAME} is informational research software.</span>
               <span className="block">It does not take your personal circumstances into account, does not recommend trades, does not place orders, and is not connected to any brokerage.</span>
             </Opens>
-            {/* Not drawn, kept: sign in sends a forgotten PIN here (AuthForm's How it works link). */}
+            {/* Not drawn, kept. The way back itself is on sign in (auth-forgot-pin-b-v3.html). */}
             <Opens group="support-question" name="I forgot my PIN.">
-              <span className="block">{BRAND_NAME} cannot reset a PIN by email yet.</span>
-              <span className="block">Create a new account with another email to carry on, or ask the person who runs this {BRAND_NAME}.</span>
+              <span className="block">On sign in, press Forgot your PIN?</span>
+              <span className="block">{BRAND_NAME} emails you a link to choose a new one.</span>
             </Opens>
           </ListCard>
         }

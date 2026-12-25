@@ -16,3 +16,7 @@ CONTRACT: dict[str, str] = json.loads(
 
 #: One sentence, with its full stop.
 SCORE_UNTESTED: str = CONTRACT["untested"]
+
+#: Said once in every Telegram message that prints a score from the hourly scan. Two sentences: the app's own score is
+#: worked out from daily prices, so the page a message opens can show another figure.
+SCORE_FROM_HOURLY: str = CONTRACT["hourly"]

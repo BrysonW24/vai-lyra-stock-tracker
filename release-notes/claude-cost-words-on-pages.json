@@ -1,0 +1,8 @@
+{
+  "title": "What AI and free hosting cost you, said correctly",
+  "highlights": [
+    "The landing page and the setup page now give the AI price per chat, about half a US cent on gpt-5.4-mini. They said about US$0.50 a month, which is only right for about four chats a day.",
+    "Running your own copy on Vercel's free plan needs one schedule taken out first, or the deployment fails. The landing page, the setup page and the deploy guide now say so."
+  ],
+  "bump": "patch"
+}

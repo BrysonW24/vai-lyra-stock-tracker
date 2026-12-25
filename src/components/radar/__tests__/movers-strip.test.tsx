@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MoversStrip } from '@/components/radar/MoversStrip';
 import { RadarList } from '@/components/radar/RadarList';
 import { demoDashboardData } from '@/lib/demo-data';
 import { moversStrip, moversWords, ownLabels, pastWords } from '@/lib/market/movers';
@@ -81,6 +82,17 @@ describe('the places', () => {
     expect(moversStrip(SCAN.map((signal) => ({ ...signal, sample: true })), none)).toBeNull();
   });
 
+  it('says the moves could not be read when enough names were scanned and too few moves came back', () => {
+    const unread = MOVES.map(([symbol], at) => row(symbol, at < 5 ? 1 : Number.NaN));
+    render(<MoversStrip signals={unread} own={none} waits={false} />);
+    expect(screen.getByRole('status').textContent).toBe("The day's moves could not be read for enough names to draw it.");
+    expect(document.querySelector('[data-movers]')).toBeNull();
+    cleanup();
+    // Too few names scanned is not a failed read: nothing is drawn and nothing is said.
+    const { container } = render(<MoversStrip signals={unread.slice(0, 10)} own={none} waits={false} />);
+    expect(container.innerHTML).toBe('');
+  });
+
   it('names a day only when every price is from it', () => {
     expect(moversWords(SCAN)).toEqual({ day: 'Wed 23 Dec close', source: 'Prices: Yahoo Finance, Wed close' });
     expect(moversWords(SCAN.map((signal) => ({ ...signal, priceFinal: false }))).day).toBe('Wed 23 Dec, session open');
@@ -121,11 +133,11 @@ describe('on Today\'s scan', () => {
     expect(card.getByRole('img', { name: '13 names rose, 6 fell and 1 did not move. The middle move was +0.3%.' })).toBeTruthy();
   });
 
-  it('starts slim, with the counts, the day and the dots, and keeps the rest one tap down', () => {
+  it('starts slim, with the counts, the day, the source and the dots, and keeps the rest one tap down', () => {
     render(page());
     const shows = (words: string) => screen.getByText(words).closest('[hidden]') === null;
     const rest = ['Median +0.3%', 'Prices: Yahoo Finance, Wed close'];
-    expect(['Wed 23 Dec close', '13 up · 6 down'].every(shows)).toBe(true);
+    expect(['Wed 23 Dec close', '13 up · 6 down', 'Yahoo'].every(shows)).toBe(true);
     expect(screen.getByRole('img', { name: /13 names rose/ })).toBeTruthy();
     expect(rest.some(shows)).toBe(false);
     expect(screen.queryByRole('list', { name: 'Your names' })).toBeNull();

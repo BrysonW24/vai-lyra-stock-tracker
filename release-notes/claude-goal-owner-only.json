@@ -1,0 +1,8 @@
+{
+  "title": "The daily goal message is on for the owner while it is tested",
+  "highlights": [
+    "The daily goal message can now be switched on for the owner alone, so it can be tested for real each morning.",
+    "Nobody else receives it."
+  ],
+  "bump": "patch"
+}

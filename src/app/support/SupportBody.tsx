@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Camera, Mail, MousePointer2, Search, Smartphone, Sparkles, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { Action, ICON, ListCard, PlainRow } from '@/components/ScreenKit';
@@ -10,8 +10,8 @@ import { useIssuesOn } from '@/lib/feedback/channel';
 import { CopyAddress } from './CopyAddress';
 import { SUPPORT_EMAIL } from './rows';
 
-// Support has no app shell, so it brings its own Ask, and only once it is asked for.
-const Ask = lazy(() => import('@/components/chat/ChatWidget').then((chat) => ({ default: chat.ChatWidget })));
+/** What the Ask row says under its name: the words to try, that it is opening, or that it did not open. */
+const ASK_SAYS = { closed: '"Raise this for me"', opening: 'Opening', open: '"Raise this for me"', failed: 'That did not open: press to try again' };
 
 /** What to put in the email, a picture each. Nothing here is a control: the email is the reader's own. */
 const TELL: { name: string; icon: LucideIcon }[] = [
@@ -47,7 +47,21 @@ function TellUs() {
  */
 export function SupportBody({ issuesOnAtBuild, questions, yourData }: { issuesOnAtBuild: boolean; questions: ReactNode; yourData: ReactNode }) {
   const issuesOn = useIssuesOn(issuesOnAtBuild);
-  const [asking, setAsking] = useState(false);
+  // Support has no app shell, so it brings its own Ask, and only once it is asked for. The row says it is
+  // opening while the code arrives, and says so if it never does: a press is never met with nothing.
+  const [asking, setAsking] = useState<keyof typeof ASK_SAYS>('closed');
+  const Ask = useRef<ComponentType<{ open: boolean; onClose: () => void }> | null>(null);
+  function openAsk() {
+    if (asking === 'opening') return;
+    if (Ask.current) return setAsking('open');
+    setAsking('opening');
+    import('@/components/chat/ChatWidget')
+      .then((chat) => {
+        Ask.current = chat.ChatWidget;
+        setAsking('open');
+      })
+      .catch(() => setAsking('failed'));
+  }
   if (!issuesOn) {
     return (
       <div className="mx-auto grid max-w-xl gap-[12px] px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px] lg:max-w-[1160px]">
@@ -83,7 +97,7 @@ export function SupportBody({ issuesOnAtBuild, questions, yourData }: { issuesOn
         <div className="grid gap-[12px]">
           <ListCard label="Your feedback and email">
             <PlainRow icon={GitHubMark} name="Your feedback" second="Open or closed, with the link" href="/feedback" chevron />
-            <PlainRow icon={Sparkles} name="Or ask Lyra" second={'"Raise this for me"'} onClick={() => setAsking(true)} chevron />
+            <PlainRow icon={Sparkles} name="Or ask Lyra" second={ASK_SAYS[asking]} onClick={openAsk} chevron />
             <PlainRow icon={Mail} name="Email support" second="For anything private: we aim to reply within two business days" href={`mailto:${SUPPORT_EMAIL}`} chevron />
           </ListCard>
           <CopyAddress />
@@ -91,11 +105,7 @@ export function SupportBody({ issuesOnAtBuild, questions, yourData }: { issuesOn
         </div>
         {questions}
       </div>
-      {asking ? (
-        <Suspense fallback={null}>
-          <Ask open onClose={() => setAsking(false)} />
-        </Suspense>
-      ) : null}
+      {asking === 'open' && Ask.current ? <Ask.current open onClose={() => setAsking('closed')} /> : null}
     </div>
   );
 }

@@ -113,6 +113,8 @@ export interface YardstickComparison {
   detectablePct: number | null;
   /** The day (YYYY-MM-DD) there would be enough history to show MEANINGFUL_EDGE_PCT; null when there already is, or it cannot be judged. */
   enoughFrom: string | null;
+  /** How many spells that day needs in all, counted with `spells`. Null when `enoughFrom` is; absent on a reply kept from before it was returned. */
+  spellsNeeded?: number | null;
 }
 
 /** Average gap, after costs, while the Nasdaq-100 rose or fell over the setup's own window. */
@@ -157,6 +159,9 @@ export interface WaitingOn {
   detectablePct: number;
   /** The day (YYYY-MM-DD) a gap of MEANINGFUL_EDGE_PCT would show. */
   enoughFrom: string;
+  /** The stretches measured, and how many it needs by that day. Absent on a reply kept from before they were returned. */
+  spells?: number;
+  spellsNeeded?: number;
 }
 
 /** Strong setups over 20 days as the test first counted them: once per setup, not once per stretch. */
@@ -226,7 +231,7 @@ export function countedOnce<T extends ScoreTestRow>(rows: readonly T[], restarte
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-type Judgement = Pick<YardstickComparison, 'spells' | 'verdict' | 'detectablePct' | 'enoughFrom'>;
+type Judgement = Pick<YardstickComparison, 'spells' | 'verdict' | 'detectablePct' | 'enoughFrom' | 'spellsNeeded'>;
 
 /** Whether the average difference is clear of zero once setups from the same spell are treated as one stretch. Spells run from `from`, or from the first difference. */
 function judge(differences: Array<{ at: number; value: number }>, horizon: Horizon, from?: number): Judgement {
@@ -239,7 +244,7 @@ function judge(differences: Array<{ at: number; value: number }>, horizon: Horiz
     strayBySpell.set(spell, (strayBySpell.get(spell) ?? 0) + (value - average));
   }
   const spells = strayBySpell.size;
-  if (spells < 2) return { spells, verdict: 'too_early', detectablePct: null, enoughFrom: null };
+  if (spells < 2) return { spells, verdict: 'too_early', detectablePct: null, enoughFrom: null, spellsNeeded: null };
   const squares = [...strayBySpell.values()].reduce((sum, stray) => sum + stray * stray, 0);
   const error = Math.sqrt((squares * spells) / (spells - 1)) / differences.length;
   // Close to the 95% line of Student's t for this many spells: stricter when there are few.
@@ -252,7 +257,7 @@ function judge(differences: Array<{ at: number; value: number }>, horizon: Horiz
   let verdict: ScoreVerdict = 'no_clear_difference';
   if (differences.length < MIN_SAMPLE_FOR_CONFIDENCE || spells < MIN_SPELLS) verdict = 'too_early';
   else if (Math.abs(average) > line * error) verdict = average > 0 ? 'ahead' : 'behind';
-  return { spells, verdict, detectablePct, enoughFrom };
+  return { spells, verdict, detectablePct, enoughFrom, spellsNeeded: enoughFrom ? spellsNeeded : null };
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -316,7 +321,7 @@ function waitingOnOf(month: ScoreTestHorizon | undefined): WaitingOn | null {
   const waiting: WaitingOn[] = [];
   for (const yardstick of ['scan', 'index'] as const) {
     const c = month?.[yardstick];
-    if (c && !canTell(c) && c.verdict !== 'behind' && c.enoughFrom && c.detectablePct !== null) waiting.push({ yardstick, detectablePct: c.detectablePct, enoughFrom: c.enoughFrom });
+    if (c && !canTell(c) && c.verdict !== 'behind' && c.enoughFrom && c.detectablePct !== null) waiting.push({ yardstick, detectablePct: c.detectablePct, enoughFrom: c.enoughFrom, spells: c.spells, ...(c.spellsNeeded ? { spellsNeeded: c.spellsNeeded } : {}) });
   }
   return waiting.sort((a, b) => b.enoughFrom.localeCompare(a.enoughFrom))[0] ?? null;
 }

@@ -1,6 +1,7 @@
 /** A typed share count and price reach the trade log as typed. Without them the quote prices the fill. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NextRequest } from 'next/server';
+import { NextRequest } from 'next/server';
+import { resetRateLimits } from '@/lib/ratelimit';
 
 const saved = vi.hoisted(() => ({ currency: 'USD' as string | null }));
 const quoted = vi.hoisted(() => ({ symbol: 'NVDA', currency: 'USD' as string | undefined }));
@@ -23,11 +24,14 @@ vi.mock('@/lib/messaging/next-step', () => ({ countTradeAfterMessage: async () =
 
 import { POST } from '../route';
 
+const asked = (body: unknown, method = 'POST') => new NextRequest('http://lyra.test/api/trades', { method, body: JSON.stringify(body) });
+
 const post = async (body: Record<string, unknown>) =>
-  (await (await POST({ json: async () => ({ side: 'buy', symbol: 'NVDA', ...body }) } as unknown as NextRequest)).json()) as { ok: boolean };
+  (await (await POST(asked({ side: 'buy', symbol: 'NVDA', ...body }))).json()) as { ok: boolean };
 
 describe('POST /api/trades', () => {
   beforeEach(() => {
+    resetRateLimits();
     rpc.mockClear();
     saved.currency = 'USD';
     quoted.symbol = 'NVDA';
@@ -88,7 +92,7 @@ describe('POST /api/trades', () => {
   });
 
   it('says it could not confirm, never a refusal, when the database\'s answer is lost', async () => {
-    const send = () => POST({ json: async () => ({ side: 'buy', symbol: 'NVDA', shares: 10, price: 180 }) } as unknown as NextRequest);
+    const send = () => POST(asked({ side: 'buy', symbol: 'NVDA', shares: 10, price: 180 }));
     // What the Supabase client gives when the connection drops: no throw, and an error with an empty code.
     rpc.mockResolvedValueOnce({ data: null, error: { message: 'TypeError: fetch failed', code: '' } });
     const lost = await send();
@@ -163,5 +167,10 @@ describe('POST /api/trades', () => {
     expect((await post({ notional: 1, shares: 5, price: 120, tradedOn: '2026-12-11', timezone: 'Australia/Sydney' })).ok).toBe(true);
     expect((await post({ notional: 1, shares: 5, price: 120, tradedOn: '2026-12-12', timezone: 'Australia/Sydney' })).ok).toBe(false);
     vi.useRealTimers();
+  });
+
+  it('keeps no more than 2,000 characters of the sentence a buy was typed as', async () => {
+    expect((await post({ shares: 5, price: 120, rawText: 'b'.repeat(3000), source: 's'.repeat(90) })).ok).toBe(true);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_raw_text: 'b'.repeat(2000), p_source: 's'.repeat(40) });
   });
 });

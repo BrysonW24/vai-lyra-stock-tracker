@@ -19,7 +19,7 @@ from typing import Any
 
 from postgrest.types import ReturnMethod
 
-from workers.scout.attach import LABEL_RULE, SUMMARY_CHARS, attach, build_index, symbol_theme_map
+from workers.scout.attach import LABEL_RULE, REPO_ROOT, SUMMARY_CHARS, attach, build_index, symbol_theme_map
 from workers.scout.providers import ScoutItem
 from workers.scout.theme_phrases import BROAD_COMPANIES, ORDINARY_PHRASES
 from workers.stock_scanner.supabase_repo import every_row
@@ -33,13 +33,8 @@ STOPPED_AFTER_DAYS = 30
 
 # The only feeds counted, marked, or recounted from stored stories: their terms have been read and allow it (US
 # government work, or an open licence). Any other feed is left out, a new one included, until its terms are settled
-# and it is added here.
-COUNTED = frozenset({
-    "rss-cisa-advisories",
-    "rss-eia-today-in-energy",
-    "rss-nasa-news-releases",
-    "rss-robohub",
-})
+# and it is added to src/lib/news/counted-feeds.json, which the screens read too.
+COUNTED = frozenset(feed["id"] for feed in json.loads((REPO_ROOT / "src" / "lib" / "news" / "counted-feeds.json").read_text()))
 # The row that holds a day's total over the feeds read that day, each story once.
 ALL_FEEDS = "all"
 
@@ -131,6 +126,30 @@ def counted_rows(
     ]
 
 
+def stored_stories(client: Any, since: str) -> tuple[list[dict[str, Any]], dict[str, set[str]]]:
+    """The stored stories the count is made from, published on or after `since`, and which counted feeds listed each
+    (story id -> feeds). A story a counted feed listed is here even when it is stored under a feed that is not counted."""
+    listed: dict[str, set[str]] = {}
+    for row in every_row(
+        lambda: client.table(STORY_FEEDS).select("story_id,source_id").in_("source_id", sorted(COUNTED)).order("story_id").order("source_id")
+    ):
+        listed.setdefault(row["story_id"], set()).add(row["source_id"])
+
+    def held(column: str, values: list[str]) -> list[dict[str, Any]]:
+        return every_row(
+            lambda: client.table("scout_items")
+            .select("id,source_id,title,summary,published_at,created_at")
+            .in_(column, values)
+            .gte("published_at", since)
+            .order("published_at")
+            .order("id")
+        )
+
+    own = held("source_id", sorted(COUNTED))
+    elsewhere = sorted(listed.keys() - {story["id"] for story in own})
+    return own + [story for start in range(0, len(elsewhere), 100) for story in held("id", elsewhere[start : start + 100])], listed
+
+
 def record(
     client: Any,
     items: list[ScoutItem],
@@ -167,28 +186,10 @@ def record(
     first_count = not client.table(TABLE).select("day").eq("lists", lists_version(exceptions)).lt("day", since).limit(1).execute().data
     if first_count:
         since = (today - timedelta(days=held_days - 1)).isoformat()
-    listed: dict[str, set[str]] = {}
-    for row in every_row(
-        lambda: client.table(STORY_FEEDS).select("story_id,source_id").in_("source_id", sorted(COUNTED)).order("story_id").order("source_id")
-    ):
-        listed.setdefault(row["story_id"], set()).add(row["source_id"])
-
-    def held(column: str, values: list[str]) -> list[dict[str, Any]]:
-        return every_row(
-            lambda: client.table("scout_items")
-            .select("id,source_id,title,summary,published_at,created_at")
-            .in_(column, values)
-            .gte("published_at", since)
-            .order("published_at")
-            .order("id")
-        )
-
-    own = held("source_id", sorted(COUNTED))
-    # A story a counted feed listed, stored under a feed that is not counted.
-    elsewhere = sorted(listed.keys() - {story["id"] for story in own})
-    stories = own + [story for start in range(0, len(elsewhere), 100) for story in held("id", elsewhere[start : start + 100])]
+    stories, listed = stored_stories(client, since)
     read: dict[tuple[str, str], dict[str, Any]] = {}
     if first_count:
+        own = [story for story in stories if story["source_id"] in COUNTED]
         read = {key: {"newest_on": day.isoformat(), "recounted": True} for key, day in days_with_new_stories(own).items() if key[0] >= since}
     marked = every_row(
         lambda: client.table(TABLE).select("day,source_id,newest_on,recounted").gte("day", since).order("day").order("source_id")

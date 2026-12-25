@@ -87,6 +87,18 @@ describe('HoldingsEditor', () => {
     expect(screen.queryByText('Could not read your holdings.')).toBeNull();
   });
 
+  it('says the read failed, not that the book is empty, when the account could not be read', async () => {
+    render(<HoldingsEditor data={{ ...account([]), unavailable: true } as unknown as DashboardData} />);
+    expect(await screen.findByText('Could not read your holdings.')).toBeTruthy();
+    expect(screen.queryByText('No holdings yet.')).toBeNull();
+  });
+
+  it('still says an account with nothing in it has no holdings yet', async () => {
+    render(<HoldingsEditor data={account([])} />);
+    expect(await screen.findByText('No holdings yet.')).toBeTruthy();
+    expect(screen.queryByText('Could not read your holdings.')).toBeNull();
+  });
+
   it('adds a holding on Look around without a request, where the account could only say sign in', async () => {
     document.cookie = 'lyra_demo=1';
     reply({ ok: false, error: 'Sign in to save your portfolio.' });
