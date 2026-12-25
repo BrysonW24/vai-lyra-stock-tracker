@@ -1,3 +1,4 @@
+import { nobodySignedIn } from '@/lib/auth/sign-in-check';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { findingsFromEvents, type FindingLifecycle, type NotificationEventRow } from './from-events';
 import type { Finding } from './types';
@@ -30,8 +31,7 @@ export async function getLiveFindings(limit = 50): Promise<LiveFindings> {
     if (!supabase) return empty;
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError?.name === 'AuthRetryableFetchError') return failed;
-    if (!userData.user) return empty;
+    if (!userData.user) return nobodySignedIn(userError) ? empty : failed;
 
     const { data: events, error } = await supabase
       .from('notification_events')

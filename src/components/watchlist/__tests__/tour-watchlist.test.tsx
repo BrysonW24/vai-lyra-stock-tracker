@@ -49,6 +49,8 @@ describe('Watchlist on Look around', () => {
     for (const row of document.querySelectorAll('[aria-expanded="false"]')) fireEvent.click(row);
     expect(screen.queryByRole('button', { name: /Edit watch rule|Stop watching|Alert me/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(/your level is|your 75/i);
+    // The mark keeps a reader sent to the form by a link in place while the prices above load (HashLinkHistory).
+    expect(document.querySelector('#watch-rule[data-holds-place]')).not.toBeNull();
   });
 
   it('a name added here is kept on this device, and the list is then the visitor\'s own with no sample left', async () => {

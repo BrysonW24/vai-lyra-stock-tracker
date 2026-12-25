@@ -75,10 +75,10 @@ describe('/saved close day', () => {
 });
 
 describe('the day a saved price was from', () => {
-  const show = (item: Partial<Parameters<typeof toggleSave>[0]>, current: Record<string, CurrentSnapshot> = read) => {
+  const show = (item: Partial<Parameters<typeof toggleSave>[0]>, current: Record<string, CurrentSnapshot> = read, mode: 'solo' | 'supabase' = 'solo') => {
     // Tapped on Sunday 13 December in Sydney.
     toggleSave({ symbol: 'AAA', kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: '2026-12-13T01:00:00Z', ...item });
-    return render(<ResearchQueueView current={current} watchlist={[]} mode="solo" />).container.textContent;
+    return render(<ResearchQueueView current={current} watchlist={[]} mode={mode} />).container.textContent;
   };
 
   it("names the price's own session, not the day of the tap", () => {
@@ -89,6 +89,25 @@ describe('the day a saved price was from', () => {
 
   it('gives no day to a save from before the day was kept', () => {
     expect(show({})).toMatch(/When saved(?!,)/);
+  });
+
+  it('on an account, gives no score change when only one of the two scores is on daily prices', () => {
+    const day = '2026-12-15';
+    const daily = { AAA: { ...read.AAA!, scoreDay: day } };
+    expect(show({ savedScoreDay: '2026-12-11' }, daily, 'supabase')).toContain('score +12');
+    for (const [item, now] of [[{ savedScoreDay: '2026-12-11' }, read], [{}, daily]] as const) {
+      cleanup();
+      window.localStorage.clear();
+      const text = show(item, now, 'supabase');
+      expect(text).toContain('score n/a');
+      expect(text).not.toContain('score +12');
+    }
+  });
+
+  it('on Solo, where every score is daily, keeps the change of a save from before the day was kept', () => {
+    const text = show({}, { AAA: { ...read.AAA!, scoreDay: '2026-12-15' } }, 'solo');
+    expect(text).toContain('score +12');
+    expect(text).not.toContain('score n/a');
   });
 
   it('says which close the score counts to beside a price from an open session', () => {

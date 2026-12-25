@@ -1,0 +1,11 @@
+{
+  "title": "Share splits and fees counted properly",
+  "highlights": [
+    "A pretend trade in a share that has since split is now counted properly: 10 shares bought at US$100 are 100 at US$10 after a 10-for-1 split. That goes for Did it pay, your goal card and your practice account.",
+    "When Lyra can't read a share's splits, it says the result is not known. You can still sell, and no made-up loss is saved.",
+    "With holdings in two currencies, Portfolio now says the gain uses today's exchange rate for what you paid too, so it leaves out what the rate itself has done. The cost is named as at today's rate.",
+    "On a device without an account, the fee on a new sale is no longer added to the cost of the shares you keep.",
+    "If you have sold part of a holding, Portfolio now says why your return and Since you bought can differ."
+  ],
+  "bump": "patch"
+}

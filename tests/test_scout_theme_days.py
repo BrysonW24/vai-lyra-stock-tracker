@@ -208,8 +208,8 @@ def test_a_story_stored_under_a_feed_that_is_not_counted_still_counts_for_the_on
 
 
 def test_the_cap_never_cuts_a_story_the_count_needs(monkeypatch):
-    items = [item("rss-techcrunch", "2026-12-24T09:00:00+00:00", f"Story {n}") for n in range(3)]
     now = datetime.now(timezone.utc)
+    items = [item("rss-techcrunch", (now - timedelta(hours=1)).isoformat(), f"Story {n}") for n in range(3)]
     needed = ScoutItem(id="needed", source_id=NASA, source_kind="rss", url=None, title="Late", summary="", published_at=now - timedelta(days=3))
     old = ScoutItem(id="old", source_id=NASA, source_kind="rss", url=None, title="Old", summary="", published_at=now - timedelta(days=20))
     monkeypatch.setattr(scout, "MAX_ITEMS_PER_RUN", 1)

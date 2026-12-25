@@ -115,6 +115,16 @@ describe('a book in two currencies with the day\'s exchange rate', () => {
     expect(apart.whole).toBe(false);
   });
 
+  it('says what a gain at one day\'s rate leaves out, and only when such a gain is in it', () => {
+    // 1,000 US dollars paid is counted as 1,538.46 at today's 1.5385, whatever the rate was on the day.
+    const said = "Your gain uses today's exchange rate for what you paid as well, so it leaves out what the rate itself has done since you bought.";
+    expect(bookTotals(holdings, 'AUD', 0, fx).rateNote).toBe(said);
+    // One currency, no rate, or no cost saved for the converted holding: there is no such gain.
+    expect(bookTotals(holdings.slice(0, 1), 'USD', 0, fx).rateNote).toBeNull();
+    expect(bookTotals(holdings, 'AUD', 0, null).rateNote).toBeNull();
+    expect(bookTotals(holdings.map((h) => (h.symbol === 'NVDA' ? { ...h, averagePrice: 0 } : h)), 'AUD', 0, fx).rateNote).toBeNull();
+  });
+
   it('works the other way, into US dollars', () => {
     const book = bookTotals(holdings, 'USD', 0, fx);
     expect(book.value).toBeCloseTo(1388.1 + 4500 * 0.65, 2);

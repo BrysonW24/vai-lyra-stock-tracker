@@ -10,6 +10,7 @@ import { markSourceWords, rateSourceWords } from '@/lib/mark-price';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
 import { beforeCurrencyCostWords, closedBeforeCurrencyCostWords } from '@/lib/trading/currency-cost-words';
+import { SPLITS_UNREAD_HELD, whyNoTotal } from '@/lib/trading/no-total-words';
 import { PaperAccountCharts } from './PaperAccountCharts';
 import type { Account } from './paper-bot-types';
 
@@ -48,6 +49,7 @@ export function PaperAccountPanel({ account, closing, loading, stale, onClosePos
   const [confirm, setConfirm] = useState<string | null>(null);
   const hasTrades = hasPaperTrades(account);
   const missing = account?.positions.some(p => p.priceMissing);
+  const splitsUnread = account?.positions.some(p => p.splitsUnread);
   // Where the prices and the rate are from, and their day: on the page with the figures, not behind a press.
   const prices = account?.positions.some(p => !p.priceMissing) ? markSourceWords(account.priceSessions ?? []) : null;
   const left = account?.notCounted;
@@ -69,7 +71,7 @@ export function PaperAccountPanel({ account, closing, loading, stale, onClosePos
     <div className="px-1">
       <HeadlineFigure label="Total pretend money" value={!account ? '...' : left ? 'No total' : cash(account.equity)}
         note={!account ? loading ? 'Reading your practice account…' : 'Could not read the practice account. Retrying…'
-          : left ? `Lyra has no exchange rate for ${left.join(', ')} right now, so nothing is added up.` : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Pretend money to practise with.'}
+          : left ? `Lyra ${whyNoTotal(account)} right now, so nothing is added up.` : splitsUnread ? SPLITS_UNREAD_HELD : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Pretend money to practise with.'}
         tone={left ? 'flat' : gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
         change={hasTrades && !missing && !left ? `${signed(gain)}${pct} since you started` : undefined} />
     </div>
@@ -89,7 +91,7 @@ export function PaperAccountPanel({ account, closing, loading, stale, onClosePos
           <summary className="flex min-h-[56px] cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
             <TickerLogo symbol={p.symbol} size={34} />
             <span className="flex-1"><strong>{p.symbol}</strong><span className="block text-sub text-ink-3">{p.quantity} at {sharePrice(p.avgEntryPrice, p.currency)}</span></span>
-            <span className="text-right tabular-nums">{p.priceMissing ? 'No price yet' : <><b>{p.notCounted ? wholeMoneyNamed(p.marketValue, p.currency) : cash(p.marketValue)}</b>
+            <span className="text-right tabular-nums">{p.splitsUnread ? 'Not known' : p.priceMissing ? 'No price yet' : <><b>{p.notCounted ? wholeMoneyNamed(p.marketValue, p.currency) : cash(p.marketValue)}</b>
               <span className={`block text-sub ${p.unrealisedPnl < 0 ? 'text-negative' : 'text-positive'}`}>{p.unrealisedPnlPct > 0 ? '+' : ''}{p.unrealisedPnlPct}%</span></>}</span>
           </summary>
           <div className="space-y-2 pb-3 text-sub">
@@ -115,7 +117,7 @@ export function PaperAccountPanel({ account, closing, loading, stale, onClosePos
         <OpeningRow name="Account over time" icon={BarChart3} group="practice">
           <p>{account.fillCount} fills · {account.dataSource === 'persisted' ? 'Saved' : 'Session only'}</p>
           <KeyValueLine label="Invested" value={left ? 'No total' : cash(account.totalInvested)} />
-          <KeyValueLine label="Unrealised" value={left ? 'No total' : missing ? 'Price missing' : signed(account.unrealisedPnl, 2)} />
+          <KeyValueLine label="Unrealised" value={left ? 'No total' : splitsUnread ? 'Not known' : missing ? 'Price missing' : signed(account.unrealisedPnl, 2)} />
           {account.rates?.map(r => <KeyValueLine key={r.from} label={`${wholeMoneyNamed(1, r.from)} counted as`} value={`${r.rate.toFixed(4)} ${r.to}, ${dayMonth(r.session)}`} />)}
           <PaperAccountCharts positions={account.positions.filter(p => !p.notCounted)} totalMarketValue={account.marketValue} equityCurve={account.equityCurve} startingEquity={account.startingEquity} currency={account.currency} />
         </OpeningRow>

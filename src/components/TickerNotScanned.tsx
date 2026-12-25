@@ -9,7 +9,7 @@ import { SourceLink } from '@/components/SourceLink';
 import { HeadlineFigure, ICON, ListCard, PlainRow, SourceLine, kitLabelClass } from '@/components/ScreenKit';
 import { endedListing } from '@/lib/ended-listings';
 import { dayInWords } from '@/lib/local-day';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import type { MarketQuote } from '@/lib/market/quote';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 import { NotScannedPrice, type Lookup } from '@/components/NotScannedPrice';
@@ -167,12 +167,12 @@ export function TickerNotScanned({
 function knownPrice(symbol: string, asxClose: MarketQuote | null | undefined, read: Lookup | null): KnownPrice | null {
   if (asxClose) {
     if (asxClose.price === null || !asxClose.sessionDate) return null;
-    return { figure: formatCurrency(asxClose.price, 'AUD'), when: `${asxClose.olderClose ? 'Last checked ASX close' : 'ASX close'}, ${dayInWords(asxClose.sessionDate)}`, source: asxClose.source ?? 'EODHD', href: null };
+    return { figure: formatSharePrice(asxClose.price, 'AUD'), when: `${asxClose.olderClose ? 'Last checked ASX close' : 'ASX close'}, ${dayInWords(asxClose.sessionDate)}`, source: asxClose.source ?? 'EODHD', href: null };
   }
   if (!read?.valid || typeof read.price !== 'number' || read.price <= 0 || !read.currency) return null;
   const source = read.source ?? 'Yahoo Finance';
   return {
-    figure: formatCurrency(read.price, read.currency),
+    figure: formatSharePrice(read.price, read.currency),
     when: read.sessionDate ? `Exchange close, ${dayInWords(read.sessionDate)}` : read.asOf ? <>Market price at <LocalTime iso={read.asOf} /></> : 'Price date unavailable',
     source,
     href: source === 'EODHD' ? null : `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`,

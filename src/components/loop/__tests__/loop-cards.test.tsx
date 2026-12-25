@@ -14,6 +14,13 @@ const tryIt = (symbol: string) => <button type="button">Try it with pretend mone
 /** What a card is made of, without its figures: each part under its head, by tag and look. A chart counts as one part. */
 const shape = (element: Element) => [...element.querySelectorAll(':scope > div > *')].map((each) => `${each.tagName}.${each.getAttribute('class') ?? ''}`).join(' | ');
 
+it('gives every row at a card\'s edge the same side margin as the figures under it', () => {
+  render(<><LoopGoalCard goal={LOOP_EXAMPLE_GOAL.ahead} /><LoopIdeaCard read={LOOP_EXAMPLE_IDEA} trying={false} action={tryIt} /></>);
+  const parts = [...document.querySelectorAll('[data-loop-card] > *')];
+  expect(parts.length).toBeGreaterThan(4);
+  for (const part of parts) expect(part.className.split(' '), part.className).toContain('px-[16px]');
+});
+
 describe('your goal', () => {
   it('is marked Real, with the gap, the day it was set and one bar against the path', () => {
     render(<LoopGoalCard goal={LOOP_EXAMPLE_GOAL.ahead} />);

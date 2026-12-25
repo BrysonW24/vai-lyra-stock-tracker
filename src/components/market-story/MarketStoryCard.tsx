@@ -5,6 +5,7 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, Newspaper, RotateCw, Sparkles } from 'lucide-react';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { composeStory, noteText } from '@/lib/market-story/compose';
 import { formatInZone } from '@/lib/market-story/zone';
 import { figuresSession } from '@/lib/market-story/figure-day';
@@ -239,6 +240,8 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
             {story.beats.map((beat) => (
               <BeatCard key={beat.beat} beat={beat} story={story} />
             ))}
+            {/* Your names are told by their score. On Home the line is in the page's foot. */}
+            {story.beats.some((beat) => beat.facts.some((fact) => fact.kind === 'name_read' && typeof fact.values.score === 'number')) && <ScoreLabel />}
             {story.notes.map((note) => (
               <p key={note} className="text-xs text-ink-2">{note}</p>
             ))}

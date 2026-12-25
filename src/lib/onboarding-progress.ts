@@ -67,8 +67,8 @@ export async function settleBrought(): Promise<void> {
   let none = false;
   try {
     const response = await fetch('/api/onboarding', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
-    const body = (await response.json()) as { ok?: boolean; profile?: unknown; strategy?: unknown };
-    none = response.ok && body?.ok === true && body.profile === null && !body.strategy;
+    const body = (await response.json()) as { ok?: boolean; profile?: unknown; strategy?: unknown; strategyUnread?: boolean };
+    none = response.ok && body?.ok === true && body.profile === null && !body.strategy && !body.strategyUnread;
   } catch {
     /* not known, so it is not brought */
   }

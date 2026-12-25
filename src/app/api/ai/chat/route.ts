@@ -467,6 +467,9 @@ export async function POST(request: NextRequest) {
       }
       const userConstraints = await getUserConstraints().catch(() => null);
       const savedCurrency = userConstraints?.baseCurrency || soloContext?.capital?.baseCurrency || null;
+      if (userConstraints?.unread) {
+        return NextResponse.json({ ok: true, text: 'Your cash and currency could not be loaded, so this trade was not logged.', suggestions: [] });
+      }
       if (userConstraints && !userConstraints.baseCurrency) {
         // Signed in with none saved: confirming would log against cash the database reads as US dollars, so decline.
         return NextResponse.json({ ok: true, text: "Your currency isn't set, so this trade was not logged.", suggestions: [], link: { href: '/onboarding?beat=capital&only=1', label: 'Set your currency' } });

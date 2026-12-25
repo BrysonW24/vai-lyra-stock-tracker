@@ -189,7 +189,7 @@ function IdeaRow({ trade, now }: { trade: PretendTrade; now: Date }) {
             .map((step) => (
               <Line key={step.days} name={`After ${step.days} days`} move={step.move} words={stepWords(step, now)} />
             ))}
-          {trade.sold ? <Line name={`Sold ${dayOf(trade.sold.on, now, true)}`} move={trade.sold.move} words="No price" /> : null}
+          {trade.sold ? <Line name={`Sold ${dayOf(trade.sold.on, now, true)}`} move={trade.sold.move} words={trade.sold.splitsUnread ? 'Not known' : 'No price'} /> : null}
           <LevelLine name="Target" level={trade.target} money={money} now={now} />
           <LevelLine name="Stop" level={trade.stop} money={money} now={now} />
           {/* The same trade as a picture, on its own page. The address holds the trade's id: no stock and no person. */}

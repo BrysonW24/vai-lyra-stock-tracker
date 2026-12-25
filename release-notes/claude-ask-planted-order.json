@@ -1,0 +1,7 @@
+{
+  "title": "Text from other sites is checked more carefully",
+  "highlights": [
+    "Lyra checks headlines and web pages more carefully before it uses them."
+  ],
+  "bump": "patch"
+}

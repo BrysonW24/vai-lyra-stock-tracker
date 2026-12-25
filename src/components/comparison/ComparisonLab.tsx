@@ -7,6 +7,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { hourlyMark } from '@/components/HourlyBarsMark';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { DataMark } from '@/components/phone/DataLabel';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { TAP } from '@/lib/tap';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
@@ -239,6 +240,7 @@ function TopScore({ names }: { names: SignalRow[] }) {
           {unscored.join(' and ')} {unscored.length > 1 ? 'are' : 'is'} not scored yet, so {unscored.length > 1 ? 'they are' : 'it is'} left out.
         </p>
       ) : null}
+      <ScoreLabel />
     </>
   );
 }
