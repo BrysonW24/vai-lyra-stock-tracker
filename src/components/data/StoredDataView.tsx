@@ -189,6 +189,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
                               {spec.columns.map((c) => (
                                 <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? cell(spec.table, c.key, row[c.key], row.region, row.subject, indexes)}</p>
                               ))}
+                              {typeof row.market_cap_note === 'string' && <p className="text-ink-3">{row.market_cap_note}</p>}
                               {spec.rowProvenance && (
                                 <SourceLink
                                   name={typeof row.source_name === 'string' && row.source_name ? row.source_name : 'Source unspecified'}
