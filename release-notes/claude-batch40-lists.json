@@ -1,0 +1,8 @@
+{
+  "title": "The two PIN pages and a pretend trade's page are counted by their kind",
+  "highlights": [
+    "Visits to the Forgot your PIN pages are now counted as those pages, not as other.",
+    "An error on a pretend trade's page is now reported by the page's kind, never with the trade's own address."
+  ],
+  "bump": "patch"
+}
