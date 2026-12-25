@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { SourceLine } from '@/components/ScreenKit';
 import { dayLabel } from '@/lib/local-day';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { priceSources } from '@/lib/price-as-of';
 import { isKnown } from '@/lib/score-words';
 import type { CommandSectionNode } from '@/components/CommandLayout';
@@ -95,6 +96,8 @@ export function HomeFootLink({ data, also = [], ...options }: { data?: Dashboard
   return (
     <div className="px-1 pt-1" data-home-foot>
       <SourceLine lines={[...lines, ...reasons]} />
+      {/* Home says once what the score is worth, here with its sources: the cards above carry no line of their own. */}
+      <ScoreLabel />
     </div>
   );
 }

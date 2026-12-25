@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { scoreLabel, SCORE_LABEL_OPENS } from '@/lib/score-label';
+import { Tag } from '@/components/ScreenKit';
+import { scoreLabel, scoreTag, SCORE_LABEL_OPENS } from '@/lib/score-label';
 import type { PassMark } from '@/lib/score-test';
 
 /** The verdict alone: this read never makes the server measure the record. See `?mark=1` in api/track-record. */
@@ -30,6 +31,33 @@ export function forgetMarkRead(): void {
   markRead = null;
 }
 
+/** The verdict as the page's one read gives it; null until it is read, or when it cannot be. */
+function useMark(given?: PassMark | null): PassMark | null {
+  const [read, setRead] = useState<PassMark | null>(null);
+  useEffect(() => {
+    if (given !== undefined) return;
+    let live = true;
+    void readMark().then((found) => live && setRead(found));
+    return () => {
+      live = false;
+    };
+  }, [given]);
+  return given !== undefined ? given : read;
+}
+
+/**
+ * The short tag beside the title of a card that is the Strong list (src/lib/score-label.ts): "Reading list" until
+ * the score passes its test. It is words only, never a link: the page's one full line, at its foot, opens Track Record.
+ */
+export function ScoreTag({ mark }: { mark?: PassMark | null }) {
+  const { words, passed } = scoreTag(useMark(mark));
+  return (
+    <span data-score-tag={passed ? 'passed' : 'not-proven'}>
+      <Tag kind={passed ? 'good' : 'plain'}>{words}</Tag>
+    </span>
+  );
+}
+
 /**
  * The one line beside a score, the Strong list or a rise rate (src/lib/score-label.ts), linking to Track Record.
  *
@@ -39,17 +67,7 @@ export function forgetMarkRead(): void {
  * It is a link, so it is never drawn inside another link. `mark` is for a caller that already holds the verdict.
  */
 export function ScoreLabel({ mark, className = '' }: { mark?: PassMark | null; className?: string }) {
-  const [read, setRead] = useState<PassMark | null>(null);
-  useEffect(() => {
-    if (mark !== undefined) return;
-    let live = true;
-    void readMark().then((found) => live && setRead(found));
-    return () => {
-      live = false;
-    };
-  }, [mark]);
-
-  const { words, passed } = scoreLabel(mark !== undefined ? mark : read);
+  const { words, passed } = scoreLabel(useMark(mark));
   return (
     <p data-score-label={passed ? 'passed' : 'not-proven'} className={`flex h-11 items-center text-xs leading-4 text-ink-3 ${className}`}>
       <Link href="/track-record" prefetch={false} aria-label={`${words.replace(/\.$/, '')}. ${SCORE_LABEL_OPENS}`} className="inline-flex h-11 items-center text-blue-info underline underline-offset-2">

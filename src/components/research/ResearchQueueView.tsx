@@ -156,7 +156,6 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
                 <>
                   <Snapshot label={savedLabel(item)} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} scoreDay={otherDay(item.savedScoreDay, item.savedPriceFinal)} />
                   <Snapshot label={nowLabel(item.symbol, cur, closeDay)} symbol={item.symbol} score={cur?.score ?? undefined} price={cur?.close} scoreDay={otherDay(cur?.scoreDay, cur?.priceFinal)} />
-                  {(Number.isFinite(item.savedScore) || Number.isFinite(cur?.score)) && <ScoreLabel />}
                   {priceSince != null && splitSinceSaved(item.symbol, item.savedAt, history, cur?.closeAt) && (
                     <p className="text-xs text-ink-3">A share split since then is counted in the change, not in these two prices.</p>
                   )}
@@ -176,6 +175,8 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
           );
         })}
       </ListCard>
+      {/* An opened row shows the score when saved and now. Said once for the list, never on each row. */}
+      {items.some((item) => Number.isFinite(item.savedScore) || Number.isFinite(current[item.symbol]?.score)) && <ScoreLabel />}
       <SourceLine words={`${ON_THIS_DEVICE} ${closeDay ? `Scores at the last close, ${closeDay}, from Yahoo Finance prices.` : 'Scores from the latest available scan of Yahoo Finance prices.'}`} href={howItWorks('watchlistPortfolio')} />
     </>
   );

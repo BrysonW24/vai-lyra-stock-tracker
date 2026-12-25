@@ -27,6 +27,17 @@ export const SCORE_LABEL: Record<PassMark, string> = {
   too_early: SCORE_NOT_PROVEN,
 };
 
+/**
+ * The short tag beside the title of a card that is the Strong list itself, where a line would be too much writing.
+ * The full line is one tap away, at the foot of the same page.
+ */
+export const SCORE_TAG_NOT_PROVEN = 'Reading list';
+export const SCORE_TAG_PASSED = 'Test passed so far';
+
+export function scoreTag(mark: PassMark | null | undefined): ScoreLabelWords {
+  return mark === 'passed' ? { words: SCORE_TAG_PASSED, passed: true } : { words: SCORE_TAG_NOT_PROVEN, passed: false };
+}
+
 /** What a screen reader is told the link is. */
 export const SCORE_LABEL_OPENS = 'Open Track Record';
 

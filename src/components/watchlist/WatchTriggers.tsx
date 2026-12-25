@@ -31,7 +31,6 @@ import { companyLine } from '@/lib/group-names';
 import { dayLabel } from '@/lib/local-day';
 import { scanTimeWords, priceSources, sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
-import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 interface Props {
   /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
@@ -55,7 +54,6 @@ function Card({ children, closeDay, from, soloMode, awayWhileAdding = false }: {
   return (
     <>
       {awayWhileAdding && adding ? null : <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>}
-      <ScoreLabel />
       <WatchlistSource closeDay={closeDay} from={from} soloMode={soloMode} />
     </>
   );

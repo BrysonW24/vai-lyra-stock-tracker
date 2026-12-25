@@ -1,7 +1,8 @@
 {
-  "title": "The reading-list line is on more screens",
+  "title": "The reading-list line, once on each page",
   "highlights": [
-    "The line that says the Strong list is a reading list now also sits on Home under Names you watch, What to check next and Recent setup changes.",
-    "It is also on Updates, an opened calendar event, the Markets charts, an opened Wire item, a Learn example, your portfolio table, Saved, Strategy lab and Trades, wherever the score is shown."
+    "Home now says once, at its foot beside the sources, that the Strong list is a reading list, not yet shown to beat the average stock. Ones to watch carries a short Reading list tag beside its title, and the other Home cards no longer repeat the line.",
+    "The line is also on Updates, an opened calendar event, the Markets charts, an opened Wire item, a Learn example, your portfolio table, Saved, Strategy lab and Trades, once on each.",
+    "The watchlist no longer says it a second time."
   ]
 }

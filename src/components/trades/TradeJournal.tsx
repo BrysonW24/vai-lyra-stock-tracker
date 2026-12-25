@@ -150,7 +150,6 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           ? `Engine when you wrote it: score ${Math.round(saved.engineScore)}, ${(saved.engineStatus ?? 'no status').replaceAll('_', ' ')}.`
           : 'No engine reading was recorded.'}
       </p>
-      {saved.engineScore !== null && <ScoreLabel />}
       {due && <p className="text-xs leading-4 text-ink-2">
         {outcomes.map((outcome) => {
           const value =
@@ -247,6 +246,8 @@ export function TradeJournal({ trades }: { trades: Trade[] }) {
           ))}
         </ul>
       )}
+      {/* A reason is kept with the score at the time. Said once under the log, never on each entry. */}
+      {reasons?.some((r) => r.engineScore !== null && trades.some((trade) => trade.id === r.tradeLogId)) && <ScoreLabel />}
       {/* Solo's page says this once, under the log. An account's page does not, so a reason kept here says so. */}
       {reasons && owner && !account && <p className="mt-2 text-xs leading-4 text-ink-3">Saved on this device only.</p>}
     </section>

@@ -18,7 +18,6 @@ import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { NO_COST, currencyOf, hasCost, onePerName, rowWeightText, splitCaveat } from '@/lib/portfolio-totals';
 import { changeText, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
-import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Rows on Home: three at most (home-widgets-money.html). The rest are a tap away on Portfolio. */
 export const HOLDINGS_ON_HOME = 3;
@@ -126,7 +125,6 @@ function Opened({
         label="Setup score"
         value={signal && isKnown(signal.score) ? `${scoreText(signal.score)} ${changeText(signal.scoreDelta, signal.score)}`.trim() : NO_SCORE_YET}
       />
-      {signal && isKnown(signal.score) ? <ScoreLabel /> : null}
       <KeyValueLine label="Risk" value={holding.riskState.replaceAll('_', ' ')} />
       <KeyValueLine label="Read" value={holding.suggestedAction} />
       {signal ? (
@@ -153,7 +151,7 @@ function Opened({
                       />
                     ),
                   },
-                  { key: 'setup', label: 'Setup', color: 'amber', node: <HoldingSetupSlide signal={signal} holding={holding} ticker={ticker} scoreLabel={false} /> },
+                  { key: 'setup', label: 'Setup', color: 'amber', node: <HoldingSetupSlide signal={signal} holding={holding} ticker={ticker} /> },
                   { key: 'intel', label: 'News', color: 'green', node: <HoldingIntelSlide symbol={signal.symbol} intel={intel} pageMode={pageMode} /> },
                 ]}
               />

@@ -39,6 +39,7 @@ import { ResearchQueueView } from '@/components/research/ResearchQueueView';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { SimpleScores } from '@/components/simple/SimpleScores';
+import { HomeFootLink } from '@/components/simple/SimpleHome';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { SimpleSignals } from '@/components/simple/SimpleSignals';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
@@ -46,16 +47,15 @@ import { StrategyLab } from '@/components/strategy/StrategyLab';
 import { SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
-import { forgetMarkRead, MARK_URL, ScoreLabel } from '@/components/track-record/ScoreLabel';
+import { forgetMarkRead, MARK_URL, ScoreLabel, ScoreTag } from '@/components/track-record/ScoreLabel';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SessionRows } from '@/components/updates/SessionRows';
-import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
 import { demoDashboardData } from '@/lib/demo-data';
 import { getModule } from '@/lib/education';
 import { toggleSave } from '@/lib/research-queue';
 import { computeGoalProgress } from '@/lib/goal';
-import { SCORE_NOT_PROVEN, SCORE_PASSED, scoreLabel } from '@/lib/score-label';
+import { SCORE_NOT_PROVEN, SCORE_PASSED, SCORE_TAG_NOT_PROVEN, SCORE_TAG_PASSED, scoreLabel } from '@/lib/score-label';
 import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import type { PassMark } from '@/lib/score-test';
 import type { DashboardData, PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
@@ -86,11 +86,8 @@ interface Shown {
 
 /** Every screen that carries the label, by the file that draws the score, each as a person would meet it. */
 const LABELLED: Record<string, (() => ReactElement) | Shown> = {
-  'src/components/simple/SimpleSetups.tsx': () => <SimpleSetups data={account} />,
-  'src/components/simple/SimpleScores.tsx': () => <SimpleScores data={account} />,
-  'src/components/PrimeSetupsBoard.tsx': () => <PrimeSetupsBoard signals={[strong('AAA', { rsi: 42, macdState: 'improving', histDelta: 0.3, distanceFromLow: 4, volumeRatio: 1.6, priceVsSma200: 3 })]} />,
-  'src/components/simple/SimpleHoldings.tsx': () => <SimpleHoldings holdings={[holding]} signals={SIGNALS} tickers={demoDashboardData.tickers} />,
-  'src/components/HoldingSetupSlide.tsx': () => <HoldingSetupSlide signal={SIGNALS[0]!} holding={holding} />,
+  // Home says it once, in its foot, with its sources.
+  'src/components/simple/SimpleHome.tsx': () => <HomeFootLink data={account} />,
   'src/components/GoalCockpit.tsx': () => (
     <GoalCockpit
       goal={computeGoalProgress({ equity: 10_000, investedBasis: 9_000, currency: 'USD', cashAvailable: 500, monthlyContribution: 200, targetAmount: 50_000, primaryGoal: null } as Parameters<typeof computeGoalProgress>[0])}
@@ -98,15 +95,12 @@ const LABELLED: Record<string, (() => ReactElement) | Shown> = {
     />
   ),
   'src/components/radar/RadarList.tsx': () => <RadarList signals={SIGNALS} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />,
+  // An opened name is its own view: the list and its line are gone, so the view carries the line itself.
   'src/components/radar/WhyItScored.tsx': () => <WhyItScored signal={SIGNALS[0]!} record={null} />,
   'src/components/tickers/WhyOneToWatch.tsx': () => <WhyOneToWatch signal={SIGNALS[0]!} mode="supabase" />,
   'src/components/tickers/ScoreDetail.tsx': () => <SetupReadPanel signal={SIGNALS[0]!} solo={false} />,
   'src/components/tickers/SetupScorecard.tsx': () => <SetupScorecard signal={SIGNALS[0]!} />,
-  'src/components/watchlist/WatchTriggers.tsx': () => <WatchTriggers rows={[watched]} signals={SIGNALS} soloMode={false} />,
   'src/components/watchlist/WatchlistCounts.tsx': () => <WatchlistCounts rows={[watched]} />,
-  'src/components/simple/SimpleWatching.tsx': () => <SimpleWatching data={{ ...account, watchlist: [watched] } as DashboardData} />,
-  'src/components/simple/SimpleCheckNext.tsx': () => <SimpleCheckNext signals={SIGNALS} portfolio={[]} watchlist={[]} />,
-  'src/components/simple/SimpleSignals.tsx': () => <SimpleSignals data={{ ...account, signals: [strong('AAA', { score: 91, scoreDelta: 20 }), strong('BBB', { score: 84, scoreDelta: 12 })] } as DashboardData} />,
   'src/components/updates/SessionRows.tsx': () => (
     <SessionRows closed={false} view={{ names: 3, up: 2, down: 1, flat: 0, middle: 0.4, strong: [{ symbol: 'AAA', company: 'Triple A', group: 'Chips', score: 91, isNew: true }], left: [], rises: [], falls: [], groups: [] }} />
   ),
@@ -152,9 +146,17 @@ async function show(file: string, mark: PassMark | null): Promise<HTMLElement> {
 
 /** Drawn only inside a labelled screen, which is where its label is. */
 const INSIDE: Record<string, string> = {
+  'src/components/simple/SimpleSetups.tsx': 'a Home card: the short tag beside its title, and the line once in Home\'s foot',
+  'src/components/simple/SimpleScores.tsx': 'a Home card: the line is once in Home\'s foot',
+  'src/components/PrimeSetupsBoard.tsx': 'a Home card: the line is once in Home\'s foot',
+  'src/components/simple/SimpleHoldings.tsx': 'a Home card: the line is once in Home\'s foot',
+  'src/components/HoldingSetupSlide.tsx': 'opened from a Home card: the line is once in Home\'s foot',
+  'src/components/simple/SimpleWatching.tsx': 'a Home card: the line is once in Home\'s foot',
+  'src/components/simple/SimpleCheckNext.tsx': 'a Home card: the line is once in Home\'s foot',
+  'src/components/simple/SimpleSignals.tsx': 'a Home card: the line is once in Home\'s foot',
+  'src/components/watchlist/WatchTriggers.tsx': 'the watchlist\'s table: the line is once, under the counts (WatchlistCounts)',
   'src/app/tickers/[symbol]/more/page.tsx': 'draws SetupReadPanel (ScoreDetail), which carries the label',
   'src/components/TickerDetail.tsx': 'draws WhyOneToWatch, which carries the label',
-  'src/components/simple/SimpleHome.tsx': 'draws SimpleSetups, which carries the label',
   'src/components/watchlist/LocalWatchRules.tsx': 'draws CountLine (WatchlistCounts), which carries the label',
   'src/components/tickers/ScanDeltaPanel.tsx': 'on the stock page More view, under SetupReadPanel',
 };
@@ -291,25 +293,97 @@ describe('every screen that shows the score carries the label', () => {
   }
 });
 
-describe('What to check next on Home', () => {
-  const loss = (symbol: string) => ({ symbol, unrealisedPnl: -900, marketValue: 2100, riskState: 'elevated' });
-  const strongName = [{ symbol: 'ZZZ', companyName: 'Zed', score: 91, status: 'strong_setup' as const }];
-  const card = (losses: string[]) => {
-    verdict('too_early');
-    return render(<SimpleCheckNext signals={strongName} portfolio={losses.map(loss)} watchlist={[]} />).container;
+describe('Home says it once', () => {
+  const cards: Record<string, () => ReactElement> = {
+    'Ones to watch': () => <SimpleSetups data={account} />,
+    'Scores at a glance': () => <SimpleScores data={account} />,
+    'Prime setups': () => <PrimeSetupsBoard signals={[strong('AAA', { rsi: 42, macdState: 'improving', histDelta: 0.3, distanceFromLow: 4, volumeRatio: 1.6, priceVsSma200: 3 })]} />,
+    'Your holdings': () => <SimpleHoldings holdings={[holding]} signals={SIGNALS} tickers={demoDashboardData.tickers} />,
+    'A holding\'s setup': () => <HoldingSetupSlide signal={SIGNALS[0]!} holding={holding} />,
+    'Names you watch': () => <SimpleWatching data={{ ...account, watchlist: [watched] } as DashboardData} />,
+    'What to check next': () => <SimpleCheckNext signals={SIGNALS} portfolio={[]} watchlist={[]} />,
+    'Recent setup changes': () => <SimpleSignals data={{ ...account, signals: [strong('AAA', { score: 91, scoreDelta: 20 }), strong('BBB', { score: 84, scoreDelta: 12 })] } as DashboardData} />,
   };
+  for (const [name, draw] of Object.entries(cards)) {
+    it(`${name}: no line of its own`, () => {
+      verdict('too_early');
+      const { container } = render(draw());
+      expect(container.textContent?.length).toBeGreaterThan(10);
+      expect(labels(container)).toEqual([]);
+    });
+  }
 
-  it('has no line when the rows are all the reader\'s own losses and the strong name is off the card', () => {
-    const page = card(['AAA', 'BBB', 'CCC']);
-    expect(page.textContent).toContain('Against cost');
-    expect(page.textContent).not.toContain('ZZZ');
-    expect(labels(page)).toEqual([]);
+  it('the foot carries the line exactly once', () => {
+    verdict('too_early');
+    expect(labels(render(<HomeFootLink data={account} />).container).length).toBe(1);
   });
 
-  it('has the line when a strong name is on the card with a loss', () => {
-    const page = card(['AAA']);
-    expect(page.textContent).toContain('ZZZ');
-    expect(labels(page).length).toBe(1);
+  const tags = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-score-tag]')];
+
+  it('Ones to watch, the Strong list itself, carries the short tag beside its title', async () => {
+    verdict('too_early');
+    const { container } = render(<SimpleSetups data={account} />);
+    const [tag] = tags(container);
+    expect(tags(container).length).toBe(1);
+    expect(tag?.textContent).toBe(SCORE_TAG_NOT_PROVEN);
+    // Beside the title, in the title's own row.
+    expect(tag?.parentElement?.querySelector('h2')?.textContent).toBe('Ones to watch');
+    // Words only: the page's one link to Track Record is the foot's.
+    expect(tag?.closest('a')).toBeNull();
+    expect(tag?.querySelector('a')).toBeNull();
+    await waitFor(() => expect(asked()).toContain(MARK_URL));
+    expect(tag?.textContent).toBe(SCORE_TAG_NOT_PROVEN);
+  });
+
+  it('the tag changes by itself once the test passes, and never says buy', async () => {
+    verdict('passed');
+    const { container } = render(<ScoreTag />);
+    await waitFor(() => expect(tags(container)[0]?.textContent).toBe(SCORE_TAG_PASSED));
+    for (const words of [SCORE_TAG_NOT_PROVEN, SCORE_TAG_PASSED]) {
+      expect(words).not.toMatch(/\b(buy|sell|add|trim|should|review)/i);
+      expect(words.length).toBeLessThan(20);
+    }
+  });
+
+  it('no other Home card carries a tag', () => {
+    verdict('too_early');
+    for (const [name, draw] of Object.entries(cards).filter(([name]) => name !== 'Ones to watch')) {
+      const { container, unmount } = render(draw());
+      expect(tags(container), name).toEqual([]);
+      unmount();
+    }
+  });
+});
+
+describe('one line for a page, never one for each row', () => {
+  it('the goal card: two names with a setup open, one line', () => {
+    verdict('too_early');
+    const action = (symbol: string) => ({ id: `add-${symbol}`, kind: 'add_opportunity', urgency: 'opportunity', priority: 40, symbol, title: `${symbol} has a setup open`, detail: 'A name you already hold.', href: `/tickers/${symbol}` });
+    const { container } = render(
+      <GoalCockpit
+        goal={computeGoalProgress({ equity: 10_000, investedBasis: 9_000, currency: 'USD', cashAvailable: 500, monthlyContribution: 200, targetAmount: 50_000, primaryGoal: null } as Parameters<typeof computeGoalProgress>[0])}
+        actions={[action('AAA'), action('BBB')] as Parameters<typeof GoalCockpit>[0]['actions']}
+      />,
+    );
+    expect(container.textContent).toContain('BBB has a setup open');
+    expect(labels(container).length).toBe(1);
+  });
+
+  it('Saved: two saved names with scores, one line', async () => {
+    verdict('too_early');
+    for (const symbol of ['AAA', 'BBB']) toggleSave({ symbol, kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: '2026-12-13T01:00:00Z' });
+    const now = { score: 72, scoreDelta: 1, close: 110, closeAt: '2026-12-11T21:30:00Z', priceDay: '2026-12-11', priceFinal: true, status: 'watch' };
+    render(<ResearchQueueView current={{ AAA: { ...now, companyName: 'Triple A' }, BBB: { ...now, companyName: 'Triple B' } }} watchlist={[]} mode="solo" />);
+    await screen.findByText('Triple B');
+    expect(labels(document.body).length).toBe(1);
+  });
+
+  it('Trades: two reasons kept with a score, one line', async () => {
+    const reason = (tradeLogId: string) => ({ tradeLogId, reason: `Why ${tradeLogId}.`, engineScore: 64, engineStatus: 'watchlist_setup', createdAt: '2026-12-13T01:05:00Z' });
+    verdict('too_early', { '/api/trades/reasons': { ok: true, account: true, owner: 'reader-1', reasons: [reason('t1'), reason('t2')] } });
+    render(<TradeJournal trades={[{ id: 't1', symbol: 'AAA', created_at: '2026-12-13T01:00:00Z' }, { id: 't2', symbol: 'BBB', created_at: '2026-12-13T01:00:00Z' }]} />);
+    await screen.findByText('Why t2.');
+    expect(labels(document.body).length).toBe(1);
   });
 });
 

@@ -13,7 +13,6 @@ import { reportNextActions } from '@/lib/today';
 import type { CalendarEvent } from '@/lib/calendar';
 import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
 import { computeNextBestActions, type NbaHolding, type NbaProfile, type NbaSignal, type NbaWatch, type NextAction } from '@/lib/next-best-actions';
-import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Home shows this many. */
 const SHOWN = 3;
@@ -105,11 +104,7 @@ export function SimpleCheckNext({
   );
   if (rows.length === 0 && reports.length === 0) return card('Nothing new');
   const shown: Array<NextAction | string> = [...urgent, ...reports, ...rest].slice(0, SHOWN);
-  // "Now strong" and a score chip are the score talking, so the line shows only when such a row is on the card.
-  // Judged from the rows as they stand before today's reports load, so the line does not come and go under the reader.
-  const aboutScore = [...urgent, ...rows.filter((a) => a.kind !== 'review_position' && !listed.has(a.symbol))].slice(0, SHOWN).some((a) => a.kind === 'watch_setup');
   return card(undefined, (
-    <>
     <ul>
       {shown.map((row) => {
         const symbol = typeof row === 'string' ? row : (row.symbol as string);
@@ -134,7 +129,5 @@ export function SimpleCheckNext({
         );
       })}
     </ul>
-    {aboutScore && <ScoreLabel />}
-    </>
   ));
 }
