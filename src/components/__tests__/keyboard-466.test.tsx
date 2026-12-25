@@ -171,6 +171,22 @@ describe('the page under an open panel', () => {
     expect(document.body.style.paddingRight).toBe('4px');
   });
 
+  it('measures the bar before the panel is on the page: measured after, Safari leaves the cover short of the screen', () => {
+    const panelWasThere: boolean[] = [];
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      get: () => {
+        panelWasThere.push(document.querySelector('[role="dialog"]') !== null);
+        return window.innerWidth - 8;
+      },
+    });
+    render(<ProductTour />);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(document.body.style.paddingRight).toBe('8px');
+    expect(panelWasThere.length).toBeGreaterThan(0);
+    expect(panelWasThere).not.toContain(true);
+  });
+
   it('adds nothing on a phone, where the bar takes no room', () => {
     layout(window.innerWidth);
     render(<ProductTour />);
