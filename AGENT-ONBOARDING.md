@@ -113,6 +113,8 @@ is plain markdown with explicit stages and gates. The non-negotiables:
 | Deploy: Vercel CLI path | [docs/walkthroughs/04-deploy-your-own.md](docs/walkthroughs/04-deploy-your-own.md) |
 | Deploy: self-host (Docker/Coolify) | [docs/runbooks/coolify-deploy.md](docs/runbooks/coolify-deploy.md) |
 | Costs, free tiers, gotchas | [COSTS.md](COSTS.md) |
-| Key handling rules | [SECURITY.md](SECURITY.md) |
+| How Lyra is meant to work: read before any product decision | [PRODUCT.md](PRODUCT.md) |
+| The design rules: read before any screen work | [DESIGN.md](DESIGN.md) |
+| Security rules: read before touching sign-in, data access, secrets or workflows | [SECURITY.md](SECURITY.md) |
 
 Welcome to the new world. Your human is watching the companion - make it a good show.
