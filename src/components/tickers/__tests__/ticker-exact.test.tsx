@@ -208,6 +208,18 @@ describe('the ticker page, as its render draws it', () => {
     expect(real).not.toContain('Sample');
   });
 
+  it('gives the score its own close beside a price that is still moving', () => {
+    const open = { ...read, priceFinal: false, priceDay: '2026-12-11', scoredDay: '2026-12-10' };
+    const line = (signal: typeof open) => renderToStaticMarkup(<PriceSourceLine {...priceTime(signal, 'supabase', NOW)} now={NOW} />).replace(/\u00a0/g, ' ');
+    expect(line(open)).toMatch(/Prices: Yahoo Finance, read [^·]+ · Score: Lyra, Thu 10 Dec close · Research, not advice/);
+    // No score, or no day kept for it: none is claimed.
+    expect(line({ ...open, score: null } as unknown as typeof open)).not.toContain('Score:');
+    expect(line({ ...open, scoredDay: undefined } as unknown as typeof open)).not.toContain('Score:');
+    const more = renderToStaticMarkup(<ScoreFiguresPanel signal={open} mode="supabase" />).replace(/&#x27;/g, "'");
+    expect(more).toContain('Source: Yahoo Finance, readings to Thu 10 Dec');
+    expect(more).toContain("Two daily reads - the previous trading day and Thu 10 Dec's close");
+  });
+
   it('a live read carries no notice', () => {
     expect(page(read)).not.toContain('role="alert"');
   });

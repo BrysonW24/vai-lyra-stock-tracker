@@ -49,7 +49,7 @@ export function resultsItem(kept: KeptQuarters | null, filings: readonly Indexed
     id: `results:${sales.filed}:${sales.accession}`,
     kind: 'results',
     title: salesWords(sales.value, before),
-    meta: `Results · filed ${dayWords(sales.filed)}`,
+    meta: `Results to ${dayWords(pair.latest.periodEnd)} · filed ${dayWords(sales.filed)}`,
     value,
     // The report itself, or its page on SEC's site when the filing list has not been read.
     href: filing ? filingUrl(kept.cik, filing) : `https://www.sec.gov/Archives/edgar/data/${kept.cik}/${sales.accession.replace(/-/g, '')}/${sales.accession}-index.htm`,
