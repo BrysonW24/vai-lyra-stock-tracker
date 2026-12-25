@@ -16,6 +16,7 @@ import {
   DATA_SOURCES,
   availabilityOf,
   getModel,
+  modelOn,
   verticalOptions,
   type LabConfig,
   type LabModel,
@@ -165,7 +166,7 @@ export function ConfigurePanel({
   const [tickerInfo, setTickerInfo] = useState(false);
   const close = () => setSheet(null);
 
-  const model = getModel(config.modelKey);
+  const model = modelOn(getModel(config.modelKey), data.ew);
   const outcome = model.outcomes.find((o) => o.key === config.outcomeKey) ?? model.outcomes[0];
   const verticals = verticalOptions(model, data);
   const canRun = outcome.runnable && !running;
