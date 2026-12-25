@@ -145,6 +145,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
         <div className={`${CARD} grid gap-[16px] p-[16px]`}>
           <Segmented<GoalKind>
             label="What you are aiming for"
+            fit
             value={draft.kind}
             // A figure is not a rate, so the box starts again.
             onChange={(kind) => kind !== draft.kind && change({ kind, target: '' })}
