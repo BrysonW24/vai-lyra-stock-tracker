@@ -54,6 +54,10 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'account-messages', path: '/account/messages' },
+  {
+    name: 'practice-trade-form', path: '/paper-bot?symbol=NVDA', only: ['alerts-on'], darkToo: true,
+    open: async (page) => { await expect(page.getByRole('heading', { level: 1, name: 'Practice trade' })).toBeVisible(); },
+  },
   { name: 'telegram-connected', path: '/telegram' },
   {
     name: 'alerts-sheet-one-name', path: '/watchlist',
