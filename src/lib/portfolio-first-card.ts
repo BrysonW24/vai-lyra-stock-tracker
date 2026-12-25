@@ -85,6 +85,10 @@ export interface YouCard {
   chart: { own: Array<number | null>; index: Array<number | null> | null; days: string[]; dates: string[]; label: string } | null;
   /** The index's entry in the legend. Your own figure is in the head. */
   indexKey: { name: string; value: string } | null;
+  /** Your own change over the line, sign included, for a legend that names both lines. Null with no figure. */
+  yours: string | null;
+  /** The last day the figures reach, in words: "Wed 23 Dec". Null with no figure. */
+  to: string | null;
   /** Sentences under the picture: how the line is measured, what was left out and why. */
   facts: string[];
   /** Holdings with something missing that the reader can add, to open from the card. */
@@ -236,6 +240,8 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
       head: { label: labels.since, notes: ['Since you bought.'] },
       chart: null,
       indexKey: null,
+      yours: null,
+      to: null,
       facts: why.filter((line): line is string => Boolean(line)),
       open: missing ? toOpen(missing.leftOut) : [],
       overLines: [],
@@ -269,6 +275,8 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
         }
       : null,
     indexKey: { name: `${INDEX}, same money`, value: signedPct(row.indexPct) },
+    yours: signedPct(row.yoursPct),
+    to: dayOfWeekWords(row.indexDate),
     facts: facts.filter((line): line is string => Boolean(line)),
     open: toOpen(row.leftOut),
     overLines: [...(part ? [dividends] : []), ...(row.withDividends ? ['The lines are prices, without dividends.'] : [])],
@@ -283,6 +291,8 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
       head: { label: labels.period, notes: [`The ${period}.`] },
       chart: null,
       indexKey: null,
+      yours: null,
+      to: null,
       facts: ['No line is drawn: the daily prices of your holdings could not be read.'],
       open: [],
       overLines: [],
@@ -292,7 +302,7 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
   const left = line.leftOut.length ? `Left out: ${whyWords(line.leftOut)}.` : null;
   const toEnd = end ? `The ${period} to ${dayOfWeekWords(end)}.` : `The ${period}.`;
   if (line.changePct === null || line.from === null) {
-    return { head: { label: labels.period, notes: [toEnd] }, chart: null, indexKey: null, facts: ['No line is drawn.', ...(left ? [left] : [])], open: toOpen(line.leftOut), overLines: [] };
+    return { head: { label: labels.period, notes: [toEnd] }, chart: null, indexKey: null, yours: null, to: null, facts: ['No line is drawn.', ...(left ? [left] : [])], open: toOpen(line.leftOut), overLines: [] };
   }
   // The whole period stays on the axis: a line that starts part way starts part way along it, and is never stretched.
   const dates = line.from > line.days[0]! ? `From ${dayOfWeekWords(line.from)}, the first day you held, to ${dayOfWeekWords(end!)}.` : toEnd;
@@ -316,6 +326,8 @@ function youOverPeriod(holdings: PortfolioHolding[], market: CardMarket, closes:
         : `Your holdings over the ${period}, ${signedPct(line.changePct)}`,
     },
     indexKey: line.index ? { name: INDEX, value: signedPct(line.index.changePct) } : null,
+    yours: signedPct(line.changePct),
+    to: dayOfWeekWords(end!),
     facts: facts.filter((fact): fact is string => Boolean(fact)),
     open: toOpen(line.leftOut),
     overLines: left ? [left] : [],
