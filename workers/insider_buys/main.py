@@ -161,7 +161,8 @@ def last_good_run(client: Any) -> dict[str, Any] | None:
 
 def missed_after_a_stop(last: dict[str, Any] | None, week: str, today: date, names: list[str]) -> dict[str, Any] | None:
     """The filings a long stop missed and no night has read yet: filed from `since` to before `before`, for the companies
-    in `left`. None when nothing was missed. `week` is where tonight's ordinary read starts."""
+    in `left`. None when nothing was missed. `week` is where tonight's ordinary read starts. The 90 days move on each
+    night, so after a very long stop a company read on a later night loses its earliest days."""
     if last is None:
         return None  # never ran: the first fill is done by hand
     owed = (last.get("payload") or {}).get("missed")
@@ -189,13 +190,15 @@ def read_missed(
     clock: Callable[[], float] = time.monotonic,
 ) -> tuple[dict[str, Any] | None, int]:
     """(what is still owed, purchases found). Only adds rows: a purchase already saved is left as it is. A company with a
-    failed read stays owed, and three such companies in a row end it for the night: SEC is refusing."""
+    failed read stays owed, and three such companies in a row end it for the night: SEC is refusing. The companies not
+    reached go first the next night and the failed ones last, so three that always fail cannot hold up the others."""
     stop_at = clock() + MISSED_SECONDS
-    left: list[str] = []
+    unreached: list[str] = []
+    unread: list[str] = []
     found = refused = 0
     for position, symbol in enumerate(missed["left"]):
         if refused == MISSED_FAILURES or clock() >= stop_at:
-            left += missed["left"][position:]
+            unreached = missed["left"][position:]
             break
         rows, failed = purchases_for(symbol, ciks[symbol], missed["since"], submissions, fetch, pause, missed["before"])
         if rows:
@@ -203,7 +206,8 @@ def read_missed(
             found += len(rows)
         refused = refused + 1 if failed else 0
         if failed:
-            left.append(symbol)
+            unread.append(symbol)
+    left = unreached + unread
     LOGGER.info(
         "insider_buys: missed filings from %s to before %s: %s companies read, %s purchases, %s companies left for the next night",
         missed["since"], missed["before"], len(missed["left"]) - len(left), found, len(left),

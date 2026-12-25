@@ -164,7 +164,20 @@ def test_the_missed_read_stops_at_its_time_limit_and_when_sec_refuses() -> None:
     assert owed["left"] == names[2:]
     asked: list[int] = []
     owed, _ = job.read_missed(Store(), missed, ciks, lambda cik: asked.append(cik), lambda _url: None, lambda: None, lambda: 0)
-    assert asked == [0, 1, 2] and owed["left"] == names
+    assert asked == [0, 1, 2] and owed["left"] == names[3:] + names[:3]
+
+
+def test_three_companies_that_always_fail_do_not_hold_up_the_others() -> None:
+    names = [f"N{number}" for number in range(6)]
+    ciks = {name: number for number, name in enumerate(names)}
+    store = Store()
+    submissions = lambda cik: None if cik < 3 else filing(cik, "2026-11-20")  # noqa: E731
+    night = lambda missed: job.read_missed(store, missed, ciks, submissions, lambda _url: form(trade()), lambda: None, lambda: 0)[0]  # noqa: E731
+    first = night({**MISSED, "left": names})
+    assert store.rows["insider_buys"] == []
+    second = night(first)
+    assert [row["symbol"] for row in store.rows["insider_buys"]] == names[3:]
+    assert second["left"] == names[:3]
 
 
 def test_a_run_after_a_long_stop_reads_the_week_and_the_missed_days_and_keeps_what_is_owed(monkeypatch) -> None:
