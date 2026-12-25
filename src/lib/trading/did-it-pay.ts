@@ -71,9 +71,10 @@ export interface PointsAgainst {
 export interface DidItPay {
   /**
    * What leads the page. 'result': a kept result, or the sale's. 'waiting': no result yet, so the page shows
-   * when each check is due and no answer.
+   * when each check is due and no answer. 'sold_no_price': sold, and the sale's price is missing, so the reader's
+   * own result is not known and no later check stands in for it.
    */
-  state: 'result' | 'waiting';
+  state: 'result' | 'waiting' | 'sold_no_price';
   /** Null while waiting. 'level' is a move that rounds to nought: neither a yes nor a no. */
   answer: 'yes' | 'no' | 'level' | null;
   /** The move the answer is from: the sale's once sold with a price, else the latest kept result. */
@@ -86,7 +87,10 @@ export interface DidItPay {
   became: number | null;
   /** What the same money would have become in the index fund over the same days. Null with no index price. */
   inFund: number | null;
-  /** After a sale: what the share went on to by Lyra's latest check, which is not the reader's result. */
+  /**
+   * After a sale: what the share went on to by a check that came after it, which is not the reader's result.
+   * Null when no check has come since the sale: a figure from before it is never said as "after you sold".
+   */
   after: number | null;
   points: PointsAgainst[];
 }
@@ -101,20 +105,25 @@ export function didItPay(trade: PretendTrade, shares: number | null): DidItPay {
   const grown = (pct: number | null | undefined) => (put !== null && typeof pct === 'number' ? put * (1 + pct / 100) : null);
   const steps = trade.steps;
   let points: PointsAgainst[];
+  let later: PretendTrade['latest'] = null;
   if (trade.sold) {
     const soldOn = trade.sold.on;
     // The checks that came before the sale are still theirs; the later ones are what holding on would have given.
     const before = steps.filter((step) => step.state === 'in' && step.dueOn !== null && step.dueOn <= soldOn);
-    const later = trade.latest && !before.some((step) => step.days === trade.latest?.days) ? trade.latest : null;
+    // Lyra's latest check, only when its day came after the sale.
+    const latestStep = steps.find((step) => step.days === trade.latest?.days);
+    later = trade.latest && latestStep?.dueOn && latestStep.dueOn > soldOn ? trade.latest : null;
     points = [
       ...before.map((step) => ({ name: `Day ${step.days}`, points: against(step.move), step: null })),
-      { name: 'Sold', points: against(sale), step: null },
+      // With no price for the sale there is no figure for it, and the page says so in words above.
+      ...(sale ? [{ name: 'Sold', points: against(sale), step: null }] : []),
       ...(later ? [{ name: 'If held', points: against(later), step: null }] : []),
     ];
   } else {
     points = steps.map((step) => ({ name: `Day ${step.days}`, points: step.state === 'in' ? against(step.move) : null, step: step.state === 'in' ? null : step }));
   }
   if (!move) {
+    if (trade.sold) return { state: 'sold_no_price', answer: null, move: null, over: null, put, became: null, inFund: null, after: later ? onePlace(later.pct) : null, points };
     return { state: 'waiting', answer: null, move: null, over: null, put, became: null, inFund: null, after: null, points };
   }
   const rounded = onePlace(move.pct);
@@ -126,7 +135,7 @@ export function didItPay(trade: PretendTrade, shares: number | null): DidItPay {
     put,
     became: grown(move.pct),
     inFund: grown(move.indexPct),
-    after: trade.sold && trade.latest ? onePlace(trade.latest.pct) : null,
+    after: later ? onePlace(later.pct) : null,
     points,
   };
 }

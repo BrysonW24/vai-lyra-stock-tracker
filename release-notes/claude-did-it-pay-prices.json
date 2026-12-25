@@ -1,7 +1,7 @@
 {
-  "title": "The prices behind Did it pay?",
+  "title": "Did it pay? draws its lines from the price you paid",
   "bump": "patch",
   "highlights": [
-    "Lyra can now follow one of your pretend trades day by day, beside an index fund over the same days, from the price you paid. If there is no price for either, it says so. It is not on a screen yet."
+    "The picture on Did it pay? now follows a pretend trade for up to five years, and a share split since you bought no longer stops it. A day with no price shows as a break, and if only the index fund could not be read, the page says so."
   ]
 }

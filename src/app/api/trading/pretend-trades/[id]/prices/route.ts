@@ -31,7 +31,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const now = new Date();
     const read = await readPretendTrade(client, data.user.id, id, now);
     if (read.state !== 'ready') return answer({ state: read.state });
-    return answer({ state: 'ready', ...(await readTradePrices(read.trade, read.indexPrice, now)) });
+    return answer({ state: 'ready', ...(await readTradePrices(read.trade, read.fundPaid, now)) });
   } catch {
     return answer({ state: 'failed' });
   }

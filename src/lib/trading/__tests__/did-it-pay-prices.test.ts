@@ -40,6 +40,10 @@ describe('one line from the price paid', () => {
     expect(priceLine('TXN', BOUGHT, WEEK, null)).toEqual({ state: 'no_price', symbol: 'TXN', why: 'not_read' });
   });
 
+  it('shows no line when the closes were restated for a split the list does not have yet', () => {
+    expect(priceLine('NVDA', { on: '2026-12-15', price: 2000 }, WEEK, [])).toEqual({ state: 'no_price', symbol: 'NVDA', why: 'no_match' });
+  });
+
   it('shows no line when the source did not answer, or its history starts after the buy', () => {
     const none = { state: 'no_price', symbol: 'QQQ', why: 'not_read' };
     expect(priceLine('QQQ', BOUGHT, null, [])).toEqual(none);

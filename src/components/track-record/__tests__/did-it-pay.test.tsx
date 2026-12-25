@@ -38,7 +38,7 @@ const FAILED: PricesState = { state: 'failed' };
 const DAYS = ['2026-11-23', '2026-12-01', '2026-12-11', '2026-12-22'];
 const PRICES: PricesState = { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2]), index: line('QQQ', DAYS, [0, 0.4, 1.5, 3.1]) };
 const ready = (idea: IdeaRow, over: Partial<Extract<DidItPayState, { state: 'ready' }>> = {}): DidItPayState => ({
-  state: 'ready', trade: pretendTrade(idea, NOW), shares: 10, cameFrom: 'stock_page', indexPrice: idea.index_entry_price, ...over,
+  state: 'ready', trade: pretendTrade(idea, NOW), shares: 10, cameFrom: 'stock_page', fundPaid: 600, ...over,
 });
 const show = (read: DidItPayState, prices: PricesState = FAILED, onRetry = () => {}) => render(<DidItPayView read={read} prices={prices} onRetry={onRetry} now={NOW} />);
 const plain = (element: Element | null) => element?.textContent?.replace(/\u00a0/g, ' ') ?? '';
@@ -81,7 +81,31 @@ describe('the answer', () => {
     expect(points).toBe('+0.7Day 5+0.5Sold+1.1If held');
     expect(page()).toContain('Target US$196.00Reached 18 Dec, after you sold');
     expect(page()).toContain('Stop US$168.00Not reached by 23 Dec');
-    expect(screen.getByRole('img', { name: /NVDA from 23 Nov to 22 Dec: \+4\.2%, Nasdaq-100 fund \+3\.1%, Sold Fri 11 Dec/ })).toBeTruthy();
+    // The picture's words and its key give the sale's figures, never the +4.2% the line runs on to.
+    expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +2.0% when you sold, Nasdaq-100 fund +1.5%, Sold Fri 11 Dec' })).toBeTruthy();
+    expect(plain(screen.getByRole('list', { name: 'Lines in the chart' }))).toBe('NVDA+2.0%Nasdaq-100 fund+1.5%');
+  });
+
+  it('never says "after you sold" of a check from before the sale', () => {
+    const soldAfterLastCheck = row('NVDA', '2026-11-23T15:00:00Z', 182, {
+      return_5d: 1.1, index_return_5d: 0.4, index_exit_price: 609, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: 185.64 },
+    });
+    show(ready(soldAfterLastCheck));
+    expect(answer()).toContain('+2.0% when you sold');
+    expect(answer()).not.toContain('After you sold');
+    expect(plain(screen.getByRole('list', { name: 'Points against the fund' }))).toBe('+0.7Day 5+0.5Sold');
+  });
+
+  it('says the price of a sale is missing, never "no result yet", and calls nothing due', () => {
+    const noSalePrice = row('NVDA', '2026-11-23T15:00:00Z', 182, {
+      return_5d: 1.1, index_return_5d: 0.4, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: null },
+    });
+    show(ready(noSalePrice));
+    expect(answer()).toContain('Not known');
+    expect(answer()).toContain('Sold Fri 11 Dec');
+    expect(answer()).toContain('The price of the sale is missing, so Lyra cannot say what it paid');
+    expect(answer()).not.toMatch(/No result yet|Due /);
+    expect(plain(screen.getByRole('list', { name: 'Points against the fund' }))).toBe('+0.7Day 5');
   });
 
   it('gives no answer before the first result: when each check is due, and no percentage', () => {
@@ -127,6 +151,13 @@ describe('the picture and its source', () => {
     expect(page()).toContain("Results: Lyra's nightly check of each close · Before dividends and fees");
   });
 
+  it('says a share split is why no line is drawn, and still gives the kept result', () => {
+    show(ready(TXN), { state: 'ready', share: { state: 'no_price', symbol: 'TXN', why: 'no_match' }, index: NO_LINE });
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(answer()).toContain('Its daily prices no longer match the price you paid, as after a share split, so no line is drawn.');
+    expect(answer()).toContain('+9.6% in 60 trading days');
+  });
+
   it('gives the answer while the daily prices are still being read, and does not call them missing', () => {
     show(ready(TXN), { state: 'loading' });
     expect(answer()).toContain('+9.6% in 60 trading days');
@@ -136,7 +167,7 @@ describe('the picture and its source', () => {
 
   it('draws the share alone and says so when only the fund could not be read', () => {
     show(ready(NVDA), { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2]), index: NO_LINE });
-    expect(screen.getByRole('img', { name: /NVDA from 23 Nov to 22 Dec: \+4\.2%, Sold Fri 11 Dec/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /NVDA from 23 Nov to 22 Dec: \+2\.0% when you sold, Sold Fri 11 Dec/ })).toBeTruthy();
     expect(answer()).toContain("The fund's daily prices could not be read, so only the share is drawn.");
   });
 

@@ -61,6 +61,26 @@ describe('the answer', () => {
     expect(paid.points.map((each) => [each.name, each.points])).toEqual([['Day 5', 0.7], ['Sold', 0.5], ['If held', 1.1]]);
   });
 
+  it('never calls a check from before the sale "after you sold"', () => {
+    // Sold Friday 11 December with the 5-day check (1 December) the last one kept: nothing has been read since the sale.
+    const soldAfterLastCheck = row('NVDA', '2026-11-23T15:00:00Z', 182, {
+      return_5d: 1.1, index_return_5d: 0.4, index_exit_price: 609, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: 185.64 },
+    });
+    const paid = pay(soldAfterLastCheck);
+    expect(paid).toMatchObject({ state: 'result', over: 'when you sold', after: null });
+    expect(paid.points.map((each) => [each.name, each.points])).toEqual([['Day 5', 0.7], ['Sold', 0.5]]);
+  });
+
+  it('says a sale with no price is not known: never "no result yet", and no later check stands in for it', () => {
+    const noSalePrice = row('NVDA', '2026-11-23T15:00:00Z', 182, {
+      return_5d: 1.1, index_return_5d: 0.4, return_20d: 4.2, index_return_20d: 3.1, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: null },
+    });
+    const paid = pay(noSalePrice);
+    expect(paid).toMatchObject({ state: 'sold_no_price', answer: null, move: null, became: null, inFund: null, after: 4.2 });
+    // The check kept before the sale is still theirs; there is no figure for the sale, and nothing is called due.
+    expect(paid.points.map((each) => [each.name, each.points, each.step])).toEqual([['Day 5', 0.7, null], ['If held', 1.1, null]]);
+  });
+
   it('gives no answer before the first result: when each check is due, and no money made up', () => {
     const paid = pay(AAPL, 8);
     expect(paid).toMatchObject({ state: 'waiting', answer: null, move: null, became: null, inFund: null, put: 2000 });

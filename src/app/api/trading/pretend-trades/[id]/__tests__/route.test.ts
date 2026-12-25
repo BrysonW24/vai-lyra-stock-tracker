@@ -54,7 +54,7 @@ describe('GET /api/trading/pretend-trades/[id]', () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(body).toMatchObject({ state: 'ready', shares: 10, cameFrom: 'radar', indexPrice: 600 });
+    expect(body).toMatchObject({ state: 'ready', shares: 10, cameFrom: 'radar', fundPaid: 600 });
     expect(body.trade).toMatchObject({ id: A, symbol: 'NVDA', lyraReasons: { tags: ['Near its 60-day low'], day: '2026-12-01' }, latest: { days: 5, pct: 1.1, indexPct: 0.4 } });
     expect(db.selected[0]).toContain('came_from');
     expect(db.selected[0]).toContain('paper_trades(quantity, ');

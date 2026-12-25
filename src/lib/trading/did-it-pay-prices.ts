@@ -45,8 +45,12 @@ export type PriceLine =
   | {
       state: 'no_price';
       symbol: string | null;
-      /** 'no_start': no price was kept at the buy. 'no_fund': Lyra has no index fund for this currency. 'not_read': the source gave no closes that reach back to the buy. */
-      why: 'no_start' | 'no_fund' | 'not_read';
+      /**
+       * 'no_start': no price was kept at the buy. 'no_fund': Lyra has no index fund for this currency. 'not_read': the
+       * source gave no closes that reach back to the buy. 'no_match': its close on the day of the buy is nowhere near
+       * the price paid, as when it has restated its closes for a split its list of splits does not have yet.
+       */
+      why: 'no_start' | 'no_fund' | 'not_read' | 'no_match';
     };
 
 export interface TradePrices {
@@ -57,6 +61,9 @@ export interface TradePrices {
 /** What the page is given. A visitor has no pretend trades, and somebody else's trade is simply not found. */
 export type TradePricesReply = { state: 'signed_out' | 'not_found' | 'failed' } | ({ state: 'ready' } & TradePrices);
 
+/** A close on the day of the buy outside these is not one day's trading against the price paid. */
+const SAME_SHARE = { low: 0.7, high: 1.4 };
+
 /** A line from the price kept at the buy. Pure. `splits` null: not known, and a fall that may be a split is not shown. */
 export function priceLine(symbol: string, from: { on: string; price: number }, closes: DailyCloses | null, splits: readonly Split[] | null): PriceLine {
   const notRead: PriceLine = { state: 'no_price', symbol, why: 'not_read' };
@@ -66,6 +73,8 @@ export function priceLine(symbol: string, from: { on: string; price: number }, c
   const factor = splitFactorSince(splits, from.on, last);
   const base = from.price / factor;
   if (!(base > 0) || !Number.isFinite(base)) return notRead;
+  const thatDay = closes.closes[closes.dates.lastIndexOf(from.on)];
+  if (thatDay !== undefined && (thatDay / base < SAME_SHARE.low || thatDay / base > SAME_SHARE.high)) return { state: 'no_price', symbol, why: 'no_match' };
 
   const after = new Map<string, number>();
   closes.dates.forEach((day, place) => {
@@ -104,9 +113,9 @@ async function readLine(symbol: string, on: string, price: number, now: Date): P
 }
 
 /** Both lines for one trade. Each is read apart, so one that cannot be read never takes the other with it. */
-export async function readTradePrices(trade: PretendTrade, indexPrice: number | null, now: Date): Promise<TradePrices> {
+export async function readTradePrices(trade: PretendTrade, fundPaid: number | null, now: Date): Promise<TradePrices> {
   const share = trade.boughtPrice === null ? null : readLine(trade.symbol, trade.countedFrom, trade.boughtPrice, now);
-  const index = trade.indexSymbol && indexPrice !== null ? readLine(trade.indexSymbol, trade.countedFrom, indexPrice, now) : null;
+  const index = trade.indexSymbol && fundPaid !== null ? readLine(trade.indexSymbol, trade.countedFrom, fundPaid, now) : null;
   return {
     share: (await share) ?? { state: 'no_price', symbol: trade.symbol, why: 'no_start' },
     index: (await index) ?? { state: 'no_price', symbol: trade.indexSymbol, why: tradingCurrency(trade.symbol) === null ? 'no_fund' : 'no_start' },
