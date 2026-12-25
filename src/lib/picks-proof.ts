@@ -1,0 +1,168 @@
+/**
+ * "Proof the picks work": the same money in each Strong idea and in an index fund, over the same days.
+ *
+ * It adds no second test. The ideas are the ones the market test counts (src/lib/score-test.ts): each stock once in
+ * each four-week stretch, at its first flag. The gap here, per 100 put in, is that test's own gap. Whether the picks
+ * may be called better is that test's verdict and never this file's: see `mayClaim`.
+ *
+ * HOW THE MONEY IS COUNTED. The same amount goes into every idea, and the same amount into the fund at the same hour,
+ * for the same trading days. The cost of buying and selling comes off the idea only. The amounts are added up, not
+ * compounded: ideas overlap, so `putIn` is what was put in across all of them, not the size of an account.
+ *
+ * EVERY IDEA IS COUNTED SOMEWHERE. `compared + waiting + noPrice + noFund = ideas`. An idea whose days are up with no
+ * price (a stock that stopped trading, was bought out, or could not be read) and one with no fund figure for its days
+ * (a split in its window, a stock no longer scanned, or an ASX name) are named, because leaving them out unsaid could
+ * flatter or hurt the picks. The nightly job saves no row at all for a flag with too few later prices, so the
+ * flags themselves can be handed in as `raised`. Without them `raisedChecked` is false, and the page must not say
+ * that every idea is here.
+ *
+ * WHAT THE FIGURES ARE. Prices only: dividends are left out of both sides, never one. The fund is the Nasdaq-100
+ * through QQQ. The scores were made from hourly prices, while screens show a score made from daily ones.
+ *
+ * Pure: rows in, figures out.
+ */
+import { MARKET_DAY_ZONE } from '@/lib/calendar';
+import { localDayIso } from '@/lib/local-day';
+import { exchangeOf } from '@/lib/market-calendar';
+import { ROUND_TRIP_COST_PCT, SCORE_CHANGED_ON, STRETCH_DAYS, countedOnce, oncePerStretch, testScore, type PassMark, type ScoreTestRow } from '@/lib/score-test';
+import { MIN_SAMPLE_FOR_CONFIDENCE, type Horizon } from '@/lib/track-record';
+import { tradingDayAfter } from '@/lib/trading/pretend-trades';
+
+export type ProofHorizon = Exclude<Horizon, '1d'>;
+
+const DAYS: Record<ProofHorizon, number> = { '5d': 5, '20d': 20, '60d': 60 };
+/** Trading days the nightly job has to save a result after it is due, a missed night included. */
+const DAYS_TO_SAVE = 5;
+const STRONG = 'strong_setup';
+const DAY_MS = 86_400_000;
+
+/** A Strong flag as it was raised, whether or not a result was ever saved for it. */
+export type RaisedFlag = Pick<ScoreTestRow, 'symbol' | 'signal_status' | 'signal_candle_time'>;
+
+export interface ProofIdea {
+  symbol: string;
+  /** The day it was flagged on its own exchange, YYYY-MM-DD. */
+  day: string;
+}
+
+export interface ProofMoney {
+  putIn: number;
+  /** What it came to in the ideas, after costs. */
+  picks: number;
+  /** What it came to in the fund. */
+  fund: number;
+  /** Picks less fund. */
+  gap: number;
+}
+
+export interface PicksProof {
+  horizon: ProofHorizon;
+  basis: 'hourly';
+  fund: 'QQQ';
+  dividends: 'left_out_of_both';
+  /** The first and last day a compared idea was flagged. Null with none compared. */
+  from: string | null;
+  to: string | null;
+  ideas: number;
+  compared: number;
+  /** Their days are not up, or the nightly job may still save them. */
+  waiting: number;
+  /** Their days are up and there is no price to measure by. */
+  noPrice: ProofIdea[];
+  /** They have a result and no fund figure over the same days. */
+  noFund: ProofIdea[];
+  /** Whether the flags themselves were read, so an idea with no saved row is counted too. */
+  raisedChecked: boolean;
+  /** Null with none compared. Never nought in its place. */
+  money: ProofMoney | null;
+  /** Of `compared`, how many finished ahead of the fund after costs. */
+  beatFund: number;
+  /** Too few to lean on: say the count and no average. */
+  few: boolean;
+  /** The market test's own verdict, over 20 days. */
+  mark: PassMark;
+  /** True only when that test has passed, and only over the 20 days it is about. While false, no words may say the picks beat the fund. */
+  mayClaim: boolean;
+  /** The average scanned stock beat the fund too, so a lead here is the list's and not the score's. */
+  listBeatFund: boolean;
+}
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const timeOf = (row: RaisedFlag) => Date.parse(row.signal_candle_time ?? '');
+const dayOn = (at: Date, symbol: string) => localDayIso(at, exchangeOf(symbol) === 'ASX' ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us);
+const ideaOf = (row: RaisedFlag): ProofIdea => ({ symbol: row.symbol!, day: dayOn(new Date(timeOf(row)), row.symbol!) });
+
+/** The flags in no counted idea's stretch, each stock once a stretch. */
+function unsaved(raised: readonly RaisedFlag[], ideas: readonly ScoreTestRow[], from: number, restartedOn: string | null): RaisedFlag[] {
+  const since = restartedOn ? Date.parse(restartedOn) : -Infinity;
+  const strong = raised.filter((row) => row.symbol && row.signal_status === STRONG && timeOf(row) >= since);
+  const start = Number.isFinite(from) ? from : Math.min(...strong.map(timeOf));
+  const key = (row: RaisedFlag) => `${row.symbol}|${Math.floor((timeOf(row) - start) / (STRETCH_DAYS * DAY_MS))}`;
+  const saved = new Set(ideas.map(key));
+  const blank = { return_1d: null, return_5d: null, return_20d: null, return_60d: null };
+  return oncePerStretch(strong.filter((row) => !saved.has(key(row))).map((row) => ({ ...row, ...blank })), start);
+}
+
+export function picksProof(
+  rows: readonly ScoreTestRow[],
+  { horizon = '20d', each = 1000, now, raised = null, restartedOn = SCORE_CHANGED_ON }: {
+    horizon?: ProofHorizon;
+    /** What goes into every idea, and into the fund beside it, in US dollars. */
+    each?: number;
+    now: Date;
+    /** Every Strong flag raised over the same history, or null when they were not read. */
+    raised?: readonly RaisedFlag[] | null;
+    restartedOn?: string | null;
+  },
+): PicksProof {
+  const { from: start, setups } = countedOnce(rows, restartedOn);
+  const saved = setups.filter((row) => row.signal_status === STRONG);
+  const never = raised ? unsaved(raised, saved, start, restartedOn) : [];
+
+  const compared: Array<{ idea: ProofIdea; picks: number; fund: number }> = [];
+  const noPrice: ProofIdea[] = [];
+  const noFund: ProofIdea[] = [];
+  let waiting = 0;
+
+  const unmeasured = (row: RaisedFlag) => {
+    const idea = ideaOf(row);
+    const lastSave = tradingDayAfter(idea.day, DAYS[horizon] + DAYS_TO_SAVE, exchangeOf(idea.symbol));
+    if (lastSave === null || dayOn(now, idea.symbol) <= lastSave) waiting += 1;
+    else noPrice.push(idea);
+  };
+
+  for (const row of saved) {
+    const result = row[`return_${horizon}`];
+    const held = row[`index_return_${horizon}`];
+    if (!isNumber(result)) unmeasured(row);
+    else if (!isNumber(held)) noFund.push(ideaOf(row));
+    else compared.push({ idea: ideaOf(row), picks: each * (1 + (result - ROUND_TRIP_COST_PCT) / 100), fund: each * (1 + held / 100) });
+  }
+  never.forEach(unmeasured);
+
+  const sum = (side: 'picks' | 'fund') => compared.reduce((total, one) => total + one[side], 0);
+  const [picks, fund] = [sum('picks'), sum('fund')];
+  const days = compared.map(({ idea }) => idea.day).sort();
+  const test = testScore(rows, restartedOn);
+
+  return {
+    horizon,
+    basis: 'hourly',
+    fund: 'QQQ',
+    dividends: 'left_out_of_both',
+    from: days[0] ?? null,
+    to: days[days.length - 1] ?? null,
+    ideas: saved.length + never.length,
+    compared: compared.length,
+    waiting,
+    noPrice,
+    noFund,
+    raisedChecked: raised !== null,
+    money: compared.length ? { putIn: each * compared.length, picks, fund, gap: picks - fund } : null,
+    beatFund: compared.filter((one) => one.picks > one.fund).length,
+    few: compared.length < MIN_SAMPLE_FOR_CONFIDENCE,
+    mark: test.passMark,
+    mayClaim: test.passMark === 'passed' && horizon === '20d',
+    listBeatFund: test.listBeatFund,
+  };
+}
