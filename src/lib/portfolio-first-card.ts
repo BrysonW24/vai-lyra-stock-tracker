@@ -184,7 +184,7 @@ export function firstSpan(holdings: PortfolioHolding[]): LineSpan {
 
 /** The view the card opens on. One line needs a purchase day too, so a book with none opens on By holding. */
 export function firstView(holdings: PortfolioHolding[]): CardView {
-  return canDrawYou(holdings) && holdings.some((holding) => holding.purchaseDate) ? 'you' : 'holdings';
+  return canChartHome(holdings) && holdings.some((holding) => holding.purchaseDate) ? 'you' : 'holdings';
 }
 
 /**
