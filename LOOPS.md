@@ -930,6 +930,7 @@ edit code -> write one release note                 release-notes/<branch>.json
   -> npm run release:stamp  -> pull request: RELEASES, package.json, CHANGELOG (one entry per note)
        |- Production build refuses while a note is still waiting
        |- Deploy Smoke: live site serves >= the stamped version, surfaces respond
+       |      and four pages open in a browser with no error page or boundary
   -> npm run announce -- --since <old version> -> Slack/Telegram/WhatsApp
   -> /whats-new in-app changelog renders the same RELEASES array
 ```
