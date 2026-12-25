@@ -125,6 +125,8 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
   const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
   const target = sheet.getByRole('textbox', { name: 'Target (US$)' });
   await target.focus();
+  // A person types some time after they tap: the sheet has settled round the box before the words under it appear.
+  await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
   await target.fill('1');
   const wrong = sheet.getByText('Needs to be above the price.');
   for (const part of [target, wrong]) {

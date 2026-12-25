@@ -53,7 +53,7 @@ export function bookBriefSentences({
   /** How many held names report today, or null when the calendar was not read. */
   reporting: number | null;
 }): string[] {
-  const when = session === null ? 'over the last session' : session.open ? 'so far today' : `on ${session.day}`;
+  const when = session === null ? "over each holding's latest session" : session.open ? 'so far today' : `on ${session.day}`;
   const size = pct === null ? null : Math.abs(pct).toFixed(2);
   const moved =
     pct === null || size === null
