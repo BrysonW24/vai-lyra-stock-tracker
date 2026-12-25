@@ -6,8 +6,9 @@ const BUYS = [
   ['DDOG', 640, null], ['MDB', 600, 'scaling'], ['UBER', 560, null], ['NFLX', 480, null], ['ROKU', 420, null], ['TWLO', 380, null], ['PATH', 300, 'funded'],
 ];
 
-/** How you trade, for the pictures: made-up practice trades that run bolder than what this reader said. */
-export function twinRows(now) {
+/** How you trade, for the pictures: made-up practice trades that run bolder than what this reader said. No rows where the sample has no such reader. */
+export function twinRows(now, users) {
+  if (!users.some((user) => user.id === READER)) return {};
   const at = (days) => new Date(now - days * DAY).toISOString();
   return {
     operator_profiles: [{ user_id: READER, risk_comfort: 'conservative', max_position_size_pct: 10, cash_available: 5000 }],

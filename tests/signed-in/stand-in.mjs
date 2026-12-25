@@ -16,6 +16,7 @@
  * (/start-again). Every request is listed in REQUEST_LOG, so a screen that asks for a table
  * with no sample rows can be seen.
  */
+import { twinRows } from './twin-rows.mjs';
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,7 +25,6 @@ import { goalRows } from './goal-rows.mjs';
 import { themeRows } from './theme-rows.mjs';
 import { worldRows } from './world-rows.mjs';
 import { companyRows } from './company-rows.mjs';
-import { twinRows } from './twin-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Under 32768: Linux and macOS give the ports above it to any program that asks for a free one.
@@ -252,7 +252,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
       const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
       return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
     });
-    for (const [table, more] of Object.entries(twinRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    for (const [table, more] of Object.entries(twinRows(started, rows.users))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
     if (rows.scan) openScan(rows.tables, rows.scan, started);
     Object.assign(rows.tables, worldRows(started), themeRows(started));
     for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
