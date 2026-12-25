@@ -62,7 +62,7 @@ const across = ([left, , wide]: Panel, share: number) => round(left + (wide * sh
 const down = ([, top, , high]: Panel, height: number) => round(top + (high * height) / 100);
 
 /** Heights spread evenly over a panel, or over the part of it up to `to`, as "x,y x,y". */
-const along = (heights: number[], panel: Panel, to = 100) => heights.map((height, place) => `${across(panel, (place / (heights.length - 1)) * to)},${down(panel, height)}`).join(' ');
+const along = (heights: readonly number[], panel: Panel, to = 100) => heights.map((height, place) => `${across(panel, (place / (heights.length - 1)) * to)},${down(panel, height)}`).join(' ');
 const backwards = (points: string) => points.split(' ').reverse().join(' ');
 const level = (height: number, panel: Panel, dash?: string): SketchPart => ({ line: `${across(panel, 0)},${down(panel, height)} ${across(panel, 100)},${down(panel, height)}`, ink: dash ? 'quiet' : 'grid', dash });
 /** Words on a dark tag, in the middle of it. */
@@ -211,7 +211,7 @@ export const MOMENTUM_MISTAKES = {
   falling: saying(oneLineLarge(FALLING), 'Going down', [150, 40]),
 };
 
-const twoAverages = (long: number[], short: number[], large = false): Sketch => ({
+const twoAverages = (long: readonly number[], short: readonly number[], large = false): Sketch => ({
   ...(large ? (parts: SketchPart[]) => tapped(parts, ['Month 1', 'Month 6', 'Month 12']) : small)([
     { line: along(long, large ? TAPPED : SMALL), ink: 'three', thick: 2 },
     { line: along(short, large ? TAPPED : SMALL), ink: 'two', thick: 2 },

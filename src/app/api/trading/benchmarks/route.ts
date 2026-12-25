@@ -42,9 +42,9 @@ async function fetchIndexed(symbol: string): Promise<Indexed | null> {
     if (clean.length < 2) return null;
 
     // The day the line ends on, on the exchange's own calendar: the last point that has a price.
-    const last = closes.reduce((found, c, index) => (c !== null && !isNaN(c) ? index : found), -1);
+    const last = closes.reduce<number>((found, c, index) => (c !== null && !isNaN(c) ? index : found), -1);
     const stamp = result.timestamp?.[last];
-    const to = Number.isFinite(stamp) ? localDayIso(new Date(stamp * 1000), symbol === '^AXJO' ? 'Australia/Sydney' : 'America/New_York') : undefined;
+    const to = stamp !== undefined && Number.isFinite(stamp) ? localDayIso(new Date(stamp * 1000), symbol === '^AXJO' ? 'Australia/Sydney' : 'America/New_York') : undefined;
 
     // Index: first day = 100, every subsequent day = relative performance %
     const base = clean[0];
