@@ -262,7 +262,7 @@ export function LoopPaidCard({ state, result, counts, countsTo = null }: { state
       <div className={PAD}>
         {sold ? (
           // Sold: the answer is the sale's own move. What the share did afterwards is drawn under it, and is not money made.
-          <HeadlineFigure label={`${answer} ${result.symbol}, sold ${shortDay(sold.on)}`} value={sold.pct === null ? 'No price' : signedPct(sold.pct)} note={`The share since you bought: ${signedPct(result.pct)} after ${span}`} />
+          <HeadlineFigure label={`${answer} ${result.symbol}, sold ${shortDay(sold.on)}`} value={sold.pct === null ? (sold.splitsUnread ? 'Not known' : 'No price') : signedPct(sold.pct)} note={`The share since you bought: ${signedPct(result.pct)} after ${span}`} />
         ) : result.money ? (
           <HeadlineFigure label={`${answer} ${result.symbol}, ${wholeMoneyNamed(result.money.from, result.currency)} became`} value={wholeMoneyNamed(result.money.to, result.currency)} note={`After ${span}`} />
         ) : (

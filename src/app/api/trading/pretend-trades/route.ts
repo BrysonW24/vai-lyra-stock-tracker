@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { readPretendTrades, type PretendTradesRead } from '@/lib/trading/pretend-trades';
+import { readTradeSplits } from '@/lib/trading/trade-splits-read';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export async function GET() {
     const client = await createSupabaseServerClient();
     if (!client) return answer({ state: 'signed_out' });
     const { data, error } = await client.auth.getUser();
-    if (data.user) return answer(await readPretendTrades(client, data.user.id, new Date()));
+    if (data.user) return answer(await readPretendTrades(client, data.user.id, new Date(), readTradeSplits));
     return answer({ state: error && error.name !== 'AuthSessionMissingError' ? 'failed' : 'signed_out' });
   } catch {
     return answer({ state: 'failed' });

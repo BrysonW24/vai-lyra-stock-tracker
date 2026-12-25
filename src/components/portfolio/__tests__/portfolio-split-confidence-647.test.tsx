@@ -127,6 +127,24 @@ it('keeps the dated holding in the total when the other currency has an unresolv
   expect(screen.queryByTestId('book-together')).toBeNull();
 });
 
+it("names the cost of a book in two currencies as today's rate, not as what was paid, and says what the gain leaves out", async () => {
+  saveLocalHoldings([
+    { symbol: 'NVDA', quantity: 3, averageBuyPrice: 120, purchaseDate: '2025-01-02' },
+    { symbol: 'XYZ.AX', quantity: 3, averageBuyPrice: 120, purchaseDate: '2025-01-02' },
+  ]);
+  const { container, unmount } = render(<PortfolioView data={{ ...dashboard, baseCurrency: 'AUD', fx: { asOf: '10 Dec', usdPer: { AUD: 0.65 } } }} firstView showDividends />);
+  await screen.findByTestId('book-together');
+  const labels = () => [...container.querySelectorAll('[data-book-stats] dt')].map((dt) => dt.textContent);
+  expect(labels()).toContain("Cost at today's rate");
+  expect(labels()).not.toContain('Cost basis');
+  expect(container.querySelector('[data-gain-rate]')!.textContent).toContain('leaves out what the rate itself has done since you bought');
+  unmount();
+  saveLocalHoldings([{ symbol: 'NVDA', quantity: 3, averageBuyPrice: 120, purchaseDate: '2025-01-02' }]);
+  const one = render(<PortfolioView data={{ ...dashboard, baseCurrency: 'AUD', fx: { asOf: '10 Dec', usdPer: { AUD: 0.65 } } }} firstView showDividends />);
+  await waitFor(() => expect(one.container.querySelector('[data-book-stats]')?.textContent).toContain('Cost basis'));
+  expect(one.container.querySelector('[data-gain-rate]')).toBeNull();
+});
+
 it("keeps today's change for the rest of the book, and says a purchase date settles the unclear one", async () => {
   saveLocalHoldings([
     { symbol: 'NVDA', quantity: 3, averageBuyPrice: 1200 },

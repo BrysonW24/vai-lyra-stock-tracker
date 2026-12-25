@@ -59,6 +59,19 @@ describe('the answer', () => {
     expect(page()).toContain('TXN · pretend money');
   });
 
+  it('counts a split since the buy: ten shares at US$100 sold as a hundred at US$12 is a gain', () => {
+    const split = row('NVDA', '2026-11-23T15:00:00Z', 100, { stop_price: 90, target_price: 130, paper_trades: { entry_price: 100, exit_time: '2026-12-11T18:00:00Z', exit_price: 12 } });
+    show(ready(split, { trade: pretendTrade(split, NOW, () => [{ date: '2026-12-07', factor: 10, label: '10-for-1' }]) }));
+    expect(answer()).toContain('Yes.');
+    expect(answer()).toContain('US$1,000 became US$1,200');
+    expect(document.querySelector('[aria-label*="after a share split"]')?.getAttribute('aria-label')).toContain('sold at US$12.00 after a share split, drawn as US$120.00');
+    cleanup();
+    show(ready(split, { trade: pretendTrade(split, NOW, () => null) }));
+    expect(page()).toContain("Lyra could not read this share's splits, so it cannot say what it paid");
+    expect(page()).not.toContain('became');
+    expect(page()).not.toContain('88');
+  });
+
   it('draws a loss the same way, with no softer words', () => {
     show(ready(MSFT, { shares: 5 }));
     expect(answer()).toContain('No.');
