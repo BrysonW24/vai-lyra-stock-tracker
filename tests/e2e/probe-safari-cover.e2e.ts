@@ -16,6 +16,8 @@ const WAYS = [
   'pad body, cover made after',
   'pad body, bar taken a frame later',
   'gutter kept',
+  'bar only, nothing read first',
+  'bar only, page width read first',
 ] as const;
 
 for (const way of WAYS) {
@@ -42,11 +44,12 @@ for (const way of WAYS) {
         steps.push({ what, cover: at ? [at.x, at.y, at.width, at.height] : null, ...view() });
       };
       const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-      note('before');
+      const quiet = chosen === 'bar only, nothing read first' || chosen === 'bar only, page width read first';
+      if (!quiet) note('before');
       const late = chosen === 'pad body, cover made after';
       if (!late) body.append(cover);
-      note('cover in');
-      const bar = innerWidth - root.clientWidth;
+      if (!quiet) note('cover in');
+      const bar = chosen === 'bar only, nothing read first' ? -1 : innerWidth - root.clientWidth;
       const room = `${bar}px`;
       if (chosen !== 'bar taken on html, pad body' && chosen !== 'pad body, bar taken a frame later') body.style.overflow = 'hidden';
       if (chosen === 'pad body' || late) body.style.paddingRight = room;
@@ -101,7 +104,8 @@ test('probe cover: the sheet itself', async ({ page }, info) => {
   const say = async (what: string) => console.log(`PROBE ${info.project.name} | sheet | ${what} | ${JSON.stringify(await state())}`);
   await say('before');
   await page.getByRole('button', { name: 'Remove NVDA', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Remove NVDA?' }).waitFor();
+  const box = await page.getByRole('dialog', { name: 'Remove NVDA?' }).locator('xpath=..').boundingBox();
+  console.log(`PROBE ${info.project.name} | sheet | at once, as the gate measures | ${JSON.stringify(box)}`);
   await say('open');
   await page.evaluate(() => { document.body.style.paddingRight = ''; });
   await say('padding taken off');
