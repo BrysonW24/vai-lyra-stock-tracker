@@ -69,12 +69,35 @@ describe("a holding's value and the day of its move", () => {
     expect(holding.signalScore).toBe(60);
   });
 
-  it("keeps the scan's own figures when it is from the same day, or when the live read gave no day", async () => {
+  it("is valued at the close its move is from when the scan is from earlier the same day", async () => {
     scanned();
     live.row = FRIDAY_READ;
+    tables.portfolio_signal_overlay = [overlay('2026-12-18T15:30:00Z')];
+    const { holding, day } = await book();
+    expect(day).toBe('on Friday');
+    expect(holding).toMatchObject({ currentPrice: 120, marketValue: 1200, unrealisedPnl: 200, unrealisedPnlPercent: 20, priceAsOf: FRIDAY_READ.lastUpdated, priceBarDay: '2026-12-18', priceFinal: true });
+    expect(holding.signalScore).toBe(60);
+  });
+
+  it('takes price and move from one read while the session is open, and says it is', async () => {
+    vi.setSystemTime(new Date('2026-12-18T17:00:00Z'));
+    scanned();
+    live.row = { ...FRIDAY_READ, priceFinal: false, lastUpdated: '2026-12-18T16:58:00Z' };
+    tables.portfolio_signal_overlay = [overlay('2026-12-18T15:30:00Z')];
+    expect((await book()).holding).toMatchObject({ currentPrice: 120, marketValue: 1200, priceAsOf: '2026-12-18T16:58:00Z', priceFinal: false });
+  });
+
+  it("goes back to the live read's own close when that is a day behind the scan, so its move still belongs to it", async () => {
+    scanned();
+    live.row = { ...FRIDAY_READ, close: 105, priceDay: '2026-12-17' };
     tables.portfolio_signal_overlay = [overlay(FRIDAY)];
-    expect((await book()).holding).toMatchObject({ currentPrice: 110, marketValue: 1100, unrealisedPnl: 100, priceAsOf: FRIDAY });
-    live.row = null;
+    const { holding, day } = await book();
+    expect(day).toBe('on Thursday');
+    expect(holding).toMatchObject({ currentPrice: 105, marketValue: 1050, priceBarDay: '2026-12-17' });
+  });
+
+  it("keeps the scan's own figures when the live read gave no day", async () => {
+    scanned();
     tables.portfolio_signal_overlay = [overlay(THURSDAY)];
     expect((await book()).holding).toMatchObject({ currentPrice: 110, marketValue: 1100, unrealisedPnl: 100, priceAsOf: THURSDAY });
   });
@@ -91,12 +114,21 @@ describe('a name added by hand, with no shared signal', () => {
     expect(day).toBe('on Friday');
   });
 
-  it("names the quote's day for the move even where the price is the scan's", async () => {
+  it("is valued from the quote its move is on, whichever day the scan is from", async () => {
+    for (const [scan, asOf, on] of [['2026-12-18T15:30:00Z', '2026-12-18T21:00:00Z', 'on Friday'], [FRIDAY, '2026-12-17T21:00:00Z', 'on Thursday']] as const) {
+      tables.portfolio_signal_overlay = [overlay(scan)];
+      lookupMarketQuote.mockResolvedValue(quote(asOf));
+      const { holding, day } = await book();
+      expect(holding).toMatchObject({ currentPrice: 120, marketValue: 1200, priceAsOf: asOf });
+      expect(day).toBe(on);
+    }
+  });
+
+  it('keeps the scan price, with no move, when there is no quote', async () => {
     tables.portfolio_signal_overlay = [overlay(FRIDAY)];
-    lookupMarketQuote.mockResolvedValue(quote('2026-12-17T21:00:00Z'));
     const { holding, day } = await book();
-    expect(holding).toMatchObject({ currentPrice: 110, priceAsOf: FRIDAY });
-    expect(day).toBe('on Thursday');
+    expect(holding).toMatchObject({ currentPrice: 110, priceAsOf: FRIDAY, dayChangePct: null });
+    expect(day).toBeNull();
   });
 });
 
@@ -115,9 +147,33 @@ describe('a watched name and its level', () => {
     expect(row!.moveDay).toBeUndefined();
   });
 
-  it("keeps the scan's gap and state when it is from the same day", async () => {
+  it('measures the gap from the close its move is from when the scan is from earlier the same day', async () => {
+    for (const [close, gap, state] of [[120, 20, 'not_ready'], [104, 4, 'approaching'], [98, -2, 'triggered']] as const) {
+      watch('2026-12-18T15:30:00Z');
+      live.row = { ...FRIDAY_READ, close };
+      const [row] = (await getDashboardData()).watchlist;
+      expect(row).toMatchObject({ currentPrice: close, dayChangePct: 3, distanceToTarget: gap, triggerState: state, priceAsOf: FRIDAY_READ.lastUpdated, priceBarDay: '2026-12-18' });
+      expect(row!.moveDay).toBeUndefined();
+    }
+  });
+
+  it("takes a hand-added name's price, move and day from its quote, not from its scan", async () => {
+    watch('2026-12-18T15:30:00Z');
+    delete tables.stock_tickers;
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 104, currency: 'USD', changePercent: 1.5, asOf: '2026-12-18T21:00:00Z' });
+    expect((await getDashboardData()).watchlist[0]).toMatchObject({ currentPrice: 104, dayChangePct: 1.5, distanceToTarget: 4, triggerState: 'approaching', priceAsOf: '2026-12-18T21:00:00Z' });
+  });
+
+  it('never adds a hit the scan has not found, nor calls a price below the level approaching', async () => {
+    watch('2026-12-18T15:30:00Z');
+    Object.assign(tables.watchlist_signal_overlay![0]!, { current_price: 104, distance_to_target_price_pct: 4, watchlist_trigger_state: 'approaching' });
+    live.row = { ...FRIDAY_READ, close: 98 };
+    expect((await getDashboardData()).watchlist[0]).toMatchObject({ distanceToTarget: -2, triggerState: 'not_ready' });
+  });
+
+  it("keeps the scan's gap and state when the live read gave no day", async () => {
     watch(FRIDAY);
-    const [row] = (await getDashboardData()).watchlist;
-    expect(row).toMatchObject({ currentPrice: 99, distanceToTarget: -1, triggerState: 'triggered', priceAsOf: FRIDAY, moveDay: { priceDay: '2026-12-18' } });
+    live.row = null;
+    expect((await getDashboardData()).watchlist[0]).toMatchObject({ currentPrice: 99, distanceToTarget: -1, triggerState: 'triggered', priceAsOf: FRIDAY });
   });
 });
