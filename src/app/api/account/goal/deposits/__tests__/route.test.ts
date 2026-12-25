@@ -33,6 +33,7 @@ function table(name: string) {
     update: (given: Row) => ((action = 'update'), (payload = given), query),
     delete: () => ((action = 'delete'), query),
     eq: (column: string, value: unknown) => (tests.push((row) => row[column] === value), query),
+    neq: (column: string, value: unknown) => (tests.push((row) => row[column] !== value), query),
     order: () => query,
     maybeSingle: () => ((one = true), query),
     then: (done: (value: unknown) => unknown, failed: (reason: unknown) => unknown) => run().then(done, failed),
@@ -103,10 +104,27 @@ describe('the monthly amount', () => {
     expect(mine()).toEqual([]);
   });
 
-  it('deletes their whole history and nobody else’s', async () => {
-    await post(asked);
+  it('clears every answer and reason, keeps the latest month as not answered so it is not asked again, and touches nobody else’s', async () => {
+    await put({ ...asked, answer: 'skipped', reason: 'Car repairs' });
+    db.tables.account_deposits.push({ user_id: 'owner', month: '2026-12-01', agreed_amount: 500, currency: 'AUD', due_on: '2026-12-01', asked_on: '2026-12-02', answer: 'added', reason: null, answered_on: '2026-12-02' });
+    expect((await DELETE()).status).toBe(200);
+    expect(mine()).toEqual([expect.objectContaining({ month: '2027-01-01', agreed_amount: 500, answer: null, reason: null, answered_on: null })]);
+    expect(db.tables.account_deposits).toContainEqual(others);
+    // Still listed, as not answered, and not asked about again.
+    expect(await (await get()).json()).toMatchObject({ ask: null, history: [{ month: '2027-01-01', answer: null, reason: null }] });
+  });
+
+  it('clears nothing when nothing is kept, and leaves the months as they were when the clearing fails', async () => {
     expect((await DELETE()).status).toBe(200);
     expect(db.tables.account_deposits).toEqual([others]);
+    await put({ ...asked, answer: 'skipped', reason: 'Car repairs' });
+    db.fail['account_deposits.update'] = '57014';
+    expect((await DELETE()).status).toBe(500);
+    expect(mine()).toMatchObject([{ answer: 'skipped', reason: 'Car repairs' }]);
+    // With several months: the one that stays is blanked first, so when that fails no older month has gone.
+    db.tables.account_deposits.push({ user_id: 'owner', month: '2026-12-01', agreed_amount: 500, currency: 'AUD', due_on: '2026-12-01', asked_on: '2026-12-02', answer: 'added', reason: null, answered_on: '2026-12-02' });
+    expect((await DELETE()).status).toBe(500);
+    expect(mine().map((row) => [row.month, row.answer])).toEqual([['2027-01-01', 'skipped'], ['2026-12-01', 'added']]);
   });
 
   it('keeps the history of someone who has since removed their goal, and asks nothing', async () => {

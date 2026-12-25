@@ -1,5 +1,7 @@
 import { formatRate, pathLines, standingOn } from '@/lib/goal';
+import type { DepositMonth } from '@/lib/goal-deposits';
 import type { SavedGoal } from '@/lib/goal-input';
+import { monthlyNow, type MonthlyNow } from '@/lib/goal-monthly';
 import type { SavedGoalRead } from '@/lib/goal-saved';
 import { currencyWord } from '@/lib/money-named';
 import { bookTotals, type Book } from '@/lib/portfolio-totals';
@@ -64,10 +66,12 @@ export type GoalCardPlan =
       standing: string[];
       /** What "To 2034" needs: the year of its date, where its road starts, in the goal's own currency, and what that leaves out. Null when there is none to offer. */
       road: { year: string; amountNow: number; currency: string; note: string | null } | null;
+      /** Their monthly amount today: what to ask, once, and what is next. Left out when their months were not read; null when they add nothing each month. */
+      monthly?: MonthlyNow | null;
     };
 
 /** `live` is the reader's own data, not the sample or Solo; `equity` is null when there is no book to compare; `uncounted` is `noneCounted`. */
-export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, note, uncounted, today }: { saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; note: string | null; uncounted: boolean; today: string }): GoalCardPlan | undefined {
+export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, note, uncounted, today, months }: { /** Their months as kept (account_deposits). Null or left out: not read, so nothing is asked. */ months?: DepositMonth[] | null; saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; note: string | null; uncounted: boolean; today: string }): GoalCardPlan | undefined {
   if (!live) return undefined;
   if (saved.state !== 'saved') return saved.state === 'none' ? { state: 'none' } : undefined;
   const { goal } = saved;
@@ -81,5 +85,6 @@ export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, 
     rate: goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : null,
     standing: known ? pathLines(standingOn(goal, today, equity)) : read && uncounted ? [NONE_COUNTED, ...(goal.targetDate ? [NO_ROAD] : [])] : [],
     road: amountNow !== null && goal.targetDate !== null ? { year: goal.targetDate.slice(0, 4), amountNow, currency: goal.currency, note: known ? note : null } : null,
+    ...(months ? { monthly: monthlyNow(goal, months, today) } : {}),
   };
 }

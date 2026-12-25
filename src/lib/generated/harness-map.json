@@ -790,6 +790,8 @@
         "src/lib/goal-input.ts",
         "src/lib/goal-backwards.ts",
         "src/lib/goal-deposits.ts",
+        "src/lib/goal-monthly.ts",
+        "src/lib/goal-months-read.ts",
         "src/lib/goal-chart.ts",
         "src/lib/goal-now.ts",
         "src/lib/goal-saved.ts",
