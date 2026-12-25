@@ -25,6 +25,9 @@ import { derivePrimeSetups } from '@/lib/prime-setups';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { notedRisk, riskLine } from '@/lib/ai/small-company-risk';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
+import { WATCHLIST_UNSEEN } from '@/lib/ai/watchlist-claims';
 import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWords, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL, REAL_BACKING_ONLY } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
@@ -97,6 +100,12 @@ export function buildEmergenceGrounding(momentumBySymbol: Record<string, number>
       `- ${c.symbol} (${c.name}): ${LIFECYCLE_LABEL[c.stage]} stage in ${c.themeName}, emergence ${c.emergence.total}/100, ` +
         `backed by ${backers.length ? backers.join(' + ') : noFunds ? 'none disclosed (fund backing unknown)' : 'none disclosed'}${c.backing.heldBy?.length ? `; still held by ${c.backing.heldBy.slice(0, 3).map((h) => `${h.fund} (${quarterEnded(h.periodEnd)})`).join(', ')}, which is not a new buy` : ''}${materials ? `; upstream raw materials: ${materials}` : ''}.`,
     );
+  }
+  // The notes' own month, and what could go wrong with each: an answer that names one says its risk (small-company-risk.ts).
+  lines.push(`These stages and backers are from Lyra's notes of ${RESEARCH_AS_OF}, not from today.`);
+  for (const c of shortlist) {
+    const risk = notedRisk(c);
+    if (risk) lines.push(riskLine(risk));
   }
   return lines.join('\n');
 }
@@ -389,6 +398,8 @@ export function buildGrounding(
     economyRead = null,
     deviceNames = [],
     asked = [],
+    signedOut = false,
+    shortlist = true,
   }: {
     cardOwnsBook?: boolean;
     screen?: string | null;
@@ -407,6 +418,10 @@ export function buildGrounding(
     deviceNames?: string[];
     /** The scanned names the question is about (askedNames), each given with its own scan row. */
     asked?: string[];
+    /** Accounts are on and nobody is signed in: what the reader holds or watches is not known, which is not the same as none. */
+    signedOut?: boolean;
+    /** False leaves the small-company shortlist out, for a question that has no use for it (shortlistNeeded). */
+    shortlist?: boolean;
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
     fundMoves?: StoredFundMove[];
     /** Whether those filings could be read: 'failed' and 'not-connected' mean fund backing is unknown, not absent. */
@@ -446,6 +461,7 @@ export function buildGrounding(
   const economy = economyGrounding(screen, economyRead);
   if (economy) lines.push(economy);
 
+  const unseen = !soloMode && (signedOut || Boolean(data.lookAround));
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
       .map((t) => `${cardOwnsBook ? '' : `book ${formatCurrency(t.value, t.currency)}, `}P/L ${Number.isFinite(t.pnl) ? formatCurrency(t.pnl, t.currency) : 'not known, no cost saved'}`)
@@ -465,10 +481,12 @@ export function buildGrounding(
       lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, ${scorePhrase(sig.score, sig.scoreDelta)}, ${plainStatus(sig.status)}` : ''}`);
     }
   } else {
-    lines.push('HOLDINGS: none added.');
+    lines.push(unseen ? 'HOLDINGS: not known, because this reader is not signed in and Lyra cannot see an account (never say they hold nothing).' : 'HOLDINGS: none added.');
   }
 
-  if (data.watchlist.length === 0) {
+  if (data.watchlist.length === 0 && unseen) {
+    lines.push(`${WATCHLIST_UNSEEN}, because this reader is not signed in and Lyra cannot see one (the names in TOP SIGNALS are the scan's: never call one a watchlist entry).`);
+  } else if (data.watchlist.length === 0) {
     lines.push("WATCHLIST: none added. The names in TOP SIGNALS are the scan's, not the reader's watchlist: never call one a watchlist entry.");
   } else {
     lines.push('WATCHLIST:');
@@ -549,7 +567,7 @@ export function buildGrounding(
   // /small-caps surface shows, grounded off the live scanner scores, plus the cross-signal
   // convergence intelligence (where multiple independent signals line up right now).
   const momentumBySymbol = knownScores(data.signals);
-  const emergence = buildEmergenceGrounding(momentumBySymbol, fundMoves, fundStatus);
+  const emergence = shortlist ? buildEmergenceGrounding(momentumBySymbol, fundMoves, fundStatus) : '';
   if (emergence) lines.push(emergence);
   const convergence = buildConvergenceGrounding(momentumBySymbol, now.getTime(), fundMoves, fundStatus);
   if (convergence) lines.push(convergence);
