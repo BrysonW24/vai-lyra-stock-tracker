@@ -332,8 +332,20 @@ describe('trying it with pretend money', () => {
     expect(screen.getByRole('link', { name: 'Log a trade' })).toBeTruthy();
   });
 
+  it('says why in the button\'s place, for no score and for a price from before the last close', () => {
+    const { container, rerender } = render(<TickerDetail signal={{ ...read, score: Number.NaN }} intel={intel} now={NOW} />);
+    const said = () => container.querySelector('[data-cannot-try]')?.textContent;
+    expect(said()).toBe("You can't try this one with pretend money yet, because it has no score.");
+    rerender(<TickerDetail signal={{ ...read, priceDay: '2026-12-10' }} intel={intel} now={NOW} />);
+    expect(said()).toBe("You can't try this one with pretend money yet, because Lyra's latest price for it is from 10 Dec.");
+    expect(screen.queryByRole('button', { name: TRY })).toBeNull();
+    // The sample's days are made up, so there the button stays, and opens on Sign in.
+    rerender(<TickerDetail signal={{ ...read, priceDay: '2026-12-10' }} intel={{ ...intel, pageMode: 'demo' }} now={NOW} />);
+    expect(screen.getByRole('button', { name: TRY })).toBeTruthy();
+  });
+
   it('is there for an Australian share, and for one whose day change is not known', () => {
-    expect(shown({ ...read, symbol: 'BHP.AX', priceChange1d: Number.NaN })).toBeTruthy();
+    expect(shown({ ...read, symbol: 'BHP.AX', priceDay: '2026-12-14', priceChange1d: Number.NaN })).toBeTruthy();
   });
 });
 

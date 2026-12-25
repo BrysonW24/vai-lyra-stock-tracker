@@ -177,11 +177,14 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
  */
 export const NO_RATE = 'Lyra has no exchange rate it can use right now, so try again.';
 
+/** Their practice account waits for a currency. The sheet knows these words, and links to where it is set. */
+export const NO_CURRENCY = "Your currency isn't set, so set it in Your money first.";
+
 /** What the reader's practice account has for this share, or why it cannot be told. */
 export async function readRoom(symbol: string): Promise<PracticeRoom | string> {
   const account = await getPaperAccountSummaryAuthAware();
   if (!account) return 'Lyra could not read your practice account, so try again.';
-  if (account.needsCurrency) return "Your currency isn't set, so set it in Your money first.";
+  if (account.needsCurrency) return NO_CURRENCY;
   return (await practiceRoom(account, symbol)) ?? NO_RATE;
 }
 

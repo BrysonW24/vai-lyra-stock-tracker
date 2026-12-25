@@ -114,14 +114,14 @@ describe('Your goal and cash', () => {
   it('signed out with nothing saved, is the header alone', () => {
     const { container } = render(<SimpleGoal goal={goal(null, 0)} actions={[]} currency="USD" bookValue={0} cash={0} noTarget="signed-out" isEmptyState />);
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/auth/login']);
-    expect(container.textContent).not.toContain('Nothing saved yet.');
+    expect(container.textContent).not.toContain('No holdings or cash saved yet.');
     expect(container.textContent).not.toMatch(/\$/);
     expect(container.querySelector('#goal[data-holds-place]')).not.toBeNull();
   });
 
   it('with nothing saved, says so and points to guided setup', () => {
     render(<SimpleGoal goal={goal(null, 0)} actions={[]} currency="USD" bookValue={0} cash={0} canSetTarget isEmptyState />);
-    expect(screen.getByText('Nothing saved yet.')).toBeTruthy();
+    expect(screen.getByText('No holdings or cash saved yet.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add holdings and cash' }).getAttribute('href')).toBe('/onboarding?replay=1');
   });
 

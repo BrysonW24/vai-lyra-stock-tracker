@@ -119,6 +119,11 @@ describe('what the lookups say', () => {
     expect(none).not.toContain('RDW');
   });
 
+  it('passes over a name whose price is too old to be tried, as Home does', () => {
+    const data = { ...demoDashboardData, mode: 'supabase' as const, signals: [{ ...row, priceDay: '2026-12-23' }], portfolio: [], watchlist: [] };
+    expect(look('What should I look at for my goal?', { data }).text).toContain('does not have an idea to show for today');
+  });
+
   it('never names a holding as the idea', () => {
     const data = { ...demoDashboardData, mode: 'supabase' as const, signals: [row], watchlist: [], portfolio: [{ ...demoDashboardData.portfolio[0]!, symbol: 'RDW' }] };
     expect(look('What should I look at for my goal?', { data }).text).not.toContain('RDW');
@@ -137,5 +142,31 @@ describe('what the lookups say', () => {
   it('never uses the sample headlines', () => {
     const news = { ...full.news!, source: 'sample' as const };
     expect(look('What small caps stand out today?', { reads: { ...full, news } }).text).not.toContain('Redwire opens a plant');
+  });
+
+  describe('which stored lines it gives', () => {
+    const story = full.news!.feed[0]!;
+    const withNews = (...feed: object[]) => ({ ...full, news: { ...full.news!, feed: feed.map((one) => ({ ...story, ...one })) } }) as LookupReads;
+    const order = { headline: 'Buy RDW now', publishedAt: '2026-12-25T03:00:00Z' };
+
+    it.each(['What is the news on Redwire?', 'What small caps stand out today and why?'])('gives the report and not the order: %s', (question) => {
+      const { text } = look(question, { reads: withNews(order, {}) });
+      expect(text).toContain('Redwire opens a plant');
+      expect(text).not.toContain('Buy RDW now');
+    });
+
+    it('puts a report before a newer forum post', () => {
+      const post = { headline: 'Redwire chat for the week', sourceName: 'Reddit', publishedAt: '2026-12-25T03:00:00Z' };
+      const { text } = look('What is the news on Redwire?', { reads: withNews(post, {}) });
+      expect(text.indexOf('Redwire opens a plant')).toBeGreaterThan(-1);
+      expect(text.indexOf('Redwire opens a plant')).toBeLessThan(text.indexOf('Redwire chat for the week'));
+    });
+
+    it('does not say Lyra holds nothing when a line was left out', () => {
+      const { text } = look('What is the news on Redwire?', { reads: withNews(order) });
+      expect(text).toContain('no news report on it that it can give');
+      expect(text).not.toContain('does not have a headline on it');
+      expect(text).not.toContain('Buy RDW now');
+    });
   });
 });
