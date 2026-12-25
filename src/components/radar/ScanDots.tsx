@@ -66,7 +66,7 @@ function NameRow({ name, signals, mode, open = true, below }: Shared & { name: D
 function Strip({ title, words = [], names, picked, onPick, onMore }: { title: string; words?: string[]; names: DotName[]; picked: string | null; onPick: (symbol: string) => void; onMore: () => void }) {
   if (names.length === 0) return null;
   const symbols = names.map((name) => name.symbol);
-  const chip = 'inline-flex min-h-11 items-center whitespace-nowrap rounded-full text-sm';
+  const chip = 'inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-full text-sm';
   const row = ({ room, side, sides, pressed, where }: (typeof STRIP)[number]) => {
     const count = chipsThatFit(symbols, room, side);
     return (

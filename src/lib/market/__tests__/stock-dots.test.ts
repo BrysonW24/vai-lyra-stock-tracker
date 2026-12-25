@@ -137,10 +137,15 @@ describe('a strip', () => {
   });
 
   it('goes by the letters, not by how many there are, so wide names never run onto a second line', () => {
-    // At 14 points in the widest font a reader is likely to have, WDAY is 47 wide, SNOW 45 and RIVN 34.
+    // By the letter table, WDAY adds up to 45, SNOW to 47 and RIVN to 38. With their sides and the gap, WDAY and SNOW are over 154.
     expect(chipsThatFit(['WDAY', 'SNOW'], 154, 14)).toBe(0);
     expect(chipsThatFit(['RIVN', 'SNOW'], 154, 14)).toBe(2);
     expect(chipsThatFit(['RIVN', 'SNOW'], 154, 16)).toBeLessThan(2);
+  });
+
+  it('gives a one-letter name the 44 a finger needs', () => {
+    expect(chipsThatFit(['S', 'V', 'F'], 148, 14)).toBe(3);
+    expect(chipsThatFit(['S', 'V', 'F'], 147, 14)).toBeLessThan(3);
   });
 });
 
