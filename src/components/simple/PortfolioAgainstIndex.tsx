@@ -117,7 +117,10 @@ export function PortfolioAgainstIndex({ head, total, holdings, inUsDollars = tru
         )}
       </div>
       {charted ? <div className="px-[16px]">
-        <SpanSwitch label="Period" value={span} onChange={setSpan} options={SPANS} />
+        {/* The chosen span is set bolder, so wider. On the smallest phone the four stay on one line whichever is chosen. */}
+        <div className="max-[359px]:[&_[role=radio]]:px-[2px]">
+          <SpanSwitch label="Period" value={span} onChange={setSpan} options={SPANS} />
+        </div>
         <div className="mt-[12px] min-h-[136px]">
           {!drawn ? <ChartOutline /> : card?.chart ? (
             <AgainstIndexChart own={card.chart.own} index={card.chart.index} days={card.chart.days} label={card.chart.label} />
@@ -125,8 +128,9 @@ export function PortfolioAgainstIndex({ head, total, holdings, inUsDollars = tru
             <p className="text-sub leading-[1.4] text-ink-2"><Sentences plain headline={why[0] ?? 'No chart is drawn.'} lines={why.slice(1)} /></p>
           )}
         </div>
-        {/* On the smallest phone the two names take a line each, so there is room for both before they are read. */}
-        <div className="mt-[4px] min-h-[52px] min-[360px]:min-h-[24px]">
+        {/* On a phone the two names take a line each, whatever their figures: side by side, one more digit put the second
+            on a new line. So there is room for both before they are read, and the same room after. */}
+        <div className="mt-[4px] min-h-[52px] max-[479px]:[&>ul]:flex-col min-[480px]:min-h-[24px]">
           <ChartKeys label="Lines in the chart" keys={keys} />
         </div>
         <details className="group/measured">

@@ -325,6 +325,24 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     expect(container.textContent).not.toMatch(/holding not priced|Reading|\$0\.00/);
   });
 
+  it('keeps the same card when a price cannot be read: its one link to Portfolio is the row it was, with no new one above', () => {
+    store([BHP]);
+    const { container, rerender } = render(<SimpleBook data={solo} />);
+    const links = () => [...container.querySelectorAll('[data-home-portfolio] a')].map((link) => `${link.getAttribute('href')} in ${link.closest('ul') ? 'the row' : 'the header'}`);
+    const reading = links();
+    expect(reading).toEqual(['/portfolio in the row']);
+
+    quotes.current = { 'BHP.AX': { currency: null, splitsRead: 'failed' } };
+    rerender(<SimpleBook data={solo} />);
+
+    expect(screen.getByText('No total yet')).toBeTruthy();
+    expect(links()).toEqual(reading);
+    // What is wrong is said under the row, so the row itself is not pushed down.
+    const row = container.querySelector('[data-home-portfolio] ul')!;
+    const why = screen.getByText("Could not read BHP.AX's price just now.");
+    expect(row.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('names each holding by why it has no price, and builds no total from the rest', () => {
     store([BHP, { symbol: 'CBA.AX', quantity: 2, averageBuyPrice: 100 }, { symbol: 'WES.AX', quantity: 1, averageBuyPrice: 50 }, { symbol: 'OLD', quantity: 1, averageBuyPrice: 5 }]);
     quotes.current = {
