@@ -365,6 +365,17 @@ describe('CommSec files chosen together', () => {
     expect(result.notes).toContain('3 trades that were in more than one file are counted once.');
   });
 
+  it('says how many trades were read, with one in both files counted once', async () => {
+    expect((await readOk([CONFIRMED])).tradeCount).toBe(3);
+    expect((await readOk([CONFIRMED, LEDGER])).tradeCount).toBe(3);
+  });
+
+  it('gives no number of trades for a list of what is held, and no day bought', async () => {
+    const held = await readOk([csv('Holdings.csv', ['Code,Avail Units,Purchase($),Last($)', 'CBA,10,100.000,120.000'])]);
+    expect(held.rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 0 }]);
+    expect(held).not.toHaveProperty('tradeCount');
+  });
+
   it('a trade the two files date two days apart is still one trade, by its confirmation number', async () => {
     // The cash account is not confirmed to date a trade by the day it traded and not the day it settled.
     const traded = confirmations('120000030,N150000030,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed');
