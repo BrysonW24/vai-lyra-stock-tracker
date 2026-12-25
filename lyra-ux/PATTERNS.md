@@ -347,8 +347,12 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   itself, 44 by 24 in a row (`TickerRow spark`, dropped under 360px wide) or across a tile; green
   when it ends up, red when it ends down, with a faint dashed line at the level it started; it says
   nothing aloud, the figure does. Rule 16 (the founder, 24 Dec 2026): every chart shows its time. A
-  full chart sits under a span switch and passes its dates as `days`; a card of small lines says
-  their span once in its second line ("lines show 30 days") and gives every line the same span.
+  full chart sits under a span switch and passes its dates as `days`; a card of small lines names
+  their two days once in its second line (`lineSpanWords`: "24 Nov to Wed 23 Dec"), never only a length
+  ("30 days"), and gives every line the same span. Where they start on different days, as holdings do,
+  each has its own two days under it: `LineDays`, or `days` on a `HoldingTiles` tile. Pass the days of the
+  first and last figure drawn, not the days asked for. `ChartKeys` with `slot="index"` says once what the
+  dashed line is ("Price you paid"); give no dot for the price itself where each line has its own colour.
   `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
   solid from 1%. `tall` is 288px high, for blocks that open a page: at 120 the smallest cannot be
   pressed on a 320 phone. A tall map of up to six themes keeps every block wide enough for its name and

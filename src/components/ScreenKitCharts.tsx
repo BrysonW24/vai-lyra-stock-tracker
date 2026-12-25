@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
+import { lineEnds } from '@/lib/local-day';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
 export type SeriesSlot = number | 'other';
@@ -335,8 +336,8 @@ const pathOf = (points: Array<number | null>, x: (position: number) => number, y
  * under a market tile's words (`wide`: the tile's full width, 36px high). Green when it ends at or above where
  * it began, red when it ends below. A faint dashed line marks the level it started at, so a reader sees the
  * change over the span at a glance (the founder's rule 16, 24 Dec 2026: every chart shows its time). The
- * card says the span once, in its second line ("lines show 30 days"), and every small line in one card covers
- * the same span. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
+ * card names the two days once, in its second line (`lineSpanWords`: "24 Nov to Wed 23 Dec"); where the lines
+ * in one card start on different days, each has `LineDays` under it. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
  * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing. With `slot` the
  * line takes that holding's own colour instead of green or red, for a picture where colour is the name.
  * `card` is the larger line beside a headline figure, as ticker-v3.html draws one by the price: 96 by 48,
@@ -358,6 +359,31 @@ export function Spark({ values, wide = false, card = false, slot, start: from }:
       <line data-start x1="0" x2="100" y1={y(start).toFixed(1)} y2={y(start).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <path data-line={slot === undefined ? (rose ? 'up' : 'down') : 'named'} d={pathOf(values, x, y)} fill="none" className={slot === undefined ? (rose ? 'stroke-positive' : 'stroke-negative') : look(slot).stroke} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
+  );
+}
+
+/**
+ * The first and last day of a small line, one at each end under it, 12px and quiet: "9 Feb 2026" and "23 Dec". Pass
+ * the days of its first and last figure (YYYY-MM-DD), not the days asked for: a price may start later. On a phone
+ * under 360px wide the first day is shorter ("Feb 2026"), so the two stay on one line in a tile; in a larger text
+ * size they wrap and are never cut. Days that are not a span draw nothing.
+ */
+export function LineDays({ from, to }: { from: string; to: string }) {
+  const ends = lineEnds(from, to);
+  if (!ends) return null;
+  return (
+    <span data-line-days className="flex flex-wrap justify-between gap-x-[8px] text-small tabular-nums text-ink-3">
+      {ends.short === ends.from ? (
+        <span>{ends.from}</span>
+      ) : (
+        <span>
+          <span className="max-[359px]:hidden">{ends.from}</span>
+          <span className="hidden max-[359px]:inline">{ends.short}</span>
+        </span>
+      )}
+      <span className="sr-only"> to </span>
+      <span>{ends.to}</span>
+    </span>
   );
 }
 
@@ -907,6 +933,8 @@ export type HoldingTile = {
   values?: Array<number | null>;
   /** The level the dashed line sits at when that is not the first figure: 0 for a gain since bought, the price paid. */
   start?: number;
+  /** The days of the line's first and last figure (YYYY-MM-DD), named under it (`LineDays`). Not drawn without a line. */
+  days?: { from: string; to: string };
   /** A few quiet words under the line, such as "Bought 12 Jun". They wrap and are never cut. */
   note?: string;
   slot: SeriesSlot;
@@ -923,7 +951,7 @@ export type HoldingTile = {
 /**
  * A small chart for each holding, two across, as portfolio-v3.html draws them: the logo, the symbol with its
  * return over the span beside it, the holding's line in its own colour with a dashed start, then the price
- * and today's move. The card's second line says the span once ("lines show 1 month"). A tile with `href`
+ * and today's move. `days` names the line's own two days under it. A tile with `href`
  * opens that holding's page; one with `onOpen` opens it in place. `label` names the list ("Your holdings"). A symbol given twice (held in two accounts)
  * gets two tiles.
  */
@@ -932,7 +960,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, start, note, slot, href, onOpen, openKey }, place) => {
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, start, days, note, slot, href, onOpen, openKey }, place) => {
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
@@ -943,6 +971,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
               </span>
             </span>
             {values ? <Spark values={values} wide slot={slot} start={start} /> : null}
+            {days && values && values.filter(finite).length > 1 ? <LineDays from={days.from} to={days.to} /> : null}
             {note ? <span className="block break-words text-small text-ink-3">{note}</span> : null}
             <span className="block text-small">
               <span className="block truncate tabular-nums text-ink-2">{price}</span>
