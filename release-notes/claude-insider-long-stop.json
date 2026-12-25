@@ -1,0 +1,7 @@
+{
+  "title": "Insider purchases catch up after a long stop",
+  "highlights": [
+    "If Lyra's nightly read of insider purchases stops for more than a few days, it now goes back for the filings it missed, up to 90 days. It adds what is missing and never changes a purchase already saved."
+  ],
+  "bump": "patch"
+}

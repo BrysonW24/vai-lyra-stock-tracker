@@ -7,7 +7,8 @@ their own money is the one the evidence is about (Cohen, Malloy and Pomorski: 0.
 under a plan set in advance is kept but marked, and never counts towards a cluster.
 
 Source: SEC EDGAR Form 4, free, no key. Each night reads only the filings of the last few days; a filing never changes,
-so reading one twice writes the same row. The person is kept as SEC's number, not by name: it is only needed to tell two
+so reading one twice writes the same row. After a stop longer than that, the filings it missed are read too, at most 90
+days back and a few minutes a night until they are done (missed_after_a_stop). The person is kept as SEC's number, not by name: it is only needed to tell two
 buyers from one buying twice.
 
 Run: python -m workers.insider_buys.main
@@ -21,7 +22,7 @@ import re
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from workers.emerging_winner.form4_source import FORM4_DOC_URL
@@ -37,6 +38,13 @@ LOGGER = get_logger("insider_buys")
 # Filings are due two business days after the trade and the job runs nightly: a week covers a holiday and a missed night.
 LOOKBACK_DAYS = 7
 MAX_LOOKBACK_DAYS = 400
+# Weekends and a Monday holiday leave four days between runs, which the week above covers with days to spare for a read
+# that failed. A longer gap is a stop.
+STOPPED_AFTER_DAYS = 4
+MISSED_DAYS = 90
+# The nightly run has about ten of its 25 minutes to spare, and the outcome checks and the digest come after this job.
+MISSED_SECONDS = 240
+MISSED_FAILURES = 3
 # SEC allows ten requests a second.
 SPACING_SECONDS = 0.15
 
@@ -121,8 +129,9 @@ def purchases_for(
     submissions: Callable[[int], dict[str, Any] | None],
     fetch: Callable[[str], str | None],
     pause: Callable[[], None],
+    before: str = "9999",
 ) -> tuple[list[dict[str, Any]], int]:
-    """(rows, reads that failed) for one company's filings filed on or after `since`."""
+    """(rows, reads that failed) for one company's filings filed on or after `since`, and earlier than `before`."""
     pause()
     bundle = compact_submissions(submissions(cik))
     if "form4_index" not in bundle:
@@ -130,7 +139,7 @@ def purchases_for(
     rows: list[dict[str, Any]] = []
     failed = 0
     for entry in bundle["form4_index"]:
-        if entry["filed"] < since:
+        if not since <= entry["filed"] < before:
             continue
         url = FORM4_DOC_URL.format(cik=cik, accession_nodash=entry["accession"].replace("-", ""), doc=entry["doc"].split("/")[-1])
         pause()
@@ -142,6 +151,64 @@ def purchases_for(
         if purchase:
             rows.append({"accession": entry["accession"], "symbol": symbol, "filed_on": entry["filed"], "source_url": url, **purchase})
     return rows, failed
+
+
+def last_good_run(client: Any) -> dict[str, Any] | None:
+    query = client.table("stock_scanner_runs").select("started_at,payload").eq("job_name", "insider_buys").eq("status", "success")
+    rows = query.order("started_at", desc=True).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def missed_after_a_stop(last: dict[str, Any] | None, week: str, today: date, names: list[str]) -> dict[str, Any] | None:
+    """The filings a long stop missed and no night has read yet: filed from `since` to before `before`, for the companies
+    in `left`. None when nothing was missed. `week` is where tonight's ordinary read starts."""
+    if last is None:
+        return None  # never ran: the first fill is done by hand
+    owed = (last.get("payload") or {}).get("missed")
+    oldest = (today - timedelta(days=MISSED_DAYS)).isoformat()
+    ran = datetime.fromisoformat(last["started_at"]).date()
+    if (today - ran).days > STOPPED_AFTER_DAYS:
+        # From a week before the last good run, as that run's own failed reads were still to be tried again.
+        start = (ran - timedelta(days=LOOKBACK_DAYS)).isoformat()
+        if start < oldest:
+            LOGGER.warning("insider_buys: filings from %s to %s are too far back to be read", start, oldest)
+        owed = {"since": min(start, owed["since"]) if owed else start, "before": week, "left": names}
+    if not owed:
+        return None
+    since, left = max(owed["since"], oldest), [name for name in owed["left"] if name in names]
+    return {"since": since, "before": owed["before"], "left": left} if left and since < owed["before"] else None
+
+
+def read_missed(
+    client: Any,
+    missed: dict[str, Any],
+    ciks: dict[str, int],
+    submissions: Callable[[int], dict[str, Any] | None],
+    fetch: Callable[[str], str | None],
+    pause: Callable[[], None],
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[dict[str, Any] | None, int]:
+    """(what is still owed, purchases found). Only adds rows: a purchase already saved is left as it is. A company with a
+    failed read stays owed, and three such companies in a row end it for the night: SEC is refusing."""
+    stop_at = clock() + MISSED_SECONDS
+    left: list[str] = []
+    found = refused = 0
+    for position, symbol in enumerate(missed["left"]):
+        if refused == MISSED_FAILURES or clock() >= stop_at:
+            left += missed["left"][position:]
+            break
+        rows, failed = purchases_for(symbol, ciks[symbol], missed["since"], submissions, fetch, pause, missed["before"])
+        if rows:
+            client.table("insider_buys").upsert(rows, on_conflict="accession", ignore_duplicates=True).execute()
+            found += len(rows)
+        refused = refused + 1 if failed else 0
+        if failed:
+            left.append(symbol)
+    LOGGER.info(
+        "insider_buys: missed filings from %s to before %s: %s companies read, %s purchases, %s companies left for the next night",
+        missed["since"], missed["before"], len(missed["left"]) - len(left), found, len(left),
+    )
+    return ({**missed, "left": left} if left else None), found
 
 
 def main() -> None:
@@ -156,19 +223,25 @@ def main() -> None:
             print("::notice::insider_buys does not exist yet (migration 125 not applied), so nothing was recorded.")
             return
         raise
-    since = (datetime.now(timezone.utc).date() - timedelta(days=lookback_days())).isoformat()
+    today = datetime.now(timezone.utc).date()
+    since = (today - timedelta(days=lookback_days())).isoformat()
     run_id = repo.create_run("insider_buys", "1d")
     try:
+        last = last_good_run(repo.client)
         ciks = cik_by_symbol()
         names = [ticker.symbol for ticker in repo.load_active_tickers() if ciks.get(ticker.symbol)]
         if not names:
             raise RuntimeError("SEC gave no company numbers")
         rows: list[dict[str, Any]] = []
         failed = 0
+
+        def pause() -> None:
+            time.sleep(SPACING_SECONDS)
+
         for symbol in names:
-            found, missed = purchases_for(symbol, ciks[symbol], since, fetch_submissions, fetch_text, lambda: time.sleep(SPACING_SECONDS))
+            found, unread = purchases_for(symbol, ciks[symbol], since, fetch_submissions, fetch_text, pause)
             rows += found
-            failed += missed
+            failed += unread
         # One filing can reach two of our names only by mistake; the filing's own number keeps it to one row.
         unique = {row["accession"]: row for row in rows}
         if unique:
@@ -176,7 +249,13 @@ def main() -> None:
         LOGGER.info("insider_buys: names=%s purchases=%s reads_failed=%s", len(names), len(unique), failed)
         # A night when SEC refused most reads must not look like a night when nobody bought.
         status = "failed" if failed > len(names) / 2 else "success"
-        repo.finish_run(run_id, status=status, payload={"names": len(names), "purchases": len(unique), "reads_failed": failed})
+        payload: dict[str, Any] = {"names": len(names), "purchases": len(unique), "reads_failed": failed}
+        missed = missed_after_a_stop(last, since, today, names) if status == "success" else None
+        if missed:
+            owed, payload["missed_purchases"] = read_missed(repo.client, missed, ciks, fetch_submissions, fetch_text, pause)
+            if owed:
+                payload["missed"] = owed
+        repo.finish_run(run_id, status=status, payload=payload)
         if status == "failed":
             raise SystemExit(1)
     except Exception as exc:
