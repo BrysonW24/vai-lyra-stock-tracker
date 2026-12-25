@@ -8,10 +8,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-// The road has its own tests. Here it only has to be asked for the saved goal.
-vi.mock('@/components/goal/HomeRoad', () => ({
-  HomeRoad: ({ amountNow, currency }: { amountNow: number; currency: string }) => <p data-testid="road">{`${amountNow} ${currency}`}</p>,
-}));
 
 import { GoalQuestion } from '../GoalQuestion';
 
@@ -19,6 +15,9 @@ let currency: string | null;
 let goal: object | null;
 let goalSaves: boolean;
 let readFails: boolean;
+let fall: number | null;
+/** What the market history was asked for. */
+let roadAsked: Record<string, unknown>[];
 let writes: { url: string; method: string; body: Record<string, unknown> }[];
 
 beforeEach(() => {
@@ -26,18 +25,25 @@ beforeEach(() => {
   goal = null;
   goalSaves = true;
   readFails = false;
+  fall = null;
+  roadAsked = [];
   writes = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
+    if (url === '/api/account/goal/road') {
+      roadAsked.push(JSON.parse(String(init?.body ?? '{}')));
+      // A goal with nothing to draw: Home's card would offer a link here.
+      return reply({ ok: true, road: { status: 'nothing', lines: ['There is no range to draw for this goal.'], button: 'Change your goal' } });
+    }
     if (init?.method && init.method !== 'GET') {
-      writes.push({ url, method: init.method, body: JSON.parse(String(init.body ?? '{}')) });
+      writes.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : {} });
       if (url === '/api/account/goal' && !goalSaves) return reply({ ok: false }, 500);
       return reply({ ok: true });
     }
     if (readFails) return reply({ ok: false }, 500);
     if (url === '/api/account') return reply({ account: { profile: { base_currency: currency } } });
     if (url === '/api/account/goal') return reply({ ok: true, goal });
-    return reply({ ok: true, limitPct: null });
+    return reply({ ok: true, limitPct: fall });
   });
 });
 afterEach(() => {
@@ -76,8 +82,10 @@ describe('the goal question in setup', () => {
     expect(sentTo('/api/account/goal')[0]?.body).toMatchObject({ kind: 'amount', targetValue: 120000, startAmount: 40000, monthlyAddition: 400 });
     expect(sentTo('/api/account/fall-limit')[0]?.body).toEqual({ limitPct: 25 });
     expect(screen.getByText('25%')).toBeTruthy();
-    // The market yardstick is asked for the goal just saved.
-    expect(screen.getByTestId('road').textContent).toBe('40000 AUD');
+    // The market yardstick is asked for the goal just saved. With nothing to draw it says so, and offers no way out of setup.
+    expect(await screen.findByText('There is no range to draw for this goal.')).toBeTruthy();
+    expect(roadAsked).toEqual([{ amountNow: 40000, currency: 'AUD' }]);
+    expect(screen.queryByRole('link')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
@@ -88,6 +96,18 @@ describe('the goal question in setup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and go on' }));
     expect(await screen.findByText('Goal saved')).toBeTruthy();
     expect(sentTo('/api/account/fall-limit')).toHaveLength(0);
+    expect(screen.getByText('Not set')).toBeTruthy();
+  });
+
+  it('clears a limit the account already has when the box is emptied', async () => {
+    fall = 30;
+    render(<GoalQuestion onNext={() => {}} />);
+    await typeAGoal();
+    expect((screen.getByLabelText('Deepest fall you would sit through') as HTMLInputElement).value).toBe('30');
+    type('Deepest fall you would sit through', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Save and go on' }));
+    expect(await screen.findByText('Goal saved')).toBeTruthy();
+    expect(sentTo('/api/account/fall-limit').map((write) => write.method)).toEqual(['DELETE']);
     expect(screen.getByText('Not set')).toBeTruthy();
   });
 

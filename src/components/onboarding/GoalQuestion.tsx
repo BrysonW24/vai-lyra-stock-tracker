@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Action, KeyValueRow, Notice } from '@/components/ScreenKit';
 import { Chips, Segmented, TextField } from '@/components/ScreenKitForms';
 import { GoalAnswer } from '@/components/goal/GoalSetup';
-import { HomeRoad } from '@/components/goal/HomeRoad';
+import { RoadCredits, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
 import { SKELETON } from '@/components/phone/Figure';
 import { CURRENCIES } from '@/lib/account';
 import { MAX_FALL_LIMIT_PCT, MIN_FALL_LIMIT_PCT } from '@/lib/fall-limit';
@@ -12,6 +12,7 @@ import { formatWholeCurrency } from '@/lib/format';
 import { formatRate, readGoal, type GoalKind } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
+import type { GoalRoad } from '@/lib/goal-road';
 import { draftFrom, readDraft, tidyBox, type GoalDraft } from '@/lib/goal-setup';
 import { localDayIso } from '@/lib/local-day';
 
@@ -53,6 +54,72 @@ async function readHeld(): Promise<Held | null> {
 function goalWords(goal: SavedGoal): string {
   const figure = goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : formatWholeCurrency(goal.targetValue, goal.currency);
   return goal.targetDate ? `${figure} by ${monthWords(goal.targetDate)}` : figure;
+}
+
+/**
+ * How the market has done over a stretch this long, for the goal just saved. Home's own card links to other pages
+ * where there is nothing to draw, and a reader part-way through setup is sent straight back from them, so here every
+ * state is words or Try again: the way to change the goal is the question's own Change it.
+ */
+function SetupRoad({ amountNow, currency }: { amountNow: number; currency: string }) {
+  const [road, setRoad] = useState<GoalRoad | 'reading' | 'failed'>('reading');
+  const read = useCallback(
+    async (still: () => boolean) => {
+      const next = await fetch('/api/account/goal/road', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ amountNow, currency }) })
+        .then(async (res) => (res.ok ? ((await res.json()) as { road?: GoalRoad }).road : null) ?? ('failed' as const))
+        .catch(() => 'failed' as const);
+      if (still()) setRoad(next);
+    },
+    [amountNow, currency],
+  );
+  useEffect(() => {
+    let here = true;
+    void read(() => here);
+    return () => {
+      here = false;
+    };
+  }, [read]);
+
+  if (road === 'reading') {
+    return (
+      <div role="status" className="grid gap-[12px] p-[16px]">
+        <span className="sr-only">Loading the market history</span>
+        <span aria-hidden data-skeleton className={`block h-[34px] w-1/2 ${SKELETON}`} />
+        <span aria-hidden data-skeleton className={`block h-[176px] ${SKELETON}`} />
+      </div>
+    );
+  }
+  if (road === 'failed') {
+    return (
+      <RoadFailed
+        retry={
+          <Action
+            quiet
+            wide
+            onClick={() => {
+              setRoad('reading');
+              void read(() => true);
+            }}
+          >
+            Try again
+          </Action>
+        }
+      />
+    );
+  }
+  if (road.status === 'nothing') {
+    return <div className="grid gap-[2px] px-[16px] pb-[12px] pt-[8px]">{road.lines.map((line) => <p key={line} className="text-sub text-ink-2">{line}</p>)}</div>;
+  }
+  if (road.status === 'too_few') return <p className="px-[16px] pb-[12px] pt-[8px] text-sub text-ink-2">Your goal is too far away to draw a range.</p>;
+  return (
+    <>
+      <RoadPicture road={road} />
+      <div className="grid gap-[4px] px-[16px] pb-[12px] pt-[8px]">
+        <RoadSource road={road} />
+        <RoadCredits road={road} prices={road.todaysMoney} />
+      </div>
+    </>
+  );
 }
 
 /**
@@ -127,10 +194,10 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
             <KeyValueRow label="Deepest fall you would sit through" value={held.fall ? `${held.fall}%` : 'Not set'} />
           </ul>
         </section>
-        {limitMissed ? <Notice kind="caution" headline="Your limit was not saved." lines={['Your goal was saved.', 'You can set the limit later.']} /> : null}
+        {limitMissed ? <Notice kind="caution" headline="Your limit was not changed." lines={['Your goal was saved.', 'You can change the limit later.']} /> : null}
         <section aria-label="Against the market" className={CARD}>
           <h2 className="px-[16px] pt-[12px] text-body font-[650] text-ink">Against the market</h2>
-          <HomeRoad amountNow={saved.startAmount} currency={saved.currency} />
+          <SetupRoad amountNow={saved.startAmount} currency={saved.currency} />
         </section>
         <Action block onClick={onNext}>Next</Action>
         <Action
@@ -208,8 +275,13 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
       return;
     }
     let missed = false;
-    if (limitPct !== null && limitPct !== account.fall) {
-      const limited = await answer(fetch('/api/account/fall-limit', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ limitPct }) }));
+    if (limitPct !== account.fall) {
+      // A blank box over a saved limit clears it, as the line under the box says.
+      const limited = await answer(
+        limitPct === null
+          ? fetch('/api/account/fall-limit', { method: 'DELETE' })
+          : fetch('/api/account/fall-limit', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ limitPct }) }),
+      );
       if (limited?.ok) setHeld({ ...account, fall: limitPct });
       else missed = true;
     }
