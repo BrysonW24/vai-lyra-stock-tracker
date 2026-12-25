@@ -7,7 +7,7 @@ import { convert, currencyOf, isPriced, splitUnresolved, uniqueNames, type FxRat
 import { priceStampOf } from '@/lib/price-as-of';
 import type { PortfolioHolding } from '@/types/scanner';
 
-/** The figures under the first card (portfolio-v3.html): what it is worth, the day's move, and a year of dividends. */
+/** The figures that lead Portfolio, over the chart against the index: what it is worth, the day's move, and a year of dividends. */
 export function BookFigures({
   holdings,
   worth,
