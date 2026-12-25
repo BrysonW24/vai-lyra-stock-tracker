@@ -1,5 +1,6 @@
 import { dateWords } from '@/lib/date-words';
 import { pageGuide, type PageReader } from './prompts/page-guide';
+import { stockOnPage } from './asked-names';
 /**
  * What the chat is told about HOW FRESH its figures are and WHERE the reader is (board row 561).
  * Facts, not instructions the model can ignore: the scan's age and basis go into the grounding, the
@@ -196,14 +197,14 @@ const SCREENS: Array<[RegExp, string]> = [
 
 /** A page path from the browser, checked: a plain app path or nothing. */
 export function cleanScreen(value: unknown): string | null {
-  return typeof value === 'string' && /^\/(?!\/)(?:tickers\/[A-Za-z0-9.-]{1,12}|[A-Za-z0-9/_-]{0,60})$/.test(value) ? value : null;
+  return typeof value === 'string' && (stockOnPage(value) !== null || /^\/(?!\/)[A-Za-z0-9/_-]{0,60}$/.test(value)) ? value : null;
 }
 
 export function screenLine(path: string | null, reader: PageReader = 'account'): string {
   if (!path) return '';
-  const ticker = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(path);
+  const stock = stockOnPage(path);
   const guide = pageGuide(path, reader);
-  const label = guide?.[0] ?? (ticker ? `the page for ${ticker[1]!.toUpperCase()}` : SCREENS.find(([re]) => re.test(path))?.[1]);
+  const label = guide?.[0] ?? (stock ? `the page for ${stock}` : SCREENS.find(([re]) => re.test(path))?.[1]);
   const facts = guide ? ` ${guide[1]} These are page features only. Never invent visible rows, settings, figures or actions taken.` : '';
   return label
     ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market.${facts} If the reader is new, first explain this page in plain words and what they can do here. Explain any term you use, including regime, VIX or RSI, in a few plain words. Avoid those market terms when the question is only about this page. Keep to short paragraphs.`

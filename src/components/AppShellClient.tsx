@@ -694,6 +694,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     closeExplore();
                     openLauncher('feedback');
                   }}
+                  onAsk={() => {
+                    closeExplore();
+                    openLauncher('chat');
+                  }}
                 />
               )}
             </div>

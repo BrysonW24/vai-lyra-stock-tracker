@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShellClient } from '@/components/AppShellClient';
+import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import type { ViewMode } from '@/lib/view-mode';
 import type { DashboardData } from '@/types/scanner';
 
@@ -224,6 +225,17 @@ describe('Search pages', () => {
     expect(within(menu).getByText('was Signal Radar')).toBeTruthy();
     expect(within(menu).getByText('4 pages')).toBeTruthy();
     expect(hrefs()).not.toContain('/portfolio');
+  });
+
+  it('finds Ask Lyra, which opens Ask and closes the menu', () => {
+    const asked: unknown[] = [];
+    const heard = (event: Event) => asked.push((event as CustomEvent).detail);
+    window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
+    const { menu } = search('ask');
+    fireEvent.click(within(menu).getByRole('button', { name: 'Ask Lyra' }));
+    window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
+    expect(asked).toEqual([{ slot: 'chat', ask: undefined }]);
+    expect(screen.queryByLabelText('Search pages')).toBeNull();
   });
 
   it('finds an old name on a phone without opening a group first', () => {
