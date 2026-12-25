@@ -1,7 +1,8 @@
 {
   "title": "Leaving a page early opens the page you chose",
   "highlights": [
-    "Being checked: in Safari, leaving a page that is still loading could bring the old page back."
+    "In Safari, leaving a page that was still loading could bring the old page back. It now stays on the page you chose.",
+    "After an update to Lyra, an open page still refreshes itself once if it needs new files."
   ],
   "bump": "patch"
 }
