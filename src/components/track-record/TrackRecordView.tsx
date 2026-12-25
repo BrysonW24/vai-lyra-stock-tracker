@@ -373,7 +373,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
   const against = calibration?.against;
 
   // Under whatever the record comes to: a person's own trades do not wait on the public record being readable.
-  const pretendTrades = <PretendTradesCard read={pretend.read} onRetry={pretend.retry} />;
+  const pretendTrades = <PretendTradesCard read={pretend.read} onRetry={pretend.retry} mine={mine} />;
 
   return (
     <div className={`mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6 ${test ? 'xl:max-w-none' : ''}`}>

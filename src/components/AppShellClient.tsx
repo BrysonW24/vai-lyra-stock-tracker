@@ -38,6 +38,7 @@ import { useModalDialog } from '@/components/useModalDialog';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { captureInteraction } from '@/lib/twin/capture';
+import { SIGN_IN, keepSignInReturn } from '@/lib/auth/sign-in-return';
 import { NavCustomizer } from '@/components/NavCustomizer';
 import { getPrimaryHrefs, setPrimaryHrefs, clearPrimaryHrefs, sanitizePrimaries } from '@/lib/nav-prefs';
 import { ExploreMenu } from '@/components/ExploreMenu';
@@ -126,6 +127,14 @@ export interface AppShellProps {
 export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false, lookingAround = null, scanAgeAtStart = null }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
+  // Any Sign in link in the app, wherever it is drawn: the page it was pressed on is kept, to come back to.
+  useEffect(() => {
+    const pressed = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a')?.getAttribute('href') === SIGN_IN) keepSignInReturn();
+    };
+    document.addEventListener('click', pressed, true);
+    return () => document.removeEventListener('click', pressed, true);
+  }, []);
   const isSimple = viewMode === 'simple';
   const soloMode = !isSupabaseConfigured();
   // Boundary-aware: /paper-bot must not also light up /paper (startsWith without the '/' boundary).

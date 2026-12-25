@@ -16,6 +16,8 @@ import { pathPoints, readDraft, tidyBox, waysToLower, type GoalDraft, type Lower
 /** Where saving and clearing both land: the goal's card on Home, open. */
 const HOME_CARD = '/?goal=1#goal';
 type Box = 'target' | 'by' | 'haveNow' | 'addMonthly';
+/** A save that has said nothing for this long is taken as no answer. Saving again is safe: it writes the same goal. */
+const SAVE_WAIT_MS = 20_000;
 const BOXES: Box[] = ['target', 'by', 'haveNow', 'addMonthly'];
 const CARD = 'terminal-panel rounded-panel';
 
@@ -73,7 +75,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
   // A box says what is wrong once the reader leaves it, never halfway through a word.
   const [left, setLeft] = useState<Box[]>([]);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<{ headline: string; lines: string[] } | null>(null);
+  const [failed, setFailed] = useState<{ headline: string; lines: string[]; signIn?: boolean } | null>(null);
   const now = readDraft(draft, today, currency);
   const plan = now.state === 'plan' ? now : null;
   const errors = now.state === 'waiting' ? now.errors : {};
@@ -100,8 +102,8 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
   const send = async (init: RequestInit, then: string) => {
     setBusy(true);
     setFailed(null);
-    const answer = await fetch('/api/account/goal', init)
-      .then((res) => res.json() as Promise<{ ok?: boolean; error?: string }>)
+    const answer = await fetch('/api/account/goal', { ...init, signal: AbortSignal.timeout(SAVE_WAIT_MS) })
+      .then(async (res) => ({ ...((await res.json()) as { ok?: boolean; error?: string }), signIn: res.status === 401 }))
       .catch(() => null);
     if (answer?.ok) {
       router.push(then);
@@ -109,8 +111,8 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
       return;
     }
     setBusy(false);
-    // No answer is not a "no": it may have been saved before the connection went.
-    setFailed(answer ? { headline: 'That did not save', lines: [answer.error, 'Nothing changed.'].filter((line): line is string => Boolean(line)) } : { headline: 'No answer came back', lines: ['Lyra can\'t tell whether that saved.'] });
+    // Only a refusal in the route's own words is a "no". Without them, or with no answer, it may have been saved.
+    setFailed(answer?.error ? { headline: 'That did not save', lines: [answer.error, 'Nothing changed.'], signIn: answer.signIn } : { headline: 'No answer came back', lines: ['Lyra can\'t tell whether that saved.'] });
   };
   const save = () => {
     setLeft(BOXES);
@@ -126,7 +128,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
     <div className="grid gap-[16px] lg:grid-cols-[3fr_2fr] lg:items-start">
       <div className="grid min-w-0 gap-[16px]">
         {failed ? (
-          <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, 'Your answers are still here.']} />
+          <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, failed.signIn ? 'Your answers stay here until you leave this page.' : 'Your answers are still here.']} link={failed.signIn ? { label: 'Sign in', href: '/auth/login' } : undefined} />
         ) : plan ? (
           <GoalAnswer plan={plan.plan} read={plan.read} />
         ) : (

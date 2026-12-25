@@ -15,6 +15,7 @@ import { comeAlongWords } from '@/lib/come-along';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist } from '@/lib/local-watchlist';
 import { keepForgotEmail } from '@/lib/auth/pin-link';
+import { takeSignInReturn } from '@/lib/auth/sign-in-return';
 
 /** The service's own words for the common failures, as a sentence that says what to do. */
 export function plainAuthError(message: string, mode: 'login' | 'signup'): string {
@@ -111,7 +112,7 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
         void fillFromAccount();
         // A session that ran out was never signed out of, so its answers are cleared here too.
         forgetCardChats();
-        router.push('/');
+        router.push(takeSignInReturn());
         router.refresh();
       }
     }

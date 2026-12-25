@@ -1,0 +1,9 @@
+{
+  "title": "A clear way on when something is missing",
+  "highlights": [
+    "After you press Sign in, you come back to the page you were on.",
+    "If you are signed out while setting a goal or reading your pretend trades, Lyra says so and offers Sign in.",
+    "Test an idea says what it is loading, and offers Reload if it takes too long."
+  ],
+  "bump": "patch"
+}
