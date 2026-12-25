@@ -8,6 +8,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FallChart, FallRow, FallSpark } from '@/components/FallPictures';
+import { HandsOver } from '@/components/HandsOver';
 import { LogoTile } from '@/components/LogoTile';
 import { SKELETON } from '@/components/phone/Figure';
 import { useFallLimit } from '@/components/portfolio/useFallLimit';
@@ -21,7 +22,7 @@ import { howItWorks } from '@/lib/how-it-works-links';
 import { dayInWords } from '@/lib/local-day';
 import { whyWords } from '@/lib/portfolio-first-card';
 import { namesBySize, type ClosesBySymbol } from '@/lib/portfolio-lines';
-import { addPurchaseDateHref } from '@/lib/portfolio-totals';
+import { ADD_PURCHASE_DATE_HREF } from '@/lib/portfolio-totals';
 import { holdingsKey } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { requestPortfolioFrame } from '@/lib/request-portfolio-frame';
@@ -98,10 +99,10 @@ function Reading() {
   );
 }
 
-function NotRead({ onAgain }: { onAgain: () => void }) {
+function NotRead({ says = 'Your past prices did not load.', onAgain }: { says?: string; onAgain: () => void }) {
   return (
     <div className="grid gap-[12px]">
-      <Notice kind="trouble" headline="Your past prices did not load." lines={['Nothing is shown in its place.']} />
+      <Notice kind="trouble" headline={says} lines={['Nothing is shown in its place.']} />
       <Action quiet wide onClick={onAgain}>Try again</Action>
     </div>
   );
@@ -203,10 +204,15 @@ export function FallCards({ holdings, account, currency, nowOf, onOpen }: {
     );
   }
   const facts = [...(card?.facts ?? []), ...(leftOut ? [leftOut] : [])];
-  const rows = card ? [
-    card.most ? <FallRow key="most" name={card.most.name} second={card.most.second} onClick={() => onOpen(card.most!.symbol)} end={<ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />} /> : null,
-    card.toGetBack ? <FallRow key="back" name="To get back to your peak" value={card.toGetBack} /> : null,
-    limit?.state === 'none' && card.periods ? (
+  // The limit said beside its line has "Change" there. With no line drawn for it yet, it is said here, so it can still be changed.
+  const limitSaid = Boolean(card?.past || card?.sub?.startsWith('Your limit'));
+  const rows = closes && !loading ? [
+    card?.most ? <FallRow key="most" name={card.most.name} second={card.most.second} onClick={() => onOpen(card.most!.symbol)} end={<ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />} /> : null,
+    card?.toGetBack ? <FallRow key="back" name="To get back to your peak" value={card.toGetBack} /> : null,
+    limitPct !== null && !limitSaid ? (
+      <FallRow key="limit" name={`Your limit is -${limitPct}%`} second={card ? 'Drawn here once there are 20 days of prices' : 'Drawn on each name'} end={<span className="shrink-0"><TextAction label="Change" ariaLabel="Change your limit" onClick={() => setAsking(true)} /></span>} />
+    ) : null,
+    limit?.state === 'none' && card?.periods ? (
       <FallRow key="ask" name="How deep a fall would you sit through?" second="Lyra draws your line on this chart" end={<span className="shrink-0"><Action quiet onClick={() => setAsking(true)}>Set it</Action></span>} />
     ) : null,
   ].filter(Boolean) : [];
@@ -220,7 +226,11 @@ export function FallCards({ holdings, account, currency, nowOf, onOpen }: {
           {undated.length ? (
             <div className="mt-[8px]">
               <RowActions>
-                {undated.slice(0, LINKS).map((symbol) => <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />)}
+                {undated.slice(0, LINKS).map((symbol) => (
+                  <HandsOver key={symbol} to="purchase-date" symbol={symbol} className="inline-flex">
+                    <TextAction href={ADD_PURCHASE_DATE_HREF} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+                  </HandsOver>
+                ))}
               </RowActions>
             </div>
           ) : null}
@@ -276,7 +286,7 @@ export function NameFallCard({ symbol, currency, account, reason }: { symbol: st
   return (
     <div className="grid min-w-0 gap-[12px]" data-name-fall={symbol}>
       <section className={CARD} aria-label={`${symbol} below its own peak`} aria-busy={loading || undefined}>
-        {loading ? <Reading /> : !name ? <NotRead onAgain={again} /> : (
+        {loading ? <Reading /> : !name ? <NotRead says={`No past prices were read for ${symbol}.`} onAgain={again} /> : (
           <>
             <HeadlineFigure label={name.label} value={name.value} />
             <p className="mt-[2px] text-body text-ink-2">{name.sub}</p>

@@ -130,6 +130,14 @@ describe('a small picture a name', () => {
   });
 });
 
+describe('a few days of prices for an older purchase', () => {
+  it('says what was not read, and not that the line starts at the purchase', () => {
+    const facts = fallCard(held({ fall: fall(6, { 0: -1 }, 2), cutShort: true }), '1Y', NONE, 'AUD')!.facts;
+    expect(facts).toContain('Prices before 18 Dec were not read.');
+    expect(facts.join(' ')).not.toContain('the day you bought');
+  });
+});
+
 describe('a share whose prices stopped', () => {
   const long = { dates: ['2025-01-20', '2025-01-21', '2025-01-22'], closes: [100, 90, 80], lastDayFinished: true };
   it('is not drawn up to today, and says when its prices stopped', () => {

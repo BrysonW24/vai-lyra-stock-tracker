@@ -133,6 +133,21 @@ describe('the states', () => {
     expect(yours().getAttribute('aria-busy')).toBe('true');
     await waitFor(() => expect(yours().getAttribute('aria-busy')).toBeNull());
   });
+
+  it('keeps a saved limit changeable while there is no line to draw it on', async () => {
+    saved = { ok: true, limitPct: 20 };
+    const short = { dates: DATES.slice(-6), closes: [100, 100, 99, 98, 99, 98], lastDayFinished: true };
+    closes.mockResolvedValue({ NWR: short, OAK: short });
+    show([held('NWR', { purchaseDate: DATES[294] }), held('OAK', { purchaseDate: DATES[294] })]);
+    expect(await screen.findByText('6 days of prices so far')).toBeTruthy();
+    expect(screen.getByText('Your limit is -20%')).toBeTruthy();
+    cleanup();
+    show([held('NWR', { purchaseDate: undefined })]);
+    expect(await screen.findByText('There is no line for your holdings yet.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change your limit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove my limit' }));
+    await waitFor(() => expect(screen.queryByText('Your limit is -20%')).toBeNull());
+  });
 });
 
 describe('the names', () => {
@@ -147,6 +162,13 @@ describe('the names', () => {
     expect(onOpen).toHaveBeenCalledWith('AAA');
     fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
     expect(within(list).getAllByRole('button')).toHaveLength(8);
+  });
+
+  it('one name with no prices says so by name, as its tile does', async () => {
+    closes.mockResolvedValue({ GONE: null });
+    render(<NameFallPage symbol="GONE" now={{ price: null, move: null }} currency="USD" account onBack={vi.fn()} />);
+    expect(await screen.findByText('No past prices were read for GONE.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('one name opened: where it is, its peak, the rise back, your note, and the way back', async () => {

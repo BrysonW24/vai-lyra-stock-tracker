@@ -200,7 +200,7 @@ export function fallCard(held: HoldingsFall, span: FallSpan, limit: LimitRead, c
       periods: false,
       most: null,
       toGetBack: null,
-      facts: ['A fall can take months to show.', 'This starts the day you bought your first holding.', ...facts],
+      facts: ['A fall can take months to show.', held.cutShort ? `Prices before ${dayOf(fall.days[0]!, last)} were not read.` : 'This starts the day you bought your first holding.', ...facts],
       spoken: `Your holdings are ${downWords(fall.now)} below their peak, over ${fall.days.length} days of prices.`,
     };
   }

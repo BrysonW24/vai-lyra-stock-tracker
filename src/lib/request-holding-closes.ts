@@ -29,7 +29,7 @@ async function post(symbols: string[], range: ClosesRange): Promise<ClosesBySymb
 
 /**
  * `key` is holdingsKey(holdings): the held tickers, sorted and joined by commas.
- * Null when the read failed; a failed read is not kept, so it is tried again.
+ * Null when the read failed. A failed read, or an answer with no prices for any name, is not kept, so it is tried again.
  */
 export function requestHoldingCloses(key: string, range: ClosesRange): Promise<ClosesBySymbol | null> {
   const cacheKey = `${range}:${key}`;
@@ -42,7 +42,7 @@ export function requestHoldingCloses(key: string, range: ClosesRange): Promise<C
     .then((parts) => (parts.every(Boolean) ? (Object.assign({}, ...parts) as ClosesBySymbol) : null))
     .catch(() => null)
     .then((closes) => {
-      if (!closes) cache.delete(cacheKey);
+      if (!closes || !Object.values(closes).some((series) => series?.closes.length)) cache.delete(cacheKey);
       else if (Object.values(closes).some((series) => series?.lastDayFinished === false)) kept.keep = OPEN_TTL_MS;
       return closes;
     });
