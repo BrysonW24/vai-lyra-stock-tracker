@@ -7,6 +7,7 @@ import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
 import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
 import { LessonFigure } from '@/components/education/LessonFigure';
+import { LessonPictureAnswers, answerMode } from '@/components/education/LessonPictureAnswers';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
 import { TRY_SCREENS, getTrack, lessonHref, lessonPlace, trackHref, type Lesson, type LessonCardData, type TryScreen } from '@/lib/lessons';
 import { doneInTrack, lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
@@ -151,7 +152,11 @@ export function LessonPlayer({
       ) : card.kind === 'question' ? (
         <>
           <h2 className={BIG}>{card.line}</h2>
-          <LessonAnswers label={card.line} answers={card.answers} right={card.right} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />
+          {answerMode(card) === 'words' ? (
+            <LessonAnswers label={card.line} answers={card.answers} right={card.right} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />
+          ) : (
+            <LessonPictureAnswers label={card.line} answers={card.answers} right={card.right} on={card.on} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />
+          )}
         </>
       ) : (
         <section className="terminal-panel rounded-card p-[16px]">

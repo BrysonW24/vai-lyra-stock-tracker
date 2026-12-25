@@ -38,6 +38,28 @@ export type LessonPicture = { label: string; caption: string } & (
   | ({ kind: 'sketch'; /** Short sentences under the drawing that say how to read it. */ note?: string[] } & Sketch)
 );
 
+/**
+ * One answer to a lesson's question. As written it is a row of words. It can also be answered with a picture
+ * (`LessonPictureAnswers`), in one of two ways, and every answer of a question takes the same way:
+ * `picture` makes the answer a small picture to tap; `spot` makes it a point on the question's own picture (`on`).
+ * `label` stays in both: it is the button's spoken name. `shows` is the reply to a tap: the picture drawn again with the
+ * mistake marked, under the `why`. Nothing about an answer is saved.
+ */
+export type LessonAnswerData = {
+  value: string;
+  label: string;
+  why: string;
+  picture?: LessonPicture;
+  /**
+   * Where the point sits on the question's picture: hundredths of the width and of the height of the plot itself, from
+   * its top left. The plot is the chart's own box (a 'marked' picture's `[data-marked-chart]`, else its first drawing),
+   * without the days, the key or the caption under it, so a spot holds its place at every width. Not `at`: that word
+   * already means a place in a marked picture's points, and a sketch's own units.
+   */
+  spot?: [x: number, y: number];
+  shows?: LessonPicture;
+};
+
 /** The screens a lesson's "Try it" row can open. Add one here only when its page exists. */
 export const TRY_SCREENS = {
   practice: { name: 'Practice', href: '/education/practice' },
@@ -75,8 +97,11 @@ export type LessonCardData =
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
   | { kind: 'list'; label: string; line: string; rows: Array<{ name: string; line: string }> }
-  /** One question with two or three answers, each with the one line that says why. */
-  | { kind: 'question'; line: string; answers: Array<{ value: string; label: string; why: string }>; right: string };
+  /**
+   * One question with two or three answers, each with the one line that says why. With `on`, the answers are points to
+   * tap on that one picture, and each needs its `spot`.
+   */
+  | { kind: 'question'; line: string; answers: LessonAnswerData[]; right: string; on?: LessonPicture };
 
 export interface Lesson {
   /**
@@ -181,13 +206,62 @@ export const TRACKS: Track[] = [
           },
           {
             kind: 'question',
-            line: 'Two shares cost $10 each, but only one has turned up this week: what is different?',
+            line: 'Three shares cost $10 today: which one has turned up this week?',
             answers: [
-              { value: 'momentum', label: 'Their momentum', why: 'Same price, opposite directions: that difference is momentum.' },
-              { value: 'price', label: 'Their price', why: 'Both cost $10, so price is the one thing they share.' },
-              { value: 'nothing', label: 'Nothing', why: 'The price is the same, but only one is turning up.' },
+              {
+                value: 'up',
+                label: 'Fell, then turned up',
+                why: 'Same price as the others, but this one has turned up: that difference is momentum.',
+                picture: {
+                  kind: 'line',
+                  points: [14, 13, 12, 11, 10.2, 9.6, 9.4, 9.5, 10],
+                  marks: [14, 11, 8],
+                  unit: '$',
+                  days: ['Week 1', 'Week 5'],
+                  label: 'A made-up price line that falls from $14 to about $9.40, then turns up to $10',
+                  caption: 'Made-up shapes',
+                },
+              },
+              {
+                value: 'down',
+                label: 'Rose, then turned down',
+                why: 'It is at $10 too, but this week it is heading down.',
+                picture: {
+                  kind: 'line',
+                  points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10],
+                  marks: [14, 11, 8],
+                  unit: '$',
+                  days: ['Week 1', 'Week 5'],
+                  label: 'A made-up price line that rises from $8 to $11, then turns down to $10',
+                  caption: 'Made-up shapes',
+                },
+                shows: {
+                  kind: 'lines',
+                  lines: [
+                    { name: 'Your pick, heading down', points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10] },
+                    { name: 'Turned up', points: [14, 13, 12, 11, 10.2, 9.6, 9.4, 9.5, 10] },
+                  ],
+                  days: ['Week 1', 'Week 3', 'Week 5'],
+                  label: 'Two made-up price lines that both end at $10: your pick is heading down, the other has turned up',
+                  caption: 'Made-up shapes, in dollars',
+                },
+              },
+              {
+                value: 'flat',
+                label: 'Flat all along',
+                why: 'It sits at $10 and has not turned either way.',
+                picture: {
+                  kind: 'line',
+                  points: [10, 10, 10.1, 10, 9.9, 10, 10, 10.1, 10],
+                  marks: [14, 11, 8],
+                  unit: '$',
+                  days: ['Week 1', 'Week 5'],
+                  label: 'A made-up price line that stays at about $10 for five weeks',
+                  caption: 'Made-up shapes',
+                },
+              },
             ],
-            right: 'momentum',
+            right: 'up',
           },
         ],
         learned: 'You can tell price from momentum.',
@@ -462,13 +536,21 @@ export const TRACKS: Track[] = [
           },
           {
             kind: 'question',
-            line: 'A market rose 4%, then 3%, then 2% in three weeks: what is happening?',
+            line: 'This market rose every week: where is its rise slowest?',
+            on: {
+              kind: 'line',
+              points: [100, 104, 107, 109, 110],
+              marks: [110, 105, 100],
+              days: ['Start', 'Week 2', 'Week 4'],
+              label: 'A made-up market still rising, each week adding less: 4, 3, 2, then 1',
+              caption: 'A made-up market',
+            },
             answers: [
-              { value: 'slowing', label: 'Still rising, but slowing', why: 'Each week adds less: the speed is falling while the level still climbs.' },
-              { value: 'falling', label: 'Falling', why: 'It rose every week; only the size of each rise shrank.' },
-              { value: 'faster', label: 'Speeding up', why: 'Speeding up would mean each week adds more, not less.' },
+              { value: 'first', label: 'The first week', why: 'That week adds 4, the fastest of the four.', spot: [12, 80] },
+              { value: 'middle', label: 'The middle weeks', why: 'They add 3, then 2: slowing, but not yet the slowest.', spot: [50, 30] },
+              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [86, 12] },
             ],
-            right: 'slowing',
+            right: 'last',
           },
         ],
         learned: 'You can tell a rise that is slowing from one that is speeding up.',
