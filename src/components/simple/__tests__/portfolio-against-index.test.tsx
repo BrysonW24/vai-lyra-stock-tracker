@@ -101,6 +101,16 @@ describe("Home's first card", () => {
     expect(container.textContent).not.toContain('ASX 200');
   });
 
+  it("says the rate's own day when the bank published none on the day the S&P 500 last closed", async () => {
+    // New York closed on 4 Dec; the bank's last rate is from 3 Dec.
+    frame.mockResolvedValue({ ...market, rates: { dates: DAYS.slice(0, 5), audPerUsd: [1.5, 1.5, 1.5, 1.5, 1.5], source: 'European Central Bank', readOn: '2026-12-05' } });
+    closes.mockResolvedValue({ NVDA: nvda, 'CBA.AX': on([150, 150, 150, 150, 150, 150]) });
+    const { container } = render(card([held({}), CBA]));
+    await keys();
+    expect(container.textContent).toContain("Today's values use the rate of 3 Dec, the last one published before the S&P 500 closed on 4 Dec.");
+    expect(container.textContent).not.toContain('the day the S&P 500 last closed');
+  });
+
   it('keeps the room and says why when the daily rates could not be read: no line from a single rate', async () => {
     closes.mockResolvedValue({ NVDA: nvda, 'CBA.AX': on([150, 150, 150, 150, 150, 150]) });
     for (const rates of [null, undefined]) {

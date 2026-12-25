@@ -1,3 +1,4 @@
+import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -784,7 +785,7 @@ async function bookFxRates(): Promise<FxRates | null> {
   const rate = await import('@/lib/market/aud-per-usd-read').then(({ latestAudPerUsd }) => latestAudPerUsd({ forPage: true })).catch(() => null);
   if (!rate) return null;
   const asOf = new Date(`${rate.session}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  return { asOf, usdPer: { AUD: 1 / rate.rate } };
+  return { asOf, usdPer: { AUD: 1 / rate.rate }, source: `${RATES_CREDIT.name}, ${RATES_CREDIT.workedShort.charAt(0).toLowerCase()}${RATES_CREDIT.workedShort.slice(1)}` };
 }
 
 /** An empty signal row for a listed name the sample does not carry, to be filled in by the live read. It never reaches a screen unfilled. */

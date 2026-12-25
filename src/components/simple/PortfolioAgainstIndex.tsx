@@ -78,7 +78,12 @@ function moneyFacts(inAud: InAustralianDollars | undefined): string[] {
   const unrated = inAud.leftOut.filter(({ why }) => why === 'rate').map(({ symbol }) => symbol);
   return [
     "Both lines are in Australian dollars, each day at that day's exchange rate.",
-    ...(inAud.valuedOn ? [`Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the day the ${INDEX} last closed.`] : []),
+    // The bank is shut on some days New York is open, so the rate's day is said as the index's only when it is.
+    ...(inAud.valuedOn
+      ? [inAud.valuedOn.published === inAud.valuedOn.day
+          ? `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the day the ${INDEX} last closed.`
+          : `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the last one published before the ${INDEX} closed on ${shortDay(inAud.valuedOn.day)}.`]
+      : []),
     ...(other.length ? [`Left out, priced in another currency: ${[...new Set(other)].join(', ')}.`] : []),
     ...(unrated.length ? [`Left out, with no exchange rate for a day of its own: ${[...new Set(unrated)].join(', ')}.`] : []),
     'Daily closes: Yahoo Finance.',
