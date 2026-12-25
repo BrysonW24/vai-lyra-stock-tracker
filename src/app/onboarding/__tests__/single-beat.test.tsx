@@ -155,7 +155,10 @@ describe('answering one setup question later', () => {
   ])('%s goes on to %s once it is saved', async (address, to) => {
     window.history.replaceState(null, '', `/onboarding${address}`);
     render(<OnboardingPage />);
-    fireEvent.click(await screen.findByText(/^(continue|next:|save answers$)/i));
+    // Two screens: the money, then the limits.
+    fireEvent.click(await screen.findByText('Continue'));
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText('Done'));
     await waitFor(() => expect(replace).toHaveBeenCalledWith(to));
   });
 
