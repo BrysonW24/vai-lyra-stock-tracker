@@ -5,6 +5,7 @@ import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
 import { LINE_STATES } from './line-states';
+import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
@@ -206,6 +207,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...TILE_STATES,
   // Learn, Account, Support and Live trading as each page opens.
   ...LEARN_ACCOUNT_STATES,
+  ...SPAN_STATES,
 ];
 
 /** A finger needs 44px. */

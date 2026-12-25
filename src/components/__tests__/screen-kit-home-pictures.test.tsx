@@ -93,6 +93,12 @@ describe('MarketTiles', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('a tile that opens something is heard by the words it is given, where the caller gives them', () => {
+    render(<MarketTiles label="Markets" tiles={[{ ...tiles[0]!, said: 'Australia, +0.4%. Open Updates' }, { ...tiles[1]!, said: 'never heard: nothing to press' }]} />);
+    expect(screen.getByRole('link', { name: 'Australia, +0.4%. Open Updates' }).getAttribute('href')).toBe('/markets');
+    expect(document.querySelectorAll('[aria-label]')).toHaveLength(2);
+  });
+
   it('names what the figure is under the region, and draws no line where there is no series', () => {
     render(<MarketTiles label="Markets" tiles={[{ name: 'Asia', sub: 'Nikkei 225', move: '+0.8%', tone: 'up' }]} />);
     const tile = within(screen.getByRole('list', { name: 'Markets' })).getByRole('listitem');

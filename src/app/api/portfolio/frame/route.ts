@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { cacheGet, cacheSet } from '@/lib/cache';
-import { fxRate } from '@/lib/fx';
 import { parseChart } from '@/lib/world/fetch';
 import { FUND, type IndexSeries } from '@/lib/portfolio-frame';
 import { parseAdjusted } from '@/lib/market/adjusted-closes';
+import { ratesSince } from '@/lib/market/aud-per-usd';
+import { latestOf, readAudPerUsd } from '@/lib/market/aud-per-usd-read';
 import { keepSeconds } from '@/lib/market/daily-closes';
 
 /**
- * Public market figures for the portfolio frame: the Australian dollar rate, and five years of two
+ * Public market figures for the portfolio frame: the Australian dollar rate, today's and each day's (European Central
+ * Bank), and five years of two
  * index closes and of two index funds with their dividends put back in. Takes nothing from the caller, so no holding ever leaves the browser for it.
  * Each is kept as long as a holding's own closes are, so an index cannot sit hours behind the shares it is set against.
  */
@@ -56,17 +58,22 @@ async function fundSeries(symbol: string): Promise<IndexSeries | null> {
 }
 
 export async function GET() {
-  const [rate, usd, aud, usdFund, audFund] = await Promise.all([
-    fxRate('USD', 'AUD').catch(() => null),
+  const [rates, usd, aud, usdFund, audFund] = await Promise.all([
+    readAudPerUsd(),
     indexSeries('^GSPC'),
     indexSeries('^AXJO'),
     fundSeries(FUND.USD.symbol),
     fundSeries(FUND.AUD.symbol),
   ]);
+  const rate = latestOf(rates);
+  // The index closes go back five years, so the rates do too: enough for a line over a book in both currencies.
+  const from = `${new Date().getUTCFullYear() - 5}-01-01`;
   return NextResponse.json({
     audPerUsd: rate?.rate ?? null,
     rateSession: rate?.session ?? null,
     indices: { USD: usd, AUD: aud },
     funds: { USD: usdFund, AUD: audFund },
+    // Australian dollars for one US dollar on each day, with the source and the day it was read. Null when not read.
+    rates: rates ? ratesSince(rates, from) : null,
   });
 }
