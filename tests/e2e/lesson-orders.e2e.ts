@@ -1,6 +1,6 @@
 import { asReturningVisitor, expect, test } from './support';
 
-const LESSONS = ['order-types', 'stops-and-stop-limits', 'short-selling', 'a-call', 'a-put', 'margin-loans', 'leveraged-and-inverse-funds'];
+const LESSONS = ['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'margin-loans', 'leveraged-and-inverse-funds'];
 
 /** Lessons 27 to 33 (learn-lessons-new-instruments-v3.html) on the narrowest phone: every word on the picture read, none over another, and a Try it row of a fair height. */
 for (const lesson of LESSONS) {

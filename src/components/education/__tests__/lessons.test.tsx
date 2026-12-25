@@ -123,7 +123,7 @@ describe('the lessons as written', () => {
     lesson.title,
     lesson.learned,
     ...lesson.cards.flatMap((card) =>
-      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, 'says' in card.tryIt ? card.tryIt.says : card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, 'says' in card.tryIt ? card.tryIt.says : card.tryIt.does, ...('note' in card.tryIt && card.tryIt.note ? [card.tryIt.note] : []), card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
     ),
   ];
 

@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { LessonPlayer } from '@/components/education/LessonPlayer';
-import { TRACKS, getLesson, getTrack, lessonLink, shownNumber } from '@/lib/lessons';
+import { TRACKS, getLesson, getTrack, lessonLink, lessonNumber, shownNumber } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(installMemoryStorage);
@@ -26,16 +26,19 @@ const play = (n: number) => render(<LessonPlayer trackId={TRACK} trackTitle={tra
 const tryRow = () => screen.getByText('Try it').closest('li')!;
 
 describe('Orders and instruments', () => {
-  it('is the last track, seven lessons numbered 27 to 33, each opened by its own id', () => {
-    expect(TRACKS.at(-1)).toBe(track);
+  it('comes after What you can own, seven lessons counted 1 to 7 inside the track, each opened by its own id', () => {
+    expect(TRACKS.indexOf(track)).toBe(TRACKS.findIndex((one) => one.id === 'what-you-can-own') + 1);
+    // The ids the lessons list finds each tile's shape by.
+    expect(track.lessons.map((lesson) => lesson.id)).toEqual(['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'margin-loans', 'leveraged-and-inverse-funds']);
+    expect(lessonNumber(TRACK, 'options-a-put')).toBe(5);
     expect(track.lessons.map((lesson, index) => [shownNumber(track, index + 1), lesson.title])).toEqual([
-      [27, 'Order types'],
-      [28, 'Stops and stop-limits'],
-      [29, 'Short selling'],
-      [30, 'Options: a call'],
-      [31, 'Options: a put'],
-      [32, 'Margin loans'],
-      [33, 'Leveraged and inverse funds'],
+      [1, 'Order types'],
+      [2, 'Stops and stop-limits'],
+      [3, 'Short selling'],
+      [4, 'Options: a call'],
+      [5, 'Options: a put'],
+      [6, 'Margin loans'],
+      [7, 'Leveraged and inverse funds'],
     ]);
     expect(lessonLink(TRACK, 'margin-loans')).toBe('/education/lesson/orders-and-instruments/margin-loans');
   });
@@ -53,6 +56,13 @@ describe('Orders and instruments', () => {
     const row = screen.getByRole('link', { name: /Try it/ });
     expect(row.getAttribute('href')).toBe('/calculators');
     expect(row.textContent).toContain('with its stop price');
+    // The calculator works the sum as if the stop sold at its price, which is what the lesson warns about: the lesson says so.
+    expect(screen.getByText("Lyra's calculator assumes the stop sells at its price.")).toBeTruthy();
+  });
+
+  it('shows its place in its own track, not a number that runs through every lesson', () => {
+    play(3);
+    expect(screen.getByText('Lesson 3 · Orders and instruments')).toBeTruthy();
   });
 
   it.each(track.lessons.map((lesson, index) => ({ n: index + 1, title: lesson.title, lesson })))('$title leads with its picture and names its risk in the words', ({ n, lesson }) => {
@@ -84,8 +94,8 @@ describe('Orders and instruments', () => {
       if (question.kind !== 'question') throw new Error('a question');
       return question.answers.find((answer) => answer.value === question.right)!.label;
     };
-    expect(right('a-call')).toBe('Lost $1 a share');
-    expect(right('a-put')).toBe('Nothing');
+    expect(right('options-a-call')).toBe('Lost $1 a share');
+    expect(right('options-a-put')).toBe('Nothing');
     expect(right('margin-loans')).toBe('$4,000');
     expect(right('leveraged-and-inverse-funds')).toBe('Lower than it began');
     expect(right('short-selling')).toBe('There is no ceiling');

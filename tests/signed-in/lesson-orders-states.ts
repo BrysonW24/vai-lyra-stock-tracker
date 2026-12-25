@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { reader } from './session';
 
-const LESSONS = ['order-types', 'stops-and-stop-limits', 'short-selling', 'a-call', 'a-put', 'margin-loans', 'leveraged-and-inverse-funds'];
+const LESSONS = ['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'margin-loans', 'leveraged-and-inverse-funds'];
 const each = { user: reader('alerts-reader@example.test'), darkToo: true };
 
 /** Lessons 27 to 33 (learn-lessons-new-instruments-v3.html): each on its picture, and the first with its question answered. */

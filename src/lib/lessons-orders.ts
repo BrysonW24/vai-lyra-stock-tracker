@@ -1,7 +1,8 @@
 import type { Lesson, Track } from '@/lib/lessons';
 
 /**
- * Learn's sixth track, lessons 27 to 33 (learn-lessons-new-instruments-v3.html): how an order behaves, and what a
+ * Learn's track after "What you can own" (learn-lessons-new-instruments-v3.html, files 27 to 33; on screen each is
+ * lesson 1 to 7 of its track): how an order behaves, and what a
  * short, an option, a margin loan and a leveraged fund are. Each says what the thing is and states its risk as a fact.
  * None suggests using one, and Lyra places no orders. Every figure is made up and every picture says so.
  *
@@ -105,7 +106,7 @@ const LESSONS: Lesson[] = [
           'A stop-limit will not sell below its limit.',
           'In a gap like this one it may not sell at all.',
         ],
-        tryIt: { screen: 'position-size', does: 'with its stop price' },
+        tryIt: { screen: 'position-size', does: 'with its stop price', note: "Lyra's calculator assumes the stop sells at its price." },
       },
       {
         kind: 'question',
@@ -170,7 +171,7 @@ const LESSONS: Lesson[] = [
     learned: "You can say why a short's loss has no ceiling.",
   },
   {
-    id: 'a-call',
+    id: 'options-a-call',
     title: 'Options: a call',
     minutes: 2,
     cards: [
@@ -218,7 +219,7 @@ const LESSONS: Lesson[] = [
     learned: 'You can work out where a bought call breaks even.',
   },
   {
-    id: 'a-put',
+    id: 'options-a-put',
     title: 'Options: a put',
     minutes: 2,
     cards: [
@@ -371,6 +372,5 @@ export const ORDERS_AND_INSTRUMENTS: Track = {
   id: 'orders-and-instruments',
   title: 'Orders and instruments',
   about: 'How each one works, and its risk as a fact.',
-  startsAt: 27,
   lessons: LESSONS,
 };
