@@ -9,24 +9,21 @@
 import type { ContextCard } from '@/lib/ai/context-card';
 import { standingOn } from '@/lib/goal';
 import type { SavedGoal } from '@/lib/goal-input';
-import type { FundamentalsRow } from '@/lib/fundamentals-live';
 import { INSIDER_WINDOW_DAYS } from '@/lib/ingestion/sourced-reasons';
 import { closeOn, exchangeOf, isTradingDayOn, nyParts, tradingDaysBetween } from '@/lib/market-calendar';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import { againstYearEarlier } from '@/lib/sec/quarters';
+import { keptQuarters } from '@/lib/sec/read';
 import { YARDSTICK_COLUMNS, type ScoreTestRow } from '@/lib/score-test';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { fetchAllRows, SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
 import { addDays, finite, type Company } from './briefing-edition';
-import { sourceName, type GoalIdeaRows, type InsiderRow } from './goal-ideas';
+import { sourceName, type GoalIdeaRows, type InsiderRow, type QuarterSales } from './goal-ideas';
 import { isWeekend, type GoalSet } from './goal-note';
 import { recentScan, rows, scanAt } from './read-sources';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-/** Results further off than this are not told as a risk (goal-note.ts keeps the same limit). */
-const RESULTS_AHEAD_DAYS = 100;
-/** Fundamentals are stored about once a day, and one older than a quarter is not told. */
-const FACTS_BACK_DAYS = 100;
 /** A day's move of half or more in stored prices is more often a share split than a move. */
 const SPLIT_SHARE = 0.5;
 
@@ -47,11 +44,26 @@ async function priceSourceOf(client: SupabaseLike): Promise<string | null> {
   return bar?.source ?? null;
 }
 
+/**
+ * The newest quarter's sales against the year before, as each company filed them with the SEC and as Lyra already keeps
+ * them: SEC is never asked here. A company with none kept has no line. Nor has one whose figures were restated since,
+ * because the first two may no longer compare.
+ */
+async function salesOf(symbols: string[]): Promise<QuarterSales[]> {
+  const kept = await Promise.all(symbols.map(async (symbol) => ({ symbol, read: await keptQuarters(symbol) })));
+  return kept.flatMap(({ symbol, read }) => {
+    const pair = read && againstYearEarlier(read.quarters, read.newestEnd);
+    const [now, before] = [pair?.latest.sales, pair?.yearEarlier.sales];
+    if (!now || !before || before.value <= 0 || now.value < 0 || now.revisions?.length || before.revisions?.length) return [];
+    return [{ symbol, growth: 100 * (now.value / before.value - 1), quarterTo: pair!.latest.periodEnd, source: `SEC ${now.form}`, filed: now.filed }];
+  });
+}
+
 /** Everything a company is chosen from. Each part is read on its own, so one failure is told apart from another. */
 export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: string): Promise<GoalIdeaRows> {
   // No company is shown at a weekend, so only what the total needs is read.
-  if (isWeekend(date)) return { date, scans: null, prior: null, month: null, priceSource: await orNull(priceSourceOf(client)), companies: null, insiders: null, fundamentals: null, earnings: null, outcomes: null, labelledOn: null };
-  const [recent, priceSource, companies, insiders, fundamentals, earnings, outcomes, labelled] = await Promise.all([
+  if (isWeekend(date)) return { date, scans: null, prior: null, month: null, priceSource: await orNull(priceSourceOf(client)), companies: null, insiders: null, sales: null, earnings: null, outcomes: null, labelledOn: null };
+  const [recent, priceSource, companies, insiders, outcomes, labelled] = await Promise.all([
     orNull(
       recentScan(client, ms).then(async ({ scans, prior }) => {
         const last = scans[0]?.candle_time;
@@ -67,23 +79,6 @@ export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: s
         client.from('insider_buys').select('accession,symbol,owner_cik,role,traded_on,filed_on,shares,value_usd,planned,source_url,read_at').gte('filed_on', addDays(date, -INSIDER_WINDOW_DAYS)).order('accession'),
       ),
     ),
-    orNull(
-      every<FundamentalsRow>(() =>
-        client.from('fundamental_snapshots').select('symbol,snapshot_date,revenue_growth_yoy,source_name').gte('snapshot_date', addDays(date, -FACTS_BACK_DAYS)).order('snapshot_date').order('symbol'),
-      ),
-    ),
-    orNull(
-      every<{ symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null; read_at: string | null }>(() =>
-        client
-          .from('company_events')
-          .select('symbol,ticker,event_date,source_name,read_at')
-          .eq('event_type', 'earnings')
-          .gte('event_date', date)
-          .lte('event_date', addDays(date, RESULTS_AHEAD_DAYS))
-          .order('event_date')
-          .order('id'),
-      ),
-    ),
     // The yardsticks with them: without those the market test can only answer "too early", which would hide a fail.
     orNull(
       every<ScoreTestRow>(
@@ -95,6 +90,9 @@ export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: s
     orNull(rows<{ created_at: string }>(client.from('signal_outcomes').select('created_at').order('created_at', { ascending: false }).limit(1))),
   ]);
   const labelledAt = labelled?.[0]?.created_at;
+  // Only a company with something new about it can be chosen, so only those are looked up.
+  const fresh = new Set([...(insiders ?? []).map((row) => String(row.symbol ?? '')), ...(recent?.scans ?? []).flatMap((scan) => (scan.signal_status === 'strong_setup' ? [scan.symbol] : []))].map((symbol) => symbol.trim().toUpperCase()).filter(Boolean));
+  const sales = await orNull(salesOf([...fresh]));
   return {
     date,
     scans: recent?.scans ?? null,
@@ -103,12 +101,9 @@ export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: s
     priceSource,
     companies,
     insiders,
-    fundamentals,
-    earnings:
-      earnings?.flatMap((r) => {
-        const symbol = (r.symbol || r.ticker || '').toUpperCase();
-        return symbol && r.event_date ? [{ symbol, date: r.event_date.slice(0, 10), source: r.source_name, readAt: r.read_at }] : [];
-      }) ?? null,
+    sales,
+    // Every results date Lyra stores comes from Finnhub, whose terms are not settled, so there is none to tell.
+    earnings: [],
     outcomes,
     labelledOn: labelledAt ? new Date(labelledAt).toLocaleDateString('en-CA', { timeZone: SYDNEY }) : null,
   };
@@ -156,6 +151,12 @@ async function sessionBefore(client: SupabaseLike, symbol: string, at: string): 
   return row && close !== null && close > 0 ? { close, at: row.candle_time } : null;
 }
 
+/** Where a total stands. A goal that is only an amount has no path, so it is told as how much of it they have. */
+function against(plan: SavedGoal, on: string, total: number) {
+  const { status, difference } = standingOn(plan, on, total);
+  return { status, difference, ...(plan.kind === 'amount' && status === 'no_path' ? { progress: (100 * total) / plan.targetValue } : {}) };
+}
+
 export interface StandingSources {
   client: SupabaseLike;
   /** Lyra's own card of an account: each holding at its latest price in their currency, with share splits counted. */
@@ -178,8 +179,7 @@ export async function readStanding(io: StandingSources, userId: string, plan: Sa
 
   if (!card.holdings.length) {
     if (cash === null) return null;
-    const { status, difference } = standingOn(plan, date, cash);
-    return { status, difference, dayChange: null, cashOnly: true, source: 'the cash you entered', on: date };
+    return { ...against(plan, date, cash), dayChange: null, cashOnly: true, source: 'the cash you entered', on: date };
   }
 
   const source = sourceName(priceSource);
@@ -204,9 +204,9 @@ export async function readStanding(io: StandingSources, userId: string, plan: Sa
   const all = priced as Array<NonNullable<(typeof priced)[number]>>;
   // Markets can have shut on different days. The older day is the one the total can be vouched for.
   const on = all.map((holding) => holding.on).sort()[0]!;
-  const { status, difference } = standingOn(plan, on, all.reduce((sum, holding) => sum + holding.value, 0) + (cash ?? 0));
+  const total = all.reduce((sum, holding) => sum + holding.value, 0) + (cash ?? 0);
   // Shares bought that day did not make the whole day's move, and with no day saved the row's own is the latest it can be.
   const throughout = held.every((lot) => (lot.purchase_date ?? lot.created_at ?? '9999').slice(0, 10) < on);
   const whole = throughout && all.every((holding) => holding.on === on && holding.moved !== null);
-  return { status, difference, dayChange: whole ? all.reduce((sum, holding) => sum + holding.moved!, 0) : null, source, on };
+  return { ...against(plan, on, total), dayChange: whole ? all.reduce((sum, holding) => sum + holding.moved!, 0) : null, source, on };
 }

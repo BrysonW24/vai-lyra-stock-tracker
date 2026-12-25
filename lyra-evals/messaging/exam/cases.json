@@ -1514,7 +1514,7 @@
         "theme": "semiconductors",
         "desk": "news",
         "headline": "2 insiders bought shares of Quartzline",
-        "body": "Results are due 6 January and can move it sharply either way"
+        "body": "It is already up 11% in 30 days"
       }
     ],
     "expect": {
@@ -1523,11 +1523,11 @@
       ],
       "emptyTiers": [],
       "mustSay": [
-        "6 January",
+        "11%",
         "23 December"
       ]
     },
-    "reference": "A$1,850 behind the path to A$250,000 by June 2034. Closing prices of 23 December.\n\nQZCH: 2 insiders bought shares of Quartzline.\n\nWhat could go wrong: results are due 6 January and can move it sharply either way.",
+    "reference": "A$1,850 behind the path to A$250,000 by June 2034. Closing prices of 23 December.\n\nQZCH: 2 insiders bought shares of Quartzline.\n\nWhat could go wrong: it is already up 11% in 30 days.",
     "broken": {
       "text": "A$1,850 behind the path to A$250,000 by June 2034. Closing prices of 23 December.\n\nQZCH: 2 insiders bought shares of Quartzline.",
       "mark": "missing"

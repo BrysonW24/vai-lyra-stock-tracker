@@ -5,8 +5,8 @@
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
 /**
- * The rule in notifications/dispatch.ts that no line speaks of a goal still stands. While it does, the switch alone
- * sends nothing. Lifting it is the founder's decision, and is made here and in dispatch.ts in one change.
+ * The rule in notifications/dispatch.ts that no line speaks of a goal still stands. While it does, nothing
+ * is sent: not with the switch on, and not in a rehearsal. Lifting it is the founder's decision, and is made here and in dispatch.ts in one change.
  */
 export const GOAL_RULE_STANDS: boolean = true;
 

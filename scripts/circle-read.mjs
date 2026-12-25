@@ -74,7 +74,7 @@ if (status === 'too_early') {
   process.exit(0);
 }
 if (status === 'rule_stands') {
-  console.log('::warning::circle-read: GOAL_MESSAGE_ENABLED is on, but the rule that no line speaks of a goal still stands (src/lib/preferences/goal-message.ts) - nothing sent.');
+  console.log('::warning::circle-read: the rule that no line speaks of a goal still stands (src/lib/preferences/goal-message.ts) - nothing sent, a rehearsal included.');
   process.exit(0);
 }
 if (status === 'too_late') {

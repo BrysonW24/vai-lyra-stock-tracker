@@ -524,13 +524,14 @@ either job), which sends to the owners only and keeps nothing. Open: switching i
 **The one goal message a day** (`goal-message.yml`, `src/lib/circle/goal-send.ts` -> `goal-read.ts` ->
 `goal-ideas.ts` -> `goal-note.ts`; off until `GOAL_MESSAGE_ENABLED=1` on the app). At 10am Sydney the job rings the
 app, which writes to each person who set a goal (`account_goals`) and confirmed a Telegram chat: where they stand
-against their path, one company worth a look with its risk beside it, or plainly that there is none. A weekend's
-message is the goal alone. A monthly amount whose day has passed is said once (`account_deposits`, then a claim).
+against their path, one company worth a look with its risk beside it, or plainly that there is none. A goal that is only
+an amount (`operator_profiles.goal_target_amount`) is told as how much of it they have. Sales come from the SEC filings the
+app already keeps, and nothing from Finnhub is used, so there is no results date. A weekend's message is the goal alone. A monthly amount whose day has passed is said once (`account_deposits`, then a claim).
 What closes it: each message is kept in the person's history (`goal_message`, `payload.editionKeys`), so a company is
 not shown again for four weeks, and the later reads that day leave it out; a chat is claimed once a day, and a send
 that cannot have arrived is given back to the next ring; the off button is on every message and its answer carries
 the way back; sends are counted in the messaging ledger (`goal_message`). Open: turning it on is the founder's
-decision, and until the rule against goal lines (`dispatch.ts`) is lifted the switch alone sends nothing.
+decision, and until the rule against goal lines (`dispatch.ts`) is lifted nothing is sent, a rehearsal included.
 
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,

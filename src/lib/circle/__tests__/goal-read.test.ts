@@ -1,11 +1,16 @@
 /** The figures behind the goal message. Every holding and amount is made up. */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContextCard } from '@/lib/ai/context-card';
 import type { SavedGoal } from '@/lib/goal-input';
 import { pathValueOn } from '@/lib/goal';
 import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supabase';
 import type { SupabaseLike } from '@/lib/subscribe-store';
+import type { CompanyQuarters } from '@/lib/sec/read';
 import { closingDay, readGoalIdeaRows, readStanding } from '../goal-read';
+
+const { kept } = vi.hoisted(() => ({ kept: vi.fn() }));
+vi.mock('@/lib/sec/read', () => ({ keptQuarters: kept }));
+beforeEach(() => kept.mockReset().mockResolvedValue(null));
 
 const plan: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 1_000, startDate: '2026-12-01', monthlyAddition: 0, additionDay: 1, currency: 'AUD' };
 const bar = (symbol: string, candle_time: string, close: number) => ({ symbol, candle_time, close, timeframe: '1h' });
@@ -15,9 +20,9 @@ const CLOSE_22 = '2026-12-22T20:30:00.000Z';
 /** Ten shares at US$100, worth A$150 each, closed on 23 Dec after US$98 the day before. */
 const holding = (change: Row = {}) => ({ symbol: 'HLSX', quantity: 10, value: 1_500, price: 100, priceAsOf: CLOSE_23, ...change });
 const lot = (change: Row = {}) => ({ user_id: '1', symbol: 'HLSX', quantity: 10, purchase_date: '2026-11-01', created_at: '2026-11-02T00:00:00Z', is_active: true, ...change });
-function standing({ holdings = [holding()] as Row[] | null, lots = [lot()], bars = [bar('HLSX', CLOSE_23, 100), bar('HLSX', CLOSE_22, 98)], cash = 200 as number | null, currency = 'AUD', source = 'yfinance' as string | null } = {}) {
+function standing({ holdings = [holding()] as Row[] | null, lots = [lot()], bars = [bar('HLSX', CLOSE_23, 100), bar('HLSX', CLOSE_22, 98)], cash = 200 as number | null, currency = 'AUD', source = 'yfinance' as string | null, goal = plan } = {}) {
   const client = fakeSupabase({ portfolio_positions: lots, operator_profiles: [{ user_id: '1', cash_available: cash }], stock_indicators: bars }) as unknown as SupabaseLike;
-  return readStanding({ client, card: async () => ({ holdings, currency }) as unknown as ContextCard }, '1', plan, '2026-12-24', source);
+  return readStanding({ client, card: async () => ({ holdings, currency }) as unknown as ContextCard }, '1', goal, '2026-12-24', source);
 }
 
 describe('the reader’s total against their path', () => {
@@ -58,6 +63,18 @@ describe('the reader’s total against their path', () => {
   });
 });
 
+describe('a goal that is an amount alone', () => {
+  const goal: SavedGoal = { ...plan, targetValue: 3_400, targetDate: null, startAmount: 0, startDate: '2026-12-24' };
+
+  it('is told as how much of it they have, never as ahead or behind', async () => {
+    const read = await standing({ goal });
+    expect(read).toMatchObject({ status: 'no_path', difference: null });
+    expect(read!.progress).toBeCloseTo(50, 5);
+    expect(await standing({ goal: { ...goal, targetValue: 1_700 } })).toMatchObject({ status: 'reached' });
+    expect(await standing({ goal, holdings: [], lots: [] })).toMatchObject({ status: 'no_path', cashOnly: true });
+  });
+});
+
 describe('the day an hourly price closed its market', () => {
   it('is the last bar of the session, on a short day too', () => {
     expect(closingDay('HLSX', CLOSE_23)).toBe('2026-12-23');
@@ -74,18 +91,44 @@ describe('what a company is chosen from', () => {
   /** Answers as the database does when a read fails: with an error, never a throw. */
   const refused: unknown = new Proxy({}, { get: (_target, key, self) => (key === 'then' ? (answer: (value: unknown) => void) => answer({ data: null, error: { message: 'unreadable' } }) : () => self) });
   const failing = (broken: string) => {
-    const whole = fakeSupabase({ stock_tickers: [], insider_buys: [], fundamental_snapshots: [], company_events: [], signal_outcomes: [], stock_signals: [], stock_candles: [] });
+    const whole = fakeSupabase({ stock_tickers: [], insider_buys: [], signal_outcomes: [], stock_signals: [], stock_candles: [] });
     return { from: (table: string) => (table === broken ? refused : whole.from(table)) } as unknown as SupabaseLike;
   };
 
   it('is unknown, not empty, for a part that could not be read', async () => {
     const at = Date.parse('2026-12-23T23:02:00Z');
     const good = await readGoalIdeaRows(failing('none'), at, '2026-12-24');
-    expect(good).toMatchObject({ insiders: [], earnings: [], outcomes: [], companies: [] });
-    for (const [table, part] of [['insider_buys', 'insiders'], ['company_events', 'earnings'], ['signal_outcomes', 'outcomes'], ['stock_tickers', 'companies'], ['fundamental_snapshots', 'fundamentals']] as const) {
+    expect(good).toMatchObject({ insiders: [], sales: [], earnings: [], outcomes: [], companies: [] });
+    for (const [table, part] of [['insider_buys', 'insiders'], ['signal_outcomes', 'outcomes'], ['stock_tickers', 'companies']] as const) {
       const read = await readGoalIdeaRows(failing(table), at, '2026-12-24');
       expect(read[part], table).toBeNull();
     }
+  });
+
+  const figure = (value: number, filed: string) => ({ value, filed, form: '10-Q', accession: `made-up-${filed}` });
+  const quarter = (periodEnd: string, sales: unknown) => ({ periodEnd, sales });
+  const read = (quarters: unknown[], newestEnd = '2026-10-31') => ({ readAt: '2026-12-23T00:00:00Z', cik: 1, quarters, newestEnd }) as unknown as CompanyQuarters;
+  const YEAR_BEFORE = quarter('2025-10-31', figure(100, '2025-12-05'));
+  const salesOf = async (quarters: CompanyQuarters | null) => {
+    kept.mockResolvedValue(quarters);
+    const client = fakeSupabase({ stock_tickers: [], signal_outcomes: [], stock_signals: [], stock_candles: [], insider_buys: [{ symbol: 'hlsx', filed_on: '2026-12-21', accession: '1' }] }) as unknown as SupabaseLike;
+    return (await readGoalIdeaRows(client, Date.parse('2026-12-23T23:02:00Z'), '2026-12-24')).sales;
+  };
+
+  it('has the newest quarter filed with the SEC against the year before, and looks up only a company with something new', async () => {
+    const [row, ...rest] = (await salesOf(read([YEAR_BEFORE, quarter('2026-10-31', figure(114, '2026-12-04'))])))!;
+    expect(rest).toHaveLength(0);
+    expect(row).toMatchObject({ symbol: 'HLSX', quarterTo: '2026-10-31', source: 'SEC 10-Q', filed: '2026-12-04' });
+    expect(row!.growth).toBeCloseTo(14, 5);
+    expect(kept.mock.calls).toEqual([['HLSX']]);
+  });
+
+  it('has no sales it cannot compare: none kept, a newer quarter unread, or either figure restated', async () => {
+    const newest = figure(114, '2026-12-04');
+    expect(await salesOf(null)).toEqual([]);
+    expect(await salesOf(read([YEAR_BEFORE, quarter('2026-10-31', newest)], '2027-01-31'))).toEqual([]);
+    expect(await salesOf(read([YEAR_BEFORE, quarter('2026-10-31', null)]))).toEqual([]);
+    expect(await salesOf(read([quarter('2025-10-31', { ...figure(100, '2025-12-05'), revisions: [figure(90, '2026-12-04')] }), quarter('2026-10-31', newest)]))).toEqual([]);
   });
 
   it('is not read at a weekend', async () => {

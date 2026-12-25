@@ -47,13 +47,13 @@ const shared = (change: Partial<GoalIdeaRows> = {}): GoalIdeaRows => ({
     { symbol: 'QLGT', company_name: 'Quillgate', industry: 'Cybersecurity' },
   ],
   insiders: [buy(1001, '2026-12-21', 'hlsx-1'), buy(1002, '2026-12-16', 'hlsx-2')],
-  fundamentals: [{ symbol: 'HLSX', snapshot_date: '2026-12-23', revenue_growth_yoy: '14.2', source_name: 'Finnhub company profile and metrics' }] as GoalIdeaRows['fundamentals'],
-  earnings: [{ symbol: 'HLSX', date: '2027-01-06', source: 'Finnhub earnings and economic calendar', readAt: '2026-12-23T01:00:00Z' }],
+  sales: [{ symbol: 'HLSX', growth: 14.2, quarterTo: '2026-10-31', source: 'SEC 10-Q', filed: '2026-12-04' }],
+  earnings: [],
   outcomes: [],
   labelledOn: '2026-12-23',
   ...change,
 });
-const NOTHING_NEW = { insiders: [], fundamentals: [], earnings: [] };
+const NOTHING_NEW = { insiders: [], sales: [] };
 
 const AHEAD: GoalSet['standing'] = { source: 'Yahoo Finance', on: '2026-12-23', status: 'ahead', difference: 2_300, dayChange: 600 };
 const BEHIND: GoalSet['standing'] = { ...AHEAD, status: 'behind', difference: -1_850, dayChange: -240 };
@@ -129,10 +129,9 @@ A$2,300 ahead of your path to A$250,000 by June 2034. Up A$600 on the day.
 🔺 Harbourline Security (HLSX) US$118.40 (+1.8%)
 Same industry as Quillgate, which you hold
 • 2 insiders bought US$2.6M of shares, filed since 16 Dec (SEC Form 4, 21 Dec)
-• 12-month revenue up 14% on the year before (Finnhub, 23 Dec)
+• Sales for the quarter to 31 Oct up 14% on a year before (SEC 10-Q, 4 Dec)
 
 ⚖️ What could go wrong
-• Results due 6 Jan can move it sharply either way (Finnhub, 23 Dec)
 • Already up 11% in 30 days
 
 Prices: Yahoo Finance, Wed 23 Dec close
@@ -198,6 +197,11 @@ describe('when it goes', () => {
     const { io, sent } = rig(tables([{ id: '1' }]), { ruleStands: undefined });
     expect(GOAL_RULE_STANDS).toBe(true);
     expect((await sendGoalMessages(TEN, io)).status).toBe('rule_stands');
+    // Nor to an owner in a rehearsal, with the switch on or off.
+    const owner: GoalSendIo = { ...io, ownerIds: async () => ['101'] };
+    expect((await sendGoalMessages(TEN, owner, { rehearsal: true })).status).toBe('rule_stands');
+    vi.stubEnv('GOAL_MESSAGE_ENABLED', '');
+    expect((await sendGoalMessages(TEN, owner, { rehearsal: true })).status).toBe('rule_stands');
     expect(sent).toHaveLength(0);
   });
 
@@ -260,6 +264,27 @@ describe('who gets it', () => {
     );
     await sendGoalMessages(TEN, io);
     expect(sent.map((message) => message.chatId)).toEqual(['101', '104', '109']);
+  });
+
+  it('goes to a person whose goal is an amount alone, with no date or monthly amount', async () => {
+    const data = hadOne(tables([{ id: '1', goal: null }, { id: '2', goal: null }, { id: '3', goal: null }]));
+    data.operator_profiles = [{ user_id: '1', goal_target_amount: '250000' }, { user_id: '2', goal_target_amount: null }, { user_id: '3', goal_target_amount: 90_000 }];
+    // The third has no currency saved, so their amount cannot be told.
+    data.profiles = [{ id: '1', base_currency: 'AUD' }, { id: '3', base_currency: null }];
+    const plans: unknown[] = [];
+    const { io, sent } = rig(data, { standing: async (_userId, plan) => { plans.push(plan); return { ...AHEAD!, status: 'no_path', difference: null, progress: 42.7 }; } });
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ delivered: 1 });
+    expect(sent.map((message) => message.chatId)).toEqual(['101']);
+    expect(plans).toMatchObject([{ kind: 'amount', targetValue: 250_000, targetDate: null, monthlyAddition: 0, currency: 'AUD' }]);
+    expect(sent[0]!.text.split('\n').slice(0, 4)).toEqual(['🧭 Lyra goal · Thu 24 Dec', '42% of the way to A$250,000. Up A$600 on the day.', '', '💡 Worth a look']);
+    expect(sent[0]!.text).not.toContain('planned to add');
+  });
+
+  it('shows no company that has nothing to say against it', async () => {
+    const { io, sent } = rig(tables([{ id: '1' }]), { ideaRows: async () => shared({ month: [] }) });
+    await sendGoalMessages(TEN, io);
+    expect(sent[0]!.text).toContain('💡 Nothing new worth a look today.');
+    expect(sent[0]!.text).not.toContain('Harbourline');
   });
 
   it('stops with one tap, keeps everything else they saved, and comes back with one', async () => {

@@ -72,17 +72,20 @@ export type SetupRecord = Dated & {
   mark: PassMark;
 };
 
+/** How the newest quarter's sales compare with the same quarter a year before. */
+type Sales = { kind: 'revenue'; pct: number; quarterTo: string };
+
 /** One reason to look. `key` is the filing or story it came from, as the other reads record what they showed. */
 export type Reason = Dated & { key?: string } & (
     | { kind: 'insiders'; people: number; usd: number; /** The day the first of the filings was made. */ since: string }
-    | { kind: 'revenue'; pct: number }
+    | Sales
     | { kind: 'setup'; score: number; word: 'strong setup' | 'watch setup'; record?: SetupRecord }
   );
 
 export type Risk = Dated & (
   | { kind: 'results'; due: string }
   | { kind: 'run'; pct: number; days: number }
-  | { kind: 'revenue'; pct: number }
+  | Sales
 );
 
 export interface Idea {
@@ -121,6 +124,8 @@ export interface GoalSet {
     dayChange: number | null;
     /** They hold no shares: the total is only the cash they entered, so it rests on no closing price. */
     cashOnly?: boolean;
+    /** How much of an amount goal they have, in percent, for a goal with no path to stand against. */
+    progress?: number;
   }) | null;
 }
 
@@ -204,6 +209,7 @@ function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
   const text =
     s.status === 'reached' ? `You have reached your goal of ${aim}`
     : s.status === 'on_path' || (gap !== null && Math.abs(gap) < 0.5) ? `You are on ${path}`
+    : s.status === 'no_path' && finite(s.progress) && s.progress >= 0 && s.progress < 100 ? `${s.progress < 1 ? 'Less than 1%' : `${Math.floor(s.progress)}%`} of the way to ${aim}`
     : gap !== null && gap > 0 === (s.status === 'ahead') ? `${money(Math.abs(gap), goal.currency)} ${s.status} ${s.status === 'ahead' ? 'of ' : ''}${path}`
     : null;
   if (!text) return only(`Your goal: ${aim}`);
@@ -213,8 +219,10 @@ function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
   return { text, then: moved ? `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} on the day.` : '', close: s };
 }
 
-/** The stored figure compares the last 12 months with the 12 before, not one quarter with another. */
-const revenue = (n: number) => `12-month revenue ${n > 0 ? 'up' : 'down'} ${pct(n)} on the year before`;
+/** Null when the quarter it is for makes no sense. */
+function revenue({ pct: n, quarterTo }: Sales, date: string): string | null {
+  return isDay(quarterTo) && age(quarterTo, date) >= 0 ? `Sales for the quarter to ${short(quarterTo)} ${n > 0 ? 'up' : 'down'} ${pct(n)} on a year before` : null;
+}
 
 /** A reason in words, or null when its own figures do not make sense. */
 function reasonText(r: Reason, date: string): string | null {
@@ -222,13 +230,13 @@ function reasonText(r: Reason, date: string): string | null {
     if (!count(r.people) || !(finite(r.usd) && r.usd > 0) || !isDay(r.since) || age(r.since, date) < 0 || age(r.since, date) > FACT_DAYS) return null;
     return `${r.people} ${r.people === 1 ? 'insider' : 'insiders'} bought ${millions(r.usd)} of shares, filed since ${short(r.since)}`;
   }
-  if (r.kind === 'revenue') return finite(r.pct) && r.pct > 0 ? revenue(r.pct) : null;
+  if (r.kind === 'revenue') return finite(r.pct) && r.pct > 0 ? revenue(r, date) : null;
   return finite(r.score) && r.score >= 0 && r.score <= 100 ? `Lyra score ${Math.round(r.score)} of 100, a ${r.word}` : null;
 }
 
 function riskText(r: Risk, date: string): string | null {
   if (r.kind === 'results') return isDay(r.due) && age(r.due, date) <= 0 && age(date, r.due) <= FACT_DAYS ? `Results due ${short(r.due)} can move it sharply either way` : null;
-  if (r.kind === 'revenue') return finite(r.pct) && r.pct < 0 ? revenue(r.pct) : null;
+  if (r.kind === 'revenue') return finite(r.pct) && r.pct < 0 ? revenue(r, date) : null;
   if (!finite(r.pct) || !count(r.days) || Math.abs(r.pct) < 0.05) return null;
   return r.pct > 0 ? `Already up ${pct(r.pct)} in ${r.days} days` : `Down ${pct(r.pct)} in ${r.days} days, and it can keep falling`;
 }

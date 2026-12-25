@@ -101,22 +101,39 @@ function sydneyMinutes(ms: number): number {
   return hours! * 60 + minutes!;
 }
 
+/** A goal that is an amount and nothing else, as it was set before a date and a monthly amount could be: it has no path. */
+const amountAlone = (targetValue: number, currency: string, today: string): SavedGoal => ({ kind: 'amount', targetValue, targetDate: null, startAmount: 0, startDate: today, monthlyAddition: 0, additionDay: 1, currency });
+
 /** Everyone who set a goal, confirmed a Telegram chat and can be written to now. */
 async function loadGoalReaders(client: SupabaseLike, nowMs: number, rehearsal: boolean): Promise<GoalReader[]> {
   const channels = await rows<Row>(client.from('notification_channels').select('user_id, channel_type, destination, is_active, is_verified').eq('channel_type', 'telegram').eq('is_active', true));
   const connected = [...new Set(channels.map((row) => text(row.user_id)).filter(Boolean))];
   if (!connected.length) return [];
-  const goals = await rows<Row>(client.from('account_goals').select(`user_id, ${GOAL_COLUMNS}`).in('user_id', connected));
-  const ids = goals.map((goal) => text(goal.user_id));
+  const [plans, amounts] = await Promise.all([
+    rows<Row>(client.from('account_goals').select(`user_id, ${GOAL_COLUMNS}`).in('user_id', connected)),
+    rows<Row>(client.from('operator_profiles').select('user_id, goal_target_amount').in('user_id', connected)),
+  ]);
+  const planned = new Set(plans.map((plan) => text(plan.user_id)));
+  const alone = amounts.filter((row) => !planned.has(text(row.user_id)) && Number(row.goal_target_amount) > 0);
+  const ids = [...planned, ...alone.map((row) => text(row.user_id))];
   if (!ids.length) return [];
+  const currencies = alone.length ? await rows<Row>(client.from('profiles').select('id, base_currency').in('id', alone.map((row) => text(row.user_id)))) : [];
+  const goals = [
+    ...plans.map((row) => ({ userId: text(row.user_id), plan: planFromRow(row) })),
+    ...alone.flatMap((row) => {
+      const userId = text(row.user_id);
+      const currency = text(currencies.find((profile) => profile.id === userId)?.base_currency).toUpperCase();
+      // An amount in no known currency cannot be told.
+      return /^[A-Z]{3}$/.test(currency) ? [{ userId, plan: amountAlone(Number(row.goal_target_amount), currency, sydneyDay(nowMs)) }] : [];
+    }),
+  ];
   const [prefs, profiles] = await Promise.all([
     rows<Row>(client.from('user_alert_preferences').select('*').in('user_id', ids)),
     rows<Row>(client.from('preference_profiles').select('user_id, profile').in('user_id', ids)),
   ]);
 
   const readers: GoalReader[] = [];
-  for (const goal of goals) {
-    const userId = text(goal.user_id);
+  for (const { userId, plan } of goals) {
     const pref = prefs.find((row) => row.user_id === userId) ?? {};
     if (pref.telegram_enabled === false || pref.mute_all || pref.alert_mode === 'muted' || Date.parse(text(pref.muted_until)) > nowMs) continue;
     if (!goalMessageOf(profiles.find((row) => row.user_id === userId)?.profile).on) continue;
@@ -125,7 +142,7 @@ async function loadGoalReaders(client: SupabaseLike, nowMs: number, rehearsal: b
     const mine = channels.filter((row) => row.user_id === userId && row.is_verified !== false) as Array<Row & { channel_type: string; destination: string }>;
     const chatId = (await withProvenTelegram(client, userId, mine))[0]?.destination;
     if (!chatId) continue;
-    readers.push({ userId, chatId, plan: planFromRow(goal), mutedSymbols: new Set(list(pref.muted_symbols)), mutedThemes: new Set(list(pref.muted_themes)) });
+    readers.push({ userId, chatId, plan, mutedSymbols: new Set(list(pref.muted_symbols)), mutedThemes: new Set(list(pref.muted_themes)) });
   }
   return readers;
 }
@@ -184,10 +201,11 @@ async function keep(io: GoalSendIo, reader: GoalReader, date: string, html: stri
 export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: { rehearsal?: boolean } = {}): Promise<GoalSendResult> {
   const rehearsal = options.rehearsal === true;
   const result: GoalSendResult = { status: 'off', rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, ideas: 0, ideasUnread: false, waiting: 0 };
+  if (!rehearsal && !goalSwitchOn()) return result;
+  // Nobody gets one while the rule stands, not even an owner in a rehearsal.
+  if (io.ruleStands ?? GOAL_RULE_STANDS) return { ...result, status: 'rule_stands' };
   // A rehearsal works with the switch off and at any hour: it is how the owners see the message before anyone else does.
   if (!rehearsal) {
-    if (!goalSwitchOn()) return result;
-    if (io.ruleStands ?? GOAL_RULE_STANDS) return { ...result, status: 'rule_stands' };
     const minutes = sydneyMinutes(nowMs);
     if (minutes < FROM) return { ...result, status: 'too_early' };
     if (minutes >= UNTIL) return { ...result, status: 'too_late' };
