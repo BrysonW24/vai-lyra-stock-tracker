@@ -45,8 +45,8 @@ export type GoalCardPlan =
 
 /** `live` is the reader's own data, not the sample or Solo; `equity` is null when there is no book to compare. */
 export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, today }: { saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; today: string }): GoalCardPlan | undefined {
-  if (!live || (saved.state !== 'none' && saved.state !== 'saved')) return undefined;
-  if (saved.state === 'none') return { state: 'none' };
+  if (!live) return undefined;
+  if (saved.state !== 'saved') return saved.state === 'none' ? { state: 'none' } : undefined;
   const { goal } = saved;
   const known = equity !== null && !moneyUnread(saved, baseCurrency) && goal.currency === bookCurrency;
   return {
