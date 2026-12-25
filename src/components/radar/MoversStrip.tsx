@@ -45,8 +45,8 @@ function Own({ mine, waits }: { mine: Mover[]; waits: boolean }) {
  * It draws from the rows the page already holds, so it is whole on the first paint. `waits` is for a reader whose names are
  * on this device and arrive a moment later: their place is kept, so nothing under the card moves.
  *
- * On a phone it is slim, so the list or the chart under it is still on the first screen: the counts, the day and the dots.
- * The names over the dots, the median, the reader's own moves and the source are one tap down. A wide card shows them all.
+ * On a phone it is slim, so the list or the chart under it is still on the first screen: the counts, the day, the source and the dots.
+ * The names over the dots, the median, the reader's own moves and the source in full are one tap down. A wide card shows them all.
  */
 export function MoversStrip({ signals, own, waits }: { signals: readonly SignalRow[]; own: ReadonlySet<string>; waits: boolean }) {
   const strip = useMemo(() => moversStrip(signals, own), [signals, own]);
@@ -68,7 +68,11 @@ export function MoversStrip({ signals, own, waits }: { signals: readonly SignalR
             <p>{day}</p>
           </div>
           {/* A narrow phone may need two lines: each count stays with its own word. */}
-          <p className="text-body font-[650] leading-[20px] text-ink [@container_(min-width:640px)]:mt-[4px] [@container_(min-width:640px)]:text-figure [@container_(min-width:640px)]:leading-[40px]">{`${up}\u00a0up\u00a0· ${down}\u00a0down`}</p>
+          <div className="flex flex-wrap items-baseline gap-x-[8px]">
+            <p className="text-body font-[650] leading-[20px] text-ink [@container_(min-width:640px)]:mt-[4px] [@container_(min-width:640px)]:text-figure [@container_(min-width:640px)]:leading-[40px]">{`${up}\u00a0up\u00a0· ${down}\u00a0down`}</p>
+            {/* The source is never only behind the press. A wide card has its full line below. */}
+            <p className="text-small leading-[16px] text-ink-3 [@container_(min-width:640px)]:hidden">Yahoo</p>
+          </div>
         </div>
         <button type="button" aria-expanded={open} aria-controls={more} aria-label="More about the Movers strip" onClick={() => setOpen(!open)} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-control text-ink-3 [@container_(min-width:640px)]:hidden">
           <ChevronDown aria-hidden size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
