@@ -187,7 +187,7 @@ export function CompanyMoneyCard({ read, dividend }: { read: Read; dividend?: Di
       )}
 
       <ul className="border-t border-line">
-        {dividend ? <PlainRow tall name="Dividend" second={dividend.second} value={dividend.yearly} valueNote={dividend.yearly ? 'a year' : undefined} /> : null}
+        {dividend ? <PlainRow tall name="Dividend" second={dividend.second} value={dividend.yearly} valueNote={dividend.yearly ? 'last 12 months' : undefined} /> : null}
         <OpeningRow name="Health checks" second={healthWords(health)} secondStays preview={health.known >= MIN_KNOWN ? <CheckDots quiet passed={health.passed} total={health.known} /> : undefined}>
           <div className="grid gap-[8px]">
             <HealthChecks figures={figures} />

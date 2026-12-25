@@ -2,6 +2,9 @@
  * The Dividend row of "How it makes money" (mockups/ticker-v3.html, frame 1d): the newest dividend with its ex-date,
  * and the last 12 months of dividends as a share of the price. Every figure is Yahoo Finance's, from the history Lyra
  * already reads for Portfolio. No date or amount is worked out for a dividend that has not been announced.
+ *
+ * The percent is what was paid, so it says nothing true about a company that has since cut or stopped its dividend.
+ * Such a row says which of the two it is, and has no percent.
  */
 import { paidWords } from '@/components/tickers/share-words';
 import { localDayIso, dayLabel, writtenDay } from '@/lib/local-day';
@@ -15,13 +18,24 @@ export type PagePrice = PriceStamp & { price: number };
 
 export interface DividendRow {
   second: string;
-  /** "0.6%", shown over "a year". Absent when there is no year of dividends, or no price with a day to set it against. */
+  /** "0.6%", shown over "last 12 months". Absent with no dividends in them, after a cut or a stop, or with no price that has a day. */
   yearly?: string;
   /** The card's own line on where the row is from; absent when nothing was read. */
   source?: string;
 }
 
 const NOT_READ: DividendRow = { second: 'Not read just now' };
+
+const DAY_MS = 86_400_000;
+/** How far past its own longest recent wait a dividend may run before the row says none has come since. */
+const LATE_DAYS = 45;
+
+/** True when the next dividend is well overdue by the company's own last few waits. One dividend alone sets no wait. */
+function overdue(paid: string[], now: Date): boolean {
+  const days = paid.slice(-5).map((day) => Date.parse(day) / DAY_MS);
+  const waits = days.slice(1).map((day, i) => day - days[i]!);
+  return waits.length > 0 && now.getTime() / DAY_MS - days.at(-1)! > Math.max(...waits) + LATE_DAYS;
+}
 
 /** The row for a read that has already happened. `read` is null when no source answered. */
 export function dividendRow(read: CorporateActions | null, price: PagePrice | null, now: Date = new Date()): DividendRow {
@@ -32,12 +46,17 @@ export function dividendRow(read: CorporateActions | null, price: PagePrice | nu
   if (!newest) return { second: 'None in the last 12 months', source: `${from}.` };
   // The card is in US dollars, so an amount in any other money, or in none named, is not printed as if it were.
   if (read.currency !== 'USD') return { second: `Ex-date ${writtenDay(newest.exDate)}, amount not in US dollars`, source: `${from}.` };
-  const second = `${paidWords(newest.amount)} a share, ex-date ${writtenDay(newest.exDate)}`;
+  const said = `${paidWords(newest.amount)} a share, ex-date ${writtenDay(newest.exDate)}`;
+  const most = Math.max(newest.amount, ...recent.map((dividend) => dividend.amount));
+  // Yahoo restates old amounts after a split, so a hair's difference is rounding and not a cut.
+  const cut = newest.amount < most * 0.995;
+  const stopped = !upcoming.length && overdue(read.dividends.map((dividend) => dividend.exDate).sort(), now);
+  const second = `${said}${cut ? `, down from ${paidWords(most)} in the last 12 months` : ''}${stopped ? ', none since' : ''}`;
   const at = price && price.price > 0 ? barPriceAsOf(price, now)?.label.replace(/^close, (.+)$/, '$1 close') : null;
-  if (!recent.length || !at) return { second, source: `${from}.` };
+  if (!recent.length || !at || cut || stopped) return { second, source: `${from}.` };
   const share = (100 * recent.reduce((sum, dividend) => sum + dividend.amount, 0)) / price!.price;
   // Under a twentieth of a percent keeps its digits, so a small one never reads as nought.
-  return { second, yearly: `${share < 0.05 ? Number(share.toPrecision(1)) : share.toFixed(1)}%`, source: `${from}, and the last 12 months of them against the price at ${at}.` };
+  return { second, yearly: `${share < 0.05 ? Number(share.toPrecision(1)) : share.toFixed(1)}%`, source: `${from}. The percent is the last 12 months of them over the price at ${at}.` };
 }
 
 /** A retired ticker may now be another company's, so its dividends are never asked for. */

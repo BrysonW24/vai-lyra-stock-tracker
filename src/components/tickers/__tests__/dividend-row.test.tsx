@@ -26,7 +26,7 @@ describe('the Dividend row', () => {
     expect(dividendRow(read(QUARTERS), price(), NOW)).toEqual({
       second: 'US$0.12 a share, ex-date 13 Nov 2026',
       yearly: '0.6%',
-      source: 'Dividends: Yahoo Finance, read Fri 25 Dec, and the last 12 months of them against the price at Thu 24 Dec close.',
+      source: 'Dividends: Yahoo Finance, read Fri 25 Dec. The percent is the last 12 months of them over the price at Thu 24 Dec close.',
     });
   });
 
@@ -34,6 +34,35 @@ describe('the Dividend row', () => {
     const row = dividendRow(read([...QUARTERS, { exDate: '2027-02-12', amount: 4 }]), price(), NOW);
     expect(row.second).toBe('US$4.00 a share, ex-date 12 Feb 2027');
     expect(row.yearly).toBe('0.6%');
+  });
+
+  it('shows no percent once a dividend is cut, and says what it fell from', () => {
+    const cutTo = (days: string[]) => read(QUARTERS.map((paid) => ({ ...paid, amount: days.includes(paid.exDate) ? 0.05 : 0.25 })));
+    for (const days of [['2026-11-13'], ['2026-08-14', '2026-11-13']]) {
+      const row = dividendRow(cutTo(days), price(), NOW);
+      expect(row.second).toBe('US$0.05 a share, ex-date 13 Nov 2026, down from US$0.25 in the last 12 months');
+      expect(row.yearly).toBeUndefined();
+      expect(row.source).toBe('Dividends: Yahoo Finance, read Fri 25 Dec.');
+    }
+  });
+
+  it('counts a cut from the day it is announced, before the smaller one is paid', () => {
+    const row = dividendRow(read([...QUARTERS, { exDate: '2027-02-12', amount: 0.03 }]), price(), NOW);
+    expect(row.second).toBe('US$0.03 a share, ex-date 12 Feb 2027, down from US$0.12 in the last 12 months');
+    expect(row.yearly).toBeUndefined();
+  });
+
+  it('shows no percent when a quarterly dividend has stopped, though some fell in the last 12 months', () => {
+    const row = dividendRow(read(QUARTERS.slice(0, 2)), price(), NOW);
+    expect(row.second).toBe('US$0.12 a share, ex-date 15 May 2026, none since');
+    expect(row.yearly).toBeUndefined();
+  });
+
+  it('does not call a dividend stopped while it is within its own usual wait', () => {
+    const twiceAYear = ['2025-08-20', '2026-02-20', '2026-08-20'].map((exDate) => ({ exDate, amount: 0.4 }));
+    const yearly = ['2024-03-02', '2025-03-01', '2026-03-02'].map((exDate) => ({ exDate, amount: 0.8 }));
+    expect(dividendRow(read(twiceAYear), price(), NOW).yearly).toBe('1.0%');
+    expect(dividendRow(read(yearly), price(), NOW).yearly).toBe('1.0%');
   });
 
   it('works out no date of its own: with none paid in 12 months it says none', () => {
@@ -83,7 +112,7 @@ describe('on the stock page', () => {
     await show();
     const rows = within(screen.getByRole('region', { name: 'How it makes money' })).getAllByRole('listitem').map((row) => row.textContent ?? '');
     const at = (name: string) => rows.findIndex((row) => row.startsWith(name));
-    expect(rows[at('Dividend')]).toMatch(/US\$0\.12 a share, ex-date \d+ \w+ \d{4}.*a year$/);
+    expect(rows[at('Dividend')]).toMatch(/US\$0\.12 a share, ex-date \d+ \w+ \d{4}.*last 12 months$/);
     expect(at('Dividend')).toBeLessThan(at('Health checks'));
   });
 

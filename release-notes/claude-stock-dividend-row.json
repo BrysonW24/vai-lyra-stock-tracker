@@ -1,7 +1,7 @@
 {
   "title": "The stock page shows a company's newest dividend",
   "highlights": [
-    "How it makes money has a Dividend row: the amount a share, its ex-date, and what a year of them comes to against the price.",
+    "How it makes money has a Dividend row: the amount a share, its ex-date, and the last 12 months of them over the price. After a cut or a stop it says so, and shows no percent.",
     "The card says when Yahoo Finance's dividends were read and which close they are set against."
   ]
 }
