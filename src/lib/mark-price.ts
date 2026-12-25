@@ -1,8 +1,9 @@
-import { marketSessions, type MarketSession, type MoveSource } from '@/lib/home-words';
+import { marketSessions, moveSession, type MarketSession, type MoveSource } from '@/lib/home-words';
 import { localDayIso, sessionDayWords } from '@/lib/local-day';
 import { isPriced } from '@/lib/portfolio-totals';
+import { isKnown } from '@/lib/score-words';
 import { lastFinishedSession, listingOf, priceAsOf, priceDayOf, priceSources } from '@/lib/price-as-of';
-import type { DashboardData, PortfolioHolding } from '@/types/scanner';
+import type { DashboardData, PortfolioHolding, SignalRow } from '@/types/scanner';
 
 /**
  * The close a mark may use. A signal the live read failed to refresh carries an authored sample
@@ -34,7 +35,8 @@ export function markSessions(data: Pick<DashboardData, 'signals' | 'unavailable'
 
 type DatedPrice = MoveSource & { early?: boolean };
 
-function sessionsBehind(signals: readonly DatedPrice[]): MarkSession[] {
+/** The session each dated price is from, one for each exchange: New York and Sydney close on different days. */
+export function sessionsBehind(signals: readonly DatedPrice[]): MarkSession[] {
   const oldest = new Map<string, string>();
   const undated = new Set<string>();
   const early = new Set<string>();
@@ -84,9 +86,34 @@ function heldPrice(holding: PortfolioHolding, now: Date = new Date()): DatedPric
  * Where the prices under a total of holdings are from, and which close: every source once, and each exchange's day
  * once, as `markSourceWords` says it. "Share prices", since a goal's page names consumer prices too. Null when none of them has a price.
  */
-export function heldPriceWords(holdings: readonly PortfolioHolding[], now?: Date): string | null {
+export function heldPriceWords(holdings: readonly PortfolioHolding[], now?: Date, label = 'Share prices'): string | null {
   const priced = holdings.filter(isPriced);
-  return markSourceWords(sessionsBehind(priced.map((holding) => heldPrice(holding, now))), now, `Share prices: ${priceSources(priced)}`);
+  return markSourceWords(heldSessions(priced, now), now, `${label}: ${priceSources(priced)}`);
+}
+
+/** The sessions behind these holdings' prices, one for each exchange. */
+export const heldSessions = (holdings: readonly PortfolioHolding[], now?: Date): MarkSession[] => sessionsBehind(holdings.filter(isPriced).map((holding) => heldPrice(holding, now)));
+
+/** The session one holding's own price is from, or null when no day came with it. */
+export const heldSession = (holding: PortfolioHolding, now?: Date) => moveSession(heldPrice(holding, now));
+
+type ScoredRow = Pick<SignalRow, 'symbol' | 'score' | 'scoredDay' | 'sample'>;
+
+/** The close each exchange's scores count to. A sample or a name with no score has none to give. */
+const scoreSessions = (signals: readonly ScoredRow[]): MarkSession[] =>
+  sessionsBehind(signals.filter((signal) => !signal.sample && isKnown(signal.score)).map((signal) => ({ symbol: signal.symbol, priceDay: signal.scoredDay ?? null })));
+
+/** "Scores: Lyra, US Wednesday's close, ASX Thursday's close". Null when there is no score, or one has no day: none is claimed for it. */
+export function scoreDayWords(signals: readonly ScoredRow[], now?: Date): string | null {
+  const sessions = scoreSessions(signals);
+  return sessions.some((session) => session.undated) ? null : markSourceWords(sessions, now, 'Scores: Lyra');
+}
+
+/** "US Wednesday, ASX Thursday", short enough for Home's foot. Null when the scores of one exchange are not all from one close. */
+export function scoreDaysShort(signals: readonly ScoredRow[], now?: Date): string | null {
+  const sessions = scoreSessions(signals);
+  if (sessions.length === 0 || sessions.some((session) => session.undated || session.oldest)) return null;
+  return sessions.map((session) => `${session.market} ${sessionDayWords(session.day, now)}`).join(', ');
 }
 
 /** "Prices: Yahoo Finance, Friday's close", or each exchange once where they differ: "US Thursday's close, ASX session open";

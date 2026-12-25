@@ -1,6 +1,6 @@
 'use client';
 
-import { dayLabel, sessionDayWords } from '@/lib/local-day';
+import { dayLabel, localDayIso, sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type { ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
@@ -123,18 +123,20 @@ export function bookPartMove(
   return read > 0 ? { money: moved.reduce((sum, move) => sum + move.money, 0), read, of: uniqueNames(holdings).length, unread } : null;
 }
 
+const NEW_YORK = 'America/New_York';
+
 /**
  * The S&P 500's move over its latest session, to set beside the book's own. Only a figure that was
  * read counts: the bundled example figures show on the demo tour alone, and say they are a sample.
  * Null is "not known", which the card says in words: never a zero standing in for it.
  */
-export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source' | 'days' | 'movingAt'> | undefined, demo: boolean): { pct: number; sample: boolean; day?: string } | null {
+export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source' | 'days' | 'movingAt'> | undefined, demo: boolean): { pct: number; sample: boolean; day?: string; /** The New York day of a session that had not finished when it was read. */ movingDay?: string } | null {
   if (!market || market.source === 'unavailable') return null;
   if (market.source === 'sample' && !demo) return null;
   const pct = market.sp500ChangePct;
   return typeof pct === 'number' && Number.isFinite(pct)
-    // Its own trading day, once that session has closed. While it is moving, no day is claimed.
-    ? { pct, sample: market.source === 'sample', ...(market.days?.sp500 && !market.movingAt?.sp500 ? { day: market.days.sp500 } : {}) }
+    // Its own trading day once that session has closed. One read while it moved is that day so far, never its close.
+    ? { pct, sample: market.source === 'sample', ...(market.days?.sp500 && !market.movingAt?.sp500 ? { day: market.days.sp500 } : market.movingAt?.sp500 ? { movingDay: localDayIso(new Date(market.movingAt.sp500), NEW_YORK) } : {}) }
     : null;
 }
 
@@ -238,7 +240,8 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   const money = `${Math.round(moved) > 0 ? '+' : Math.round(moved) < 0 ? '-' : ''}${formatWholeCurrency(Math.abs(moved), book.currency)}`;
   const tone = doubted ? 'flat' : change ? side(Math.round(change.pct * 10)) : side(Math.round(moved));
   // The index's own day is said only when it is not the day in the label.
-  const indexDay = !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
+  const heldOver = index?.movingDay && index.movingDay !== localDayIso(new Date(), NEW_YORK) ? index.movingDay : null;
+  const indexDay = heldOver ? ` so far on ${withinTheWeek(heldOver) ? dayLabel(heldOver).slice(0, 3) : dayLabel(heldOver)}` : !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
   const indexWords = index ? `· S&P 500 ${signedPct(index.pct)}${indexDay}${index.sample ? ' (sample)' : ''}` : '· S&P 500 not read';
   const names = uniqueNames(holdings).length;
   // What the total really holds: a holding in a currency with no rate is left out of it too, not only an unclear split.

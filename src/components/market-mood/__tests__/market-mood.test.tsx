@@ -143,10 +143,10 @@ describe("Home's row", () => {
       return [name, text];
     }));
     expect(said).toEqual({
-      drawn: 'Market moodUS sharesWed 23 Dec close44Even',
+      drawn: 'Market moodUS shares, YahooWed 23 Dec close44Even',
       waiting: 'Market moodUS sharesReading',
-      highest: 'Market moodUS sharesWed 23 Dec close100Very confident',
-      lowest: 'Market moodUS sharesWed 23 Dec close0Very nervous',
+      highest: 'Market moodUS shares, YahooWed 23 Dec close100Very confident',
+      lowest: 'Market moodUS shares, YahooWed 23 Dec close0Very nervous',
       'no-reading': 'Market moodUS sharesNo reading Wed 23 Dec',
       failed: 'Market moodUS sharesNot read just now',
       empty: 'Market moodUS sharesNo reading yet',

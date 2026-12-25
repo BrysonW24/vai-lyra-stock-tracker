@@ -55,6 +55,10 @@ describe('the card', () => {
     const words = container.querySelector('[data-scan-health]')?.textContent ?? '';
     expect(words).toMatch(/^The last scan failed .*\.These counts are from before it\.$/);
     expect(words).not.toMatch(/^1 name scanned/);
+    cleanup();
+    // The scores can be newer than the scan that failed, so their own close is said when every one has a day.
+    const dated = render(<SimpleScores data={{ ...d, signals: d.signals.map((signal) => ({ ...signal, sample: false, scoredDay: '2020-12-11' })) }} />);
+    expect(dated.container.querySelector('[data-scan-health]')?.textContent).toMatch(/^The last scan failed .*\.Scores: Lyra, Fri 11 Dec's close\.$/);
   });
 
   it('says a stale scan in words', () => {

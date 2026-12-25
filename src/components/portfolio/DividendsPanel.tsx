@@ -65,9 +65,11 @@ export function yearlyDividendWords(holding: Pick<PortfolioHolding, 'symbol' | '
 
 /** One holding's Dividends row, opening in place to each payment. */
 export function HoldingDividends({ holding, account, sample = false }: { holding: PortfolioHolding; account: boolean; sample?: boolean }) {
-  const words = yearlyDividendWords(holding, useHoldingActions([holding], account));
+  const actions = useHoldingActions([holding], account);
+  const words = yearlyDividendWords(holding, actions);
+  const source = actions && actions !== 'loading' ? dividendSource(actions) : '';
   return (
-    <OpeningRow name="Dividends" second={words.text} icon={CircleDollarSign} group="discover" chevron="right">
+    <OpeningRow name="Dividends" second={source ? `${words.text} · ${source}` : words.text} icon={CircleDollarSign} group="discover" chevron="right">
       {words.counted && <p className="mb-2 text-ink-3">The last 12 months of dividends, on {sample ? `the ${formatShares(holding.quantity)} sample shares` : `the ${formatShares(holding.quantity)} shares you hold now`}, before tax.</p>}
       <DividendsPanel data={{ mode: account ? 'supabase' : 'solo', portfolio: [holding] }} />
     </OpeningRow>

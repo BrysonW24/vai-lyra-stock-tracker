@@ -6,6 +6,7 @@ import type { DashboardData } from '@/types/scanner';
 import type { HomeAccount } from '@/lib/home-account';
 import { moneyNamed } from '@/lib/money-named';
 import { currencyForSymbol } from '@/lib/symbols';
+import { listingOf } from '@/lib/price-as-of';
 
 /** Holdings and strong setups send alerts too, so a count of price levels alone never says that no alerts are on. */
 const NO_LEVELS = { none: 'No price levels set', off: 'Price level alerts are off', muted: 'Price levels are muted' };
@@ -49,7 +50,7 @@ export function SimpleAlerts({ alerts, data }: { alerts: HomeAccount['alerts']; 
     if (!label || !Number.isFinite(stamp)) return [];
     const symbol = alert.symbol;
     const company = data.tickers.find((row) => row.symbol === symbol)?.companyName ?? symbol;
-    const value = new Date(stamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'America/New_York' });
+    const value = new Date(stamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: listingOf(symbol).zone });
     return [{ symbol, company: companyLine(data, symbol, company), label, value, stamp }];
   }).sort((a, b) => b.stamp - a.stamp).slice(0, 3);
   return (
@@ -63,7 +64,7 @@ export function SimpleAlerts({ alerts, data }: { alerts: HomeAccount['alerts']; 
       rows
     >
       {delivered.length > 0 && (
-        <ul aria-label="Recent alerts sent, New York dates">
+        <ul aria-label="Recent alerts sent, dated where each stock trades">
           {delivered.map(({ symbol, company, value, label }, index) => (
             <TickerRow key={index} symbol={symbol} company={company} value={value} sub={label} />
           ))}
