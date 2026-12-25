@@ -82,10 +82,18 @@ describe('world compute', () => {
   it('says a market is trading only inside its regular session, and never for a future', () => {
     const nowSec = NOW / 1000;
     const open = { start: nowSec - 3600, end: nowSec + 3600 };
-    expect(describeMove(STOCK, bars(endingWith(30, [100]), 'Asia/Tokyo', START, open), NOW)!.trading).toBe(true);
+    // Thirty daily prices, the last from today, as an open exchange sends them.
+    expect(describeMove(STOCK, bars(endingWith(30, [100]), 'Asia/Tokyo', nowSec - 29 * DAY, open), NOW)!.trading).toBe(true);
     expect(describeMove(STOCK, bars(endingWith(30, [100]), 'Asia/Tokyo', START, { start: nowSec + 60, end: nowSec + 7200 }), NOW)!.trading).toBe(false);
     const future: WorldInstrument = { ...INDEX, kind: 'future' };
     expect(describeMove(future, bars(endingWith(30, [100]), 'America/New_York', START, open), NOW)!.trading).toBe(false);
+  });
+
+  it('is not trading on a price from an earlier day, inside its hours or not, and keeps that day', () => {
+    const nowSec = NOW / 1000;
+    const move = describeMove(STOCK, bars(endingWith(30, [100]), 'Asia/Tokyo', START, { start: nowSec - 3600, end: nowSec + 3600 }), NOW)!;
+    expect(move).toMatchObject({ trading: false, session: dayIn(START + 29 * DAY, 'Asia/Tokyo') });
+    expect(move.session < dayIn(nowSec, 'Asia/Tokyo')).toBe(true);
   });
 
   it('calls a tech sell-off from the average five-session move, and refuses with too few names', () => {
@@ -421,5 +429,36 @@ describe('an exchange on holiday, with its usual hours still given', () => {
     const open = buildWorldSnapshot(new Map([['^N225', tokyo]]), MIDDAY, [nikkei]);
     expect(regionHtml(open.regions[0]!).split('\n')[0]).toContain('trading now');
     expect(worldCard(open, '2026-12-25T04:15:00Z').rows.find((row) => row.region === 'asia')).toMatchObject({ index: 'Nikkei 225', trading: true });
+  });
+
+  describe('Sydney two minutes after its open, before the ASX 200 has a price of its own', () => {
+    // 10:02am on Tuesday 22 December in Sydney. The source sends the new day with no price in it, or not at all.
+    const EARLY = Date.parse('2026-12-21T23:02:00Z');
+    const bell = Date.parse('2026-12-21T23:00:00Z') / 1000;
+    const sent = (price: number | null, newDay: boolean): DailyBars =>
+      parseChart({ chart: { result: [{
+        meta: { exchangeTimezoneName: 'Australia/Sydney', regularMarketPrice: price ?? 8024, regularMarketTime: price === null ? bell - 18 * 3600 : bell + 60, currentTradingPeriod: { regular: { start: bell, end: bell + 6 * 3600 } } },
+        timestamp: [bell - 4 * DAY, bell - DAY, ...(newDay ? [bell] : [])],
+        indicators: { quote: [{ close: [8000, 8024, ...(newDay ? [price] : [])] }] },
+      }] } })!;
+    const index = (symbol: string, label: string): WorldInstrument => ({ symbol, label, region: 'australia', market: 'Australia', kind: 'index' });
+    const asx = index('^AXJO', 'ASX 200');
+    const tech = index('^AXIJ', 'ASX 200 tech index');
+    const nz = index('^NZ50', 'NZX 50');
+    const home = (snapshot: ReturnType<typeof buildWorldSnapshot>) => worldCard(snapshot, '2026-12-21T23:15:00Z').rows.find((row) => row.region === 'australia');
+
+    it.each([['no price in the new day', true], ['no new day yet', false]])('shows Monday’s move as Monday’s with %s', (_, newDay) => {
+      const alone = buildWorldSnapshot(new Map([['^AXJO', sent(null, newDay)]]), EARLY, [asx]);
+      expect(home(alone)).toMatchObject({ index: 'ASX 200', change: '+0.3%', trading: false, session: '2026-12-21', day: `${sessionLabel('2026-12-21')} close` });
+      expect(regionHtml(alone.regions[0]!).split('\n')[0]).toContain(`${sessionLabel('2026-12-21')} close`);
+    });
+
+    it('leads with an index that has traded, by its own name, and dates the ASX 200 by Monday', () => {
+      const board = buildWorldSnapshot(new Map([['^AXJO', sent(null, true)], ['^AXIJ', sent(8064, true)], ['^NZ50', sent(8040, true)]]), EARLY, [asx, tech, nz]);
+      expect(home(board)).toMatchObject({ index: 'ASX 200 tech index', change: '+0.5%', trading: true, session: '2026-12-22' });
+      const lines = regionHtml(board.regions[0]!).split('\n');
+      expect(lines[0]).toContain('trading now');
+      expect(lines.find((line) => line.includes('ASX 200 +0.3%'))).toContain(`As of ${sessionLabel('2026-12-21')}`);
+    });
   });
 });
