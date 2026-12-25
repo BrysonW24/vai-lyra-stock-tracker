@@ -345,7 +345,7 @@ describe('trying it with pretend money', () => {
   });
 
   it('is there for an Australian share, and for one whose day change is not known', () => {
-    expect(shown({ ...read, symbol: 'BHP.AX', priceChange1d: Number.NaN })).toBeTruthy();
+    expect(shown({ ...read, symbol: 'BHP.AX', priceDay: '2026-12-14', priceChange1d: Number.NaN })).toBeTruthy();
   });
 });
 
