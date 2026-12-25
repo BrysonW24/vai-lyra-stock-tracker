@@ -33,8 +33,9 @@ export function forgetMarkRead(): void {
 /**
  * The one line beside a score, the Strong list or a rise rate (src/lib/score-label.ts), linking to Track Record.
  *
- * It is one line of one height in every state, so nothing under it moves: the caution is drawn at once, before
- * the verdict is read, and stays if the read fails. Only a read that says the test has passed changes the words.
+ * It is one box of one height in every state, so nothing under it moves: 44px holds the words on one line or, on
+ * a narrow phone, on two. The caution is drawn at once, before the verdict is read, and stays if the read fails.
+ * Only a read that says the test has passed changes the words.
  * It is a link, so it is never drawn inside another link. `mark` is for a caller that already holds the verdict.
  */
 export function ScoreLabel({ mark, className = '' }: { mark?: PassMark | null; className?: string }) {
@@ -50,8 +51,8 @@ export function ScoreLabel({ mark, className = '' }: { mark?: PassMark | null; c
 
   const { words, passed } = scoreLabel(mark !== undefined ? mark : read);
   return (
-    <p data-score-label={passed ? 'passed' : 'not-proven'} className={`flex min-h-11 items-center text-xs text-ink-3 ${className}`}>
-      <Link href="/track-record" prefetch={false} aria-label={`${words}. ${SCORE_LABEL_OPENS}`} className="inline-flex min-h-11 items-center whitespace-nowrap text-blue-info underline underline-offset-2">
+    <p data-score-label={passed ? 'passed' : 'not-proven'} className={`flex h-11 items-center text-xs leading-4 text-ink-3 ${className}`}>
+      <Link href="/track-record" prefetch={false} aria-label={`${words}. ${SCORE_LABEL_OPENS}`} className="inline-flex h-11 items-center text-blue-info underline underline-offset-2">
         {words}
       </Link>
     </p>

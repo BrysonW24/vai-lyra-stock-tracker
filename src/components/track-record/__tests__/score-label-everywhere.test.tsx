@@ -44,6 +44,7 @@ import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
 import { demoDashboardData } from '@/lib/demo-data';
 import { computeGoalProgress } from '@/lib/goal';
 import { SCORE_NOT_PROVEN, SCORE_PASSED, scoreLabel } from '@/lib/score-label';
+import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import type { PassMark } from '@/lib/score-test';
 import type { DashboardData, PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
 
@@ -168,9 +169,18 @@ describe('the one label', () => {
     expect(scoreLabel('passed')).toEqual({ words: SCORE_PASSED, passed: true });
   });
 
-  it('is short enough for one line of a row at 320 wide', () => {
-    // 288 of the 320 are left inside a card; 12px words run about 6.5px a letter.
-    for (const words of [SCORE_NOT_PROVEN, SCORE_PASSED]) expect(words.length * 6.5).toBeLessThan(288);
+  it('fits its box at 320 wide: two lines at most', () => {
+    // 288 of the 320 are left inside a card; 12px words run about 6.5px a letter; the 44px box holds two 16px lines.
+    for (const words of [SCORE_NOT_PROVEN, SCORE_PASSED]) expect(words.length * 6.5).toBeLessThan(2 * 288);
+  });
+
+  it('never says buy, sell, add, trim, should or review, as the alert card never does', () => {
+    for (const words of [SCORE_NOT_PROVEN, SCORE_PASSED]) expect(words).not.toMatch(/\b(buy|sell|add|trim|should|review)/i);
+  });
+
+  it('says the caution in the words the messages use', () => {
+    expect(SCORE_NOT_PROVEN).toBe(STRONG_LIST_UNTESTED);
+    expect(SCORE_NOT_PROVEN).toMatch(/reading list/i);
   });
 
   it('is drawn at once as the caution, on one line, and keeps it when the verdict cannot be read', async () => {
@@ -179,8 +189,8 @@ describe('the one label', () => {
     const [label] = labels(container);
     expect(label?.textContent).toBe(SCORE_NOT_PROVEN);
     expect(label?.querySelector('a')?.getAttribute('href')).toBe('/track-record');
-    expect(label?.querySelector('a')?.className).toContain('whitespace-nowrap');
-    expect(label?.className).toContain('min-h-11');
+    // A fixed box, not a least height: two lines of words cannot make it taller.
+    expect(label?.className).toMatch(/(^| )h-11( |$)/);
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(labels(container)[0]?.textContent).toBe(SCORE_NOT_PROVEN);
   });

@@ -7,12 +7,17 @@
  * the test's own verdict (src/lib/score-test.ts), so it changes by itself the day the test passes.
  *
  * A verdict that could not be read is treated as no pass: the caution is the safe thing to say.
- * Messages (Telegram, WhatsApp) and Ask's instructions use these same words.
+ *
+ * The caution's words are one contract, contracts/notifications/score-label.json, shared with the messages
+ * (Telegram, WhatsApp, the workers), so the app and a message say it the same way. They never say buy, sell, add,
+ * trim, should or review: the alert card's standing rule, kept here too. A message cannot read the verdict; the app
+ * can, so only the app has words for a pass.
  */
+import contract from '../../contracts/notifications/score-label.json';
 import type { PassMark } from '@/lib/score-test';
 
-/** While the score has not passed, or the verdict is unread. Short enough for one line at 320 wide. */
-export const SCORE_NOT_PROVEN = 'A reading list, not a reason to buy';
+/** While the score has not passed, or the verdict is unread. At most two lines of a row at 320 wide. */
+export const SCORE_NOT_PROVEN: string = contract.untested;
 /** Once it has. A record, never a promise. */
 export const SCORE_PASSED = 'Passed its market test so far';
 
