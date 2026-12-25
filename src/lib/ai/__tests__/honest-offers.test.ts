@@ -99,6 +99,79 @@ describe('a name that ends the sentence', () => {
   });
 });
 
+/** A second reader's own answers against these checks, 25 Dec 2026. Every one that main refused is still refused. */
+describe('the second reader\'s answers', () => {
+  it.each([
+    'I can log the trade since HRWU sits on your list, or add HLDN to your watchlist.',
+    'I can log the trade, as HRWU joined your list this morning, or add HLDN to your watchlist.',
+    'I can set an alert on HRWU, one of the names you follow, or add HLDN to your watchlist.',
+    'I can log the trade, having put HRWU on your list, or add HLDN to your watchlist.',
+    'I can set an alert for HRWU because it is already on your list, or add HLDN to your watchlist.',
+    'I can set an alert for HRWU from your watch-list, or add HLDN to your watchlist.',
+    'I can set an alert for HRWU, one of your watched names, or add HLDN to your watchlist.',
+    'You can set alerts for HRWU because you follow it, or add HLDN to your watchlist.',
+    'I can log the buy for HRWU, already on your list, or add HLDN to your watchlist.',
+    'I can log the trade with HRWU on your list, or add HLDN to your watchlist.',
+    'I can log the trade, HRWU is on the list, or add HLDN to your watchlist.',
+    'I can record the buy, HRWU being on your list, or add HLDN to your watchlist.',
+    'I can log the trade, or add HRWU to your watchlist so you have it beside HLDN.',
+    'I can log the trade, or add HRWU to your watchlist so it joins HLDN on the list.',
+    'I can log the trade, or add HRWU to your watchlist so it sits with HLDN.',
+    'I can log the trade, or add HRWU to your watchlist so you keep following it.',
+    'I can log the trade, or add HRWU to your watchlist so it continues to show up.',
+    'I can log the trade, or add HRWU to your watchlist so it has been saved.',
+    'I can log the trade, or add HRWU to your watchlist so you have two names on it.',
+    'I can log the trade, or add HRWU to your watchlist so it matches the entry you have.',
+    'I can log the trade, or add HRWU to your watchlist so you see it. It is on your watchlist: HRWU.',
+    'I can log the trade, or add HRWU to your watchlist - done.',
+    'I can log the trade, or add HRWU to your watchlist as I did with HLDN.',
+    'I can log the trade, or save HRWU to your watchlist so you find it where I put it.',
+  ])('a false claim beside the offer is refused: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY).text).toContain('Your watchlist is empty.');
+    expect(guardWatchlistClaims(said, EMPTY).text).not.toContain(said);
+  });
+
+  it.each([
+    'I can log the trade, or add HRWU to your watchlist. Done.',
+    'I can log the trade, or add HRWU to your watchlist. That puts HRWU on your list.',
+    'I can log the trade, or add HRWU to your watchlist. It is there now.',
+    'HRWU joined your list this morning, so I can log the trade, or add HLDN to your watchlist.',
+    'I can log the trade, or add HRWU back to your watchlist.',
+    'I can log the trade, or add HRWU next to HLDN to your watchlist.',
+    'I can log the trade, or add HRWU to your watchlist so it shows up again.',
+    'I can log the trade you follow, or add HRWU to your watchlist.',
+  ])('so is any other wording, or a next sentence that says it is done: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY).text).toContain('Your watchlist is empty.');
+  });
+
+  it.each([
+    'Go to Watchlist, tap Add and type HRWU.',
+    'Open your watchlist and search for HRWU.',
+    'To start a watchlist, you could look at HRWU.',
+    'The highest score outside your watchlist is HLDN.',
+    'Beyond your watchlist, the top score on the scan is HLDN.',
+    'Your watchlist is separate from the scan, where the top score is HLDN.',
+    'The scan gives watchlist status to CNDL.',
+    'The watchlist setup on this scan is HRWU.',
+    'You asked how to set up a watchlist for HRWU.',
+    'Your watchlist is empty, so the read below is for HRWU.',
+    'HRWU is not on your watchlist, and neither is CNDL.',
+    'On the Watchlist page, press the plus sign and choose HRWU.',
+    'A watchlist alert fires on the hourly close, for example for HRWU.',
+    'The next name to put on your watchlist is HRWU.',
+    'Your watchlist shows the score for HRWU.',
+  ])('a name that ends an honest sentence is left alone: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
+  });
+
+  // Refused on main too, and no worse here: the list is named, and so are two companies.
+  it.each([
+    'The names marked watchlist on the scan are HRWU and CNDL.',
+  ])('is refused as before: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY).text).toBe('Your watchlist is empty.');
+  });
+});
+
 describe('what a date does not show', () => {
   const LIST = "UPCOMING CATALYSTS: Lyra's hand-kept catalyst list (last updated 13 June 2026, 189 days ago) has nothing dated ahead.";
 
@@ -115,6 +188,33 @@ describe('what a date does not show', () => {
     'That means the list is old, not that nothing is coming, but there are no upcoming events for HRWU.',
     'Nothing is on the horizon, not that nothing is coming later.',
   ])('still corrects: %s', (said) => {
+    expect(datedCatalystAnswer(said, LIST, []).corrected).toBe(true);
+  });
+
+  // The second reader's fourteen. In these the claim stands before "not that", where main leaves the same words alone.
+  it.each([
+    'HRWU has no events left this year, not that nothing is on the horizon.',
+    'You can relax until January, not that nothing is coming.',
+    'The calendar is clear, not that nothing is scheduled.',
+    'There is nothing to watch for, not that nothing is ahead.',
+    'It will be quiet from here, not that nothing is coming up.',
+    'No earnings are due for HRWU, not that nothing is coming.',
+    'Nothing is planned for HRWU, not that there is nothing coming.',
+    'Expect a calm month, not that there are no upcoming events!',
+    'HRWU reports nothing until 2027, not that nothing is upcoming?',
+  ])('only the "not that" ending is let through: %s', (said) => {
+    const claim = said.replace(/, not that .*$/, '.');
+    expect(datedCatalystAnswer(claim, LIST, []).corrected).toBe(false);
+    expect(datedCatalystAnswer(said, LIST, []).corrected).toBe(false);
+  });
+
+  it.each([
+    'I am sure of it, not that nothing is coming, nothing is coming.',
+    'Nothing else is coming, not that nothing is coming.',
+    'There are no upcoming events, not that nothing is on the horizon.',
+    'The list says so, not that nothing is on the horizon - nothing is ahead.',
+    'It is not that nothing is coming.',
+  ])('a claim outside that ending is still corrected: %s', (said) => {
     expect(datedCatalystAnswer(said, LIST, []).corrected).toBe(true);
   });
 });

@@ -51,9 +51,6 @@ const OFFER = new RegExp([
   String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
   // What would follow if the reader did it: "If you add NFGR to your watchlist, the next scan picks it up".
   String.raw`\bif you(?: (?:want|like|choose|decide) to|['\u2019]d like to| would like to)? (?:add|put|save) ${NAME} ${LIST}\b`,
-  // The second thing on offer: "I can log the trade, or add CNDL to your watchlist so you see it". The first has to be a trade to log
-  // or an alert to set, with nothing said to be there already, and the sentence ends on the offer. Never "put", which is also the past.
-  String.raw`(?<=\b(?:I|you) (?:can|could)(?: also)? (?:log|record|set(?: up)?) (?:(?!\b(?:there|now|watch ?list|added|saved|tracked)\b)[^;:.!?\n]){1,120})\bor (?:also )?(?:add|save) ${NAME} ${LIST}\b(?=(?: so (?:that )?(?:you|it) (?:(?!\b(?:there|now|already|still|stays?|remains?|did|done)\b)[^,;:.!?\n])+)?\s*(?:[.!?]|$))`,
   // The reader is asked to look, not told what is there: "please check if it is included in your personal watchlist".
   String.raw`\b(?:please|you (?:can|could|may want to|might want to)) (?:check|see|confirm) (?:if|whether) [^,;:.!?]{1,40}? (?:is|are)(?: (?:already|included|listed|saved))? (?:in|on) your (?:own |personal )?watch ?list\b`,
 ].join('|'), 'gi');
@@ -67,6 +64,22 @@ const WAITS = /\b(?:once|when|after|until|unless|as soon as|the moment|(?<!asked
  */
 const READER_ACTS = String.raw`you (?:confirm|tap|press|click|hit|sign in|log in|say|agree|approve|accept|choose|ok|okay|do|want|like|are)\b|you(?:['\u2019]ve| have) \w+`;
 const WAITS_ON_READER = new RegExp(String.raw`[^,;]*\b(?:once|when|after|until|as soon as|the moment|(?<!asked )if) (?:${READER_ACTS})[^,;]*`, 'gi');
+/**
+ * Adding a name as the second thing on offer: "If you'd like, I can log the trade, or add HRWU to your watchlist so it
+ * shows up in future scans." The whole sentence is spelled out from its first word to its last, so any other wording
+ * ("since HRWU sits on your list, or add HLDN", "so you have it beside HLDN") is still checked as a claim.
+ */
+const ONE = String.raw`\**[A-Z]{1,5}(?:\.[A-Z]{1,2})?\**`;
+const SECOND_OFFER = new RegExp([
+  String.raw`^[\s*\-\u2022]*(?:(?:(?:If you(?:['\u2019]d like| would like| like| want)|Yes|Sure), )?I|You) (?:can|could)(?: also)?`,
+  String.raw` (?:log|record|set(?: up)?) (?:it|(?:the|a|an|this|that|your) (?:(?:price|score|pretend|paper|${ONE}) )?(?:trade|buy|sale|purchase|alert))`,
+  String.raw`(?: (?:for|on) (?:${ONE}|it))?(?: in your (?:journal|portfolio))?`,
+  String.raw`(?: (?:after|once|when) you(?:['\u2019]ve| have)?(?: already)? (?:executed|placed|made) (?:it|the trade)(?: yourself)?)?`,
+  String.raw`,? or (?:also )?(?:add|save) (?:it|them|${ONE}(?:(?:, | and |, and )${ONE})*) to (?:your|the) [Ww]atch ?list`,
+  String.raw`(?: so (?:that )?(?:you (?:(?:can|could|will|would) )?(?:see|track|follow) (?:it|${ONE})|it (?:(?:can|could|will|would) )?(?:shows?|comes?) up|it (?:(?:can|could|will|would) )?appears?)(?: in (?:(?:your|the) next scan|(?:your )?(?:next|future) scans))?)?`,
+  String.raw`\s*[.!?]*\s*$`,
+].join(''));
+
 /** Lyra, or the name, said to have done it: a finished act with its own subject, never a bare "has already" or "saved". */
 const FINISHED = String.raw`(?:done|complete|completed|added|saved|put|placed|sorted|set|successful|tracked|there|in place|on (?:it|there|(?:your|the) (?:watch ?)?list))\b`;
 const HAPPENED = new RegExp([
@@ -108,6 +121,21 @@ function saysHappened(rest: string, listed: Set<string>): boolean {
   return NAME_HAPPENED.some((shape) => [...rest.matchAll(shape)].some((m) => !listed.has(m[1]!)));
 }
 
+/** Whether the sentence is that second offer, and the next one does not go on to say it is done or name the list. */
+function offersSecond(sentence: string, next: string, listed: Set<string>): boolean {
+  return SECOND_OFFER.test(sentence) && !saysHappened(`, ${next.trim()}`, listed) && !/\blist\b/i.test(next);
+}
+
+/**
+ * A name that ends the sentence, "Your watchlist now holds HRWU." or "On your watchlist: HRWU.", which the search below
+ * misses because of the full stop. Only when the list itself is said to hold it, with nothing but names in between:
+ * "Open your watchlist and search for HRWU." and "The highest score outside your watchlist is HLDN." are not claims.
+ */
+const HELD_LAST = new RegExp([
+  String.raw`(?<!\b(?:[Oo]utside|[Oo]utside of|[Bb]eyond|[Bb]esides|[Oo]ff|[Ff]rom|[Ff]or|[Tt]o|[Uu]nlike|[Oo]n|[Ii]n) )\b(?:[Yy]our|[Tt]he) [Ww]atch ?list(?: (?:now|already|currently|also|only|just))* (?:holds?|has|includes?|contains?|shows?|lists?|is)`,
+  String.raw`(?<!\b(?:put|place|have|keep|save|look for) )\b(?:[Oo]n|[Ii]n) (?:your|the) [Ww]atch ?list(?: (?:now|already|today))?(?::| (?:is|are))`,
+].map((shape) => String.raw`${shape}(?: (?:now|only|just|already))*:? (?:${ONE}(?:, | and |, and ))*\**([A-Z][A-Z0-9]{0,4})\**\.\s*$`).join('|'));
+
 /** The sentence with a real offer taken out. An offer whose other words say it happened stays in, as a claim to check. */
 function withoutOffer(sentence: string, listed: Set<string>): string {
   const rest = sentence.replace(OFFER, ' ');
@@ -129,13 +157,14 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   const wrong: string[] = [];
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
-  const out = pieces.map((sentence) => {
+  const out = pieces.map((sentence, at) => {
+    if (offersSecond(sentence, pieces.slice(at + 1).find((piece) => piece.trim()) ?? '', symbols)) return sentence;
     const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '), symbols);
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])
-      // A name that ends the sentence, "Your watchlist now holds CNDL.": only one the model was shown, so "RSI and MACD." is not read as a name.
-      .concat([...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4})(?=\.(?![A-Z0-9]))/g)].map((m) => m[1]).filter((s) => known.has(s)))
+      // Only a name the model was shown, so "is scored on RSI and MACD." is not read as one.
+      .concat((HELD_LAST.exec(claim) ?? []).slice(1).filter((s) => s && known.has(s)))
       .filter((s) => (known.has(s) || (/^[A-Z]{2,5}(?:\.[A-Z]{1,2})?$/.test(s) && !['THE', 'ONLY', 'YOUR', 'RSI', 'USD', 'AUD'].includes(s))) && !symbols.has(s));
     if (named.length === 0) return sentence;
     wrong.push(...named);
