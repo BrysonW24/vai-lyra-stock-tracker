@@ -1,0 +1,82 @@
+name: Time Limit Alert
+
+# Tells the owner when a scheduled job was stopped at its time limit (`timeout-minutes`).
+#
+# GitHub ends such a job as `cancelled`, not failed, so a step with `if: failure()` does not run for
+# it. This starts after a listed workflow ends, reads GitHub's note on each cancelled job
+# (scripts/lib/time-limit-alert.mjs) and sends one message through the same step as every job alert.
+# A run stopped by hand or replaced by a newer one sends nothing.
+#
+# The list is every workflow with a schedule that uses .github/actions/notify-failure, by its `name:`.
+# No Dead Ends is not on it: its own alert already covers a part that was stopped.
+# scripts/lib/__tests__/time-limit-alert.test.mjs goes red when a workflow is missing from the list.
+on:
+  workflow_run:
+    types: [completed]
+    branches: [main]
+    workflows:
+      - Account Reads
+      - AI Briefing
+      - Broker samples
+      - Circle Reads
+      - Company Facts
+      - Content Review
+      - Daily news and scout
+      - Daily Read
+      - Delivery Canary
+      - Delivery Watch
+      - Economy Figures
+      - Feedback Digest
+      - Filing Summaries
+      - Free Briefing
+      - Free Content Review
+      - Free Daily Read
+      - Goal Message
+      - Hourly Stock Scanner
+      - Indicators
+      - Investor Filings
+      - model-eval-cadence
+      - Morning Guide
+      - Nightly Maintenance
+      - Price Cross-Check
+      - RBA Decision Alert
+      - Reader Guide
+      - Reference Stocks
+      - Score record
+      - Tests Ahead
+      - World Sessions
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+
+jobs:
+  tell:
+    if: github.event.workflow_run.event == 'schedule' && contains(fromJSON('["cancelled","timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Read why the run was stopped
+        id: why
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/time-limit-alert.mjs
+
+      # Also when the reason could not be read: the run did stop, and the detail then links to it.
+      - name: Tell the owner
+        if: ${{ !cancelled() && (failure() || steps.why.outputs.detail != '') }}
+        uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra scheduled job STOPPED before it finished
+          detail: ${{ steps.why.outputs.detail || format('The reason could not be read. {0}', github.event.workflow_run.html_url) }}
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
