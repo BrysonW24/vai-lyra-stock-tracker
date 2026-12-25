@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWorldSnapshot, cleanBars, dayIn, describeMove, techPulse, THRESHOLDS, type DailyBars, type InstrumentMove } from '../compute';
 import { parseChart, QUOTE_SYMBOL_RE } from '../fetch';
 import { BOARD_INSTRUMENTS, instrumentsMentioned, WORLD_INSTRUMENTS, type WorldInstrument } from '../instruments';
-import { formatChange, formatLevel, notableHtml, regionHtml, sessionLabel, techPulseHtml, worldFactsText } from '../text';
+import { formatChange, formatLevel, notableHtml, regionHtml, sessionLabel, techPulseHtml, worldCard, worldFactsText } from '../text';
 
 // Absolute instants only - these tests must pass on a UTC runner and in Sydney alike.
 const DAY = 86_400;
@@ -396,5 +396,30 @@ describe('instruments mentioned in a question', () => {
 
   it('does not match a short alias inside another word', () => {
     expect(instrumentsMentioned('what about saps and the dowager').map((instrument) => instrument.label)).not.toContain('SAP');
+  });
+});
+
+describe('an exchange on holiday, with its usual hours still given', () => {
+  // 1pm on Friday 25 December in Tokyo and Seoul: Seoul is shut and its latest price is Thursday's.
+  const MIDDAY = Date.parse('2026-12-25T04:00:00Z');
+  const period = { start: Date.parse('2026-12-25T00:00:00Z') / 1000, end: Date.parse('2026-12-25T06:30:00Z') / 1000 };
+  const last = (day: string, timezone: string): DailyBars => ({ closes: [100, 100, 100.4], times: [2, 1, 0].map((back) => Date.parse(`${day}T03:00:00Z`) / 1000 - back * DAY), timezone, period });
+  const kospi: WorldInstrument = { symbol: '^KS11', label: 'KOSPI', region: 'asia', market: 'South Korea', kind: 'index' };
+  const nikkei: WorldInstrument = { symbol: '^N225', label: 'Nikkei 225', region: 'asia', market: 'Japan', kind: 'index' };
+  const seoul = last('2026-12-24', 'Asia/Seoul');
+  const tokyo = last('2026-12-25', 'Asia/Tokyo');
+
+  it('is not trading, and the exchange that is open is', () => {
+    expect(describeMove(kospi, seoul, MIDDAY)).toMatchObject({ trading: false, session: '2026-12-24' });
+    expect(describeMove(nikkei, tokyo, MIDDAY)).toMatchObject({ trading: true, session: '2026-12-25' });
+  });
+
+  it('is dated by its last day in a Telegram heading and on Home', () => {
+    const shut = buildWorldSnapshot(new Map([['^KS11', seoul]]), MIDDAY, [kospi]);
+    expect(regionHtml(shut.regions[0]!).split('\n')[0]).toContain(`${sessionLabel('2026-12-24')} close`);
+    expect(worldCard(shut, '2026-12-25T04:15:00Z').rows.find((row) => row.region === 'asia')).toMatchObject({ index: 'KOSPI', trading: false, session: '2026-12-24', day: `${sessionLabel('2026-12-24')} close` });
+    const open = buildWorldSnapshot(new Map([['^N225', tokyo]]), MIDDAY, [nikkei]);
+    expect(regionHtml(open.regions[0]!).split('\n')[0]).toContain('trading now');
+    expect(worldCard(open, '2026-12-25T04:15:00Z').rows.find((row) => row.region === 'asia')).toMatchObject({ index: 'Nikkei 225', trading: true });
   });
 });

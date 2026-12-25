@@ -259,6 +259,11 @@ describe('a line for each holding', () => {
     expect(card.open).toEqual(['AMD']);
   });
 
+  it('gives an unclear share count the reason the rest of the page gives', () => {
+    const book = [held({}), held({ symbol: 'AMD', marketValue: Number.NaN, purchaseDate: undefined, splitUnclear: true })];
+    expect(holdingsCard(book, market(index), { NVDA: nvda, AMD: nvda }, 'Bought').facts).toEqual(['No line for AMD (share count unclear after a split).']);
+  });
+
   it('counts the names past the first three when many have no line for one reason', () => {
     const names = ['AMD', 'MSFT', 'TSLA', 'AAPL', 'META'];
     const book = [held({}), ...names.map((symbol) => held({ symbol, purchaseDate: undefined }))];
