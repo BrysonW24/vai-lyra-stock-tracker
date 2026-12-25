@@ -52,16 +52,18 @@ These are the places where Lyra deliberately differs from how an app like this i
 
 ## What is live and what is not
 
-Checked by search on main, 24 December 2026. Search again before you repeat a line from here: this table goes out of date.
+Checked by search on main, 25 December 2026. Search again before you repeat a line from here: this table goes out of date.
 
 | On main | Drawn or asked for, not found on main |
 | --- | --- |
-| A goal on Home with progress toward it | "Needs a look" on Portfolio |
-| Ones to watch and one "Next for you" card on Home | The stock page that opens on five plain answers about the company |
-| Today's scan with price and move first | A fair value estimate on a screen |
-| Themes with eleven themes, Cybersecurity among them | One shared list where lanes recommend the next improvements |
-| A broker file import for CommSec, Stake and Interactive Brokers | Scheduled research into what works in apps like this |
-| How past signals did, Test a rule, What-if tests, Practice account | Models that learn from their own results |
+| A goal on Home with progress toward it | A fair value estimate on a screen |
+| Ones to watch and one "Next for you" card on Home | One shared list where lanes recommend the next improvements |
+| Today's scan with price and move first | Scheduled research into what works in apps like this |
+| Themes with eleven themes, Cybersecurity among them | Models that learn from their own results |
+| A stock page that says what the company does and who runs it | |
+| "Needs a look" on Portfolio | |
+| A broker file import for CommSec, Stake and Interactive Brokers | |
+| How past signals did, Test a rule, What-if tests, Practice account | |
 | Ask, and "Ask about this" on a card | |
 | Telegram reads and personal alerts | |
 | Live trading, listed as switched off | |
