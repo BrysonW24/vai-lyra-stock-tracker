@@ -70,6 +70,27 @@ describe('The score verdict', () => {
     expect(said()).toMatch(/A gap of 1 point would (show from about \d+ \w{3} \d{4}|not show until about \w{3} \d{4})\./);
   });
 
+  describe('the day it was measured, at the top', () => {
+    const NOW = new Date('2026-12-25T01:00:00Z');
+    const top = (measuredAt?: string) => {
+      render(<ScoreVerdictCard test={testScore(setups(5, 8, -2, 1))} measuredAt={measuredAt} now={NOW} />);
+      return answer();
+    };
+    it('is said beside the verdict', () => {
+      expect(top('2026-12-24T12:00:00Z')).toMatch(/not a reason to buy\.Measured 24 Dec$/);
+    });
+    it('says the measuring has not run since, once that is over two days ago', () => {
+      expect(top('2026-12-20T12:00:00Z')).toMatch(/Measured 20 Dec, and the measuring has not run since$/);
+      cleanup();
+      expect(top('2026-12-23T01:00:00Z')).toMatch(/Measured 23 Dec$/);
+    });
+    it('is left out when the reply gives no time that can be read', () => {
+      expect(top()).not.toContain('Measured');
+      cleanup();
+      expect(top('soon')).not.toContain('Measured');
+    });
+  });
+
   // The live record on 24 Dec 2026: level with the scanned list, well ahead of the fund.
   const levelWithList = [1.2, -0.8, 1.0, -0.6, 0.9, -0.5].flatMap((gap, spell) =>
     Array.from({ length: 20 }, (_, i): ScoreTestRow => ({

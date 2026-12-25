@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { dispatchNotificationEvent, sweepNotifications, type DispatchNotificationInput } from '@/lib/notifications/dispatch';
 import { recoveryOn } from '@/lib/notifications/delivery-kind';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
@@ -30,9 +32,14 @@ function secretMatches(configured: string | undefined, supplied: string | null |
   return timingSafeEqual(configuredBuffer, suppliedBuffer);
 }
 
+/** The biggest message stored so far is about 10 KB, an evening briefing. Scheduled jobs send here, so there is plenty of room. */
+const DISPATCH_BYTES = 256 * 1024;
+
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Partial<DispatchNotificationInput> & { sweep?: boolean; retriesOnly?: boolean };
+    const { body, tooLarge } = await readJsonCapped<Partial<DispatchNotificationInput> & { sweep?: boolean; retriesOnly?: boolean }>(request, DISPATCH_BYTES);
+    if (tooLarge) return tooLargeAnswer('That message is too long, so nothing was sent.');
+    if (!body) return NextResponse.json({ ok: false, error: 'That could not be read, so nothing was sent.' }, { status: 400 });
 
     const configuredSecret = process.env.NOTIFICATION_DISPATCH_SECRET;
     const suppliedSecret = request.headers.get('x-notification-secret') || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readTextCapped } from '@/lib/api/size-limit';
 import { getBriefings } from '@/lib/briefing-live';
 import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
@@ -70,8 +71,8 @@ export async function POST(request: NextRequest) {
   if (!secret || !circleStoreConfigured()) return refuse('not_configured', 503);
   if (!process.env.TELEGRAM_BOT_TOKEN) return refuse('no_bot', 503);
 
-  const raw = await request.text();
-  if (raw.length > 2_000) return refuse('payload_too_large', 413);
+  const raw = await readTextCapped(request, 2_000);
+  if (raw === null) return refuse('payload_too_large', 413);
   const signature = verifySignature(secret, request.headers.get(SIGNATURE_HEADER), raw);
   if (!signature.ok) return refuse(`signature_${signature.reason}`, 401);
 

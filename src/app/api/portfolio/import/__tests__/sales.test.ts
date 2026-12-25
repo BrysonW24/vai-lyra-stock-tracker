@@ -45,8 +45,9 @@ vi.mock('@/lib/supabase/server', () => {
   return { createSupabaseServerClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) }, from: (table: string) => (table === 'sold_lots' ? sold() : holdings) }) };
 });
 
-import { parseBrokerCsv } from '@/lib/portfolio-import/parse';
-import { soldLots, type FileSale } from '@/lib/true-return/sold-lots';
+import { BOOK_SAVE_BYTES } from '@/lib/api/body';
+import { MAX_IMPORT_ROWS, parseBrokerCsv } from '@/lib/portfolio-import/parse';
+import { MAX_SOLD_LOTS, soldLots, type FileSale } from '@/lib/true-return/sold-lots';
 import { POST } from '../route';
 
 const lot = { symbol: 'ZZA.AX', quantity: 5, averageBuyPrice: 120, brokerageFee: 5, purchaseDate: '2026-03-05' };
@@ -84,6 +85,19 @@ describe('POST /api/portfolio/import with sales', () => {
     const fresh = what.includes('new sale') ? 1 : 0;
     for (const added of [fresh, 0]) expect((await send(sales(change(rows)))).sales).toMatchObject({ added, already: 3 + fresh - added, lost: [] });
     expect(live().reduce((sum, row) => sum + Number(row.quantity), 0)).toBeCloseTo(17 + fresh, 6);
+  });
+
+  it('takes the biggest real file, every holding and every sale it may hold, inside the size limit', async () => {
+    const code = (n: number) => `LONGCODE${String(n).padStart(3, '0')}`;
+    const many = <T,>(count: number, make: (n: number) => T) => Array.from({ length: count }, (_, n) => make(n));
+    const sales = soldLots(many(MAX_SOLD_LOTS, (n) => sale({
+      symbol: code(n % MAX_IMPORT_ROWS), shares: 123456.123456, price: 98765.4321, fee: 19.95, tradeNumber: `commsec:${100000000000 + n}`,
+      pieces: [{ shares: 123456.123456, boughtOn: '2025-02-03', cost: 12193254061.123456 }],
+    })));
+    expect(sales).toHaveLength(MAX_SOLD_LOTS);
+    const holdings = many(MAX_IMPORT_ROWS, (n) => ({ ...lot, symbol: code(n), quantity: 123456.123456, averageBuyPrice: 98765.4321 }));
+    expect(new TextEncoder().encode(JSON.stringify({ holdings, sales, replace: many(MAX_IMPORT_ROWS, code) })).byteLength).toBeLessThan(BOOK_SAVE_BYTES * 0.9);
+    expect(await send(sales)).toMatchObject({ ok: true, sales: { added: MAX_SOLD_LOTS, already: 0, lost: [] } });
   });
 
   it('saves the sales of a file with no holding left, and still refuses a request with nothing in it', async () => {

@@ -51,6 +51,20 @@ describe('the stand-in for Supabase', () => {
     expect(after.data?.display_name).toBe('Sample Reader');
   });
 
+  it('keeps a pretend buy once, with its idea, and shows one reader the scan only they have', async () => {
+    const TRYING = '00000000-0000-4000-8000-0000000771e5';
+    const buy = { p_account_id: '80000000-0000-4000-8000-0000000771e5', p_order_id: 'intent_KO_1', p_symbol: 'KO', p_quantity: 7, p_fill_price: 70.04, p_fee: 3, p_idea: { came_from: 'plan', reason: null, stop_price: 65, target_price: null } };
+    const first = await as(TRYING).rpc('save_paper_fill', buy);
+    expect(first.data).toEqual([{ saved_trade_id: expect.any(String), already_saved: false }]);
+    expect((await as(TRYING).rpc('save_paper_fill', buy)).data).toEqual([{ saved_trade_id: first.data[0].saved_trade_id, already_saved: true }]);
+    await as(TRYING).from('paper_trade_ideas').update({ currency: 'USD', entry_price: 70.04 }).eq('paper_trade_id', first.data[0].saved_trade_id);
+    const kept = await as(TRYING).from('paper_trade_ideas').select('*').eq('user_id', TRYING);
+    expect(kept.data).toMatchObject([{ symbol: 'KO', stop_price: 65, entry_price: 70.04, paper_trades: { entry_price: 70.04, exit_time: null } }]);
+    const seen = async (reader: string) => ((await as(reader).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol);
+    expect(await seen(TRYING)).toContain('KO');
+    expect(await seen(ALERTS)).not.toContain('KO');
+  });
+
   it('filters, orders and limits rows', () => {
     const rows = [{ n: 1, kind: 'a', at: null }, { n: 3, kind: 'b', at: '2026-01-02' }, { n: 2, kind: 'a', at: '2026-01-01' }];
     const ask = (query: string) => read(rows, new URLSearchParams(query)).map((row: { n: number }) => row.n);

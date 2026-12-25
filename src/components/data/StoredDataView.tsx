@@ -154,11 +154,14 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
                           <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}
                             className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left">
                             {group ? <IconTile icon={TrendingUp} row /> : names[ticker] ? <TickerLogo symbol={ticker} companyName={names[ticker]?.company ?? ticker} size={36} drawn /> : null}
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-body font-semibold text-ink">{say.title}</span>
-                              {say.support && <span className="block truncate text-xs text-ink-3">{say.support}</span>}
+                            {/* Nothing is cut: a long line wraps at its words, and a figure with no room beside them goes under. */}
+                            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                              <span className="min-w-min flex-1">
+                                <span className="block text-body font-semibold text-ink">{say.title}</span>
+                                {say.support && <span className="block text-xs text-ink-3">{say.support}</span>}
+                              </span>
+                              <span className={`ml-auto shrink-0 font-mono text-body font-semibold ${say.tone === 'up' ? 'text-positive' : say.tone === 'down' ? 'text-negative' : 'text-ink'}`}>{say.value}</span>
                             </span>
-                            <span className={`shrink-0 font-mono text-body font-semibold ${say.tone === 'up' ? 'text-positive' : say.tone === 'down' ? 'text-negative' : 'text-ink'}`}>{say.value}</span>
                           </button>
                           {isOpen && (
                             <div className="space-y-1 pb-3 text-sub text-ink-2">
