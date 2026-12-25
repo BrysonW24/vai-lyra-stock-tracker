@@ -1,7 +1,0 @@
-{
-  "title": "Home's laptop column check reads the phone order from the page",
-  "highlights": [
-    "A test now reads the order of Home's cards from the page, so a new card needs no change to it."
-  ],
-  "bump": "patch"
-}
