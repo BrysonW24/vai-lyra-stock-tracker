@@ -133,8 +133,10 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   {
     name: 'stronger-flags-how-sure', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
     open: async (page) => {
-      await page.getByText('How sure is this?', { exact: true }).click();
-      await expect(page.getByText('The likely range for each count', { exact: true })).toBeVisible();
+      // The row itself, as the pretend trades row above: in Safari's engine it takes the press for its words.
+      await page.locator('summary').filter({ hasText: 'How sure is this?' }).click();
+      // The list, not its words: the closed row's small line says the same.
+      await expect(page.getByRole('list', { name: 'The likely range for each count' })).toBeVisible();
     },
   },
   { name: 'stronger-flags-few', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, FEW) },
