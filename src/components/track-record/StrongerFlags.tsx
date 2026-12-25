@@ -159,6 +159,7 @@ function GapRow({ name, gap }: { name: string; gap: MiddleGap | null }) {
       second={`Middle of ${withCommas(gap.n)}`}
       value={`${points > 0 ? '+' : ''}${points.toFixed(1)} points`}
       tone={points > 0 ? 'up' : points < 0 ? 'down' : 'flat'}
+      strong
     />
   );
 }
