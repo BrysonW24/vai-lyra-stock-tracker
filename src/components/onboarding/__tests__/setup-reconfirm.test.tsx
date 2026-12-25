@@ -114,6 +114,24 @@ describe('"Not sure yet" from this screen, as it is saved', () => {
     expect(written()[0]).not.toHaveProperty('preferred_timeframe');
   });
 
+  it.each([
+    ['a time frame chosen in another tab since this screen opened', { preferred_timeframe: 'weekly' }],
+    ['the same five answers, chosen or asked about already', { defaults_asked_at: '2026-12-13T00:00:00Z' }],
+  ])('leaves alone %s, and still saves the rest', async (_what, since) => {
+    row = { ...defaults, ...since };
+    expect((await save({ profile: answers, timeframeNotSure: true })).status).toBe(200);
+    expect(written()).toHaveLength(1);
+    expect(written()[0]).toMatchObject({ investing_style: 'learning', risk_comfort: 'aggressive' });
+    expect(written()[0]).not.toHaveProperty('preferred_timeframe');
+  });
+
+  it('writes nothing when what is saved cannot be read', async () => {
+    readError = { message: 'down' };
+    const res = await save({ profile: answers, timeframeNotSure: true });
+    expect([res.status, (await res.json()).ok]).toEqual([500, false]);
+    expect([upserts, updates]).toEqual([[], []]);
+  });
+
   it('never empties it beside an answer that names a time, or no answer', async () => {
     await save({ profile: { ...answers, investingStyle: 'swing_trader', preferredTimeframe: 'daily' }, timeframeNotSure: true });
     await save({ profile: { tradedBefore: 'no' }, timeframeNotSure: true });
