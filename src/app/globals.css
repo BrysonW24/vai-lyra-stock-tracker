@@ -568,6 +568,8 @@ pre[class*='font-mono'] {
  * (lib/setup-first-draw) leaves words in data-setup on <html>; a part drawn for one of them shows only with it, and a
  * part that does not suit it goes. Only the first drawing carries these marks: once the app has read the browser they are gone.
  */
+html:not([data-setup~='holds-us']) [data-setup-if='holds-us'],
+html:not([data-setup~='holds-other']) [data-setup-if='holds-other'],
 html:not([data-setup~='set-up']) [data-setup-if='set-up'],
 html:not([data-setup~='basics']) [data-setup-if='basics'],
 html:not([data-setup~='finished']) [data-setup-if='finished'],
@@ -578,6 +580,7 @@ html:not([data-setup~='skip-profile']) [data-setup-if='skip-profile'],
 html:not([data-setup~='skip-markets']) [data-setup-if='skip-markets'],
 html:not([data-setup~='skip-strategy']) [data-setup-if='skip-strategy'],
 html:not([data-setup~='skip-capital']) [data-setup-if='skip-capital'],
+html[data-setup~='holds'] [data-setup-unless~='holds'],
 html[data-setup~='away'] [data-setup-unless~='away'],
 html[data-setup~='set-up'] [data-setup-unless~='set-up'],
 html[data-setup~='basics'] [data-setup-unless~='basics'],

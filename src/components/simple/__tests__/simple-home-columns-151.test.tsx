@@ -34,7 +34,7 @@ describe('Home columns', () => {
     const { container } = view();
     const cells = [...container.querySelectorAll('[data-home-widgets] > [data-widget]')].map((cell) => cell.getAttribute('data-widget'));
     expect(cells.slice(0, 3)).toEqual(['markets-tape', 'book', 'watching']);
-    expect(container.querySelector('[data-widget="book"]')?.textContent).toContain('Your book');
+    expect(container.querySelector('[data-widget="book"]')?.textContent).toContain('Your portfolio');
     expect(container.querySelector('[data-widget="watching"]')?.textContent).toContain('Names you watch');
     expect(screen.getByText('Coming up')).toBeTruthy();
   });
