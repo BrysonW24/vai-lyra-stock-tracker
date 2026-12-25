@@ -18,7 +18,9 @@ export async function readSavedGoal(): Promise<SavedGoalRead> {
   try {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return { state: 'signed_out' };
-    const { data: auth } = await supabase.auth.getUser();
+    const { data: auth, error: authError } = await supabase.auth.getUser();
+    // A sign-in service that can't be reached is not a signed-out reader.
+    if (authError?.name === 'AuthRetryableFetchError') return { state: 'unread' };
     if (!auth.user) return { state: 'signed_out' };
     const { data, error } = await supabase.from('account_goals').select(GOAL_COLUMNS).eq('user_id', auth.user.id).maybeSingle();
     if (error) return { state: 'unread' };

@@ -6,7 +6,7 @@ import { DataUnavailable } from '@/components/DataUnavailable';
 import { NOTICE_LINK } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { TryAgain } from '@/components/TryAgain';
-import { NoGoalYet, NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
+import { NoAccountGoal, NoGoalYet, NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
 import { RoadPage } from '@/components/goal/RoadPage';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
@@ -39,14 +39,14 @@ async function Road({ goal, amount, names, firstYears }: { goal: SavedGoal; amou
 export default async function GoalPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, data, saved, constraints, fx] = await Promise.all([searchParams, getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null), getFxRatesLive().catch(() => null)]);
   const now = goalNow(data.portfolio, constraints, fx);
-  const goal = saved.state === 'saved' ? saved.goal : null;
+  const goal = saved.state === 'saved' && data.mode === 'supabase' ? saved.goal : null;
   const start = goal && roadStart(goal, now);
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[16px] pb-28 text-ink lg:max-w-[1160px] xl:pb-6">
         <PageHeader title="Your goal" sub={goal && start && !data.unavailable ? goalWords(goal, start) : undefined} backHref="/" />
-        {saved.state === 'signed_out' ? (
-          <section className={CARD}><NoGoalYet line="Sign in to set a goal" button="Sign in" href="/auth/login" /></section>
+        {saved.state === 'signed_out' || data.mode !== 'supabase' ? (
+          <NoAccountGoal solo={data.mode === 'solo'} />
         ) : saved.state === 'none' ? (
           <section className={CARD}><NoGoalYet /></section>
         ) : !goal || !start || data.unavailable ? (

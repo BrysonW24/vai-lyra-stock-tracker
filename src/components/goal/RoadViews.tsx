@@ -145,6 +145,15 @@ export function NoGoalYet({ line = 'Set a goal to see the road to it', button = 
   return <EmptyState icon={Plus} line={line} action={<Action href={href} quiet={quiet}>{button}</Action>} />;
 }
 
+/** A goal belongs to an account: Solo keeps none, and the sample is nobody's. */
+export function NoAccountGoal({ solo }: { solo: boolean }) {
+  return (
+    <section className="terminal-panel rounded-panel">
+      {solo ? <NoGoalYet line="Solo keeps no goal." button="Back to Home" href="/" quiet /> : <NoGoalYet line="Sign in to set a goal" button="Sign in" href="/auth/login" />}
+    </section>
+  );
+}
+
 /** Why there is no road, with the way to change the goal. */
 export function NothingToDraw({ lines }: { lines: string[] }) {
   return (

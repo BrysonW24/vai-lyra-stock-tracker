@@ -151,10 +151,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
-  const ownPlan = savedGoal.state === 'saved' && !data.unavailable ? savedGoal.goal : null;
+  const ownPlan = savedGoal.state === 'saved' && data.mode === 'supabase' && !data.unavailable ? savedGoal.goal : null;
   // Nothing saved in Lyra: the road starts from the amount they gave with the goal. A book in another currency has no road.
   const planAmount = ownPlan && (cockpitEmpty ? ownPlan.startAmount : ownPlan.currency === book.currency ? equity : null);
-  const goalPlan = savedGoal.state === 'none' ? { state: 'none' as const } : ownPlan ? {
+  const goalPlan = savedGoal.state === 'none' && data.mode === 'supabase' ? { state: 'none' as const } : ownPlan ? {
     state: 'saved' as const,
     year: planAmount !== null && ownPlan.targetDate ? ownPlan.targetDate.slice(0, 4) : null,
     amountNow: planAmount ?? 0,

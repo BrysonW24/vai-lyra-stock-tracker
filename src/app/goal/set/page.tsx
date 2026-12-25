@@ -3,7 +3,7 @@ import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { GoalSetup } from '@/components/goal/GoalSetup';
-import { NoGoalYet } from '@/components/goal/RoadViews';
+import { NoAccountGoal } from '@/components/goal/RoadViews';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
 import { getFxRatesLive } from '@/lib/market-context-live';
@@ -25,8 +25,8 @@ export default async function SetGoalPage() {
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[16px] pb-28 text-ink lg:max-w-[1160px] xl:pb-6">
         <PageHeader title="Set a goal" sub="Optional, and you can change it any time" backHref={goal ? '/goal' : '/'} />
-        {saved.state === 'signed_out' ? (
-          <section className="terminal-panel rounded-panel"><NoGoalYet line="Sign in to set a goal" button="Sign in" href="/auth/login" /></section>
+        {saved.state === 'signed_out' || data.mode !== 'supabase' ? (
+          <NoAccountGoal solo={data.mode === 'solo'} />
         ) : saved.state === 'unread' ? (
           <DataUnavailable what="your goal" />
         ) : currency === null ? (
