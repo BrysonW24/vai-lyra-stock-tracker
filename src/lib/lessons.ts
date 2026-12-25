@@ -242,13 +242,10 @@ export const TRACKS: Track[] = [
                 },
                 shows: {
                   kind: 'lines',
-                  lines: [
-                    { name: 'Your pick, heading down', points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10] },
-                    { name: 'Turned up', points: [14, 13, 12, 11, 10.2, 9.6, 9.4, 9.5, 10] },
-                  ],
+                  lines: [{ name: 'Your pick, heading down this week', points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10] }],
                   days: ['Week 1', 'Week 3', 'Week 5'],
-                  label: 'Two made-up price lines that both end at $10: your pick is heading down, the other has turned up',
-                  caption: 'Made-up shapes, in dollars',
+                  label: 'Your pick again: a made-up price line that rises to $11, then heads down to $10 this week',
+                  caption: 'A made-up shape, in dollars',
                 },
               },
               {
