@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DepositMonth } from '@/lib/goal-deposits';
 import type { SavedGoal } from '@/lib/goal-input';
-import { RESTART_AHEAD, amountSaid, answerChoices, answeredNote, askLabel, dueLine, monthlyNow, nextLine, nothingAsked, pathBeforeLines, pathRestart, restartDay, saidTotal, saidWords, typedAmount, usualLine } from '@/lib/goal-monthly';
+import { RESTART_AHEAD, amountSaid, answerChoices, answeredNote, askLabel, askedMonth, canClear, clearWords, dueLine, latestMonth, monthlyNow, nextLine, nothingAsked, pathBeforeLines, pathRestart, restartDay, saidTotal, saidWords, typedAmount, usualLine } from '@/lib/goal-monthly';
 import { readGoal, standingOn } from '@/lib/goal';
 import { goalCardPlan } from '@/lib/goal-now';
 
@@ -89,6 +89,21 @@ describe('your months', () => {
     expect(answerChoices(kept('2026-12-01', 'double_next'), now)[1]!.second).toBe('Next: A$1,000 on 23 Jan');
     expect(nothingAsked({ dueOn: '2027-01-23' })).toEqual({ line: 'Nothing asked yet', second: 'Lyra asks the day after 23 Jan.' });
     expect(nothingAsked(null)).toEqual({ line: 'Nothing asked yet' });
+  });
+
+  it('lists the month being asked about as not answered, and keeps the latest month when the rest are cleared', () => {
+    const ask = monthlyNow(goal, SIX.slice(1), '2026-12-24')!.ask!;
+    expect(askedMonth(ask, '2026-12-24')).toEqual({ month: '2026-12-01', agreedAmount: 500, currency: 'AUD', dueOn: '2026-12-23', askedOn: '2026-12-24', answer: null, reason: null, answeredOn: null });
+    // The latest is the latest month, whatever order they come in.
+    expect(latestMonth([...SIX].reverse())?.month).toBe('2026-12-01');
+    expect(latestMonth([])).toBeNull();
+    expect(clearWords(SIX, 'A$500')).toEqual({ headline: 'Your answers for all 6 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
+    expect(clearWords(SIX.slice(0, 1), 'A$500').headline).toBe('Your answer and your reason go for good.');
+    // One month with no answer has nothing to clear.
+    expect(canClear(SIX)).toBe(true);
+    expect(canClear([{ ...SIX[0]!, answer: null, reason: null, answeredOn: null }])).toBe(false);
+    expect(canClear(SIX.slice(0, 1))).toBe(true);
+    expect(canClear([])).toBe(false);
   });
 });
 

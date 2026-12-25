@@ -1,6 +1,7 @@
 'use client';
 
 import { CalendarDays } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Action, EmptyState, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
@@ -8,7 +9,7 @@ import { ChoiceList, Sheet, TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { formatWholeCurrency } from '@/lib/format';
 import { MAX_REASON, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
-import { MONTHS_NOT_LOADED, amountSaid, answerChoices, dueLine, monthName, nothingAsked, pathBeforeLines, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
+import { MONTHS_NOT_LOADED, amountSaid, answerChoices, askedMonth, canClear, clearWords, dueLine, monthName, nothingAsked, pathBeforeLines, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
 
 const ROUTE = '/api/account/goal/deposits';
 const CARD = 'terminal-panel rounded-panel px-4';
@@ -17,7 +18,8 @@ const MORE = 'pb-[12px] text-sub text-ink-2';
 
 /**
  * Your monthly amount and what you said, month by month, on Your goal (goal-monthly-v3.html, frames 4 to 6). A month
- * opens to be answered late or changed, and the whole record can be cleared, asked first. The amounts are what the
+ * opens to be answered late or changed, and every answer can be cleared, asked first: the latest month stays listed
+ * as not answered, so the question does not come back. The amounts are what the
  * reader said they added, so the column adds up to the total above it.
  */
 export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; months: DepositMonth[] }) {
@@ -30,7 +32,11 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const money = (amount: number, currency = monthly.currency) => formatWholeCurrency(amount, currency);
+  const router = useRouter();
+  // The month being asked about above is listed too, as not answered, before its row is kept.
+  const listed = monthly.ask && !months.some((kept) => kept.month === monthly.ask?.month) ? [askedMonth(monthly.ask, monthly.today), ...months] : months;
   const total = saidTotal(months);
+  const clearSaid = clearWords(months, money(monthly.usual));
   // The page is read again when the question above is answered: the list then shows that answer too.
   useEffect(() => {
     setMonths(first);
@@ -54,6 +60,8 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
       if (!sent.ok || !kept?.ok) throw new Error('not kept');
       await reread();
       done();
+      // The question above, the card on Home and any copy of this page the browser keeps are read again.
+      router.refresh();
     } catch {
       setFailed(what);
     } finally {
@@ -84,13 +92,13 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
         <p className={MORE}>{usualLine(monthly)}</p>
         {next ? <ul><PlainRow tall name={shortDay(next.dueOn)} second="Next" value={money(next.amount, next.currency)} /></ul> : null}
       </section>
-      {months.length > 0 ? (
+      {listed.length > 0 ? (
         <>
           <section aria-label="What you said" className={CARD}>
             <h2 className={TITLE}>What you said</h2>
             {total ? <p className={MORE}>{total}</p> : null}
             <ul>
-              {months.map((kept) => {
+              {listed.map((kept) => {
                 const said = amountSaid(kept);
                 return said === null ? (
                   <li key={kept.month} className="flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0">
@@ -106,7 +114,7 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
               })}
             </ul>
           </section>
-          <p className="px-[4px]"><TextAction label="Clear these months" onClick={() => { setFailed(null); setClearing(true); }} /></p>
+          {canClear(months) ? <p className="px-[4px]"><TextAction label="Clear these months" onClick={() => { setFailed(null); setClearing(true); }} /></p> : null}
         </>
       ) : (
         <section aria-label="What you said" className={CARD}>
@@ -130,7 +138,7 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
       </Sheet>
 
       <Sheet open={clearing} title="Clear these months?" onClose={() => setClearing(false)}>
-        <Notice kind="trouble" headline={months.length === 1 ? 'This month and your reason go for good.' : `All ${months.length} months and your reasons go for good.`} lines={[`Your goal and your ${money(monthly.usual)} a month stay.`]} />
+        <Notice kind="trouble" headline={clearSaid.headline} lines={clearSaid.lines} />
         {trouble ? <div className="mt-[12px]">{trouble}</div> : null}
         <div className="mt-4 grid gap-2">
           <Action quiet wide disabled={busy} className="font-semibold" onClick={() => void clear()}>Clear these months</Action>
