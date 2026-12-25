@@ -999,7 +999,8 @@
         "src/lib/ticker-screen.ts",
         "src/lib/ticker-more.ts",
         "src/lib/ones-to-watch-example.ts",
-        "src/lib/hand-over.ts"
+        "src/lib/hand-over.ts",
+        "src/lib/setup-first-draw.ts"
       ],
       "chains": [
         "ux-surface"

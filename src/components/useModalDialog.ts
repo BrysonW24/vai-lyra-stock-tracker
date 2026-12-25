@@ -20,7 +20,7 @@ interface ModalDialogOptions {
  *  - focus moves into the panel when it opens, and goes back to the control that opened it;
  *  - Tab and Shift+Tab stay inside the panel;
  *  - Escape is offered to the panel on top only;
- *  - the page behind stops scrolling.
+ *  - the page behind stops scrolling, and does not move: where its scroll bar takes up room, that room is kept.
  * The panel still owns its own markup: role="dialog", aria-modal and a name.
  */
 export function useModalDialog({ open, container, initialFocus, onEscape }: ModalDialogOptions): void {
@@ -35,7 +35,17 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     (initialFocus?.current ?? (panel ? focusableWithin(panel)[0] : undefined))?.focus();
     const unregister = panel ? registerDialog(panel) : undefined;
-    const previousOverflow = document.body.style.overflow;
+    const { overflow: previousOverflow, paddingRight: previousPadding } = document.body.style;
+    // Read before the bar goes. Nothing on a phone, whose bar lies over the page, or under a panel already open.
+    const shown = document.documentElement.clientWidth;
+    const bar = shown > 0 ? window.innerWidth - shown : 0;
+    // The room is added, and the page laid out with it, before the bar goes. The page's content then gets its width back in
+    // the same pass as the window does. Where that width never changes in that pass, Safari's engine leaves the panel's
+    // cover at the size it had beside the bar, with a strip undimmed. Nothing is painted in between.
+    if (bar > 0) {
+      document.body.style.paddingRight = `${parseFloat(getComputedStyle(document.body).paddingRight || '0') + bar}px`;
+      document.body.getBoundingClientRect();
+    }
     document.body.style.overflow = 'hidden';
 
     const onKey = (event: KeyboardEvent) => {
@@ -49,6 +59,9 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
       document.removeEventListener('keydown', onKey);
       unregister?.();
       document.body.style.overflow = previousOverflow;
+      // The same the other way, for what is fixed to the page's edges.
+      if (bar > 0) document.body.getBoundingClientRect();
+      document.body.style.paddingRight = previousPadding;
       opener?.focus?.();
     };
     // The refs are stable; only `open` starts and ends the lifecycle.

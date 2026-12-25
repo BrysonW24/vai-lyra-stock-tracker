@@ -48,6 +48,7 @@ import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-ar
 import { TourHomeBook, TourHomeDate, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
+import { onTourNow } from '@/lib/looking-around-server';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
@@ -314,14 +315,15 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       </>
     ),
     // The setup row sits under Your book, as the slim row it is.
-    afterBook: <GettingStartedBanner status={setupStatus} waitForTour tour={sampleBook ? tour : undefined} />,
+    // Drawn here for everyone, and hidden before the first paint for whoever put it away or finished it.
+    afterBook: <GettingStartedBanner status={setupStatus} visitor={await onTourNow()} tour={sampleBook ? tour : undefined} />,
   };
 
   return (
     <AppShell data={data}>
+      {/* Outside the column: in it, the open tour counts as a card and its gap pushes the whole of Home down. */}
+      <ProductTour feedback={issuesOn} />
       <div className="mx-auto max-w-[1072px] space-y-[12px] pb-28 min-[1100px]:space-y-[16px] xl:pb-6">
-        <ProductTour feedback={issuesOn} />
-
         {soloMode ? (
           <SoloCommandLayout
             sourceData={data}
