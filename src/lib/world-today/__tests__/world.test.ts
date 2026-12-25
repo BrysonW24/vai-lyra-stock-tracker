@@ -91,7 +91,7 @@ describe('one chart', () => {
 
   it('keeps only the last figure and its day when it is late', () => {
     const late = facts('D', [row('D', { as_of: '2026-12-16', close: 4.668, unit: 'points' })], summary({}, { not_current: [{ chart: 'Ten year yield', why: 'behind' }] }));
-    expect(late).toMatchObject({ state: 'late', day: '2026-12-16', level: '4.668%', move: null, changes: [], gaps: [], publisher: 'RBA', source: 'Source: RBA 2026' });
+    expect(late).toMatchObject({ state: 'late', day: '2026-12-16', level: '4.668%', move: null, changes: [], gaps: [], waitingOn: 'the RBA', source: 'Source: RBA 2026' });
   });
 
   it('has a page for every chart, stored or not, and for nothing else', () => {
@@ -106,7 +106,8 @@ describe('one chart', () => {
   it('names both sources of one yield less another, and none it does not know', () => {
     const pair = [chart('Y1', 'US', { source: 'treasury' }), chart('Y2', 'Japan', { source: 'mof' }), chart('Y3', 'Gap', { source: 'derived', series: 'Y1-Y2' }), chart('Y4', 'New', { source: 'a_later_source' })];
     expect(factsOf('Y3', null, pair)!.source).toBe('Worked out by Lyra from US Treasury and Ministry of Finance Japan figures');
-    expect(factsOf('Y4', null, pair)).toMatchObject({ source: undefined, publisher: null });
+    expect(factsOf('Y3', null, pair)!.waitingOn).toBe('the US Treasury and the Ministry of Finance Japan');
+    expect(factsOf('Y4', null, pair)).toMatchObject({ source: undefined, waitingOn: null });
   });
 
   it('has a source to name for every chart of the registry', () => {

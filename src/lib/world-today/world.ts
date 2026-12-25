@@ -4,7 +4,7 @@
  */
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { chartedInstruments } from '@/lib/world/charted';
-import { CHARTS, madeByLyra, marketsOf, publishers, publishersOf, type ChartEntry } from './registry';
+import { CHARTS, madeByLyra, marketsOf, publishers, publishersOf, sourcesOf, type ChartEntry } from './registry';
 import { storedBy, type DayRow, type PastRecord, type Run, type StoredChange, type SummaryRow, type Trend } from './read';
 import { averageWords, changeWords, highWords, kindOf, levelLabel, levelWords, listed, moveWords, type Frame } from './words';
 
@@ -165,7 +165,8 @@ export interface ChartFacts {
   group: string;
   state: TileState;
   /** Who a late figure is awaited from. Null when that isn't known here. */
-  publisher: string | null;
+  /** Who the next figure comes from, as a sentence says it ("the RBA"). */
+  waitingOn: string | null;
   /** The foot's words for where the figure comes from. */
   source: string | undefined;
   day: string | null;
@@ -199,7 +200,7 @@ export function factsOf(id: string, run: Run | null, charts: ChartEntry[] = CHAR
     name: chart.name,
     group,
     state,
-    publisher,
+    waitingOn: listed(sourcesOf(chart, charts)) || null,
     source: !publisher ? undefined : madeByLyra(chart.source) ? `Worked out by Lyra from ${publisher} ${publisher === 'Yahoo' ? 'prices' : 'figures'}` : publisher === 'RBA' && row ? `Source: RBA ${row.as_of.slice(0, 4)}` : publisher,
     day: row?.as_of ?? null,
     label: levelLabel(chart),

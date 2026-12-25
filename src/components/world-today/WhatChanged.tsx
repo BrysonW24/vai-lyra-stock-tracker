@@ -42,12 +42,12 @@ export function WhatChanged({ world, page = false }: { world: World; /** On its 
       ))}
       {moves.length ? (
         <Card title="Biggest moves, 20 days" note="The largest in each market, over 20 trading days">
-          <MoveBars label="Biggest moves, 20 days" rows={bars(moves)} />
+          <MoveBars words label="Biggest moves, 20 days" rows={bars(moves)} />
         </Card>
       ) : null}
       {pair ? (
         <Card title="A pair that disagrees" note={pair.same ? 'They usually lean the same way' : 'They usually lean opposite ways'}>
-          <MoveBars label="A pair that disagrees" rows={bars(pair.moves)} />
+          <MoveBars words label="A pair that disagrees" rows={bars(pair.moves)} />
         </Card>
       ) : null}
     </div>
