@@ -1,0 +1,5 @@
+{
+  "title": "Appearance says when your theme was not kept",
+  "highlights": ["On Appearance, when this browser will not keep your theme, a line now says it lasts for this visit only."],
+  "bump": "patch"
+}
