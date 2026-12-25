@@ -1,3 +1,4 @@
+import type { PlaywrightTestOptions } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { PLANNER, signIn, startAgain, started } from './loop-page';
 
@@ -6,13 +7,18 @@ import { PLANNER, signIn, startAgain, started } from './loop-page';
  * trade is not on the page until a company is chosen, so this chooses one as a person does (goal.loop.ts starts from
  * Home). It is walked at three phone widths and on a laptop, in Safari's engine and in Chromium, and no address asked
  * for on the way may name the company.
+ *
+ * What the address check doesn't show: Lyra keeps no logo file for KO, so none is asked for. NVDA's is /logos/NVDA.png,
+ * so this proves that choosing and buying put no name in an address, and not that a logo's own file doesn't.
  */
 const phone = (width: number) => ({ viewport: { width, height: 812 }, hasTouch: true, isMobile: true });
+/** The browser's own name for itself. A plain `undefined` here would put the project's iPhone name back. */
+const ownName = async ({}: object, give: (name: PlaywrightTestOptions['userAgent']) => Promise<void>) => give(undefined);
 const SIZES = {
   320: phone(320),
   375: phone(375),
   430: phone(430),
-  laptop: { viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false, userAgent: undefined },
+  laptop: { viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false, deviceScaleFactor: 1 },
 };
 
 /** The company named in an address, as a word of its own. What the app is built from and Next's own page marks are random letters. */
@@ -27,6 +33,7 @@ test.beforeEach(startAgain);
 for (const [size, shape] of Object.entries(SIZES)) {
   test.describe(size, () => {
     test.use(shape);
+    if (size === 'laptop') test.use({ userAgent: [ownName, { scope: 'test' }] });
 
     test(`signed in at ${size}: KO chosen from Plan's list, tried with pretend money and found on Track Record`, async ({ page }, info) => {
       const picture = (name: string) => page.screenshot({ path: `signed-in-pictures/loop-pages/${info.project.name}/${name}-${size}.png`, animations: 'disabled' });
@@ -35,6 +42,7 @@ for (const [size, shape] of Object.entries(SIZES)) {
       page.on('framenavigated', (frame) => addresses.push(frame.url()));
       await signIn(page, PLANNER);
       await page.goto('/plan');
+      if (size === 'laptop') expect(await page.evaluate(() => navigator.userAgent), 'the laptop calls itself a phone').not.toMatch(/iPhone|Mobile/);
       const ko = page.getByRole('button', { name: /^KO\b/ });
       const tryIt = page.getByRole('button', { name: 'Try it with pretend money' });
 
