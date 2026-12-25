@@ -36,6 +36,9 @@ class FakeRepo:
     def load_candles_from(self, symbol, timeframe, start):
         return [c for c in self.candles if c.symbol == symbol and c.candle_time >= start]
 
+    def load_saved_outcomes(self, since):
+        return []
+
 
 def hourly_candles(start: datetime, closes: list[float]) -> list[Candle]:
     return [

@@ -24,6 +24,25 @@ from workers.stock_scanner.trading_days import trading_day_after
 # Trading days to each result. The keys are the result columns' own endings.
 HORIZON_DAYS = {"1d": 1, "5d": 5, "20d": 20, "60d": 60}
 
+# In a stored row's `sample_horizon_bars`: the results in that row that were read by the calendar. A result not
+# named there was read the old way, by counting hourly prices.
+BY_DAY = "by_day"
+
+
+def read_by_day(marker: object) -> set[str]:
+    """The results a stored row says were read by the calendar."""
+    named = marker.get(BY_DAY) if isinstance(marker, dict) else None
+    return {str(h) for h in named} & set(HORIZON_DAYS) if isinstance(named, list) else set()
+
+
+def marked(marker: object, by_day: set[str], otherwise: dict) -> dict:
+    """`marker` with `by_day` named in it. A row with none read by the calendar keeps its marker as it is."""
+    if not by_day:
+        return dict(marker) if isinstance(marker, dict) else dict(otherwise)
+    kept = {k: v for k, v in (marker if isinstance(marker, dict) else otherwise).items() if k != BY_DAY}
+    return {**kept, BY_DAY: [h for h in HORIZON_DAYS if h in by_day]}
+
+
 _US = ZoneInfo("America/New_York")
 _ASX = ZoneInfo("Australia/Sydney")
 

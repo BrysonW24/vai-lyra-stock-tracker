@@ -10,7 +10,7 @@ from tests.trading_bars import bar_times
 from workers.stock_scanner.models import Candle
 from workers.stock_scanner.outcome_baseline import MIN_NAMES, CloseSeries, Yardsticks
 from workers.stock_scanner.outcome_days import HORIZON_DAYS, price_time_on_day
-from workers.stock_scanner.outcome_job import label_outcomes
+from workers.stock_scanner.outcome_job import HORIZONS_BARS, label_outcomes, older_yardstick_records, outcome_records, saved_by_key
 
 NEW_YORK = ZoneInfo("America/New_York")
 SYDNEY = ZoneInfo("Australia/Sydney")
@@ -121,8 +121,11 @@ def test_a_day_outside_the_calendar_is_not_guessed() -> None:
 
 
 class Repo:
-    def __init__(self, signals: list[dict], candles: list[Candle]) -> None:
-        self.signals, self.candles = signals, candles
+    def __init__(self, signals: list[dict], candles: list[Candle], saved: list[dict] | None = None) -> None:
+        self.signals, self.candles, self.saved = signals, candles, saved or []
+
+    def load_saved_outcomes(self, since):
+        return self.saved
 
     def load_signals_for_outcomes(self, since, statuses, timeframe):
         return self.signals
@@ -151,7 +154,8 @@ def test_the_nightly_job_saves_the_close_of_the_early_day_not_the_next_days_pric
     outcomes, _ = label_outcomes(Repo([signal(flagged)], candles(times)), settings(), now=ny("2026-12-31", "09:00"))
     assert outcomes[0].return_1d == pytest.approx((close_of_the_24th - entry) / entry * 100)
     assert outcomes[0].return_5d is None  # five days on is 31 December, which has no price yet
-    assert outcomes[0].sample_horizon_bars == {"rule": "trading_days", **HORIZON_DAYS}
+    # The row names the results read by the calendar: the one-day one, and not those still to come.
+    assert outcomes[0].sample_horizon_bars == {**HORIZONS_BARS, "by_day": ["1d"]}
 
 
 def test_a_five_day_result_across_the_early_close_is_followed_up_from_the_right_hour() -> None:
@@ -178,3 +182,70 @@ def test_the_yardsticks_are_measured_to_the_same_hour_as_the_result() -> None:
     # A name that is no longer scanned is still measured over its own hours, when its closes are handed in.
     assert Yardsticks(names, None, HORIZON_DAYS).fields("GONE", flagged)["scan_return_1d"] is None
     assert Yardsticks(names, None, HORIZON_DAYS).fields("GONE", flagged, moved(9.0, 9.0))["scan_return_1d"] == pytest.approx(4.0)
+
+
+def stored(at: datetime, **figures) -> dict:
+    """A row of signal_outcomes as saved before the day fix: no result in it is named as read by the calendar."""
+    return {"symbol": "NVDA", "signal_candle_time": at.isoformat(), "signal_type": "t", "signal_status": "strong_setup",
+            "sample_horizon_bars": dict(HORIZONS_BARS), **figures}
+
+
+def test_a_figure_already_saved_is_written_back_exactly_and_only_an_empty_one_is_read() -> None:
+    times = december()
+    flagged = ny("2026-12-17", "15:30")
+    entry = 100.0 + times.index(flagged)
+    # Saved the old way: a one-day figure, and a five-day one that was read from the 28th, a day late.
+    saved = [stored(flagged, return_1d=1.2345678901234, return_5d=66.6, return_20d=None, return_60d=None)]
+    outcomes, _ = label_outcomes(Repo([signal(flagged)], candles(times), saved), settings(), now=ny("2026-12-31", "09:00"))
+    record = outcomes[0].to_record()
+    assert (record["return_1d"], record["return_5d"]) == (1.2345678901234, 66.6)
+    # Neither is named as read by the calendar, and the marker is the saved one, unchanged.
+    assert record["sample_horizon_bars"] == HORIZONS_BARS
+    # With nothing saved, the same five days are read from the close of the 24th.
+    fresh, _ = label_outcomes(Repo([signal(flagged)], candles(times)), settings(), now=ny("2026-12-31", "09:00"))
+    assert fresh[0].return_5d == pytest.approx((100.0 + times.index(ny("2026-12-24", "12:30")) - entry) / entry * 100)
+    assert fresh[0].sample_horizon_bars == {**HORIZONS_BARS, "by_day": ["1d", "5d"]}
+
+
+def test_a_result_that_fills_in_later_is_read_by_the_calendar_beside_the_ones_that_stand() -> None:
+    times = december()
+    flagged = ny("2026-12-22", "09:30")
+    entry = 100.0 + times.index(flagged)
+    saved = [stored(flagged, return_1d=0.5, return_5d=None, return_20d=None, return_60d=None)]
+    outcomes, _ = label_outcomes(Repo([signal(flagged)], candles(times), saved), settings(), now=ny("2026-12-31", "09:00"))
+    assert outcomes[0].return_1d == 0.5
+    assert outcomes[0].return_5d == pytest.approx((100.0 + times.index(ny("2026-12-30", "09:30")) - entry) / entry * 100)
+    assert outcomes[0].sample_horizon_bars == {**HORIZONS_BARS, "by_day": ["5d"]}
+
+
+def names_moving(at_start: int, times: list[datetime]) -> dict[str, CloseSeries]:
+    """Thirty names that each gain 1% of their starting price every bar after the setup's, so a yardstick says how many bars it ran."""
+    return {f"N{n}": CloseSeries.build((at, 100.0 + max(0, i - at_start)) for i, at in enumerate(times)) for n in range(MIN_NAMES)}
+
+
+def test_a_saved_yardstick_is_never_changed_and_an_empty_one_is_measured_over_its_results_own_hours() -> None:
+    times = december()
+    flagged = ny("2026-12-17", "15:30")
+    at_start = times.index(flagged)
+    yardsticks = Yardsticks(names_moving(at_start, times), CloseSeries.build((at, 200.0 + 2 * max(0, i - at_start)) for i, at in enumerate(times)), HORIZON_DAYS)
+    key = {"symbol": "N0", "signal_candle_time": flagged.isoformat(), "signal_type": "t", "signal_status": "strong_setup"}
+    # Saved before the fix: one-day with both yardsticks, five-day with its scan average but no index price that night.
+    row = {**key, "sample_horizon_bars": dict(HORIZONS_BARS), "return_1d": 1.0, "scan_return_1d": 9.99, "index_return_1d": 8.88,
+           "return_5d": 2.0, "scan_return_5d": 7.77, "index_return_5d": None, "return_20d": None, "return_60d": None}
+    from workers.stock_scanner.outcome_engine import OutcomeResult
+    outcome = OutcomeResult(symbol="N0", signal_candle_time=flagged, signal_type="t", signal_status="strong_setup", signal_score=80,
+                            return_1d=1.0, return_5d=2.0, return_20d=None, return_60d=None, max_upside_pct=0, max_drawdown_pct=0,
+                            sample_horizon_bars=dict(HORIZONS_BARS), entry_price=100.0)
+    record = outcome_records([outcome], yardsticks, saved_by_key([row]))[0]
+    assert (record["scan_return_1d"], record["index_return_1d"], record["scan_return_5d"]) == (9.99, 8.88, 7.77)
+    # The five-day result was read 35 bars on, so its missing index price is measured over those 35 bars, not to the 24th.
+    assert record["index_return_5d"] == pytest.approx(35.0)
+    assert times[at_start + 35] == ny("2026-12-28", "11:30")
+    # The same result, named as read by the calendar, is measured to the close of the 24th.
+    by_day = {**row, "sample_horizon_bars": {**HORIZONS_BARS, "by_day": ["5d"]}}
+    outcome_by_day = OutcomeResult(**{**outcome.__dict__, "sample_horizon_bars": by_day["sample_horizon_bars"]})
+    assert outcome_records([outcome_by_day], yardsticks, saved_by_key([by_day]))[0]["index_return_5d"] == pytest.approx(float(times.index(ny("2026-12-24", "12:30")) - at_start))
+    # An outcome whose signal is pruned goes the same way: the saved ones stay, the empty one is added.
+    older = older_yardstick_records([{**row, "signal_score": 80}], yardsticks)[0]
+    assert (older["scan_return_1d"], older["index_return_1d"], older["scan_return_5d"], older["index_return_5d"]) == (9.99, 8.88, 7.77, pytest.approx(35.0))
+    assert not [name for name in older if name.startswith("return_") or name == "sample_horizon_bars"]

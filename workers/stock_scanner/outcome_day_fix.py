@@ -2,24 +2,29 @@
 
 Until the day fix, outcome_job.py read a result by counting hourly prices, seven to a day. A day that closed early
 (27 November and 24 December 2026) has about four, so a result that ran across one was read some hours late, and for
-a setup flagged late in the day that was the next trading day. outcome_days.py now reads by the exchange's calendar.
-The nightly job only reaches back 125 days and only where the signal row still exists, so this corrects the rest.
+a setup flagged late in the day that was the next trading day. outcome_days.py now reads by the exchange's calendar,
+but the nightly job leaves every figure that is already saved as it is. This is the step that changes saved ones.
 
-Two steps, run by hand, never by a schedule:
+Run by hand from .github/workflows/outcome-day-fix.yml, never by a schedule. Both steps use ONLY prices Lyra has
+stored: nothing is asked of a price source.
 
-    python -m workers.stock_scanner.outcome_day_fix report [--out rows.csv]
-        Reads only. Every saved result that is for the wrong day, with the saved and the corrected figure, and
-        totals for each result length. Nothing is written, not even a run row.
+    python -m workers.stock_scanner.outcome_day_fix report
+        Reads only. For each result length: how many saved results are for the wrong day, how many of those the
+        write would correct, and how many it would leave and why. Nothing is written, not even a run row.
 
-    python -m workers.stock_scanner.outcome_day_fix write
-        Needs migration 145. For every row holding a figure the new rule reads differently, it first keeps the
-        row's figures as they were in `before_day_fix`, once: a row that already has them is never kept again.
-        Then it changes ONLY the results that were for the wrong day, with the two yardsticks over the same hours.
-        A result on the right day but some hours late is kept in `before_day_fix` and left as it is here.
-        No row is deleted or added. A second run finds nothing left to change.
+    python -m workers.stock_scanner.outcome_day_fix write --expect N
+        Needs migration 145, and N: the number of results the report said the write would change. If this run
+        would change another number, it stops. For each row it changes, it first keeps the row's figures as they
+        were in `before_day_fix`, once: a row that already has them is never kept again. Then it changes ONLY the
+        results that were for the wrong day, each with its two yardsticks over the same hours, and names them in
+        the row's marker as read by the calendar. No row is deleted or added. A second run finds nothing to change.
 
-A saved figure is only called wrong when the old way of counting reproduces it from the stored prices. One that
-cannot be reproduced is listed and left alone.
+What it leaves alone, and counts:
+  * a result on the right day but another hour;
+  * a result whose index price, or scan average, for the right hours is not in the stored prices ("No index
+    price"): it is not corrected without its yardsticks, never given 0, and no price is fetched for it;
+  * a result whose right day has no stored price at all;
+  * a saved figure the old way of counting does not reproduce from the stored prices.
 
 To put every figure back exactly as it was:
 
@@ -33,8 +38,6 @@ To put every figure back exactly as it was:
       sample_horizon_bars = f->'sample_horizon_bars'
     from (select id, before_day_fix->'figures' as f from signal_outcomes where before_day_fix is not null) b
     where o.id = b.id;
-
-(and run it before the nightly job next does, or with the job's change reverted: the job reads by the calendar.)
 """
 
 from __future__ import annotations
@@ -43,7 +46,7 @@ import argparse
 import csv
 from bisect import bisect_left
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from statistics import median
 from typing import Any, Iterable, Mapping, Sequence
@@ -51,10 +54,9 @@ from typing import Any, Iterable, Mapping, Sequence
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.market_data import create_provider
-from workers.stock_scanner.outcome_baseline import CloseSeries, Yardsticks
-from workers.stock_scanner.outcome_days import HORIZON_DAYS, exchange_day, price_time_on_day
-from workers.stock_scanner.outcome_job import load_yardsticks, parse_ts
+from workers.stock_scanner.outcome_baseline import INDEX_SYMBOL, CloseSeries, Yardsticks, is_us_name
+from workers.stock_scanner.outcome_days import HORIZON_DAYS, exchange_day, marked, price_time_on_day, read_by_day
+from workers.stock_scanner.outcome_job import parse_ts
 from workers.stock_scanner.supabase_repo import SupabaseRepository, _every_row
 
 LOGGER = get_logger("stock_scanner.outcome_day_fix")
@@ -68,12 +70,11 @@ FIGURES = tuple(f"{kind}_{h}" for h in HORIZON_DAYS for kind in ("return", "scan
 KEYS = ("id", "symbol", "signal_candle_time", "signal_type", "signal_status")
 
 # What a saved result turned out to be.
-RIGHT = "right"  # the figure the calendar gives
-LATE_DAY = "late_day"  # read from the next trading day: the only kind this changes
-LATE_HOURS = "late_hours"  # the right day, another hour: kept, not changed here
+LATE_DAY = "late_day"  # read from the next trading day: the only kind the write changes
+NO_INDEX = "no_index_price"  # also from the next trading day, but its yardsticks cannot be measured from stored prices
+LATE_HOURS = "late_hours"  # the right day, another hour
 NO_PRICE = "no_price"  # the right day has no stored price, so the calendar gives no figure
 UNEXPLAINED = "unexplained"  # the old count does not reproduce it from the stored prices
-KINDS = (LATE_DAY, LATE_HOURS, NO_PRICE, UNEXPLAINED)
 
 Bars = Sequence[tuple[datetime, float | None]]
 
@@ -113,11 +114,12 @@ def judge(symbol: str, start: datetime, saved: Mapping[str, Any], bars: Bars | S
     ordered, every, times, closes = stored.ordered, stored.every, stored.times, stored.closes
     at_start = bisect_left(times, start)
     entry = closes[at_start] if at_start < len(times) and times[at_start] == start else None
+    by_day = read_by_day(saved.get("sample_horizon_bars"))
     verdicts: dict[str, tuple[str, float | None, datetime | None, datetime | None]] = {}
     for horizon, days in HORIZON_DAYS.items():
         figure = saved.get(f"return_{horizon}")
-        if figure is None:
-            continue  # nothing saved: the nightly job fills it when its day comes
+        if figure is None or horizon in by_day:
+            continue  # nothing saved (the nightly job reads it when its day comes), or read by the calendar already
         figure = float(figure)
         if entry is None:
             verdicts[horizon] = (UNEXPLAINED, None, None, None)
@@ -154,25 +156,37 @@ def findings(rows: Iterable[Mapping[str, Any]], bars_by_symbol: Mapping[str, Bar
     return found
 
 
-def corrections(found: Iterable[Finding], yardsticks: Yardsticks, bars_by_symbol: Mapping[str, Bars]) -> dict[str, dict[str, float | None]]:
-    """By row id: the figures to write. Only results read from the wrong day, each with its two yardsticks."""
+def settle(
+    found: Sequence[Finding], yardsticks: Yardsticks | None, bars_by_symbol: Mapping[str, Bars]
+) -> tuple[list[Finding], dict[str, dict[str, Any]]]:
+    """The findings, and by row id the figures to write.
+
+    Only a result read from the wrong day is written, and only with its two yardsticks over the same hours. One
+    whose index price or scan average cannot be measured from the stored prices becomes NO_INDEX and is left. A
+    share on another market has no yardsticks by design, so its result is corrected alone.
+    """
     own: dict[str, CloseSeries] = {}
-    by_row: dict[str, dict[str, float | None]] = {}
+    settled: list[Finding] = []
+    by_row: dict[str, dict[str, Any]] = {}
     for finding in found:
         if finding.kind != LATE_DAY:
+            settled.append(finding)
             continue
-        symbol, horizon = str(finding.row["symbol"]), finding.horizon
-        if symbol not in own:
-            own[symbol] = CloseSeries.build(bars_by_symbol.get(symbol) or [])
-        measured = yardsticks.fields(symbol, parse_ts(finding.row["signal_candle_time"]), own[symbol])
-        by_row.setdefault(str(finding.row["id"]), {}).update(
-            {
-                f"return_{horizon}": finding.corrected,
-                f"scan_return_{horizon}": measured[f"scan_return_{horizon}"],
-                f"index_return_{horizon}": measured[f"index_return_{horizon}"],
-            }
-        )
-    return by_row
+        row, horizon, symbol = finding.row, finding.horizon, str(finding.row["symbol"])
+        scan = held = None
+        if is_us_name(symbol):
+            if symbol not in own:
+                own[symbol] = CloseSeries.build(bars_by_symbol.get(symbol) or [])
+            measured = yardsticks.fields(symbol, parse_ts(row["signal_candle_time"]), own[symbol]) if yardsticks else {}
+            scan, held = measured.get(f"scan_return_{horizon}"), measured.get(f"index_return_{horizon}")
+            if held is None or (scan is None and row.get(f"scan_return_{horizon}") is not None):
+                settled.append(replace(finding, kind=NO_INDEX))
+                continue
+        settled.append(finding)
+        change = by_row.setdefault(str(row["id"]), {"sample_horizon_bars": row.get("sample_horizon_bars")})
+        change.update({f"return_{horizon}": finding.corrected, f"scan_return_{horizon}": scan, f"index_return_{horizon}": held})
+        change["sample_horizon_bars"] = marked(change["sample_horizon_bars"], read_by_day(change["sample_horizon_bars"]) | {horizon}, BARS_BEFORE)
+    return settled, by_row
 
 
 def kept(row: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -190,13 +204,15 @@ def totals(rows: Sequence[Mapping[str, Any]], found: Sequence[Finding]) -> list[
         saved = sum(1 for row in rows if row.get(f"return_{horizon}") is not None)
         mine = [f for f in found if f.horizon == horizon]
         counts = Counter(f.kind for f in mine)
-        late = sorted(abs(f.saved - f.corrected) for f in mine if f.kind == LATE_DAY and f.corrected is not None)
-        share = f"{100 * counts[LATE_DAY] / saved:.1f}%" if saved else "n/a"
+        wrong_day = counts[LATE_DAY] + counts[NO_INDEX]
+        late = sorted(abs(f.saved - f.corrected) for f in mine if f.kind in (LATE_DAY, NO_INDEX) and f.corrected is not None)
+        share = f"{100 * wrong_day / saved:.1f}%" if saved else "n/a"
         size = f", typical error {median(late):.2f} points, largest {late[-1]:.1f}" if late else ""
         lines.append(
-            f"{horizon}: {saved:,} saved. Wrong day, to be corrected: {counts[LATE_DAY]:,} ({share}){size}. "
-            f"Right day, other hour, kept and left: {counts[LATE_HOURS]:,}. "
-            f"That day has no price, left: {counts[NO_PRICE]:,}. Not reproduced, left: {counts[UNEXPLAINED]:,}."
+            f"{horizon}: {saved:,} saved. Wrong day: {wrong_day:,} ({share}){size}. "
+            f"The write would correct {counts[LATE_DAY]:,} and leave {counts[NO_INDEX]:,} with No index price. "
+            f"Also left: right day, other hour {counts[LATE_HOURS]:,}; that day has no price {counts[NO_PRICE]:,}; "
+            f"not reproduced {counts[UNEXPLAINED]:,}."
         )
     return lines
 
@@ -215,7 +231,7 @@ def write_rows(path: str, found: Sequence[Finding], changes: Mapping[str, Mappin
                 "yes" if f.kind == LATE_DAY else "no", f.saved, f.corrected,
                 f.saved_from.isoformat() if f.saved_from else "", f.corrected_from.isoformat() if f.corrected_from else "",
                 f.row.get(f"scan_return_{f.horizon}"), change.get(f"scan_return_{f.horizon}", ""),
-                f.row.get(f"index_return_{f.horizon}"), change.get(f"index_return_{f.horizon}", "not read"),
+                f.row.get(f"index_return_{f.horizon}"), change.get(f"index_return_{f.horizon}", ""),
             ])
 
 
@@ -234,10 +250,22 @@ def load_bars(repo: SupabaseRepository, timeframe: str, rows: Sequence[Mapping[s
     return {symbol: repo.load_closes_from(symbol, timeframe, start) for symbol, start in earliest.items()}
 
 
-def apply(repo: SupabaseRepository, rows: Sequence[Mapping[str, Any]], found: Sequence[Finding], changes: Mapping[str, Mapping[str, float | None]], now: datetime) -> tuple[int, int]:
-    """Keep, then change. Returns (rows kept this run, rows changed this run)."""
+def stored_yardsticks(repo: SupabaseRepository, timeframe: str, start: datetime) -> Yardsticks:
+    """The yardsticks from stored prices alone: the scanned names' closes, and the index's only if Lyra stores them.
+    Nothing is fetched. With no stored index price the index is absent, and no US result can be corrected."""
+    scanned = {
+        ticker.symbol: CloseSeries.build(repo.load_closes_from(ticker.symbol, timeframe, start))
+        for ticker in repo.load_active_tickers()
+        if is_us_name(ticker.symbol)
+    }
+    index = repo.load_closes_from(INDEX_SYMBOL, timeframe, start)
+    return Yardsticks(scanned, CloseSeries.build(index) if index else None, HORIZON_DAYS)
+
+
+def apply(repo: SupabaseRepository, rows: Sequence[Mapping[str, Any]], changes: Mapping[str, Mapping[str, Any]], now: datetime) -> tuple[int, int]:
+    """Keep, then change, the rows in `changes` and no other. Returns (rows kept this run, rows changed this run)."""
     by_id = {str(row["id"]): row for row in rows}
-    to_keep = sorted({str(f.row["id"]) for f in found if by_id[str(f.row["id"])].get(BACKUP_COLUMN) is None})
+    to_keep = sorted(row_id for row_id in changes if by_id[row_id].get(BACKUP_COLUMN) is None)
     for row_id in to_keep:
         # `is null` again in the write itself: a row kept by an earlier or a parallel run is never kept twice.
         repo.client.table("signal_outcomes").update({BACKUP_COLUMN: kept(by_id[row_id], now)}).eq("id", row_id).is_(BACKUP_COLUMN, "null").execute()
@@ -250,45 +278,57 @@ def apply(repo: SupabaseRepository, rows: Sequence[Mapping[str, Any]], found: Se
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Report or correct saved results that were read one trading day late.")
     parser.add_argument("step", choices=("report", "write"))
-    parser.add_argument("--out", help="report only: a CSV file for every result found, one a line")
+    parser.add_argument("--expect", type=int, help="write only, required: the number of results the report said the write would change")
+    parser.add_argument("--out", help="report only: a CSV file for every result found, one a line. Not for a public log.")
     args = parser.parse_args(argv)
+    writing = args.step == "write"
+    if writing and args.expect is None:
+        raise SystemExit("The write step needs --expect N, the number of results the report said it would change. Nothing written.")
 
     settings = load_settings()
     repo = SupabaseRepository(settings)
     if not repo.enabled:
         raise SystemExit("Supabase is not configured: nothing to read")
-    writing = args.step == "write"
     try:
         rows = load_rows(repo, with_backup=writing)
     except Exception as exc:  # noqa: BLE001 - the one expected failure is the missing column
         raise SystemExit(f"Could not read signal_outcomes ({describe_error(exc)}). The write step needs migration 145 applied first.") from None
     bars = load_bars(repo, settings.default_timeframe, rows)
     found = findings(rows, bars)
+    late = [f for f in found if f.kind == LATE_DAY]
+    yardsticks = stored_yardsticks(repo, settings.default_timeframe, min(parse_ts(f.row["signal_candle_time"]) for f in late)) if late else None
+    found, changes = settle(found, yardsticks, bars)
+
     for line in totals(rows, found):
         print(line)
-
-    late = [f for f in found if f.kind == LATE_DAY]
-    yardsticks = (
-        load_yardsticks(repo, settings, create_provider(settings.market_data_provider), min(parse_ts(f.row["signal_candle_time"]) for f in late))
-        if late else None
-    )
-    if late and yardsticks is None:
-        raise SystemExit("The scanned names could not be read, so the yardsticks cannot be corrected with the results. Nothing written.")
     if yardsticks is not None and not yardsticks.has_index:
-        if writing:
-            raise SystemExit("The index was not read, so the results cannot be corrected together with their index figure. Nothing written.")
-        print("The index was not read this run: its corrected figures are not in this report.")
-    changes = corrections(late, yardsticks, bars) if yardsticks is not None and yardsticks.has_index else {}
+        print(f"Lyra stores no hourly prices for {INDEX_SYMBOL}, so no index figure can be measured again: every US result that was for the wrong day is left as it is.")
+    would_change = sum(1 for f in found if f.kind == LATE_DAY)
+    wrong_day = would_change + sum(1 for f in found if f.kind == NO_INDEX)
+    left = f"{100 * (wrong_day - would_change) / wrong_day:.1f}%" if wrong_day else "none"
+    print(f"Of {wrong_day:,} results for the wrong day, the write would change {would_change:,} in {len(changes):,} rows and leave {left} of them.")
 
-    if args.out and not writing:
-        write_rows(args.out, found, changes)
-        print(f"{len(found):,} results written to {args.out}")
     if not writing:
-        print(f"Report only: nothing was written. The write step would change {len(late):,} results in {len({str(f.row['id']) for f in late}):,} rows.")
+        if args.out:
+            write_rows(args.out, found, changes)
+            print(f"{len(found):,} results written to {args.out}")
+        print(f"Report only: nothing was written. To write, pass --expect {would_change}.")
         return
-    kept_now, changed = apply(repo, rows, found, changes, datetime.now(timezone.utc))
-    print(f"Kept the figures of {kept_now:,} rows as they were. Changed {len(late):,} results in {changed:,} rows.")
+    if args.expect != would_change:
+        raise SystemExit(f"The report said {args.expect:,} results and this run would change {would_change:,}. Nothing written: run the report again.")
+    kept_now, changed = apply(repo, rows, changes, datetime.now(timezone.utc))
+    print(f"Kept the figures of {kept_now:,} rows as they were. Changed {would_change:,} results in {changed:,} rows.")
+
+
+def run() -> None:
+    """main(), with no traceback: the log is public."""
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - said in one line, without the request it failed on
+        raise SystemExit(f"Outcome day fix failed: {describe_error(exc)}") from None
 
 
 if __name__ == "__main__":
-    main()
+    run()

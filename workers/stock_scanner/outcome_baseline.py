@@ -83,6 +83,14 @@ class CloseSeries:
             return None
         return (last / first - 1) * 100
 
+    def time_after(self, start: datetime, bars: int) -> datetime | None:
+        """When the `bars`-th bar after the bar at `start` happened; None until it has. How results were read
+        before the day fix, kept for the results that still stand as they were read then."""
+        index = bisect_right(self.times, start) - 1
+        if index < 0 or self.times[index] != start or index + bars >= len(self.times):
+            return None
+        return self.times[index + bars]
+
     def time_on_day(self, symbol: str, start: datetime, days: int) -> datetime | None:
         """When the price `days` trading days after the bar at `start` was made, as the labels read it
         (outcome_days.py); None until it can be read, and for a `start` that is not one of this name's priced bars."""
@@ -129,11 +137,21 @@ class Yardsticks:
         return self._averages[window]
 
     def fields(self, symbol: str, start: datetime, own: CloseSeries | None = None) -> dict[str, float | None]:
-        """`own` is the setup's own closes, for a name that is no longer scanned: its window is still its own."""
+        """The yardsticks to the price each result is read from by the calendar (outcome_days.py).
+
+        `own` is the setup's own closes, for a name that is no longer scanned: its window is still its own.
+        """
         own = self._names.get(symbol) or (own if is_us_name(symbol) else None)
+        return self._fields(own, start, {h: own.time_on_day(symbol, start, days) if own else None for h, days in self._horizons.items()})
+
+    def fields_by_count(self, symbol: str, start: datetime, bars: Mapping[str, int]) -> dict[str, float | None]:
+        """The yardsticks to the price a result was read from before the day fix: so many hourly bars on."""
+        own = self._names.get(symbol)
+        return self._fields(own, start, {h: own.time_after(start, count) if own else None for h, count in bars.items()})
+
+    def _fields(self, own: CloseSeries | None, start: datetime, ends: Mapping[str, datetime | None]) -> dict[str, float | None]:
         fields: dict[str, float | None] = {}
-        for horizon, days in self._horizons.items():
-            end = own.time_on_day(symbol, start, days) if own else None
+        for horizon, end in ends.items():
             # A split inside the setup's own window makes its return wrong, so it is compared with nothing.
             if own is None or end is None or own.split_between(start, end):
                 scan = held = None

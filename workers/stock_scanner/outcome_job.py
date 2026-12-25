@@ -6,8 +6,10 @@ Everything here is deterministic and engine-owned: returns come from the SAME st
 candles the score used (`stock_candles`), medians from `outcome_engine`. A result is read at
 the setup's own hour on the Nth day its exchange trades (`outcome_days`), never by counting
 hourly prices: a day that closes early has fewer of them. Signals inside the window are
-re-labeled every night (upsert) so horizons fill in as days pass; once all horizons resolve
-the numbers stop changing forever.
+looked at every night so horizons fill in as days pass, but a figure that is already saved is
+written back exactly as it was saved: only a result with no figure yet is read. So results
+read the old way, before the day fix, stand until a step someone approved changes them
+(`outcome_day_fix`), and each stored row names the results that were read by the calendar.
 
 Run: python -m workers.stock_scanner.outcome_job (scheduled by nightly-maintenance.yml).
 Backfill: OUTCOME_LOOKBACK_DAYS=365 (outcome-backfill.yml, run by hand) labels older setups and
@@ -22,7 +24,7 @@ from bisect import bisect_left
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from statistics import median
-from typing import Any
+from typing import Any, Mapping
 
 from workers.stock_scanner.call_outcomes import label_calls
 from workers.stock_scanner.config import Settings, load_settings
@@ -31,7 +33,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_data import MarketDataProvider, create_provider
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.outcome_baseline import INDEX_SYMBOL, CloseSeries, Yardsticks, is_us_name
-from workers.stock_scanner.outcome_days import HORIZON_DAYS, price_time_on_day
+from workers.stock_scanner.outcome_days import HORIZON_DAYS, marked, price_time_on_day, read_by_day
 from workers.stock_scanner.outcome_engine import (
     WIN_THRESHOLD_PCT,
     OutcomeResult,
@@ -50,13 +52,13 @@ LOGGER = get_logger("stock_scanner.outcome_job")
 # only costs rows read, not rows written.
 LOOKBACK_DAYS = 125
 LABELED_STATUSES: tuple[str, ...] = ("strong_setup", "watchlist_setup")
-# A full US day has 7 hourly prices. These counts no longer decide which price a result is read from
-# (outcome_days.py does, by the exchange's calendar): they only say when a setup is old enough to label at
-# all, and how far max upside and drawdown look.
+# A full US day has 7 hourly prices. These counts no longer decide which price a new result is read from
+# (outcome_days.py does, by the exchange's calendar). They say when a setup is old enough to label at all, how
+# far max upside and drawdown look, and which price a result saved before the day fix was read from.
 HORIZONS_BARS = {"1d": 7, "5d": 35, "20d": 140, "60d": 420}
 MIN_BARS_TO_LABEL = HORIZONS_BARS["1d"]
-# How the results in a stored row were measured.
-MEASURED_BY = {"rule": "trading_days", **HORIZON_DAYS}
+# A stored outcome's key: symbol, the signal's candle time, signal type, signal status.
+Key = tuple[str, datetime, str, str]
 # Only follow up on recent signals so a first-ever backfill can't spam months of history.
 FOLLOWUP_MAX_AGE_DAYS = 14
 # A busy fortnight holds hundreds of resolved setups: send the strongest few, one per symbol.
@@ -105,13 +107,68 @@ def returns_by_trading_day(
     return returns
 
 
+def outcome_key(row: Mapping[str, Any]) -> Key:
+    return (str(row["symbol"]), parse_ts(row["signal_candle_time"]), str(row["signal_type"]), str(row["signal_status"]))
+
+
+def saved_by_key(rows: list[dict[str, Any]]) -> dict[Key, dict[str, Any]]:
+    """Saved outcomes, each under its key."""
+    return {outcome_key(row): row for row in rows}
+
+
+def standing_results(
+    symbol: str, start: datetime, entry_price: float, priced: tuple[list[datetime], list[float]], old: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """Each result as it will stand, and the row's marker: a figure already saved stays exactly as saved, and a
+    result with no figure yet is read by the calendar and named in the marker as read that way."""
+    fresh = returns_by_trading_day(symbol, start, entry_price, priced)
+    marker = old.get("sample_horizon_bars") if old else None
+    by_day = read_by_day(marker)
+    results: dict[str, Any] = {}
+    for horizon in HORIZON_DAYS:
+        name = f"return_{horizon}"
+        if old and old.get(name) is not None:
+            results[name] = float(old[name])
+            continue
+        results[name] = fresh[name]
+        if fresh[name] is not None:
+            by_day.add(horizon)
+    results["sample_horizon_bars"] = marked(marker, by_day, HORIZONS_BARS)
+    return results
+
+
+def standing_yardsticks(
+    yardsticks: Yardsticks, symbol: str, start: datetime, marker: object, old: Mapping[str, Any] | None
+) -> dict[str, float | None]:
+    """The yardstick fields for one row. A yardstick already saved stays exactly as saved. An empty one is measured
+    over the hours its result was read over: by the calendar if the marker says so or the result is not read yet,
+    by the old count of hourly prices if the result was saved before the day fix."""
+    by_day = read_by_day(marker)
+    by_calendar = yardsticks.fields(symbol, start)
+    by_count: dict[str, float | None] | None = None
+    fields: dict[str, float | None] = {}
+    for horizon in HORIZON_DAYS:
+        source = by_calendar
+        if horizon not in by_day and old and old.get(f"return_{horizon}") is not None:
+            if by_count is None:
+                by_count = yardsticks.fields_by_count(symbol, start, HORIZONS_BARS)
+            source = by_count
+        for name in (f"scan_return_{horizon}", f"index_return_{horizon}"):
+            if name in source:  # the index fields are absent when the index was not read
+                fields[name] = old[name] if old and old.get(name) is not None else source[name]
+    return fields
+
+
 def label_outcomes(
     repo: SupabaseRepository,
     settings: Settings,
     now: datetime | None = None,
     window_days: int = LOOKBACK_DAYS,
+    saved: Mapping[Key, Mapping[str, Any]] | None = None,
 ) -> tuple[list[OutcomeResult], list[dict[str, Any]]]:
     """Compute forward returns for every labelable setup in the window.
+
+    `saved` is what is stored for the window already (read here when not given): a saved figure is kept.
 
     Returns (outcomes, followup_candidates) where followup_candidates carry the raw
     signal rows whose 5d horizon has resolved recently enough to message about.
@@ -120,6 +177,8 @@ def label_outcomes(
         now = datetime.now(timezone.utc)
     since = now - timedelta(days=window_days)
     timeframe = settings.default_timeframe
+    if saved is None:
+        saved = saved_by_key(repo.load_saved_outcomes(since))
 
     signals = repo.load_signals_for_outcomes(since, LABELED_STATUSES, timeframe)
     if not signals:
@@ -170,11 +229,8 @@ def label_outcomes(
             candles_after=candles_after,
             horizons_bars=HORIZONS_BARS,
         )
-        outcome = replace(
-            outcome,
-            **returns_by_trading_day(symbol, candle_time, float(entry.close), priced_by_symbol[symbol]),
-            sample_horizon_bars=MEASURED_BY,
-        )
+        old = saved.get((symbol, candle_time, str(row["signal_type"]), str(row["signal_status"])))
+        outcome = replace(outcome, **standing_results(symbol, candle_time, float(entry.close), priced_by_symbol[symbol], old))
         outcomes.append(outcome)
 
         if outcome.return_5d is not None and candle_time >= followup_age_floor:
@@ -219,12 +275,20 @@ def load_yardsticks(
     return Yardsticks(scanned, index, HORIZON_DAYS)
 
 
-def outcome_records(outcomes: list[OutcomeResult], yardsticks: Yardsticks | None) -> list[dict[str, Any]]:
-    """The rows to store: each outcome, with its yardsticks where there are any."""
-    return [
-        {**outcome.to_record(), **(yardsticks.fields(outcome.symbol, outcome.signal_candle_time) if yardsticks else {})}
-        for outcome in outcomes
-    ]
+def outcome_records(
+    outcomes: list[OutcomeResult], yardsticks: Yardsticks | None, saved: Mapping[Key, Mapping[str, Any]] | None = None
+) -> list[dict[str, Any]]:
+    """The rows to store: each outcome, with its yardsticks where there are any. `saved` is what is stored already."""
+    saved = saved or {}
+    records = []
+    for outcome in outcomes:
+        old = saved.get((outcome.symbol, outcome.signal_candle_time, outcome.signal_type, outcome.signal_status))
+        measured = (
+            standing_yardsticks(yardsticks, outcome.symbol, outcome.signal_candle_time, outcome.sample_horizon_bars, old)
+            if yardsticks else {}
+        )
+        records.append({**outcome.to_record(), **measured})
+    return records
 
 
 def older_outcomes(repo: SupabaseRepository) -> list[dict[str, Any]]:
@@ -236,12 +300,22 @@ def older_outcomes(repo: SupabaseRepository) -> list[dict[str, Any]]:
         return []
 
 
+OLDER_KEYS = ("symbol", "signal_candle_time", "signal_type", "signal_status", "signal_score")
+
+
 def older_yardstick_records(rows: list[dict[str, Any]], yardsticks: Yardsticks) -> list[dict[str, Any]]:
     """Yardsticks for stored outcomes whose signal row is pruned, so they can no longer be labelled again.
 
-    Only the key, the score the table requires and the yardsticks: the stored returns are not touched.
+    Only the key, the score the table requires and the yardsticks: the stored returns are not touched, and a
+    yardstick the row already has is written back as it is.
     """
-    return [{**row, **yardsticks.fields(str(row["symbol"]), parse_ts(row["signal_candle_time"]))} for row in rows]
+    return [
+        {
+            **{key: row[key] for key in OLDER_KEYS},
+            **standing_yardsticks(yardsticks, str(row["symbol"]), parse_ts(row["signal_candle_time"]), row.get("sample_horizon_bars"), row),
+        }
+        for row in rows
+    ]
 
 
 def _format_pct(value: float | None) -> str:
@@ -395,7 +469,10 @@ def main() -> None:
             repo.finish_run(run_id, status="skipped")
             return
 
-        outcomes, followup_candidates = label_outcomes(repo, settings, window_days=window_days)
+        now = datetime.now(timezone.utc)
+        # What is stored already. Without it a saved figure could be written over, so a failed read fails the run.
+        standing = saved_by_key(repo.load_saved_outcomes(now - timedelta(days=window_days)))
+        outcomes, followup_candidates = label_outcomes(repo, settings, now=now, window_days=window_days, saved=standing)
         if backfill:
             followup_candidates = []  # history is for the record, never a message
         # A backfill also measures stored outcomes that no longer have a signal row to label from.
@@ -404,7 +481,7 @@ def main() -> None:
         yardsticks = (
             load_yardsticks(repo, settings, create_provider(settings.market_data_provider), min(starts)) if starts else None
         )
-        saved = repo.save_signal_outcomes(outcome_records(outcomes, yardsticks))
+        saved = repo.save_signal_outcomes(outcome_records(outcomes, yardsticks, standing))
         if older and yardsticks:
             relabelled = {(o.symbol, o.signal_candle_time, o.signal_type, o.signal_status) for o in outcomes}
             older = [

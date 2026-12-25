@@ -7,8 +7,8 @@
 --   { "kept_at": "...", "figures": { "return_5d": ..., "scan_return_5d": ..., "index_return_5d": ..., ... } }
 -- so every figure can be put back exactly (the statement is in that file's header).
 --
--- Null on every row until that step runs, and on every row it never touches. The nightly job does not write
--- this column, so its upsert leaves it alone. About 300 bytes on a few thousand rows.
+-- Null on every row until that step runs, and on every row it does not change. The nightly job does not write
+-- this column, so its upsert leaves it alone. About 400 bytes a row it changes: a few thousand rows at most.
 --
 -- Additive + idempotent: one nullable column, no row altered, dropped or rewritten, no policy touched.
 -- Safe to leave unapplied: nothing reads it but the write step, which stops and says so without it.
