@@ -162,7 +162,7 @@ describe('Practice trading', () => {
   it('says when a share with no price is counted at its entry price, and gives no change for it', () => {
     const held = { symbol: 'NWRB', quantity: 2, avgEntryPrice: 10, currentPrice: 10, marketValue: 20, unrealisedPnl: 0, unrealisedPnlPct: 0, priceMissing: true };
     const { container } = render(<SimplePractice account={{ ...traded(), positions: [held as PaperAccountSummary['positions'][number]] }} />);
-    expect(container.textContent).toContain('A price is missing. That position is valued at entry.');
+    expect(container.textContent).toContain('A price is missing, so that position is valued at entry');
     expect(container.textContent).toContain('US$101,240.00');
     expect(container.textContent).not.toContain('since you started');
   });

@@ -480,7 +480,7 @@ export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, s
             {benchmarkLoading
               ? <div className="flex items-center gap-2 py-6 justify-center text-ink-dim">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-pending border-t-transparent" />
-                  <span className="text-xs">Fetching live market data…</span>
+                  <span className="text-xs">Fetching market data…</span>
                 </div>
               : <BenchmarkChart benchmarks={benchmarks} equityCurve={equityCurve} startingEquity={startingEquity} />
             }

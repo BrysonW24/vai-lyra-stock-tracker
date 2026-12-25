@@ -33,7 +33,7 @@ export function SimplePractice({ account }: { account: PaperAccountSummary | nul
   // A share with no price is counted at what it was bought for, so the change is not a measurement: as on the page, it is left out.
   const missing = account.positions.some((position) => position.priceMissing);
   const change = missing ? null : practiceChange(account);
-  const notes = [...(missing ? ['A price is missing. That position is valued at entry.'] : []), ...rateSourceWords(account.rates)];
+  const notes = [...(missing ? ['A price is missing, so that position is valued at entry'] : []), ...rateSourceWords(account.rates)];
   return (
     <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Pretend money" href="/paper-bot" linkLabel="Open practice trading">
       <div className="pb-2">
