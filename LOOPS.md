@@ -1023,6 +1023,9 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                             moves, diverging pairs, quotable changes, what is not current
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
+                       one publisher nothing could be read from (sources_down): its charts are set aside,
+                         9 in 10 of the rest must be current, and the read names it; only one a day,
+                         never Yahoo, and never under 90 charts
                        under 9 in 10 current charts: stored anyway, then the run fails -> failure pager
                        connections (connections.py, lyra-harness/connections.json): fixed links and routes,
                          rank strength by day, week and month, times out of times against the usual rate,

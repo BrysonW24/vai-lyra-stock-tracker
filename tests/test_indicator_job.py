@@ -510,6 +510,89 @@ def refused_by_the_table(rows: list[dict]) -> list[tuple[str, str, str]]:
             if row[column] is not None and row[column] not in words]
 
 
+def a_day_without(*sources: str, old: tuple[str, ...] = (), lost: int = 0):
+    """Every chart fresh, except: nothing from these sources, a month-old series for these charts, and this
+    many Yahoo charts that no other chart is worked out from not read."""
+    def fetch(registry, members, contract, now, settle):
+        raw, failed = everything_fresh(registry, members, contract, now, settle)
+        used: set[str] = set()
+        for chart in registry["charts"]:
+            key = f"{chart['source']}:{chart['series']}"
+            if chart["source"] in sources:
+                del raw[key]
+            elif chart["id"] in old:
+                raw[key] = walk(3, date(2026, 11, 11))
+            if chart["source"] == "ratio":
+                used |= set(chart["series"].split("/"))
+            if isinstance(chart.get("members"), list):
+                used |= set(chart["members"])
+        spare = [c["series"] for c in registry["charts"] if c["source"] == "yahoo" and not {c["series"], c["id"]} & used]
+        assert lost <= len(spare)
+        for symbol in spare[:lost]:
+            del raw[symbol]
+        return raw, failed
+    return fetch
+
+
+ECB = ("ecb_fx", "ecb_yc")
+
+
+def test_one_publisher_down_is_set_aside_and_named_and_the_rest_must_still_be_nine_in_ten():
+    result = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, old=("AU15", "AU16")))
+    assert result["current"] == 178 and result["needed"] == 162 and result["enough_for_a_read"] is True
+    # 15 currencies, 3 yields, and the 2 charts worked out from those yields.
+    assert result["sources_down"] == [{"source": "European Central Bank", "charts": 20, "set_aside": True}]
+
+    # The rule is not lowered: of the other 180, 18 not current is the most a read allows.
+    assert job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, lost=18))["enough_for_a_read"] is True
+    short = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, lost=19))
+    assert short["current"] == 161 and short["enough_for_a_read"] is False
+
+
+def test_only_one_publisher_is_set_aside_and_every_other_missing_one_counts():
+    result = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, "norges", "treasury", "treasury_real"))
+    assert [(item["source"], item["set_aside"]) for item in result["sources_down"]] == [
+        ("European Central Bank", True), ("US Treasury", False), ("Norges Bank", False)]
+    assert result["needed"] == 162
+
+
+def test_a_source_that_answered_with_old_figures_or_in_part_is_not_down_and_neither_is_yahoo():
+    late = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(old=("AU15", "AU16")))
+    part = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without("ecb_yc"))
+    yahoo = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(lost=21))
+    for result in (late, part, yahoo):
+        assert result["sources_down"] == [] and result["needed"] == 180
+    assert yahoo["current"] == 179 and yahoo["enough_for_a_read"] is False
+
+
+def test_the_newest_stored_session_is_right_when_a_page_ends_inside_a_day():
+    charts = [f"C{n:03}" for n in range(600)]
+    rows = [{"chart_id": chart, "as_of": day, "close": 1.0} for day in ("2026-12-10", "2026-12-11") for chart in charts]
+
+    class Paged(FakeTable):
+        """Rows the order asked for does not settle come back in a different order on every read, as Postgres may."""
+
+        def order(self, column, **_):
+            self.by = [*getattr(self, "by", []), column]
+            return self
+
+        def execute(self):
+            self.db.reads += 1
+            shuffled = random.Random(self.db.reads).sample(rows, len(rows))
+            start, end = self.window
+            return type("R", (), {"data": sorted(shuffled, key=lambda row: [row[c] for c in self.by])[start : end + 1]})()
+
+    class Client(FakeClient):
+        reads = 0
+
+        def table(self, name):
+            return Paged(self, name)
+
+    client = Client()
+    assert job.last_stored(client, date(2026, 12, 12)) == {chart: "2026-12-11" for chart in charts}
+    assert client.reads >= 2
+
+
 def lunar_new_year(registry, members, contract, now, settle):
     """Every chart fresh but Shanghai's and Hong Kong's, which last traded eight weekdays ago."""
     raw, failed = everything_fresh(registry, members, contract, now, settle)

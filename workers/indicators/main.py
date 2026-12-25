@@ -52,10 +52,11 @@ def scan_list(client: Any) -> list[str]:
 
 def stored_latest(client: Any, today: date) -> dict[str, tuple[str, float | None]]:
     """Each chart's newest stored session in the last few days and the close stored with it: a bar already
-    stored is not new, and its close is what the settle check compares against."""
+    stored is not new, and its close is what the settle check compares against. The order must name both parts of
+    the key: rows of one day have no order of their own, so a page break inside a day could skip or repeat one."""
     since = (today - timedelta(days=LOOK_BACK_FOR_STORED)).isoformat()
     newest: dict[str, tuple[str, float | None]] = {}
-    query = lambda: client.table(DAYS_TABLE).select("chart_id,as_of,close").gte("as_of", since).order("as_of")  # noqa: E731
+    query = lambda: client.table(DAYS_TABLE).select("chart_id,as_of,close").gte("as_of", since).order("as_of").order("chart_id")  # noqa: E731
     for row in every_row(query):
         if row["as_of"] > newest.get(row["chart_id"], ("", None))[0]:
             newest[row["chart_id"]] = (row["as_of"], row.get("close"))
@@ -139,7 +140,9 @@ def run(client: Any, now: datetime, *, fetch=fetch_all, then: Callable[..., dict
         "rows_refused": refused,
         "not_current": summary["not_current"],
         "not_read": sorted(failed),
+        "needed": summary["needed"],
         "enough_for_a_read": summary["enough_for_a_read"],
+        "sources_down": summary["sources_down"],
         "exchanges_closed": summary["exchanges_closed"],
         "settle": settle,
     }
@@ -171,6 +174,9 @@ def main() -> None:
         print(f"::warning::{settle['differs']} of {settle['checked']} stored closes differ from today's fetch: {', '.join(settle['charts'])}")
     for item in result["exchanges_closed"]:
         print(f"::notice::exchange {item['exchange']} {item['status']}: last traded {item['last_session']}, due {item['expected']}")
+    for item in result["sources_down"]:
+        print(f"::warning::nothing could be read from {item['source']}: {item['charts']} charts missing"
+              + (f", set aside, so a read needs {result['needed']}" if item["set_aside"] else ""))
     if result["not_current"]:
         names = ", ".join(f"{item['chart']} ({item['why']})" for item in result["not_current"])
         print(f"::warning::{len(result['not_current'])} of {result['charts']} charts not current: {names}")
@@ -183,7 +189,7 @@ def main() -> None:
     if result["rows_refused"]:
         print(f"::error::the database refused the row of {len(result['rows_refused'])} charts, every other row is stored: {', '.join(result['rows_refused'])}")
     if not result["enough_for_a_read"]:
-        print(f"::error::only {result['current']} of {result['charts']} charts current: no read today")
+        print(f"::error::only {result['current']} of {result['charts']} charts current and a read needs {result['needed']}: no read today")
     if result["rows_refused"] or not result["enough_for_a_read"]:
         raise SystemExit(1)  # the operator is told through the workflow's failure pager
 
