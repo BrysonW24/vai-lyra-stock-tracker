@@ -89,16 +89,29 @@ describe('the goal question in setup', () => {
     render(<GoalQuestion onNext={() => {}} />);
     const card = within(await screen.findByRole('region', { name: 'Your goal' }));
     expect(card.getByText('Type a target and a date to see what it needs')).toBeTruthy();
-    expect((card.getByLabelText('By') as HTMLInputElement).placeholder).toBe('Month and year');
+    expect((card.getByLabelText('By') as HTMLInputElement).placeholder).toBe('e.g. Dec 2034');
     expect(card.getAllByRole('radio').map((choice) => choice.textContent)).toEqual(['An amount', 'A rate a year']);
     expect(card.queryByLabelText('Deepest fall you would sit through')).toBeNull();
     // Nothing has been worked out yet, so there is no arithmetic to speak of.
-    expect(screen.queryByText('Arithmetic on your four answers.')).toBeNull();
+    expect(screen.queryByText(/^Arithmetic on/)).toBeNull();
     await typeAGoal();
     expect(card.getByRole('region', { name: 'What it needs' })).toBeTruthy();
     expect(card.getByText('Arithmetic on your four answers.')).toBeTruthy();
     expect(card.getByText('Not a forecast.')).toBeTruthy();
     expect(card.queryByText('Type a target and a date to see what it needs')).toBeNull();
+  });
+
+  it('says "four answers" only once all four boxes are filled', async () => {
+    render(<GoalQuestion onNext={() => {}} />);
+    await screen.findByLabelText('Target');
+    type('Target', '120000');
+    expect(screen.getByText('Add a date to see the yearly growth it needs.')).toBeTruthy();
+    expect(screen.getByText('Arithmetic on your answers.')).toBeTruthy();
+    expect(screen.queryByText('Arithmetic on your four answers.')).toBeNull();
+    await typeAGoal();
+    expect(screen.getByText('Arithmetic on your four answers.')).toBeTruthy();
+    type('Have now', '');
+    expect(screen.getByText('Arithmetic on your answers.')).toBeTruthy();
   });
 
   it('saves the goal and the limit, never the currency an account already has, then leads on', async () => {

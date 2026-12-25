@@ -312,7 +312,7 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
         {plan ? (
           <GoalAnswer plain plan={plan.plan} read={plan.read} />
         ) : (
-          <EmptyState icon={Flag} group="research" line={!currency ? 'Choose your currency to start' : rate ? 'Type a yearly rate and a date to see what it comes to' : 'Type a target and a date to see what it needs'} />
+          <EmptyState icon={Flag} line={!currency ? 'Choose your currency to start' : rate ? 'Type a yearly rate and a date to see what it comes to' : 'Type a target and a date to see what it needs'} />
         )}
         <fieldset disabled={!currency || busy} className="grid min-w-0 gap-[16px] px-[16px] pb-[16px]">
           <Segmented<GoalKind>
@@ -325,14 +325,14 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
           />
           <div className="grid grid-cols-2 items-start gap-[12px]">
             <TextField label={rate ? 'Growth a year' : 'Target'} placeholder={rate ? 'e.g. 8%' : 'e.g. 120,000'} inputMode="decimal" {...box('target')} />
-            <TextField label="By" placeholder="Month and year" {...box('by')} />
+            <TextField label="By" placeholder="e.g. Dec 2034" {...box('by')} />
             <TextField label="Have now" placeholder="e.g. 5,000" inputMode="decimal" {...box('haveNow')} />
             <TextField label="Add a month" placeholder="e.g. 400" inputMode="decimal" {...box('addMonthly')} />
           </div>
         </fieldset>
         {plan ? (
           <div className="px-[16px] pb-[16px]">
-            <p className="text-small text-ink-3">Arithmetic on your four answers.</p>
+            <p className="text-small text-ink-3">{BOXES.every((name) => draft[name].trim()) ? 'Arithmetic on your four answers.' : 'Arithmetic on your answers.'}</p>
             <p className="text-small text-ink-3">Not a forecast.</p>
           </div>
         ) : null}
