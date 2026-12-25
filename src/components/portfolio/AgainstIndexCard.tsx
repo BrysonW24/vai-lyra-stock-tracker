@@ -29,7 +29,7 @@ const INDEX = 'S&P 500';
 const LINKS = 3;
 
 /** The lines under a picture, one sentence to a line, and the holdings a reader can open to add what is missing. */
-function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
+export function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
   if (facts.length === 0 && open.length === 0) return null;
   return (
     <div className="mt-[8px]">

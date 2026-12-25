@@ -35,11 +35,13 @@ describe('row 499 tablet onboarding', () => {
     }
   });
 
-  it('holds the setup row until the quick tour closes', async () => {
-    render(<><ProductTour /><GettingStartedBanner waitForTour /></>);
+  it('has the setup row in place under the quick tour, so closing the tour moves nothing', () => {
+    render(<><ProductTour /><GettingStartedBanner /></>);
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.queryByText('Finish setting up')).toBeNull();
+    const row = screen.getByText('Finish setting up').closest('summary');
+    expect(row?.className).toContain('min-h-11');
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }));
-    expect((await screen.findByText('Finish setting up')).closest('summary')?.className).toContain('min-h-11');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Finish setting up').closest('summary')).toBe(row);
   });
 });
