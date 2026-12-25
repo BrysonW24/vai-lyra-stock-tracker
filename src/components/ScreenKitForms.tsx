@@ -204,7 +204,7 @@ type SwitchEnd =
     };
 
 /**
- * A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green
+ * A setting that is on or off: its name, at most one muted line (it wraps where it does not fit, never cut), and the switch. Blue when on: green
  * means up. As the renders' .srow: 52px high, the name 16px medium, the muted line 12px. `icon` puts a
  * 36px tile first. Use `mark` for custom artwork and `action` for a word in place of the switch.
  */
@@ -215,7 +215,7 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
       {mark ?? (icon ? <IconTile icon={icon} group={group} row /> : null)}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-ink">{name}</span>
-        {second ? <span className="block truncate text-xs text-ink-3">{second}</span> : null}
+        {second ? <span className="block break-words text-xs text-ink-3">{second}</span> : null}
       </span>
       {'action' in props ? (
         <TextAction label={props.action.label} href={props.action.href} onClick={props.action.onClick} />
