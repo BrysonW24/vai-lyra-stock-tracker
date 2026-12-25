@@ -118,6 +118,7 @@ const lineTone = (tone: keyof typeof TONE = 'flat') => (tone === 'flat' ? 'text-
 export function HeadlineFigure({
   label,
   value,
+  valueTone,
   unit,
   tags,
   change,
@@ -129,6 +130,8 @@ export function HeadlineFigure({
   /** Leave out where the figure names itself ("4 watching"). */
   label?: string;
   value: string;
+  /** Where the figure is itself a rise or a fall ("+9.6%" ahead). Leave out for ink. */
+  valueTone?: keyof typeof TONE;
   /** A word after the figure, as in "4 watching". */
   unit?: string;
   /** Tags after the figure, such as `<Tag kind="caution">1 near your level</Tag>`. */
@@ -136,7 +139,7 @@ export function HeadlineFigure({
   change?: string;
   tone?: keyof typeof TONE;
   lines?: FigureLine[];
-  note?: string;
+  note?: ReactNode;
   /**
    * Words that say what the figure means, right under it: the renders' `.hero .sub`, 16px at 600 in
    * ink-2 ("0 of 7 gates met", "All 99 scored on the last scan"). Not a change, so not toned.
@@ -147,7 +150,7 @@ export function HeadlineFigure({
     <span className="block">
       {label ? <span className={`block ${kitLabelClass}`}>{label}</span> : null}
       <span className={`${label ? 'mt-[2px] ' : ''}flex flex-wrap items-baseline gap-x-[8px] gap-y-[4px]`}>
-        <span className="min-w-0 break-words font-mono text-figure font-bold leading-[1.1] tracking-[-0.02em] tabular-nums text-ink">{value}</span>
+        <span className={`min-w-0 break-words font-mono text-figure font-bold leading-[1.1] tracking-[-0.02em] tabular-nums ${valueTone && valueTone !== 'flat' ? TONE[valueTone] : 'text-ink'}`}>{value}</span>
         {unit ? <span className="mr-[4px] text-body font-semibold text-ink">{unit}</span> : null}
         {tags}
       </span>
@@ -186,6 +189,8 @@ export function PlainRow({
   progress,
   tall = false,
   valueNote,
+  valueNoteTone,
+  strong = false,
   mark,
 }: {
   name: string;
@@ -197,6 +202,10 @@ export function PlainRow({
    * name, beside it. Drawn only with a value.
    */
   valueNote?: string;
+  /** Green or red for a note that is itself a move, as chart-candles-v3.html draws "+2.5% on the day" under a close. Quiet without it. */
+  valueNoteTone?: keyof typeof TONE;
+  /** The value at 16px and semibold in ink, as chart-candles-v3.html draws a day's prices: for a row whose figure is what it is for. */
+  strong?: boolean;
   /**
    * A small picture before the value, as ticker-v3.html draws a line or a row of check dots beside a
    * figure: pass `<Spark />` or `<CheckDots />` from ScreenKitCharts. Drawn only with a value.
@@ -246,6 +255,7 @@ export function PlainRow({
 )) {
   const tiled = Boolean(icon) || number !== undefined;
   const big = tiled || tall;
+  const figure = `font-mono tabular-nums ${strong ? 'text-[16px] font-semibold leading-6' : 'text-sm'} ${strong && tone === 'flat' ? 'text-ink' : TONE[tone]}`;
   // With a note or a picture the value is its own column at the right, and the second line stays under the name.
   const column = Boolean(value) && (Boolean(valueNote) || Boolean(mark));
   const text = (
@@ -259,8 +269,8 @@ export function PlainRow({
           <span className="flex shrink-0 items-center gap-[10px]">
             {mark}
             <span className="text-right">
-              <span className={`block font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span>
-              {valueNote ? <span className="block text-xs text-ink-3">{valueNote}</span> : null}
+              <span className={`block ${figure}`}>{value}</span>
+              {valueNote ? <span className={`block text-xs ${valueNoteTone && valueNoteTone !== 'flat' ? TONE[valueNoteTone] : 'text-ink-3'}`}>{valueNote}</span> : null}
             </span>
           </span>
         </span>
@@ -269,7 +279,7 @@ export function PlainRow({
           <span className="flex items-baseline justify-between gap-3">
             {/* 16px by pixels: on the 15px root, `text-base` paints 15px. */}
             <span className={`min-w-0 break-words font-semibold text-ink ${big ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
-            {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
+            {value ? <span className={`shrink-0 ${figure}`}>{value}</span> : null}
           </span>
           {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
         </>
@@ -503,10 +513,12 @@ export function ScoreChip({
 // `muted` is the renders' .tag.mut (the well, ink-2: 6.45:1 light, 9.26:1 dark): Not met, Inactive, Sample.
 // `plain` is the render kit's .tag.plain (kit v1.3): the same well and ink-2 with a hairline round it, for
 // words that are read and never tapped, such as a reason. The hairline keeps it a chip on a panel in dark.
+// `bad` is the theme page's red tag (quantum-second-2026-12-25.html): a date missed, a claim in dispute.
 const TAG = {
   info: 'bg-blue-tint text-blue-info',
   good: 'bg-positive-tint text-positive',
   caution: 'bg-accent-tint text-accent',
+  bad: 'bg-negative-tint text-negative-soft',
   muted: 'bg-well text-ink-2',
   plain: 'bg-well text-ink-2 ring-1 ring-inset ring-line-strong',
 } as const;
@@ -1254,8 +1266,10 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * draws "Remove from this list". `value` is a figure before the arrow, with `valueNote` small under it.
  * `number` starts the row with the numbered dot that marks it on the chart above, as ticker-v3.html draws
  * What is new; null leaves the dot's width empty, so a row with no dot lines up with the rows that have one.
+ * `whole` shows every word of both lines, on as many lines as they need. `valueUnder` puts the figure on the small
+ * line, so a long title has the row's full width.
  */
-export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number }: { title: string; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
+export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number, whole = false, valueUnder = false }: { /** The figure sits at the end of the small line, not beside the title. */ valueUnder?: boolean; title: string; /** Show every word: nothing is cut to two lines. */ whole?: boolean; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
   const inside = (
     <>
       {number === undefined ? null : number === null ? (
@@ -1269,15 +1283,23 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
       {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <LogoTile symbol={symbol} /> : null}
       <span className="min-w-0 flex-1">
         {/* The number takes room from the words, so on a small phone they go onto another line and none are cut. */}
-        <span className={`${number === undefined ? 'line-clamp-2' : 'line-clamp-3'} text-body font-semibold leading-[1.3] text-ink`}>{title}</span>
-        {meta ? <span className={`block ${number === undefined && !metaWraps ? 'truncate' : 'break-words'} text-xs text-ink-3`}>{meta}</span> : null}
+        <span className={`${whole ? 'block break-words' : number === undefined ? 'line-clamp-2' : 'line-clamp-3'} text-body font-semibold leading-[1.3] text-ink`}>{title}</span>
+        {valueUnder && value ? (
+          <span className="mt-[2px] flex flex-wrap items-end gap-x-[12px]">
+            <span className="min-w-0 grow basis-[140px] break-words text-xs text-ink-3">{meta}</span>
+            <span data-headline-value className="ml-auto shrink-0 whitespace-nowrap text-body font-semibold tabular-nums text-ink">
+              {value}
+              {valueNote ? <span className="text-xs font-normal text-ink-3">{` ${valueNote}`}</span> : null}
+            </span>
+          </span>
+        ) : meta ? <span className={`block ${number === undefined && !whole && !metaWraps ? 'truncate' : 'break-words'} text-xs text-ink-3`}>{meta}</span> : null}
       </span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
           <Tag kind={tag.kind}>{tag.label}</Tag>
         </span>
       ) : null}
-      {value ? (
+      {value && !valueUnder ? (
         <span data-headline-value className="shrink-0 text-right text-body font-semibold tabular-nums text-ink">
           {value}
           {valueNote ? <span className="block text-xs font-normal text-ink-3">{valueNote}</span> : null}

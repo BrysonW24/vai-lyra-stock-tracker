@@ -5,8 +5,9 @@ import type { NewItem } from '@/components/tickers/what-is-new';
 
 /**
  * "What is new" as mockups/ticker-v3.html draws it (frame 1f): one dated list, newest first. Each row is what
- * happened (a contract says who bought and what for), its kind and day under it, the amount at the end where the source gave one, and it opens the
- * filing or the award on its source's own site. Kit pieces only.
+ * happened (a contract says what was bought), its kind, buyer and day under it, the amount at the end where the source gave one, and it opens the
+ * filing or the award on its source's own site. The words wrap and none are cut, and a contract's
+ * amount goes on the small line, so its words have the full width. Kit pieces only.
  *
  * Three of the drawn kinds are read today: an insider's purchase, a US government contract and a scanned US name's
  * latest results. Deals and money raised have no source yet, so they have no row. `numbers` is the dot on the price line each
@@ -19,7 +20,7 @@ export function WhatIsNewCard({ items, numbers = {} }: { items: readonly NewItem
     <div data-testid="ticker-what-is-new">
       <ListCard title="What is new">
         {items.map((item) => (
-          <HeadlineRow key={item.id} number={numbered ? numbers[item.id] ?? null : undefined} title={item.title} meta={item.meta} href={item.href} external value={item.value} valueNote={item.value ? item.valueNote : undefined} />
+          <HeadlineRow key={item.id} number={numbered ? numbers[item.id] ?? null : undefined} title={item.title} meta={item.meta} href={item.href} external whole valueUnder={Boolean(item.purpose)} value={item.value} valueNote={item.value ? item.valueNote : undefined} />
         ))}
       </ListCard>
     </div>

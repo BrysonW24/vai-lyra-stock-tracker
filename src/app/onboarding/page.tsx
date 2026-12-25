@@ -1363,6 +1363,7 @@ export default function OnboardingPage() {
       <FirstAnswers
         state={state}
         device={device}
+        visitor={unsavedNotice}
         held={heldTickers}
         busy={isSaving}
         notice={unsavedNotice ? <NotSignedInNotice /> : undefined}

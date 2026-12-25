@@ -80,7 +80,7 @@ describe('the daily brief on Home', () => {
     expect(bookBriefSentences({ pct: -1.234, session: friday, reporting: null })).toEqual(['Your book fell 1.23% on Friday.']);
     expect(bookBriefSentences({ pct: -0.001, session: friday, reporting: null })).toEqual(['Your book did not move on Friday.']);
     expect(bookBriefSentences({ pct: 0.4, session: { open: true, day: 'today' }, reporting: 2 })).toEqual(['Your book rose 0.40% so far today.', 'Two names you hold report today.']);
-    expect(bookBriefSentences({ pct: 0.4, session: null, reporting: 12 })).toEqual(['Your book rose 0.40% over the last session.', '12 names you hold report today.']);
+    expect(bookBriefSentences({ pct: 0.4, session: null, reporting: 12 })).toEqual(["Your book rose 0.40% over each holding's latest session.", '12 names you hold report today.']);
   });
 
   it("reads today on each name's own market", () => {

@@ -33,6 +33,7 @@ jobs:
         include:
           - { name: Chromium, browsers: chromium, projects: --project=chromium, folder: signed-in-pictures }
           - { name: Safari, browsers: webkit, projects: --project=webkit --project=iphone, folder: signed-in-pictures-safari }
+          - { name: Charts, browsers: chromium webkit, projects: --project=charts --project=charts-iphone --project=charts-safari, folder: signed-in-pictures-charts }
     if: >-
       github.event_name == 'push' ||
       (github.event.action == 'labeled' && github.event.label.name == 'pictures') ||

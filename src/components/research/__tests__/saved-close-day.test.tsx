@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a> }));
 
 import { ResearchQueueView, type CurrentSnapshot } from '@/components/research/ResearchQueueView';
-import { toggleSave } from '@/lib/research-queue';
+import { SaveButton } from '@/components/research/SaveButton';
+import { loadQueue, toggleSave } from '@/lib/research-queue';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 // The screen checks a close against the clock, so the clock is held at the morning this price was read: Thu 17 Dec, 9:30am Sydney.
@@ -71,4 +72,39 @@ describe('/saved close day', () => {
     expect(screen.getByText('Fri 4 Dec close')).toBeTruthy();
     expect(screen.queryByText(/^Now/)).toBeNull();
   });
+});
+
+describe('the day a saved price was from', () => {
+  const show = (item: Partial<Parameters<typeof toggleSave>[0]>, current: Record<string, CurrentSnapshot> = read) => {
+    // Tapped on Sunday 13 December in Sydney.
+    toggleSave({ symbol: 'AAA', kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: '2026-12-13T01:00:00Z', ...item });
+    return render(<ResearchQueueView current={current} watchlist={[]} mode="solo" />).container.textContent;
+  };
+
+  it("names the price's own session, not the day of the tap", () => {
+    const text = show({ savedPriceDay: '2026-12-11', savedPriceFinal: true, savedScoreDay: '2026-12-11' });
+    expect(text).toContain('When saved, Fri 11 Dec close');
+    expect(text).toContain('score 60 · $100');
+  });
+
+  it('gives no day to a save from before the day was kept', () => {
+    expect(show({})).toMatch(/When saved(?!,)/);
+  });
+
+  it('says which close the score counts to beside a price from an open session', () => {
+    expect(show({ savedPriceDay: '2026-12-11', savedPriceFinal: false, savedScoreDay: '2026-12-10' })).toContain('When saved, Fri 11 Dec sessionscore 60 (Thu 10 Dec close) · $100');
+    cleanup();
+    window.localStorage.clear();
+    expect(show({}, { AAA: { ...read.AAA!, priceFinal: false, scoreDay: '2026-12-15' } })).toContain('score 72 (Tue 15 Dec close)');
+  });
+});
+
+it("keeps the day of the price and the score with a save, and none when they are not known", () => {
+  render(<SaveButton symbol="AMD" price={100} score={60} priceDay="2026-12-11" priceFinal scoreDay="2026-12-11" />);
+  fireEvent.click(screen.getByRole('button'));
+  expect(loadQueue()[0]).toMatchObject({ symbol: 'AMD', savedPriceDay: '2026-12-11', savedPriceFinal: true, savedScoreDay: '2026-12-11' });
+  cleanup();
+  render(<SaveButton symbol="MSFT" price={100} score={60} />);
+  fireEvent.click(screen.getByRole('button'));
+  expect(loadQueue()[0]).not.toHaveProperty('savedPriceDay');
 });

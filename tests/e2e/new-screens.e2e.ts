@@ -1,3 +1,4 @@
+import { FEW, serveFlags } from '../signed-in/flags-sample';
 import type { Locator, Page } from '@playwright/test';
 import { measureMobile, CONTROL_FLOOR_PX, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { testScore, type ScoreTestRow } from '../../src/lib/score-test';
@@ -94,6 +95,25 @@ test.describe('new screens on a phone', () => {
     await fits(page);
     await shot(page, '3-score-against-the-market');
     await read('score against the market', against);
+    expect(problems).toEqual([]);
+  });
+
+  test('the track record draws whether stronger flags paid, and opens a band', async ({ page, problems }) => {
+    await asReturningVisitor(page);
+    await serveFlags(page, FEW);
+    await page.goto('/track-record');
+    const chart = page.getByRole('region', { name: 'Did stronger flags pay?' });
+    await expect(chart).toContainText('3 of the 7 times');
+    await expect(chart).toContainText('Too few for a bar yet');
+    await expect(chart.locator('[data-band-bar]')).toHaveCount(2);
+    await fits(page);
+    await shot(page, '4-stronger-flags');
+    await chart.getByRole('button', { name: /^85 to 89/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Scored 85 to 89, after 20 days' });
+    await expect(sheet).toContainText('11 beat it, 13 did not.');
+    await sheet.getByRole('button', { name: '20 more' }).click();
+    await expect(sheet.getByRole('list', { name: 'Flags scored 85 to 89' }).getByRole('listitem')).toHaveCount(24);
+    await fits(page);
     expect(problems).toEqual([]);
   });
 
