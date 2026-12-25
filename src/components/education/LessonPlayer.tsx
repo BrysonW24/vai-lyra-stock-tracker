@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Radar, ReceiptText, Star, type LucideIcon } from 'lucide-react';
+import { Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Landmark, Radar, ReceiptText, Shapes, Star, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/ScreenKit';
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
@@ -43,6 +43,11 @@ const TRY_ICON: Record<TryScreen, LucideIcon> = {
   charts: ChartLine,
   calendar: CalendarDays,
   plan: ClipboardList,
+  'plan-a-trade': ClipboardList,
+  'position-size': Calculator,
+  dividends: Calculator,
+  cybersecurity: Shapes,
+  economy: Landmark,
 };
 
 /** A whole lesson on one card (learn-lesson-visuals-1-9-b-v3.html): its picture, what it shows, what it cannot say, and a screen to try it on. */
