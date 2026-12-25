@@ -68,6 +68,38 @@ describe('a book in both currencies, in Australian dollars', () => {
     expect(own.valuedOn).toBeNull();
   });
 
+  it('keeps a holding whose only dividends without a rate are ones it never counts: announced ahead, or before the first rate', () => {
+    const dividends = [{ exDate: '2026-09-01', amount: 10 }, { exDate: '2026-12-02', amount: 10 }, { exDate: '2027-02-01', amount: 10 }];
+    const actions = { NVDA: { currency: 'USD', splits: [], closes: {}, dividends } } as unknown as ActionsBySymbol;
+    const own = inAustralianDollars([held({})], closes, market(), actions, rates)!;
+    expect(own.leftOut).toEqual([]);
+    expect(own.actions?.NVDA?.dividends).toEqual([{ exDate: '2026-12-02', amount: 15 }]);
+  });
+
+  it('leaves a holding out when a dividend it was paid has no rate', () => {
+    const gap: DailyRates = { ...rates, dates: ['2026-11-04', '2026-12-04'], audPerUsd: [1.5, 1.65] };
+    const actions = { NVDA: { currency: 'USD', splits: [], closes: {}, dividends: [{ exDate: '2026-11-20', amount: 10 }] } } as unknown as ActionsBySymbol;
+    expect(inAustralianDollars([held({})], null, market(), actions, gap)!.leftOut).toEqual([{ symbol: 'NVDA', why: 'rate' }]);
+  });
+
+  it('two lots of one share: the lot with a rate keeps its line and dividends when the other lot has none', () => {
+    const actions = { NVDA: { currency: 'USD', splits: [], closes: {}, dividends: [{ exDate: '2026-12-02', amount: 10 }] } } as unknown as ActionsBySymbol;
+    const own = inAustralianDollars([held({}), held({ purchaseDate: '2026-10-01' })], closes, market(), actions, rates)!;
+    expect(own.leftOut).toEqual([{ symbol: 'NVDA', why: 'rate' }]);
+    expect(own.holdings.map((holding) => holding.purchaseDate)).toEqual(['2026-11-04']);
+    expect(own.closes?.NVDA?.closes).toEqual([150, 150, 150, 150, 165]);
+    expect(own.actions?.NVDA?.dividends).toEqual([{ exDate: '2026-12-02', amount: 15 }]);
+  });
+
+  it('works the gain out again in Australian dollars, and leaves an unknown gain unknown', () => {
+    const own = inAustralianDollars([held({ unrealisedPnl: 0, unrealisedPnlPercent: 0, brokerageFee: 10 }), held({ symbol: 'AAPL', unrealisedPnl: Number.NaN, unrealisedPnlPercent: Number.NaN })], null, market(), null, rates)!;
+    // Worth A$1,650 against A$1,500 and a A$15 fee.
+    expect(own.holdings[0]).toMatchObject({ unrealisedPnl: 135 });
+    expect(own.holdings[0]!.unrealisedPnlPercent).toBeCloseTo((135 / 1515) * 100, 9);
+    expect(own.holdings[1]!.unrealisedPnl).toBeNaN();
+    expect(own.holdings[1]!.unrealisedPnlPercent).toBeNaN();
+  });
+
   it('gives nothing when the daily rates were not read', () => {
     expect(inAustralianDollars([held({})], closes, market(), null, null)).toBeNull();
     expect(inAustralianDollars([held({})], closes, market(), null, { ...rates, dates: [], audPerUsd: [] })).toBeNull();

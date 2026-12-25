@@ -9,7 +9,7 @@
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import type { CardMarket } from '@/lib/portfolio-first-card';
 import type { ClosesBySymbol } from '@/lib/portfolio-lines';
-import { currencyOf } from '@/lib/portfolio-totals';
+import { costOf, currencyOf } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
 import { rateOn, type DailyRates } from './aud-per-usd';
@@ -69,37 +69,51 @@ export function inAustralianDollars(holdings: PortfolioHolding[], closes: Closes
     const now = rateOn(rates, lastDay);
     // A purchase with no date keeps today's rate for its cost: the card leaves it out of "since bought" by its date.
     const then = holding.purchaseDate ? at(rates, holding.purchaseDate) : now?.audPerUsd ?? null;
+    // Only a dividend this lot was paid, from its purchase to the day it is valued, needs a rate.
     const known = actions?.[holding.symbol];
-    const paid = known && known.currency === 'USD' ? known.dividends.map((dividend) => ({ dividend, rate: at(rates, dividend.exDate) })) : null;
-    if (!now || then === null || paid?.some(({ rate }) => rate === null)) {
+    const bought = holding.purchaseDate?.slice(0, 10) ?? '';
+    const unpriced = known?.currency === 'USD' && known.dividends.some(({ exDate }) => exDate >= bought && exDate <= lastDay && at(rates, exDate) === null);
+    if (!now || then === null || unpriced) {
       leftOut.push({ symbol: holding.symbol, why: 'rate' });
       continue;
     }
     valuedOn = { day: lastDay, published: now.published };
     wereUs.push(holding.symbol);
-    kept.push({
+    const moved = {
       ...holding,
       currency: 'AUD',
       averagePrice: holding.averagePrice * then,
       ...(holding.brokerageFee == null ? {} : { brokerageFee: holding.brokerageFee * then }),
       currentPrice: holding.currentPrice * now.audPerUsd,
       marketValue: holding.marketValue * now.audPerUsd,
-    });
-    if (known && paid) {
-      restatedActions[holding.symbol] = {
-        ...known,
-        currency: 'AUD',
-        dividends: paid.map(({ dividend, rate }) => ({ ...dividend, amount: dividend.amount * rate! })),
-        // A split symbol's own closes, by day: a day with no rate is dropped, as in a line.
-        closes: Object.fromEntries(Object.entries(known.closes).flatMap(([day, close]) => {
-          const rate = at(rates, day);
-          return rate === null ? [] : [[day, close * rate]];
-        })),
-      };
-    }
+    };
+    // The gain is worked out again from the new value and cost: the old one is in US dollars. One with no cost stays unknown.
+    const gain = Number.isFinite(holding.unrealisedPnl) ? moved.marketValue - costOf(moved) : holding.unrealisedPnl;
+    kept.push({ ...moved, unrealisedPnl: gain, unrealisedPnlPercent: Number.isFinite(gain) ? (gain / costOf(moved)) * 100 : holding.unrealisedPnlPercent });
   }
-  const inUs = new Set(Object.keys(restatedActions).concat(wereUs));
-  const gone = new Set(leftOut.map(({ symbol }) => symbol));
+  // A share's dividends and closes go once, however many lots of it are kept.
+  for (const symbol of new Set(wereUs)) {
+    const known = actions?.[symbol];
+    if (!known || known.currency !== 'USD') continue;
+    restatedActions[symbol] = {
+      ...known,
+      currency: 'AUD',
+      // A dividend on a day with no rate is dropped: one announced past the last rate, or paid before the first sent.
+      // Neither counts for a lot that is kept (see `unpriced`).
+      dividends: known.dividends.flatMap((dividend) => {
+        const rate = at(rates, dividend.exDate);
+        return rate === null ? [] : [{ ...dividend, amount: dividend.amount * rate }];
+      }),
+      // A split symbol's own closes, by day: a day with no rate is dropped, as in a line.
+      closes: Object.fromEntries(Object.entries(known.closes).flatMap(([day, close]) => {
+        const rate = at(rates, day);
+        return rate === null ? [] : [[day, close * rate]];
+      })),
+    };
+  }
+  const inUs = new Set(wereUs);
+  const keptSymbols = new Set(kept.map(({ symbol }) => symbol));
+  const gone = new Set(leftOut.map(({ symbol }) => symbol).filter((symbol) => !keptSymbols.has(symbol)));
   const usd = (series: IndexSeries | null | undefined) => (series ? restated(series, rates) : null);
   return {
     holdings: kept,
