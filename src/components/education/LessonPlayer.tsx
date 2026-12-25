@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Calculator, ChartLine, Check, FlaskConical, History, Radar, ReceiptText, Star, type LucideIcon } from 'lucide-react';
+import { Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Radar, ReceiptText, Star, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/ScreenKit';
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
@@ -36,6 +36,13 @@ const TRY_ICON: Record<TryScreen, LucideIcon> = {
   radar: Radar,
   apple: ChartLine,
   nvidia: ChartLine,
+  'apple-page': ChartLine,
+  'apple-events': ChartLine,
+  'nvidia-page': ChartLine,
+  'nvidia-more': ChartLine,
+  charts: ChartLine,
+  calendar: CalendarDays,
+  plan: ClipboardList,
 };
 
 /** A whole lesson on one card (learn-lesson-visuals-1-9-b-v3.html): its picture, what it shows, what it cannot say, and a screen to try it on. */
@@ -59,7 +66,7 @@ function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture'
           {card.lines.map((text) => <p key={text} className="mt-[8px] text-body text-ink-2">{text}</p>)}
         </div>
         <ul className="border-t border-line px-[16px]">
-          <PlainRow tall name="Try it" second={`${screen.name}: ${tryIt.does}`} icon={TRY_ICON[tryIt.screen]} group="practice" href={screen.href} chevron />
+          <PlainRow tall name="Try it" second={`${screen.name}: ${tryIt.does}`} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
         </ul>
       </section>
       <p className="text-xs text-ink-3">{picture.caption}</p>

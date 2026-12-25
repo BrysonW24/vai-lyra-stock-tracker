@@ -123,13 +123,13 @@ describe('the lessons as written', () => {
     lesson.title,
     lesson.learned,
     ...lesson.cards.flatMap((card) =>
-      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : [])) : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
     ),
   ];
 
   it('lists only what is written, track by track', () => {
-    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['reading-patterns', 4]]);
-    expect(LESSON_COUNT).toBe(23);
+    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['reading-patterns', 7], ['the-calendar', 4], ['putting-it-together', 2]]);
+    expect(LESSON_COUNT).toBe(32);
   });
 
   it('gives every lesson a stable id, unique in its track, that its link opens', async () => {
@@ -188,6 +188,13 @@ describe('the lessons as written', () => {
         const heights = [...picture.lines.flatMap((line) => line.points), ...(picture.grid ?? []), ...(picture.levels ?? []), ...(picture.labels ?? []).map((label) => label.value)];
         expect(Math.max(...heights)).toBeLessThanOrEqual(picture.top);
         expect(Math.min(...heights)).toBeGreaterThanOrEqual(picture.bottom);
+      }
+      if (picture.kind === 'sketch') {
+        const [wide, high] = picture.size;
+        for (const part of picture.parts) {
+          const spots = 'line' in part ? part.line.split(' ').map((point) => point.split(',').map(Number)) : 'box' in part ? [part.box.slice(0, 2), [part.box[0] + part.box[2], part.box[1] + part.box[3]]] : 'dot' in part ? [part.dot] : [part.at];
+          for (const [x, y] of spots) expect(x! >= 0 && x! <= wide && y! >= 0 && y! <= high, JSON.stringify(part)).toBe(true);
+        }
       }
       if (picture.kind === 'amounts') for (const row of picture.rows) expect(row.value).toBeLessThanOrEqual(picture.of);
     }

@@ -1,6 +1,7 @@
 import { RangeBar } from '@/components/ScreenKitPlan';
 import { ChartKeys, LinesChart, MoveBars, PinShape, type ChartKey } from '@/components/ScreenKitCharts';
 import { MarkedChart } from '@/components/ScreenKitMarked';
+import { LessonSketch } from '@/components/education/LessonSketch';
 import { PriceChart } from '@/components/ScreenKitPrice';
 import type { LessonPicture } from '@/lib/lessons';
 
@@ -31,6 +32,14 @@ function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
             {picture.markName}
           </p>
         ) : null}
+      </>
+    );
+  }
+  if (picture.kind === 'sketch') {
+    return (
+      <>
+        <LessonSketch size={picture.size} parts={picture.parts} label={picture.label} />
+        {picture.keys ? <div className="mt-[8px]"><ChartKeys label="Lines in the picture" keys={picture.keys} /></div> : null}
       </>
     );
   }

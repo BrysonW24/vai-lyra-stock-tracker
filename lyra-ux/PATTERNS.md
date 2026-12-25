@@ -431,7 +431,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   the card. `MarkedChart` (`src/components/ScreenKitMarked.tsx`) draws a made-up shape with its parts named on it: at most
   three labels, one shaded part, no scale down the side. Words about a point take its real value, with `side` to go over
   or under it. Real figures need a scale, so they never use it. `RangeBar`
-  takes `positive` and `negative` fills, and `bare` when several bars share one key.
+  takes `positive` and `negative` fills, and `bare` when several bars share one key. An idea no chart can show is a
+  `sketch` in the lesson's entry, drawn by `LessonSketch`: lessons only.
 - Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
   as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
   so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"

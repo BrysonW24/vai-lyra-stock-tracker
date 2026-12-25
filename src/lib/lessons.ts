@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { MarkedChart } from '@/components/ScreenKitMarked';
+import type { Sketch } from '@/components/education/LessonSketch';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 /**
@@ -28,6 +29,8 @@ export type LessonPicture = { label: string; caption: string } & (
   | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string; tone?: 'quiet' | 'accent' | 'positive' | 'negative' }>; of: number; mark?: { at: number; name: string } }
   /** A shape with its parts named on it (`MarkedChart`), and signs to tick off under it. */
   | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
+  /** A drawing of its own, for an idea no chart above can show (`LessonSketch`). */
+  | ({ kind: 'sketch' } & Sketch)
 );
 
 /** The screens a lesson's "Try it" row can open. Add one here only when its page exists. */
@@ -40,6 +43,13 @@ export const TRY_SCREENS = {
   radar: { name: 'Radar', href: '/radar' },
   apple: { name: 'Any share', href: '/tickers/AAPL' },
   nvidia: { name: 'Any share', href: '/tickers/NVDA' },
+  'apple-page': { name: "A share's page", href: '/tickers/AAPL' },
+  'apple-events': { name: "A share's page", href: '/tickers/AAPL/events' },
+  'nvidia-page': { name: "A share's page", href: '/tickers/NVDA' },
+  'nvidia-more': { name: "A share's page, More", href: '/tickers/NVDA/more' },
+  charts: { name: 'Charts', href: '/charts' },
+  calendar: { name: 'Calendar', href: '/calendar' },
+  plan: { name: 'Plan', href: '/plan' },
 } as const;
 export type TryScreen = keyof typeof TRY_SCREENS;
 
@@ -49,7 +59,7 @@ export type LessonCardData =
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
-  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string } }
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -1071,6 +1081,474 @@ export const TRACKS: Track[] = [
         ],
         learned: 'You can check whether a move had trading behind it.',
         topic: 'volume-confirmation',
+      },
+      {
+        id: 'what-rsi-is-saying',
+        title: 'What RSI is saying',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 190],
+              parts: [
+                { says: 'Price', at: [0, 12] },
+                { line: '28,62 250,62', ink: 'rule' },
+                { line: '28,56 55.8,51.2 83.5,47.2 111.2,41.6 139,37.6 166.8,32 194.5,27.2 222.2,24 250,28.8', ink: 'ink', thick: 2 },
+                { says: 'Still rising', at: [188.5, 19.2], lean: 'end' },
+                { says: 'RSI', at: [0, 84] },
+                { box: [51.8, 98, 174.5, 34], round: 4, fill: 'one', faint: 0.14 },
+                { line: '28,132 250,132', ink: 'rule', dash: '4 3' },
+                { says: '70', at: [0, 136], look: 'quiet' },
+                { line: '28,145.6 55.8,128.6 83.5,121.8 111.2,115 139,120.1 166.8,113.3 194.5,118.4 222.2,125.2 250,152.4', ink: 'one', thick: 2.5 },
+                { says: 'Above 70 for six weeks', at: [139, 112], lean: 'middle' },
+                { dot: [250, 152.4], ink: 'two' },
+                { says: 'Back under 70', at: [242, 168], lean: 'end' },
+                { says: 'Week 1', at: [28, 186], look: 'quiet' },
+                { says: 'Week 8', at: [250, 186], lean: 'end', look: 'quiet' },
+              ],
+              label: 'A price that keeps rising while RSI sits above 70 for six weeks, then drops back under the line',
+              caption: 'A made-up share and its RSI over eight weeks',
+            },
+            line: 'A high RSI can stay high.',
+            lines: [
+              'In a strong rise, RSI can sit above 70 for weeks.',
+              'So "bought hard" does not mean "about to fall".',
+              'The turn says more than the number.',
+              'Read it beside the trend, never on its own.',
+            ],
+            tryIt: { screen: 'nvidia-page', does: 'RSI, under its score', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'RSI has been above 70 for three weeks in a strong rise: what does it say?',
+            answers: [
+              { value: 'strong', label: 'The recent rises have been strong', why: 'Above 70, recent rises have been much larger than recent falls.' },
+              { value: 'due', label: 'A fall is due this week', why: 'RSI can stay high for a long time, so it sets no date.' },
+              { value: 'broken', label: 'The gauge is broken', why: 'Staying high is normal in a strong rise.' },
+            ],
+            right: 'strong',
+          },
+        ],
+        learned: 'You can read a high RSI without rushing.',
+        topic: 'rsi',
+      },
+      {
+        id: 'what-macd-is-saying',
+        title: 'What MACD is saying',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 188],
+              parts: [
+                { says: 'Price', at: [0, 12] },
+                { line: '28,25.3 52.7,33.3 77.3,40 102,46.7 126.7,52 151.3,48 176,42.7 200.7,38.7 225.3,36 250,33.3', ink: 'ink', thick: 2 },
+                { line: '126.7,58 126.7,155.2', ink: 'rule', dash: '2 3' },
+                { line: '176,80 176,134.8', ink: 'rule', dash: '2 3' },
+                { says: 'MACD', at: [0, 88] },
+                { line: '28,110.8 52.7,119.2 77.3,128.8 102,137.2 126.7,143.2 151.3,145.6 176,134.8 200.7,133.6 225.3,128.8 250,122.8', ink: 'two', thick: 2, dash: '5 3' },
+                { line: '28,118 52.7,132.4 77.3,144.4 102,152.8 126.7,155.2 151.3,150.4 176,134.8 200.7,122.8 225.3,113.2 250,104.8', ink: 'one', thick: 2.5 },
+                { dot: [126.7, 52], ink: 'one' },
+                { says: 'Turn, week 5', at: [118.7, 68], lean: 'end' },
+                { line: '126.7,80 176,80', ink: 'ink', thick: 1.5 },
+                { says: '2 weeks late', at: [182, 84] },
+                { dot: [176, 134.8], ink: 'ink' },
+                { says: 'Cross, week 7', at: [250, 164], lean: 'end' },
+                { says: 'Week 1', at: [28, 184], look: 'quiet' },
+                { says: 'Week 10', at: [250, 184], lean: 'end', look: 'quiet' },
+              ],
+              label: 'The price turns in week 5 and the MACD line crosses its signal line in week 7, two weeks later',
+              keys: [{ name: 'MACD line', slot: 1 }, { name: 'Signal line', slot: 2 }],
+              caption: 'A made-up share over ten weeks',
+            },
+            line: 'The cross comes after the turn.',
+            lines: [
+              'A cross is the moment MACD changes sides.',
+              'MACD is built from averages, and averages run late.',
+              'In a flat market it can cross back and forth and say very little.',
+            ],
+            tryIt: { screen: 'nvidia-more', does: 'RSI and MACD', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'Price is moving sideways and MACD has crossed five times this month: what is the fair read?',
+            answers: [
+              { value: 'little', label: 'The crosses mean little here', why: 'With no trend, small moves are enough to cross the lines.' },
+              { value: 'five', label: 'Five strong signals', why: 'Crosses that keep undoing each other agree on nothing.' },
+              { value: 'rise', label: 'A big rise is coming', why: 'A cross reads the push so far, not what comes next.' },
+            ],
+            right: 'little',
+          },
+        ],
+        learned: 'You know when a MACD cross is worth less.',
+        topic: 'macd',
+      },
+      {
+        id: 'which-chart-to-read',
+        title: 'Which chart to read',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 158],
+              parts: [
+                { box: [1, 22, 121, 98], round: 8, edge: 'rule' },
+                { says: 'Today', at: [4, 14] },
+                { line: '9,38.8 24,43.5 39,53 54,66.3 69,73.9 84,87.2 99,94.8 114,100.5', ink: 'two', thick: 2.5 },
+                { says: 'Looks like a crash', at: [61.5, 138], lean: 'middle' },
+                { says: '10am', at: [4, 154], look: 'quiet' },
+                { says: '4pm', at: [120, 154], lean: 'end', look: 'quiet' },
+                { box: [134, 22, 121, 98], round: 8, edge: 'rule' },
+                { says: 'This year', at: [137, 14] },
+                { line: '142,103.9 151.5,97.8 161.1,100.9 170.6,90.2 180.2,82.6 189.7,85.7 199.3,73.5 208.8,64.4 218.4,67.4 227.9,53.8 237.5,40.1 247,46.2', ink: 'one', thick: 2.5 },
+                { box: [239.5, 33.1, 13, 22], round: 3, fill: 'two', faint: 0.25, edge: 'two' },
+                { says: 'Today', at: [251, 88.1], lean: 'end' },
+                { says: 'A rise, small dip', at: [194.5, 138], lean: 'middle' },
+                { says: 'Jan', at: [137, 154], look: 'quiet' },
+                { says: 'Dec', at: [253, 154], lean: 'end', look: 'quiet' },
+              ],
+              label: 'One share drawn twice: today falls steeply, and the same day is a small dip at the end of a year that rose',
+              caption: 'One made-up share, today and this year',
+            },
+            line: 'One share, two charts.',
+            lines: [
+              'Neither is wrong, because they answer different questions.',
+              'A five-minute chart is about today.',
+              'A daily chart is about months.',
+              'The shorter the chart, the more of it is noise.',
+            ],
+            tryIt: { screen: 'charts', does: 'change the time span', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: "You plan to hold for years and today's chart is falling fast: which chart answers your question?",
+            answers: [
+              { value: 'daily', label: 'The daily or weekly one', why: 'It shows the trend over the time you care about.' },
+              { value: 'minute', label: 'The one-minute one', why: "It shows today's noise, not the years you plan for." },
+              { value: 'best', label: 'Whichever looks best', why: 'Picking the chart you like is picking the answer you like.' },
+            ],
+            right: 'daily',
+          },
+        ],
+        learned: 'You can match the chart to the question.',
+        topic: 'timeframes',
+      },
+    ],
+  },
+  {
+    id: 'the-calendar',
+    title: 'The calendar',
+    about: 'Dates that can move a price, known in advance.',
+    startsAt: 13,
+    lessons: [
+      {
+        id: 'earnings-day',
+        title: 'Earnings day',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 170],
+              parts: [
+                { line: '30,150 250,150', ink: 'rule' },
+                { box: [167.5, 22, 82.5, 128], round: 4, fill: 'one', faint: 0.1 },
+                { line: '167.5,18 167.5,150', ink: 'rule', dash: '4 3' },
+                { says: 'Results day', at: [161.5, 34], lean: 'end' },
+                { line: '30,83.9 57.5,81.4 85,84.7 112.5,82.6 140,83.9 167.5,82.2', ink: 'ink', thick: 2 },
+                { line: '167.5,82.2 195,42.5 222.5,46.7 250,40.5', ink: 'one', thick: 2.5, dash: '6 4' },
+                { line: '167.5,82.2 195,125.2 222.5,121.1 250,127.3', ink: 'two', thick: 2.5, dash: '6 4' },
+                { says: '+10%?', at: [250, 32.5], lean: 'end' },
+                { says: '-10%?', at: [250, 143.3], lean: 'end' },
+                { says: '0%', at: [0, 87.9], look: 'quiet' },
+                { says: 'Mon', at: [30, 166], look: 'quiet' },
+                { says: 'Fri', at: [250, 166], lean: 'end', look: 'quiet' },
+              ],
+              label: 'A quiet week until results day, then two dashed paths: up ten percent or down ten percent',
+              caption: 'A made-up week',
+            },
+            line: 'Quiet, then a big move.',
+            lines: [
+              'A few times a year, a company shows how it did.',
+              'The date is usually announced in advance, so it can be planned around.',
+              'Up or down: nobody knows which.',
+              'Good results can still disappoint people who expected more.',
+            ],
+            tryIt: { screen: 'calendar', does: 'Earnings', group: 'discover' },
+          },
+          {
+            kind: 'question',
+            line: 'Results are out tomorrow: what do you know for sure?',
+            answers: [
+              { value: 'large', label: 'The move could be large, either way', why: 'The date is certain, but the direction is not.' },
+              { value: 'up', label: 'It will go up', why: 'Good results can still disappoint people who expected more.' },
+              { value: 'down', label: 'It will go down', why: 'Nobody knows the direction before the results are out.' },
+            ],
+            right: 'large',
+          },
+        ],
+        learned: 'You know what an earnings day can and cannot tell you.',
+      },
+      {
+        id: 'rate-decisions',
+        title: 'Rate decisions',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 160],
+              parts: [
+                { box: [1, 22, 121, 92], round: 8, edge: 'rule' },
+                { says: 'Expected cut', at: [4, 14] },
+                { line: '84.7,28 84.7,108', ink: 'rule', dash: '4 3' },
+                { says: 'Decision', at: [80.7, 36], lean: 'end', look: 'quiet' },
+                { line: '9,87.5 24.1,82.6 39.3,76.8 54.4,71 69.6,66.1 84.7,62.8 99.9,61.1 115,61.9', ink: 'one', thick: 2.5 },
+                { says: '0.2%', at: [61.5, 138], lean: 'middle', look: 'large' },
+                { says: 'move that day', at: [61.5, 154], lean: 'middle', look: 'quiet' },
+                { box: [134, 22, 121, 92], round: 8, edge: 'rule' },
+                { says: 'Surprise: no cut', at: [137, 14] },
+                { line: '217.7,28 217.7,108', ink: 'rule', dash: '4 3' },
+                { says: 'Decision', at: [213.7, 36], lean: 'end', look: 'quiet' },
+                { line: '142,62.8 157.1,61.9 172.3,63.6 187.4,62.8 202.6,61.9 217.7,62.8 232.9,77.6 248,76.8', ink: 'two', thick: 2.5 },
+                { says: '1.8%', at: [194.5, 138], lean: 'middle', look: 'large' },
+                { says: 'move that day', at: [194.5, 154], lean: 'middle', look: 'quiet' },
+              ],
+              label: 'Two rate decisions side by side, with the days before each: after a slow climb an expected cut moved prices 0.2% on the day, and a surprise moved them 1.8%',
+              caption: 'Two made-up decisions, and the days before each',
+            },
+            line: 'The surprise moves prices more than the decision.',
+            lines: [
+              'Central banks decide what short-term borrowing costs, on dates set long before.',
+              'When everyone expects a cut, much of it is already in the price.',
+              'A decision nobody expected can move many markets at once.',
+            ],
+            tryIt: { screen: 'calendar', does: 'Economy', group: 'discover' },
+          },
+          {
+            kind: 'question',
+            line: 'A rate cut everyone expected arrives and shares hardly move: why?',
+            answers: [
+              { value: 'priced', label: 'It was already in the price', why: 'People had acted on it before the day.' },
+              { value: 'matter', label: 'Rates do not matter', why: 'They matter a lot, which is why people try to guess them early.' },
+              { value: 'heard', label: 'Nobody has heard yet', why: 'Rate decisions are public straight away.' },
+            ],
+            right: 'priced',
+          },
+        ],
+        learned: 'You know why an expected decision can pass quietly.',
+      },
+      {
+        id: 'ex-dividend-dates',
+        title: 'Ex-dividend dates',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 148],
+              parts: [
+                { box: [52, 22, 99, 106], round: 4, fill: 'one', faint: 0.1 },
+                { line: '151,18 151,128', ink: 'rule', dash: '4 3' },
+                { says: 'Ex-dividend date', at: [151, 12], lean: 'middle' },
+                { line: '52,56.8 101.5,59.9 150,59.9', ink: 'ink', thick: 2.5 },
+                { line: '150,59.9 152,90.1', ink: 'two', thick: 2.5 },
+                { line: '152,90.1 200.5,87.1 250,90.1', ink: 'ink', thick: 2.5 },
+                { line: '163,59.9 163,90.1', ink: 'two', thick: 1.5 },
+                { line: '159,59.9 167,59.9', ink: 'two', thick: 1.5 },
+                { line: '159,90.1 167,90.1', ink: 'two', thick: 1.5 },
+                { says: '20c payment', at: [173, 79] },
+                { says: '$10.00', at: [0, 63.9], look: 'quiet' },
+                { says: '$9.80', at: [0, 94.1], look: 'quiet' },
+                { says: 'Own it before:', at: [145, 108], lean: 'end' },
+                { says: 'payment is yours', at: [145, 122], lean: 'end', look: 'quiet' },
+                { line: '52,128 250,128', ink: 'rule' },
+                { says: 'Mon', at: [52, 144], look: 'quiet' },
+                { says: 'Fri', at: [250, 144], lean: 'end', look: 'quiet' },
+              ],
+              label: 'A ten dollar share drops to nine dollars eighty on its ex-dividend date, the size of the twenty cent payment',
+              caption: 'A made-up $10.00 share that pays 20 cents',
+            },
+            line: 'The price often drops by about the payment.',
+            lines: [
+              'Own the share before that date and the payment is yours.',
+              'Get it on or after that date and you wait for the next one.',
+              'The cash is on its way out of the company, so the share is worth about that much less.',
+            ],
+            tryIt: { screen: 'apple-page', does: 'the Dividend row', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'A share pays a 2% dividend and drops 2% on its ex-dividend date: what is the likeliest reason?',
+            answers: [
+              { value: 'payment', label: 'The payment came out of the price', why: 'The price fell by about what shareholders will be paid.' },
+              { value: 'news', label: 'Bad news came out', why: 'The drop matches the payment, so no bad news is needed to explain it.' },
+              { value: 'missed', label: 'Free money was missed', why: 'The payment and the drop roughly cancel out.' },
+            ],
+            right: 'payment',
+          },
+        ],
+        learned: 'You can tell a dividend drop from other falls.',
+      },
+      {
+        id: 'before-and-after',
+        title: 'Before and after',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 154],
+              parts: [
+                { box: [28, 24, 123.3, 110], round: 4, fill: 'one', faint: 0.1 },
+                { line: '151.3,18 151.3,134', ink: 'rule', dash: '4 3' },
+                { says: 'Results, week 6', at: [151.3, 12], lean: 'middle' },
+                { line: '28,109 52.7,104 77.3,94 102,84 126.7,69 151.3,49 176,74 200.7,79 225.3,76.5 250,79', ink: 'ink', thick: 2.5 },
+                { dot: [151.3, 49], ink: 'two' },
+                { says: 'The guess: up 12%', at: [31, 124] },
+                { says: 'Then it slips', at: [250, 99], lean: 'end' },
+                { line: '28,134 250,134', ink: 'rule' },
+                { says: 'Week 1', at: [28, 150], look: 'quiet' },
+                { says: 'Week 10', at: [250, 150], lean: 'end', look: 'quiet' },
+              ],
+              label: 'A share rises twelve percent before its results, the results are good but no better than the guess, and the price slips',
+              caption: 'A made-up share, results in week 6',
+            },
+            line: 'Good news can still send a price down.',
+            lines: [
+              'Before a date, people guess, and the price holds the guess.',
+              'After it, the news replaces the guess.',
+              'These results were good, but no better than the guess, so the price slipped even though nothing went wrong.',
+            ],
+            tryIt: { screen: 'apple-events', does: 'Events', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'A company reports record profit and its share falls: what is the likeliest reason?',
+            answers: [
+              { value: 'expected', label: 'People had expected even more', why: 'The price held a bigger guess than the news delivered.' },
+              { value: 'real', label: 'The profit was not real', why: 'A fall on good news is usually about what people expected.' },
+              { value: 'ignore', label: 'Prices ignore profit', why: 'Over years they tend to follow it, but on the day they follow the surprise.' },
+            ],
+            right: 'expected',
+          },
+        ],
+        learned: 'You can ask what was expected, not only what happened.',
+      },
+    ],
+  },
+  {
+    id: 'putting-it-together',
+    title: 'Putting it together',
+    about: 'From a score to a plan you wrote yourself.',
+    startsAt: 17,
+    lessons: [
+      {
+        id: 'from-a-score-to-a-plan',
+        title: 'From a score to a plan',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 156],
+              parts: [
+                { box: [160, 87, 90, 36], round: 4, fill: 'two', faint: 0.14 },
+                { line: '40,87 250,87', ink: 'one', thick: 1.5, dash: '5 3' },
+                { line: '40,123 250,123', ink: 'two', thick: 1.5, dash: '5 3' },
+                { says: 'Entry', at: [0, 91] },
+                { says: 'Exit', at: [0, 127] },
+                { says: 'Size: what', at: [205, 103], lean: 'middle' },
+                { says: 'you can lose', at: [205, 117], lean: 'middle' },
+                { line: '40,105 75,91.5 110,96 145,78 180,64.5 215,69 250,51', ink: 'ink', thick: 2.5 },
+                { dot: [250, 51], ink: 'one', size: 4.5 },
+                { says: 'Score 82', at: [242, 41], lean: 'end' },
+                { line: '40,150 250,150', ink: 'rule' },
+              ],
+              label: 'A share with a score of 82, and the plan drawn on its chart: an entry level, an exit level below it, and the size as the band between them',
+              caption: 'A made-up share and score',
+            },
+            line: 'A score is where the work starts.',
+            lines: [
+              'A score says the data fits a setup.',
+              'It does not know your money, your goals or your patience.',
+              'A plan is four written lines: why, entry, size and exit.',
+              'No score can know what happens next.',
+            ],
+            tryIt: { screen: 'plan', does: 'check a trade before it' },
+          },
+          {
+            kind: 'question',
+            line: 'A name scores 82 and nothing else is written down: what do you have?',
+            answers: [
+              { value: 'look', label: 'A reason to look closer', why: 'The score starts the work, and the plan is still blank.' },
+              { value: 'plan', label: 'A plan', why: 'A plan also says why, the entry, the size and the exit.' },
+              { value: 'promise', label: 'A promise', why: 'No score can know what happens next.' },
+            ],
+            right: 'look',
+          },
+        ],
+        learned: 'You can turn a score into four written lines.',
+      },
+      {
+        id: 'entry',
+        title: 'Entry',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 160],
+              parts: [
+                { line: '34,100 250,100', ink: 'one', thick: 1.5, dash: '5 3' },
+                { says: '$48', at: [0, 104] },
+                { says: '$52', at: [0, 64], look: 'quiet' },
+                { line: '34,60 64.9,50 95.7,65 126.6,75 157.4,84 188.3,94 219.1,100 250,90', ink: 'ink', thick: 2.5 },
+                { dot: [34, 60], ink: 'ink' },
+                { says: 'Plan written, $52', at: [42, 38] },
+                { says: 'Planned entry', at: [34, 116], look: 'one' },
+                { dot: [219.1, 100], ink: 'one' },
+                { says: 'It came to the level', at: [250, 132], lean: 'end' },
+                { line: '34,140 250,140', ink: 'rule' },
+                { says: 'Week 1', at: [34, 156], look: 'quiet' },
+                { says: 'Week 3', at: [250, 156], lean: 'end', look: 'quiet' },
+              ],
+              label: 'A plan written at fifty two dollars with an entry at forty eight: the price comes down to the level in about two weeks',
+              caption: 'A made-up share over three weeks',
+            },
+            line: 'Let the price come to you.',
+            lines: [
+              'An entry is a price chosen before it arrives.',
+              'Choosing early lets the price come to you.',
+              'Chasing means going to the price.',
+              'Some never come back, and a missed trade costs no money.',
+            ],
+            tryIt: { screen: 'practice', does: 'study a past setup' },
+          },
+          {
+            kind: 'question',
+            line: 'Your planned entry is $48 and the price runs to $55 without you: what now?',
+            answers: [
+              { value: 'go', label: 'Let it go, or write a new plan', why: 'The old plan was for $48, so $55 needs reasons of its own.' },
+              { value: 'in', label: 'Go in at $55 on the old plan', why: 'The exit and the size were worked out from $48.' },
+              { value: 'double', label: 'Double the size to catch up', why: 'That is chasing, with more to lose.' },
+            ],
+            right: 'go',
+          },
+        ],
+        learned: 'You can wait for a price instead of chasing one.',
       },
     ],
   },

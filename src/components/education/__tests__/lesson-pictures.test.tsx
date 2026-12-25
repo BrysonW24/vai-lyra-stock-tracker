@@ -20,7 +20,8 @@ import LessonError from '@/app/education/lesson/[track]/[n]/error';
 import LessonLoading from '@/app/education/lesson/[track]/[n]/loading';
 import { TrackLessons } from '@/components/education/LearnProgressViews';
 import { LessonPlayer } from '@/components/education/LessonPlayer';
-import { TRY_SCREENS, getLesson, getTrack } from '@/lib/lessons';
+import { LessonSketch } from '@/components/education/LessonSketch';
+import { TRY_SCREENS, getLesson, getTrack, lessonPicture } from '@/lib/lessons';
 import { loadLearnProgress } from '@/lib/learn-progress';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -105,8 +106,26 @@ describe('a picture-first lesson', () => {
     expect(screen.getByRole('link', { name: /Volume/ }).textContent).toContain('9');
   });
 
+  it('draws a sketch from its entry, with a key where no word says what a colour is', () => {
+    const { container } = play('reading-patterns', 6);
+    expect(screen.getByRole('img', { name: /MACD line crosses its signal line in week 7/ })).toBeTruthy();
+    expect([...container.querySelectorAll('[data-sketch] text')].map((text) => text.textContent)).toEqual(expect.arrayContaining(['Turn, week 5', '2 weeks late', 'Cross, week 7']));
+    const keys = within(screen.getByRole('list', { name: 'Lines in the picture' })).getAllByRole('listitem');
+    expect(keys.map((key) => key.textContent)).toEqual(['MACD line', 'Signal line']);
+  });
+
+  it('draws the same sketch small with no words, silent beside a title', () => {
+    const picture = lessonPicture(getLesson('putting-it-together', 1)!)!;
+    if (picture.kind !== 'sketch') throw new Error('lesson 17 is a sketch');
+    const { container } = render(<LessonSketch silent size={picture.size} parts={picture.parts} label={picture.label} />);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.querySelectorAll('text')).toHaveLength(0);
+    // Everything but its words: the band for size, the entry, exit, price and base lines, and the dot where the price is.
+    expect(['rect', 'polyline', 'circle'].map((shape) => container.querySelectorAll(shape).length)).toEqual([1, 4, 1]);
+  });
+
   it.each(Object.entries(TRY_SCREENS))('Try it opens a screen that exists: %s', (_, { href }) => {
-    const path = href.replace(/^\/tickers\/.+/, '/tickers/[symbol]');
+    const path = href.replace(/^\/tickers\/[^/]+/, '/tickers/[symbol]');
     expect(existsSync(join(process.cwd(), 'src/app', path, 'page.tsx')), href).toBe(true);
   });
 });
