@@ -1,7 +1,0 @@
-{
-  "title": "A data source that stays shut is reported",
-  "highlights": [
-    "If an official source, such as the European Central Bank, cannot be read three days in a row, Lyra's operator is now told, so it can be fixed."
-  ],
-  "bump": "patch"
-}
