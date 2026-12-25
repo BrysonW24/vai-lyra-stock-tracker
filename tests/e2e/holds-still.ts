@@ -229,9 +229,9 @@ const DATED: Reader = {
   row: false,
 };
 
-/** Every price the card reads, made up, rising a little each day to yesterday. */
+/** Every price the card reads, made up, rising a little each day to yesterday. Four years of them: the sample's oldest purchase is 2024. */
 async function madeUpPrices(page: Page) {
-  const dates = Array.from({ length: 400 }, (_, at) => new Date(Date.now() - (400 - at) * 86_400_000).toISOString().slice(0, 10));
+  const dates = Array.from({ length: 1500 }, (_, at) => new Date(Date.now() - (1500 - at) * 86_400_000).toISOString().slice(0, 10));
   const rising = (from: number, by: number) => ({ dates, closes: dates.map((_, at) => from + at * by) });
   const asked = (body: string | null) => (JSON.parse(body ?? '{}') as { symbols: string[] }).symbols;
   await page.route('**/api/portfolio/frame', (route) => route.fulfill({ json: { audPerUsd: 1.5, rateSession: dates.at(-1), indices: { USD: rising(100, 0.05), AUD: rising(100, 0.02) }, funds: { USD: null, AUD: null }, rates: rising(1.5, 0) } }));
@@ -273,5 +273,12 @@ export async function portfolioCardHoldsStill(browser: Browser, width: number, b
   expect(fits, 'nothing runs off the card, and every press area is 44 or more').toEqual({ past: [], small: [] });
   expect(box.x + box.width, 'the card is on the screen').toBeLessThanOrEqual(width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing scrolls sideways').toBeLessThanOrEqual(0);
+
+  // Its pictures, with the chart drawn. Dark is the page with no data-theme, as the app itself switches.
+  const folder = build === 'solo' ? 'import-shots' : 'signed-in-pictures';
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((name) => (name === 'light' ? document.documentElement.setAttribute('data-theme', name) : document.documentElement.removeAttribute('data-theme')), theme);
+    await page.screenshot({ path: `${folder}/home-portfolio-card/${browser.browserType().name()}-${width}-${theme}.png`, animations: 'disabled' });
+  }
   await close();
 }
