@@ -8,7 +8,7 @@ import { sendAccountReads } from '@/lib/circle/account-reads';
 import { holdWithMemory } from '@/lib/circle/account-hold';
 import { durableReadClaims } from '@/lib/circle/read-claims';
 import { sendCircleRead } from '@/lib/circle/broadcast';
-import { ClaimUnanswered, goalChecks } from '@/lib/circle/goal-checks';
+import { ClaimUnanswered, confirmedEmail, goalChecks } from '@/lib/circle/goal-checks';
 import { drawGoalPicture } from '@/lib/circle/goal-picture';
 import { readGoalIdeaRows, readStanding } from '@/lib/circle/goal-read';
 import { sendGoalMessages } from '@/lib/circle/goal-send';
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
     if (body.audience === 'goal') {
       const client = createSupabaseServiceClient();
       if (!client) return refuse('not_configured', 503);
-      const checks = goalChecks({ store: new CircleStore(), client, ownerChat: process.env.TELEGRAM_CHAT_ID, withoutStore: GOAL_RULE_STANDS });
+      const checks = goalChecks({ store: new CircleStore(), client, emailOf: (userId) => confirmedEmail(client, userId), withoutStore: GOAL_RULE_STANDS });
       const sent = await sendGoalMessages(
         Date.now(),
         {

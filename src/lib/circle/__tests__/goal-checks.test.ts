@@ -6,7 +6,7 @@ import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supab
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SupabaseLike } from '@/lib/subscribe-store';
-import { ClaimUnanswered, goalChecks } from '../goal-checks';
+import { ClaimUnanswered, confirmedEmail, goalChecks } from '../goal-checks';
 import { sendGoalMessages, type GoalSendIo } from '../goal-send';
 import { CircleStore, CircleStoreUnreachable } from '../store';
 import { fakeRedis } from './fake-redis';
@@ -15,9 +15,12 @@ import { fakeRedis } from './fake-redis';
 const TEN = Date.parse('2026-12-26T23:02:00Z');
 const HALF_PAST = Date.parse('2026-12-26T23:32:00Z');
 const OWNER = '101';
+type Emails = Record<string, string | null | Error>;
+const EMAILS: Emails = { 1: 'owner@example.test', 2: 'reader@example.test' };
 
 beforeEach(() => {
   vi.stubEnv('GOAL_MESSAGE_ENABLED', '1');
+  vi.stubEnv('FOUNDER_EMAILS', 'owner@example.test, owner.two@example.test');
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -47,10 +50,12 @@ const people = (): Record<string, Row[]> => ({
   notification_deliveries: [],
 });
 
-function rig({ ownerChat = OWNER, withoutStore = true, data = people() }: { ownerChat?: string | null; withoutStore?: boolean; data?: Record<string, Row[]> } = {}) {
+function rig({ emails = EMAILS, withoutStore = true, data = people() }: { emails?: Emails; withoutStore?: boolean; data?: Record<string, Row[]> } = {}) {
   const world = { store: true, database: true };
+  const asked = { store: 0, emails: [] as string[] };
   const cache = fakeRedis();
   const store = new CircleStore(async (command) => {
+    asked.store += 1;
     if (!world.store) throw new CircleStoreUnreachable();
     return cache.redis(command);
   });
@@ -82,7 +87,17 @@ function rig({ ownerChat = OWNER, withoutStore = true, data = people() }: { owne
   const answer: { now: Partial<DeliveryRecord> } = { now: { status: 'sent' } };
   /** One ring of the job: the app starts afresh each time. */
   const fire = async (nowMs: number, extra: Partial<GoalSendIo> = {}) => {
-    const checks = goalChecks({ store, client, ownerChat: ownerChat ?? undefined, withoutStore });
+    const checks = goalChecks({
+      store,
+      client,
+      withoutStore,
+      emailOf: async (userId) => {
+        asked.emails.push(userId);
+        const email = emails[userId] ?? null;
+        if (email instanceof Error) throw email;
+        return email;
+      },
+    });
     const result = await sendGoalMessages(nowMs, {
       client,
       claims: checks.claims,
@@ -100,42 +115,104 @@ function rig({ ownerChat = OWNER, withoutStore = true, data = people() }: { owne
     return { ...result, ...checks.used() };
   };
   const enrol = () => store.saveMember({ chatId: OWNER, name: 'Owner', role: 'owner', joinedAt: '2026-10-01T00:00:00Z', topics: [], holdings: [], reads: { morning: true, evening: true }, paused: false });
-  return { world, store, rows, sent, answer, fire, enrol };
+  return { world, asked, sent, answer, fire, enrol };
 }
 
+/** The owner's account has confirmed a second chat as well. */
+const twoChats = () => {
+  const data = people();
+  data.notification_channels!.push({ user_id: '1', channel_type: 'telegram', destination: '103', is_active: true, is_verified: true });
+  data.telegram_chat_proofs!.push({ chat_id: '103', user_id: '1' });
+  return data;
+};
+
 describe('who it is for', () => {
-  it('is the owner in the store while the store answers, whatever the setting holds', async () => {
-    const { fire, enrol, sent } = rig({ ownerChat: '102' });
+  it('is the owner in the store while the store answers, and no account is looked up', async () => {
+    const { fire, enrol, sent, asked } = rig({ emails: { 2: 'owner@example.test' } });
     await enrol();
     expect(await fire(TEN)).toMatchObject({ status: 'sent', delivered: 1, ownerBy: 'store', claimBy: 'store' });
     expect(sent.map(({ chatId }) => chatId)).toEqual([OWNER]);
+    expect(asked.emails).toEqual([]);
   });
 
-  it('is nobody when the store answers that there is no owner: the setting is not asked', async () => {
-    const { fire, sent } = rig();
+  it('is nobody when the store answers that there is no owner: no account is looked up', async () => {
+    const { fire, sent, asked } = rig();
     expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why: 'not_owner', ownerBy: 'store' });
     expect(sent).toEqual([]);
+    expect(asked.emails).toEqual([]);
   });
 
-  it('is the one chat in the setting when the store does not answer, and nobody else', async () => {
+  it('is the founder\'s own account when the store does not answer, and nobody else', async () => {
     const { world, fire, sent } = rig();
     world.store = false;
-    expect(await fire(TEN)).toMatchObject({ status: 'sent', recipients: 1, delivered: 1, ownerBy: 'setting', claimBy: 'database' });
+    expect(await fire(TEN)).toMatchObject({ status: 'sent', recipients: 1, delivered: 1, ownerBy: 'account', claimBy: 'database' });
     expect(sent.map(({ chatId }) => chatId)).toEqual([OWNER]);
   });
 
-  it('is nobody when the setting is another chat', async () => {
-    const { world, fire, sent } = rig({ ownerChat: '999' });
+  it('is nobody when no account is the founder\'s, its email is not confirmed, or none is set', async () => {
+    for (const emails of [{ ...EMAILS, 1: 'other@example.test' }, { ...EMAILS, 1: null }]) {
+      const { world, fire, sent } = rig({ emails });
+      world.store = false;
+      expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why: 'not_owner', ownerBy: 'account' });
+      expect(sent).toEqual([]);
+    }
+    vi.stubEnv('FOUNDER_EMAILS', '');
+    const { world, fire, sent } = rig({ emails: { 1: '', 2: null } });
     world.store = false;
-    expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why: 'not_owner', ownerBy: 'setting' });
+    expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why: 'not_owner' });
     expect(sent).toEqual([]);
   });
 
-  it.each([null, '', '  ', '-100101', '101,102', '@owner', '0101'])('sends nothing, and says the store is away, when the setting is %j', async (ownerChat) => {
-    const { world, fire, sent } = rig({ ownerChat });
+  it('is nobody when more than one chat matches, on one account or on two', async () => {
+    for (const run of [rig({ data: twoChats() }), rig({ emails: { ...EMAILS, 2: 'owner.two@example.test' } })]) {
+      run.world.store = false;
+      expect(await run.fire(TEN)).toMatchObject({ status: 'rule_stands', why: 'several_chats' });
+      expect(run.sent).toEqual([]);
+    }
+  });
+
+  it('is nobody when the chat is a group', async () => {
+    const data = people();
+    data.notification_channels![0]!.destination = '-100101';
+    data.telegram_chat_proofs![0]!.chat_id = '-100101';
+    const { world, fire, sent } = rig({ data });
     world.store = false;
-    await expect(fire(TEN)).rejects.toBeInstanceOf(CircleStoreUnreachable);
+    expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why: 'no_chat' });
     expect(sent).toEqual([]);
+  });
+
+  it('sends nothing, and says the store is away, when any account cannot be read', async () => {
+    for (const userId of ['1', '2']) {
+      const { world, fire, sent } = rig({ emails: { ...EMAILS, [userId]: new Error('no answer') } });
+      world.store = false;
+      await expect(fire(TEN)).rejects.toBeInstanceOf(CircleStoreUnreachable);
+      expect(sent).toEqual([]);
+    }
+  });
+
+  it('never writes to a chat the founder\'s account saved and did not confirm, though someone else did', async () => {
+    const data = people();
+    data.telegram_chat_proofs = [{ chat_id: '102', user_id: '2' }];
+    data.notification_channels![0]!.destination = '102';
+    const { world, fire, sent } = rig({ data });
+    world.store = false;
+    expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why: 'no_chat' });
+    expect(sent).toEqual([]);
+  });
+
+  it('takes an email only once it is confirmed, and an unread account as no answer', async () => {
+    const reads = (user: { email?: string; email_confirmed_at?: string } | null, error: unknown = null) => ({ auth: { admin: { getUserById: async () => ({ data: { user }, error }) } } });
+    expect(await confirmedEmail(reads({ email: 'owner@example.test', email_confirmed_at: '2026-10-01T00:00:00Z' }), '1')).toBe('owner@example.test');
+    expect(await confirmedEmail(reads({ email: 'owner@example.test' }), '1')).toBeNull();
+    expect(await confirmedEmail(reads(null), '1')).toBeNull();
+    await expect(confirmedEmail(reads(null, { message: 'down' }), '1')).rejects.toThrow('could not be read');
+  });
+
+  it('puts no email and no chat in a result or a log', async () => {
+    const { world, fire } = rig({ data: twoChats() });
+    world.store = false;
+    const said = JSON.stringify([await fire(TEN), vi.mocked(console.warn).mock.calls]);
+    expect(said).not.toMatch(/example\.test|10[123]/);
   });
 
   it('uses neither second way once the message is not for the owner alone', async () => {
@@ -163,7 +240,7 @@ describe('once a day', () => {
     await enrol();
     expect(await fire(TEN)).toMatchObject({ delivered: 1, claimBy: 'store' });
     world.store = false;
-    expect(await fire(HALF_PAST)).toMatchObject({ recipients: 0, skipped: 1, ownerBy: 'setting', claimBy: 'database' });
+    expect(await fire(HALF_PAST)).toMatchObject({ recipients: 0, skipped: 1, ownerBy: 'account', claimBy: 'database' });
     expect(sent).toHaveLength(1);
   });
 
@@ -209,6 +286,27 @@ describe('once a day', () => {
   });
 });
 
+describe('while the store is away', () => {
+  it('asks it once and then waits for it no more', async () => {
+    const { world, fire, asked } = rig();
+    world.store = false;
+    await fire(TEN);
+    expect(asked.store).toBe(1);
+  });
+
+  it('gives a refused copy back without the store', async () => {
+    const { world, fire, enrol, answer, sent } = rig();
+    await enrol();
+    world.store = false;
+    answer.now = { status: 'failed', failureKind: 'refused_retry', errorMessage: 'telegram sendMessage 429' };
+    expect(await fire(TEN)).toMatchObject({ status: 'sent', failed: 1 });
+    Object.assign(world, { store: true });
+    answer.now = { status: 'sent' };
+    expect(await fire(HALF_PAST)).toMatchObject({ delivered: 1, claimBy: 'store' });
+    expect(sent).toHaveLength(2);
+  });
+});
+
 describe('why nothing was sent', () => {
   const change = (edit: (data: Record<string, Row[]>) => void) => {
     const data = people();
@@ -224,11 +322,14 @@ describe('why nothing was sent', () => {
     ['muted', change((data) => { data.user_alert_preferences = [{ user_id: '1', mute_all: true }]; })],
     ['muted', change((data) => { data.preference_profiles = [{ user_id: '1', profile: { goalMessage: { on: false } } }]; })],
     ['not_owner', change((data) => { data.notification_channels = data.notification_channels!.slice(1); })],
-  ])('says %s', async (why, data) => {
-    const { fire, enrol, sent } = rig({ data });
-    await enrol();
-    expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why, recipients: 0 });
-    expect(sent).toEqual([]);
+  ])('says %s, whichever way the owner is known', async (why, data) => {
+    for (const store of [true, false]) {
+      const { world, fire, enrol, sent } = rig({ data });
+      await enrol();
+      world.store = store;
+      expect(await fire(TEN)).toMatchObject({ status: 'rule_stands', why, recipients: 0, ownerBy: store ? 'store' : 'account' });
+      expect(sent).toEqual([]);
+    }
   });
 });
 
