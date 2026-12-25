@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalOutcomes, MARKETS, type MarketAssumption, type OutcomePlan } from '../goal-outcomes';
+import { goalOutcomes, MARKETS, THIN_LINES, type MarketAssumption, type OutcomePlan } from '../goal-outcomes';
 
 /** Made-up moves, the first in Jan 1990. */
 const past = (moves: number[]): MarketAssumption => ({ kind: 'history', history: { firstMonth: '1990-01', moves } });
@@ -134,5 +134,70 @@ describe('goalOutcomes', () => {
     ['a rate that is not a number', own(Number.NaN, 10), 'unreadable'],
   ])('refuses %s', (_, assumption, status) => {
     expect(goalOutcomes(plan(), assumption)).toMatchObject({ status });
+  });
+});
+
+describe('what the past averaged, by hand', () => {
+  it('gives growth, swing and the rise in prices a year', () => {
+    // 35 months hold 24 stretches of 12, and 12 of them take in the one month that rose by 21 in 100. Half at 1.21 and
+    // half at 1 are each 1.1 times from the middle. Growth is 1.21 to the power of 12 / 35.
+    const moves = [...steady(11, 1), 1.21, ...steady(23, 1)];
+    expect(ready(plan(), past(moves)).past).toEqual({ yearlyGrowthPct: 6.8, yearlySwingPct: 10, yearlyPriceRisePct: null });
+    const prices = { firstMonth: '1989-12', levels: Array.from({ length: 36 }, (_, i) => 20 * 1.01 ** i), readOn: '2026-12-25' };
+    // 1.01 twelve times over is 1.1268.
+    expect(ready(plan(), { kind: 'history', history: { firstMonth: '1990-01', moves }, prices }).past?.yearlyPriceRisePct).toBe(12.7);
+  });
+  it("gives none for the reader's own figures", () => {
+    expect(ready(plan(), own(6, 15)).past).toBeNull();
+  });
+});
+
+describe('a yearly fee, by hand', () => {
+  it('comes off each year, and none is taken unless it is given', () => {
+    // 1,000 x 1.1 x 0.99.
+    const answer = ready(plan({ yearlyFeePct: 1 }), own(10, 0));
+    expect(answer.points[12]!.middle).toBe(1089);
+    expect(answer.yearlyFeePct).toBe(1);
+    expect(ready(plan(), own(10, 0)).yearlyFeePct).toBe(0);
+  });
+  it.each([-1, 100, Number.NaN])('refuses %s', (yearlyFeePct) => {
+    expect(goalOutcomes(plan({ yearlyFeePct }), own(5, 10))).toEqual({ status: 'unreadable' });
+  });
+});
+
+describe('a bad run and a good run, by hand', () => {
+  it('are the markets 1 in 10 from each end, each with its worst fall', () => {
+    // About half the markets halve once and stay there. The rest never move.
+    const { badRun, goodRun } = ready(plan(), past([...steady(10, 1), 0.5, ...steady(13, 1)]));
+    expect(badRun).toEqual({ points: [{ month: 0, worth: 1000, putIn: 1000 }, { month: 12, worth: 500, putIn: 1000 }], worstFallPct: 50 });
+    expect(goodRun).toEqual({ points: [{ month: 0, worth: 1000, putIn: 1000 }, { month: 12, worth: 1000, putIn: 1000 }], worstFallPct: 0 });
+  });
+  it('count the monthly amounts in, and in the fall', () => {
+    // Halving each month with 100 added settles at 200: 200 + 800 / 2 to the power of 12 is 200.20.
+    const { badRun } = ready(plan({ monthlyAmount: 100 }), past(steady(24, 0.5)));
+    expect(badRun).toEqual({ points: [{ month: 0, worth: 1000, putIn: 1000 }, { month: 12, worth: 200.2, putIn: 2200 }], worstFallPct: 80 });
+  });
+  it("count each amount at what it could buy when it went in, in today's money", () => {
+    const prices = { firstMonth: '1989-12', levels: Array.from({ length: 25 }, (_, i) => 20 * 1.02 ** i), readOn: '2026-12-25' };
+    const { badRun } = ready(plan({ amountNow: 0, monthlyAmount: 100 }), { kind: 'history', history: { firstMonth: '1990-01', moves: steady(24, 1) }, prices });
+    expect(badRun.points[1]!.putIn).toBeCloseTo((100 * (1 - 1.02 ** -12)) / 0.02, 2);
+  });
+  it('see a fall that was won back inside the year', () => {
+    // Down by half, then doubled: the year ends where it began. 1 start in 12 doubles first and then halves, also a fall of 50.
+    const { badRun } = ready(plan(), past(Array.from({ length: 48 }, (_, i) => (i % 12 === 5 ? 0.5 : i % 12 === 6 ? 2 : 1))));
+    expect(badRun.points.map(({ month, worth }) => [month, worth])).toEqual([[0, 1000], [12, 1000]]);
+    expect(badRun.worstFallPct).toBe(50);
+  });
+  it('are never drawn at points less than a year apart, and neither are the thin lines', () => {
+    // 125 months: 120 is left out, because the last month is only five after it.
+    const answer = ready(plan({ targetDate: '2037-05-26' }), past(uneven(1204)));
+    expect(answer.badRun.points.map(({ month }) => month)).toEqual([0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 125]);
+    expect(answer.goodRun.points).toHaveLength(11);
+    expect(answer.thinLines).toHaveLength(THIN_LINES);
+    expect(answer.thinLines.every((line) => line.length === 11 && line[0] === 1000)).toBe(true);
+    const last = answer.points.at(-1)!;
+    // The band's edge falls between two markets, and the run is one of them: the difference is a hair.
+    expect(Math.abs(answer.badRun.points[10]!.worth / last.low - 1)).toBeLessThan(0.02);
+    expect(Math.abs(answer.goodRun.points[10]!.worth / last.high - 1)).toBeLessThan(0.02);
   });
 });
