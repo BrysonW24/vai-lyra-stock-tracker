@@ -22,6 +22,7 @@ import { treeMap } from '@/lib/tree-map';
 import { formatMove } from '@/lib/updates/flat-band';
 import { StepBars } from '@/components/charts/StepBars';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { ProgressTrack, TradeBar } from '@/components/ScreenKitTracks';
 import { PixelChart } from '@/components/ScreenKitPixels';
 import { PriceChart } from '@/components/ScreenKitPrice';
 import { GitHubMark } from '@/components/GitHubMark';
@@ -270,6 +271,13 @@ export function VisualShowcase() {
           <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$14,400.00" gain="-$1,800.00" gainIsLoss />
           <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
           <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
+        </div>
+      ))}
+      {frame('A trade between its stop and its target, and a day count', (
+        <div className="grid gap-4">
+          <TradeBar label="Example: bought at US$190.00, stop US$175.00, target US$205.00, and US$208.25 on 22 Dec, past the target" paid={190} stop={{ price: 175, text: 'US$175.00' }} target={{ price: 205, text: 'US$205.00' }} mark={{ price: 208.25, name: 'Price on 22 Dec' }} notes={['Target reached 8 Dec']} />
+          <TradeBar label="Example: bought at US$500.00 with a stop at US$470.00, no target and no price now" paid={500} stop={{ price: 470, text: 'US$470.00' }} notes={['Not reached by 23 Dec']} />
+          <ProgressTrack label="Example: day 2 of 60, with results at day 5 and day 20" share={2 / 60} ticks={[5 / 60, 20 / 60]} />
         </div>
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
