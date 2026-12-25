@@ -66,6 +66,43 @@ describe('the conversation kept for the Ask page', () => {
     expect(keptChat()!.sendFrom).toBe(2);
   });
 
+  it('puts an answer that was still on its way under its own question, after a panel chat joined', () => {
+    const first = chat(['One'], { reading: true });
+    keepChat(first, cardChatReader());
+    const panel = chat(['Two', 'Second answer']);
+    joinChat(panel, cardChatReader());
+    expect(keptChat()!.messages.map((m) => m.waiting ?? m.content)).toEqual(['One', first.id, 'Two', 'Second answer']);
+    settleChat(first.id, { role: 'assistant', content: 'First answer' });
+    expect(words()).toEqual(['One', 'First answer', 'Two', 'Second answer']);
+    expect(keptChat()!.sendFrom).toBe(2);
+    expect(answerReady()).toBe(true);
+    // The page on screen writes its own copy back: the answer is not lost with it.
+    keepChat({ ...panel, messages: [first.messages[0]!, { role: 'assistant', content: '', waiting: first.id }, ...panel.messages] }, cardChatReader());
+    expect(words()).toEqual(['One', 'First answer', 'Two', 'Second answer']);
+  });
+
+  it('says none came for an earlier question that failed, before or after the join', () => {
+    const first = chat(['One'], { reading: true });
+    keepChat(first, cardChatReader());
+    joinChat(chat(['Two', 'Second answer']), cardChatReader());
+    settleChat(first.id, null, { failed: 'provider_unavailable' });
+    expect(keptChat()!.messages[1]!.waiting).toBe('lost');
+    expect(keptChat()!.failed).toBeNull();
+    expect(answerReady()).toBe(false);
+    forgetChat();
+    keepChat(chat(['One'], { failed: 'provider_unavailable' }), cardChatReader());
+    joinChat(chat(['Two', 'Second answer']), cardChatReader());
+    expect(keptChat()!.messages[1]!.waiting).toBe('lost');
+  });
+
+  it('never says an answer is ready when the question failed', () => {
+    const asked = chat(['What is RSI?'], { reading: true });
+    keepChat(asked, cardChatReader());
+    settleChat(asked.id, null, { failed: 'provider_unavailable' });
+    expect(answerReady()).toBe(false);
+    expect(keptChat()).toMatchObject({ reading: false, failed: 'provider_unavailable' });
+  });
+
   it('does not join a chat given while signed in to one from someone signed out', () => {
     keepChat(chat(['Mine', 'You hold QZXW.']), cardChatReader());
     joinChat(chat(['Two', 'Second answer'], { signedIn: false }), cardChatReader());

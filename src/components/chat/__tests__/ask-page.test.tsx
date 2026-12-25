@@ -10,6 +10,7 @@ import { ChatWidget } from '@/components/chat/ChatWidget';
 import { forgetCardChats } from '@/components/chat/card-answers';
 import { forgetChat, keptChat } from '@/components/chat/kept-chat';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const nav = vi.hoisted(() => ({ path: '/ask' }));
 vi.mock('@/lib/supabase/client', async (importOriginal) => ({
@@ -36,6 +37,7 @@ let status: () => Promise<Response>;
 const signedIn = (authenticated: boolean) => async () => Response.json({ freeAvailable: true, authenticated });
 
 beforeEach(() => {
+  installMemoryStorage();
   forgetCardChats();
   forgetChat();
   rememberPage('/');
@@ -222,6 +224,25 @@ describe('who may see a kept chat', () => {
     expect(screen.queryByText('How is my portfolio?')).toBeNull();
   });
 
+  it('sends nothing of a hidden chat, own key or not, and the new question once, alone', async () => {
+    const view = await chatted('How is my portfolio?', 'You hold 12 shares of QZXW.');
+    view.unmount();
+    localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'test-key', model: 'test-model' }));
+    let known: () => void = () => {};
+    status = () => new Promise((done) => { known = () => done(Response.json({ freeAvailable: true, authenticated: false })); });
+    render(<AskPage />);
+    type('What is RSI?');
+    await act(async () => {});
+    expect(sent).toHaveLength(1);
+    await act(async () => known());
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.messages.map((m) => m.content)).toEqual(['What is RSI?']);
+    await act(async () => answer('A measure of recent moves.'));
+    expect(await screen.findByText('A measure of recent moves.')).toBeTruthy();
+    expect(screen.queryByText(/12 shares/)).toBeNull();
+    expect(sent).toHaveLength(2);
+  });
+
   it('never gives one account an answer the last one asked for', async () => {
     const view = render(<AskPage />);
     await starters();
@@ -279,6 +300,31 @@ describe('the panel on a laptop', () => {
     type('Since when?');
     await waitFor(() => expect(sent).toHaveLength(3));
     expect(sent[2]!.messages.map((m) => m.content)).toEqual(['Any news?', 'None held.', 'Since when?']);
+  });
+
+  it('keeps the place of an answer still on its way when a panel chat joins, and draws it there', async () => {
+    const first = render(<AskPage />);
+    await starters();
+    type('What is RSI?');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const forTheFirst = answer;
+    first.unmount();
+    nav.path = '/tickers/QZXW';
+    const panel = render(<ChatWidget open onClose={() => {}} />);
+    await starters();
+    type('Any news?');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await act(async () => answer('None held.'));
+    await screen.findByText('None held.');
+    fireEvent.click(screen.getByRole('link', { name: 'Open as a page' }));
+    panel.unmount();
+    nav.path = '/ask';
+    render(<AskPage />);
+    expect(await screen.findByText('Lyra is still answering this one.')).toBeTruthy();
+    await act(async () => forTheFirst('A measure of recent moves.'));
+    const landed = await screen.findByText('A measure of recent moves.');
+    expect(screen.queryByText('Lyra is still answering this one.')).toBeNull();
+    expect(landed.compareDocumentPosition(screen.getByText('Any news?')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('opens from the menu beside the page, and from a phone as the page', () => {

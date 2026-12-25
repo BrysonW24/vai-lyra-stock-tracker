@@ -50,7 +50,7 @@ import { AnswerScoreLabel } from '@/components/chat/AnswerScoreLabel';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { ASK_PATH, rememberPage } from '@/components/chat/ask-from';
 import type { CameFrom } from '@/components/chat/came-from';
-import { forgetChat, joinChat, keepChat, keptChat, newChatId, onKeptChat, reopenChat, settleChat, type KeptChat } from '@/components/chat/kept-chat';
+import { forgetChat, joinChat, keepChat, keptChat, newChatId, onKeptChat, reopenChat, settleChat, withLate, type KeptChat } from '@/components/chat/kept-chat';
 import { starterQuestions } from '@/components/chat/starters';
 import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
@@ -187,6 +187,8 @@ const LearnLinks = lazy(async (): Promise<{ default: ComponentType<{ question: s
 });
 
 export interface ChatMessage {
+  /** No answer yet to the question above, in a chat another has since joined: the chat it comes to, or 'lost' when none came. */
+  waiting?: number | 'lost';
   commandGuide?: boolean;
   rows?: AnswerRow[];
   research?: CompanyResearch[];
@@ -507,6 +509,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     if (!onPage) return;
     const draw = () => {
       const chat = keptChat();
+      setMessages((now) => (now.some((m) => typeof m.waiting === 'number') ? withLate(now) : now));
       if (!awaited.current || !chat || chat.id !== chatId.current || chat.reading) return;
       awaited.current = false;
       setMessages(chat.messages);
@@ -596,10 +599,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     const trimmed = text.trim();
     // A card's question starts a conversation of its own, so an answer another one waits for does not hold it.
     if (!trimmed || (status === 'sending' && !from)) return;
-    if (!ai || !connected) {
-      if (onPage) setQueued(trimmed);
+    // On the page a question waits until Lyra knows who is reading, their own key or not. Until then a kept chat may be
+    // somebody else's, and its turns would go with it.
+    if (onPage && (!known || held)) {
+      setQueued(trimmed);
       return;
     }
+    if (!ai || !connected) return;
     // Without a key of their own, who answers - and so what may be sent - is only known once the
     // status call has come back. Nothing goes out before the sheet can say where it is going.
     if (checkingRuntime) return;
@@ -792,10 +798,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const fromBefore = left !== null && chatId.current === left.id;
   const held = fromBefore && (runtime == null || left.signedIn !== signedIn);
   useEffect(() => {
-    if (held && runtime != null) startOver();
+    if (!held || runtime == null) return;
+    startOver();
+    // Asked while the chat was being checked: it goes by itself, with none of that chat.
+    setQueued(queued);
   });
   useEffect(() => {
-    if (queued === null || !connected || held) return;
+    if (queued === null || !known || held) return;
     setQueued(null);
     void send(queued);
   });
@@ -1574,6 +1583,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       </div>
                     )}
                   </div>
+                ) : m.waiting !== undefined ? (
+                  <p key={i} className={`${panelClass} p-4 text-base text-ink-2`}>
+                    {m.waiting === 'lost' ? 'No answer came back for this question.' : 'Lyra is still answering this one.'}
+                  </p>
                 ) : (
                   <div key={i} className="space-y-3">
                     <AnswerCard

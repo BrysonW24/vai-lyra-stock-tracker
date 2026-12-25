@@ -27,6 +27,9 @@ let ready = false;
 /** Ask pages on screen now. */
 let open = 0;
 let lastId = 0;
+/** Answers to questions asked before another chat joined theirs, by the chat that asked. */
+const late = new Map<number, ChatMessage>();
+const LOST: ChatMessage = { role: 'assistant', content: '', waiting: 'lost' };
 const listeners = new Set<() => void>();
 const today = () => localDayIso(new Date(), deviceTimezone());
 const tell = () => listeners.forEach((listener) => listener());
@@ -43,34 +46,51 @@ export function reopenChat(): KeptChat | null {
   return keptChat();
 }
 
+/** Puts each answer that came late under the question it was for. */
+export const withLate = (messages: ChatMessage[]): ChatMessage[] =>
+  messages.map((m) => (typeof m.waiting === 'number' ? (late.get(m.waiting) ?? m) : m));
+
 /** `reader` is `cardChatReader()` when the conversation began: one from before a sign-out is never kept for the next person. */
 export function keepChat(chat: KeptChat, reader: number): void {
   if (reader !== cardChatReader()) return;
-  kept = { ...chat, reader, day: today() };
+  kept = { ...chat, messages: withLate(chat.messages), reader, day: today() };
 }
 
 /** What came back for the conversation that asked: an answer, or `failed` and none. One started since is left alone. */
 export function settleChat(id: number, reply: ChatMessage | null, change: Partial<CardChat> = {}): void {
   const chat = keptChat();
-  if (!chat || chat.id !== id || !chat.reading) return;
+  if (!chat) return;
+  if (chat.messages.some((m) => m.waiting === id)) {
+    late.set(id, reply ?? LOST);
+    keepChat(chat, cardChatReader());
+    if (reply && open === 0) ready = true;
+    tell();
+    return;
+  }
+  if (chat.id !== id || !chat.reading) return;
   kept = { ...chat, reader: cardChatReader(), day: today(), failed: null, ...change, messages: reply ? [...chat.messages, reply] : chat.messages, reading: false };
-  ready = open === 0;
+  // A question that failed has no answer to come back for: the page says what happened when it is opened.
+  if (reply && open === 0) ready = true;
   tell();
 }
 
 /**
  * The panel beside a page, opened as a page: its conversation joins the end of the one kept here. The earlier turns
  * stay on screen and are not sent with the next question, so an answer about one company is never given for another.
+ * A question there with no answer yet keeps a place for it, and says so if none came.
  */
 export function joinChat(chat: KeptChat, reader: number): void {
   const before = keptChat();
   if (!before || before.signedIn !== chat.signedIn) return keepChat(chat, reader);
   if (before.id === chat.id) return;
-  keepChat({ ...chat, messages: [...before.messages, ...chat.messages], sendFrom: before.messages.length + chat.sendFrom, startedAt: before.startedAt }, reader);
+  const gap: ChatMessage[] = before.messages.at(-1)?.role === 'user' ? [{ ...LOST, waiting: before.reading ? before.id : 'lost' }] : [];
+  const earlier = [...before.messages, ...gap];
+  keepChat({ ...chat, messages: [...earlier, ...chat.messages], sendFrom: earlier.length + chat.sendFrom, startedAt: before.startedAt }, reader);
 }
 
 export function forgetChat(): void {
   kept = null;
+  late.clear();
   ready = false;
   tell();
 }
