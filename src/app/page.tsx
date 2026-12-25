@@ -58,6 +58,7 @@ import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
+import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -226,6 +227,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
     calmWidget('movers'),
+    // Counted from Lyra's own stored reads, so only an account that has them gets the card.
+    { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
     // passing the raw sample feed here serialized fabricated Goldman headlines into the live
     // page payload even though the tape never drew them.
