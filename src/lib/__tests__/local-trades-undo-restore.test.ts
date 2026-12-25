@@ -6,7 +6,7 @@
  * reader's figures stay. A trade dated today is never described as back-dated.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addLocalTradeLog, loadLocalTradeLogs, undoLocalTradeLog, type LocalTradeLog } from '@/lib/local-trades';
+import { addLocalTradeLog, loadLocalTradeLogs, previewTradeCash, undoLocalTradeLog, type LocalTradeLog } from '@/lib/local-trades';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 
@@ -73,6 +73,17 @@ describe('undo puts the holding back as it was', () => {
     expect(held()).toMatchObject({ quantity: 6, averageBuyPrice: 120, brokerageFee: 9.5 });
     expect(undoLocalTradeLog(sale!.id)).toEqual({ ok: true });
     expect(held()).toEqual(LOT);
+  });
+
+  it('takes a sale\'s fee off the saved cash, before and after it is logged, and undo gives the cash back', async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'USD', cashAvailable: 1000 } });
+    addLocalHolding(LOT);
+    // 4 at 150 is 600, less the 10 fee.
+    expect(await previewTradeCash({ side: 'sell', symbol: 'NVDA', shares: 4, price: 150, fee: 10 })).toMatchObject({ kind: 'moves', amount: 590 });
+    const sale = await addLocalTradeLog({ side: 'sell', symbol: 'NVDA', notional: 0, shares: 4, price: 150, fee: 10 });
+    expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(1590);
+    undoLocalTradeLog(sale!.id);
+    expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(1000);
   });
 
   it('removes a lot the buy opened', async () => {
