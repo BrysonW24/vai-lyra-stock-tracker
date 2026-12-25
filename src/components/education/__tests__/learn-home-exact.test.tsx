@@ -21,7 +21,7 @@ import { ProgressScreen } from '@/components/education/LearnProgressViews';
 import { EDUCATION_MODULES } from '@/lib/education';
 import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { LEARN_PROGRESS_KEY, localDay } from '@/lib/learn-progress';
-import { LESSON_COUNT, TRACKS } from '@/lib/lessons';
+import { LESSON_COUNT, TRACKS, type LessonCardData } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(installMemoryStorage);
@@ -65,11 +65,29 @@ describe('Learn, as learn-home-v3.html draws it', () => {
     const row = within(week).getByRole('link');
     expect(row.textContent).toBe(`3 of ${LESSON_COUNT} lessons learnedYour progress`);
     expect(row.getAttribute('href')).toBe('/education/progress');
-    // Lesson 4 has no picture of its own, so its place in the track is drawn; the button is no longer lesson 1's.
+    // Lesson 4 leads with its own picture, a week of bars, each a row with its name and figure; the button is no longer lesson 1's.
     const today = screen.getByRole('region', { name: "Today's lesson" });
-    expect(within(today).getByRole('img').getAttribute('aria-label')).toMatch(/^Lyra itself: three lessons done, lesson four, /);
+    const bars = within(today).getByRole('list', { name: 'Made-up MACD bars, all below zero and smaller each day from Monday to Friday' });
+    expect(within(bars).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(today).getByText('A made-up week of MACD bars')).toBeTruthy();
+    expect(within(today).queryByRole('img')).toBeNull();
     expect(within(today).getByRole('link', { name: "Start today's lesson" }).getAttribute('href')).toBe('/education/lesson/lyra-itself/4');
     expect(screen.getAllByRole('region').map((card) => card.getAttribute('aria-label'))).toEqual(["Today's lesson", 'This week', 'Tracks', 'Look something up']);
+  });
+
+  it("draws a lesson's place in its track when it has no picture of its own", async () => {
+    const lesson = TRACKS[0]!.lessons[3]!;
+    const written = lesson.cards;
+    lesson.cards = written.filter((card) => card.kind !== 'picture').map((card): LessonCardData => (card.kind === 'idea' ? { ...card, picture: undefined } : card));
+    try {
+      const day = localDay(new Date());
+      window.localStorage.setItem(LEARN_PROGRESS_KEY, JSON.stringify({ v: 1, done: { 'lyra-itself/1': day, 'lyra-itself/2': day, 'lyra-itself/3': day } }));
+      await open();
+      const today = screen.getByRole('region', { name: "Today's lesson" });
+      expect(within(today).getByRole('img').getAttribute('aria-label')).toMatch(/^Lyra itself: three lessons done, lesson four, /);
+    } finally {
+      lesson.cards = written;
+    }
   });
 
   it('says so when this device will not give its progress, shows no count, and every track still opens', async () => {
