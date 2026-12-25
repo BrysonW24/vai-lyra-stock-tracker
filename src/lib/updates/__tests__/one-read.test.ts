@@ -101,6 +101,19 @@ describe('your names', () => {
     expect(read.XYZ).toMatchObject({ company: '', move: null, moveText: 'Move not read' });
     expect(Object.keys(quotesFor({ signals, mode: 'supabase' }, ['xyz']))).toEqual(['XYZ']);
   });
+
+  it('prints a move only with the day it is from: with no day the row says so and counts as neither up nor down', () => {
+    const signals = [
+      { symbol: 'AVGO', companyName: 'Broadcom', close: 412.3, priceChange1d: 8.7, priceDay: '2026-12-23', priceFinal: true },
+      { symbol: 'TXN', companyName: 'Texas Instruments', close: 180, priceChange1d: -2.4 },
+    ] as unknown as SignalRow[];
+    const read = quotesFor({ signals, mode: 'supabase' });
+    expect(read.AVGO?.moveText).toMatch(/^\+8\.7% on /);
+    // No day came with this move, so no day is named and the figure is not printed.
+    expect(read.TXN).toMatchObject({ move: null, moveText: 'Day not known' });
+    expect(read.TXN?.moveText).not.toContain('last session');
+    expect(namesCount(yourNames(['AVGO', 'TXN'], [], read).rows)).toBe('1 up · 0 down');
+  });
 });
 
 describe('the closes behind the small lines', () => {

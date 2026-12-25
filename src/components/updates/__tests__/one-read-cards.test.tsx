@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { Fact, Story } from '@/lib/market-story/types';
 import type { NameQuote } from '@/lib/updates/your-names';
-import { StoryOutlines, StoryPartsView } from '../StoryParts';
+import { StoryOutlines, StoryPartsView, publishedWords } from '../StoryParts';
 import { YourNames } from '../YourNames';
 
 afterEach(cleanup);
@@ -87,6 +87,31 @@ describe('where sources agree and what is next', () => {
     expect(next.textContent).toContain('Today');
     expect(next.textContent).toContain('Thu 7 Jan');
     expect(screen.getByText('See each source').closest('a')?.getAttribute('href')).toBe('/story');
+  });
+
+  it('says the day a reported line was published, beside who published it', () => {
+    // 21:30 UTC on Tuesday is Wednesday morning in Sydney, the story's zone.
+    const reported = fact({
+      id: 'w1', beat: 'agree', kind: 'world_event', text: '2 independent sources reported: “Sample chip maker cuts its outlook”.',
+      source: { name: 'Sample Wire', url: 'https://example.org/a', publishedAt: '2026-12-22T21:30:00Z' },
+      moreSources: [{ name: 'Sample Post', url: 'https://example.org/b', publishedAt: '2026-12-22T23:10:00Z' }],
+    });
+    const noDay = fact({ id: 'x1', beat: 'agree', kind: 'crossover', text: 'Weaker cloud orders', source: { name: 'Sample Wire', url: 'https://example.org/a' } });
+    render(<StoryPartsView story={story([reported, noDay], [])} today="2026-12-24" />);
+    const rows = [...screen.getByRole('region', { name: 'Where sources agree' }).querySelectorAll('li')].map((row) => row.textContent);
+    expect(rows[0]).toContain('Sample Wire, Sample Post · published Wed 23 Dec');
+    // A line whose sources carry no published time claims no day.
+    expect(rows[1]).toContain('Sample Wire');
+    expect(rows[1]).not.toContain('published');
+  });
+
+  it('gives the first and last day when the sources published on different days, in the zone it is given', () => {
+    const over = (first: string, second: string) => fact({ id: 'p1', beat: 'agree', text: 'A reported line', source: { name: 'A', url: null, publishedAt: first }, moreSources: [{ name: 'B', url: null, publishedAt: second }] });
+    expect(publishedWords(over('2026-12-22T23:10:00Z', '2026-12-21T02:00:00Z'), 'Australia/Sydney')).toBe('published Mon 21 Dec to Wed 23 Dec');
+    expect(publishedWords(over('2026-12-22T23:10:00Z', '2026-12-22T21:30:00Z'), 'America/New_York')).toBe('published Tue 22 Dec');
+    // A time that cannot be read is left out, never guessed.
+    expect(publishedWords(over('not a time', '2026-12-22T21:30:00Z'), 'America/New_York')).toBe('published Tue 22 Dec');
+    expect(publishedWords(fact({ id: 'p2', beat: 'agree', text: 'A line with no published time' }), 'Australia/Sydney')).toBe('');
   });
 
   it('holds both cards in outline while the facts are read', () => {
