@@ -11,7 +11,9 @@ import { companyHealth, healthWords, type HealthResult } from '@/lib/sec/health'
 import { readSecCompany, type FundamentalsRow } from '@/lib/sec/read';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { insiderLine } from '@/lib/ticker-more';
-import { sourceText, type ResearchLine, type CompanyResearch } from './company-research';
+import { sourceText, usdInWords, type ResearchLine, type CompanyResearch } from './company-research';
+
+export { usdInWords };
 
 const DAY = 86_400_000;
 
@@ -26,19 +28,6 @@ function original(href?: string) {
     const url = new URL(href);
     if (url.protocol === 'https:' && !url.username && !url.password && url.pathname !== '/') return url.href;
   } catch { return; }
-}
-
-/**
- * "US$38 million" to stand beside "US$38,000,000". An answer that says an award the short way had its sentence cut
- * as an invented number, and the award went with it; the figure check only knows the forms it was sent. One
- * decimal, and "about" when that rounds. Null under a million, where the full figure is how it is said.
- */
-export function usdInWords(amount: number): string | null {
-  if (!Number.isFinite(amount) || amount < 1e6) return null;
-  const billions = amount >= 999.95e6;
-  const unit = billions ? 1e9 : 1e6;
-  const short = Math.round((amount / unit) * 10) / 10;
-  return (Math.round(short * unit) === Math.round(amount) ? '' : 'about ') + 'US$' + short + (billions ? ' billion' : ' million');
 }
 
 /** What the company page shows of the business itself, so Ask can answer from the same facts. */
@@ -128,7 +117,7 @@ export function storedLines(symbol: string, now: number, news?: IntelligenceData
 }
 
 /** A slow table must not cost the reader their answer or the other sources. `late` is what a read that ran out of time gives. */
-async function bounded<T, L = undefined>(read: () => Promise<T>, late?: L): Promise<T | L | undefined> {
+export async function bounded<T, L = undefined>(read: () => Promise<T>, late?: L): Promise<T | L | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([read(), new Promise<L | undefined>((resolve) => { timer = setTimeout(() => resolve(late), 1200); })]);

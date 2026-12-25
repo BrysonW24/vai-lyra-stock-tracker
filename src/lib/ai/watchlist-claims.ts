@@ -5,15 +5,20 @@
  * a name on the watchlist that is not in the list the model was shown is replaced by the truth.
  */
 
+/** How the grounding opens the line when nobody is signed in: a list Lyra cannot see is not an empty one. */
+export const WATCHLIST_UNSEEN = 'WATCHLIST: not known';
+
 /** The symbols under the WATCHLIST header of the grounding. Empty when it says none, or when there is no header. */
-export function watchlistFromGrounding(system: string): { present: boolean; symbols: Set<string> } {
+export function watchlistFromGrounding(system: string): { present: boolean; unseen: boolean; symbols: Set<string> } {
   const lines = system.split('\n');
   const symbols = new Set<string>();
   let present = false;
+  let unseen = false;
   for (let i = 0; i < lines.length; i++) {
     const header = /^WATCHLIST(?: \(device-local\))?:(.*)$/.exec(lines[i].trim());
     if (!header) continue;
     present = true;
+    unseen = lines[i].trim().startsWith(WATCHLIST_UNSEEN);
     // The last block is authoritative. Solo appends the reader's device list after sample data.
     symbols.clear();
     for (let j = i + 1; j < lines.length; j++) {
@@ -22,7 +27,7 @@ export function watchlistFromGrounding(system: string): { present: boolean; symb
       symbols.add(item[1].toUpperCase());
     }
   }
-  return { present, symbols };
+  return { present, unseen, symbols };
 }
 
 /** Every ticker the grounding names on a "- SYM:" line (holdings, watchlist, top signals): the names a reply could mislabel. */
@@ -152,7 +157,7 @@ function withoutOffer(sentence: string, listed: Set<string>): string {
  * that goes on to say it is done ("..., so I did") is a claim, and is corrected.
  */
 export function guardWatchlistClaims(text: string, system: string): { text: string; wrong: string[] } {
-  const { present, symbols } = watchlistFromGrounding(system);
+  const { present, unseen, symbols } = watchlistFromGrounding(system);
   if (!present) return { text, wrong: [] };
   const known = namedInGrounding(system);
   const withheld = /SOLO DEVICE DATA:.*NOT shared/.test(system);
@@ -174,7 +179,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
     if (replaced) return '';
     replaced = true;
     const lead = /^\s*/.exec(sentence)?.[0] ?? '';
-    return `${lead}${withheld ? "I can't see your watchlist unless you share your book" : symbols.size === 0 ? 'Your watchlist is empty' : `${named[0]} is not on your watchlist`}.`;
+    return `${lead}${withheld ? "I can't see your watchlist unless you share your book" : unseen ? "I can't see a watchlist until you sign in" : symbols.size === 0 ? 'Your watchlist is empty' : `${named[0]} is not on your watchlist`}.`;
   });
   return { text: out.join(''), wrong: [...new Set(wrong)] };
 }

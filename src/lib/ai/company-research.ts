@@ -25,6 +25,19 @@ export function sourceText(text: string | undefined, max: number): string | null
   return clean(text) || null;
 }
 
+/**
+ * "US$38 million" to stand beside "US$38,000,000". An answer that says an award the short way had its sentence cut
+ * as an invented number, and the award went with it; the figure check only knows the forms it was sent. One
+ * decimal, and "about" when that rounds. Null under a million, where the full figure is how it is said.
+ */
+export function usdInWords(amount: number): string | null {
+  if (!Number.isFinite(amount) || amount < 1e6) return null;
+  const billions = amount >= 999.95e6;
+  const unit = billions ? 1e9 : 1e6;
+  const short = Math.round((amount / unit) * 10) / 10;
+  return (Math.round(short * unit) === Math.round(amount) ? '' : 'about ') + 'US$' + short + (billions ? ' billion' : ' million');
+}
+
 function industry(value?: string) {
   const label = sourceText(value, 58);
   return label && /^[a-z][a-z &.,()/+-]+$/i.test(label) && !/^(unknown|unspecified|n\/a|other|unclassified|none|not available)$/i.test(label) ? label : null;
