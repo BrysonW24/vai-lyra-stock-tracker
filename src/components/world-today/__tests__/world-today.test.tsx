@@ -83,7 +83,7 @@ describe('one chart', () => {
   it('names the Bank of Canada in full, as a sentence says it and as a source', () => {
     const canada = factsOf('BD21', null)!;
     expect(canada.source).toBe('The Bank of Canada');
-    render(<ChartPage facts={canada} />);
+    render(<ChartPage facts={{ ...canada, state: 'late', day: '2026-12-16', level: '3.10%' }} />);
     expect(screen.getByRole('status').textContent).toContain('Waiting on the Bank of Canada');
   });
 });

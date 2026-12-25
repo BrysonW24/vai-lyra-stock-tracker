@@ -27,7 +27,7 @@ export function TrendTiles({ tiles, label, frame }: { tiles: TrendTile[]; label:
             title={name}
             aria-label={`${name}, ${mark ? `${frame ? `${frame} ` : ''}${TREND_WORDS[mark]}` : why}`}
             data-mark={mark ?? 'none'}
-            className={`grid min-h-[44px] content-between rounded-[6px] px-[4px] py-[4px] text-small font-medium transition hover:opacity-80 ${mark ? `${FILL[mark]} text-ink` : 'border border-dashed border-line-strong text-ink-3'}`}
+            className={`grid min-h-[44px] content-between rounded-[6px] py-[4px] pl-[4px] pr-[3px] text-small font-medium transition hover:opacity-80 ${mark ? `${FILL[mark]} text-ink` : 'border border-dashed border-line-strong text-ink-3'}`}
           >
             <span className="truncate">{short}</span>
             {mark ? (

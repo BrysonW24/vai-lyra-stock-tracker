@@ -33,18 +33,28 @@ const SCREENS: { name: string; path: string; ready: (page: Page) => Promise<void
 /**
  * Every name that does not fit where it is drawn, and every tile a finger could miss. The first tile is then given each
  * chart's name in turn, so all of them are tried and not only the ones that turned. The iPhone's own letters are
- * measured in src/lib/world-today/__tests__/fit.test.ts, because this machine does not have them.
+ * measured in src/lib/world-today/__tests__/fit.test.ts, because this machine does not have them. The words themselves
+ * are measured, to a fraction of a pixel: scrollWidth is a whole number, and half a pixel too long is enough for a "…".
  */
 const NAMES = [...new Set(CHARTS.flatMap(({ short, alone }) => [short!, alone ?? short!]))];
 const faults = (page: Page, touch: boolean) =>
   page.evaluate(([finger, names]) => {
     const seen = [...document.querySelectorAll<HTMLElement>('main *')].filter((el) => el.clientWidth > 1 && el.getClientRects().length > 0);
-    const cut = seen.filter((el) => (getComputedStyle(el).textOverflow === 'ellipsis' || el.matches('[data-mark]')) && el.scrollWidth > el.clientWidth);
+    const over = (el: HTMLElement) => {
+      const { paddingLeft, paddingRight, textOverflow } = getComputedStyle(el);
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      el.style.textOverflow = 'clip'; // Measured whole, not as shortened.
+      const long = words.getBoundingClientRect().width;
+      el.style.textOverflow = '';
+      return textOverflow === 'ellipsis' && long > el.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight) + 0.02;
+    };
+    const cut = seen.filter((el) => over(el) || (el.matches('[data-mark]') && el.scrollWidth > el.clientWidth));
     const small = finger ? seen.filter((el) => el.matches('[data-mark]') && el.getBoundingClientRect().height < 44) : [];
     const wide = document.documentElement.scrollWidth > window.innerWidth ? ['the page scrolls sideways'] : [];
     const label = seen.find((el) => el.matches('[data-mark]'))?.querySelector('span');
     const drawn = label?.textContent;
-    const tight = label ? names.filter((name) => ((label.textContent = name), label.scrollWidth > label.clientWidth)) : [];
+    const tight = label ? names.filter((name) => ((label.textContent = name), over(label))) : [];
     if (label) label.textContent = drawn!;
     return [...tight.map((name) => `no room: ${name}`), ...cut.map((el) => `cut: ${el.textContent}`), ...small.map((el) => `under 44px: ${el.textContent}`), ...wide];
   }, [touch, NAMES] as const);

@@ -12,8 +12,8 @@ const WIDTHS: Record<string, number> = {
 };
 const widthOf = (name: string) => [...name].reduce((sum, letter) => sum + (WIDTHS[letter] ?? 12), 0);
 
-/** The narrowest tile (TrendTiles, 74px) less its own 4px a side. */
-const ROOM = 66;
+/** The narrowest tile (TrendTiles, 74px) less its own 4px on the left and 3px on the right. */
+const ROOM = 67;
 
 it('every name on a tile fits the narrowest tile there is, on the wall and on What changed', () => {
   const names = CHARTS.flatMap(({ short, alone }) => [short!, alone ?? short!]);
