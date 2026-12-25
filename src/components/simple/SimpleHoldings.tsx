@@ -1,6 +1,6 @@
 'use client';
 
-import { moveDayWords } from '@/lib/home-words';
+import { dayOfMove, moveWithDay } from '@/lib/home-words';
 import { dayMove } from '@/lib/day-move';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -232,14 +232,16 @@ export function SimpleHoldings({
           const signal = signalBySymbol.get(holding.symbol);
           // On the sample book the sample's own move is shown, under the card's sample mark.
           const move = dayMove(holding.symbol, { signal: signal && sample ? { ...signal, sample: false } : signal, holding });
+          // A move with no day is not printed, and its line is not coloured.
+          const placed = move ? moveWithDay(formatSignedPercent(move.pct), dayOfMove(move.day)) : null;
           return (
             <TickerRow
               key={holding.symbol}
               symbol={holding.symbol}
               company={signal?.companyName || undefined}
               value={rowWeightText(holding)}
-              sub={move ? `${formatSignedPercent(move.pct)} ${moveDayWords([move.day])}` : 'Move not read'}
-              subTone={move && move.pct > 0 ? 'up' : move && move.pct < 0 ? 'down' : 'flat'}
+              sub={placed ? placed.text : 'Move not read'}
+              subTone={move && placed?.known ? (move.pct > 0 ? 'up' : move.pct < 0 ? 'down' : 'flat') : 'flat'}
               href={`/tickers/${holding.symbol}`}
               prefetch={false}
               openLabel={`${holding.symbol} details`}

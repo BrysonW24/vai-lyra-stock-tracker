@@ -4,6 +4,7 @@ import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { SKELETON } from '@/components/phone/Figure';
 import { kitLabelClass, ListCard, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { moveWithDay } from '@/lib/home-words';
 import { missingLines, moveTogether, rowDay, shadeOf } from '@/lib/market/heat-words';
 import { currencyOf, uniqueNames, type ListedWeight } from '@/lib/portfolio-totals';
 import { largestOf, type HeldName, type holdingsMap } from '@/lib/portfolio-map';
@@ -24,6 +25,8 @@ const BESIDE = 6;
 const CARD = 'terminal-panel min-w-0 overflow-hidden rounded-panel';
 /** "40% of yours", or "62% of your AUD" when two currencies are held, as the list counts it. */
 const shareWords = ({ pct, of }: ListedWeight, sample: boolean) => `${Math.round(pct) || 'under 1'}%${of === null ? (sample ? ' of the sample' : ' of yours') : of === 'unknown' ? '' : ` of ${sample ? 'the sample\'s' : 'your'} ${of}`}`;
+/** A row's move with its day cut short, or that the day is not known. */
+const placed = (move: number, when: string | null) => moveWithDay(formatMove(move), when === null ? null : rowDay(when));
 const moveText = (move: number | null) => (move === null ? 'No price' : formatMove(move));
 
 /**
@@ -46,7 +49,8 @@ export function HoldingsMapCard({
   read: ReturnType<typeof holdingsMap>;
   /** "Wed 23 Dec" when every move is from that day, else "last session". Null with no move read. */
   day: string | null;
-  whenOf: (holding: PortfolioHolding) => string;
+  /** The day one holding's move is from, or null when no day came with it. */
+  whenOf: (holding: PortfolioHolding) => string | null;
   hrefOf: (holding: PortfolioHolding) => string | undefined;
   /** On a phone a press opens the holding in the page. */
   onOpen?: (holding: PortfolioHolding) => void;
@@ -116,8 +120,8 @@ export function HoldingsMapCard({
                   prefetch={false}
                   note={<span className="block text-xs text-ink-3">{[formatWholeCurrency(weight, currency), ...(share ? [shareWords(share, sample)] : [])].join(' · ')}</span>}
                   value={formatCurrency(holding.currentPrice, currencyOf(holding))}
-                  sub={move === null ? 'No price yet' : `${formatMove(move)} ${rowDay(whenOf(holding))}`}
-                  subTone={move === null ? 'flat' : moveSide(move)}
+                  sub={move === null ? 'No price yet' : placed(move, whenOf(holding)).text}
+                  subTone={move === null || !placed(move, whenOf(holding)).known ? 'flat' : moveSide(move)}
                 />
               );
             })}

@@ -7,6 +7,7 @@
  */
 import type { HoldingTile, SeriesSlot } from '@/components/ScreenKitCharts';
 import { formatCurrency } from '@/lib/format';
+import { DAY_NOT_KNOWN, moveWithDay } from '@/lib/home-words';
 import { dayOfWeekWords, signedPct, WHY } from '@/lib/portfolio-first-card';
 import { holdingLines, type ClosesBySymbol, type HoldingLine, type LineSpan, type NotInLine } from '@/lib/portfolio-lines';
 import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
@@ -38,17 +39,17 @@ function over(span: LineSpan, lines: HoldingLine[]): string {
   // A day still trading has a price, not yet a close.
   const each = `each holding's last ${open > 0 ? 'price' : 'close'}`;
   const [first, last] = [shortDay(ends[0]!), shortDay(ends[ends.length - 1]!)];
-  return `${OVER[span]}, ${ends.length === 2 ? `to ${first} or ${last}` : `to between ${first} and ${last}`}, ${each}.`;
+  return `${OVER[span]}, ${ends.length === 2 ? `to ${first} or ${last}` : `to a day between ${first} and ${last}`}, ${each}.`;
 }
 
 /**
  * The line under a tile's price. A tile is about 15 letters wide on a small phone, so the words are short:
  * the move with its day (an older day is its date alone, "14 Dec"); a move or a price with no day says so in the same words; and with no move the price still gets its day.
  */
-function dayLine(move: number | null, when: string, priced: { day: string; open: boolean } | null): string {
+function dayLine(move: number | null, when: string | null, priced: { day: string; open: boolean } | null): string {
   // A percent with no day is a figure nobody can place, and both do not fit, so the tile says which is missing.
-  if (move !== null) return when === 'last session' ? 'Day not known' : `${signedPct(move)} ${when.replace(/^on (\w{3})\w*$/, 'on $1').replace(/^on (?:\w+ )?(\d{1,2} \w{3})$/, '$1')}`;
-  if (!priced) return 'Day not known';
+  if (move !== null) return moveWithDay(signedPct(move), when === null ? null : when.replace(/^on (\w{3})\w*$/, 'on $1').replace(/^on (?:\w+ )?(\d{1,2} \w{3})$/, '$1')).text;
+  if (!priced) return DAY_NOT_KNOWN;
   return priced.open ? 'Price today' : `Price ${shortDay(priced.day)}`;
 }
 
@@ -62,8 +63,8 @@ export interface TilesInput {
   slotOf: (symbol: string) => SeriesSlot;
   /** The day's percent the holding's own row shows, or null when it was not read. */
   moveOf: (holding: PortfolioHolding) => number | null;
-  /** When that move is from: "today", "on Thursday", "last session". */
-  whenOf: (holding: PortfolioHolding) => string;
+  /** When that move is from: "today", "on Thursday"; null when no day came with it. */
+  whenOf: (holding: PortfolioHolding) => string | null;
   /** The session the holding's price is from, and whether it is still trading; null when no day was read. */
   pricedOn: (holding: PortfolioHolding) => { day: string; open: boolean } | null;
   companyOf: (symbol: string) => string | undefined;
