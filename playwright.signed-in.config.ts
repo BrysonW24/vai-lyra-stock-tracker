@@ -17,6 +17,10 @@ export const CHARTS = 'http://localhost:3046';
  * is taken from it, so every other screen is pictured with no shared store, as before.
  */
 export const UPDATES = 'http://localhost:3048';
+/** What every copy of the app loads before it starts: own-answers.cjs, so it shares no saved price with another copy, then its own files. */
+export const server = (...files: string[]) => ({
+  NODE_OPTIONS: ['own-answers.cjs', ...files].map((file) => `--require "${path.resolve('tests/signed-in', file)}"`).join(' '),
+});
 
 export default defineConfig({
   testDir: './tests/signed-in',
@@ -63,6 +67,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
+        ...server(),
         NEXT_PUBLIC_SUPABASE_URL: STAND_IN,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
@@ -74,7 +79,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
-        NODE_OPTIONS: `--require "${path.resolve('tests/signed-in/nothing-outside.cjs')}"`,
+        ...server('nothing-outside.cjs'),
         NEXT_PUBLIC_SUPABASE_URL: STAND_IN,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
@@ -87,7 +92,7 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         LYRA_UPDATES_DAY: '1',
-        NODE_OPTIONS: `--require "${path.resolve('tests/signed-in/updates-day.cjs')}"`,
+        ...server('updates-day.cjs'),
         NEXT_PUBLIC_SUPABASE_URL: STAND_IN,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
