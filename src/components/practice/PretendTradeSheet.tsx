@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Action, KeyValueLine, KeyValueRow, ListCard, Notice, ReasonTags, TickerRow } from '@/components/ScreenKit';
 import { DoneLine, Segmented, Sheet, TextField } from '@/components/ScreenKitForms';
+import { levelOf, levelWrong, moreCouldFix, type LevelSide } from '@/components/practice/level';
 import { PinnedFoot } from '@/components/practice/PinnedFoot';
 import type { PlanToTry } from '@/components/practice/TryWithPretendMoney';
 import { dayInWords } from '@/lib/local-day';
@@ -55,13 +56,6 @@ const dayAndMonth = (day: string) => dayInWords(day).replace(/^\S+ /, '');
 
 /** A plan's price as the box shows it: "77.40", or every digit of one under a dollar. */
 const priceText = (price: number | undefined) => (!price ? '' : price >= 1 ? price.toFixed(2) : String(price));
-
-/** A level as typed. Null when the box is empty, NaN when it is not a price. */
-function levelOf(text: string): number | null {
-  const plain = text.replace(/[\s,]/g, '');
-  if (!plain) return null;
-  return /^\d*\.?\d+$/.test(plain) && Number(plain) > 0 ? Number(plain) : Number.NaN;
-}
 
 function countOf(text: string): number | null {
   const plain = text.replace(/[\s,]/g, '');
@@ -260,9 +254,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   const size = sizeShown(offer, picked);
   // While a new number of shares is being priced, the figures on the screen are for the old one.
   const pricing = shares !== null && shares.count !== null && size?.shares !== shares.count;
-  const [stopAt, targetAt] = [levelOf(levels.stop), levelOf(levels.target)];
-  const stopWrong = stopAt === null ? undefined : Number.isNaN(stopAt) ? 'Enter a price.' : stopAt >= offer.price ? 'Needs to be below the price.' : undefined;
-  const targetWrong = targetAt === null ? undefined : Number.isNaN(targetAt) ? 'Enter a price.' : targetAt <= offer.price ? 'Needs to be above the price.' : undefined;
+  const wrong = Boolean(levelWrong(levels.stop, offer.price, 'stop') || levelWrong(levels.target, offer.price, 'target'));
 
   const enough = size?.shares === 0 ? offer.sizes.find((other) => other.shares > 0 && other.amount !== null) : undefined;
   const count = shares ? shares.count : size?.shares ?? 0;
@@ -302,8 +294,8 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
         </div>
         <div>
           <div className="grid grid-cols-2 items-start gap-3">
-            <div data-field><TextField compact label={`Stop (${unit})`} inputMode="decimal" value={levels.stop} onChange={levels.setStop} placeholder="Optional" error={stopWrong} /></div>
-            <div data-field><TextField compact label={`Target (${unit})`} inputMode="decimal" value={levels.target} onChange={levels.setTarget} placeholder="Optional" error={targetWrong} /></div>
+            <LevelField label={`Stop (${unit})`} side="stop" typed={levels.stop} onType={levels.setStop} price={offer.price} />
+            <LevelField label={`Target (${unit})`} side="target" typed={levels.target} onType={levels.setTarget} price={offer.price} />
           </div>
           <p className="mt-1 text-xs text-ink-3">Kept as a note: nothing is sold and no alert is sent.</p>
         </div>
@@ -336,7 +328,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
         <div data-total className="whitespace-nowrap text-[16px] leading-6">
           {pricing ? <p role="status" className="text-ink-3">Working out what {sharesWords(count)} cost...</p> : <KeyValueLine label={`Buys ${sharesWords(size.shares)}`} value={whole(size.cost)} />}
         </div>
-        <Action block disabled={buying || pricing || Boolean(stopWrong || targetWrong)} onClick={() => onBuy(size)}>
+        <Action block disabled={buying || pricing || wrong} onClick={() => onBuy(size)}>
           {buying ? 'Buying...' : `Buy ${count.toLocaleString('en-AU')} with pretend money`}
         </Action>
       </>
@@ -380,6 +372,42 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
       ) : null}
       {body()}
     </PinnedFoot>
+  );
+}
+
+/** How long without typing counts as finished. */
+const PAUSE_MS = 1000;
+
+/**
+ * A stop or target. What is wrong with it waits while more typing could still make it right, until the person leaves the
+ * box or stops typing. Once said it stays until the number is right, so a screen reader hears it once. A plan's own
+ * number, not typed here, never waits.
+ */
+function LevelField({ label, side, typed, onType, price }: { label: string; side: LevelSide; typed: string; onType: (text: string) => void; price: number }) {
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const paused = setTimeout(() => setWaiting(false), PAUSE_MS);
+    return () => clearTimeout(paused);
+  }, [waiting, typed]);
+  const wrong = levelWrong(typed, price, side);
+  const said = waiting ? undefined : wrong;
+  return (
+    <div data-field>
+      <TextField
+        compact
+        label={label}
+        inputMode="decimal"
+        value={typed}
+        onChange={(text) => {
+          setWaiting(!said && moreCouldFix(text, price, side));
+          onType(text);
+        }}
+        placeholder="Optional"
+        error={said}
+        input={{ onBlur: () => setWaiting(false) }}
+      />
+    </div>
   );
 }
 

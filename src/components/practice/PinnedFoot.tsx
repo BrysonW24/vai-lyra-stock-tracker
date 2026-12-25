@@ -26,7 +26,7 @@ function useKeyboard(typing: boolean): number {
 /**
  * The body of a kit `Sheet` whose last part stays in view while the rest scrolls behind it: the total and its
  * button. It covers the sheet's own bottom padding, sits above a phone's keyboard, and anything given to `clear`,
- * or a box that is focused, is scrolled until none of it is behind, and again when that box grows.
+ * or a box that is focused, is scrolled until none of it is behind, and again when that box grows, as it may when it is left.
  */
 export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foot: ReactNode; /** Scrolled into view when it appears. */ clear?: { part: RefObject<HTMLElement | null>; when: unknown } }) {
   /** The field being typed in, or null. */
@@ -71,7 +71,16 @@ export function PinnedFoot({ children, foot, clear }: { children: ReactNode; foo
         setField(part);
         requestAnimationFrame(() => show(part));
       }}
-      onBlur={() => setField(null)}
+      onBlur={(event) => {
+        setField(null);
+        // Leaving a box can be what brings up the words under it, and nothing is watching its size by then.
+        const left = event.target.closest('[data-field]');
+        if (!left) return;
+        const before = left.getBoundingClientRect().height;
+        requestAnimationFrame(() => {
+          if (left.isConnected && left.getBoundingClientRect().height > before) show(left);
+        });
+      }}
     >
       <div className="space-y-3">{children}</div>
       <div
