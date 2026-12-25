@@ -7,7 +7,7 @@
  * the rest after it has answered. SEC asks for a declared User-Agent and at most ten requests a
  * second: requests start at least 150ms apart, and a refusal (403 or 429) ends the pass.
  */
-import { cacheGet, cacheSet } from '@/lib/cache';
+import { cacheGet, cacheGetOrThrow, cacheSet } from '@/lib/cache';
 import { env } from '@/lib/env';
 import { secCikMap } from './client';
 import { companyNumber, sameCompany, secTicker, tickerNumbers, type ListedTicker } from './identity';
@@ -60,9 +60,18 @@ async function keepQuarters(symbol: string, cik: number, readAt: string, facts: 
 
 /** The quarters kept for one scanned name, or null when its company facts have not been read since they began. Never asks SEC. */
 export async function keptQuarters(symbol: string): Promise<CompanyQuarters | null> {
+  return quartersOf(symbol, cacheGet);
+}
+
+/** The same, but a store that cannot be read is a throw and not "none kept". */
+export async function keptQuartersOrThrow(symbol: string): Promise<CompanyQuarters | null> {
+  return quartersOf(symbol, cacheGetOrThrow);
+}
+
+async function quartersOf(symbol: string, read: typeof cacheGet): Promise<CompanyQuarters | null> {
   const ticker = symbol.toUpperCase();
   if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
-  return (await cacheGet<CompanyQuarters>(QUARTERS_KEY(ticker))) ?? null;
+  return (await read<CompanyQuarters>(QUARTERS_KEY(ticker))) ?? null;
 }
 
 export interface CompanyReading {

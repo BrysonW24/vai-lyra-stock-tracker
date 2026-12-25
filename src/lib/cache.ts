@@ -206,11 +206,16 @@ export function resetCacheForTests(): void {
 /** Read a cached JSON value. Any backend error reads as a miss, never a failure. */
 export async function cacheGet<T>(key: string): Promise<T | null> {
   try {
-    const hit = await getBackend().get(key);
-    return hit !== null ? (JSON.parse(hit) as T) : null;
+    return await cacheGetOrThrow<T>(key);
   } catch {
     return null;
   }
+}
+
+/** The same read for the few callers that must tell "nothing kept" (null) from "could not be read" (a throw). */
+export async function cacheGetOrThrow<T>(key: string): Promise<T | null> {
+  const hit = await getBackend().get(key);
+  return hit !== null ? (JSON.parse(hit) as T) : null;
 }
 
 /** Store a JSON value best-effort. AWAIT this (it never throws): on serverless, un-awaited

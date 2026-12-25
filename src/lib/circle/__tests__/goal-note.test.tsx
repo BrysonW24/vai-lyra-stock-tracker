@@ -328,6 +328,19 @@ describe('every figure has a source and a day', () => {
     expect(text(withIdea({ price: { ...idea.price!, change: -0.02 } }))).toContain('➖ Harbourline Security (HLSX) US$118.40 (0.0%)');
   });
 
+  it('never leaves a fall in sales unsaid: when they cannot be told, it says so', () => {
+    const line = '• Lyra could not check its latest sales';
+    const sales = { kind: 'revenue' as const, quarterTo: '2026-06-30', source: 'SEC 10-Q', on: '2026-08-04' };
+    const others = idea.reasons.filter((r) => r.kind !== 'revenue');
+    expect(text()).not.toContain(line);
+    expect(text(withIdea({ salesUnknown: true })).split('\n\n')[2]!.split('\n').at(-1)).toBe(line);
+    // Filed too long ago to tell, whichever way they went.
+    expect(text(withIdea({ reasons: others, risks: [...idea.risks, { ...sales, pct: -4 }] }))).toContain(line);
+    expect(text(withIdea({ reasons: [...others, { ...sales, pct: 14 }] }))).toContain(line);
+    // It is not a risk by itself, so it never makes a company ready to show.
+    expect(text(withIdea({ reasons: [insiders!], risks: [], salesUnknown: true }))).toContain('Nothing new worth a look today.');
+  });
+
   it('leaves out a figure that makes no sense', () => {
     const said = text(withIdea({
       reasons: [{ ...insiders!, people: 0 } as typeof insiders & object, { kind: 'revenue', pct: -4, quarterTo: '2026-10-31', ...close }, { ...setup!, score: 140 } as typeof setup & object, idea.reasons[1]!, setup!],
