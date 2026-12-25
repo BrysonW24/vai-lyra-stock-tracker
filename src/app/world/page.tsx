@@ -57,7 +57,7 @@ export default async function WorldPage() {
               icon={PieChart}
               group="research"
               line={read.status === 'none' ? 'No market charts here' : 'The first read is on its way'}
-              second={read.status === 'none' ? 'They need a database, which this copy of Lyra does not have.' : undefined}
+              second={read.status === 'none' ? 'Daily market prices are not connected here.' : undefined}
               action={<Action quiet href="/charts">Open Charts</Action>}
             />
           </section>
