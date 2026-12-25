@@ -196,9 +196,9 @@ export function canChartHome(holdings: ReadonlyArray<PortfolioHolding>): boolean
 }
 
 /**
- * Whether the card can give ONE figure for the holdings against the S&P 500. It can when every holding is in US
- * dollars. A book with Australian dollar holdings needs each day's exchange rate to be set against a US index,
- * and that is not read yet, so the "You" view is left out for it and the card says nothing of it.
+ * Whether the holdings give ONE figure against the S&P 500 as they are: every holding is in US dollars. A book with
+ * Australian dollar holdings beside them is first restated at each day's exchange rate (`inAustralianDollars`), and
+ * then drawn in Australian dollars; see `canChartHome`.
  */
 export function canDrawYou(holdings: PortfolioHolding[]): boolean {
   return holdings.length > 0 && holdings.every((holding) => currencyOf(holding) === 'USD');

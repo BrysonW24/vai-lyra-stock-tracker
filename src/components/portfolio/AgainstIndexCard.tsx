@@ -28,6 +28,8 @@ const SPANS: Array<{ value: LineSpan; label: string }> = [
 const INDEX = 'S&P 500';
 /** Said in place of the one line when a book in both currencies has no daily rates to be restated with. */
 const NO_RATES = 'The daily exchange rates could not be read just now, so no one line is drawn.';
+/** By holding, in place of the rate facts' first line: the lines there are not restated, only the figure over them. */
+const FIGURE_IN_AUD = "The figure above is in Australian dollars, each day at that day's exchange rate. Each line here is in its share's own currency.";
 /** A broker file can leave thirty holdings without a date: the sentence counts them, and the first few can be opened from here. */
 const LINKS = 3;
 
@@ -62,8 +64,8 @@ export function Under({ facts, open = [] }: { facts: string[]; open?: string[] }
  * since you bought. What it says and draws is worked out in `@/lib/portfolio-first-card`; this places kit pieces.
  *
  * A book with US and Australian dollar holdings has its one line too: both are restated in Australian dollars at each
- * day's exchange rate (`inAustralianDollars`), the S&P 500 beside them, and the opened card names the rates' source.
- * With no daily rates the one line says so and draws nothing. A book with no US dollar holding has a line for each
+ * day's exchange rate (`inAustralianDollars`), the S&P 500 beside them, and the card names the rates' source under the
+ * line. With no daily rates the one line says so and draws nothing. A book with no US dollar holding has a line for each
  * holding only.
  */
 export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS, period, onPeriod, onOpen, hrefOf }: {
@@ -155,6 +157,8 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
     const inAud = you && !canDrawYou(holdings) ? inAustralianDollars(holdings, read!.read, market, base!.actions, market.rates ?? null) : null;
     const unrated = you && !canDrawYou(holdings) && !inAud;
     const rateLines = inAud ? rateFacts(inAud, INDEX) : [];
+    // By holding draws each line in its share's own currency, so there the money is said of the figure, not of the lines.
+    const figureRateLines = rateLines.length ? [FIGURE_IN_AUD, ...rateLines.slice(1)] : [];
     const mine = !you || unrated ? null : inAud ? youCard(inAud.holdings, inAud.market, inAud.closes, inAud.actions, span, labels, 'AUD') : youCard(holdings, market, read!.read, base!.actions, span, labels);
     const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span, labels) : null;
     const figure = mine?.head;
@@ -190,11 +194,11 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
             />
           ) : null}
           <ChartKeys label="Holdings in the chart" keys={keys} />
-          <Under facts={[...overLines, ...each.facts, ...(figure?.value ? rateLines : []), ...(unrated ? [NO_RATES] : [])]} open={figure?.value ? [...new Set([...each.open, ...mine!.open])] : each.open} />
+          <Under facts={[...overLines, ...each.facts, ...(figure?.value ? figureRateLines : []), ...(unrated ? [NO_RATES] : [])]} open={figure?.value ? [...new Set([...each.open, ...mine!.open])] : each.open} />
         </div>
       );
     } else if (!mine) {
-      // The one line needs each day's rate. None is filled in: the room is kept and the reason said.
+      // The one line needs each day's rate. None is filled in: the reason is said in the line's place.
       body = (
         <div className="mt-[12px]">
           <Under facts={[NO_RATES, 'By holding still has a line for each one.']} />
@@ -209,7 +213,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
           {card.chart ? <AgainstIndexChart own={card.chart.own} index={card.chart.index} days={card.chart.days} label={card.chart.label} pins={pins} openPin={pin?.span === span ? pin.place : null} onPin={(place) => setPin(place === null ? null : { span, place })} /> : null}
           <ChartKeys label="Lines in the chart" keys={card.indexKey ? [{ ...card.indexKey, slot: 'index' }] : []} />
           <PinKeys label="Marks on the line" kinds={pins.flatMap(({ kind }) => (kind ? [kind] : []))} />
-          <Under facts={[...card.facts, ...rateLines]} open={card.open} />
+          <Under facts={[...card.facts, ...(card.chart ? rateLines : [])]} open={card.open} />
         </div>
       );
     }

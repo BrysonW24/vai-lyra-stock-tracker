@@ -175,6 +175,12 @@ describe('a book with Australian dollar holdings', () => {
       expect(card.textContent, said).toContain(said);
     }
     expect(card.textContent).not.toContain('ASX 200');
+    // By holding draws each share in its own currency: the money is then said of the figure, and the bank is still named.
+    fireEvent.click(radio(card, 'By holding'));
+    await within(card).findByRole('list', { name: 'Holdings in the chart' });
+    expect(card.textContent).not.toContain('Both lines');
+    expect(card.textContent).toContain("The figure above is in Australian dollars, each day at that day's exchange rate. Each line here is in its share's own currency.");
+    expect(card.textContent).toContain('Exchange rates: European Central Bank.');
   });
 
   it('keeps the switch and says why when the daily rates were not read: no line from a single rate, and By holding still draws', async () => {
