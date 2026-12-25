@@ -95,9 +95,7 @@ export function LessonPlayer({
       ) : card.kind === 'question' ? (
         <>
           <h2 className={BIG}>{card.line}</h2>
-          <section className="terminal-panel overflow-hidden rounded-card">
-            <LessonAnswers label={card.line} answers={card.answers} right={card.right} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />
-          </section>
+          <LessonAnswers label={card.line} answers={card.answers} right={card.right} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />
         </>
       ) : (
         <section className="terminal-panel rounded-card p-[16px]">
