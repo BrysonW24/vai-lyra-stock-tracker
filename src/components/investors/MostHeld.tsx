@@ -13,9 +13,10 @@ export function mostHeld(shared: SharedName[]): { symbols: string[]; count: numb
 }
 
 /**
- * The finding that leads Well-known investors (v3 review, money screens, 5): the name most of the tracked managers
- * hold, out of how many, for which quarter. It is the top of the "Held by several" list, which was one tap away.
- * The symbol and its count are one run of text, so each is still found once in the list below.
+ * The finding that leads Well-known investors (v3 review, money screens, 5): the name held by the most tracked
+ * managers, out of how many, for which quarter. It is the top of the "Held by several" list, which was one tap away.
+ * The symbol and its count are one run of text, so each is still found once in the list below. The section's own
+ * name leaves out the word managers, so a browser test that asks for the Managers list cannot find this card.
  */
 export function MostHeld({ shared, managers, holdingsRead, quarter }: {
   shared: SharedName[];
@@ -30,7 +31,7 @@ export function MostHeld({ shared, managers, holdingsRead, quarter }: {
   if (!most) return null;
   const who = most.symbols.length === 1 ? most.symbols[0] : `${most.symbols.length} names`;
   return (
-    <section data-most-held aria-label="Held by the most managers" className="terminal-panel rounded-panel p-4">
+    <section data-most-held aria-label="Most widely held name" className="terminal-panel rounded-panel p-4">
       <HeadlineFigure
         label="Held by the most managers"
         value={`${who} · ${most.count} of ${managers}`}
