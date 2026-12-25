@@ -14,8 +14,8 @@ import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /**
- * Under this many closes there is no line. A small line is stretched to the tile's height, so two closes a hair apart
- * would draw as a climb. A week has five closes at most, and three over Christmas.
+ * Under this many closes there is no line. A line on its own is stretched to the tile's height, so two closes a hair
+ * apart would draw as a climb. A week has five closes at most, and three over Christmas.
  */
 const LEAST: Record<LineSpan, number> = { '1W': 3, '1M': 5, '1Y': 5, Bought: 5 };
 

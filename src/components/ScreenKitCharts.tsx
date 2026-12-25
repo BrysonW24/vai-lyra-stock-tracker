@@ -1032,7 +1032,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
   return range ? (
     <>
       {list}
-      <p data-line-range className="mt-[8px] text-xs text-ink-3">Every line runs from {lineRangeWords(range)}.</p>
+      <p data-line-range className="mt-[8px] text-xs text-ink-3">Every chart runs from {lineRangeWords(range)}.</p>
     </>
   ) : list;
 }

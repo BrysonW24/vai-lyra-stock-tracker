@@ -122,6 +122,20 @@ it('draws two lines on one scale, whatever each share costs, and names its ends'
   expect(container.textContent).toContain('lines show 30 days, 0% to +20%');
 });
 
+it('keeps the row that names the lines before they are read, so the card does not grow when they join it', () => {
+  const data = account([strong('AAA'), strong('BBB', { score: 80 })]);
+  const row = (lines?: WatchLines) => {
+    const { container, unmount } = render(<SimpleSetups data={data} lines={lines} />);
+    const found = [...container.querySelectorAll('[data-lines-span]')].map((span) => ({ look: span.className, said: span.textContent, silent: span.getAttribute('aria-hidden') }));
+    unmount();
+    return found;
+  };
+  const waiting = row();
+  const read = row({ AAA: [day(1, 10), day(2, 12)], BBB: [day(1, 400), day(2, 408)] });
+  expect(waiting).toEqual([{ look: read[0]!.look, said: '\u00a0', silent: 'true' }]);
+  expect(read).toEqual([{ look: waiting[0]!.look, said: 'lines show 30 days, 0% to +20%', silent: null }]);
+});
+
 it('says nothing about lines when none is drawn', () => {
   const none: (WatchLines | undefined)[] = [undefined, {}, { AAA: [day(1, 10), day(2, null)] }];
   for (const lines of none) {

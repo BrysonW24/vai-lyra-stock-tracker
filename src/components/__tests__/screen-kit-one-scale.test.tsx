@@ -56,7 +56,7 @@ describe('HoldingTiles on one scale', () => {
     render(<HoldingTiles label="Holdings" tiles={[tile('EXA', [0, 2]), tile('EXB', [0, 20]), tile('EXC')]} />);
     const [near, far] = [...screen.getByRole('list').querySelectorAll('[data-line]')].map(endsAt);
     expect(near!).toBeGreaterThan(far! + 60);
-    expect(screen.getAllByText('Every line runs from 0% to +20%.')).toHaveLength(1);
+    expect(screen.getAllByText('Every chart runs from 0% to +20%.')).toHaveLength(1);
   });
 
   it('keeps one line alone at its own height, with no scale to name', () => {
