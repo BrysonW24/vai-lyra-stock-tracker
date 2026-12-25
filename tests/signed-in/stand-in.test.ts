@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { standingOn } from '@/lib/goal';
 import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
@@ -12,19 +13,21 @@ import { daysOf, worldOf } from '@/lib/world-today/world';
 import { holds, read, startStandIn, tokenFor } from './stand-in.mjs';
 
 /** The stand-in has to answer the real Supabase client the way the app uses it, or the pictures show nothing true. */
-const PORT = 54398;
+
+// Port 0 is any free one. A fixed port can already belong to another program on the machine.
+const addressOf = (started: Server) => `http://127.0.0.1:${(started.address() as AddressInfo).port}`;
 const ALERTS = '00000000-0000-4000-8000-00000000a1e7';
 const BRIEFS = '00000000-0000-4000-8000-0000000b71ef';
 let server: Server;
 
 const as = (userId: string) =>
-  createClient(`http://127.0.0.1:${PORT}`, 'sample-anon-key', {
+  createClient(addressOf(server), 'sample-anon-key', {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${tokenFor(userId)}` } },
   });
 
 beforeAll(async () => {
-  server = (await startStandIn({ port: PORT })) as Server;
+  server = (await startStandIn({ port: 0 })) as Server;
 });
 afterAll(() => new Promise((done) => server.close(done)));
 
@@ -86,7 +89,7 @@ describe('the stand-in for Supabase', () => {
   });
 
   it('holds a busy day of market charts that the app reads whole', async () => {
-    const read = await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT}`, 'sample-anon-key');
+    const read = await readWorldToday(Date.now(), fetch, addressOf(server), 'sample-anon-key');
     if (read.status !== 'ok' || !read.full) throw new Error(`the charts read as ${read.status}`);
     const states = [...daysOf(read.full).values()].map(({ state }) => state);
     const count = (state: string) => states.filter((one) => one === state).length;
@@ -133,6 +136,11 @@ describe('the stand-in for Supabase', () => {
     expect(await priced(BRIEFS)).toEqual(['NVDA']);
   });
 
+  it('says why when it cannot listen, and does not hang', async () => {
+    const { port } = server.address() as AddressInfo;
+    await expect(startStandIn({ port })).rejects.toMatchObject({ code: 'EADDRINUSE', port });
+  });
+
   it('filters, orders and limits rows', () => {
     const rows = [{ n: 1, kind: 'a', at: null }, { n: 3, kind: 'b', at: '2026-01-02' }, { n: 2, kind: 'a', at: '2026-01-01' }];
     const ask = (query: string) => read(rows, new URLSearchParams(query)).map((row: { n: number }) => row.n);
@@ -160,7 +168,7 @@ describe('the stand-in, with the loop test\'s rows', () => {
   const READER = '00000000-0000-4000-8000-0000000100b5';
   let loop: Server;
   const reader = (userId = READER) =>
-    createClient(`http://127.0.0.1:${PORT + 10}`, 'sample-anon-key', {
+    createClient(addressOf(loop), 'sample-anon-key', {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: `Bearer ${tokenFor(userId)}` } },
     });
@@ -168,7 +176,7 @@ describe('the stand-in, with the loop test\'s rows', () => {
   const ideas = async () => (await reader().from('paper_trade_ideas').select('*').eq('user_id', READER).order('bought_at', { ascending: false })).data?.map((row) => [row.symbol, row.return_20d]);
 
   beforeAll(async () => {
-    loop = (await startStandIn({ port: PORT + 10, rowsFile: join(__dirname, 'loop-rows.json') })) as Server;
+    loop = (await startStandIn({ port: 0, rowsFile: join(__dirname, 'loop-rows.json') })) as Server;
   });
   afterAll(() => new Promise((done) => loop.close(done)));
 
@@ -179,12 +187,12 @@ describe('the stand-in, with the loop test\'s rows', () => {
     await reader().rpc('save_paper_fill', { p_account_id: '00000000-0000-4000-8000-00000000acc7', p_order_id: 'order-1', p_symbol: 'NWRB', p_quantity: 7, p_fill_price: 84.14, p_fee: 1, p_idea: { came_from: 'stock_page', reason: null, stop_price: null, target_price: null } });
     expect(await ideas()).toEqual([['NWRB', null], ['NVDA', 4.2]]);
 
-    await fetch(`http://127.0.0.1:${PORT + 10}/start-again`, { method: 'POST' });
+    await fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
     expect(await goal()).toBeNull();
     expect(await ideas()).toEqual([['NVDA', 4.2]]);
     // The world's charts are made apart from the rows file, and a fresh start keeps them too.
     resetWorldTodayForTests();
-    expect((await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT + 10}`, 'sample-anon-key')).status).toBe('ok');
+    expect((await readWorldToday(Date.now(), fetch, addressOf(loop), 'sample-anon-key')).status).toBe('ok');
   });
 
   it('keeps a logged buy with the day given, today when none is, and no day when it is not known', async () => {
@@ -192,7 +200,7 @@ describe('the stand-in, with the loop test\'s rows', () => {
     const dollars = reader(DOLLARS);
     const buy = { p_symbol: 'NWRB', p_notional: 400, p_quantity_delta: 5, p_fill_price: 80, p_source: 'form', p_raw_text: null, p_currency: 'USD' };
     const heldSince = async () => (await dollars.from('portfolio_positions').select('*').eq('user_id', DOLLARS)).data?.map((row) => row.purchase_date);
-    const again = () => fetch(`http://127.0.0.1:${PORT + 10}/start-again`, { method: 'POST' });
+    const again = () => fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
 
     expect((await dollars.rpc('log_buy_trade', { ...buy, p_traded_on: '2026-12-01' })).data).toMatchObject({ tradedOn: '2026-12-01', cashAvailable: 9600 });
     expect(await heldSince()).toEqual(['2026-12-01']);
