@@ -2,7 +2,7 @@
 
 import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { HeadlineFigure, ListCard, PlainRow, TextAction } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, ListCard, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
 import { CandleGuide, CandleKeys, CandlesChart } from '@/components/ScreenKitCandles';
 import { Sentences } from '@/components/Sentences';
 import { SpanSwitch } from '@/components/ScreenKitForms';
@@ -83,13 +83,13 @@ export function CandleDetails({ candles, view, chosen, reading, onLine }: { cand
           <ListCard title={slot.name} foot={[...(slot.range ? [] : ['Its open, high and low did not come, so it has no bar.']), 'Yahoo Finance daily prices']}>
             {slot.range ? (
               <>
-                <PlainRow tall name="Opened" value={money(slot.range.open)} />
-                <PlainRow tall name="Highest" value={money(slot.range.high)} />
-                <PlainRow tall name="Lowest" value={money(slot.range.low)} />
+                <PlainRow tall strong name="Opened" value={money(slot.range.open)} />
+                <PlainRow tall strong name="Highest" value={money(slot.range.high)} />
+                <PlainRow tall strong name="Lowest" value={money(slot.range.low)} />
               </>
             ) : null}
-            <PlainRow tall name={closeWord(slot)} value={money(slot.close)} valueNote={change ? `${change.text} ${view.each === 'day' ? 'on the day' : 'in the week'}` : undefined} valueNoteTone={change?.tone} />
-            {slot.shares === null ? null : <PlainRow tall name="Shares traded" second={view.usual ? `${view.usual.label}: ${sharesWords(view.usual.shares)}` : undefined} value={sharesWords(slot.shares)} />}
+            <PlainRow tall strong name={closeWord(slot)} value={money(slot.close)} valueNote={change ? `${change.text} ${view.each === 'day' ? 'on the day' : 'in the week'}` : undefined} valueNoteTone={change?.tone} />
+            {slot.shares === null ? null : <PlainRow tall strong name="Shares traded" second={view.usual ? `${view.usual.label}: ${sharesWords(view.usual.shares)}` : undefined} value={sharesWords(slot.shares)} />}
             {pin ? <PlainRow tall number={pin.number} name={pin.title} second={pin.detail} /> : null}
           </ListCard>
         </div>
@@ -122,10 +122,9 @@ export function CandlesUnread({ symbol }: { symbol: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
-    <div role="status" className="grid justify-items-start gap-[4px]">
-      <p className="text-body font-semibold text-ink">Prices for {symbol} did not load.</p>
-      <p className="text-sub text-ink-2">Nothing is shown in its place.</p>
-      <TextAction label={pending ? 'Trying again' : 'Try again'} disabled={pending} onClick={() => startTransition(() => router.refresh())} />
-    </div>
+    <>
+      <Notice kind="trouble" headline={`Prices for ${symbol} did not load.`} lines={['Nothing is shown in its place.']} />
+      <Action quiet block disabled={pending} onClick={() => startTransition(() => router.refresh())}>{pending ? 'Trying again' : 'Try again'}</Action>
+    </>
   );
 }

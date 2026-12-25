@@ -89,6 +89,19 @@ describe('a bar that is chosen', () => {
     expect(within(screen.getByTestId('candle-day')).getByRole('heading', { name: 'Tue 1 Dec' })).toBeTruthy();
   });
 
+  it('follows a finger held down along the bars, and not a mouse only passing over', () => {
+    const { control, place } = choose();
+    const count = DAYS.filter((bar) => bar.date >= '2026-11-23').length;
+    control.getBoundingClientRect = () => ({ left: 40, width: 230, top: 0, height: 190, right: 270, bottom: 190, x: 40, y: 0, toJSON: () => ({}) });
+    const over = (at: number) => 40 + ((at + 0.5) / count) * 230;
+    fireEvent.pointerMove(control, { buttons: 0, clientX: over(place) });
+    expect(screen.queryByTestId('candle-day')).toBeNull();
+    fireEvent.pointerMove(control, { buttons: 1, clientX: over(place) });
+    expect(within(screen.getByTestId('candle-day')).getByRole('heading', { name: 'Tue 1 Dec' })).toBeTruthy();
+    fireEvent.pointerMove(control, { buttons: 1, clientX: over(place + 1) });
+    expect(within(screen.getByTestId('candle-day')).getByRole('heading', { name: 'Wed 2 Dec' })).toBeTruthy();
+  });
+
   it('is let go when the span changes, so a place never points at another day', () => {
     const { control, place } = choose();
     fireEvent.change(control, { target: { value: String(place) } });
@@ -122,7 +135,7 @@ describe('when there are no bars to draw', () => {
   it('says a failed read did not load, draws nothing, and asks again', () => {
     show({ status: 'unread' });
     pick('Candles');
-    expect(screen.getByRole('status').textContent).toContain('Prices for NWR did not load.');
+    expect(screen.getByRole('alert').textContent).toBe('Prices for NWR did not load. Nothing is shown in its place.');
     expect(screen.queryByRole('img')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);

@@ -71,12 +71,11 @@ export function CandlesChart({ bars, marks, markWords, days, label, chosen, onCh
   const under = 100 - lowest >= highest;
   const clear = !under && pins.some((pin) => pin.at === at) ? 30 : 8;
   const bubble = under ? { top: `min(calc(${lowest.toFixed(1)}% + 8px), calc(100% - 44px))` } : { bottom: `min(calc(${(100 - highest).toFixed(1)}% + ${clear}px), calc(100% - 44px))` };
-  const choose = (event: MouseEvent<HTMLInputElement>) => {
+  const chooseAt = (event: MouseEvent<HTMLInputElement>) => {
     const area = event.currentTarget.getBoundingClientRect();
-    // A key press on the control arrives as a click with no place on the screen.
-    if (event.detail === 0 || area.width === 0) return;
-    const place = Math.floor(((event.clientX - area.left) / area.width) * bars.length);
-    onChoose(Math.min(bars.length - 1, Math.max(0, place)));
+    if (area.width === 0) return;
+    const place = Math.min(bars.length - 1, Math.max(0, Math.floor(((event.clientX - area.left) / area.width) * bars.length)));
+    if (place !== at) onChoose(place);
   };
   const last = bars.length - 1;
   return (
@@ -129,7 +128,10 @@ export function CandlesChart({ bars, marks, markWords, days, label, chosen, onCh
             step={1}
             value={at ?? last}
             onChange={(event) => onChoose(Number(event.target.value))}
-            onClick={choose}
+            // A key press on the control arrives as a click with no place on the screen.
+            onClick={(event) => (event.detail === 0 ? undefined : chooseAt(event))}
+            // A browser may start its own drag only from the thumb, so a finger held down anywhere follows the bars too.
+            onPointerMove={(event) => (event.buttons === 1 ? chooseAt(event) : undefined)}
             aria-label="Bar to read"
             aria-valuetext={bars[at ?? last]!.heard}
             // Its thumb is one bar wide, so the browser's own drag lands on the bar under the finger.
