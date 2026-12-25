@@ -108,7 +108,7 @@ describe('the saved runs', () => {
       version: '1',
       config: RECOMMENDED_CONFIG,
     });
-    const { container } = render(<PreviousRuns onReplay={() => {}} />);
+    const { container } = render(<PreviousRuns onReplay={() => {}} onSetUp={() => {}} />);
     expect(screen.getByText('3 surfaced')).toBeTruthy();
     expect(under(container)).toEqual([]);
     expect(shortControls(container)).toEqual([]);

@@ -122,9 +122,19 @@ export function homeStacks(shown: string[]): HomeStacks {
   // Your book and Needs you come before the Markets tape. They share the first row, so the tape that
   // follows them still runs across under it instead of dropping to the foot of the page.
   const firstWide = shown.findIndex(isWide);
-  const lead = firstWide === 1 || firstWide === 2 ? shown.slice(0, firstWide) : [];
+  // Ones to watch is third, ahead of the tapes (25 Dec). With one narrow card between the first two and the first wide
+  // one, the first row is still those two: the third waits until the wide cards after it are across the top, then heads
+  // its stack. Without this the tapes would follow a narrow card and drop to the foot of the page.
+  const lead = firstWide === 1 || firstWide === 2 ? shown.slice(0, firstWide) : firstWide === 3 ? shown.slice(0, 2) : [];
+  let after = shown.slice(lead.length);
+  if (firstWide === 3) {
+    const [held, ...others] = after;
+    const narrowAt = others.findIndex((id) => !isWide(id));
+    const at = narrowAt === -1 ? others.length : narrowAt;
+    after = [...others.slice(0, at), held!, ...others.slice(at)];
+  }
   const stacks: HomeStacks = { lead, top: [], left: [], right: [], bottom: [] };
-  for (const id of shown.slice(lead.length)) {
+  for (const id of after) {
     const meta = HOME_WIDGETS[id];
     if (!meta || meta.wide) {
       const narrowSeen = stacks.left.length + stacks.right.length > 0;
@@ -229,8 +239,8 @@ export function resolveOrder(saved: string[] | null | undefined, known: string[]
  * The layout before the reader has chosen. With no second argument it is the same on the server
  * and on first paint; the Australia tape joins after mount for a reader in Australia.
  */
-export function defaultLayout(known: string[], australia = false): CommandLayoutState {
-  return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia)) };
+export function defaultLayout(known: string[], australia = false, /** Cards that are on for this reader, such as the goal card once they have a goal. */ alsoOn: readonly string[] = []): CommandLayoutState {
+  return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia) && !alsoOn.includes(id)) };
 }
 
 export interface SavedLayout {
@@ -320,8 +330,9 @@ function readSaved(): SavedLayout | null {
   return { order, hidden: expandLegacy(old.hidden), seen: order };
 }
 
-export function loadCommandLayout(known: string[], australia = false): CommandLayoutState {
-  const base = defaultLayout(known, australia);
+/** `alsoOn` changes the default only: a layout the reader saved is their choice and is read as it was saved. */
+export function loadCommandLayout(known: string[], australia = false, alsoOn: readonly string[] = []): CommandLayoutState {
+  const base = defaultLayout(known, australia, alsoOn);
   try {
     const read = readSaved();
     if (!read) return base;

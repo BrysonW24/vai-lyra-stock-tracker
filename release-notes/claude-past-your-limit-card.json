@@ -1,0 +1,9 @@
+{
+  "title": "Home shows a holding that is past the limit you set",
+  "highlights": [
+    "When one holding is more of your portfolio than the limit you set, Home says so with one picture: its share, and a mark at your limit.",
+    "What it means shows how far past it is, and has places to change your limit, stop flagging that name or ask about it.",
+    "Not now puts it away until its share changes, and one row brings it back.",
+    "With no limit of your own set, Home flags nothing. Lyra's own 20% is never used as if it were yours."
+  ]
+}

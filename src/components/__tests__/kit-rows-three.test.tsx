@@ -55,6 +55,13 @@ describe('ListCard with its own buttons', () => {
     expect(slot.nextElementSibling?.textContent).toBe('Example note.');
   });
 
+  it('has a few quiet words under its title, and none without a title to sit under', () => {
+    const { container, rerender } = render(<ListCard title="Past your limit" sub="2 holdings"><PlainRow name="About you" /></ListCard>);
+    expect(container.querySelector('h2')?.nextElementSibling?.textContent).toBe('2 holdings');
+    rerender(<ListCard label="Past your limit" sub="2 holdings"><PlainRow name="About you" /></ListCard>);
+    expect(container.textContent).toBe('About you');
+  });
+
   it('draws no slot when no button is given', () => {
     const { container } = render(<ListCard title="Still to ask"><PlainRow name="About you" /></ListCard>);
     expect(container.querySelector('[data-card-actions]')).toBeNull();

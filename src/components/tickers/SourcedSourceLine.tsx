@@ -6,6 +6,8 @@ import { readCompany } from '@/components/tickers/read-company';
 import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { PriceTime } from '@/lib/ticker-screen';
 import { sourcesOf } from '@/components/tickers/what-is-new';
+import { isCounted, NEWS_IS_A_COUNT, newsAgainstUsual, newsSource } from '@/lib/news/against-usual';
+import { readCompanyDays } from '@/lib/news/read-against-usual';
 
 const FILINGS = 'Filings: SEC';
 
@@ -20,5 +22,16 @@ export async function SourcedSourceLine({ symbol, readAt, at, scored }: { symbol
   const also = held.rows.length > 0 ? [...new Set([FILINGS, ...sourcesOf(rows)])] : sourcesOf(rows);
   const facts = company?.facts;
   const filed = Boolean(facts?.does?.filed || facts?.runs || facts?.sits || facts?.insiders) || money?.state === 'ok';
-  return <PriceSourceLine readAt={readAt} at={at} scored={scored} also={filed && !also.includes(FILINGS) ? [FILINGS, ...also] : also} />;
+  // The count's own source and what it is, when the card above shows one.
+  const news = await newsLine(symbol);
+  return <PriceSourceLine readAt={readAt} at={at} scored={scored} also={[...(filed && !also.includes(FILINGS) ? [FILINGS, ...also] : also), ...news]} />;
+}
+
+/** "News: CISA, week to Thu 24 Dec" and that it is a count, for a name whose week was counted; nothing otherwise. */
+async function newsLine(symbol: string): Promise<string[]> {
+  if (!isCounted(symbol)) return [];
+  const days = await readCompanyDays();
+  if (days === 'none' || days === 'unread') return [];
+  const source = newsSource(newsAgainstUsual(symbol, days.rows, days.today));
+  return source ? [source, NEWS_IS_A_COUNT] : [];
 }

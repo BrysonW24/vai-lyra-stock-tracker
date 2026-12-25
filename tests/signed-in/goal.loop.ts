@@ -47,10 +47,8 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }, info)
     await expect(page.getByRole('region', { name: 'What it needs' }).getByText('4.5% a year', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Save goal' }).click();
     await expect(goal.getByText(/^Towards .*50,000$/)).toBeVisible();
-    // Home keeps this card under Customise until the reader adds it, and one press here does. It is pressed after the
-    // card has the goal, so the button has to outlast the page's own refresh.
-    await goal.getByRole('button', { name: 'Show it on Home' }).click();
-    await expect(goal.getByRole('status').filter({ hasText: 'On your Home' })).toBeVisible();
+    // A reader who has set a goal and never chose has this card on Home already, so there is nothing to press.
+    await expect(goal.getByRole('button', { name: 'Show it on Home' })).toHaveCount(0);
     await page.goto('/');
     await expect(page.locator('[data-home-widgets] [data-widget="goal-cockpit"]').getByText(/^Towards .*50,000$/)).toBeVisible();
   });

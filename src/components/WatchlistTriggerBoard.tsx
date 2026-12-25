@@ -57,7 +57,7 @@ function reading(item: WatchlistRow): string {
     case 'approaching':
       return `Closing in - ${dist.toFixed(1)}% from your ${zone} buy zone, signal ${momentum} at ${item.signalScore}${scoreGap > 0 ? `, ${scoreGap} short of your ${item.targetSignalScore} target` : ''}.`;
     case 'missed':
-      return `Ran without you - cleared your ${zone} zone before the score reached your target. Wait for a pullback or re-set the target.`;
+      return `Ran without you - cleared your ${zone} zone before the score reached your ${item.targetSignalScore} target.`;
     case 'invalidated':
       return `Thesis weakening - the signal rolled over (${item.signalScore}, ${changeText(item.scoreDelta, item.signalScore)}) below your ${item.targetSignalScore} target.`;
     case 'not_ready':

@@ -62,6 +62,14 @@ describe('reading past setups', () => {
     expect(toPastSetup(row('AAA', SIGNAL), hours(5), null)).toBeNull();
   });
 
+  it('keeps the closes up to the signal for the choice, and none from after it', () => {
+    const later = closing([500, 600], '2026-07-14T17:00:00.000Z');
+    const { before } = toPastSetup(row('AAA', SIGNAL), [...later, ...closing(line(80, 100, 1))], null)!;
+    expect(before.closes).toEqual(line(60, 120, 1));
+    expect(before.to).toBe(SIGNAL);
+    expect(before.from).toBe('2026-07-12T04:00:00.000Z');
+  });
+
   it('draws the move after a signal only to a stored close that agrees with the measured result', () => {
     const before = closing(line(30, 100, 0));
     // One close an hour after the signal, up a tenth of a percent each: the 140th is up 14%.
@@ -246,6 +254,22 @@ describe('the Practice page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next setup' }));
     expect(screen.getByText(/NEW scored 81/)).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'What happened' })).toBeNull();
+  });
+
+  it('shows the name and its chart up to the day of the choice, before any choice is made', () => {
+    const before = { closes: line(60, 200, -1), from: '2026-07-02T15:00:00.000Z', to: SIGNAL };
+    render(<PracticeView read={{ ...ready, setups: [setup('AAA', { before, after: { points: [0, 8, 6.2], to: '2026-08-11T15:00:00.000Z' } })] }} solo />);
+    fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
+    const asked = screen.getByRole('region', { name: 'The setup' });
+    expect(within(asked).getByText('AAA Corp · past data, hourly')).toBeTruthy();
+    const chart = within(asked).getByRole('img', { name: /^AAA hourly closes, past data, 2 July to 14 July 2026: starts at \$200, lowest \$141, highest \$200/ });
+    // The question comes after the picture, and nothing from after that day is on the page.
+    expect(chart.compareDocumentPosition(within(asked).getByRole('button', { name: 'Skip it' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Aug/);
+    fireEvent.click(within(asked).getByRole('button', { name: 'Skip it' }));
+    expect(within(screen.getByRole('region', { name: 'What happened' })).getByRole('img', { name: /to 11 Aug 2026/ })).toBeTruthy();
+    // The first picture stays where it was, so the two read one after the other.
+    expect(within(asked).getByRole('img', { name: /to 14 July 2026/ })).toBeTruthy();
   });
 
   it('never grades What would you do?, and shows what happened only after a choice', () => {
