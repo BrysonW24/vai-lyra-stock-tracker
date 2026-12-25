@@ -951,7 +951,7 @@ export const TRACKS: Track[] = [
                 { says: 'Decades ago', at: [28, 120], look: 'quiet' },
                 { says: 'Today', at: [250, 120], lean: 'end', look: 'quiet' },
               ],
-              keys: [{ name: 'A fall of 10% or more', slot: 2 }],
+              keys: [{ name: 'A fall of 10% or more', slot: 1 }],
             },
             line: 'On the American index, a 10% fall is routine.',
             lines: [
