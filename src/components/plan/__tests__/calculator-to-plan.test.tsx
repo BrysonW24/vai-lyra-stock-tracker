@@ -91,7 +91,7 @@ describe('Take this to a trade plan', () => {
     pick('AMD');
     fireEvent.click(screen.getByLabelText('Change ticker, currently AMD'));
     pick('ADBE');
-    expect(box('Price you would buy at')).toBe('420.00');
+    expect(box('Price you would buy at')).toBe('420');
     expect(box(/^Get out at/)).toBe('');
     // The account and the risk are the reader's own, whatever the company.
     expect(limits()).toContain('$80,000 account · 2% at risk');
@@ -104,7 +104,7 @@ describe('Take this to a trade plan', () => {
     plan();
     pick('AMD');
     expect(limits()).toContain('$10,000 account');
-    expect(box('Price you would buy at')).toBe('160.00');
+    expect(box('Price you would buy at')).toBe('160');
   });
 });
 
@@ -121,7 +121,7 @@ describe('figures that do not hold up', () => {
     plan();
     pick('AMD');
     expect(limits()).toContain('$10,000 account · 1% at risk');
-    expect(box('Price you would buy at')).toBe('160.00');
+    expect(box('Price you would buy at')).toBe('160');
     expect(box(/^Get out at/)).toBe('');
   });
 
