@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyValueRow, ListCard, Notice, PlainRow, Tag } from '@/components/ScreenKit';
+import { Action, KeyValueRow, ListCard, Notice, PlainRow, Tag } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { sharePrice } from './PaperAccountPanel';
@@ -11,12 +11,24 @@ const Dot = ({ risk = false }: { risk?: boolean }) => <span aria-hidden classNam
 /** "6.3%". A small part is never called 0%. */
 const percentWords = (percent: number) => (percent < 0.1 ? 'under 0.1%' : `${percent.toFixed(1)}%`);
 
+/** The reader's own stop and what is lost at it. The stop is a note: the price can fall straight past it, and nothing sells there. */
+export function LostAtStop({ run }: { run: BotRun }) {
+  const { ifWrong, intent } = run;
+  if (!ifWrong) return null;
+  return (
+    <>
+      <KeyValueRow label="Your stop" value={sharePrice(ifWrong.stopPrice, ifWrong.currency)} second="A note only: Lyra does not sell for you" />
+      <KeyValueRow label="Lost if sold at your stop" value={sharePrice(ifWrong.loss, ifWrong.currency)} second={`${intent?.quantity} × ${sharePrice(ifWrong.perShare, ifWrong.currency)}, before fees`} />
+    </>
+  );
+}
+
 /**
  * The approve step of a practice trade, above its button: why, what is lost at the reader's own stop, and how much of
- * the practice account it takes (mockups/v3-review/ai-and-loop-2026-12-25.html, part 3). Every figure is the server's.
+ * the practice account it takes (mockups/practice-stop-v3.html). Every figure is the server's.
  * Lyra never picks a stop: with none typed it says nothing limits the loss.
  */
-export function PracticeApprove({ run, symbol, tour, unsaved }: { run: BotRun; symbol: string; tour: boolean; unsaved: boolean }) {
+export function PracticeApprove({ run, symbol, tour, unsaved, onAddStop }: { run: BotRun; symbol: string; tour: boolean; unsaved: boolean; /** Left out while an approval is being checked. */ onAddStop?: () => void }) {
   const { evidence, ifWrong, accountShare, verdict, intent, report } = run;
   const read = [...(verdict?.reasons ?? []), ...(verdict?.missingEvidence ?? []), ...(verdict?.citations ?? [])];
   return (
@@ -36,12 +48,12 @@ export function PracticeApprove({ run, symbol, tour, unsaved }: { run: BotRun; s
       </ListCard>
       {evidence?.count ? <ScoreLabel /> : null}
       <ListCard title="If it goes wrong" titleLook="label">
-        {ifWrong ? (
-          <>
-            <KeyValueRow label="Stop" value={sharePrice(ifWrong.stopPrice, ifWrong.currency)} second="Nothing is sold there, and no alert is sent" />
-            <KeyValueRow label="Lost at the stop" value={sharePrice(ifWrong.loss, ifWrong.currency)} second={`${intent?.quantity} × ${sharePrice(ifWrong.perShare, ifWrong.currency)}, before costs`} />
-          </>
-        ) : <KeyValueRow label="Stop" value="Not set" second="Nothing here limits the loss" />}
+        {ifWrong ? <LostAtStop run={run} /> : (
+          <li className="space-y-2 py-3">
+            <Notice kind="caution" headline="No stop set." lines={['Nothing here limits the loss.']} />
+            {!tour && <Action quiet disabled={!onAddStop} onClick={onAddStop}>Add a stop</Action>}
+          </li>
+        )}
         {accountShare ? (
           <PlainRow
             tall

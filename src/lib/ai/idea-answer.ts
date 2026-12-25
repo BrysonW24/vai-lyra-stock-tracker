@@ -24,8 +24,8 @@ export interface IdeaReply {
   said: string;
   idea: IdeaAnswer;
   suggestions: string[];
-  /** The first step under the answer: the pretend trade. */
-  tryStep: { symbol: string; label: string };
+  /** The first step under the answer: the pretend trade. Left out with no price, which a pretend trade needs. */
+  tryStep?: { symbol: string; label: string };
   goStep: { label: string; href: string };
 }
 
@@ -58,20 +58,21 @@ async function ideaOf(signal: SignalRow, solo: boolean, note: string[]): Promise
   const evidence = await readPracticeEvidence(signal.symbol).catch(() => null);
   const { good, bad } = sides(signal, evidence, solo);
   const move = signal.priceChange1d;
-  const known = Number.isFinite(move);
+  const price = markPrice(signal);
+  const known = price > 0 && Number.isFinite(move);
   const count = evidence?.count;
-  const unread = [...(isStoredRead(signal, solo) ? ['its daily prices'] : []), 'news'];
+  const unread = [...(price > 0 ? [] : ['its price today']), ...(isStoredRead(signal, solo) ? ['its daily prices'] : []), 'news'];
   return {
     symbol: signal.symbol,
     company: signal.companyName,
-    price: moneyNamed(markPrice(signal), tradingCurrency(signal.symbol)),
-    move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal])}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
+    price: price > 0 ? moneyNamed(price, tradingCurrency(signal.symbol)) : 'No price',
+    move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal])}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: price > 0 ? 'Move not read' : 'Not read today', tone: 'flat' },
     groups: [
-      { label: 'For', lines: good },
       { label: 'Against', lines: bad },
-      { label: 'How past ones turned out', lines: count ? [{ fact: count.fact, source: `${count.from}. Past results do not predict the next one` }] : [] },
+      { label: 'For', lines: good },
+      { label: 'How often this setup rose', lines: count ? [{ fact: count.fact, source: `${count.from}. Past results do not predict the next one` }] : [] },
     ].filter((group) => group.lines.length > 0),
-    note: [...note, `Price from ${priceSources([{}])}.`, `Not checked: ${unread.join(' and ')}.`],
+    note: [...note, ...(price > 0 ? [`Price from ${priceSources([{}])}.`] : []), `Not checked: ${unread.join(', ')}.`],
   };
 }
 
@@ -80,14 +81,15 @@ const usable = (signal: SignalRow | undefined): signal is SignalRow => Boolean(s
 
 const stepsFor = (symbol: string, label: string) => ({ tryStep: { symbol, label }, goStep: { label: `Open ${symbol}`, href: `/tickers/${symbol}` } });
 
-/** Null when the name has no real row: the question then goes where it went before. */
+/** With no price it still shows what the scan holds. Null when the name has no real row: the question then goes where it went before. */
 export async function buyReply(asked: BuyAsk, symbol: string, data: DashboardData): Promise<IdeaReply | null> {
   const signal = data.signals.find((row) => row.symbol === symbol);
-  if (data.unavailable || !usable(signal)) return null;
+  if (data.unavailable || !signal || signal.sample) return null;
   const idea = await ideaOf(signal, data.mode === 'solo', []);
-  const first = asked === 'order' ? NO_ORDER_PLACED : 'Lyra is research only, so I will not tell you whether to buy, sell or hold.';
-  const text = [first, `I can show you what speaks for ${symbol} and against it.`].join('\n');
-  return { text, said: ideaAsText(text, idea), idea, suggestions: [], ...stepsFor(symbol, 'Try it with pretend money') };
+  const first = asked === 'order' ? NO_ORDER_PLACED : 'Lyra does not say what to buy or sell.';
+  const text = [first, 'Here is what is on record.'].join(' ');
+  const { tryStep, goStep } = stepsFor(symbol, 'Try it with pretend money');
+  return { text, said: ideaAsText(text, idea), idea, suggestions: [], goStep, ...(usable(signal) ? { tryStep } : {}) };
 }
 
 /**

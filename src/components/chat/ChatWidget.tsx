@@ -926,8 +926,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const asks: NextStep[] = suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }));
   const { tryStep, logStep } = codeNext;
   // An answer about one name puts the pretend trade first, then the reader's own trade or a question, then its page.
-  const ideaSteps: (NextStep | undefined)[] | null = tryStep ? [
-    { kind: 'do', label: tryStep.label, icon: FlaskConical, onClick: () => setTrying(tryStep.symbol) },
+  const ideaSteps: (NextStep | undefined)[] | null = tryStep || logStep ? [
+    tryStep && { kind: 'do', label: tryStep.label, icon: FlaskConical, onClick: () => setTrying(tryStep.symbol) },
     logStep && openCard < 0 ? { kind: 'do', label: LOG_LABEL, icon: NotebookPen, onClick: () => offerLog(logStep) } : asks[0],
     codeNext.goStep && { kind: 'go', label: codeNext.goStep.label, icon: ArrowUpRight, href: codeNext.goStep.href },
   ] : null;

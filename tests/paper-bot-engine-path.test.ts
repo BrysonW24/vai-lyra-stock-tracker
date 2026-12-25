@@ -51,6 +51,12 @@ describe("the reader's own stop", () => {
     expect(without.ifWrong).toBeUndefined();
   });
 
+  it('still has its loss worked out on an order the risk check stops', async () => {
+    const run = await proposeBotRun({ symbol: signal.symbol, quantity: 10_000_000, stopPrice: signal.close / 2, creds: { source: 'none' } as unknown as AiCreds, owner: 'engine-path-test' });
+    expect(run.status).toBe('blocked_by_risk');
+    expect(run.ifWrong?.loss).toBeGreaterThan(0);
+  });
+
   it('is refused at or above the price', async () => {
     expect(await propose(signal.close)).toEqual({ status: 'error', error: 'Your stop needs to be below the price.' });
   });

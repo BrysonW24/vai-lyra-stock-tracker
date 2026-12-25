@@ -25,8 +25,9 @@ beforeEach(() => {
 describe('"Should I buy it?" and "Buy it for me"', () => {
   it('show both sides with a source on every line, and a pretend trade first', async () => {
     const reply = await buyReply('question', 'NVDA', data([row({})]));
-    expect(reply?.text).toMatch(/^Lyra is research only, so I will not tell you whether to buy, sell or hold\./);
+    expect(reply?.text).toMatch(/^Lyra does not say what to buy or sell\. Here is what is on record\.$/);
     expect(reply?.idea).toMatchObject({ symbol: 'NVDA', price: 'US$182.40', move: { tone: 'up' } });
+    expect(reply?.idea.groups.map((one) => one.label)).toEqual(['Against', 'For', 'How often this setup rose']);
     expect(group(reply, 'For')).toEqual([
       { fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" },
       { fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" },
@@ -52,12 +53,20 @@ describe('"Should I buy it?" and "Buy it for me"', () => {
     got.evidence.mockResolvedValue(null);
     const reply = await buyReply('question', 'NVDA', data([row({ scoredOn: undefined })]));
     expect(group(reply, 'Against')).toEqual([{ fact: 'Lyra could not check what could go wrong', source: 'Not read just now, which does not mean there is no risk' }]);
-    expect(reply?.idea.note).toContain('Not checked: its daily prices and news.');
+    expect(reply?.idea.note).toContain('Not checked: its daily prices, news.');
   });
 
-  it('are nothing for a sample row, a name with no price, or a failed read', async () => {
+  it('keep what the scan holds with no price, and offer no pretend trade', async () => {
+    const reply = await buyReply('question', 'NVDA', data([row({ close: 0 })]));
+    expect(reply?.idea).toMatchObject({ price: 'No price', move: { text: 'Not read today', tone: 'flat' } });
+    expect(group(reply, 'For').length).toBeGreaterThan(0);
+    expect(reply?.idea.note).toEqual(['Not checked: its price today, news.']);
+    expect(reply?.tryStep).toBeUndefined();
+    expect(reply?.goStep.label).toBe('Open NVDA');
+  });
+
+  it('are nothing for a sample row, or a failed read', async () => {
     expect(await buyReply('question', 'NVDA', data([row({ sample: true })]))).toBeNull();
-    expect(await buyReply('question', 'NVDA', data([row({ close: 0 })]))).toBeNull();
     expect(await buyReply('question', 'ZZZZ', data([row({})]))).toBeNull();
     expect(await buyReply('question', 'NVDA', data([row({})], { unavailable: true }))).toBeNull();
   });
@@ -70,7 +79,7 @@ describe('a new idea', () => {
     const reply = await newIdeaReply(data(four), []);
     expect(reply?.idea.symbol).toBe('NVDA');
     expect(reply?.idea.note[0]).toBe('Also on the list: AAA, BBB and 1 more.');
-    expect(reply?.tryStep.label).toBe('Test NVDA with pretend money');
+    expect(reply?.tryStep?.label).toBe('Test NVDA with pretend money');
     expect(reply?.suggestions).toEqual(['What could go wrong with NVDA?']);
     expect(got.evidence).toHaveBeenCalledTimes(1);
   });

@@ -163,8 +163,9 @@ it('shows why, the loss at the stop and the share of the account, each above the
     expect(text).toContain(line.from);
   }
   expect(text).toContain('US$18.00');
+  expect(text).toContain('A note only: Lyra does not sell for you');
   expect(text).toContain('US$6.00');
-  expect(text).toContain('3 × US$2.00, before costs');
+  expect(text).toContain('3 × US$2.00, before fees');
   expect(text).toContain('12.0% · limit 15%');
   // A rise rate carries the one line on what the score is worth.
   expect(checks().querySelector('a[href="/track-record"]')).toBeTruthy();
@@ -184,12 +185,28 @@ it('says whether its daily prices were not read, or were and show nothing', asyn
 it('never makes up a stop, and says so when the evidence was not read', async () => {
   await openDraft(proposal);
   const text = checks().textContent!;
-  expect(text).toContain('Not set');
+  expect(text).toContain('No stop set.');
   expect(text).toContain('Nothing here limits the loss');
-  expect(text).not.toContain('Lost at the stop');
+  expect(text).not.toContain('Lost if sold at your stop');
   expect(text).toContain('The evidence was not read');
   expect(checks().querySelector('a[href="/track-record"]')).toBeNull();
   expect(button(approve)).toBeTruthy();
+});
+
+it('goes back for a stop with the order kept', async () => {
+  await openDraft(proposal);
+  fireEvent.click(button('Add a stop'));
+  expect((screen.getByRole('textbox', { name: 'Ticker' }) as HTMLInputElement).value.toUpperCase()).toBe('MSFT');
+  expect((screen.getByRole('textbox', { name: 'Stop' }) as HTMLInputElement).value).toBe('');
+  expect(button('Review practice trade').matches(':disabled')).toBe(false);
+});
+
+it('still shows the loss on an order the risk check stopped, with nothing to approve', async () => {
+  await openDraft({ ...proposal, status: 'blocked_by_risk', token: undefined, intent: { ...pending, status: 'blocked' }, report: { passed: false, blocking: [{ id: 'cash', label: 'Not enough cash', passed: false, severity: 'error' }], warnings: [] },
+    ifWrong: { stopPrice: 18, perShare: 2, loss: 6, currency: 'USD' } });
+  expect(document.body.textContent).toContain('Lost if sold at your stop');
+  expect(document.body.textContent).toContain('US$6.00');
+  expect(screen.queryByRole('button', { name: approve })).toBeNull();
 });
 
 it('still says a check that warned', async () => {

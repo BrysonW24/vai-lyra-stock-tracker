@@ -1,9 +1,10 @@
 {
   "title": "Ask shows both sides, then a pretend trade first",
   "highlights": [
-    "Ask \"Should I buy?\" about a stock and you see what speaks for it and against it, each with its source.",
+    "Ask \"Should I buy?\" about a stock and you see what is on record against it and for it, each with its source.",
     "The first step under it is \"Try it with pretend money\", and \"Log a trade I made\" comes second.",
-    "Ask \"What is new on the radar today?\" and one stock leads, with its reasons, its risk and a pretend trade to test it."
+    "Ask \"What is new on the radar today?\" and one stock leads, with its reasons, its risk and a pretend trade to test it.",
+    "A practice trade shows your stop first, says it is a note only, and shows what is lost if you sold there. With no stop, \"Add a stop\" takes you back with the order kept."
   ],
   "bump": "patch"
 }

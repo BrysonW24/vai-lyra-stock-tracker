@@ -75,9 +75,11 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
   const price = orderPriceFrom(data, signal.symbol);
   const fill = simulatePaperFill(intent, referencePrice, room.accountCurrency);
   const report = checkPracticeBuy(intent, fill, room);
+  // Worked out before the check answers: an order it stops still shows what was lost at the stop.
+  const wrong = stopPrice === undefined ? {} : { ifWrong: { stopPrice, perShare: referencePrice - stopPrice, loss: Math.round(intent.quantity * (referencePrice - stopPrice) * 100) / 100, currency: fill.currency ?? null } };
   if (!report.passed) {
     recordFlag(params.owner, { kind: 'risk_blocked', symbol: params.symbol.toUpperCase(), message: `${params.symbol.toUpperCase()} blocked by the risk gate - not paper-eligible` });
-    return { status: 'blocked_by_risk', verdict, intent: { ...intent, status: 'blocked' }, report, price };
+    return { status: 'blocked_by_risk', verdict, intent: { ...intent, status: 'blocked' }, report, price, ...wrong };
   }
   recordFlag(params.owner, { kind: 'approval_pending', symbol: params.symbol.toUpperCase(), message: `${params.symbol.toUpperCase()} is paper-eligible - ${params.quantity} share order awaiting your approval` });
   const percent = shareOfAccount(room, intent.notionalValue);
@@ -88,7 +90,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
     report,
     price,
     costs: { simulatedFee: fill.simulatedFee, currencyCost: fill.currencyCost, currency: fill.currency },
-    ...(stopPrice === undefined ? {} : { ifWrong: { stopPrice, perShare: referencePrice - stopPrice, loss: Math.round(intent.quantity * (referencePrice - stopPrice) * 100) / 100, currency: fill.currency ?? null } }),
+    ...wrong,
     ...(percent === null ? {} : { accountShare: { percent, limit: PAPER_SETTINGS.maxPositionPct } }),
     requiresApproval: report.requiresApproval,
   };
