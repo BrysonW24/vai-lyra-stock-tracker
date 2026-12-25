@@ -332,6 +332,9 @@ describe('the read before Home is drawn', () => {
     expect(found).toMatchObject({ state: 'amber', withSold: true });
     expect((found as { changePct: number }).changePct).toBeCloseTo((-520 / 19_120) * 100, 6);
     expect(asks).toEqual([salesSince(TODAY)]);
+    // The same purchase logged as 10 at 930, before a 10-for-1 split two days ago, is the same 100 at 93.
+    const split = { 'TST1.AX': { splits: [{ date: addDays(TODAY, -2)!, factor: 10, label: '10-for-1' }], closes: { [back.day]: 93 } } };
+    expect(await readGoalColour(own, { read, readSales: async () => ({ ...(await readSales()), splits: split }), readBuys: async () => [{ ...back, shares: 10, price: 930 }] })).toEqual(found);
     // Purchases that could not be read are never none.
     expect(await readGoalColour(own, { read, readSales, readBuys: async () => null })).toBeNull();
     // With no such sale nothing more is asked for.

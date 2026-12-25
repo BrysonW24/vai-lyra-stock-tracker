@@ -40,8 +40,7 @@ export function colourSales(sold: Pick<SoldShares, 'parcels' | 'leftOut'>, today
     if (!(shares > 0) || !(parcel.cost > 0) || !(parcel.worth >= 0)) return { unread: parcel.symbol };
     lots.push({
       symbol: parcel.symbol, currency: parcel.currency, quantity: shares, boughtPrice: parcel.cost / shares, boughtOn: parcel.boughtOn, soldOn: parcel.soldOn, soldPrice: parcel.worth / shares,
-      // Split since: its purchases were logged in the old shares, so they are not told apart.
-      ...(parcel.atAverage && shares === parcel.shares ? { atAverage: true } : {}),
+      ...(parcel.atAverage ? { atAverage: true } : {}),
     });
   }
   return { lots };

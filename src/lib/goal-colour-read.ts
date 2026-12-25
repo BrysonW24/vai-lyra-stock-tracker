@@ -1,5 +1,7 @@
 import 'server-only';
 import { colourSales, colourSymbols, goalColour, salesSince, type GoalColour } from '@/lib/goal-colour';
+import { buysInTodaysShares } from '@/lib/goal-lots';
+import { knownSplits, type SplitActions } from '@/lib/holding-splits';
 import { readBuysSince } from '@/lib/logged-buys';
 import { readHoldingActions } from '@/lib/market/corporate-actions';
 import { readDailyCloses } from '@/lib/market/daily-closes';
@@ -23,6 +25,9 @@ export interface SalesReaders {
   retired: (symbol: string) => Promise<boolean>;
 }
 
+/** The sales, and the split record of each share sold at an average that has split, to read its purchases by (`buysInTodaysShares`). */
+export type GoalSales = SoldShares & { splits?: Record<string, SplitActions> };
+
 const READERS: SalesReaders = { splits: (symbols) => readHoldingActions(symbols), retired: isRetired };
 
 /**
@@ -34,7 +39,7 @@ const READERS: SalesReaders = { splits: (symbols) => readHoldingActions(symbols)
  * Splits are asked for by ticker alone, and only for shares sold in the time asked for.
  * Null when they could not all be read, signed out included: never "no sales".
  */
-export async function readGoalSales(today: string, readers: SalesReaders = READERS, /** Only sales after this day: the colour's months, or the day a goal was set. */ since = salesSince(today)): Promise<SoldShares | null> {
+export async function readGoalSales(today: string, readers: SalesReaders = READERS, /** Only sales after this day: the colour's months, or the day a goal was set. */ since = salesSince(today)): Promise<GoalSales | null> {
   try {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return null;
@@ -54,12 +59,19 @@ export async function readGoalSales(today: string, readers: SalesReaders = READE
     const splits = await readers.splits(symbols.filter((_, at) => !ended[at]));
     // No holding is handed over: what is still held is counted from the account's own holding, less the fee gone with these sales.
     const sold = everySale(sells.filter(({ symbol }) => symbols.includes(symbol)), [], kept, splits, today);
+    // Only a sale read from a broker's file has a fingerprint.
+    const parcels = sold.parcels.filter(({ soldOn }) => soldOn > since).map((parcel) => (parcel.fingerprint ? parcel : { ...parcel, atAverage: true }));
+    const averaged = new Set(parcels.filter((parcel) => !parcel.fingerprint).map(({ symbol }) => symbol));
+    const split = [...averaged].flatMap((symbol) => {
+      const known = knownSplits<SplitActions>(splits[symbol]);
+      return known && known.splits.length > 0 ? [[symbol, known] as const] : [];
+    });
     return {
-      // Only a sale read from a broker's file has a fingerprint.
-      parcels: sold.parcels.filter(({ soldOn }) => soldOn > since).map((parcel) => (parcel.fingerprint ? parcel : { ...parcel, atAverage: true })),
+      parcels,
       leftOut: sold.leftOut.filter(({ soldOn }) => soldOn === null || soldOn > since),
       kept: {},
       ...(Object.keys(feesSold).length > 0 ? { feesSold } : {}),
+      ...(split.length > 0 ? { splits: Object.fromEntries(split) } : {}),
     };
   } catch {
     return null;
@@ -74,7 +86,7 @@ const MOST_NAMES = 60;
 export interface ColourReaders {
   read?: typeof readDailyCloses;
   /** The reader's sales of the past months, or null when they could not be read. */
-  readSales?: (today: string) => Promise<SoldShares | null>;
+  readSales?: (today: string) => Promise<GoalSales | null>;
   /** Their purchases logged since a day, or null when they could not be read. */
   readBuys?: typeof readBuysSince;
   waitMs?: number;
@@ -122,7 +134,7 @@ export async function readGoalColour(
     // One rate a currency into the reader's own, the same at both ends of a month. With no currency saved, the first share's.
     const held = holdings.find((holding) => symbols.includes(holding.symbol));
     const into = base ?? (held ? currencyOf(held) : sales.lots[0]!.currency);
-    return goalColour(holdings, closes, (currency) => convert(1, currency, into, rates), today, sales.lots, buys.filter((buy) => averaged.has(buy.symbol)));
+    return goalColour(holdings, closes, (currency) => convert(1, currency, into, rates), today, sales.lots, buysInTodaysShares(buys.filter((buy) => averaged.has(buy.symbol)), sold.splits ?? {}, today));
   };
   try {
     // A read that fails after Home has stopped waiting is dropped here, not left unhandled.

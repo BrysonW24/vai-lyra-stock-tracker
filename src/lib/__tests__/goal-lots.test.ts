@@ -1,7 +1,7 @@
 /** Which purchase each share came from, for the goal's sums. Made-up shares, counted by hand. */
 import { describe, expect, it } from 'vitest';
 import type { HeldLot } from '@/lib/goal-backwards';
-import { datedByPurchase, tellableBuys, type LoggedBuy } from '@/lib/goal-lots';
+import { buysInTodaysShares, datedByPurchase, tellableBuys, type LoggedBuy } from '@/lib/goal-lots';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const SINCE = '2026-02-01';
@@ -50,6 +50,18 @@ describe('the purchases logged since', () => {
     const file = gone(10, 100, '2026-06-01', { atAverage: undefined });
     const noDay = { ...held(5, 100), boughtOn: null };
     expect(datedByPurchase([noDay, file], [buy(4, 100, '2026-03-02')], SINCE)).toEqual([noDay, file]);
+  });
+
+  it('are counted in today’s shares when logged before a split, and left as typed when logged in the new ones', () => {
+    // 10 for 1 in June. In today's shares it closed at 14 in March and at 15 in July.
+    const splits = { TST1: { splits: [{ date: '2026-06-02', factor: 10, label: '10-for-1' }], closes: { '2026-03-02': 14, '2026-07-01': 15 } } };
+    const other = { ...buy(3, 50, '2026-03-02'), symbol: 'TST2' };
+    const today = '2026-12-24';
+    expect(buysInTodaysShares([buy(10, 140, '2026-03-02'), buy(20, 14, '2026-03-02'), buy(5, 15, '2026-07-01'), other], splits, today)).toEqual([
+      buy(100, 14, '2026-03-02'), buy(20, 14, '2026-03-02'), buy(5, 15, '2026-07-01'), other,
+    ]);
+    // 45 is neither 140 nor 14: no purchase of that share is told apart, and other shares' still are.
+    expect(buysInTodaysShares([buy(10, 45, '2026-03-02'), buy(5, 15, '2026-07-01'), other], splits, today)).toEqual([other]);
   });
 
   it('are not told apart in a share held in two rows, or one that split', () => {

@@ -7,6 +7,7 @@
  * since are taken out of them, each with its own day and price.
  */
 import type { HeldLot } from '@/lib/goal-backwards';
+import { holdingSplit, inNewShares, type SplitActions } from '@/lib/holding-splits';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** A purchase logged since a day. */
@@ -29,6 +30,23 @@ export const tellableBuys = (buys: readonly LoggedBuy[], holdings: readonly Port
     const held = holdings.filter((holding) => holding.symbol === symbol && holding.quantity > 0);
     return held.length < 2 && !held.some((holding) => holding.splitNote);
   });
+
+/**
+ * The purchases in today's shares, as the shares held and sold are counted: one logged before a split has its old count
+ * and its old price. `splits` has the split record of a share that has split, and only of those. Where one purchase cannot
+ * be read across a split, none of that share's are told apart.
+ */
+export function buysInTodaysShares(buys: readonly LoggedBuy[], splits: Readonly<Record<string, SplitActions>>, today: string): LoggedBuy[] {
+  const unclear = new Set<string>();
+  const counted = buys.map((buy) => {
+    const record = splits[buy.symbol];
+    const split = record ? holdingSplit({ purchaseDate: buy.day, averagePrice: buy.price }, record, today) : null;
+    if (split?.state === 'unknown') unclear.add(buy.symbol);
+    const { quantity, averagePrice } = inNewShares(buy.shares, buy.price, split);
+    return { ...buy, shares: quantity, price: averagePrice };
+  });
+  return counted.filter(({ symbol }) => !unclear.has(symbol));
+}
 
 /**
  * One holding, what is left of it and what was sold from it, with its later purchases taken out. Which sale a purchase is

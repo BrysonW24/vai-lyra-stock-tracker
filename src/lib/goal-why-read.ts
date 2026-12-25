@@ -1,15 +1,15 @@
 import 'server-only';
 import { addDays } from '@/lib/goal';
 import { colourSales } from '@/lib/goal-colour';
-import { readGoalSales } from '@/lib/goal-colour-read';
+import { readGoalSales, type GoalSales } from '@/lib/goal-colour-read';
 import type { SavedGoal } from '@/lib/goal-input';
+import { buysInTodaysShares } from '@/lib/goal-lots';
 import type { DepositMonth } from '@/lib/goal-deposits';
 import { goalWhy, indexMove, sharesSince, whySymbols, type GoalWhy, type LoggedBuy, type PathNow, type SharesSince } from '@/lib/goal-why';
 import { localDayIso } from '@/lib/local-day';
 import { readBuysSince } from '@/lib/logged-buys';
 import { readDailyCloses } from '@/lib/market/daily-closes';
 import { convert, type FxRates } from '@/lib/portfolio-totals';
-import type { SoldShares } from '@/lib/true-return/sold-shares';
 import type { PortfolioHolding } from '@/types/scanner';
 
 export { readBuysSince };
@@ -25,7 +25,7 @@ const YEAR_DAYS = 358;
 
 export interface WhyReaders {
   read?: typeof readDailyCloses;
-  readSales?: (today: string, since: string) => Promise<SoldShares | null>;
+  readSales?: (today: string, since: string) => Promise<GoalSales | null>;
   readBuys?: (since: string) => Promise<LoggedBuy[] | null>;
 }
 
@@ -51,7 +51,7 @@ export async function readGoalWhy(
     if (symbols.length > MOST_NAMES) return failed;
     const series = await Promise.all(symbols.map(closesOf));
     return sharesSince({
-      holdings, sold: sales.lots, buys, startDate: start,
+      holdings, sold: sales.lots, buys: buysInTodaysShares(buys, sold.splits ?? {}, today), startDate: start,
       closes: Object.fromEntries(symbols.map((symbol, at) => [symbol, series[at]])),
       rate: (currency) => convert(1, currency, goal.currency, fx),
     });
