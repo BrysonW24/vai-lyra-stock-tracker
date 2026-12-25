@@ -19,6 +19,7 @@ const DYNAMIC: Record<string, string> = {
   '/economy/[figure]': '/economy/cpi',
   '/small-caps/[symbol]': '/small-caps/POWL',
   '/tickers/[symbol]': '/tickers/NVDA',
+  '/tickers/[symbol]/events': '/tickers/NVDA/events',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
   // A name of the sample run: CI has no database, so the page says the model is not running here.
   '/emerging-winners/[symbol]': '/emerging-winners/QBIT',
@@ -30,6 +31,7 @@ const DYNAMIC: Record<string, string> = {
   '/intelligence/[story]': '/intelligence/intel-001',
   // A chart of the registry: CI has no database, so the page says it has no figure.
   '/world/[chart]': '/world/EQ01',
+  '/world/then/[route]': '/world/then/oil_up',
   '/themes/[slug]': '/themes/agi-infrastructure',
   // The one theme with approved facts: only it has parts, a longer list and a longer idea.
   '/themes/[slug]/[part]': '/themes/cybersecurity/where-the-money-is',

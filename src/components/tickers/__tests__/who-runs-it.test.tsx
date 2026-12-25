@@ -6,11 +6,15 @@ import type { CompanyFacts, CompanyFactsRead } from '@/lib/ingestion/company-fac
 import { WhoRunsIt, WhoRunsItLoading } from '../WhoRunsIt';
 import { initials, monthStrip, readSpan, spanWords } from '../who-runs-it';
 
-const read = vi.hoisted(() => ({ company: vi.fn() }));
+const read = vi.hoisted(() => ({ company: vi.fn(), big: vi.fn() }));
 vi.mock('../read-company', () => ({ readCompany: read.company }));
+vi.mock('../read-big-investors', () => ({ readBigInvestors: read.big }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
-beforeEach(() => void read.company.mockReset());
+beforeEach(() => {
+  read.company.mockReset();
+  read.big.mockReset().mockResolvedValue({ rows: [], failed: false });
+});
 afterEach(cleanup);
 
 const SEC = 'https://www.sec.gov/Archives/edgar/data/7/';
@@ -96,6 +100,13 @@ describe('who is buying and selling', () => {
     expect(within(container).getByRole('img', { name: 'Filed Jan to Dec 2026: bought in Oct, sold in Dec' })).toBeTruthy();
   });
 
+  it('says the same footnote once when two people filed the same trade', async () => {
+    const trade = { side: 'bought' as const, filed: '2026-10-14', usd: 330_000, shares: 4_000, sharesNoPrice: 1_000, onPlan: false, sourceUrl: SEC };
+    await show({ insiders: { ...insiders, latest: [{ role: 'officer', ...trade }, { role: 'director', ...trade }] } });
+    expect(screen.getAllByRole('link', { name: /An officer bought|A director bought/ })).toHaveLength(2);
+    expect(screen.getAllByText('US$330k leaves out 1,000 shares with a price only in a footnote.')).toHaveLength(1);
+  });
+
   it('says so in one row, with no strip, when a year has no trades', async () => {
     await show({ insiders: { ...insiders, months: [], latest: [] } });
     expect(headings()).toEqual(['Who is buying and selling']);
@@ -105,6 +116,35 @@ describe('who is buying and selling', () => {
     expect(row.getAttribute('href')).toBe(SEC);
     expect(readSpan({ ...insiders, from: '2026-02', readAt: '2027-01-04T20:00:00Z' })).toBe('Feb 2026 to 5 Jan 2027');
     expect(screen.queryByRole('img')).toBeNull();
+  });
+});
+
+describe('big investors', () => {
+  const rows = [
+    { id: 'a', title: 'Harbourline Capital added', meta: 'Big investor · quarter to 30 Sep', value: '1.2m shares', href: `${SEC}h-index.htm` },
+    { id: 'b', title: 'Kestrel Partners held', meta: 'Big investor · on 30 Sep', value: '42.6m shares' },
+  ];
+
+  it('end the card, after the insiders, and open their own filings', async () => {
+    read.big.mockResolvedValue({ rows, failed: false });
+    await show({ runs, insiders });
+    const names = screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(names.slice(-2)).toEqual(['Harbourline Capital addedBig investor · quarter to 30 Sep1.2m shares', 'Kestrel Partners heldBig investor · on 30 Sep42.6m shares']);
+    expect(within(screen.getByRole('list', { name: 'Big investors' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(link(/Harbourline Capital added/)).toBe(`${SEC}h-index.htm`);
+  });
+
+  it('are the card on their own when nothing else is known yet', async () => {
+    read.big.mockResolvedValue({ rows, failed: false });
+    await show({});
+    expect(headings()).toEqual(['Who is buying and selling']);
+    expect(within(screen.getByRole('list', { name: 'Big investors' })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('say they did not load, and never that nobody holds it', async () => {
+    read.big.mockResolvedValue({ rows: [], failed: true });
+    await show({ insiders });
+    expect(screen.getByText('What big investors hold did not load.')).toBeTruthy();
   });
 });
 
@@ -121,6 +161,7 @@ describe('when there is nothing to show', () => {
   it('draws no card for an ASX company, and reads nothing', async () => {
     expect((await show({ runs, insiders }, {}, 'EXA.AX')).container.innerHTML).toBe('');
     expect(read.company).not.toHaveBeenCalled();
+    expect(read.big).not.toHaveBeenCalled();
   });
 
   it('holds its place, marked busy, while the facts are read', () => {

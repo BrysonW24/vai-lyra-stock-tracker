@@ -228,10 +228,10 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
 }
 
 /** Ties a box to the line under it, for a screen reader. */
-const noteId = (id: string, error?: string, hint?: string) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
+const noteId = (id: string, error?: ReactNode, hint?: ReactNode) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
 
 /** The one line under a box: what is wrong with it, or else its hint. */
-function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+function FieldNote({ id, error, hint }: { id: string; error?: ReactNode; hint?: ReactNode }) {
   if (error) return <span id={noteId(id, error)} role="alert" className={ERROR}>{error}</span>;
   return hint ? <span id={noteId(id, error, hint)} className={HINT}>{hint}</span> : null;
 }
@@ -274,9 +274,10 @@ export function TextField({
   label: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  hint?: string;
+  /** Two sentences go in as `<Sentences>`, one to a line. */
+  hint?: ReactNode;
   /** What is wrong with this box. It takes the hint's place. */
-  error?: string;
+  error?: ReactNode;
   type?: 'text' | 'email' | 'number' | 'search' | 'password';
   inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
   placeholder?: string;
@@ -431,14 +432,20 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  fit = false,
 }: {
   label: string;
   value: T;
   onChange: (value: T) => void;
   options: Option<T>[];
+  /**
+   * Equal widths until a word needs more: then its choice takes what the word needs, and the others share the rest.
+   * Important, because globals.css makes every grid's columns equal on a phone, which is where the word runs out.
+   */
+  fit?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-[4px] rounded-control bg-well p-[4px]">
+    <div role="radiogroup" aria-label={label} className={`grid ${fit ? '!auto-cols-[minmax(max-content,1fr)]' : 'auto-cols-fr'} grid-flow-col gap-[4px] rounded-control bg-well p-[4px]`}>
       {options.map((option) => {
         const on = option.value === value;
         return (

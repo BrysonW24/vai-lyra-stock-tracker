@@ -66,12 +66,17 @@ for (const engine of [chromium, webkit]) {
     await page.route('**/api/holdings/closes', (route) => route.fulfill({ json: { closes: { NVDA: series } } }));
     await page.goto('/portfolio');
     await page.getByRole('radio', { name: '1Y', exact: true }).first().click();
-    const days = page.locator('[data-foot-day]').filter({ visible: true });
-    await expect(days).toHaveText([/^Dec 2025$/, /^(Apr|May) 2026$/, /^(Aug|Sep)$/, /^Dec$/]);
+    // Two charts carry dates here: the main one, and How far down from the top under it. Each is held to its own.
+    const main = page.locator('[data-foot-day]:not([data-fall-chart] *)').filter({ visible: true });
+    const fall = page.locator('[data-fall-chart] [data-foot-day]').filter({ visible: true });
+    await expect(main).toHaveText([/^Dec 2025$/, /^(Apr|May) 2026$/, /^(Aug|Sep)$/, /^Dec$/]);
+    await expect(fall).toHaveText([/^Dec 2025$/, /^Jun$/, /^Dec$/]);
     for (const width of [320, 375, 430]) {
       await page.setViewportSize({ width, height: 800 });
-      const places = await days.evaluateAll((found) => found.map((day) => day.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
-      for (const [place, day] of places.slice(1).entries()) expect(day.left - places[place]!.right, `date ${place + 2} at ${width}`).toBeGreaterThanOrEqual(3);
+      for (const [chart, days] of [['main', main], ['fall', fall]] as const) {
+        const places = await days.evaluateAll((found) => found.map((day) => day.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
+        for (const [place, day] of places.slice(1).entries()) expect(day.left - places[place]!.right, `${chart} chart, date ${place + 2} at ${width}`).toBeGreaterThanOrEqual(3);
+      }
       await page.screenshot({ path: `import-shots/portfolio-dates-${engine.name()}-${width}.png` });
     }
     await browser.close();

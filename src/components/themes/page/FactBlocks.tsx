@@ -4,7 +4,7 @@
  */
 import { Fragment, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Check, ChevronRight, FileText, Link2, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight, FileText, Link2, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { loadsAhead } from '@/components/kitLink';
 import { HeadlineFigure, ICON, IconTile, Notice, Tag, type TileGroup } from '@/components/ScreenKit';
 import { LogoTile } from '@/components/LogoTile';
@@ -52,9 +52,10 @@ export function Lines({ said }: { said: Said }) {
   return linesOf(said).map((line, at) => <Fragment key={line}>{at > 0 ? ' ' : ''}<span className="block text-pretty">{line}</span></Fragment>);
 }
 
-function Words({ title, second, children }: { title: string; second?: Said; children?: ReactNode }) {
+/** `whole`: never narrower than its longest word, so what stands beside it gives way before a word breaks in two. */
+function Words({ title, second, children, whole = false }: { title: string; second?: Said; children?: ReactNode; whole?: boolean }) {
   return (
-    <span className="min-w-0 flex-1">
+    <span className={`flex-1 ${whole ? 'min-w-min' : 'min-w-0'}`}>
       <span className="block break-words text-body font-semibold leading-[1.3] text-ink">{title}</span>
       {second ? <span className="block text-small text-ink-3"><Lines said={second} /></span> : null}
       {children}
@@ -83,21 +84,32 @@ export function Face({ name, at, small = false }: { name: string; at: number; sm
   return <span aria-hidden className={`grid shrink-0 place-items-center rounded-full font-semibold text-ink ${small ? 'h-[34px] w-[34px] text-small ring-2 ring-panel' : 'h-[48px] w-[48px] text-body'} ${FACES[at % FACES.length]}`}>{initials(name)}</span>;
 }
 
+/** The arrow is a different picture each way, so the colour is never the only sign, and it is read out. */
+function WayTile({ way }: { way: 'up' | 'down' }) {
+  const Icon = way === 'up' ? TrendingUp : TrendingDown;
+  return (
+    <span className={`grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell ${way === 'up' ? 'bg-positive-tint text-positive' : 'bg-negative-tint text-negative'}`}>
+      <Icon aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+      <span className="sr-only">{way === 'up' ? 'Up:' : 'Down:'}</span>
+    </span>
+  );
+}
+
 function FactRowLine({ row, group }: { row: FactRow<string>; group: TileGroup }) {
   return (
     <li className="border-b border-line last:border-b-0">
       <MaybeLink href={row.url} external>
-        {row.icon ? <IconTile icon={FACT_ICONS[row.icon]} group={group} row /> : null}
+        {row.way ? <WayTile way={row.way} /> : row.icon ? <IconTile icon={FACT_ICONS[row.icon]} group={group} row /> : null}
         {row.when ? (
           <span className={`grid h-[44px] w-[44px] shrink-0 content-center rounded-cell text-center text-small leading-[1.1] text-ink ${row.when.sure ? 'bg-blue-tint' : 'border-2 border-dashed border-line-strong'}`}>
             <b className="text-sub">{row.when.top}</b>
             <span>{row.when.bottom}</span>
           </span>
         ) : null}
-        <Words title={row.title} second={row.second} />
+        <Words title={row.title} second={row.second} whole />
         {row.value || row.valueNote || row.tag ? (
-          <span className="shrink-0 text-right">
-            {row.value ? <b className="block whitespace-nowrap text-body tabular-nums text-ink">{row.value}</b> : null}
+          <span className="text-right">
+            {row.value ? <b className="block text-body tabular-nums text-ink">{row.value}</b> : null}
             {row.valueNote ? <span className="block text-small text-ink-3">{row.valueNote}</span> : null}
             {row.tag ? <Tag kind={row.tag.kind}>{row.tag.label}</Tag> : null}
           </span>
@@ -198,9 +210,11 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
       return (
         <section className={CARD}>
           {block.title ? <h2 className={TITLE}>{block.title}</h2> : null}
+          {block.figure ? <div className="px-[16px] pb-[4px] pt-[16px]"><HeadlineFigure label={block.label} value={block.figure} /></div> : null}
           <ul className={block.rows.length > 6 ? 'lg:grid lg:grid-cols-2' : ''}>
             {block.rows.map((row) => <FactRowLine key={row.title} row={row} group={block.group ?? 'desk'} />)}
           </ul>
+          {block.foot ? <p className="px-[16px] pb-[12px] pt-[4px] text-small leading-relaxed text-ink-3"><Lines said={block.foot} /></p> : null}
           {block.more ? <AllLink all={context.all} /> : null}
         </section>
       );
@@ -240,7 +254,7 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
             })}
           </ul>
           <p aria-hidden className="ml-[71px] mr-[23px] flex justify-between pb-[12px] text-small tabular-nums text-ink-3">
-            {[-1, -0.5, 0, 0.5, 1].map((share) => <span key={share} className="w-0"><span className="block w-[40px] -translate-x-1/2 text-center">{share === 0 ? '0' : perHundred(block.reach * share)}</span></span>)}
+            {[-1, -0.5, 0, 0.5, 1].map((share) => <span key={share} className="w-0"><span className="block w-[40px] -translate-x-1/2 whitespace-nowrap text-center">{share === 0 ? '0' : perHundred(block.reach * share)}</span></span>)}
           </p>
         </section>
       );

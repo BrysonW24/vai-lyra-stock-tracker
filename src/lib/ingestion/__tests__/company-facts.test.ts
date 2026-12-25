@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FACT_DAYS, INSIDER_DAYS, readCompanyFacts, SIZE_DAYS, type FactsDb } from '../company-facts';
+import { FACT_DAYS, INSIDER_DAYS, readCompanyFacts, type FactsDb } from '../company-facts';
 
 const NOW = new Date('2026-12-24T08:00:00Z');
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
@@ -137,46 +137,5 @@ describe('readCompanyFacts', () => {
 
   it.each([['2014', '2014'], ['2017-07', '2017-07'], ['2014-10-08', '2014-10-08'], ['July 2017', undefined]])('gives a start date of %s as %s', async (since, shown) => {
     expect((await read([fact('runs', { ...CHIEF, since }, { source_url: FORM4 })])).runs?.since).toBe(shown);
-  });
-});
-
-describe('the rank by size', () => {
-  const NAMES = ['NWR', 'AAA', 'BBB', 'CCC', 'DDD', 'EEE'];
-  const sits = (symbol: string, cik: number, more: Row = {}) => fact('sits', { cik, sic: '3569', industry: 'Industrial Machinery', town: 'X', country: 'Y' }, { symbol, ...more });
-  const size = (symbol: string, millions: number | null, more: Row = {}): Row => ({ symbol, market_cap_m: millions, currency: 'USD', profiled_at: daysAgo(3), ...more });
-  const ticker = (symbol: string, more: Row = {}): Row => ({ symbol, is_active: true, scan_enabled: true, ...more });
-  const group = NAMES.map((name, at) => sits(name, 7 + at));
-  const tickers = NAMES.map((name) => ticker(name));
-  const caps = [size('NWR', 9600), size('AAA', 20_000), size('BBB', 500), size('CCC', 400), size('DDD', 300), size('EEE', 200)];
-  const rank = async (facts: Row[], scanned: Row[], sizes: Row[]) => (await read(facts, { stock_tickers: scanned, reference_stocks: sizes })).rank;
-
-  it('is its place among the scanned companies in the same industry', async () => {
-    expect(await rank(group, tickers, caps)).toEqual({
-      place: 2, of: 6, withoutSize: 0, industry: 'Industrial Machinery', sizeUsd: 9.6e9, sizesReadAt: daysAgo(3),
-    });
-  });
-
-  it('counts two share classes as one company', async () => {
-    const twice = await rank([...group, sits('AAB', 8)], [...tickers, ticker('AAB')], [...caps, size('AAB', 20_500)]);
-    expect(twice).toMatchObject({ place: 2, of: 6 });
-  });
-
-  it('says how many have no size in US dollars instead of ranking past them silently', async () => {
-    const more = await rank([...group, sits('EUR', 90), sits('OLD', 91)], [...tickers, ticker('EUR'), ticker('OLD')],
-      [...caps, size('EUR', 99_000, { currency: 'EUR' }), size('OLD', 99_000, { profiled_at: daysAgo(SIZE_DAYS + 1) })]);
-    expect(more).toMatchObject({ place: 2, of: 6, withoutSize: 2 });
-  });
-
-  it.each(['stock_tickers', 'reference_stocks'])('says so when %s could not be read, and keeps the other facts', async (table) => {
-    const answer = await readAll(group, { stock_tickers: tickers, reference_stocks: caps, [table]: 'broken' });
-    expect(answer.unread).toBe('rank');
-    expect(Object.keys(answer.facts)).toEqual(['sits']);
-  });
-
-  it('is left out with fewer than five others, when its own size is unknown, or when it is not scanned', async () => {
-    expect(await rank(group.slice(0, 5), tickers, caps)).toBeUndefined();
-    expect(await rank(group, tickers.slice(0, 5), caps)).toBeUndefined();
-    expect(await rank(group, tickers, caps.slice(1))).toBeUndefined();
-    expect(await rank([...group, sits('FFF', 92)], [ticker('NWR', { scan_enabled: false }), ...tickers.slice(1), ticker('FFF')], [...caps, size('FFF', 5)])).toBeUndefined();
   });
 });

@@ -687,13 +687,8 @@ export interface ScoreDay {
   score: number;
 }
 
-/**
- * One name's score at each finished session of the last `days` calendar days, oldest first: the small
- * chart under an Ask answer. Nothing is stored for it. The engine reads the same year of daily closes it
- * scores the name from now and works out each day's score from the bars up to that day, so the last figure is
- * the score on screen. A day before the bars the score needs ends the line. Empty when there is nothing to read.
- */
-export async function buildScoreHistory(symbol: string, days = 30, nowMs: number = Date.now()): Promise<ScoreDay[]> {
+/** The engine's own score, unrounded, at each finished session of the last `days` calendar days, oldest first. */
+async function finishedScores(symbol: string, days: number, nowMs: number): Promise<Array<{ day: string; final: number }>> {
   if (await isRetired(symbol)) return [];
   const ohlcv = await fetchOhlcv(symbol);
   if (!ohlcv) return [];
@@ -706,14 +701,38 @@ export async function buildScoreHistory(symbol: string, days = 30, nowMs: number
   if (!newest) return [];
   const cutoff = new Date(Date.parse(newest) - days * 86_400_000).toISOString().slice(0, 10);
 
-  const out: ScoreDay[] = [];
+  const out: Array<{ day: string; final: number }> = [];
   for (let i = end; i > 0; i--) {
     const day = sessionDayOf(ohlcv, i);
     const snap = snapAt(i);
     if (!day || day < cutoff || !snap) break;
-    out.push({ day, score: Math.round(scoreSnap(snap, snapAt(i - 1)).final) });
+    out.push({ day, final: scoreSnap(snap, snapAt(i - 1)).final });
   }
   return out.reverse();
+}
+
+/**
+ * One name's score at each finished session of the last `days` calendar days, oldest first: the small
+ * chart under an Ask answer. Nothing is stored for it. The engine reads the same year of daily closes it
+ * scores the name from now and works out each day's score from the bars up to that day, so the last figure is
+ * the score on screen. A day before the bars the score needs ends the line. Empty when there is nothing to read.
+ */
+export async function buildScoreHistory(symbol: string, days = 30, nowMs: number = Date.now()): Promise<ScoreDay[]> {
+  return (await finishedScores(symbol, days, nowMs)).map(({ day, final }) => ({ day, score: Math.round(final) }));
+}
+
+/** Whether a name was a strong setup at one finished session, on the exchange's own day (YYYY-MM-DD). */
+export interface StrongDay {
+  day: string;
+  strong: boolean;
+}
+
+/**
+ * The same sessions as `buildScoreHistory`, each strong or not by the engine's own rule. That rule reads the score
+ * before it is rounded, so a 74.6 shown as 75 is not strong here either, as on the name's row.
+ */
+export async function buildStrongDays(symbol: string, days = 30, nowMs: number = Date.now()): Promise<StrongDay[]> {
+  return (await finishedScores(symbol, days, nowMs)).map(({ day, final }) => ({ day, strong: statusFor(final, null) === 'strong_setup' }));
 }
 
 /** One day the exchange traded: its finished close, or null when the source sent none for it. */

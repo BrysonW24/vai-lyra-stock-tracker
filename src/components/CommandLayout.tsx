@@ -228,7 +228,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
         {wide ? (
           <>
             {wide.stacks.lead.length ? (
-              // Side by side, and one alone takes the row: Needs you draws nothing when nothing needs the reader.
+              // Side by side, and one alone takes the row: Next for you draws nothing until there is something to say.
               <div data-home-lead className="flex min-w-0 basis-full flex-col gap-[12px] min-[1100px]:col-span-2 min-[1100px]:flex-row min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:[&>*]:flex-1 min-[1100px]:[&>*]:basis-0">
                 {wide.stacks.lead.map(cell)}
               </div>

@@ -1,6 +1,10 @@
+import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { FALL_STATES } from './fall-states';
+import { LINE_STATES } from './line-states';
+import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
@@ -66,6 +70,8 @@ const SCREENS: Screen[] = [
   },
   { name: 'watchlist', path: '/watchlist' },
   { name: 'home', path: '/' },
+  // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
+  { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
   { name: 'portfolio', path: '/portfolio' },
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.
@@ -76,7 +82,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       // The row takes the tap. On a touch phone its press area lies over the name, which Playwright reads as covered.
       await page.locator('summary').filter({ hasText: 'Your pretend trades' }).click();
-      await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
+      await expect(page.getByText(/^(Against the .+, same days|No pretend trades yet)$/)).toBeVisible();
     },
   },
 ];
@@ -127,7 +133,62 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'goal', path: '/goal', user: reader('goal-behind-reader@example.test'), open: async (page) => { await expect(page.getByText(ROAD_OR_FAILED).first()).toBeAttached({ timeout: 30_000 }); } },
   { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
+  // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
+  { name: 'stronger-flags', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN) },
+  {
+    name: 'stronger-flags-band', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('92 more')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-how-sure', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      // The row itself, as the pretend trades row above: in Safari's engine it takes the press for its words.
+      await page.locator('summary').filter({ hasText: 'How sure is this?' }).click();
+      // The list, not its words: the closed row's small line says the same.
+      await expect(page.getByRole('list', { name: 'The likely range for each count' })).toBeVisible();
+    },
+  },
+  { name: 'stronger-flags-few', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, FEW) },
+  {
+    name: 'stronger-flags-lost', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, LOST, { falling: true }),
+    open: async (page) => expect(page.getByText(/but still lost \d+\.\d% on average/)).toBeVisible(),
+  },
+  {
+    name: 'stronger-flags-band-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('Loading the flags...')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-band-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'fails' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('These flags did not load.')).toBeVisible();
+    },
+  },
+  {
+    name: 'track-record-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => expect(page.getByText('Could not load the track record.')).toBeVisible(),
+  },
+  {
+    // Its first read fails and the second never ends, so the wait is pictured without holding up the page's first load.
+    name: 'track-record-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page.getByText('Measuring the record...')).toBeVisible();
+    },
+  },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  // How far down from the top, on Portfolio and the stock page.
+  ...FALL_STATES,
+  // The marks on your line and the list under it.
+  ...LINE_STATES,
+  // A small chart for each holding.
+  ...TILE_STATES,
 ];
 
 /** A finger needs 44px. */

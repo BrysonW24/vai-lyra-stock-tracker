@@ -3,6 +3,7 @@
  * The ticker page drawn to its render (mockups/ticker.html, approved 13 Dec 2026): the render's sections in
  * its order, real figures or "-", one gradient, and a red notice when the live read failed.
  */
+import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +12,7 @@ import { TickerActions } from '@/components/tickers/TickerActions';
 import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
-import { readClock } from '@/lib/ticker-screen';
+import { readClock, priceTime } from '@/lib/ticker-screen';
 import type { PaperTryOffer } from '@/lib/trading/paper-try';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
@@ -107,30 +108,31 @@ describe('the ticker page, as its render draws it', () => {
     for (const id of ['book-slot', 'ticker-about-row', 'ticker-source']) expect(piece('ticker-yours').contains(piece(id)), id).toBe(true);
   });
 
-  it('puts what the company does, who runs it, then how it makes money, between the score and how it is doing, on a phone', () => {
-    const html = page(read, { whatItDoes: <div data-testid="does-slot" />, whoRunsIt: <div data-testid="runs-slot" />, money: <div data-testid="money-slot" />, doing: <div data-testid="doing-slot" /> });
+  it('puts what the company does, who runs it, where it sits, then how it makes money, between the score and how it is doing, on a phone', () => {
+    const html = page(read, { whatItDoes: <div data-testid="does-slot" />, whoRunsIt: <div data-testid="runs-slot" />, whereItSits: <div data-testid="where-slot" />, money: <div data-testid="money-slot" />, doing: <div data-testid="doing-slot" /> });
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const inReading = [...doc.querySelectorAll('[data-testid="ticker-reading"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
-    const order = ['ticker-score', 'does-slot', 'runs-slot', 'money-slot', 'doing-slot'].map((id) => inReading.indexOf(id));
+    const order = ['ticker-score', 'does-slot', 'runs-slot', 'where-slot', 'money-slot', 'doing-slot'].map((id) => inReading.indexOf(id));
     expect(order.every((place) => place > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   it('on a laptop draws who runs it, then how it makes money, in the right column under your position, and never at the same time as the phone’s', () => {
-    const doc = new DOMParser().parseFromString(page(read, { whoRunsIt: <div data-testid="runs-slot" />, money: <div data-testid="money-slot" /> }), 'text/html');
-    for (const card of ['who-runs', 'money']) {
+    const doc = new DOMParser().parseFromString(page(read, { whoRunsIt: <div data-testid="runs-slot" />, whereItSits: <div data-testid="where-slot" />, money: <div data-testid="money-slot" /> }), 'text/html');
+    for (const card of ['who-runs', 'where', 'money']) {
       expect(doc.querySelector(`[data-testid="ticker-${card}-phone"]`)!.className.split(' '), card).toContain('lg:hidden');
       expect(doc.querySelector(`[data-testid="ticker-${card}-laptop"]`)!.className.split(' '), card).toContain('max-lg:hidden');
     }
     const right = [...doc.querySelectorAll('[data-testid="ticker-yours"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
     expect(right.indexOf('book-slot')).toBeLessThan(right.indexOf('ticker-who-runs-laptop'));
-    expect(right.indexOf('ticker-who-runs-laptop')).toBeLessThan(right.indexOf('ticker-money-laptop'));
+    expect(right.indexOf('ticker-who-runs-laptop')).toBeLessThan(right.indexOf('ticker-where-laptop'));
+    expect(right.indexOf('ticker-where-laptop')).toBeLessThan(right.indexOf('ticker-money-laptop'));
     expect(right.indexOf('ticker-money-laptop')).toBeLessThan(right.indexOf('ticker-about-row'));
   });
 
   it('leaves no gap where a company has no such card', () => {
     const doc = new DOMParser().parseFromString(page(read), 'text/html');
-    for (const id of ['ticker-money-phone', 'ticker-money-laptop', 'ticker-who-runs-phone', 'ticker-who-runs-laptop']) expect(doc.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    for (const id of ['ticker-money-phone', 'ticker-money-laptop', 'ticker-who-runs-phone', 'ticker-who-runs-laptop', 'ticker-where-phone', 'ticker-where-laptop']) expect(doc.querySelector(`[data-testid="${id}"]`), id).toBeNull();
   });
 
   it('ends on a row to More about this name, over the source line', () => {
@@ -183,6 +185,40 @@ describe('the ticker page, as its render draws it', () => {
     expect(readClock('2026-12-14T10:41:00Z', 'Australia/Sydney', new Date('2026-12-15T01:00:00Z'))).toBe('14 Dec, 9:41pm');
     expect(readClock('2026-12-14T10:41:00Z', 'America/New_York', NOW)).toBe('5:41am');
     expect(readClock('not a time', 'Australia/Sydney', NOW)).toBeNull();
+  });
+
+  it("gives a stored scan its own bar's day or time, never as when the price was read", () => {
+    const stored = { ...read, scoredOn: undefined, priceDay: undefined, scoredDay: undefined, priceFinal: undefined };
+    const words = (signal: typeof stored, now: Date) => renderToStaticMarkup(<PriceSourceLine {...priceTime(signal, 'supabase', now)} now={now} />).replace(/\u00a0/g, ' ');
+    // The bar of Friday 11 December's close in New York, seen on Monday morning in Sydney.
+    const closed = words({ ...stored, lastUpdated: '2026-12-11T21:00:00Z' }, new Date('2026-12-13T22:00:00Z'));
+    expect(closed).toContain('Prices: Yahoo Finance, Fri close');
+    expect(closed).not.toContain('read ');
+    // 2:30pm on Friday in New York, half an hour later: the bar's own time, on its exchange's clock.
+    const open = words({ ...stored, lastUpdated: '2026-12-11T19:30:00Z' }, new Date('2026-12-11T20:00:00Z'));
+    expect(open).toContain('Prices: Yahoo Finance, 14:30 New York');
+    const more = renderToStaticMarkup(<ScoreFiguresPanel signal={{ ...stored, lastUpdated: '2026-12-11T21:00:00Z' }} mode="supabase" />);
+    expect(more).toMatch(/Source: Yahoo Finance, [^<]*close/);
+    expect(more.split('Current metrics')[0]).not.toContain('read <');
+  });
+
+  it('never shows a sample score in words without saying it is a sample', () => {
+    expect(renderToStaticMarkup(<SetupReadPanel signal={{ ...read, sample: true }} solo={false} />)).toContain(`Sample score ${read.score} out of 100`);
+    const real = renderToStaticMarkup(<SetupReadPanel signal={read} solo={false} />);
+    expect(real).toContain(`Score ${read.score} out of 100`);
+    expect(real).not.toContain('Sample');
+  });
+
+  it('gives the score its own close beside a price that is still moving', () => {
+    const open = { ...read, priceFinal: false, priceDay: '2026-12-11', scoredDay: '2026-12-10' };
+    const line = (signal: typeof open) => renderToStaticMarkup(<PriceSourceLine {...priceTime(signal, 'supabase', NOW)} now={NOW} />).replace(/\u00a0/g, ' ');
+    expect(line(open)).toMatch(/Prices: Yahoo Finance, read [^·]+ · Score: Lyra, Thu 10 Dec close · Research, not advice/);
+    // No score, or no day kept for it: none is claimed.
+    expect(line({ ...open, score: null } as unknown as typeof open)).not.toContain('Score:');
+    expect(line({ ...open, scoredDay: undefined } as unknown as typeof open)).not.toContain('Score:');
+    const more = renderToStaticMarkup(<ScoreFiguresPanel signal={open} mode="supabase" />).replace(/&#x27;/g, "'");
+    expect(more).toContain('Source: Yahoo Finance, readings to Thu 10 Dec');
+    expect(more).toContain("Two daily reads - the previous trading day and Thu 10 Dec's close");
   });
 
   it('a live read carries no notice', () => {

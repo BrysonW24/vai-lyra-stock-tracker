@@ -699,19 +699,20 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
  * names Lyra scans in it), green for a rise and red for a fall, pale under 1% and solid from 1%, grey for no
  * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
  * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
- * screen reader. A block with `href` opens the theme. 120px high. The caller picks
+ * screen reader. A block with `href` opens the theme. 120px high, or 288 with `tall`: the height at which the
+ * smallest of Home's five themes can still be pressed on a 320 phone. The caller picks
  * the themes; the heaviest sits first. `label` names the list ("Themes this week").
  *
  * It is the money map too (portfolio-v3.html): one block a holding, `weight` the money held in it, `move`
  * and `text` its move today. Nothing else changes.
  */
-export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: string }) {
+export function ThemeMap({ blocks, label, tall = false }: { blocks: ThemeBlock[]; label: string; tall?: boolean }) {
   const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
   if (shown.length === 0) return null;
   const placed: Array<{ block: ThemeBlock; box: Box }> = [];
   layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
   return (
-    <ul aria-label={label} className="relative h-[120px]">
+    <ul aria-label={label} className={`relative ${tall ? 'h-[288px]' : 'h-[120px]'}`}>
       {placed.map(({ block, box }) => {
         const strong = Math.abs(block.move) >= 1;
         const fill = block.move > 0 ? (strong ? 'bg-positive text-panel' : 'bg-positive-tint text-ink') : block.move < 0 ? (strong ? 'bg-negative text-panel' : 'bg-negative-tint text-ink') : 'bg-well text-ink';
@@ -769,7 +770,7 @@ const PIN_WORD: Record<PinKind, string> = { buy: 'Bought', sell: 'Sold', dividen
  * dividend, a diamond for results day and a ring for insider buying. The panel-coloured edge keeps it clear of
  * the line it sits on.
  */
-function PinShape({ kind }: { kind: PinKind }) {
+export function PinShape({ kind }: { kind: PinKind }) {
   const edge = 'stroke-panel';
   return (
     <svg aria-hidden data-shape={kind} viewBox="0 0 16 16" className="h-[14px] w-[14px] shrink-0 overflow-visible">
@@ -815,6 +816,10 @@ export type HoldingTile = {
   day?: string;
   dayTone?: keyof typeof MOVE_TEXT;
   values?: Array<number | null>;
+  /** The level the dashed line sits at when that is not the first figure: 0 for a gain since bought, the price paid. */
+  start?: number;
+  /** A few quiet words under the line, such as "Bought 12 Jun". They wrap and are never cut. */
+  note?: string;
   slot: SeriesSlot;
   href?: string;
   /**
@@ -822,6 +827,8 @@ export type HoldingTile = {
    * symbol, and nothing is fetched ahead of the tap. Wins over `href`.
    */
   onOpen?: () => void;
+  /** What the page calls this holding, so the keyboard comes back to its tile. Its symbol without one. */
+  openKey?: string;
 };
 
 /**
@@ -836,7 +843,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href, onOpen }, place) => {
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, start, note, slot, href, onOpen, openKey }, place) => {
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
@@ -846,7 +853,8 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
                 <span className={`block text-small tabular-nums ${MOVE_TEXT[sinceTone]}`}>{since}</span>
               </span>
             </span>
-            {values ? <Spark values={values} wide slot={slot} /> : null}
+            {values ? <Spark values={values} wide slot={slot} start={start} /> : null}
+            {note ? <span className="block break-words text-small text-ink-3">{note}</span> : null}
             <span className="block text-small">
               <span className="block truncate tabular-nums text-ink-2">{price}</span>
               {day ? <span className={`block truncate tabular-nums ${MOVE_TEXT[dayTone]}`}>{day}</span> : null}
@@ -856,7 +864,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
         return (
           <li key={`${symbol}-${place}`} className="flex min-w-0">
             {onOpen ? (
-              <button type="button" data-open-holding={symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
+              <button type="button" data-open-holding={openKey ?? symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </button>
             ) : href ? (

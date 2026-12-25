@@ -18,7 +18,7 @@ import type { LocalWatchItem } from '@/lib/local-watchlist';
 import { isKnown } from '@/lib/score-words';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
-export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
+export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed'; /** The price lookup gave no answer (it failed, or was told to wait): not the same as a name with no listing. */ unread?: boolean }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.

@@ -136,7 +136,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
             <>
               <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
                 <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
-                {readAt && <p className="mt-1 text-xs text-ink-3">Read <LocalTime iso={readAt} /></p>}
+                {readAt && <p className="mt-1 text-xs text-ink-3">{/^\d{4}-\d{2}-\d{2}$/.test(readAt) ? 'The day Lyra stored it' : <>{spec.writtenWord} <LocalTime iso={readAt} /></>}</p>}
               </section>
               {orderedDays.map(([day, dayRows]) => (
                 <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T12:00:00Z`)) : 'Undated'}>

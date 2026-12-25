@@ -9,13 +9,16 @@ import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsD
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
+import { WhereItSits, WhereItSitsLoading } from '@/components/tickers/WhereItSits';
 import { WhoRunsIt, WhoRunsItLoading } from '@/components/tickers/WhoRunsIt';
 import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
+import { priceTime } from '@/lib/ticker-screen';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
 import { WatchTags } from '@/components/tickers/WhyOneToWatch';
 import { scanReasons } from '@/components/tickers/scan-reasons';
+import { NameFallCard } from '@/components/portfolio/FallCards';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
@@ -26,6 +29,7 @@ import { tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
+import { currencyOf } from '@/lib/portfolio-totals';
 
 interface TickerPageProps {
   params: Promise<{
@@ -105,6 +109,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             position ? (
               <div className="grid gap-[12px]">
                 <YourPositionCard symbol={signal.symbol} position={position} />
+                <NameFallCard symbol={signal.symbol} currency={currencyOf(held[0]!)} account />
                 {bookSentence}
               </div>
             ) : (
@@ -128,10 +133,17 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               </Suspense>
             ) : undefined
           }
+          whereItSits={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<WhereItSitsLoading />}>
+                <WhereItSits symbol={signal.symbol} exchange={signal.exchange} tickers={data.tickers} signals={data.signals} />
+              </Suspense>
+            ) : undefined
+          }
           money={
             data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
               <Suspense fallback={<MoneyLoading />}>
-                <MoneyOnPage symbol={signal.symbol} />
+                <MoneyOnPage symbol={signal.symbol} price={{ price: signal.close, stamp: signal.lastUpdated, symbol: signal.symbol, priceDay: signal.priceDay, priceFinal: signal.priceFinal }} />
               </Suspense>
             ) : undefined
           }
@@ -168,8 +180,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // The same read again: the prices' source shows at once, and the rows' own sources join it.
           sourceLine={
             data.mode === 'supabase' && signal.sample !== true ? (
-              <Suspense fallback={<PriceSourceLine readAt={signal.lastUpdated} />}>
-                <SourcedSourceLine symbol={signal.symbol} readAt={signal.lastUpdated} />
+              <Suspense fallback={<PriceSourceLine {...priceTime(signal, data.mode)} />}>
+                <SourcedSourceLine symbol={signal.symbol} {...priceTime(signal, data.mode)} />
               </Suspense>
             ) : undefined
           }

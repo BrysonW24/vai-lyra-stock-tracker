@@ -1,0 +1,40 @@
+// @vitest-environment jsdom
+/** Home's New this week, as drawn: three counts, each opening its page, and a figure not read said in words. */
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { SimpleNewThisWeek, themeInWords } from '@/components/simple/SimpleNewThisWeek';
+
+afterEach(cleanup);
+const tiles = () => screen.getAllByRole('link').map((link) => [link.querySelector('b')?.textContent, link.querySelector('[data-week-label]')?.textContent, link.getAttribute('href')]);
+const names = () => screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'));
+
+it('draws the three counts in the drawn words, with the day they count from and their sources', () => {
+  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: ['AAA', 'BBB', 'CCC'], contracts: 2, themes: ['Quantum'] }} />);
+  expect(tiles()).toEqual([['3', 'Small caps turning up', '/small-caps'], ['2', 'Government contracts', '/awards'], ['1', 'New theme: quantum', '/themes']]);
+  expect(names()).toEqual(['3 small companies newly turning up: AAA, BBB, CCC', "2 new US government contracts to companies Lyra follows, among the week's largest", '1 theme new in the top five by price: quantum']);
+  expect(screen.getByText('Since Fri 11 Dec')).toBeTruthy();
+  expect(screen.getByText('Scan and themes: Lyra · Contracts: USAspending')).toBeTruthy();
+});
+
+it('names no theme when there are none or several, and says how many', () => {
+  const { rerender } = render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: [], contracts: 0, themes: [] }} />);
+  expect(tiles().map(([figure, label]) => [figure, label])).toEqual([['0', 'Small caps turning up'], ['0', 'Government contracts'], ['0', 'New themes']]);
+  rerender(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: ['A'], contracts: 1, themes: ['Chips', 'AI chain: power and cooling'] }} />);
+  expect(tiles()[2]).toEqual(['2', 'New themes', '/themes']);
+  expect(names()).toEqual(['1 small company newly turning up: A', "1 new US government contract to companies Lyra follows, among the week's largest", '2 themes new in the top five by price: chips, AI power and cooling']);
+});
+
+it('says a figure did not load, and never gives it as nought', () => {
+  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: null, contracts: null, themes: null }} />);
+  expect(tiles().map(([figure, label]) => [figure, label])).toEqual([['-', 'Small caps did not load'], ['-', 'Government contracts did not load'], ['-', 'Themes did not load']]);
+});
+
+it('holds the same three tiles while it waits, with no figure', () => {
+  const { container } = render(<SimpleNewThisWeek />);
+  expect(tiles().map(([figure]) => figure)).toEqual([undefined, undefined, undefined]);
+  expect(container.querySelector('[data-new-this-week]')?.getAttribute('aria-busy')).toBe('true');
+});
+
+it('keeps a short form in capitals', () => {
+  expect(['AI', 'Quantum', 'AI chain: servers and networking'].map(themeInWords)).toEqual(['AI', 'quantum', 'AI servers and networking']);
+});

@@ -8,10 +8,12 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json, world-rows.mjs and goal-rows.mjs, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json and the *-rows.mjs files, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
- * It keeps two kinds of write for as long as it runs: a pretend buy and Lyra's note on it (pretend-trade.shots.ts
- * buys one and then looks for it on Track Record), and a goal set, changed or cleared (goal-setup.shots.ts). Every request is listed in REQUEST_LOG, so a screen that asks for a table
+ * It keeps three kinds of write for as long as it runs: a pretend buy with Lyra's note and results on it (pretend-trade.shots.ts
+ * buys one and then looks for it on Track Record, and nightly-result.loop.ts has the nightly job work its result out), a goal set, changed or cleared (goal-setup.shots.ts), and a buy the
+ * reader logs (buy-day.loop.ts). The loop tests have their own rows (ROWS_FILE) and start again before each one
+ * (/start-again). Every request is listed in REQUEST_LOG, so a screen that asks for a table
  * with no sample rows can be seen.
  */
 import { createServer } from 'node:http';
@@ -19,7 +21,9 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { goalRows } from './goal-rows.mjs';
+import { themeRows } from './theme-rows.mjs';
 import { worldRows } from './world-rows.mjs';
+import { companyRows } from './company-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STAND_IN_PORT = 54399;
@@ -86,6 +90,30 @@ function passes(cell, filter) {
   return negate ? !ok : ok;
 }
 
+/** The parts of a PostgREST list, split at the commas that are not inside brackets. */
+function parts(text) {
+  const out = [''];
+  let depth = 0;
+  for (const letter of text) {
+    if (letter === ',' && depth === 0) {
+      out.push('');
+      continue;
+    }
+    if (letter === '(') depth += 1;
+    if (letter === ')') depth -= 1;
+    out[out.length - 1] += letter;
+  }
+  return out;
+}
+
+/** One part of an `or`, such as a.is.null or and(a.not.is.null,b.is.null). */
+export function holds(row, part) {
+  const group = /^(and|or)\((.*)\)$/.exec(part);
+  if (group) return parts(group[2])[group[1] === 'and' ? 'every' : 'some']((each) => holds(row, each));
+  const dot = part.indexOf('.');
+  return passes(row[part.slice(0, dot)], part.slice(dot + 1));
+}
+
 /** Rows of one table after the request's filters, order and limit. A filter on a column no sample row has is ignored. */
 export function read(rows, params) {
   let out = rows;
@@ -105,7 +133,8 @@ export function read(rows, params) {
 
 /**
  * What `save_paper_fill` does (migration 134), as far as the app can see: the trade, the position and the idea in one
- * step, and the same order never twice. The idea carries its trade, as the app's own read of it embeds one.
+ * step, and the same order never twice. The idea carries its trade, as the app's own read of it embeds one, with the day
+ * its price is from under the name that read gives it.
  */
 function savePretendBuy(tables, userId, asked) {
   const before = tables.paper_trades.find((trade) => trade.user_id === userId && trade.source_order_id === asked.p_order_id);
@@ -113,7 +142,7 @@ function savePretendBuy(tables, userId, asked) {
   const trade = {
     id: `90000000-0000-4000-8000-${String(tables.paper_trades.length + 1).padStart(12, '0')}`, user_id: userId, paper_account_id: asked.p_account_id,
     source_order_id: asked.p_order_id, symbol: asked.p_symbol, quantity: asked.p_quantity, entry_price: asked.p_fill_price, fees: asked.p_fee,
-    exit_time: null, exit_price: null, realised_pnl: null,
+    exit_time: null, exit_price: null, realised_pnl: null, price_day: asked.p_signal?.priceDay ?? null,
   };
   tables.paper_trades.push(trade);
   tables.paper_positions.push({ paper_account_id: asked.p_account_id, user_id: userId, symbol: asked.p_symbol, quantity: asked.p_quantity, average_price: asked.p_fill_price });
@@ -163,6 +192,7 @@ export function openScan(tables, scan, now) {
       });
     }
   }
+  Object.assign(tables, companyRows(scan, now));
   tables.company_values = scan.names.map(([symbol, , price, , , worth, perDollar]) => {
     const shares = (worth ?? 100) * 1e9 / price;
     const loss = perDollar === 'loss';
@@ -172,6 +202,36 @@ export function openScan(tables, scan, now) {
       profit_usd: loss ? -1e9 : perDollar === null ? null : (price * shares) / perDollar, no_profit_reason: perDollar === null ? 'foreign_accounts' : null,
     };
   });
+}
+
+/**
+ * What `log_buy_trade` (migration 131) and `log_buy_trade_day_unknown` (138) do with a first buy of a name, as far as
+ * the app can see: the holding, the trade and the cash. With no day given the first dates it today, and the second
+ * leaves it with none. No sample reader buys a name they already hold, so that is refused, not guessed.
+ */
+function saveBuy(tables, userId, asked, { dayUnknown }) {
+  const refuse = (message) => ({ status: 400, body: { code: 'P0001', message } });
+  const money = tables.operator_profiles.find((row) => row.user_id === userId);
+  const base = tables.profiles.find((row) => row.id === userId)?.base_currency;
+  if (money?.cash_available == null) return refuse('Set available cash in onboarding before logging trades.');
+  if (asked.p_currency !== base) return refuse(`Cross-currency trade not supported yet: ${asked.p_symbol} trades in ${asked.p_currency}, but your account is in ${base}. Adjust the holding in Portfolio manually for now.`);
+  if (money.cash_available < asked.p_notional) return refuse(`Not enough available cash. You have ${money.cash_available}.`);
+  if (tables.portfolio_positions.some((row) => row.user_id === userId && row.symbol === asked.p_symbol)) return refuse('The stand-in only knows a first buy.');
+  const at = new Date().toISOString();
+  const day = dayUnknown ? null : asked.p_traded_on ?? at.slice(0, 10);
+  const id = (kind, rows) => `${kind}0000000-0000-4000-8000-${String(rows.length + 1).padStart(12, '0')}`;
+  const holding = {
+    id: id(7, tables.portfolio_positions), user_id: userId, symbol: asked.p_symbol, quantity: asked.p_quantity_delta, average_buy_price: asked.p_fill_price, brokerage_fee: asked.p_fee ?? 0,
+    currency: asked.p_currency, purchase_date: day, notes: `Created from chat trade log on ${at.slice(0, 10)}`, is_active: true, created_at: at, updated_at: at,
+  };
+  const trade = {
+    id: id(8, tables.user_trade_logs), user_id: userId, portfolio_position_id: holding.id, symbol: asked.p_symbol, side: 'buy', notional_value: asked.p_notional, quantity_delta: asked.p_quantity_delta,
+    fill_price: asked.p_fill_price, cash_delta: -asked.p_notional, status: 'applied', source: asked.p_source, currency: asked.p_currency, traded_on: day, created_at: at, undone_at: null,
+  };
+  tables.portfolio_positions.push(holding);
+  tables.user_trade_logs.push(trade);
+  money.cash_available -= asked.p_notional;
+  return { status: 200, body: { id: trade.id, symbol: trade.symbol, currency: trade.currency, tradedOn: day, cashAvailable: money.cash_available, ...(dayUnknown ? { holdingHasDay: false } : {}) } };
 }
 
 const CORS = {
@@ -185,13 +245,17 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
   // "@now-2h" in a sample row is a time that long before the run, so "Today" and "Yesterday" stay true.
   const started = Date.now();
   const UNIT = { m: 60_000, h: 3_600_000, d: 86_400_000 };
-  const data = JSON.parse(readFileSync(rowsFile, 'utf8'), (_key, value) => {
-    const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
-    return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
-  });
-  if (data.scan) openScan(data.tables, data.scan, started);
-  Object.assign(data.tables, worldRows(started));
-  for (const [table, rows] of Object.entries(goalRows(started))) data.tables[table] = [...(data.tables[table] ?? []), ...rows];
+  const sample = () => {
+    const rows = JSON.parse(readFileSync(rowsFile, 'utf8'), (_key, value) => {
+      const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
+      return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
+    });
+    if (rows.scan) openScan(rows.tables, rows.scan, started);
+    Object.assign(rows.tables, worldRows(started), themeRows(started));
+    for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    return rows;
+  };
+  let data = sample();
   if (logFile) {
     mkdirSync(dirname(logFile), { recursive: true });
     writeFileSync(logFile, '');
@@ -209,6 +273,10 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     const reader = userIdIn(request.headers.authorization);
     if (request.method === 'OPTIONS') return send(204);
     if (url.pathname === '/') return send(200, { standIn: true });
+    if (url.pathname === '/start-again') {
+      data = sample();
+      return send(200, { startedAgain: true });
+    }
 
     if (url.pathname.startsWith('/auth/v1/')) {
       const user = data.users.find((candidate) => candidate.id === userIdIn(request.headers.authorization));
@@ -231,6 +299,11 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
         note(`rpc ${name} kept`);
         return send(200, savePretendBuy(data.tables, reader, JSON.parse(body)));
       }
+      if ((name === 'log_buy_trade' || name === 'log_buy_trade_day_unknown') && reader && data.tables.user_trade_logs) {
+        const saved = saveBuy(data.tables, reader, JSON.parse(body), { dayUnknown: name === 'log_buy_trade_day_unknown' });
+        note(`rpc ${name} ${saved.status === 200 ? 'kept' : 'refused'}`);
+        return send(saved.status, saved.body);
+      }
       const known = name in (data.rpc ?? {});
       note(`rpc ${name} ${known ? 'sample' : 'NO SAMPLE, answered null'}`);
       return send(200, known ? data.rpc[name] : null);
@@ -243,13 +316,17 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
         const rows = read(data.tables[table], url.searchParams);
         for (const row of rows) Object.assign(row, JSON.parse(body));
         note(`write ${table} (kept, ${rows.length})`);
-        return send(204);
+        // The nightly job's client asks for the rows back, and the app's does not.
+        return (request.headers.prefer ?? '').includes('return=representation') ? send(200, rows) : send(204);
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
       }
-      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && ![row.not_for ?? []].flat().includes(reader)), url.searchParams);
+      // The nightly job asks which pretend buys are still open with an `or`. On every other table one is still ignored.
+      const either = table === 'paper_trade_ideas' ? url.searchParams.get('or') : null;
+      const seen = (data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && ![row.not_for ?? []].flat().includes(reader));
+      const rows = read(either ? seen.filter((row) => holds(row, `or${either}`)) : seen, url.searchParams);
       note(`read ${table} ${url.search} -> ${rows.length} of ${(data.tables[table] ?? []).length}${known ? '' : ' NO SAMPLE ROWS'}`);
       const range = { 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${rows.length}` };
       if ((request.headers.accept ?? '').includes('vnd.pgrst.object')) {
@@ -262,10 +339,17 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     note(`other ${request.method} ${url.pathname} (answered empty)`);
     return send(200, {});
   });
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
+  return new Promise((resolve, reject) => {
+    server.once('error', reject); // a port already taken, say
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await startStandIn();
+  const { ROWS_FILE } = process.env;
+  await startStandIn(ROWS_FILE ? { rowsFile: join(HERE, ROWS_FILE) } : {});
   console.log(`stand-in for Supabase on http://127.0.0.1:${STAND_IN_PORT}`);
 }

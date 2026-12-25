@@ -452,6 +452,7 @@
         "src/lib/today-here.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
+        "src/lib/new-this-week.ts",
         "src/lib/demo-data.ts",
         "src/lib/sample-book.ts",
         "src/lib/ingestion/",
@@ -546,7 +547,9 @@
         "src/lib/request-holding-closes.ts",
         "src/lib/request-portfolio-frame.ts",
         "src/lib/portfolio-first-card.ts",
+        "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
+        "src/lib/portfolio-tiles.ts",
         "src/lib/fair-value/"
       ],
       "chains": [
@@ -627,16 +630,18 @@
       ]
     },
     {
-      "section": "Indicator layer (200 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule, plus how the charts connect and what tended to follow; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed)",
+      "section": "Indicator layer (200 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule, plus how the charts connect and what tended to follow; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed, with How they connect and If this, then what under it)",
       "paths": [
         "workers/indicators/",
         "lyra-harness/indicators.json",
-        "lyra-harness/connections.json",
         ".github/workflows/indicators.yml",
         "supabase/migrations/120_indicator_layer.sql",
+        "lyra-harness/connections.json",
         "supabase/migrations/141_indicator_connections.sql",
         "src/lib/world-today",
         "src/components/world-today",
+        "src/lib/world-links",
+        "src/components/world-links",
         "src/app/world"
       ],
       "chains": [
@@ -777,24 +782,27 @@
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
         "src/lib/next-rows.ts",
+        "src/lib/next-away.ts",
+        "src/lib/next-reader.ts",
         "src/lib/goal.ts",
         "src/lib/goal-input.ts",
         "src/lib/goal-backwards.ts",
         "src/lib/goal-deposits.ts",
         "src/lib/goal-chart.ts",
         "src/lib/goal-now.ts",
-        "src/lib/goal-road.ts",
-        "src/lib/goal-road-read.ts",
         "src/lib/goal-saved.ts",
         "src/lib/goal-setup.ts",
         "src/app/goal/",
         "src/lib/below-peak.ts",
+        "src/lib/fall-card.ts",
         "src/lib/fall-limit.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
         "src/app/findings/",
         "src/app/api/findings/",
-        "src/lib/goal-range.ts"
+        "src/lib/goal-range.ts",
+        "src/lib/goal-road.ts",
+        "src/lib/goal-road-read.ts"
       ],
       "chains": [
         "logs-to-genui"
@@ -930,6 +938,7 @@
         "src/lib/looking-around-server.ts",
         "src/lib/price-range.ts",
         "src/lib/portfolio-map.ts",
+        "src/lib/portfolio-look.ts",
         "src/lib/tree-map.ts",
         "src/lib/market-calendar.ts",
         "src/lib/tape.ts",

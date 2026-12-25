@@ -97,7 +97,7 @@ describe('a holding opened on a phone', () => {
     try {
       render(<PortfolioView data={book({ priceBarDay: '2026-12-11', priceFinal: true, priceAsOf: '2026-12-11T21:00:00Z' })} />);
       tapRow();
-      expect(document.querySelector('[data-portfolio-source]')!.textContent).toBe('Price at the last close, Fri 11 Dec. Gain is before tax. How it works');
+      expect(document.querySelector('[data-portfolio-source]')!.textContent).toBe('Price at the last close, Fri 11 Dec, Yahoo Finance. Gain is before tax. How it works');
     } finally {
       vi.useRealTimers();
     }
@@ -110,6 +110,19 @@ describe('a holding opened on a phone', () => {
     await waitFor(() => expect(page()).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'NVDA details' }));
     expect(screen.getByRole('heading', { name: 'Portfolio' })).toBeTruthy();
+  });
+
+  it('goes back to the small chart it was opened from, not to the row that opens the same holding', async () => {
+    render(<PortfolioView data={book()} />);
+    const charts = await screen.findByRole('list', { name: 'A small chart for each holding' });
+    const tile = () => within(screen.getByRole('list', { name: 'A small chart for each holding' })).getByRole('button', { name: /NVDA/ });
+    expect(within(charts).queryByRole('link')).toBeNull();
+    tile().focus();
+    fireEvent.click(tile());
+    expect(screen.queryByRole('list', { name: 'A small chart for each holding' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Portfolio' }));
+    await waitFor(() => expect(page()).toBeNull());
+    expect(document.activeElement).toBe(tile());
   });
 
   it('goes back to the list from the Portfolio tab, which leads to this same page', () => {

@@ -349,7 +349,7 @@ function BenchmarkChart({
         {/* "30d ago" is true only for the daily benchmark series; the Session line spans its own
             shorter window - so the axis names the window class, not a hard calendar date. */}
         <span className="font-mono text-[8px] text-ink-dim/80">benchmarks: 30d ago · session: first snapshot</span>
-        <span className="font-mono text-[8px] text-ink-dim/80">Today</span>
+        <span className="font-mono text-[8px] text-ink-dim/80">Latest</span>
       </div>
 
       <p className="mt-2 text-xs text-ink-dim/80">

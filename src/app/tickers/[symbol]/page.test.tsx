@@ -109,10 +109,15 @@ it('names the prices as the source at once, and the rows\u2019 own sources once 
   mocks.news.mockResolvedValue({ source: 'live', feed: [] });
   mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [stored], portfolio: [] });
   render(await TickerPage({ params: Promise.resolve({ symbol: stored.symbol }), searchParams: Promise.resolve({}) }));
-  const line = mocks.detail.mock.calls.at(-1)?.[0].sourceLine as { props: { fallback: React.ReactElement; children: { props: { symbol: string; readAt: string } } } };
-  expect(line.props.children.props).toEqual({ symbol: stored.symbol, readAt: stored.lastUpdated });
+  const line = mocks.detail.mock.calls.at(-1)?.[0].sourceLine as { props: { fallback: React.ReactElement; children: { props: { symbol: string; readAt: string | null; at?: string } } } };
+  // A stored scan keeps its bar's time, which is not when anything was read.
+  expect(line.props.children.props).toEqual({ symbol: stored.symbol, readAt: null, at: expect.any(String) });
   const { container } = render(line.props.fallback);
   expect(container.textContent).toContain('Prices: Yahoo Finance');
+  // A daily read does keep when it was read, and hands that on.
+  mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [{ ...stored, scoredOn: 'daily' }], portfolio: [] });
+  render(await TickerPage({ params: Promise.resolve({ symbol: stored.symbol }), searchParams: Promise.resolve({}) }));
+  expect(mocks.detail.mock.calls.at(-1)?.[0].sourceLine.props.children.props).toEqual({ symbol: stored.symbol, readAt: stored.lastUpdated });
   // A sample row reads no stored rows, so the page keeps its own line.
   mocks.dashboard.mockResolvedValueOnce(demoDashboardData);
   render(await TickerPage({ params: Promise.resolve({ symbol: stored.symbol }), searchParams: Promise.resolve({}) }));
@@ -156,9 +161,10 @@ it.each([
   mocks.news.mockResolvedValue({ source: 'live', feed: [] });
   mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, ...data, portfolio: [], watchlist: [], signals: [signal] });
   await TickerPage({ params: Promise.resolve({ symbol: signal.symbol }), searchParams: Promise.resolve({}) }).then((page) => render(page));
-  const slots = mocks.detail.mock.calls.at(-1)![0] as { whatItDoes?: unknown; whoRunsIt?: unknown; money?: unknown };
+  const slots = mocks.detail.mock.calls.at(-1)![0] as { whatItDoes?: unknown; whoRunsIt?: unknown; whereItSits?: unknown; money?: unknown };
   expect(Boolean(slots.whatItDoes)).toBe(does);
   expect(Boolean(slots.whoRunsIt)).toBe(filings);
+  expect(Boolean(slots.whereItSits)).toBe(filings);
   expect(Boolean(slots.money)).toBe(filings);
 });
 

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
- * Row 519, audit A2: Home says what moved, in three lines at most, from real scan reads only,
- * whether or not there are headlines (since the widget Home the headlines run on the news tape). The 13 Dec walk saw no "What moved" on Solo because the box was
+ * Row 519, audit A2: Home says what moved, as bars from one line, from real scan reads only,
+ * whether or not there are headlines (since the widget Home the headlines run on the news tape). The 13 Dec walk saw no such card on Solo because the box was
  * headlines only and Solo has no news feed.
  */
 import type { ReactNode } from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { topMovers } from '@/components/simple/SimpleHome';
+import { biggestMoves, moveDays } from '@/components/simple/SimpleBiggestMoves';
 import { AllWidgets } from './home-widgets';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
@@ -45,46 +45,36 @@ const view = (data: DashboardData) =>
     />,
   );
 
-describe('What moved without headlines (row 519, A2), up beside down', () => {
-  it('shows the two biggest real rises beside the two biggest falls, biggest first', () => {
+const bars = () => [...document.querySelectorAll('[data-movers] li')].map((line) => line.textContent);
+const symbols = (data: DashboardData) => biggestMoves(data).map((signal) => signal.symbol);
+
+describe('Biggest moves in what Lyra scans (row 519, A2; home-v3.html frame 1c)', () => {
+  it('draws the rises from the largest, then the falls to the largest, each with its bar and figure', () => {
     view(solo);
-    const list = document.querySelector('[data-movers]') as HTMLElement;
-    const side = (label: string) => within(within(list).getByText(label).parentElement as HTMLElement).getAllByRole('link').map((link) => link.getAttribute('href')?.replace('/tickers/', ''));
-    expect(side('Up')).toEqual(['DDD', 'EEE']);
-    expect(side('Down')).toEqual(['BBB']);
-    expect(list.textContent).toContain('+3.1%');
-    expect(list.textContent).toContain('-6.5%');
+    expect(bars()).toEqual(['DDD+3.1%', 'EEE+2.4%', 'AAA+1.2%', 'BBB-6.5%']);
+    expect([...document.querySelectorAll('[data-movers] [data-bar]')].map((bar) => bar.getAttribute('data-bar'))).toEqual(['up', 'up', 'up', 'down']);
+    expect(screen.getByRole('heading', { name: 'Biggest moves in what Lyra scans' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open radar' }).getAttribute('href')).toBe('/radar');
   });
 
-  it("names each mover's group in the worker's own words, and gives the company alone when no group is known", () => {
-    view({
-      ...solo,
-      tickers: [
-        { ...demoDashboardData.tickers[0], symbol: 'DDD', category: 'semiconductor' },
-        { ...demoDashboardData.tickers[0], symbol: 'BBB', category: 'not_a_group' },
-      ],
-    });
-    const list = document.querySelector('[data-movers]') as HTMLElement;
-    const line = (symbol: string) => (list.querySelector(`a[href="/tickers/${symbol}"]`) as HTMLElement).textContent ?? '';
-    expect(line('DDD')).toContain('DDD Inc · Semiconductors');
-    expect(line('BBB')).toContain('BBB Inc');
-    expect(line('BBB')).not.toContain('·');
+  it('keeps three on each side, the largest ones', () => {
+    const many = [5, 1, 4, 2, -1, -5, -3, -2].map((move) => row(`M${move}`, move));
+    expect(symbols({ ...solo, signals: many })).toEqual(['M5', 'M4', 'M2', 'M-2', 'M-3', 'M-5']);
   });
 
   it('never counts a sample row or a name that did not move', () => {
-    const { up, down } = topMovers(solo);
-    const symbols = [...up, ...down].map((signal) => signal.symbol);
-    expect(symbols).not.toContain('ZZZ');
-    expect(symbols).not.toContain('CCC');
+    expect(symbols(solo)).not.toContain('ZZZ');
+    expect(symbols(solo)).not.toContain('CCC');
   });
 
   it('shows nothing from authored demo rows, which carry no real read', () => {
     view({ ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] });
-    expect(screen.queryByText('What moved')).toBeNull();
+    expect(document.querySelector('[data-movers]')).toBeNull();
+    expect(screen.queryByText(/Biggest moves in what/)).toBeNull();
   });
 
   it('shows nothing when the scan is unavailable', () => {
-    expect(topMovers({ ...solo, unavailable: true })).toEqual({ up: [], down: [] });
+    expect(biggestMoves({ ...solo, unavailable: true })).toEqual([]);
   });
 
   it('says a session still open is moving now, not a close', () => {
@@ -92,27 +82,17 @@ describe('What moved without headlines (row 519, A2), up beside down', () => {
     expect(document.querySelector('[data-movers]')?.closest('section')?.textContent).toContain('Moving in the session now');
   });
 
-  it('names one day over the rows only when they share it, and otherwise gives each row its own', () => {
-    vi.useFakeTimers({ now: new Date('2026-12-26T01:00:00Z'), toFake: ['Date'] });
-    try {
-      const closed = (symbol: string, move: number, priceDay: string) => row(symbol, move, { priceDay });
-      const card = (signals: DashboardData['signals']) => {
-        view({ ...solo, signals });
-        const words = document.querySelector('[data-movers]')!.closest('section')!.textContent ?? '';
-        const line = (symbol: string) => document.querySelector(`[data-movers] a[href="/tickers/${symbol}"]`)?.textContent ?? '';
-        const read = { words, up: line('NVDA'), down: line('BHP.AX') };
-        cleanup();
-        return read;
-      };
-      const same = card([closed('NVDA', 4, '2026-12-24'), closed('BHP.AX', -3, '2026-12-24')]);
-      expect(same.words).toMatch(/^What movedThursday/);
-      expect(same.up).not.toContain('Thursday');
-      const apart = card([closed('NVDA', 4, '2026-12-23'), closed('BHP.AX', -3, '2026-12-24')]);
-      expect(apart.words).toMatch(/^What movedUp|^What moved(?!Thursday|Wednesday)/);
-      expect(apart.up).toContain('on Wednesday');
-      expect(apart.down).toContain('on Thursday');
-    } finally {
-      vi.useRealTimers();
-    }
+  const NOW = new Date('2026-12-26T01:00:00Z');
+  const closed = (symbol: string, move: number, priceDay: string, extra: Partial<typeof base> = {}) => row(symbol, move, { priceDay, ...extra });
+
+  it("names one day when the bars share it, and otherwise each market's own", () => {
+    expect(moveDays([closed('NVDA', 4, '2026-12-24'), closed('BHP.AX', -3, '2026-12-24')], NOW)).toBe('Thursday');
+    expect(moveDays([closed('NVDA', 4, '2026-12-23'), closed('BHP.AX', -3, '2026-12-24')], NOW)).toBe('US Wednesday · ASX Thursday');
+    expect(moveDays([closed('NVDA', 4, '2026-12-23'), closed('BHP.AX', -3, '2026-12-24', { priceFinal: false })], NOW)).toBe('US Wednesday · ASX moving now');
+  });
+
+  it("leaves out a name still on an older day than its own market's newest, so no bar is under the wrong day", () => {
+    const signals = [closed('NEW', 1, '2026-12-24'), closed('OLD', 20, '2026-12-22'), closed('BHP.AX', -3, '2026-12-23')];
+    expect(symbols({ ...solo, signals })).toEqual(['NEW', 'BHP.AX']);
   });
 });

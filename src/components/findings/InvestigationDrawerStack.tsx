@@ -219,7 +219,7 @@ function FindingBody({
                   <IconTile icon={tile.icon} group={tile.group} row />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-[16px] font-semibold leading-6 text-ink">{ev.summary}</span>
-                    <span className="mt-0.5 block break-words text-xs text-ink-3">{ev.sourceName} · {shortDay(ev.eventDate)}</span>
+                    <span className="mt-0.5 block break-words text-xs text-ink-3">{ev.sourceName} · {ev.writtenDay && ev.eventDate ? `written ${shortDay(ev.eventDate)}` : shortDay(ev.eventDate)}</span>
                   </span>
                   <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
                 </button>
@@ -346,7 +346,7 @@ function EvidenceBody({ finding, evidenceId, onPush }: { finding: Finding; evide
   return (
     <div className="space-y-3">
       <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{ev.sourceName}</h2>
-      <Meta rows={[['Source', ev.sourceName], ['Type', ev.sourceType.replace(/_/g, ' ')], ['Date', ev.eventDate || DATE_NOT_KNOWN], ['Freshness', ev.freshness], ['Confidence', ev.confidence]]} />
+      <Meta rows={[['Source', ev.sourceName], ['Type', ev.sourceType.replace(/_/g, ' ')], [ev.writtenDay && ev.eventDate ? 'Written' : 'Date', ev.eventDate || DATE_NOT_KNOWN], ['Freshness', ev.freshness], ['Confidence', ev.confidence]]} />
       <Section title="Why it matters">
         <p className="text-xs leading-relaxed text-ink-2">{ev.whyItMatters}</p>
       </Section>
@@ -383,7 +383,7 @@ function SourceRecordBody({ finding, evidenceId }: { finding: Finding; evidenceI
   return (
     <div className="space-y-3">
       <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Source record</h2>
-      <Meta rows={[['Source', ev.sourceName], ['Type', ev.sourceType.replace(/_/g, ' ')], ['Date', ev.eventDate || DATE_NOT_KNOWN]]} />
+      <Meta rows={[['Source', ev.sourceName], ['Type', ev.sourceType.replace(/_/g, ' ')], [ev.writtenDay && ev.eventDate ? 'Written' : 'Date', ev.eventDate || DATE_NOT_KNOWN]]} />
       <Section title="Raw record">
         <dl className="space-y-1">
           {Object.entries(payload).map(([k, v]) => (

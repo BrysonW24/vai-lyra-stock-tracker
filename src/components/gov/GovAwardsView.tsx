@@ -77,7 +77,7 @@ function AwardDetail({ award, title, theme, who, described, readAt, close }: { a
       <PageHeader title={title} sub={who} onBack={close} />
       <div className="terminal-panel rounded-card p-[16px]">
         <HeadlineFigure label="Award" value={amountWithCode(award)}
-          note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ?? 'Start date unavailable'}`} />
+          note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ? `Work from ${date}` : 'Start date unavailable'}`} />
       </div>
       <dl className="terminal-panel divide-y divide-line rounded-card px-[16px]">
         {[['From', award.agency], ['Theme', theme], ['Described as', described]].map(([key, value]) => (
@@ -267,7 +267,7 @@ export function GovAwardsView({
                 </span>
                 <span className="max-w-[36%] break-words text-right">
                   <span className="block font-mono text-body font-semibold text-ink">{amountWithCode(award)}</span>
-                  <span className="block text-xs text-ink-3">{started(award) ?? 'Date unavailable'}</span>
+                  <span className="block text-xs text-ink-3">{started(award) ? `Work from ${started(award)}` : 'Start date unavailable'}</span>
                 </span>
               </button>
             </li>

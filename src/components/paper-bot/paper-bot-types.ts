@@ -19,6 +19,8 @@ export interface MarketQuote {
   /** Exchange calendar day of a closing price that came with no instant. */
   sessionDate?: string;
   error?: string;
+  /** Who the price came from, as the reader is told. */
+  source?: string;
 }
 
 export type Action = 'propose' | 'approve' | 'execute';

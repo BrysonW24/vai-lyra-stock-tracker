@@ -141,9 +141,9 @@ describe('award words, as the awards page writes them', () => {
 });
 
 describe('an empty live news feed on first Home', () => {
-  it('does not draw an empty What moved card', () => {
+  it('does not draw an empty Biggest moves card', () => {
     render(<AllWidgets {...props} />);
-    expect(screen.queryByRole('heading', { name: 'What moved' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Biggest moves/ })).toBeNull();
     expect(screen.queryByText(/No headlines yet/)).toBeNull();
   });
 });

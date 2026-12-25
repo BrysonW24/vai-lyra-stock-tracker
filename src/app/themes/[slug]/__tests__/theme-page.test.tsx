@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { getThemeCompanies } from '@/lib/world-radar';
 
-let scan: { signals: { symbol: string; score: number }[]; retiredSymbols?: string[]; unavailable?: boolean } = { signals: [] };
+let scan: { signals: { symbol: string; score: number; scoredDay?: string }[]; retiredSymbols?: string[]; unavailable?: boolean } = { signals: [] };
 let retiredByHand: string[] = [];
 let handed: Record<string, string> = {};
 
@@ -27,6 +27,13 @@ describe('/themes/[slug]', () => {
     expect(screen.getByText('dossier')).toBeTruthy();
     expect(screen.getByText(`Lyra research, written ${RESEARCH_AS_OF}`, { exact: false })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works');
+  });
+
+  it('names the scan behind the price part of its company scores, with the month kept to the research', async () => {
+    const [first] = getThemeCompanies('power-grid').map((company) => company.symbol);
+    scan = { signals: [{ symbol: first!, score: 60, scoredDay: '2026-12-11' }] };
+    render(await ThemeDetailPage({ params: Promise.resolve({ slug: 'power-grid' }) }));
+    expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain(`Lyra research, written ${RESEARCH_AS_OF}, with prices from the Fri 11 Dec scan`);
   });
 
   it('says which companies have a stock page: scanned, not scanned or retired, and unread when the scan was not read', async () => {

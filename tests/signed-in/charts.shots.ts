@@ -26,8 +26,59 @@ interface Frame {
   noMap?: boolean;
 }
 const visibleTile = (page: Page, name: RegExp) => page.locator('[data-map]:visible').getByRole('button', { name }).first();
+const main = (page: Page) => page.locator('main');
+const toDots = async (page: Page) => {
+  await page.getByRole('radio', { name: 'Dots' }).click();
+  await expect(page.locator('[data-dot]').first()).toBeAttached();
+};
+/** A press a finger's width off the dot, as a thumb lands. */
+const pressDot = async (page: Page, symbol: string) => {
+  const dot = (await page.locator(`[data-dot="${symbol}"]`).boundingBox())!;
+  await page.mouse.click(dot.x + dot.width / 2 + 3, dot.y + dot.height / 2 + 3);
+  await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
+};
+const pressChip = async (page: Page, strip: string, symbol: string) => {
+  await page.getByRole('group', { name: strip }).getByRole('button', { name: symbol, exact: true }).click();
+  await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
+};
+const themesCard = (page: Page) => page.locator('section').filter({ has: page.getByRole('list', { name: 'Themes this week' }) });
 const FRAMES: Frame[] = [
+  { name: 'dots-one', path: '/radar', chart: main, open: toDots, noMap: true },
+  { name: 'dots-another', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressDot(page, 'NFLX'); }, noMap: true },
+  { name: 'dots-off', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressChip(page, 'No profit', 'SNOW'); }, noMap: true },
+  { name: 'dots-list', path: '/radar', chart: main, noMap: true },
+  {
+    name: 'dots-list-off', path: '/radar', chart: main, noMap: true,
+    open: async (page) => {
+      await toDots(page);
+      await page.getByRole('button', { name: /not drawn: a figure is missing/ }).click();
+      await expect(page.locator('details[open]').first()).toBeVisible();
+    },
+  },
+  { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
+
+  // A company with something stored for every card its page has.
+  { name: 'stock-page', path: '/tickers/PLTR', chart: main, noMap: true },
+
   { name: 'heat-home', path: '/', chart: (page) => page.locator('[data-market-map]') },
+  {
+    name: 'themes-home', path: '/', chart: (page) => themesCard(page), noMap: true,
+    // The header is as tall with its days in as while it reads, so nothing under the card moves when they arrive.
+    open: async (page) => {
+      const line = themesCard(page).getByText(/ or /).first();
+      await expect(line).toBeVisible();
+      const [read, reading] = await line.evaluate((el) => {
+        const tall = () => el.closest('section')!.firstElementChild!.getBoundingClientRect().height;
+        const words = el.textContent;
+        const drawn = tall();
+        el.textContent = 'Five sessions';
+        const before = tall();
+        el.textContent = words;
+        return [drawn, before];
+      });
+      expect(read).toBe(reading);
+    },
+  },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
   { name: 'heat-sector-pressed', path: '/market/technology', chart: (page) => page.locator('main'), open: (page) => visibleTile(page, /^AVGO /).click() },
@@ -40,6 +91,7 @@ const FRAMES: Frame[] = [
   },
   { name: 'heat-portfolio', path: '/portfolio', chart: (page) => page.getByRole('region', { name: 'What you hold, by size' }) },
   { name: 'heat-one-holding', path: '/portfolio', user: reader('one-name-reader@example.test'), chart: (page) => page.getByText('there is nothing to compare yet'), noMap: true },
+  { name: 'stock-events', path: '/tickers/PLTR/events', chart: main, noMap: true },
   { name: 'heat-states', path: '/visual-library', chart: (page) => page.locator('[data-heat-states]') },
 ];
 
@@ -48,7 +100,7 @@ function faults(floor: number) {
   const found: string[] = [];
   const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   if (over > 0) found.push(`the page scrolls sideways by ${over}px`);
-  for (const tile of document.querySelectorAll<HTMLElement>('[data-heat-tile]')) {
+  for (const tile of document.querySelectorAll<HTMLElement>('[data-heat-tile], [data-theme-block]')) {
     const press = tile.querySelector<HTMLElement>('a, button');
     if (!press || press.getClientRects().length === 0) continue;
     const { width, height } = press.getBoundingClientRect();
@@ -58,6 +110,26 @@ function faults(floor: number) {
     if (Math.min(width, height) < floor) found.push(`${name} is ${width.toFixed(1)} x ${height.toFixed(1)}`);
     for (const words of press.querySelectorAll<HTMLElement>('b, span')) if (words.scrollWidth > words.clientWidth + 1) found.push(`${name} has a word cut`);
     if (press.scrollHeight > press.clientHeight + 1) found.push(`${name} has a line cut`);
+  }
+  // The dots' own presses, and their names: whole, on the chart and clear of each other.
+  for (const press of document.querySelectorAll<HTMLElement>('[data-scan-dots] button, [data-scan-dots] a, [data-picked] a, [data-scan-names] summary, [data-scan-names] button')) {
+    if (press.getClientRects().length === 0) continue;
+    const { width, height } = press.getBoundingClientRect();
+    if (Math.min(width, height) < floor) found.push(`${press.textContent} is ${width.toFixed(1)} x ${height.toFixed(1)}`);
+  }
+  for (const strip of document.querySelectorAll<HTMLElement>('[data-strip]')) {
+    const chips = [...strip.querySelectorAll<HTMLElement>('button')].filter((chip) => chip.getClientRects().length > 0).map((chip) => chip.getBoundingClientRect());
+    if (strip.getClientRects().length > 0 && chips.length === 0) found.push(`${strip.dataset.strip} shows no name`);
+    if (chips.some((chip) => chip.right > strip.getBoundingClientRect().right || chip.top !== chips[0]!.top)) found.push(`${strip.dataset.strip} does not fit its names on one line`);
+  }
+  for (const plot of document.querySelectorAll<HTMLElement>('[data-dot-plot]')) {
+    if (window.innerWidth >= 1200 && plot.closest('[data-scan-dots]') && plot.getBoundingClientRect().height < 400 && !plot.closest('[data-dots-states]')) found.push('the chart is not as tall as drawn on a laptop');
+    const card = plot.closest('[data-scan-dots]')!.getBoundingClientRect();
+    const labels = [...plot.querySelectorAll<HTMLElement>('[data-dot-label]')].filter((label) => label.getClientRects().length > 0).map((label) => ({ name: label.dataset.dotLabel, box: label.getBoundingClientRect() }));
+    labels.forEach(({ name, box }, index) => {
+      if (box.left < card.left || box.right > card.right) found.push(`${name} runs off the card`);
+      for (const other of labels.slice(index + 1)) if (box.left < other.box.right && other.box.left < box.right && box.top + 2 < other.box.bottom && other.box.top + 2 < box.bottom) found.push(`${name} sits on ${other.name}`);
+    });
   }
   const rows = [...document.querySelectorAll<HTMLElement>('[aria-label="Largest first"], [aria-label="Your largest names"]')].flatMap((card) => [...card.querySelectorAll<HTMLElement>('a .truncate')]);
   for (const ticker of rows) if (ticker.scrollWidth > ticker.clientWidth) found.push(`${ticker.textContent} is cut in its row`);

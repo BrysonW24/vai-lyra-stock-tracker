@@ -1,5 +1,6 @@
 'use client';
 
+import { dayLabel } from '@/lib/local-day';
 import { HandsOver } from '@/components/HandsOver';
 import { endedListing } from '@/lib/ended-listings';
 import type { MarketContextSnapshot } from '@/lib/market-context';
@@ -48,9 +49,9 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
 }
 
 /** The widget's card: the header row, and a body only when there is something to say. */
-function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
+function BookCard({ sub, sample = false, children }: { sub?: string; sample?: boolean; children?: ReactNode }) {
   return (
-    <SimpleSection title="Your book" icon={Briefcase} href="/portfolio" linkLabel="Open portfolio" sub={sub}>
+    <SimpleSection title={sample ? 'Sample portfolio' : 'Your book'} icon={Briefcase} href="/portfolio" linkLabel="Open portfolio" sub={sub}>
       {children}
     </SimpleSection>
   );
@@ -146,14 +147,17 @@ function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | n
  * read counts: the bundled example figures show on the demo tour alone, and say they are a sample.
  * Null is "not known", which the card says in words: never a zero standing in for it.
  */
-export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source'> | undefined, demo: boolean): { pct: number; sample: boolean } | null {
+export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source' | 'days' | 'movingAt'> | undefined, demo: boolean): { pct: number; sample: boolean; day?: string } | null {
   if (!market || market.source === 'unavailable') return null;
   if (market.source === 'sample' && !demo) return null;
   const pct = market.sp500ChangePct;
-  return typeof pct === 'number' && Number.isFinite(pct) ? { pct, sample: market.source === 'sample' } : null;
+  return typeof pct === 'number' && Number.isFinite(pct)
+    // Its own trading day, once that session has closed. While it is moving, no day is claimed.
+    ? { pct, sample: market.source === 'sample', ...(market.days?.sp500 && !market.movingAt?.sp500 ? { day: market.days.sp500 } : {}) }
+    : null;
 }
 
-export function SimpleBook({ data, market }: { data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
+export function SimpleBook({ data, market, sample = false }: { /** Look around's sample portfolio, not the reader's: the card says so. */ sample?: boolean; data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
   // A signed-in read is the truth as rendered; anything else waits for this device's copy.
@@ -268,7 +272,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
     const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
     const unclear = splitUnclearNote(holdings);
     return (
-      <BookCard>
+      <BookCard sample={sample}>
         <div className="space-y-1 text-sm text-accent">
           <p>No total until every holding can be valued.</p>
           {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
@@ -307,10 +311,12 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
   const index = indexMove(market, data.mode === 'demo');
   const indexSide = index ? moveSide(index.pct) : null;
 
+  const names = uniqueNames(holdings).length;
+
   return (
-    <BookCard>
+    <BookCard sample={sample} sub={sample ? `In ${names} sample holding${names === 1 ? '' : 's'}` : undefined}>
       {/* The card's header names the total, so the figure shows no label; a screen reader still hears its name (Lyra-comms, 15 Dec). */}
-      <div role="group" aria-label="Your book" className="space-y-2 py-2">
+      <div role="group" aria-label={sample ? 'Sample portfolio' : 'Your book'} className="space-y-2 py-2">
         <HeadlineFigure
           value={formatWholeCurrency(book.value, book.currency)}
           change={
@@ -326,7 +332,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
           lines={[
             // The figure leads; then how much of the book it covers and what was not read. A long list is counted, not named.
             ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no move read for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}${oneDay ? ` ${when}` : ''}` }] : []),
-            ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []),
+            ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, ${index.day ? dayLabel(index.day) : 'its latest session'}${index.sample ? ' (sample)' : ''}` }] : []),
           ]}
           note={index ? undefined : 'S&P 500 move not known'}
         />

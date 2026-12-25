@@ -35,7 +35,7 @@ export function quoteLine(symbol: string, price: number, quotedCurrency: string 
 }
 
 /** `scored` is Solo's own list of the names its scan scores. Without one, the form says nothing about scoring. */
-export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
+export function AddWatchRuleForm({ scored, onTour = false }: { scored?: readonly string[]; /** Look around: a name is kept on this device, as a holding is, and comes along when an account is made. */ onTour?: boolean }) {
   const router = useRouter();
   const outsideScan = (symbol: string) => scored !== undefined && outsideList(symbol, scored);
   // The alert sheet has its own gradient button, so Add goes quiet behind it: one gradient on the screen.
@@ -158,7 +158,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
     setErrors(next);
     if (next.targetSignalScore) setMore(true);
     if (Object.keys(next).length > 0) return;
-    const replaced = !isSupabaseConfigured() && loadLocalWatchlist().some((w) => w.symbol === formData.symbol.trim().toUpperCase());
+    const replaced = (onTour || !isSupabaseConfigured()) && loadLocalWatchlist().some((w) => w.symbol === formData.symbol.trim().toUpperCase());
     setStatus({ type: 'loading' });
 
     try {
@@ -166,7 +166,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
         method: editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editingId ? { id: editingId, ...formData } : formData),
-      });
+      }, onTour ? 'device' : undefined);
 
       const result = (await response.json()) as {
         ok: boolean;
