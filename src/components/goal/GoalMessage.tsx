@@ -49,6 +49,8 @@ function SinceCard({ became, closeOn }: { became: Became; closeOn: string | null
           </>
         ) : became.state === 'none_yet' ? (
           <p className="text-sub text-ink-2">No market day has closed since{closeOn ? ` the ${shortDay(closeOn)} close` : ''} yet.</p>
+        ) : became.state === 'no_price' ? (
+          <p className="text-sub text-ink-2">The message gave no closing price to count from.</p>
         ) : (
           <p className="text-sub text-ink-2">Its prices since then could not be read.</p>
         )}
@@ -77,7 +79,7 @@ function Tie({ idea, peer }: { idea: SaidIdea; peer: MessagePictures['peer'] }) 
 }
 
 function Evidence({ idea, bars }: { idea: SaidIdea; bars: number[] | null }) {
-  const { setups, insiders, why } = idea;
+  const { setups, insiders, why, notes } = idea;
   if (!setups && !insiders && !why.length) return null;
   return (
     <section className={CARD} data-goal-message="evidence">
@@ -102,6 +104,7 @@ function Evidence({ idea, bars }: { idea: SaidIdea; bars: number[] | null }) {
           {why.map((line) => <Said key={line.text} line={line} />)}
         </ul>
       ) : null}
+      {notes.length ? <div className="border-t border-line px-[16px] py-[12px] text-small text-ink-3">{notes.map((note) => <p key={note}>{note}</p>)}</div> : null}
     </section>
   );
 }
@@ -129,7 +132,11 @@ function Risks({ idea, run, bars }: { idea: SaidIdea; run: Span | null; bars: bo
 export function IdeaMessage({ idea, pictures, action }: { idea: SaidIdea; pictures: MessagePictures; action: (symbol: string) => ReactNode }) {
   const { became, peer, bars, run } = pictures;
   const { closeOn, priceSource } = idea;
+  // With no price of its own, the run is the one figure here from closing prices.
+  const [pricesFrom, pricesTo] = closeOn ? [priceSource, closeOn] : [idea.run?.source, idea.run?.on];
   const move = idea.move;
+  // "118.40 (currency not known)": the row keeps the figure on one line, so what is said of it goes under.
+  const [, figure, about] = /^(.+?)(?: \((.+)\))?$/.exec(idea.price ?? '') ?? [];
   return (
     <>
       <section className={CARD} data-goal-message="idea">
@@ -138,18 +145,19 @@ export function IdeaMessage({ idea, pictures, action }: { idea: SaidIdea; pictur
           <TickerRow
             symbol={idea.symbol}
             company={idea.company}
-            value={idea.price ?? undefined}
+            value={figure}
             sub={move !== null ? `${signed(move)}${closeOn ? ` on ${shortDay(closeOn)}` : ''}` : undefined}
             tone={move === null || move === 0 ? 'flat' : move > 0 ? 'up' : 'down'}
           />
         </ul>
+        {about ? <p className="px-[16px] pb-[12px] text-small text-ink-3">{`Price: ${about}`}</p> : null}
         <Tie idea={idea} peer={peer} />
       </section>
       <SinceCard became={became} closeOn={closeOn} />
       <Evidence idea={idea} bars={bars} />
       <Risks idea={idea} run={run} bars={bars !== null} />
       {action(idea.symbol)}
-      <SourceLine words={[priceSource && closeOn ? `Prices: ${priceSource}, ${dayLabel(closeOn)} close` : null, 'Past results do not predict the next one', 'Research, not advice'].filter(Boolean).join(' · ')} />
+      <SourceLine words={[pricesFrom && pricesTo ? `Prices: ${pricesFrom}, ${dayLabel(pricesTo)} close` : null, 'Past results do not predict the next one', 'Research, not advice'].filter(Boolean).join(' · ')} />
     </>
   );
 }
@@ -185,7 +193,8 @@ export const messageHref = (day: string) => `${PAGE}?day=${day}`;
 /** What became of an idea, in its row: its move and the close it is counted from. */
 function outcome(became: Became | undefined): { value?: string; valueNote?: string } {
   if (became?.state === 'known') return { value: rounded(became.since.pct), valueNote: `since ${shortDay(became.since.from)}` };
-  return became?.state === 'none_yet' ? { value: 'Not yet', valueNote: 'no close since' } : { value: 'Not known', valueNote: 'no price read' };
+  if (became?.state === 'none_yet') return { value: 'Not yet', valueNote: 'no close since' };
+  return { value: 'Not known', valueNote: became?.state === 'no_price' ? 'no price given' : 'no price read' };
 }
 
 export interface PastRow {

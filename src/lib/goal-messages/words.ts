@@ -16,6 +16,7 @@ export interface SaidLine {
 export interface SaidIdea {
   symbol: string;
   company: string;
+  /** Null when the message gave none, and then so are the three after it. */
   price: string | null;
   /** The move on the day of that price, in percent. */
   move: number | null;
@@ -28,10 +29,12 @@ export interface SaidIdea {
   worst: number | null;
   insiders: { people: number; bought: string; since: string; source: string | null } | null;
   /** The run before the message: negative for a fall. `on` is the close it ends at, which can differ from the price's. */
-  run: { pct: number; days: number; on: string | null } | null;
+  run: { pct: number; days: number; source: string | null; on: string | null } | null;
   /** The reasons and the risks with no picture of their own, as they were said. */
   why: SaidLine[];
   wrong: SaidLine[];
+  /** What the message said of its own figures, under them: how its score is worked out. */
+  notes: string[];
 }
 
 export type SaidMessage =
@@ -42,6 +45,7 @@ export type SaidMessage =
   | { kind: 'words'; lines: string[] };
 
 const HEAD = 'Lyra goal · ';
+const LAST = 'Research, not financial advice';
 const WORTH = '💡 Worth a look';
 const WRONG = '⚖️ What could go wrong';
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -72,15 +76,18 @@ function readIdea(sections: string[], symbol: string, day: string): SaidIdea | n
   const at = nameLine.lastIndexOf(` (${symbol})`);
   if (at < 1 || !risks.length) return null;
   const figures = nameLine.slice(at + symbol.length + 3);
-  const [, price, , moved] = /^ (\S+)( \(([+-]?[\d.]+)%\))?/.exec(figures) ?? [];
   const foot = sections.flatMap((s) => /^Prices: (.+), \S+ (\d{1,2} [A-Za-z]+) close$/m.exec(s)?.slice(1) ?? []);
   const own = /\(([^()]+), (\d{1,2} [A-Za-z]+) close\)$/.exec(figures)?.slice(1) ?? [];
-  const [priceSource, closeSaid] = own.length ? own : foot;
+  // What is left between the name and the close: a price can have a space of its own ("CHF 118.40").
+  const [, price, moved] = /^(.+?)(?: \(([+-]?[\d.]+)%\))?$/.exec(figures.replace(/ \([^()]+, \d{1,2} [A-Za-z]+ close\)$/, '').trim()) ?? [];
+  // The foot gives the one close every figure shares, which with no price is the reader's own total's, not this company's.
+  const [priceSource, closeSaid] = !price ? [] : own.length ? own : foot;
 
   const idea: SaidIdea = {
     symbol, company: plain(nameLine.slice(0, at)), price: price ?? null, move: moved === undefined ? null : Number(moved),
     priceSource: priceSource ?? null, closeOn: closeSaid ? dayBefore(closeSaid, day) : null,
     tie: null, setups: null, worst: null, insiders: null, run: null, why: [], wrong: [],
+    notes: (sections.find((s) => s.split('\n').some((line) => line.startsWith(LAST))) ?? '').split('\n').filter((line) => line && !line.startsWith(LAST) && !line.startsWith('Prices: ')),
   };
   for (const line of under) {
     const tie = /^Same industry as (.+), which you (hold|watch)$/.exec(line);
@@ -99,7 +106,8 @@ function readIdea(sections: string[], symbol: string, day: string): SaidIdea | n
     const said = saidLine(line);
     const worst = /^The worst of .+ fell ([\d.]+)%$/.exec(said.text);
     const run = /^(Already up|Down) ([\d.]+)% in (\d+) days/.exec(said.text);
-    if (run) idea.run = { pct: Number(run[2]) * (run[1] === 'Down' ? -1 : 1), days: Number(run[3]), on: said.on ? dayBefore(said.on, day) : idea.closeOn };
+    const [runSource = null, runOn] = said.on ? [said.source, said.on] : foot;
+    if (run) idea.run = { pct: Number(run[2]) * (run[1] === 'Down' ? -1 : 1), days: Number(run[3]), source: runSource, on: runOn ? dayBefore(runOn, day) : null };
     else {
       if (worst) idea.worst = Number(worst[1]);
       idea.wrong.push(said);
@@ -110,10 +118,12 @@ function readIdea(sections: string[], symbol: string, day: string): SaidIdea | n
 
 /** `symbol` is the company kept beside the words, null on a day with none. `day` is the message's own, in Sydney. */
 export function readSaid(body: string, symbol: string | null, day: string): SaidMessage {
-  const sections = body.split('\n\n').map((section) => section.trim()).filter(Boolean);
+  const all = body.split('\n\n').map((section) => section.trim()).filter(Boolean);
+  // What was sent above the message itself is about its button or who it went to, and is not on this page.
+  const sections = all.slice(Math.max(0, all.findIndex((section) => plain(section).startsWith(HEAD))));
   const idea = symbol ? readIdea(sections, symbol, day) : null;
   if (idea) return { kind: 'idea', idea };
   // The page names the message and its day itself, and carries the last line of every message in its own foot.
-  const lines = sections.flatMap((section) => section.split('\n')).map(plain).filter((line) => !line.startsWith(HEAD) && !line.startsWith('Research, not financial advice'));
+  const lines = sections.flatMap((section) => section.split('\n')).map(plain).filter((line) => !line.startsWith(HEAD) && !line.startsWith(LAST));
   return { kind: lines.some((line) => line.startsWith('Lyra could not look for a company')) ? 'unread' : 'words', lines };
 }

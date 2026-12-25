@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/ScreenKitForms';
 import { IdeaMessage, NoMessagesYet, PastMessages, PlainMessage } from '@/components/goal/GoalMessage';
 import { LoopTry } from '@/components/loop/LoopTry';
 import { getDashboardData } from '@/lib/data';
-import { EXAMPLE_BARE, EXAMPLE_BARE_PICTURES, EXAMPLE_FULL, EXAMPLE_PAST, EXAMPLE_PICTURES, EXAMPLE_QUIET, EXAMPLE_UNREAD } from '@/lib/goal-messages/example';
+import { EXAMPLE_BARE, EXAMPLE_BARE_PICTURES, EXAMPLE_FULL, EXAMPLE_NO_PRICE, EXAMPLE_PAST, EXAMPLE_PICTURES, EXAMPLE_QUIET, EXAMPLE_UNREAD } from '@/lib/goal-messages/example';
 
 export const metadata = { title: 'Visual library: Goal message' };
 
@@ -31,6 +31,9 @@ export default async function VisualLibraryGoalMessagePage() {
         </div>
         <div data-goal-message-frame="prices-not-read" className="space-y-[16px]">
           <IdeaMessage idea={EXAMPLE_FULL} pictures={{ became: { state: 'unknown' }, peer: { symbol: 'QLGT', together: null }, bars: null, run: null }} action={tryIt} />
+        </div>
+        <div data-goal-message-frame="no-price" className="space-y-[16px]">
+          <IdeaMessage idea={EXAMPLE_NO_PRICE} pictures={{ became: { state: 'no_price' }, peer: null, bars: null, run: null }} action={tryIt} />
         </div>
         <div data-goal-message-frame="no-company" className="space-y-[16px]">
           <PlainMessage kind="words" lines={EXAMPLE_QUIET} />

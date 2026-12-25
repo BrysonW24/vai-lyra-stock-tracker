@@ -4,6 +4,7 @@
  * code as a real one.
  */
 import type { PastRow } from '@/components/goal/GoalMessage';
+import { SCORE_FROM_HOURLY } from '@/lib/score-words';
 import type { MessagePictures } from './read';
 import { TOGETHER_DAYS, type Span } from './since';
 import { readSaid, type SaidIdea } from './words';
@@ -71,6 +72,26 @@ ${FOOT}`,
   '2026-12-16',
 );
 export const EXAMPLE_BARE_PICTURES: MessagePictures = { became: { state: 'known', since: line(12, -11, '2026-12-15', '2027-01-04') }, peer: null, bars: null, run: null };
+
+/** A company the message gave a score for and no price. */
+export const EXAMPLE_NO_PRICE = said(
+  `🧭 Lyra goal · Tue 22 Dec
+A$1,700 ahead of your path to A$90,000 by June 2030.
+
+💡 Worth a look
+Timberlake (TMBR)
+• 3 insiders bought US$2.6M of shares, filed since 9 Dec (SEC Form 4, 21 Dec)
+• Lyra score 78 of 100, a strong setup (Lyra, 21 Dec)
+
+⚖️ What could go wrong
+• Already up 14% in 30 days
+
+${SCORE_FROM_HOURLY}
+Prices: Yahoo Finance, Mon 21 Dec close
+${FOOT}`,
+  'TMBR',
+  '2026-12-22',
+);
 
 export const EXAMPLE_QUIET = ['A$1,700 ahead of your path to A$90,000 by June 2030.', 'Markets are shut for the weekend, so there is no company today.', 'Prices: Yahoo Finance, Fri 18 Dec close'];
 export const EXAMPLE_UNREAD = ['A$1,700 ahead of your path to A$90,000 by June 2030.', 'Lyra could not look for a company today.'];

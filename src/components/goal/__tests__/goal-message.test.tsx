@@ -3,7 +3,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IdeaMessage, PastMessages, PlainMessage } from '@/components/goal/GoalMessage';
-import { EXAMPLE_BARE, EXAMPLE_BARE_PICTURES, EXAMPLE_FULL, EXAMPLE_PAST, EXAMPLE_PICTURES, EXAMPLE_UNREAD } from '@/lib/goal-messages/example';
+import { EXAMPLE_BARE, EXAMPLE_BARE_PICTURES, EXAMPLE_FULL, EXAMPLE_NO_PRICE, EXAMPLE_PAST, EXAMPLE_PICTURES, EXAMPLE_UNREAD } from '@/lib/goal-messages/example';
 import type { MessagePictures } from '@/lib/goal-messages/read';
 
 afterEach(cleanup);
@@ -20,6 +20,13 @@ describe('a goal message with a company', () => {
     expect(words(card('idea'))).toContain('+2.1% on 21 Dec');
     expect(words()).not.toMatch(/today/i);
     expect(words()).toContain('Prices: Yahoo Finance, Mon 21 Dec close');
+  });
+
+  it('keeps a price whose currency is not known, and says so under it', () => {
+    open({ ...EXAMPLE_FULL, price: '118.40 (currency not known)' });
+    expect(screen.getByText('118.40')).toBeTruthy();
+    expect(words(card('idea'))).toContain('Price: currency not known');
+    expect(words(card('idea'))).toContain('+2.1% on 21 Dec');
   });
 
   it('draws the two companies together, the past setups, the run and what came after', () => {
@@ -63,6 +70,30 @@ describe('a goal message with a company', () => {
     open(EXAMPLE_FULL, { ...EXAMPLE_PICTURES, became: { state: 'unknown' } });
     expect(words(card('since'))).toContain('could not be read');
     expect(words(card('since'))).not.toMatch(/\d%/);
+  });
+});
+
+describe('a company the message gave no price for', () => {
+  const none = { became: { state: 'no_price' }, peer: null, bars: null, run: null } as const;
+
+  it('says so, names no close to count from, and blames no failed read', () => {
+    open(EXAMPLE_NO_PRICE, none);
+    expect(words(card('since'))).toBe('Since this messageThe message gave no closing price to count from.');
+    expect(words(card('idea'))).not.toMatch(/\$|%/);
+    // The run is the one figure here from closing prices.
+    expect(words()).toContain('Prices: Yahoo Finance, Mon 21 Dec close');
+    cleanup();
+    render(<PastMessages rows={[{ message: { day: '2026-12-22', said: { kind: 'idea', idea: EXAMPLE_NO_PRICE } }, became: none.became }]} />);
+    expect(words(screen.getByRole('listitem'))).toContain('no price given');
+  });
+
+  it('keeps under a score how it is worked out', () => {
+    open(EXAMPLE_NO_PRICE, none);
+    expect(words(card('evidence'))).toContain('Lyra score 78 of 100');
+    expect(words(card('evidence'))).toContain('Scores here are from hourly prices.');
+    cleanup();
+    open();
+    expect(words()).not.toContain('hourly');
   });
 });
 

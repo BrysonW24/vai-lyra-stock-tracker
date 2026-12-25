@@ -36,11 +36,14 @@ export type Became =
   | { state: 'known'; since: Span }
   /** No market day has closed since the price the message gave. */
   | { state: 'none_yet' }
+  /** The message gave no closing price, so there is nothing to count from. */
+  | { state: 'no_price' }
   | { state: 'unknown' };
 
 /** From the close the message gave to the last finished one. */
 export function becameOf(read: Closes | null, closeOn: string | null): Became {
-  const at = read && closeOn ? read.dates.indexOf(closeOn) : -1;
+  if (!closeOn) return { state: 'no_price' };
+  const at = read ? read.dates.indexOf(closeOn) : -1;
   if (!read || at < 0) return { state: 'unknown' };
   const since = span(read, at, read.dates.length - 1);
   return since ? { state: 'known', since } : at === read.dates.length - 1 ? { state: 'none_yet' } : { state: 'unknown' };

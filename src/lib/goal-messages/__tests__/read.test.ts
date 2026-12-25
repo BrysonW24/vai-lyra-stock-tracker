@@ -11,6 +11,7 @@ vi.mock('@/lib/cache', () => ({
 }));
 
 import type { DailyCloses } from '@/lib/market/daily-closes';
+import { GOAL_RULE_STANDS } from '@/lib/preferences/goal-message';
 import { getsGoalMessages } from '../owner';
 import { closesReader, readKeptMessages, readPictures, readSetupBars } from '../read';
 import { becameOf, finishedCloses, movedTogether, runLine, TOGETHER_DAYS } from '../since';
@@ -59,7 +60,7 @@ function closesTo(last: string, count: number, price: (i: number) => number): Da
 }
 const idea: SaidIdea = {
   symbol: 'HLSX', company: 'Harbourline', price: 'US$118.40', move: 1.8, priceSource: 'Yahoo Finance', closeOn: '2026-12-16',
-  tie: { company: 'Quillgate', how: 'watched' }, setups: null, worst: null, insiders: null, run: null, why: [], wrong: [],
+  tie: { company: 'Quillgate', how: 'watched' }, setups: null, worst: null, insiders: null, run: null, why: [], wrong: [], notes: [],
 };
 
 beforeEach(() => cache.clear());
@@ -74,9 +75,14 @@ describe('who the page is open to', () => {
     expect(await getsGoalMessages({ client: proofs, ownerIds }, 'never-connected')).toBe(false);
   });
 
-  it('is nobody when the proof cannot be read', async () => {
-    expect(await getsGoalMessages({ client: null, ownerIds }, 'owner')).toBe(false);
-    expect(await getsGoalMessages({ client: database({ telegram_chat_proofs: 'fails' }), ownerIds }, 'owner')).toBe(false);
+  it('is not told as "no" when the proof or the owners cannot be read', async () => {
+    await expect(getsGoalMessages({ client: null, ownerIds }, 'owner')).rejects.toThrow();
+    await expect(getsGoalMessages({ client: database({ telegram_chat_proofs: 'fails' }), ownerIds }, 'owner')).rejects.toThrow();
+    await expect(getsGoalMessages({ client: proofs, ownerIds: async () => { throw new Error('down'); } }, 'owner')).rejects.toThrow();
+  });
+
+  it('is the owners only while the message is: the two change together', () => {
+    expect(GOAL_RULE_STANDS).toBe(true);
   });
 });
 
@@ -98,6 +104,10 @@ describe('the kept messages', () => {
 describe('what became of an idea', () => {
   const read = closesTo('2026-12-23', 20, (i) => 100 + i);
 
+  it('is not counted from any day when the message gave no price, read or not', () => {
+    expect([becameOf(finishedCloses(read), null), becameOf(null, null)]).toEqual([{ state: 'no_price' }, { state: 'no_price' }]);
+  });
+
   it('counts from the close the message gave to the last finished one', () => {
     const became = becameOf(finishedCloses(read), '2026-12-16');
     expect(became).toMatchObject({ state: 'known', since: { from: '2026-12-16', to: '2026-12-23' } });
@@ -108,7 +118,7 @@ describe('what became of an idea', () => {
 
   it('says when no day has closed since, and when the prices are not there', () => {
     expect(becameOf(finishedCloses(read), '2026-12-23').state).toBe('none_yet');
-    expect([becameOf(null, '2026-12-16').state, becameOf(finishedCloses(read), '2026-12-19').state, becameOf(finishedCloses(read), null).state]).toEqual(['unknown', 'unknown', 'unknown']);
+    expect([becameOf(null, '2026-12-16').state, becameOf(finishedCloses(read), '2026-12-19').state]).toEqual(['unknown', 'unknown']);
   });
 
   it('draws the run only when the closes tell the run the message told', () => {
