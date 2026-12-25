@@ -132,6 +132,14 @@ describe('a name opened on the radar', () => {
     expect(screen.getByText(/^Signals to 10 Dec 2026/)).toBeTruthy();
   });
 
+  it('says its past results are for the hourly score, and names the daily one only above a daily score', () => {
+    const { rerender } = render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: '2026-12-11' }} record={ready([group(6558, 61)])} />);
+    expect(screen.getByText('These results are for scores from hourly prices.')).toBeTruthy();
+    expect(screen.getByText('The score above is from daily prices.')).toBeTruthy();
+    rerender(<WhyItScored signal={signal} record={ready([group(6558, 61)])} />);
+    expect(screen.queryByText('The score above is from daily prices.')).toBeNull();
+  });
+
   it('shows the count and no rate under 20 results, and says so when there are none', () => {
     const few = render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
     // Nine of twelve is said as that, here and one tap down, and never as 75 of 100 or 75%.

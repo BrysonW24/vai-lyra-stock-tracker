@@ -182,6 +182,8 @@ export interface PortfolioHolding {
   /** Set while this holding's share splits are being read, or when they could not be read. */
   splitCheck?: 'pending' | 'failed';
   portfolioWeight: number;
+  /** The score is the scan's own, from hourly prices, not the daily one the name's page shows. */
+  hourlyScore?: true;
   /** Set instead of portfolioWeight when two currencies are held: the weight within this holding's own. */
   currencyWeight?: number;
   /** null = no score for this name (not scanned, or the engine stored none): never shown as 0. */

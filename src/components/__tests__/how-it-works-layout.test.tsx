@@ -210,6 +210,17 @@ describe("How Lyra works", () => {
     expect(sent.textContent).toContain("held, never lost");
   });
 
+  it("says, before More detail, which prices the score uses and which score was tested", () => {
+    const { container } = render(<HowLyraWorks />);
+    const score = sections(container).find((row) => row.querySelector(`#${HOW_IT_WORKS_ANCHOR.score}`) || row.id === HOW_IT_WORKS_ANCHOR.score)!;
+    for (const line of [
+      "Most screens work the score out from daily prices.",
+      "Alerts and daily messages use hourly prices, so the two can differ.",
+      "Track Record tests the hourly one.",
+    ])
+      expect(within(score).getAllByText(line)).toHaveLength(1);
+  });
+
   it("draws the five score parts with their caps", () => {
     render(<HowLyraWorks />);
     const parts = screen.getByRole("list", {

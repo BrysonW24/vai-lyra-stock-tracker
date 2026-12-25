@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ListChecks } from 'lucide-react';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
@@ -124,6 +125,7 @@ export function SimpleCheckNext({
             company={company || undefined}
             score={scored}
             word={scored !== undefined}
+            note={scored !== undefined ? hourlyMark(signal) : undefined}
             value={fact.value}
             sub={fact.sub}
             tone={fact.tone ?? 'flat'}

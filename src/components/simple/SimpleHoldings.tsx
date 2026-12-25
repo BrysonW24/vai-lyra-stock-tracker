@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { PieChart } from 'lucide-react';
 import type { PortfolioHolding, SignalRow, TickerSetting } from '@/types/scanner';
+import { hourlyMark } from '@/components/HourlyBarsMark';
 import { KeyValueLine, TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -126,6 +127,7 @@ function Opened({
         label="Setup score"
         value={signal && isKnown(signal.score) ? `${scoreText(signal.score)} ${changeText(signal.scoreDelta, signal.score)}`.trim() : NO_SCORE_YET}
       />
+      {hourlyMark(signal)}
       {signal && isKnown(signal.score) ? <ScoreLabel /> : null}
       <KeyValueLine label="Risk" value={holding.riskState.replaceAll('_', ' ')} />
       <KeyValueLine label="Read" value={holding.suggestedAction} />

@@ -64,6 +64,7 @@ import { NewOrLasting } from '@/components/NewOrLasting';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
+import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL, type ShowFrom } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
@@ -1133,6 +1134,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span>{isKnown(holding.signalScore) ? <>{holding.signalScore} <span className={toneClass(holding.scoreDelta)}>{changeText(holding.scoreDelta, holding.signalScore)}</span></> : NO_SCORE_YET}</span>
                                 <StatusBadge status={holding.signalStatus} />
+                                {holding.hourlyScore && isKnown(holding.signalScore) ? <HourlyBarsMark /> : null}
                               </div>
                             </td>
                             <td className={cell('rsi')}>{formatNumber(holding.rsi)}</td>

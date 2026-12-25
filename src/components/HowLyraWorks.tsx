@@ -3,6 +3,7 @@ import scoutSources from '@/lib/generated/scout-sources.json';
 import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT } from '@/lib/track-record';
 import { MIN_SPELLS } from '@/lib/score-test';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
+import { MESSAGE_SCORE_LINE, MOST_SCREENS_LINE, TESTED_SCORE_LINE } from '@/lib/bar-basis';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
@@ -192,10 +193,6 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
                   turning up&quot;, not a breakout to new highs.
                 </p>
                 <p>It is not a price target, and not a rating of the company&apos;s fundamentals.</p>
-                <p>
-                  Today&apos;s scan works each score out on daily bars, while an alert sent during the day reads
-                  hourly bars, so the two can show different scores for the same name.
-                </p>
               </>
             }
           >
@@ -209,6 +206,9 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
               <strong className="text-ink">{STRONG_SCORE}</strong> is a strong setup.
             </p>
             <p>A high score is a fallen share turning up, not a breakout.</p>
+            <p>{MOST_SCREENS_LINE}</p>
+            <p>{MESSAGE_SCORE_LINE}</p>
+            <p>{TESTED_SCORE_LINE}</p>
           </Section>
 
           <Section
