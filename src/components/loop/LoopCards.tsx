@@ -195,6 +195,9 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
 
 export type TradesState = 'ready' | 'none' | 'failed';
 
+/** Every kept check is read from Yahoo Finance closes by the nightly job (paper_idea_outcomes.py): the words the trade's own page uses. */
+const RESULT_PRICES = 'Prices: Yahoo Finance';
+
 /** The pretend trades still under way: how far each is through its 60 trading days, with a mark at its day 5 and day 20 checks, and the day of the next one. */
 export function LoopTryingCard({ state, rows }: { state: TradesState; rows: TryingRow[] }) {
   if (state === 'failed') {
@@ -251,6 +254,8 @@ export function LoopPaidCard({ state, result, counts, countsTo = null }: { state
   const answer = result.paid === 'yes' ? 'Yes.' : result.paid === 'no' ? 'No.' : result.paid === 'level' ? 'Level.' : 'Not known.';
   const span = `${result.days} trading days`;
   const { sold } = result;
+  // The day of the last check that is in, as the trade's own page words it. After a sale with no later check it names no close.
+  const checked = result.to && (!sold || result.to > sold.on) ? result.to : null;
   return (
     <section className={CARD} data-loop-card="paid">
       <Head step={3} href="/track-record" tag={PRETEND} />
@@ -271,7 +276,7 @@ export function LoopPaidCard({ state, result, counts, countsTo = null }: { state
         />
         <EndsLine left={`${result.symbol} ${signedPct(result.pct)}`} right={result.indexPct !== null && result.fund ? `${result.fund} ${signedPct(result.indexPct)}` : 'Fund not read'} />
         {counts ? <KeyValueLine label={`Your trades against the fund${countsTo ? `, to ${shortDay(countsTo)}` : ''}`} value={counts} /> : null}
-        <Sources lines={["Results: Lyra's nightly check of each close", ...(result.to ? [`Last check: ${shortDay(result.to)}`] : []), 'Before dividends and fees']} />
+        <Sources lines={[`${RESULT_PRICES}${checked ? `, close of ${shortDay(checked)}` : ''}`, 'Before dividends and fees']} />
       </div>
     </section>
   );

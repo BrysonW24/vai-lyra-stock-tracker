@@ -229,7 +229,12 @@ describe('every figure has its source and its day, on its own card', () => {
 
   it('says where a result comes from, the day of its last check, and the day the count is counted to', () => {
     render(<LoopPaidCard state="ready" result={LOOP_EXAMPLE_PAID.no} counts="1 ahead, 2 behind" countsTo="2026-12-22" />);
-    expect(sources('paid')).toEqual(["Results: Lyra's nightly check of each close", 'Last check: 22 Dec', 'Before dividends and fees']);
+    expect(sources('paid')).toEqual(['Prices: Yahoo Finance, close of 22 Dec', 'Before dividends and fees']);
     expect(words(card('paid'))).toContain('Your trades against the fund, to 22 Dec');
+  });
+
+  it('names no close after a sale that no check has come since', () => {
+    render(<LoopPaidCard state="ready" result={{ ...LOOP_EXAMPLE_PAID.soldAtLoss, to: '2026-09-29', sold: { on: '2026-10-02', pct: -10 } }} counts={null} />);
+    expect(sources('paid')).toEqual(['Prices: Yahoo Finance', 'Before dividends and fees']);
   });
 });
