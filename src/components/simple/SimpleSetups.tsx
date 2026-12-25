@@ -17,6 +17,7 @@ import { isKnown } from '@/lib/score-words';
 import { priceText } from '@/lib/ticker-screen';
 import type { WatchLines } from '@/lib/watch-lines';
 import { onesToWatch, WATCH_SHOWN, type WatchReason } from '@/lib/watch-reasons';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Today's move as the row's second figure: "+1.2% today", "-0.4% on Friday". A move that was not read says so. */
 function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
@@ -96,6 +97,8 @@ export function SimpleSetups({ data, lines, sourced }: { data: DashboardData; li
   return card(<>{count}{span}</>, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some of these are examples, not today's" />}
+      {/* The list is the Strong list: it says what that is worth before the first name. */}
+      <ScoreLabel />
       <ul>
         {shown.map(({ signal, reasons }) => {
           const move = dayMove(signal);

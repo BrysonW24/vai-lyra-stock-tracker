@@ -43,6 +43,7 @@ from workers.stock_scanner.review_job import (
     portfolio_performance_for_user,
     send_periodic_reviews,
 )
+from workers.stock_scanner.score_label import SCORE_UNTESTED
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -159,6 +160,7 @@ def compose_digest(
             delta_text = f" ({float(delta):+.0f})" if delta is not None else ""
             top_bits.append(f"{row.get('symbol')} {score:.0f}/100{delta_text}")
         lines.append("Top setups: " + ", ".join(top_bits) + ".")
+        lines.append(SCORE_UNTESTED)
     else:
         lines.append("No active setups right now - the scan found nothing in the reset band.")
     lines.append("Research, not advice.")

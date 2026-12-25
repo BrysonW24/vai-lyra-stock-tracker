@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { HomeDate } from '@/components/HomeDate';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { NextForYou } from '@/components/simple/NextForYou';
@@ -100,6 +100,17 @@ export function TourHomeWatching({ data, sample, start }: { data: DashboardData;
   return useTourNames(start) === 'sample'
     ? <SimpleWatching key="sample" data={{ ...data, watchlist: sample }} sample />
     : <SimpleWatching key="mine" data={{ ...data, mode: 'solo' }} />;
+}
+
+/**
+ * Home's foot on Look around. Which prices are on the page depends on what the visitor is shown: the sample's are
+ * named with their sources, and their own are read on this device, where no source can be claimed for them. The page
+ * makes the foot for each case and this picks the true one.
+ */
+export function TourHomeFoot({ book, names, feet }: { book: TourShown; names: TourShown; feet: Record<'sample' | 'sampleBook' | 'sampleNames' | 'mine', ReactNode> }) {
+  const sampleBook = useTourBook(book) === 'sample';
+  const sampleNames = useTourNames(names) === 'sample';
+  return <>{feet[sampleBook && sampleNames ? 'sample' : sampleBook ? 'sampleBook' : sampleNames ? 'sampleNames' : 'mine']}</>;
 }
 
 /** What an account would do for this visitor, on Home's one account line. */

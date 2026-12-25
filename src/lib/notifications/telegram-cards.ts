@@ -9,6 +9,7 @@
  */
 import { exchangeOf } from '@/lib/market-calendar';
 import { moneyNamed } from '@/lib/money-named';
+import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { tickerWords } from '@/lib/ticker-words';
 import { RESEARCH_SUFFIX } from './templates';
@@ -91,6 +92,8 @@ function companyLine(symbol: string, figures: Figures): string {
 }
 
 const RESEARCH = `<i>${RESEARCH_SUFFIX}</i>`;
+/** Said in every card that shows a score, a strong setup or how one went, as its last line before the closing one. */
+const UNTESTED = escape(STRONG_LIST_UNTESTED);
 /** A closing line that says where or when first: "Source: RBA · Research, not advice." */
 const closing = (lead: string): string => `<i>${escape(lead)} · ${RESEARCH_SUFFIX}</i>`;
 
@@ -192,6 +195,7 @@ function followupCard(event: NotificationEvent, symbol: string, figures: Figures
     [
       `${shown === 0 ? '' : `${arrow(shown > 0)} `}<b>${signed(shown)}</b> in 5 trading days`,
       ...similarSetups(figures),
+      UNTESTED,
     ],
     setOn ? closing(`Setup of ${setOn}`) : RESEARCH,
     { label: 'See the record', path: '/track-record' },
@@ -219,9 +223,10 @@ function setupCard(event: NotificationEvent, symbol: string, figures: Figures): 
     [
       ...(price === null || price <= 0 ? [] : [`${move === null || move === 0 ? '' : `${arrow(move > 0)} `}<b>${escape(money(price, symbol))}${move === null ? '' : `, ${signed(move)} on the day`}</b>`]),
       `Setup score ${Math.round(score)} out of 100${by === 0 ? '' : `, ${change! > 0 ? 'up' : 'down'} ${by}`}.`,
+      UNTESTED,
     ],
     read ? closing(figures.session_closed === true ? `${read} close` : `Reading of ${read}`) : RESEARCH,
-    { label: 'Why it qualified', path: `/tickers/${encodeURIComponent(symbol)}` },
+    { label: 'What Lyra read', path: `/tickers/${encodeURIComponent(symbol)}` },
   );
 }
 
@@ -394,7 +399,7 @@ function weeklyCard(figures: Figures): TelegramCard | null {
     return card(
       strong > 0 ? `${lookedLikeTurningUp(strong)} this week` : 'A quiet week: no names were turning up',
       null,
-      leftOut ? [`No return to show, ${escape(leftOut)}.`] : [],
+      [...(leftOut ? [`No return to show, ${escape(leftOut)}.`] : []), ...(strong > 0 ? [UNTESTED] : [])],
       footer,
       { label: 'See all setups', path: '/radar' },
     );
@@ -410,6 +415,7 @@ function weeklyCard(figures: Figures): TelegramCard | null {
       `${lookedLikeTurningUp(strong)}.`,
       ...(skipped > 0 ? [`${skipped} left out with no stored prices.`] : []),
       ...(leftOut ? [`${escape(leftOut)}.`] : []),
+      ...(strong > 0 ? [UNTESTED] : []),
     ],
     footer,
     { label: 'See your portfolio', path: '/portfolio' },
@@ -445,7 +451,7 @@ function digestCard(figures: Figures): TelegramCard | null {
     return card(
       strong === 1 ? '1 name looks like it is turning up' : `${strong} names look like they are turning up`,
       null,
-      [...rows, ...(rest ? [rest] : [])],
+      [...rows, ...(rest ? [rest] : []), UNTESTED],
       footer,
       { label: 'See all setups', path: '/radar' },
     );

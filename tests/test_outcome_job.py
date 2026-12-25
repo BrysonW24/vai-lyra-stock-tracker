@@ -9,7 +9,6 @@ from workers.stock_scanner.models import Candle
 from workers.stock_scanner import outcome_job
 from workers.stock_scanner.outcome_engine import OutcomeResult
 from workers.stock_scanner.outcome_job import (
-    FOLLOWUP_MIN_BARS,
     build_followup_body,
     cohort_figures,
     cohort_line,
@@ -18,6 +17,7 @@ from workers.stock_scanner.outcome_job import (
     similar_moves,
 )
 from tests.test_signal_engine import settings
+from tests.trading_bars import bar_times
 
 
 SIGNAL_TIME = datetime(2026, 7, 1, 14, 0, tzinfo=timezone.utc)
@@ -35,6 +35,9 @@ class FakeRepo:
 
     def load_candles_from(self, symbol, timeframe, start):
         return [c for c in self.candles if c.symbol == symbol and c.candle_time >= start]
+
+    def load_saved_outcomes(self, since):
+        return []
 
 
 def hourly_candles(start: datetime, closes: list[float]) -> list[Candle]:
@@ -55,6 +58,11 @@ def hourly_candles(start: datetime, closes: list[float]) -> list[Candle]:
     ]
 
 
+def trading_candles(start: datetime, closes: list[float]) -> list[Candle]:
+    """The same candles at the hours an exchange trades: seven a day, none at night, at weekends or on holidays."""
+    return [replace(candle, candle_time=at) for candle, at in zip(hourly_candles(start, closes), bar_times(start, len(closes)))]
+
+
 def signal_row(candle_time: datetime = SIGNAL_TIME, status: str = "strong_setup") -> dict:
     return {
         "symbol": "NVDA",
@@ -71,9 +79,9 @@ def test_parse_ts_handles_offset_and_zulu() -> None:
 
 
 def test_label_outcomes_computes_forward_returns_from_stored_candles() -> None:
-    # Entry candle at 100, then 40 bars climbing - the 7th bar after entry is the 1d horizon.
+    # Entry candle at 100, then 40 bars climbing, seven to a trading day: the same hour a day on is the 7th bar.
     closes = [100.0] + [100.0 + bar for bar in range(1, 41)]
-    repo = FakeRepo([signal_row()], hourly_candles(SIGNAL_TIME, closes))
+    repo = FakeRepo([signal_row()], trading_candles(SIGNAL_TIME, closes))
 
     outcomes, followups = label_outcomes(repo, settings(), now=SIGNAL_TIME + timedelta(days=3))
 
@@ -98,7 +106,7 @@ def test_label_outcomes_skips_too_young_signals() -> None:
 
 
 def test_label_outcomes_does_not_follow_up_on_old_signals() -> None:
-    closes = [100.0] * (FOLLOWUP_MIN_BARS + 5)
+    closes = [100.0] * 40
     repo = FakeRepo([signal_row()], hourly_candles(SIGNAL_TIME, closes))
 
     # 60 days later the 5d horizon resolved long ago - labeling still happens,
@@ -111,7 +119,7 @@ def test_label_outcomes_does_not_follow_up_on_old_signals() -> None:
 
 def test_followup_body_is_engine_owned_and_says_how_similar_setups_went() -> None:
     closes = [100.0] + [100.0 + bar * 0.2 for bar in range(1, 41)]
-    repo = FakeRepo([signal_row()], hourly_candles(SIGNAL_TIME, closes))
+    repo = FakeRepo([signal_row()], trading_candles(SIGNAL_TIME, closes))
     outcomes, _ = label_outcomes(repo, settings(), now=SIGNAL_TIME + timedelta(days=3))
     body = build_followup_body(outcomes[0], [-1.0, 0.3, 4.0])
 
@@ -122,9 +130,10 @@ def test_followup_body_is_engine_owned_and_says_how_similar_setups_went() -> Non
     figures, research = body.split("\n")
     assert research == "Research, not advice."
     assert "Research" not in figures
-    assert figures.endswith("). 1 of 3 similar setups rose more than 0.3% in 5 trading days.")
+    # The results sit beside the word that the list they come from is untested, in the app's own words.
+    assert figures.endswith("). 1 of 3 similar setups rose more than 0.3% in 5 trading days. A reading list: not yet shown to beat the average stock.")
     # With no similar setup measured yet, nothing is said of them.
-    assert build_followup_body(outcomes[0], []).split("\n")[0].endswith(").")
+    assert build_followup_body(outcomes[0], []).split("\n")[0].endswith("). A reading list: not yet shown to beat the average stock.")
 
 
 # The same lines are asserted of the short message in telegram-cards.test.ts.
@@ -204,7 +213,9 @@ def test_compose_digest_summarises_engine_rows() -> None:
 
     assert title == "1 strong setup and 1 to watch today"
     assert "3 symbols scored, 1 strong setup, 1 watchlist setup, 1 alert sent." in body
-    assert "Top setups: NVDA 82/100 (+6), AMD 61/100." in body
+    assert "Top setups: NVDA 82/100 (+6), AMD 61/100.\nA reading list: not yet shown to beat the average stock.\nResearch, not advice." in body
+    # A day with no setup names no list, so it says nothing of one.
+    assert "reading list" not in compose_digest([], [], "today")[1]
     assert "Research, not advice." in body
     assert payload["top_setups"][0]["symbol"] == "NVDA"
 

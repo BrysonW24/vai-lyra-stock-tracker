@@ -27,6 +27,11 @@ import { cacheGet, cacheSet } from '@/lib/cache';
  *
  * `?band=85 to 89` answers with the flags behind one bar of the chart. They are kept beside the record and not in it,
  * because every signal list reads the record and only a reader who opens a bar needs them.
+ *
+ * `?mark=1` answers with the market test's verdict alone, from the kept record, for the label beside every score
+ * (src/lib/score-label.ts). Home, a stock's page and the watchlist all ask it, so it never measures and never starts
+ * a measurement: with nothing kept it says null, which the label reads as no pass. It has its own allowance, so a
+ * run of page loads cannot use up Track Record's.
  */
 
 export const dynamic = 'force-dynamic';
@@ -133,7 +138,19 @@ async function measureAgain(): Promise<void> {
   }
 }
 
+/** The verdict alone, from the kept record. It reads no table. */
+async function markOnly(request: NextRequest): Promise<NextResponse> {
+  const limited = await rateLimitShared(clientIp(request), { scope: 'track-record-mark', capacity: 120, windowMs: 60_000 });
+  if (!limited.allowed) {
+    return NextResponse.json({ ok: false, error: 'Rate limit exceeded.' }, { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } });
+  }
+  const kept = await cacheGet<Reply>(CACHE_KEY);
+  return NextResponse.json({ ok: true, mark: kept?.scoreTest?.passMark ?? null });
+}
+
 export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.has('mark')) return markOnly(request);
+
   const limited = await rateLimitShared(clientIp(request), {
     scope: 'track-record',
     capacity: 30,

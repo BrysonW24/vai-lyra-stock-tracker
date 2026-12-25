@@ -24,8 +24,9 @@ afterEach(() => {
 async function signedOut(): Promise<boolean> {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
-  const tree = (await AppShell({ publicPage: true, data: {} as never, children: null })) as unknown as { props: { children: { props: { signedOut: boolean } } } };
-  return tree.props.children.props.signedOut;
+  const tree = (await AppShell({ publicPage: true, data: {} as never, children: null })) as unknown as { props: { children: { props: { signedOut?: boolean } }[] } };
+  // The frame is one of several children: found by the prop only it takes.
+  return tree.props.children.find((child) => child.props.signedOut !== undefined)!.props.signedOut!;
 }
 
 describe('the read-only demo on a public page', () => {

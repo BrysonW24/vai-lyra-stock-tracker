@@ -129,6 +129,7 @@
         "src/lib/strong-setups.ts",
         "src/lib/setup-changes.ts",
         "src/lib/score-breakdown.ts",
+        "src/lib/score-label.ts",
         "src/lib/score-model.ts",
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
@@ -955,6 +956,8 @@
         "src/lib/command-layout.ts",
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
+        "src/lib/home-width.ts",
+        "src/lib/setup-first-draw.ts",
         "src/lib/home-words.ts",
         "src/lib/watch-lines.ts",
         "src/lib/watch-reasons.ts",
@@ -1001,8 +1004,7 @@
         "src/lib/ticker-screen.ts",
         "src/lib/ticker-more.ts",
         "src/lib/ones-to-watch-example.ts",
-        "src/lib/hand-over.ts",
-        "src/lib/setup-first-draw.ts"
+        "src/lib/hand-over.ts"
       ],
       "chains": [
         "ux-surface"

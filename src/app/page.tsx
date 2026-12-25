@@ -43,9 +43,10 @@ import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/serv
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { cookies } from 'next/headers';
+import { HOME_WIDE_COOKIE, parseHomeWide } from '@/lib/home-width';
 import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
-import { TourHomeBook, TourHomeDate, TourHomeMoved, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
+import { TourHomeBook, TourHomeDate, TourHomeFoot, TourHomeMoved, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { onTourNow } from '@/lib/looking-around-server';
@@ -120,8 +121,11 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
-  const jar = sampleBook ? await cookies() : null;
-  const tour = tourShown(jar?.get(TOUR_BOOK_COOKIE)?.value);
+  // The app's frame reads cookies on every page it draws, so this makes no page slower.
+  const jar = await cookies();
+  const tour = tourShown(sampleBook ? jar.get(TOUR_BOOK_COOKIE)?.value : undefined);
+  const tourNames = tourShown(sampleBook ? jar.get(TOUR_NAMES_COOKIE)?.value : undefined);
+  const startWide = parseHomeWide(jar.get(HOME_WIDE_COOKIE)?.value);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
@@ -255,7 +259,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     },
     // Under the markets, as home-v3.html has it; on a laptop it sits under the book. Only for someone who owns something.
     sampleBook ? { id: 'moved', node: <TourHomeMoved data={data} start={tour} /> } : calmWidget('moved'),
-    sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourShown(jar?.get(TOUR_NAMES_COOKIE)?.value)} /> } : calmWidget('watching'),
+    sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourNames} /> } : calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
@@ -336,16 +340,30 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             calendarUnavailable={nextShared.calendarUnavailable}
             nextAway={next.away}
             asked={asked}
+            startWide={startWide}
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} startWide={startWide} {...header} />
         )}
 
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}
         {issuesOn ? <FeedbackCard /> : null}
 
-        <HomeFootLink data={data} also={watchReasons.sources} />
+        {sampleBook ? (
+          <TourHomeFoot
+            book={tour}
+            names={tourNames}
+            feet={{
+              sample: <HomeFootLink data={data} also={watchReasons.sources} shown={[...sampleBook, ...(sampleNames ?? [])]} />,
+              sampleBook: <HomeFootLink data={data} also={watchReasons.sources} shown={sampleBook} onDevice />,
+              sampleNames: <HomeFootLink data={data} also={watchReasons.sources} shown={sampleNames ?? []} onDevice />,
+              mine: <HomeFootLink data={data} also={watchReasons.sources} onDevice />,
+            }}
+          />
+        ) : (
+          <HomeFootLink data={data} also={watchReasons.sources} />
+        )}
       </div>
     </AppShell>
   );
