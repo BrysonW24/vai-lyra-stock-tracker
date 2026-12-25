@@ -84,7 +84,7 @@ function Details({ view, open }: { view: LeadView; open: boolean }) {
       ) : null}
       <div className="min-w-0">
         <ListCard title={view.eachTitle}>
-          {view.each.map((row) => <PlainRow key={row.name} tall name={row.name} second={row.missing} value={row.text} tone={row.tone} />)}
+          {view.each.map((row) => <PlainRow key={row.name} tall strong={!row.missing} name={row.name} second={row.missing} value={row.text} tone={row.tone} />)}
         </ListCard>
       </div>
     </div>
