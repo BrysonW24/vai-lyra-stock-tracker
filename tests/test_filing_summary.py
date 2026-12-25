@@ -222,3 +222,106 @@ def test_run_skips_a_filing_already_stored():
 def test_the_component_is_open_only():
     entry = json.load(open("src/lib/ai/ai-components.json"))["components"]["filing_summary"]
     assert entry == {**entry, "runs": "worker", "mode": "open", "allows": ["open"]}
+
+
+# ---- a refused filing is not asked about every night --------------------------------------------
+
+THIN = [GOOD[0], {"text": "Made up.", "quote": "Nothing like this appears in the filing at all."}]
+
+
+def night(refused, lines=THIN, verdict=None, client=None, get=sec):
+    ask = Models(lines, verdict or {"supported": [True, True, True]})
+    counts = fs.run(client or Client(), TWO, get=get, ask=ask, now=NOW, symbols=["AMAT"], refused=refused)
+    return counts, len(ask.calls)
+
+
+def test_a_filing_refused_on_two_nights_is_left_alone_and_counted():
+    refused = {}
+    assert night(refused)[0]["guard_too_few"] == 1 and night(refused)[0]["guard_too_few"] == 1
+    counts, asked = night(refused, GOOD)
+    assert asked == 0 and counts["chosen"] == 0 and counts["skipped_refused"] == 1
+
+
+def test_the_second_night_can_still_store_it():
+    refused, client = {}, Client()
+    night(refused)
+    assert night(refused, GOOD, client=client)[0]["stored"] == 1 and len(client.written) == 1
+
+
+@pytest.mark.parametrize("lines", [[], GOOD])
+def test_a_night_without_a_model_answer_is_not_a_refusal(lines):
+    refused = {}
+    ask = Models(lines, None)
+    fs.run(Client(), TWO, get=sec, ask=ask, now=NOW, symbols=["AMAT"], refused=refused)
+    assert ask.calls and refused == {}
+
+
+def test_a_stored_filing_is_counted_as_skipped():
+    counts, asked = night({}, client=Client(rows=[{"accession": "0001-26-000001"}]))
+    assert asked == 0 and counts["skipped_written"] == 1 and counts["skipped_refused"] == 0
+
+
+def test_a_filing_past_the_window_leaves_the_record_only_when_every_company_was_read():
+    refused = {"0001-26-000099": 2}
+    night(refused)
+    assert refused == {"0001-26-000001": 1}
+
+    def down(url):
+        if "submissions" in url:
+            raise OSError("down")
+        return sec(url)
+
+    night(refused, get=down)
+    assert refused == {"0001-26-000001": 1}
+
+
+class Record:
+    """The runs table, and the two calls a job makes to it."""
+
+    def __init__(self, *payloads, broken=False):
+        self.payloads, self.broken, self.client = list(payloads), broken, self
+
+    def table(self, name):
+        assert name == "stock_scanner_runs"
+        return self
+
+    def select(self, *_):
+        return self
+
+    eq = limit = select
+
+    def order(self, *_, **__):
+        return self
+
+    def execute(self):
+        if self.broken:
+            raise OSError("down")
+        return type("R", (), {"data": [{"payload": payload} for payload in self.payloads]})()
+
+    def create_run(self, *_):
+        if self.broken:
+            raise OSError("down")
+        return "run"
+
+    def finish_run(self, _run, status, payload):
+        self.payloads.insert(0, json.loads(json.dumps(payload)))
+
+
+def test_one_night_hands_its_refusals_to_the_next():
+    record = Record()
+    fs.keep_record(record, "success", {"stored": 1}, {"0001-26-000001": 2})
+    record.payloads.insert(0, None)  # a night that crashed kept nothing
+    assert fs.refused_before(record) == {"0001-26-000001": 2}
+
+
+def test_a_new_prompt_starts_the_count_again(monkeypatch):
+    record = Record()
+    fs.keep_record(record, "success", {}, {"0001-26-000001": 2})
+    monkeypatch.setattr(fs, "PROMPT_VERSION", "filing-summary-next")
+    assert fs.refused_before(record) == {}
+
+
+def test_a_record_that_cannot_be_read_or_kept_never_stops_the_night():
+    record = Record(broken=True)
+    assert fs.refused_before(record) == {}
+    fs.keep_record(record, "success", {}, {})

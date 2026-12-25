@@ -534,3 +534,73 @@ def test_each_run_takes_the_names_read_longest_ago_and_skips_the_fresh():
     names = {name: 1 for name in ("FRESH", "OLD", "OLDER", "NEVER")}
     assert facts.due(names, {"FRESH": read(2), "OLD": read(8), "OLDER": read(20)}, NOW) == ["NEVER", "OLDER", "OLD"]
     assert len(facts.due({f"T{n}": 1 for n in range(99)}, {}, NOW)) == facts.MAX_NAMES
+
+
+# ---- a refused sentence is not asked for again every week ---------------------------------------
+
+PRAISE = draft("Makes the best robots that sort goods in warehouses.")
+
+
+def weeks(*reads, stored=None, first=0):
+    """Weekly reads of one company, each knowing what was stored before it: (what is stored, each week's counts, who was asked)."""
+    kept, counted, asked = dict(stored or {}), [], []
+    for week, (pages, models) in enumerate(reads, start=first):
+        rows, counts, *_ = go(pages, {"NWR": kept}, models=models, now=NOW + timedelta(days=8 * week))
+        kept.update({fact: row for (_, fact), row in rows.items()})
+        counted.append(counts)
+        asked.append(len(models.asked))
+    return kept, counted, asked
+
+
+def refusing():
+    return Models(writer_model=[PRAISE] * 9, judge_model=[{"supported": True}] * 9)
+
+
+def writing():
+    return Models(writer_model=[draft()] * 9, judge_model=[{"supported": True}] * 9)
+
+
+def test_a_sentence_refused_in_two_reads_is_left_alone_and_counted():
+    kept, counts, asked = weeks((PAGES, refusing()), (PAGES, refusing()), (PAGES, writing()))
+    assert asked[0] and asked[1] and asked[2] == 0
+    assert counts[0]["does:praise"] == counts[1]["does:praise"] == 1 and counts[2]["does:refused_before"] == 1
+    assert "text" not in kept["does"]["value"] and kept["sits"]["value"]["town"] == "Pittsburgh"
+
+
+def test_a_second_read_can_still_write_it():
+    kept, _, _ = weeks((PAGES, refusing()), (PAGES, writing()))
+    assert kept["does"]["value"]["text"] == GOOD and "refused" not in kept["does"]["value"]
+
+
+def test_a_new_report_is_asked_about_after_the_last_one_was_refused():
+    new = company(("10-K", "2026-12-30", "0000000007-26-000099", "newer.htm"), DEC, NOV)
+    later = {**PAGES, "submissions/": new, "newer.htm": REPORT}
+    kept, _, _ = weeks((PAGES, refusing()), (PAGES, refusing()), (later, writing()))
+    assert kept["does"]["value"]["text"] == GOOD and kept["does"]["source_url"].endswith("newer.htm")
+
+
+def test_a_new_version_of_the_rules_asks_again(monkeypatch):
+    kept, _, _ = weeks((PAGES, refusing()), (PAGES, refusing()))
+    monkeypatch.setattr(facts, "SENTENCE_VERSION", facts.SENTENCE_VERSION + 1)
+    again, _, asked = weeks((PAGES, writing()), stored={"does": kept["does"]}, first=2)
+    assert asked[0] and again["does"]["value"]["text"] == GOOD
+
+
+@pytest.mark.parametrize("silent", [lambda: Models(), lambda: Models(writer_model=[draft()] * 9)])
+def test_a_week_when_a_model_does_not_answer_is_not_a_try(silent):
+    kept, _, _ = weeks((PAGES, silent()), (PAGES, silent()), (PAGES, silent()), (PAGES, writing()))
+    assert kept["does"]["value"]["text"] == GOOD
+
+
+def test_last_years_sentence_stays_as_it_was_while_this_years_is_refused():
+    first, _, _ = weeks((PAGES, writing()))
+    new = company(("10-K", "2026-12-22", "0000000007-26-000099", "newer.htm"), DEC, NOV)
+    kept, _, asked = weeks(({**PAGES, "submissions/": new, "newer.htm": REPORT}, refusing()), stored={"does": first["does"]}, first=1)
+    assert asked[0]
+    assert {**kept["does"], "value": {**kept["does"]["value"], "refused": None}} == {**first["does"], "value": {**first["does"]["value"], "refused": None}}
+    assert kept["does"]["value"]["refused"]["url"].endswith("newer.htm")
+
+
+def test_a_kept_sentence_is_counted_as_unchanged():
+    _, counts, asked = weeks((PAGES, writing()), (PAGES, writing()))
+    assert counts[1]["does:unchanged"] == 1 and asked[1] == 0

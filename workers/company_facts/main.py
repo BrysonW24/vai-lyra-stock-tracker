@@ -58,6 +58,10 @@ MAX_FILINGS = 600
 COMPONENT = "company_sentence"
 # Bump to have every sentence written again.
 SENTENCE_VERSION = 1
+# A report whose sentence was refused is asked about in this many weekly reads, then left until a new report or version.
+SENTENCE_TRIES = 2
+# Answers that say nothing about the sentence: no model answered, or there was nothing to ask. These never count as a try.
+NOT_A_REFUSAL = frozenset({"no_model_answer", "no_judge_answer", "no_second_model", "report_unread", "no_business_section"})
 
 _CO_CHIEF = re.compile(r"\bco[\s-]*(chief executive|ceo\b)", re.IGNORECASE)
 
@@ -235,6 +239,24 @@ def write_sentence(section: str, chain: list[Target], ask: Callable[..., Complet
     return None, label
 
 
+def refused_tries(value: dict[str, Any] | None, url: str) -> int:
+    """How many reads have refused a sentence from this report, under this version of the rules."""
+    refused = (value or {}).get("refused") or {}
+    return int(refused.get("tries") or 0) if refused.get("url") == url and refused.get("version") == SENTENCE_VERSION else 0
+
+
+def refused_row(symbol: str, stored: dict[str, Any], refused: dict[str, Any], now: datetime, filed: str) -> dict[str, Any]:
+    """The refusal, beside the last good sentence when there is one: that row keeps its own report and days, so the page
+    shows what it showed. With no sentence the row has no text, and the page draws no card."""
+    old = stored.get("value") or {}
+    if old.get("text"):
+        return {
+            "symbol": symbol, "fact": "does", "value": {**old, "refused": refused}, "source_url": stored["source_url"],
+            "as_of": stored["as_of"], "read_at": stored["read_at"],
+        }
+    return _row(symbol, "does", {"refused": refused}, now, refused["url"], filed)
+
+
 def company_numbers(listing: Any, symbols: list[str]) -> tuple[dict[str, int], list[str]]:
     """({ticker: its one company number}, the tickers SEC lists for two companies). A shared ticker is never guessed."""
     claims = ticker_claims(listing)
@@ -316,16 +338,24 @@ def read_company(
         rows.append(_row(symbol, "does", None, now))
         counts["does:no_recent_annual_report"] += 1
     else:
-        same = old and stored.get("source_url") == doc_url(cik, report) and old.get("version") == SENTENCE_VERSION
+        url = doc_url(cik, report)
+        same = old and old.get("text") and stored.get("source_url") == url and old.get("version") == SENTENCE_VERSION
         kept = {**old} if same else None
-        if kept is None and chain:
-            text = reader.sec(doc_url(cik, report))
+        tries = refused_tries(old, url)
+        if kept:
+            counts["does:unchanged"] += 1
+        elif chain and tries >= SENTENCE_TRIES:
+            counts["does:refused_before"] += 1
+        elif chain:
+            text = reader.sec(url)
             section = sentence.business_section(text, report["form"]) if text else None
             draft, label = write_sentence(section, chain, ask) if section else (None, "report_unread" if text is None else "no_business_section")
             counts[f"does:{label}"] += 1
             kept = {**draft, "period": report["period"], "version": SENTENCE_VERSION} if draft else None
+            if draft is None and label not in NOT_A_REFUSAL:
+                rows.append(refused_row(symbol, stored, {"url": url, "version": SENTENCE_VERSION, "tries": tries + 1}, now, report["filed"]))
         if kept:
-            rows.append(_row(symbol, "does", kept, now, doc_url(cik, report), report["filed"]))
+            rows.append(_row(symbol, "does", kept, now, url, report["filed"]))
 
     # Insiders, and the newest filing that gives someone the chief executive's title.
     strip_before = (before.get("insiders") or {}).get("value")
