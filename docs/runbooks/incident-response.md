@@ -35,7 +35,7 @@ Four rules for tired hands:
 - **Change one thing, then look again.** Write down what you changed.
 - **Every "off" step here can be undone.** Deleting rows cannot, so never delete any during an incident.
 - **A setting changed in Vercel does nothing until the app is redeployed.**
-- **Roll back no further than a build from 14 December 2026.** GitHub's jobs always run today's code from `main`, and an app from before that day refuses the daily goal message.
+- **Roll back no further than a build from 14 December 2026.** GitHub's jobs always run today's code from `main`, and an app from before that day cannot send connected accounts their morning and evening reads. One from before 25 December also refuses the daily goal message, so that job goes red until the fix is out.
 
 ## App down
 
