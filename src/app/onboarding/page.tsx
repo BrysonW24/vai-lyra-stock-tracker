@@ -1,5 +1,7 @@
 'use client';
 
+import { CircleAlert } from 'lucide-react';
+import { Notice } from '@/components/ScreenKit';
 import { JoinSteps } from '@/components/onboarding/JoinSteps';
 import { AlertsKeptNotice } from '@/components/onboarding/AlertsKeptNotice';
 
@@ -1371,7 +1373,7 @@ export default function OnboardingPage() {
         saved={(symbol) => Boolean(heldTickers?.has(symbol) || addedHoldings.current.has(symbol))}
         busy={isSaving}
         notice={unsavedNotice ? <NotSignedInNotice /> : undefined}
-        error={error}
+        error={saveError ? <Notice kind="trouble" icon={CircleAlert} headline={saveError} /> : null}
         update={(next) => {
           if (state.firstQuestion === OWN_AT && next.firstQuestion !== OWN_AT) {
             logActivation(next.portfolio.length ? 'step_completed' : 'step_skipped', { step: currentStep, path: next.path });
