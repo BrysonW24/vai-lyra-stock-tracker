@@ -31,6 +31,12 @@ test('an idea is tried with pretend money in two taps and found on Track Record'
   await expect(sheet.getByText('What could go wrong')).toBeVisible();
   await expect(sheet.getByText('No real money and no real order.')).toBeVisible();
   const shares = /\d+/.exec((await buy.textContent()) ?? '')![0];
+  // This reader's practice account is in US dollars and so is the share, so the sheet says no money is changed.
+  const exchange = sheet.getByText('Priced in US dollars, so there is no exchange.');
+  await expect(exchange).toBeVisible();
+  await exchange.scrollIntoViewIfNeeded();
+  mkdirSync('signed-in-pictures/pretend-trade', { recursive: true });
+  await page.screenshot({ path: 'signed-in-pictures/pretend-trade/no-exchange-375.png' });
 
   // The second.
   await buy.click();

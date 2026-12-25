@@ -1,0 +1,9 @@
+{
+  "title": "Sales with no purchase in the file are now saved",
+  "highlights": [
+    "When a broker file sells more of a share than it shows bought, those sales are now saved, each as one sale with no purchase. Before, none of them was kept.",
+    "They are offered on the import screen as \"Sold, purchase not in the file\", and you can untick them.",
+    "A sale saved this way is in no gain or tax figure. Importing the earlier files later puts the purchase in its place, and nothing is removed."
+  ],
+  "bump": "minor"
+}

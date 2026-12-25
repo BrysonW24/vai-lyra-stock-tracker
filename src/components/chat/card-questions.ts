@@ -7,7 +7,7 @@
  * `answers` is whether Ask has this reader's real figures: never on example data. The two about what a reader owns or
  * follows are only for a signed-in account, since a list kept on the device stays there until its owner says yes.
  */
-import type { CardAsk } from '@/lib/launcher-events';
+import type { CardAsk, CardFacts } from '@/lib/launcher-events';
 import type { DayParts } from '@/lib/portfolio-figures';
 import type { DashboardData } from '@/types/scanner';
 
@@ -16,9 +16,9 @@ type Page = Pick<DashboardData, 'mode' | 'lookAround'>;
 const answers = ({ mode }: Page) => mode !== 'demo';
 const signedIn = ({ mode, lookAround }: Page) => mode === 'supabase' && lookAround !== true;
 
-/** Ones to watch: about the first name on it. */
-export const askOnesToWatch = (page: Page, first: string | undefined): CardAsk | null =>
-  first && answers(page) ? { card: 'Ones to watch', question: `Why is ${first} on this list?`, about: first } : null;
+/** Ones to watch: about the first name on it. `facts` is the answer, when the card holds it. */
+export const askOnesToWatch = (page: Page, first: string | undefined, facts?: CardFacts): CardAsk | null =>
+  first && answers(page) ? { card: 'Ones to watch', question: `Why is ${first} on this list?`, about: first, ...(facts ? { facts } : {}) } : null;
 
 /** Biggest moves in what Lyra scans. */
 export const askWhatMoved = (page: Page): CardAsk | null =>
