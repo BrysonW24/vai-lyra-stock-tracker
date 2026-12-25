@@ -51,6 +51,11 @@ const FRAMES: Frame[] = [
   { name: 'dots-list', path: '/radar', chart: main, noMap: true },
   { name: 'movers', path: '/radar', chart: (page) => page.locator('[data-movers]'), noMap: true },
   {
+    name: 'movers-open', path: '/radar', chart: (page) => page.locator('[data-movers]'), noMap: true,
+    // A wide card shows it all and has no button.
+    open: async (page) => { if (page.viewportSize()!.width < 700) await page.getByRole('button', { name: 'More about the Movers strip' }).click(); },
+  },
+  {
     name: 'dots-list-off', path: '/radar', chart: main, noMap: true,
     open: async (page) => {
       await toDots(page);
@@ -137,8 +142,9 @@ function faults(floor: number) {
   // The Movers strip: every dot and word on its card, and no name on another.
   for (const strip of document.querySelectorAll<HTMLElement>('[data-movers]')) {
     const card = strip.getBoundingClientRect();
-    const words = [...strip.querySelectorAll<HTMLElement>('[data-own-label]')].map((label) => ({ name: label.dataset.ownLabel, box: label.getBoundingClientRect() }));
+    const words = [...strip.querySelectorAll<HTMLElement>('[data-own-label]')].filter((label) => label.getClientRects().length > 0).map((label) => ({ name: label.dataset.ownLabel, box: label.getBoundingClientRect() }));
     for (const mark of strip.querySelectorAll<HTMLElement>('[data-mover], [data-own-label], [data-middle]')) {
+      if (mark.getClientRects().length === 0) continue;
       const box = mark.getBoundingClientRect();
       if (box.left < card.left || box.right > card.right || box.top < card.top) found.push(`${mark.dataset.mover ?? mark.textContent} runs off the Movers strip`);
     }
@@ -149,6 +155,29 @@ function faults(floor: number) {
   const rows = [...document.querySelectorAll<HTMLElement>('[aria-label="Largest first"], [aria-label="Your largest names"]')].flatMap((card) => [...card.querySelectorAll<HTMLElement>('a .truncate')]);
   for (const ticker of rows) if (ticker.scrollWidth > ticker.clientWidth) found.push(`${ticker.textContent} is cut in its row`);
   return found;
+}
+
+// What the reader came to Radar for is on the first screen, clear of the bottom bar, with the strip above it.
+for (const [width, height] of [[375, 812], [320, 568]] as const) {
+  for (const view of ['List', 'Dots'] as const) {
+    test(`the Movers strip leaves the ${view} on the first screen at ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
+      await signIn(page, charts);
+      await page.goto(`${CHARTS}/radar`);
+      const strip = page.locator('[data-movers]');
+      await expect(strip).toBeVisible({ timeout: 30_000 });
+      if (view === 'Dots') await toDots(page);
+      const first = view === 'Dots' ? page.locator('[data-dot-plot]').first() : page.locator('main li').filter({ has: page.locator('a[href^="/tickers/"]') }).first();
+      await expect(first).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const bar = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
+      const [card, top] = [(await strip.boundingBox())!, (await first.boundingBox())!];
+      expect.soft(card.height, 'the strip is slim').toBeLessThan(130);
+      // The whole of the first row, or the top of the dots.
+      expect(view === 'Dots' ? top.y : top.y + top.height, `the ${view} is on screen above the bottom bar at ${Math.round(bar.y)}`).toBeLessThan(bar.y);
+    });
+  }
 }
 
 for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {

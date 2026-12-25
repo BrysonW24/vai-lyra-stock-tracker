@@ -27,6 +27,7 @@ const MOVES: Array<[string, number]> = [
 const SCAN = [...MOVES.map(([symbol, move]) => row(symbol, move)), row('GONE', Number.NaN)];
 const none = new Set<string>();
 const dot = (symbol: string) => document.querySelector<HTMLElement>(`[data-mover="${symbol}"]`)!;
+const more = () => fireEvent.click(screen.getByRole('button', { name: 'More about the Movers strip' }));
 const page = (props: Partial<Parameters<typeof RadarList>[0]> = {}) => (
   <RadarList signals={SCAN} groups={{}} portfolioSymbols={['NVDA']} watchlistSymbols={['AMD']} solo={false} readAt="2026-12-23T21:05:00Z" readToday {...props} />
 );
@@ -113,15 +114,31 @@ describe('on Today\'s scan', () => {
     const card = within(screen.getByRole('region', { name: 'Movers strip' }));
     // Non-breaking spaces keep each count with its word where the line has to break.
     expect(card.getByText('13 up · 6 down').textContent).toBe('13\u00a0up\u00a0· 6\u00a0down');
-    expect(card.getByText('1 did not move · 1 name not read')).toBeTruthy();
+    expect(card.getByText("Each dot is one of the 21 names Lyra scans, placed by its day's move. 1 did not move · 1 name not read.")).toBeTruthy();
     expect(card.getByText('Median +0.3%')).toBeTruthy();
     expect(card.getByText(/Wed 23 Dec close$/)).toBeTruthy();
     expect(card.getByText('Prices: Yahoo Finance, Wed close')).toBeTruthy();
     expect(card.getByRole('img', { name: '13 names rose, 6 fell and 1 did not move. The middle move was +0.3%.' })).toBeTruthy();
   });
 
+  it('starts slim, with the counts, the day and the dots, and keeps the rest one tap down', () => {
+    render(page());
+    const shows = (words: string) => screen.getByText(words).closest('[hidden]') === null;
+    const rest = ['Median +0.3%', 'Prices: Yahoo Finance, Wed close'];
+    expect(['Wed 23 Dec close', '13 up · 6 down'].every(shows)).toBe(true);
+    expect(screen.getByRole('img', { name: /13 names rose/ })).toBeTruthy();
+    expect(rest.some(shows)).toBe(false);
+    expect(screen.queryByRole('list', { name: 'Your names' })).toBeNull();
+    more();
+    expect(rest.every(shows)).toBe(true);
+    expect(screen.getByRole('list', { name: 'Your names' })).toBeTruthy();
+    more();
+    expect(rest.some(shows)).toBe(false);
+  });
+
   it('rings the names held and watched, and gives each its move', () => {
     render(page());
+    more();
     expect([...document.querySelectorAll<HTMLElement>('[data-mover][data-own]')].map((one) => one.dataset.mover).sort()).toEqual(['AMD', 'NVDA']);
     const mine = within(screen.getByRole('list', { name: 'Your names' }));
     expect(mine.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['NVDA +3.1%', 'AMD -2.3%']);
@@ -129,6 +146,7 @@ describe('on Today\'s scan', () => {
 
   it('lists three and a count when there are many', () => {
     render(page({ portfolioSymbols: ['NVDA', 'AL', 'AJ', 'AI'], watchlistSymbols: ['AMD'] }));
+    more();
     expect(within(screen.getByRole('list', { name: 'Your names' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['AL +5.4%', 'NVDA +3.1%', 'AJ +2.6%', 'and 2 more']);
   });
 
@@ -142,13 +160,15 @@ describe('on Today\'s scan', () => {
     window.localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'AMD', targetSignalScore: 75 }]));
     render(page({ solo: true, portfolioSymbols: [], watchlistSymbols: [] }));
     await waitFor(() => expect(dot('AMD').dataset.own).toBe(''));
+    more();
     expect(within(screen.getByRole('list', { name: 'Your names' })).getByRole('listitem').textContent).toBe('AMD -2.3%');
     expect(places()).toEqual(before);
   });
 
   it('puts no name in an address: the dots and the list are not links', () => {
     render(page());
-    expect(screen.getByRole('region', { name: 'Movers strip' }).querySelector('a, button')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Movers strip' }).querySelector('a')).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Movers strip' })).getAllByRole('button')).toHaveLength(1);
   });
 
   it('gives way to the names a Home card opened the list for, and comes back when that is cleared', () => {
