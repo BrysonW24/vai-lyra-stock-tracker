@@ -159,7 +159,7 @@ describe('Home on Look around', () => {
 
   it('the account line already says holdings come along on the page that is sent, so it keeps its length once this browser is read', async () => {
     saveLocalHoldings([BHP]);
-    const sent = renderToString(<GettingStartedBanner tour="mine" />);
+    const sent = renderToString(<GettingStartedBanner visitor tour="mine" />);
     expect(sent).toContain('Your holdings come along');
     expect(sent).not.toContain('See your own holdings on every device');
 
