@@ -11,6 +11,8 @@ const at = vi.hoisted(() => ({ money: null as unknown, saved: null as unknown, m
 const asked = vi.fn();
 
 vi.mock('next/server', () => ({ after: vi.fn() }));
+// Home reads its cookies on every visit; none is set here.
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, mode: at.mode, portfolio: at.empty ? [] : [{ ...holding, currency: at.currency, marketValue: at.price, ...(Number.isFinite(at.price) ? {} : { currentPrice: Number.NaN }) }, ...at.more] }) }));
 vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
