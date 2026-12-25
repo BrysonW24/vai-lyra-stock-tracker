@@ -132,8 +132,9 @@ export function freePoolAvailable(): boolean {
 
 /**
  * When a target that could not answer may be able to again, from what the provider itself said.
- * `soon`: within ten minutes. `day`: its day's allowance is gone until 00:00 UTC. `later`: longer than
- * ten minutes, or a key or model that will not work again by waiting. `unsure`: it did not say.
+ * `soon`: within ten minutes. `day`: its day's allowance is gone until 00:00 UTC. `later`: not before
+ * 00:00 UTC, or a key or model that will not work again by waiting. `unsure`: it did not say, or it is
+ * more than minutes and still today, so neither "a few minutes" nor "tomorrow" is true.
  */
 type TargetWait = 'soon' | 'day' | 'later' | 'unsure';
 /** What a reader can be told when nobody answered. */
@@ -142,11 +143,12 @@ const SOON_SEC = 600;
 
 const TARGET_WAITS: ReadonlySet<string> = new Set<TargetWait>(['soon', 'day', 'later', 'unsure']);
 
-function waitAfter(error: ProviderHttpError): TargetWait {
+function waitAfter(error: ProviderHttpError, nowMs: number): TargetWait {
   if (error.status === 429) {
     if (error.refusal) return error.refusal;
     if (error.retryAfterSec === null) return 'unsure';
-    return error.retryAfterSec <= SOON_SEC ? 'soon' : 'later';
+    if (error.retryAfterSec <= SOON_SEC) return 'soon';
+    return error.retryAfterSec >= secondsLeftInDay(nowMs) ? 'later' : 'unsure';
   }
   if (error.status >= 500) return 'soon';
   return error.status === 401 || error.status === 403 || error.status === 404 ? 'later' : 'unsure';
@@ -154,8 +156,8 @@ function waitAfter(error: ProviderHttpError): TargetWait {
 
 /**
  * One wait for the whole pool. One target back within minutes is enough to say so. The day is only called
- * used up when a provider said it is and every other one is out for longer than minutes; anything less
- * certain is `unsure`.
+ * used up when a provider said it is and no other one can answer before it is back; anything less certain
+ * is `unsure`.
  */
 function poolWait(waits: TargetWait[]): PoolWait {
   if (waits.includes('soon')) return 'soon';
@@ -362,7 +364,7 @@ export async function completeFromPool(
         void recordAiCall({ component, provider: target.provider, model: target.model, ok: false, reason: failureLabel(error, reason), latencyMs: clock() - callStarted });
       }
       tried.push({ target: name, reason });
-      const wait: TargetWait = error instanceof ProviderHttpError ? waitAfter(error) : reason === 'provider_unavailable' ? 'soon' : 'unsure';
+      const wait: TargetWait = error instanceof ProviderHttpError ? waitAfter(error, nowMs) : reason === 'provider_unavailable' ? 'soon' : 'unsure';
       waits.push(wait);
       // Cooling is marked in this instance's memory at once and written to the shared store without
       // being waited for: the reader's answer does not hang on a bookkeeping write.

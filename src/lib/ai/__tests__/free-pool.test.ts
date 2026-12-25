@@ -209,23 +209,37 @@ describe('the free pool', () => {
     // Cloudflare's own two refusals, as its errors page words them. Both are a 429 with no Retry-After.
     const DAY_GONE = { status: 429, body: '{"errors":[{"code":3036,"message":"You have used up your daily free allocation of 10,000 neurons."}]}' };
     const NO_ROOM = { status: 429, body: '{"errors":[{"code":3040,"message":"Capacity temporarily exceeded, please try again."}]}' };
+    // NOW is 03:00 UTC, so 21 hours are left before the allowance is back.
+    const PAST_MIDNIGHT = { status: 429, retryAfter: String(21 * 3_600) };
+    const LATER_TODAY = { status: 429, retryAfter: '5400' };
     const waitOf = async (at = NOW) => {
       const outcome = await completeFromPool(REQUEST, at);
       return outcome.ok ? 'answered' : outcome.wait;
     };
 
-    it('says the day when the daily allowance is gone and the others ask for longer than minutes', async () => {
-      provider(DAY_GONE, { status: 429, retryAfter: '5400' });
+    it('says the day when the daily allowance is gone and nobody else is back before it', async () => {
+      provider(DAY_GONE, PAST_MIDNIGHT);
       expect(await waitOf()).toBe('day');
     });
 
+    it('does not say the day when another provider gave a time that comes sooner', async () => {
+      provider(DAY_GONE, LATER_TODAY);
+      expect(await waitOf()).toBe('unsure');
+      resetFreePoolForTests();
+      resetProviderBreakersForTests();
+      redis.store.clear();
+      // The same 90 minutes, asked at 23:00 UTC, runs past the moment the allowance is back.
+      provider(DAY_GONE, LATER_TODAY);
+      expect(await waitOf(Date.parse('2026-11-06T23:00:00Z'))).toBe('day');
+    });
+
     it('says soon when one of them is back within minutes, whatever the others said', async () => {
-      provider(DAY_GONE, { status: 429, retryAfter: '5400' }, { status: 429, retryAfter: '20' });
+      provider(DAY_GONE, PAST_MIDNIGHT, { status: 429, retryAfter: '20' });
       expect(await waitOf()).toBe('soon');
     });
 
     it('says soon when the provider is only short of room, or down', async () => {
-      provider(NO_ROOM, { status: 429, retryAfter: '5400' });
+      provider(NO_ROOM, PAST_MIDNIGHT);
       expect(await waitOf()).toBe('soon');
       resetFreePoolForTests();
       resetProviderBreakersForTests();
@@ -245,7 +259,7 @@ describe('the free pool', () => {
     });
 
     it('gives the next reader the same reason, on this server or another, while everyone is left alone', async () => {
-      const sent = provider(DAY_GONE, { status: 429, retryAfter: '5400' });
+      const sent = provider(DAY_GONE, PAST_MIDNIGHT);
       await waitOf();
       const asked = sent.length;
       expect(await waitOf(NOW + 5_000)).toBe('day');
