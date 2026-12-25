@@ -70,6 +70,14 @@ describe('the stand-in for Supabase', () => {
     expect(unknown).toMatchObject({ data: [], error: null });
   });
 
+  it('has where every name in the made-up scan sits, so a place by size can be drawn', async () => {
+    const CHARTS = '00000000-0000-4000-8000-00000000c4a7';
+    const { data: names } = await as(CHARTS).from('stock_tickers').select('symbol').eq('is_active', true);
+    const { data: sits } = await as(CHARTS).from('company_facts').select('symbol').eq('fact', 'sits');
+    expect(names!.length).toBeGreaterThan(30);
+    expect(new Set(sits!.map((row) => row.symbol))).toEqual(new Set(names!.map((row) => row.symbol)));
+  });
+
   it('keeps no write', async () => {
     await as(ALERTS).from('profiles').update({ display_name: 'Changed' }).eq('id', ALERTS);
     const after = await as(ALERTS).from('profiles').select('display_name').eq('id', ALERTS).maybeSingle();
