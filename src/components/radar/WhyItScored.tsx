@@ -14,6 +14,7 @@ import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, dateWithAge, type TrackRe
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
 import { FIRST_SCAN, isKnown, NO_CHANGE, STATUS_WORD } from '@/lib/score-words';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** The track record as the opened name needs it: read once, on the first name opened. */
 export type StatusRecord =
@@ -123,6 +124,10 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
   return (
     <ListCard title={isSetup ? 'How this setup has done' : 'How names like this have done'}>
       <PlainRow tall name={isSetup ? 'Setups like this before' : 'Names like this before'} {...said()} />
+      {/* A rise rate is not a pass: the label says which it is. */}
+      <li>
+        <ScoreLabel />
+      </li>
       <ScoreBefore signal={signal} solo={solo} />
       {counted ? (
         <OpeningRow name="How this is counted">

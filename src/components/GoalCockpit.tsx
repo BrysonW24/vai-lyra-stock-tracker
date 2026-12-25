@@ -8,6 +8,7 @@ import type { GoalProgress, GoalPace } from '@/lib/goal';
 import type { PortfolioAction, ActionUrgency } from '@/lib/portfolio-actions';
 import type { Orientation, OrientationItem } from '@/lib/orientation';
 import { GoalTargetEditor } from '@/components/GoalTargetEditor';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /**
  * GoalCockpit - the goal-oriented, action-first hero that leads the experience.
@@ -210,6 +211,8 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
                     {a.href && <ArrowUpRight size={11} className="ml-auto shrink-0 text-ink-3" />}
                   </div>
                   <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{a.detail}</p>
+                  {/* "Has a setup open" is the score talking: it says what the score is worth. */}
+                  {a.kind === 'add_opportunity' ? <ScoreLabel /> : null}
                 </div>
               </div>
             );
