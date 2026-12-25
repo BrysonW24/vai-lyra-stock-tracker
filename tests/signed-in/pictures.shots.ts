@@ -1,4 +1,5 @@
 import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
+import { TWIN_STATES } from './twin-states';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
@@ -197,6 +198,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(page.getByText('Measuring the record...')).toBeVisible();
     },
   },
+  ...TWIN_STATES,
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
