@@ -1,10 +1,6 @@
 import { asReturningVisitor, expect, test } from './support';
 
-/**
- * The page's policy is sent in report-only form. With nowhere to report, it does nothing, and Safari's engine says
- * so with an error in the console on a page: that is what turned Back in Themes red there (25 Dec 2026). The policy
- * now names an address, and the address answers.
- */
+/** The page policy names a report address, and the address answers. Read in both engines. */
 test('the page policy names where its reports go, and that address answers', async ({ page, problems }) => {
   await asReturningVisitor(page);
   const answer = await page.goto('/themes');
