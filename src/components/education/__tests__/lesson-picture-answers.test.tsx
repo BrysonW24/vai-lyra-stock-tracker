@@ -17,13 +17,15 @@ vi.mock('next/navigation', () => ({
 import { LessonPictureAnswers, answerMode } from '@/components/education/LessonPictureAnswers';
 import { LessonPlayer } from '@/components/education/LessonPlayer';
 import { lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
-import { TRACKS, getLesson, lessonNumber, type LessonAnswerData, type LessonPicture } from '@/lib/lessons';
+import { TRACKS, getLesson, type LessonAnswerData, type LessonPicture } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(installMemoryStorage);
 afterEach(cleanup);
 
 const line = (label: string, points: number[]): LessonPicture => ({ kind: 'line', points, marks: [12, 10, 8], unit: '$', days: ['Week 1', 'Week 5'], label, caption: 'Made-up shapes' });
+/** A redrawn picture with the mistake said on it, as every wrong answer carries. */
+const marked = (label: string, says: string, points: number[]): LessonPicture => ({ kind: 'marked', lines: [{ look: 'own', end: true, points }], top: 12, bottom: 8, labels: [{ says, look: 'plain', at: 1, value: 11 }], days: ['Week 1', 'Week 5'], label, caption: 'Made-up shapes' });
 const QUESTION = 'Which line has turned up?';
 const PICTURES: LessonAnswerData[] = [
   { value: 'up', label: 'Fell, then turned up', why: 'It has turned.', picture: line('Falls then turns up', [12, 10, 9, 10]) },
@@ -32,15 +34,15 @@ const PICTURES: LessonAnswerData[] = [
     label: 'Rose, then turned down',
     why: 'It is heading down.',
     picture: line('Rises then turns down', [8, 10, 11, 10]),
-    shows: line('Your pick drawn again, with the turn down marked', [8, 10, 11, 10]),
+    shows: marked('Your pick drawn again, with the turn down marked', 'Heading down', [8, 10, 11, 10]),
   },
-  { value: 'flat', label: 'Flat all along', says: 'No move', why: 'It has not turned.', picture: line('Stays flat', [10, 10, 10, 10]) },
+  { value: 'flat', label: 'Flat all along', says: 'No move', why: 'It has not turned.', picture: line('Stays flat', [10, 10, 10, 10]), shows: marked('Your pick drawn again, flat all the way', 'No turn', [10, 10, 10, 10]) },
 ];
 const ON = line('A rising line', [8, 9, 10, 11]);
 const POINTS: LessonAnswerData[] = [
-  { value: 'first', label: 'The first week', why: 'The fastest.', spot: [11, 68], shows: line('The line again, with the first week marked as the fastest', [8, 9, 10, 11]) },
+  { value: 'first', label: 'The first week', why: 'The fastest.', spot: [11, 68], shows: marked('The line again, with the first week marked as the fastest', 'The fastest week', [8, 9, 10, 11]) },
   { value: 'last', label: 'The last week', why: 'The slowest.', spot: [74, 12] },
-  { value: 'never', label: 'It never slows', why: 'It does slow.' },
+  { value: 'never', label: 'It never slows', why: 'It does slow.', shows: marked('The line again, with the slower last week marked', 'Slower here', [8, 9, 10, 11]) },
 ];
 
 /** The piece as the lesson holds it: the pick lives in the page, and nowhere else. */
@@ -190,6 +192,8 @@ describe('which way a question is answered', () => {
   const questions = TRACKS.flatMap((track) =>
     track.lessons.flatMap((lesson) => lesson.cards.flatMap((card) => (card.kind === 'question' ? [{ where: `${track.id} ${lesson.id}`, card }] : []))),
   );
+  // No lesson uses the piece yet, so the same rules are also held against the made-up questions of this file.
+  questions.push({ where: 'made-up pictures', card: { kind: 'question', line: QUESTION, answers: PICTURES, right: 'up' } }, { where: 'made-up points', card: { kind: 'question', line: QUESTION, answers: POINTS, right: 'last', on: ON } });
 
   // A half-made set would quietly show written answers, so the lessons themselves are held to a whole one.
   it.each(questions)('$where is a whole set: all pictures, or a picture with at least one spot, or neither', ({ card }) => {
@@ -222,27 +226,27 @@ describe('which way a question is answered', () => {
     }
   });
 
-  it('is in use: at least one lesson is answered with pictures and one with points', () => {
-    expect(questions.some(({ card }) => answerMode(card) === 'pictures')).toBe(true);
-    expect(questions.some(({ card }) => answerMode(card) === 'points')).toBe(true);
-  });
+  // 'Is in use' (a lesson answered with pictures, and one with points) comes back with the first real lesson: until the
+  // drawing has the founder's yes, no live lesson uses the piece.
 });
 
 describe('in a lesson', () => {
   const track = TRACKS[0]!;
-  const play = (id: string) => {
-    const n = lessonNumber(track.id, id)!;
-    const lesson = getLesson(track.id, n)!;
-    render(<LessonPlayer trackId={track.id} trackTitle={track.title} trackLength={track.lessons.length} n={n} lesson={lesson} next={null} />);
+  // A made-up lesson: a real one's first card, then one question answered with pictures or with points.
+  const N = 2;
+  const real = getLesson(track.id, N)!;
+  const play = (way: 'pictures' | 'points') => {
+    const lesson = { ...real, cards: [real.cards[0]!, way === 'pictures' ? { kind: 'question' as const, line: QUESTION, answers: PICTURES, right: 'up' } : { kind: 'question' as const, line: QUESTION, answers: POINTS, right: 'last', on: ON }] };
+    render(<LessonPlayer trackId={track.id} trackTitle={track.title} trackLength={track.lessons.length} n={N} lesson={lesson} next={null} />);
     for (let card = 1; card < lesson.cards.length; card++) fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     return lesson;
   };
 
   const kept = () => JSON.stringify(Object.fromEntries(Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)!).map((key) => [key, window.localStorage.getItem(key)])));
-  const ticked = () => Boolean(loadLearnProgress().done[lessonKey(track.id, lessonNumber(track.id, 'price-and-momentum')!)]);
+  const ticked = () => Boolean(loadLearnProgress().done[lessonKey(track.id, N)]);
 
   it('asks the question with pictures and keeps nothing about a wrong answer', () => {
-    const lesson = play('price-and-momentum');
+    const lesson = play('pictures');
     const question = lesson.cards.at(-1)!;
     expect(screen.getByText('Check yourself')).toBeTruthy();
     expect(within(screen.getByRole('group', { name: question.line })).getAllByRole('button')).toHaveLength(3);
@@ -254,7 +258,7 @@ describe('in a lesson', () => {
   });
 
   it('lets the reader go on without the right tap, but does not tick the lesson, and shows the way back', () => {
-    play('price-and-momentum');
+    play('pictures');
     fireEvent.click(screen.getByRole('button', { name: 'Flat all along' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getAllByText('Not ticked yet').length).toBeGreaterThan(0);
@@ -267,7 +271,7 @@ describe('in a lesson', () => {
   });
 
   it('ticks the lesson on the right tap, there and then, after a wrong one', () => {
-    const lesson = play('price-and-momentum');
+    const lesson = play('pictures');
     fireEvent.click(screen.getByRole('button', { name: 'Rose, then turned down' }));
     expect(ticked()).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Fell, then turned up' }));
@@ -281,7 +285,7 @@ describe('in a lesson', () => {
   });
 
   it('stays won when the reader taps a wrong answer afterwards to read its why', () => {
-    play('price-and-momentum');
+    play('pictures');
     fireEvent.click(screen.getByRole('button', { name: 'Fell, then turned up' }));
     fireEvent.click(screen.getByRole('button', { name: 'Flat all along' }));
     expect(within(reply()!).getByText('Not this one')).toBeTruthy();
@@ -291,12 +295,21 @@ describe('in a lesson', () => {
   });
 
   it('never says "Not ticked yet" about a lesson this device already holds as done', () => {
-    markLessonDone(track.id, lessonNumber(track.id, 'price-and-momentum')!);
-    play('price-and-momentum');
+    markLessonDone(track.id, N);
+    play('pictures');
     // Read again, and passed over without an answer.
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Lesson done')).toBeTruthy();
     expect(screen.queryByText('Not ticked yet')).toBeNull();
+    expect(ticked()).toBe(true);
+  });
+
+  it('ticks a lesson answered with points on the right ring, and not on a wrong one', () => {
+    play('points');
+    fireEvent.click(screen.getByRole('button', { name: 'The first week' }));
+    expect(ticked()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'The last week' }));
+    expect(screen.getByText('Lesson done')).toBeTruthy();
     expect(ticked()).toBe(true);
   });
 });

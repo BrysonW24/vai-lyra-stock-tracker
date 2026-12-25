@@ -1,9 +1,8 @@
 {
-  "title": "Check yourself, answered with pictures",
+  "title": "Groundwork for lesson checks answered with pictures",
   "highlights": [
-    "A lesson's question can now be answered by tapping a small picture, or a point on one picture.",
-    "A tap is marked with a tick or a cross and says why; a wrong tap does not give the answer away.",
-    "Two lessons use it first: Price and momentum, and Speed and change of speed."
+    "The piece that lets a lesson's question be answered by tapping a picture is in place.",
+    "No lesson uses it yet, so nothing looks different."
   ],
-  "bump": "minor"
+  "bump": "patch"
 }
