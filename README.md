@@ -322,6 +322,73 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.1028.0  2026-12-25  Updates keeps showing the last read
+0.1027.0  2026-12-25  Home opens on your portfolio against the S&P 500
+0.1026.2  2026-12-25  Finish setting up stays put
+0.1026.1  2026-12-25  A copied link opens at its section
+0.1026.0  2026-12-25  Small holding charts say which day their figures are from
+0.1025.0  2026-12-25  The score says what it has shown so far
+0.1024.0  2026-12-25  Messages say a setup is a reading list
+0.1023.3  2026-12-25  Home starts in two columns on a laptop
+0.1023.2  2026-12-25  Home's top row keeps still on a small phone
+0.1023.1  2026-12-25  Home's foot line says what is true
+0.1023.0  2026-12-25  A move with no day is not printed
+0.1022.0  2026-12-25  New signal results are read on the right trading day
+0.1021.1  2026-12-25  A company's first results are sourced under its page
+0.1021.0  2026-12-25  Markets, holdings and chart counts say what they mean
+0.1020.0  2026-12-25  Holdings in two currencies are sized together
+0.1019.0  2026-12-25  Where a company sits, on the stock page
+0.1018.1  2026-12-25  Two stock page rows that could go missing
+0.1018.0  2026-12-25  Everything older, on the stock page
+0.1017.0  2026-12-25  The stock page shows a company's newest dividend
+0.1016.0  2026-12-25  Big investors on the stock page
+0.1015.0  2026-12-25  Investors, Calendar, the wire and Learn say where their figures are from
+0.1014.0  2026-12-25  Practice, Charts, Compare and Track Record say whose prices they use
+0.1013.2  2026-12-25  Results show on the first visit, and contracts keep every word
+0.1013.1  2026-12-25  What moved your portfolio now says what the S&P 500 did that day
+0.1013.0  2026-12-25  Portfolio: Needs a look
+0.1012.0  2026-12-25  Portfolio shows how healthy each company is
+0.1011.1  2026-12-25  Lyra can tell when a sale was saved twice
+0.1011.0  2026-12-25  A pretend trade's result is always for the right day
+0.1010.0  2026-12-25  Portfolio: what you bought and sold, on your line
+0.1009.0  2026-12-25  Look around: a sample to explore, and one switch to your own holdings
+0.1008.1  2026-12-25  A stop or target is not called wrong while you type it
+0.1008.0  2026-12-25  Themes this week, on Home
+0.1007.1  2026-12-25  Themes this week names its source
+0.1007.0  2026-12-25  Ones to watch: contracts and company insiders
+0.1006.0  2026-12-25  Home: Next for you
+0.1005.0  2026-12-25  New this week, on Home
+0.1004.0  2026-12-25  Biggest moves in what Lyra scans, as bars
+0.1003.0  2026-12-25  Portfolio: a small chart for each holding
+0.1002.1  2026-12-25  Lyra's health page says why its shared cache is down
+0.1002.0  2026-12-25  The goal message never leaves a fall in sales unsaid
+0.1001.2  2026-12-25  The road to your goal says whose figures it is drawn from
+0.1001.1  2026-12-25  See how wide the road to your goal has spread before
+0.1001.0  2026-12-25  The goal message can say how far a company has already run
+0.1000.1  2026-12-25  Daily exchange rates from the European Central Bank
+0.1000.0  2026-12-25  Ask opens on the question you tapped
+0.999.0  2026-12-25  Ask about the card you are reading
+0.998.0  2026-12-25  Every link and button checked each night
+0.997.0  2026-12-25  Quantum computing, in ten parts you can open
+0.996.0  2026-12-25  Cybersecurity, in ten parts you can open
+0.995.0  2026-12-25  Did stronger flags pay?
+0.994.0  2026-12-25  Candles on the stock page
+0.993.0  2026-12-25  Every stock as a dot
+0.992.0  2026-12-25  The stock page names the close its score counts to
+0.991.0  2026-12-25  Home, Portfolio, Watchlist and Saved say where their figures are from
+0.990.0  2026-12-25  See what a company keeps from each $1 of sales
+0.989.1  2026-12-25  The same footnote is said once
+0.989.0  2026-12-25  Is it the stock, or is everything rising?
+0.988.1  2026-12-25  Signing in again straight after Sign out
+0.988.0  2026-12-25  How they connect
+0.987.0  2026-12-25  The market and your holdings as a map
+0.986.1  2026-12-25  Set a goal and see the growth it needs
+0.986.0  2026-12-25  Watchlist and Saved date each figure by its own day
+0.985.0  2026-12-25  Set-up, Full read and Stored data give each date its true meaning
+0.984.0  2026-12-25  Plan, Track Record, Practice and Models give each figure its own day
+0.983.0  2026-12-25  The stock page gives a price its own day
+0.982.0  2026-12-25  Awards, Small companies, Themes, Flows and Findings say what each date is
+0.981.0  2026-12-25  How far you are below your peak
 0.980.3  2026-12-25  The stock page can say who runs a company, and who is buying and selling
 0.980.2  2026-12-25  The stock page can say what a company does
 0.980.1  2026-12-25  What is new says what a contract bought, and shows results by itself
@@ -1731,7 +1798,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1408 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1475 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

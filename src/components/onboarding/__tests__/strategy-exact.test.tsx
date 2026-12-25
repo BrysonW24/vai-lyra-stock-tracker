@@ -36,13 +36,13 @@ describe('the three questions', () => {
   it('asks how often, the approach and how much volatility, with the render\'s icons and Close', () => {
     render(<Page onNext={() => {}} />);
     expect(screen.getByRole('heading', { level: 1, name: 'How often will you trade?' })).toBeTruthy();
-    expect(screen.getByText('How you pick a name · 1 of 3')).toBeTruthy();
+    expect(screen.getByText('How you pick a name · Question 1 of 3')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
     expect(icons()).toEqual(['lucide-zap', 'lucide-calendar', 'lucide-hourglass']);
 
     tap('Weekly');
     expect(screen.getByRole('heading', { level: 1, name: 'What’s your approach?' })).toBeTruthy();
-    expect(screen.getByText('How you pick a name · 2 of 3')).toBeTruthy();
+    expect(screen.getByText('How you pick a name · Question 2 of 3')).toBeTruthy();
     expect(lines()).toEqual([['Slow and steady', 'Add a little, often'], ['Ride momentum'], ['Active day trading']]);
     expect(icons()).toEqual(['lucide-sprout', 'lucide-waves', 'lucide-clock']);
 
