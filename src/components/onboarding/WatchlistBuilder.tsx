@@ -79,7 +79,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                     {item.lastPrice != null && (
                       <span data-price className="font-mono text-[12px] tabular-nums text-ink-2">
                         {formatPrice(item.lastPrice, item.currency)}
-                        {item.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(item.priceAsOf)}</span>}
+                        {item.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(item.priceAsOf, item.symbol)}</span>}
                       </span>
                     )}
                     <button
