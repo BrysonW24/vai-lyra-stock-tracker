@@ -947,6 +947,9 @@ export function TickerRow({
   picked = false,
 }: TickerRowProps) {
   const why = shownReasons(reasons);
+  // A row with only a figure beside its symbol: the symbol keeps its whole width, and where both do not fit the day of
+  // the move goes to a second line.
+  const symbolWhole = Boolean(subTone) && score === undefined && !company && !spark;
   const figure =
     score !== undefined ? (
       sub ? (
@@ -958,7 +961,7 @@ export function TickerRow({
         <ScoreChip score={score} strongAt={strongAt} watchAt={watchAt} word={word} />
       )
     ) : subTone ? (
-      <span className="shrink-0 text-right font-mono tabular-nums">
+      <span className={`${symbolWhole ? 'shrink' : 'shrink-0'} text-right font-mono tabular-nums`}>
         <span className="block text-body font-semibold text-ink">{value}</span>
         {sub ? <span className={`block text-sub font-semibold ${TONE[subTone]}`}>{sub}</span> : null}
       </span>
@@ -1046,7 +1049,7 @@ export function TickerRow({
   const inside = (
     <>
       <LogoTile symbol={symbol} name={company} />
-      <span className="min-w-0 flex-1">
+      <span className={`flex-1 ${symbolWhole ? 'min-w-min' : 'min-w-0'}`}>
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
         {note}

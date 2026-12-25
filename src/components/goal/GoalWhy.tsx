@@ -115,7 +115,7 @@ function SharesCard({ path, shares, today, rows }: { path: PathNow; shares: Shar
           <TickerRow
             key={symbol}
             symbol={symbol}
-            note={<span data-share-change className="block text-sub tabular-nums text-ink-2">{figure}</span>}
+            note={<span data-share-change className="block whitespace-nowrap text-sub tabular-nums text-ink-2">{figure}</span>}
             value={soldOn === null ? (row?.price ?? '-') : 'Sold'}
             sub={soldOn === null ? (row?.move ?? 'Move not read') : dayWords(soldOn, today)}
             subTone={row?.tone ?? 'flat'}
