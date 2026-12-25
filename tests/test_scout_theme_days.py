@@ -36,6 +36,7 @@ def stored(source: str, published: str, created: str, title: str = "A story") ->
 class _Query:
     def __init__(self, client, table):
         self.client, self.table, self.tests, self.keys, self.bounds, self.write = client, table, [], [], None, None
+        self.change = None
 
     def select(self, columns):
         return self
@@ -48,6 +49,14 @@ class _Query:
 
     def gte(self, column, value):
         return self._where(lambda row: row[column] is not None and row[column] >= value)
+
+    def is_(self, column, value):
+        assert value == "null"
+        return self._where(lambda row: row[column] is None)
+
+    def update(self, values, returning=None):
+        self.change = values
+        return self
 
     def in_(self, column, values):
         return self._where(lambda row: row[column] in values)
@@ -86,6 +95,11 @@ class _Query:
                     held.append({"stories": None, "themes": {}, "lists": None, "recounted": False, **row})
                 elif not keep:
                     old.update(row)
+            return SimpleNamespace(data=[])
+        if self.change:
+            for row in held:
+                if all(test(row) for test in self.tests):
+                    row.update(self.change)
             return SimpleNamespace(data=[])
         rows = sorted((r for r in held if all(test(r) for test in self.tests)), key=lambda r: [r[k] for k in self.keys])
         return SimpleNamespace(data=rows[slice(*self.bounds)] if self.bounds else rows)
@@ -251,33 +265,64 @@ def test_changed_lists_recount_what_is_stored_and_keeps_which_days_were_really_r
     assert (row["stories"], row["lists"], row["recounted"]) == (1, LISTS, False)
 
 
-def test_a_long_stop_is_made_good_by_adding_days_and_never_by_changing_a_saved_one(caplog):
+def test_a_long_stop_is_made_good_and_a_saved_number_is_never_changed(caplog):
     caplog.set_level(logging.INFO)
+
+    def row(day, source, stories):
+        return {"day": day, "source_id": source, "newest_on": day, "stories": stories, "themes": {},
+                "lists": None if stories is None else LISTS, "recounted": False}
+
     client = _Client(
         stories=[
-            stored(CISA, "2026-12-08", "2026-12-08"),  # its day has a saved total already
+            stored(CISA, "2026-12-07", "2026-12-07"),  # its day's total is saved without it
+            stored(ROBOHUB, "2026-12-08", "2026-12-08"),  # its day has a saved row, and Robohub was not marked read
             stored(NASA, "2026-12-09", "2026-12-09"),  # its day was marked read and never counted
             stored(NASA, "2026-12-10", "2026-12-10", "NASA awards launch services contract for lunar lander"),
             stored(NASA, "2026-12-11", "2026-12-12"),  # read on the 12th; nothing says anyone read on the 11th
             stored(NASA, "2026-09-20", "2026-09-20"),  # further back than stories are kept
         ],
         days=[
-            {"day": "2026-12-08", "source_id": NASA, "newest_on": "2026-12-08", "stories": 5, "themes": {}, "lists": LISTS, "recounted": False},
-            {"day": "2026-12-09", "source_id": NASA, "newest_on": "2026-12-09", "stories": None, "themes": {}, "lists": None, "recounted": False},
+            row("2026-12-07", NASA, 5), row("2026-12-07", td.ALL_FEEDS, 5), row("2026-12-07", CISA, None),
+            row("2026-12-08", NASA, 3), row("2026-12-08", td.ALL_FEEDS, 3),
+            row("2026-12-09", NASA, None), row("2026-12-09", CISA, None),
         ],
     )
-    saved = copy.deepcopy(client.tables[td.TABLE])
+    saved = copy.deepcopy(client.tables[td.TABLE][:5])
     today = [item(NASA, "2026-12-24T09:00:00+00:00")]
     client.store(today, "2026-12-24")
-    assert td.record(client, today, NOW, count=True, held_days=90) == 4  # today and the missed day, each with its total
-    assert client.tables[td.TABLE][:2] == saved
-    older = {(r["day"], r["source_id"]): (r["stories"], r["themes"], r["recounted"]) for r in client.tables[td.TABLE][2:] if r["day"] < "2026-12-18"}
-    assert older == {("2026-12-10", source): (1, {"space-economy": 1}, True) for source in (NASA, td.ALL_FEEDS)}
-    assert "added 1 (2026-12-10); left missing 80" in caplog.text and "left empty 1" in caplog.text
-    # The next night finds nothing more to add, and changes nothing it added.
+    # Today and its total, the added day and its total, and the empty day's two counts and its total.
+    assert td.record(client, today, NOW, count=True, held_days=90) == 7
+    assert client.tables[td.TABLE][:5] == saved
+    counts = {(r["day"], r["source_id"]): (r["stories"], r["recounted"]) for r in client.tables[td.TABLE][5:] if r["day"] < "2026-12-18"}
+    assert counts == {
+        ("2026-12-09", NASA): (1, False), ("2026-12-09", CISA): (0, False), ("2026-12-09", td.ALL_FEEDS): (1, False),
+        ("2026-12-10", NASA): (1, True), ("2026-12-10", td.ALL_FEEDS): (1, True),
+    }
+    assert client.day("2026-12-10", NASA)["themes"] == {"space-economy": 1}
+    assert client.day("2026-12-09", CISA)["lists"] == LISTS  # the table refuses a count without its lists
+    assert "added 1 (2026-12-10); empty counts filled on 1 (2026-12-09); left missing 79" in caplog.text
+    assert "empty counts left 1" in caplog.text
+    # The next night finds nothing more to do, and changes nothing.
     before = copy.deepcopy(client.tables[td.TABLE])
     assert td.record(client, today, NOW, count=True, held_days=90) == 2
     assert client.tables[td.TABLE] == before
+
+
+def test_a_count_saved_while_the_empty_ones_are_filled_is_left_as_it_is(monkeypatch):
+    empty = {"newest_on": "2026-12-09", "stories": None, "themes": {}, "lists": None, "recounted": False}
+    client = _Client(
+        stories=[stored(NASA, "2026-12-09", "2026-12-09")],
+        days=[{**empty, "day": "2026-12-09", "source_id": NASA}],
+    )
+    read_stories = td.stored_stories
+
+    def meanwhile(*args):
+        client.day("2026-12-09", NASA).update(stories=8, lists="2-other")
+        return read_stories(*args)
+
+    monkeypatch.setattr(td, "stored_stories", meanwhile)
+    td.add_missed_days(client, date(2026, 12, 24), held_days=90)
+    assert (client.day("2026-12-09", NASA)["stories"], client.day("2026-12-09", NASA)["lists"]) == (8, "2-other")
 
 
 def test_the_version_moves_when_any_list_does(monkeypatch):

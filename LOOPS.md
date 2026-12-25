@@ -697,8 +697,8 @@ NOTICE (every night)
   +-> scout_theme_days: stories per feed per day, by      theme_days.py (4 feeds; every
   |   theme, kept for good. Numbers only. No row = the    run marks who answered, the
   |   feed was not read, never a quiet day                nightly counts the last 7 days
-  |                                                       and adds older missed days it
-  |                                                       can prove were read, up to 90)
+  |                                                       and older missed days it can
+  |                                                       prove were read, up to 90)
   |
   +-> scout_company_days: stories that name a company,    company_days.py (the same 4 feeds
   |   per feed per day, kept for good. Numbers only.      and the same days; the nightly
