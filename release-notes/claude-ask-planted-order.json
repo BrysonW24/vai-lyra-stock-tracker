@@ -1,0 +1,7 @@
+{
+  "title": "Ask shows the real headline",
+  "highlights": [
+    "When a post tries to give Lyra orders, Ask now leaves it out and shows the company's real news instead."
+  ],
+  "bump": "patch"
+}
