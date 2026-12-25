@@ -10,7 +10,8 @@ this runbook described a second "monorepo" copied across by hand; that flow is g
 Two facts shape everything below:
 
 1. **`main` is protected.** A ruleset on GitHub (`main-protection`) guards it, so code reaches `main`
-   through a pull request and its checks, never a direct push.
+   through a pull request, never a direct push. GitHub does not require the checks to be green; that
+   is our own rule.
 2. **A merge deploys nothing.** The Vercel project is deliberately not connected to git
    (`scripts/deploy-solo.mjs`, `.github/workflows/sync-solo-branch.yml`). The live site moves only when
    a person runs the deploy command in section 3.
@@ -71,9 +72,10 @@ Failure mode that WILL break a deploy: a single invalid JSON line in any `conten
 
 - **Deploy Smoke** (`.github/workflows/deploy-smoke.yml`) starts on every push of shippable code to
   `main`. It waits for the live site to serve that commit's version, probes the public addresses, then
-  opens the pages a reader lands on in a real browser. Because a merge deploys nothing, it keeps
-  waiting until the deploy command has been run; a red there with a healthy site on the older version
-  means the deploy has not happened yet.
+  opens the pages a reader lands on in a real browser. It compares version numbers.
+  A merge whose note is not stamped yet passes at once, because the number has not moved: that green
+  does not mean the code is live. After the stamp it waits for the deploy, and goes red once `main`
+  has been ahead for 45 minutes.
 - **No Dead Ends** (`.github/workflows/no-dead-ends.yml`) walks the live version every night and
   reports any dead end.
 - The post-deploy checklist in section 7.
@@ -162,7 +164,7 @@ Two options, fastest first:
 |---|---|---|
 | Invalid JSONL line in `content/` | The build fails in `prebuild` with `content: <file>:<line> invalid JSON` | Fix the named line in a pull request, then deploy again |
 | A release note still waiting | The Production build stops in `prebuild` with `release note(s) not yet stamped` | `npm run release:stamp`, merge the pull request it opens, deploy again |
-| Merged but not deployed | Deploy Smoke keeps waiting; the live site is healthy on the older version | Run the deploy command (section 3) |
+| Stamped but not deployed | After the stamp, Deploy Smoke waits, then goes red after 45 minutes; the live site is healthy on the older version | Run the deploy command (section 3) |
 | Solo left behind | The Solo site serves an older version than Production | `npm run deploy:solo` |
 | Forgot Vercel env after rotation | Webhooks 401 everything / sends become `demo_logged` | Both are fail-safe defaults; set the env vars and redeploy |
 | Worker scans nothing | Actions run green but no new rows | Expected outside market hours (guard) or with no secrets; check `FORCE_SCAN` and `ENABLE_MARKET_HOURS_GUARD` |
