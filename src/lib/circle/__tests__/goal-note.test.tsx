@@ -163,6 +163,10 @@ describe('how long it is', () => {
   it('gives the score only when there is no test to say it is a strong setup', () => {
     expect(text()).not.toContain('Lyra score');
     expect(text(withIdea({ reasons: [reasons[0]!] }))).toContain('• Lyra score 74 of 100, a strong setup (Yahoo Finance, 23 Dec)');
+    // A printed score says once which prices it is from; a message without one does not.
+    const hourly = "Scores here use hourly prices. The app's use daily prices, so they can differ.";
+    expect(text(withIdea({ reasons: [reasons[0]!] })).split(hourly)).toHaveLength(2);
+    expect(text()).not.toContain(hourly);
   });
 
   it('says a shared close once, and each close where it differs', () => {

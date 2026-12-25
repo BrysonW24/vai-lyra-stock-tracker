@@ -493,7 +493,9 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   const closeOf = (d: Dated | null) => (d && !one ? ` (${esc(d.source.trim())}, ${short(d.on)} close)` : '');
   const top = [head, [`${standing.text}${closeOf(standing.close)}.`, standing.then].filter(Boolean).join(' ')];
   const owed = depositLines(input.deposit, date);
-  const end = [...(one ? [`Prices: ${esc(closes[0]!.source.trim())}, ${dayLabel(closes[0]!.on)} close`] : []), foot];
+  // The score is the hourly scan's, and its stock page shows one from daily prices.
+  const scores = pick?.why.some((l) => l.text.startsWith('Lyra score ')) ? [SCORE_FROM_HOURLY] : [];
+  const end = [...scores, ...(one ? [`Prices: ${esc(closes[0]!.source.trim())}, ${dayLabel(closes[0]!.on)} close`] : []), foot];
   if (!pick) {
     // At a weekend nobody looks for one, so it does not say that there was nothing.
     const why = shut && input.ideas?.length !== 0 ? '🌙 Markets are shut for the weekend, so there is no company today.' : known ? '💡 Nothing new worth a look today.' : '💡 Lyra could not look for a company today.';

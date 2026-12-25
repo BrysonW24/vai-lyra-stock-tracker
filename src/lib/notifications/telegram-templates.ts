@@ -13,6 +13,7 @@
  * real alert. Every interpolated value goes through escapeHtml(), and only the tags Telegram
  * actually supports are emitted - see https://core.telegram.org/bots/api#html-style.
  */
+import { SCORE_FROM_HOURLY } from '@/lib/score-words';
 import { isReaderLevel } from './router';
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
 import { RESEARCH_SUFFIX, withoutResearchLine } from './templates';
@@ -223,6 +224,13 @@ function actionLine(event: NotificationEvent): string {
   }
 }
 
+/** The scanner's own messages, whose scores come from the hourly scan. A practice order's figures are the app's. */
+const SCANNED_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>(['signal_alert', 'signal_followup', 'daily_digest', 'weekly_report']);
+
+/** "78/100" or "score 78", in the words the message prints. */
+const printsScore = (event: NotificationEvent): boolean =>
+  SCANNED_TYPES.has(event.type) && /\b\d{1,3}\/100\b|\bscore:? \d/i.test(`${event.title}\n${event.body}`);
+
 /**
  * Render the Telegram message for an event. Layout:
  *
@@ -234,6 +242,8 @@ function actionLine(event: NotificationEvent): string {
  *   body
  *
  *   <code>███████░░░</code> 71/100    <- relevance, made visual
+ *
+ *   Scores here use hourly prices...  <- once, where a scanned score is printed
  *
  *   💡 <b>Why</b>                     <- provenance, always present
  *   trigger reason
@@ -299,6 +309,7 @@ export function buildTelegramTextForEvent(
   const action = actionLine(event);
   const url = safeUrl(event.url);
   const link = url ? `🔗 <a href="${escapeHtml(url)}">Open in Lyra</a>` : '';
+  const hourly = printsScore(event) ? escapeHtml(SCORE_FROM_HOURLY) : '';
   const suffix = SIGNAL_LIKE_TYPES.has(event.type) ? `<i>${RESEARCH_SUFFIX}</i>` : '';
 
   // Blockquote gives the provenance a real indent bar - it reads as a citation, which is
@@ -309,7 +320,7 @@ export function buildTelegramTextForEvent(
   const footer = [evidence, link].filter(Boolean).join('  ·  ');
 
   // Everything except the body is fixed cost; the body gets whatever budget is left.
-  const fixed = [head, title, framingLine, meter, why, footer, action, suffix].filter(Boolean);
+  const fixed = [head, title, framingLine, meter, hourly, why, footer, action, suffix].filter(Boolean);
   const fixedLength = fixed.reduce((sum, block) => sum + block.length + 2, 0);
   const bodyBudget = TELEGRAM_MESSAGE_LIMIT - fixedLength;
   const rawBody = suffix ? withoutResearchLine(event.body) : event.body.trim();
@@ -319,6 +330,7 @@ export function buildTelegramTextForEvent(
     [head, title, framingLine].filter(Boolean).join('\n'),
     meter,
     body,
+    hourly,
     why,
     action,
     [footer, suffix].filter(Boolean).join('\n'),

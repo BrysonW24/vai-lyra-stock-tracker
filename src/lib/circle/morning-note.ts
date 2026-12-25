@@ -13,6 +13,7 @@ import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import { SCORE_FROM_HOURLY } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { dayChangeSince, type InstrumentMove, type TechPulse, type WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
@@ -365,8 +366,8 @@ function economy(indicators: readonly EconomyIndicator[] | undefined): Section |
 /** The sections in messages. A break falls between two sections, and inside one only when it is longer than a message by itself. */
 function pack(parts: Section[][], intro: string): Array<Section[]> {
   const size = (sections: Section[]) => visibleText(sections.map(render).join('\n\n')).length;
-  // The heading, the opening words and the footer, whichever message they land in.
-  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - 60;
+  // The heading, the opening words, the line about the scores and the footer, whichever message they land in.
+  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - SCORE_FROM_HOURLY.length - 60;
   const all = parts.flat();
   if (size(all) <= room) return [all];
   return parts.flatMap((sections) => {
@@ -388,6 +389,9 @@ function split(section: Section, room: number): Section[] {
   return pieces;
 }
 /** The sections as messages: the title and the opening words on the first, the link and the footer on the last. */
+/** " · score 71", as scored(), standing() and the setup rows print it. Every one is the hourly scan's. */
+const SCORED = / · score \d/;
+
 export function inMessages(name: string, emoji: string, date: string, intro: string, parts: Section[][], app: string): MorningNote {
   const messages = pack(parts, intro);
   const title = `${emoji} ${bold(name)} · ${esc(dayLabel(date))}`;
@@ -398,6 +402,7 @@ export function inMessages(name: string, emoji: string, date: string, intro: str
       [
         [messages.length > 1 && i > 0 ? `${title} · ${i + 1} of ${messages.length}` : title, i === 0 ? intro : ''].filter(Boolean).join('\n'),
         ...sections.map(render),
+        ...(sections.some((s) => s.lines.some((line) => SCORED.test(line))) ? [esc(SCORE_FROM_HOURLY)] : []),
         ...(i === messages.length - 1 ? [open] : []),
       ].join('\n\n'),
     ),
