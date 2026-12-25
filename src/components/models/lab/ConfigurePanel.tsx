@@ -157,7 +157,8 @@ function SheetLabel({ children, clear }: { children: string; clear?: () => void 
 
 /**
  * What is left at each point for this question, counted by the run itself over data already loaded, so it always
- * matches what Run then shows. A question no company fits, or one that cannot be counted, says so and draws no bars.
+ * matches what Run then shows. A market no run covers yet, a question none of them fits, or one that cannot
+ * be counted says which it is and draws no bars.
  */
 function QuestionFunnel({ config, data, model }: { config: LabConfig; data: RunData; model: LabModel }) {
   const summary = useMemo(() => {
@@ -170,9 +171,11 @@ function QuestionFunnel({ config, data, model }: { config: LabConfig; data: RunD
   }, [config, data]);
   const title = `What this question leaves${summary?.illustrative ? ' · sample set' : ''}`;
   if (!summary || summary.reviewed === 0) {
+    const market = marketFor(config.market);
+    const none = market.live ? 'No company fits this question.' : `Model Lab does not cover this market yet: ${market.label}.`;
     return (
       <ListCard title={title} titleLook="label">
-        <li className="pb-[12px] text-sub text-ink-2">{summary ? 'No company fits this question.' : 'This could not be counted.'}</li>
+        <li className="pb-[12px] text-sub text-ink-2">{summary ? none : 'This could not be counted.'}</li>
       </ListCard>
     );
   }

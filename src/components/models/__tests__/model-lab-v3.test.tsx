@@ -6,6 +6,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelLab } from '../ModelLab';
+import { ConfigurePanel } from '../lab/ConfigurePanel';
 import { RunTimeline, STEP_MS } from '../lab/RunTimeline';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import { buildRun, RECOMMENDED_CONFIG, type RunData } from '@/lib/models/lab';
@@ -67,6 +68,17 @@ describe('the way in', () => {
     fireEvent.change(ticker, { target: { value: 'ZZZZ' } });
     expect(leaves()).toBe('What this question leaves · sample setNo company fits this question.');
     expect(plain(screen.getByText('Change the question').closest('button'))).toBe('Change the questionZZZZ');
+  });
+
+  it('says when no run covers the market yet, and never that no company there fits', () => {
+    for (const modelKey of ['emerging', 'oversold']) {
+      const config = { ...RECOMMENDED_CONFIG, modelKey, market: 'au' };
+      const data = { signals: [], tickers: [], ew: DEMO_QUEUE, watchlist: [], portfolio: [], generatedFrom: 'demo' } as unknown as RunData;
+      render(<ConfigurePanel config={config} data={data} onChange={() => {}} onRun={() => {}} changing={false} onChanging={() => {}} />);
+      expect(leaves()).toContain('Model Lab does not cover this market yet: Australia');
+      expect(leaves()).not.toContain('fits');
+      cleanup();
+    }
   });
 
   it('says so when it cannot be counted, and still lets the run say where it stops', () => {
