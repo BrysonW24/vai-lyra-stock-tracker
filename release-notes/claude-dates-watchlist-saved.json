@@ -1,8 +1,0 @@
-{
-  "title": "Watchlist and Saved date each figure by its own day",
-  "highlights": [
-    "A watched name's move carries its own day, even when its price came from a different scan.",
-    "Saved keeps the day a price was from when you save a name.",
-    "While a market is open, Saved says which close the score counts to."
-  ]
-}
