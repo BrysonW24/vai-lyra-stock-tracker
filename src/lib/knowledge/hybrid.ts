@@ -10,7 +10,7 @@
  * the vector rerank evolve independently. buildHybridKnowledgeBlock is a drop-in for the chat route.
  */
 import knowledgeData from '@/lib/generated/knowledge.json';
-import { retrieveKnowledge, type KnowledgeChunk, type KnowledgeHit } from './retrieve';
+import { guideTitle, retrieveKnowledge, type KnowledgeChunk, type KnowledgeHit } from './retrieve';
 import { buildVectorIndex, vectorizeQuery, cosine, type VectorIndex } from './vectorize';
 
 const CHUNKS: KnowledgeChunk[] = (knowledgeData as { chunks: KnowledgeChunk[] }).chunks;
@@ -83,7 +83,7 @@ export function buildHybridKnowledgeBlock(query: string): string {
   if (hits.length === 0) return '';
 
   const lines: string[] = [
-    'KNOWLEDGE (part of your grounded context - facts from Lyra\'s own documentation; use ONLY if relevant to the question, and name the source doc when you draw on it):',
+    'KNOWLEDGE (part of your grounded context - facts from Lyra\'s own documentation; use ONLY if relevant to the question, and when you draw on one name the guide by its title, never a file name or path):',
   ];
   let used = lines[0].length;
   for (const hit of hits) {
@@ -92,7 +92,7 @@ export function buildHybridKnowledgeBlock(query: string): string {
       const cut = text.lastIndexOf(' ', MAX_CHUNK_CHARS);
       text = `${text.slice(0, cut > 0 ? cut : MAX_CHUNK_CHARS)} ...`;
     }
-    const entry = `[${hit.source} - ${hit.heading}] ${text}`;
+    const entry = `[${guideTitle(hit)} - ${hit.heading}] ${text}`;
     if (used + entry.length > MAX_BLOCK_CHARS) break;
     lines.push(entry);
     used += entry.length;

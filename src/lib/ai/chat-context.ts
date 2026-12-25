@@ -12,7 +12,7 @@ import type { EconomyRead } from '@/lib/economy/types';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
-import type { DashboardData, SignalRow } from '@/types/scanner';
+import type { DashboardData, PortfolioHolding, SignalRow } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SAMPLE_MACRO_LINE, catalystListLines, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { dataSourceWords } from '@/lib/data-source-words';
@@ -353,8 +353,15 @@ function soloMarketLines(close: CloseSetups | null): string[] {
   ];
 }
 
-const signalLine = (s: SignalRow) =>
-  `- ${s.symbol}: ${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`;
+const signalLine = (s: SignalRow, first = '') =>
+  `- ${s.symbol}: ${first}${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`;
+
+/** What a holding is worth, its gain and its weight, in the words both HOLDINGS and the line of a name asked about use. */
+function holdingFigures(h: PortfolioHolding, cardOwnsBook: boolean): string {
+  const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
+  const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
+  return `${cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`}${weight}`;
+}
 
 /** The day's move with its day, then the reasons its card shows, from the same function, so Ask and the card agree. */
 function moveAndReasons(s: SignalRow, solo: boolean): string {
@@ -366,16 +373,22 @@ function moveAndReasons(s: SignalRow, solo: boolean): string {
 /**
  * The scan row of each name the question is about. TOP SIGNALS is only the eight highest, so any other scanned
  * name reached the model with no score at all, and it gave another figure about that name as its score.
+ * A name the reader holds starts with their own figures: "How is my holding doing?" was answered from this line with
+ * the score alone. `held` is their saved book, never the sample one; a book kept on the device has its own block.
  */
-function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean): string[] {
+function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean, held: PortfolioHolding[], cardOwnsBook: boolean, deviceNames: string[]): string[] {
   const rows = asked.flatMap((symbol) => signals.find((s) => s.symbol === symbol) ?? []);
   if (rows.length === 0) return [];
+  const mine = new Map(onePerName(held).map((h) => [h.symbol, h]));
   return [
     "NAMES ASKED ABOUT, OR WHOSE PAGE IS OPEN (this score is the one on the name's own page and on the card under your answer; no other figure out of 100 is its score):",
     ...rows.map((s) => {
       const parts = buildScoreBreakdown(s.scoreBreakdown).filter((part) => part.value !== null);
-      return `${signalLine(s)}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}. ${moveAndReasons(s, solo)}`;
+      const holding = mine.get(s.symbol);
+      return `${signalLine(s, holding ? `the reader holds it, ${holdingFigures(holding, cardOwnsBook)}, ` : '')}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}. ${moveAndReasons(s, solo)}`;
     }),
+    ...(rows.some((s) => mine.has(s.symbol)) ? ['When asked how a holding is doing, say first how it has done since they bought it, from its line here, and then its score.'] : []),
+    ...(rows.some((s) => deviceNames.includes(s.symbol)) ? ['When asked how a holding is doing, say first what SOLO DEVICE DATA gives on it, if it is listed under HOLDINGS there, and then its score.'] : []),
     "A name with reasons is one to watch: Home's Ones to watch list and its own page show those reasons, so give them when asked why it is there. Lyra does not know why a price moved: give the move, say so, and never say a dated item caused it.",
   ];
 }
@@ -474,11 +487,8 @@ export function buildGrounding(
     if (noCost) lines.push(`${noCost} Say so when you state a gain.`);
     for (const h of onePerName(data.portfolio).slice(0, 12)) {
       const sig = sigBy.get(h.symbol);
-      const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
-      const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
-      const value = cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`;
-      lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, ${scorePhrase(sig.score, sig.scoreDelta)}, ${plainStatus(sig.status)}` : ''}`);
+      lines.push(`- ${h.symbol}: ${holdingFigures(h, cardOwnsBook)}${unscanned}${sig ? `, ${scorePhrase(sig.score, sig.scoreDelta)}, ${plainStatus(sig.status)}` : ''}`);
     }
   } else {
     lines.push(unseen ? 'HOLDINGS: not known, because this reader is not signed in and Lyra cannot see an account (never say they hold nothing).' : 'HOLDINGS: none added.');
@@ -507,7 +517,7 @@ export function buildGrounding(
   for (const s of topSignals) {
     lines.push(signalLine(s));
   }
-  lines.push(...askedNameLines(data.signals, asked, soloMode));
+  lines.push(...askedNameLines(data.signals, asked, soloMode, data.mode === 'supabase' && !soloMode ? data.portfolio : [], cardOwnsBook, deviceNames));
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
   // prime list below is a stricter subset; "which names are strong" is answered from THIS list.
