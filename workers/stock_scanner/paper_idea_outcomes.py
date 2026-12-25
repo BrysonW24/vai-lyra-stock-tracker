@@ -4,8 +4,9 @@ Did the idea behind a pretend buy pay? The price move from the buy to the close 
 134). The days are counted from the day the price is from: a buy on a Sunday uses Friday's close, so
 Monday is its first day. Rides the nightly outcome job and measures the way recorded calls are measured (call_outcomes.py).
 
-The share and the index are kept together or not at all, so the two are always over the same days. A buy whose index
-price was never read has nothing to set beside it, and keeps the share's result alone.
+The share's result is kept as soon as its own day was read. The index's is over exactly the same two days: when its
+price for that day was not read it stays empty, never nought, and is filled in on a later night without touching the
+share's. It is never kept before the share's.
 
 A share sold since is still measured: the question is whether the idea paid, not what the reader made.
 A result once kept is never written again. What a person bought is private and these logs are public:
@@ -17,7 +18,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from typing import Any
 
-from workers.stock_scanner.call_outcomes import HORIZONS, PAGE, STILL_OPEN, History, YahooHistory, exchange_day, outcome_for
+from workers.stock_scanner.call_outcomes import HORIZONS, PAGE, History, YahooHistory, exchange_day, outcome_for
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.splits import quiet_source
 
@@ -26,6 +27,11 @@ LOGGER = get_logger("stock_scanner.paper_idea_outcomes")
 TABLE = "paper_trade_ideas"
 SHARE = tuple(f"return_{days}d" for days in HORIZONS)
 INDEX = tuple(f"index_return_{days}d" for days in HORIZONS)
+# Short of any of the share's results, or of any of the index's where there is a price to measure it from.
+STILL_OPEN = ",".join((
+    *(f"{share}.is.null" for share in SHARE),
+    *(f"and(index_entry_price.not.is.null,{index}.is.null)" for index in INDEX),
+))
 # The trade holds the same price. It is read too, because the idea's own copy is empty when the server could not write it.
 # The day that price is from is kept with the trade only.
 COLUMNS = ",".join(("paper_trade_id", "symbol", "bought_at", "entry_price", "index_symbol", "index_entry_price", *SHARE, *INDEX, "paper_trades(entry_price,price_day:signal_snapshot->>priceDay)"))
@@ -94,7 +100,7 @@ def label_pretend_buys(client: Any, history: History | None = None, now: datetim
         price = row.get("entry_price")
         if price is None:
             price = (row.get("paper_trades") or {}).get("entry_price")
-        # Read apart only so each is counted: neither is kept without the other.
+        # Read apart, so an unread index never holds back the share's own result.
         try:
             with quiet_source():
                 share = _returns(row["symbol"], price, row, history, now)
@@ -105,14 +111,10 @@ def label_pretend_buys(client: Any, history: History | None = None, now: datetim
                 index = _returns(row.get("index_symbol"), row.get("index_entry_price"), row, history, now)
         except Exception:  # noqa: BLE001 - counted, as above
             index_unread += 1
-        compared = bool(row.get("index_symbol")) and row.get("index_entry_price") is not None
-        update: dict[str, Any] = {}
-        for key, value in share.items():
-            if row.get(key) is not None or (compared and key not in index):
-                continue
-            update[key] = value
-            if compared:
-                update[f"index_{key}"] = index[key]
+        update = {key: value for key, value in share.items() if row.get(key) is None}
+        for key, value in index.items():
+            if row.get(f"index_{key}") is None and (key in update or row.get(key) is not None):
+                update[f"index_{key}"] = value
         if not update:
             continue
         client.table(TABLE).update({**update, "results_updated_at": now.isoformat()}).eq("paper_trade_id", row["paper_trade_id"]).execute()
