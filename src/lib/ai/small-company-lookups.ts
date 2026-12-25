@@ -348,7 +348,7 @@ export function buildLookups({ plan, data, reads, goalSaved, events, solo = fals
   if (plan.topics.includes('goal')) {
     const today = now.toISOString().slice(0, 10);
     const sourced = Object.fromEntries(Object.entries(reads.reasons ?? {}).map(([symbol, reasons]) => [symbol, sourcedWatchReasons(reasons)]));
-    const idea = goalSaved ? goalIdea({ data, sourced, history: reads.history?.strong_setup, events, today }) : null;
+    const idea = goalSaved ? goalIdea({ data, sourced, history: reads.history?.strong_setup, events, today, now }) : null;
     if (idea) {
       const { signal } = idea;
       read.add("The next idea on Home's goal card");

@@ -119,6 +119,11 @@ describe('what the lookups say', () => {
     expect(none).not.toContain('RDW');
   });
 
+  it('passes over a name whose price is too old to be tried, as Home does', () => {
+    const data = { ...demoDashboardData, mode: 'supabase' as const, signals: [{ ...row, priceDay: '2026-12-23' }], portfolio: [], watchlist: [] };
+    expect(look('What should I look at for my goal?', { data }).text).toContain('does not have an idea to show for today');
+  });
+
   it('never names a holding as the idea', () => {
     const data = { ...demoDashboardData, mode: 'supabase' as const, signals: [row], watchlist: [], portfolio: [{ ...demoDashboardData.portfolio[0]!, symbol: 'RDW' }] };
     expect(look('What should I look at for my goal?', { data }).text).not.toContain('RDW');
