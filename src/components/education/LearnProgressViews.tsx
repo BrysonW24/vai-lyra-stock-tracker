@@ -7,7 +7,8 @@ import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { LessonCard, LessonJourney, WeekDots } from '@/components/ScreenKitCards';
 import { ChipLinks, ConfirmSheet } from '@/components/ScreenKitForms';
 import { LEARN_PROGRESS_CHANGED, clearLearnProgress, doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
-import { TRACKS, lessonHref, trackHref, type Track } from '@/lib/lessons';
+import { LessonFigure } from '@/components/education/LessonFigure';
+import { TRACKS, lessonHref, lessonPicture, trackHref, type Track } from '@/lib/lessons';
 
 /**
  * This device's lesson progress, read after the page is on screen (the server cannot see it), so the
@@ -31,9 +32,8 @@ export function useLearnProgress(): LearnProgress | null {
 export const lessonsWord = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
 
 /**
- * Learn's Today card (learn-home.html): the next lesson not done on this device, where it sits in its
- * track as the kit's journey, and the screen's one button. Before this device is read it offers lesson
- * 1 of the first track, as on a first visit.
+ * Learn's Today card (learn-home-v3.html): the next lesson not done on this device, the lesson's own
+ * picture (its place in the track where it has none), and the screen's one button.
  */
 export function TodayCard() {
   const progress = useLearnProgress();
@@ -56,6 +56,8 @@ export function TodayCard() {
     );
   }
   const lesson = today.track.lessons[today.n - 1]!;
+  const picture = lessonPicture(lesson);
+  const first = progress !== null && lessonsLearned(progress) === 0;
   const lessons = today.track.lessons.map((each, index) => ({ name: each.title, done: Boolean(progress?.done[lessonKey(today.track.id, index + 1)]) }));
   return (
     <section aria-label="Today's lesson" className="terminal-panel rounded-panel">
@@ -67,11 +69,11 @@ export function TodayCard() {
         </p>
       </div>
       <div className="px-[16px]">
-        <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />
+        {picture ? <LessonFigure picture={picture} /> : <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />}
       </div>
       <div className="px-[16px] pb-[16px] pt-[8px]">
         <Action wide href={lessonHref(today.track.id, today.n)}>
-          Start today&apos;s lesson
+          {first ? 'Start lesson 1' : "Start today's lesson"}
         </Action>
       </div>
     </section>
