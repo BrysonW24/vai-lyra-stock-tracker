@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelLab } from '../ModelLab';
-import { RunTimeline } from '../lab/RunTimeline';
+import { RunTimeline, STEP_MS } from '../lab/RunTimeline';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import { buildRun, RECOMMENDED_CONFIG, type RunData } from '@/lib/models/lab';
 import { loadRuns } from '@/lib/models/lab-history';
@@ -147,6 +147,21 @@ describe('when something fails', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Run again' })[0]!);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('0 of 6 steps');
+  });
+
+  it('run again goes through the steps from the first before it says it stopped at the same one', () => {
+    vi.useFakeTimers();
+    stop();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Run again' })[0]!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Starting again')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('0 of 6 steps');
+    for (const name of ['Domain scores', 'Winner classifier', 'Past look-alikes']) {
+      expect(row(name)).toContain('Running');
+      act(() => { vi.advanceTimersByTime(STEP_MS); });
+    }
+    expect(plain(screen.getByRole('alert'))).toContain('The run stopped at step 3 of 6');
   });
 
   it('a run that cannot even count its companies stops at step 1 and says nothing was reached', () => {

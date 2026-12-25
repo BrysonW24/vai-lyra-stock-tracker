@@ -15,7 +15,7 @@ import type { ModelFamily, RunResult, RunStage, StageState } from '@/lib/models/
  * left; what is left, and whatever the page hands in as `children`, are on the right.
  */
 
-const STEP_MS = 420;
+export const STEP_MS = 420;
 
 export type TimelineMode = 'live' | 'completed';
 
@@ -225,7 +225,8 @@ const QUEUED = 'Queued - starts when the run reaches this step';
 export function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage; state: StageState | 'stopped' | 'not-run'; n: number; open: boolean; onToggle: () => void }) {
   const statusId = useId();
   const failed = state === 'stopped' || state === 'not-run';
-  const revealed = state !== 'queued' && !failed;
+  // A step being replayed towards the point where the run stopped has nothing to open to.
+  const revealed = state !== 'queued' && !failed && stage.output !== '';
   const name = (
     <>
       <span className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-blue-tint text-sub font-bold text-blue-info">{n}</span>{' '}
@@ -250,7 +251,7 @@ export function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage;
         }}
         aria-expanded={revealed ? open : undefined}
         aria-disabled={!revealed}
-        aria-describedby={!revealed ? statusId : undefined}
+        aria-describedby={state === 'queued' ? statusId : undefined}
         className="flex min-h-[52px] w-full items-center gap-[12px] py-1.5 text-left aria-disabled:cursor-default"
       >
         {name}

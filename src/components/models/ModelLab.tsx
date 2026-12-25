@@ -116,7 +116,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
   const [config, setConfig] = useState<LabConfig>(RECOMMENDED_CONFIG);
   const [run, setRun] = useState<RunResult | null>(null);
   // A run that could not be worked out: where it stopped, and when.
-  const [stopped, setStopped] = useState<{ run: RunStopped; family: 'radar' | 'ew'; at: string } | null>(null);
+  const [stopped, setStopped] = useState<{ run: RunStopped; family: 'radar' | 'ew'; at: string; again: boolean } | null>(null);
   const [nonce, setNonce] = useState(0);
   const [runMeta, setRunMeta] = useState<{
     id: string;
@@ -178,7 +178,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
     } catch (error) {
       if (!(error instanceof RunStopped)) throw error;
       console.error('Model Lab run stopped', error);
-      setStopped({ run: error, family: model.family, at: startedAt });
+      setStopped({ run: error, family: model.family, at: startedAt, again: view === 'run' });
       saveRun({
         id,
         at: startedAt,
@@ -326,7 +326,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
   if (view === 'run' && (run || stopped)) {
     return (
       <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
-        <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
+        <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl lg:max-w-none'}`}>
           <PageHeader title="Model Lab" sub="Models" onBack={backToLab} />
         </div>
         <div ref={runRef} tabIndex={-1} role="group" aria-label="The run" className="outline-none">
@@ -370,9 +370,10 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
               ) : null}
             </>
           ) : stopped ? (
-            <div className="mx-auto grid max-w-xl gap-3">
-              <StoppedRun key={nonce} stopped={stopped.run} family={stopped.family} stoppedAt={stopped.at} onRunAgain={onRun} />
-              {foot('A half run surfaces nothing · Research only ·')}
+            <div className="mx-auto max-w-xl lg:max-w-none">
+              <StoppedRun key={nonce} stopped={stopped.run} family={stopped.family} stoppedAt={stopped.at} onRunAgain={onRun} again={stopped.again}>
+                {foot('A half run surfaces nothing · Research only ·')}
+              </StoppedRun>
             </div>
           ) : null}
         </div>

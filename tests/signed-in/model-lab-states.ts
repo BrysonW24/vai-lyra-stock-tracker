@@ -57,7 +57,8 @@ const STATES: { name: string; open?: (page: Page) => Promise<void> }[] = [
     name: 'model-lab-run-stopped',
     open: async (page) => {
       await stopped(page);
-      await expect(page.getByRole('button', { name: 'Run again' })).toHaveCount(2);
+      // Under the notice and at the foot on a phone; once, under the steps, on a laptop.
+      await expect(page.getByRole('button', { name: 'Run again' })).toHaveCount(page.viewportSize()!.width >= 1024 ? 1 : 2);
     },
   },
   { name: 'model-lab-previous-none', open: previous },
