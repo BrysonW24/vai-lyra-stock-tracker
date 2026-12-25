@@ -60,6 +60,12 @@ describe('the stored news the messages choose from', () => {
     expect(told.match(/Micron lifts its outlook/g)).toHaveLength(1);
   });
 
+  it('takes only the stories naming the 15 from the published snapshot too', async () => {
+    const published = (headline: string, tickers?: string[]) => ({ headline, source: 'Wire', url: `https://x.test/${headline.length}`, published_at: at(5), tickers });
+    const io = { client: fakeSupabase({ news_items: [], ticker_news_map: [], news_tag_snapshot: [{ articles: [published('Okta rises', ['OKTA']), published('Nvidia and Okta rise', ['OKTA', 'NVDA']), published('Nobody named')] }] }) as never, headlines: async () => [], world: async () => { throw new Error('not read'); }, filings: async () => [] };
+    expect((await marketInputs(io, ms)).headlines?.map((story) => story.headline)).toEqual(['Nvidia and Okta rise']);
+  });
+
   it('gives a company outside the 15 no stored headline in the biggest moves', async () => {
     const day = Date.parse('2026-12-18T14:30:00Z') / 1000;
     const bars = (to: number) => ({ closes: [100, to], times: [day - 86_400, day], timezone: 'America/New_York', period: null });

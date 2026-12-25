@@ -98,6 +98,7 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
         persisted_count = 0
         hype_count = 0
         save_failures: list[str] = []
+        # Keep this off for now: with it on, ticker_news_map gets no new tags, so stock pages get no new stories of their own.
         snapshot_enabled = os.getenv("ENABLE_NEWS_TAG_SNAPSHOT") == "true"
         if provider.is_live:
             if snapshot_enabled and fetch_errors:

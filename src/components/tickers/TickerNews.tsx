@@ -1,7 +1,6 @@
 import { DataMark } from '@/components/phone/DataLabel';
 import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
-import { Sentences } from '@/components/Sentences';
 import { safeSourceUrl } from '@/components/SourceLink';
 import { storyHref } from '@/components/intelligence/story-words';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
@@ -27,7 +26,8 @@ export function newYorkTime(iso: string): string | null {
  * In the news on the stock page, as mockups/ticker-v3.html draws it (frame 1e): the three newest stories tagged
  * for the name, each with its outlet and when it came out in New York, each opening at the outlet. Only a real
  * web address is ever linked: a story stored with none, or with something that is not one, opens Lyra's own
- * story page instead. A company whose news was read and has no story says so, with the days read; the card is not
+ * story page instead. A company whose news was read and has no story it is sure of
+ * says that, with the days read (a name that is also a word, such as Snap, is missed in some headlines); the card is not
  * drawn for a name whose news was never read, or when there is no live feed; when the read failed it says so in one line with Try again. Sample stories
  * show only on the demo tour, each one marked; a live page never borrows them. The count of stories ("14 stories
  * today, usually 3") is not drawn: nothing keeps one yet.
@@ -57,7 +57,7 @@ export function TickerNews({ signal, news, newsSource, newsReadAt, pageMode }: T
       <div data-testid="ticker-news">
         <ListCard title={TITLE}>
           <li className="py-[12px] text-sub text-ink-2">
-            <Sentences plain headline={`No story Lyra read names ${signal.symbol} in the 7 days to ${read}, New York time.`} lines={['A story counts only when it names the company.']} />
+            Lyra found no story it could be sure is about {signal.symbol} in the 7 days to {read}, New York time.
           </li>
         </ListCard>
       </div>
