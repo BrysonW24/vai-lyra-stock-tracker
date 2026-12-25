@@ -1,0 +1,7 @@
+{
+  "title": "The company size choices say what is left out",
+  "bump": "patch",
+  "highlights": [
+    "Under the company size choices, one line now says that a company whose size is not certain is left out of them."
+  ]
+}
