@@ -7,11 +7,12 @@ name: Nightly Maintenance
 # held events, retry-once failed sends). Every job is demo-safe: with no secrets
 # configured each step no-ops cleanly.
 #
-# Four jobs, on purpose. Each one answers a different question, and one being red must never
+# Five jobs, on purpose. Each one answers a different question, and one being red must never
 # stop another from being asked:
 #   schema-drift     does production match the migrations, and is the database inside its budgets?
 #   maintain         did tonight's data loops run (workers, outcome labels, digest, delivery sweep)?
 #   emerging-winner  did the model's shadow-live loop run (score, mature outcomes, monitor)?
+#   daily-scores     did the companies scored once a day get tonight's score? (off by default)
 #   notify           if anything above failed, did a person hear about it?
 # Before this split one known failure (three unapplied tables) kept the whole run red for
 # 59 nights, and that single red hid a database 12 MB from its act-now line.
@@ -382,10 +383,28 @@ jobs:
           fi
           echo "Emerging Winner loop completed successfully."
 
+  # One score a weekday for companies outside the half-hourly scan (workers/daily_scores, migration 154).
+  # OFF until the repository variable ENABLE_DAILY_SCORES is 'true', which is the founder's. In its own job so
+  # a slow night here can never cost readers the digest or the winner loop.
+  daily-scores:
+    if: vars.ENABLE_DAILY_SCORES == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ENABLE_DAILY_SCORES: ${{ vars.ENABLE_DAILY_SCORES || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-worker
+      - name: Daily scores (one a company, written over each time)
+        run: python -m workers.daily_scores.main
+
   # One page per failed night, naming what failed. The old step lived inside `maintain` only -
   # so a schema-drift failure never paged at all - and read secrets that were never set.
   notify:
-    needs: [schema-drift, maintain, emerging-winner]
+    needs: [schema-drift, maintain, emerging-winner, daily-scores]
     if: ${{ failure() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -399,11 +418,13 @@ jobs:
           DRIFT: ${{ needs.schema-drift.result }}
           MAINTAIN: ${{ needs.maintain.result }}
           WINNER: ${{ needs.emerging-winner.result }}
+          DAILY: ${{ needs.daily-scores.result }}
         run: |
           bad=""
           [ "$DRIFT" != "success" ] && [ "$DRIFT" != "skipped" ] && bad="$bad schema-drift"
           [ "$MAINTAIN" != "success" ] && [ "$MAINTAIN" != "skipped" ] && bad="$bad maintain(workers/digest)"
           [ "$WINNER" != "success" ] && [ "$WINNER" != "skipped" ] && bad="$bad emerging-winner"
+          [ "$DAILY" != "success" ] && [ "$DAILY" != "skipped" ] && bad="$bad daily-scores"
           bad="${bad# }"
           if [ "$bad" = "schema-drift" ]; then
             echo "title=Lyra nightly: schema-drift ONLY (workers, digest and the winner loop passed)" >> "$GITHUB_OUTPUT"
@@ -416,7 +437,8 @@ jobs:
           detail: >-
             schema-drift=${{ needs.schema-drift.result }} (${{ needs.schema-drift.outputs.summary || 'no detail' }});
             maintain=${{ needs.maintain.result }} (failed workers: ${{ needs.maintain.outputs.failed || 'none' }});
-            emerging-winner=${{ needs.emerging-winner.result }} (failed steps: ${{ needs.emerging-winner.outputs.failed || 'none' }})
+            emerging-winner=${{ needs.emerging-winner.result }} (failed steps: ${{ needs.emerging-winner.outputs.failed || 'none' }});
+            daily-scores=${{ needs.daily-scores.result }}
           telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
           telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
           slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

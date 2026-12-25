@@ -5,7 +5,7 @@ import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligen
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
 import { crowdingWord, getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
 import { dayLabel } from '@/lib/local-day';
-import type { SignalRow } from '@/types/scanner';
+import type { MomentumRow } from '@/lib/daily-scores';
 import { knownScores } from '@/lib/score-words';
 
 /**
@@ -87,7 +87,7 @@ export function themeChipLabel(slug: string, name: string): string {
 }
 
 /** Scan scores by symbol, from real rows only: a sample row is not a market reading and never counts. */
-export function marketMomentum(signals: SignalRow[]): Record<string, number> {
+export function marketMomentum(signals: MomentumRow[]): Record<string, number> {
   return knownScores(signals.filter((signal) => !signal.sample));
 }
 
@@ -95,11 +95,14 @@ export function marketMomentum(signals: SignalRow[]): Record<string, number> {
  * The scan behind the price part of some research scores: "the Thu 24 Dec scan", or "the latest scan" when the rows
  * carry no shared day. Undefined when none of them has a price part, so the scores are the written research alone.
  */
-export function scanBehind(companies: ScoredCompany[], signals: SignalRow[]): string | undefined {
+export function scanBehind(companies: ScoredCompany[], signals: MomentumRow[]): string | undefined {
   const measured = new Set(companies.filter((company) => company.score.momentumMeasured).map((company) => company.symbol));
   if (!measured.size) return undefined;
-  const days = new Set(signals.filter((signal) => !signal.sample && measured.has(signal.symbol)).map((signal) => signal.scoredDay ?? null));
+  const behind = signals.filter((signal) => !signal.sample && measured.has(signal.symbol));
+  const days = new Set(behind.map((signal) => signal.scoredDay ?? null));
   const [day] = days;
+  if (behind.length > 0 && behind.every((signal) => signal.onceADay)) return days.size === 1 && day ? `the once-a-day read of hourly prices, ${dayLabel(day)}` : 'the latest once-a-day read of hourly prices';
+  if (behind.some((signal) => signal.onceADay)) return 'the latest scan and once-a-day read';
   return days.size === 1 && day ? `the ${dayLabel(day)} scan` : 'the latest scan';
 }
 
@@ -107,7 +110,7 @@ function smallCompanies(momentum: Record<string, number>): ScoredCompany[] {
   return scoreThemeCompanies(undefined, momentum).filter((company) => SIZES.has(company.sizeBucket));
 }
 
-export function buildSmallCapsView(signals: SignalRow[], fundMoves: StoredFundMove[] = []): SmallCapsView {
+export function buildSmallCapsView(signals: MomentumRow[], fundMoves: StoredFundMove[] = []): SmallCapsView {
   const momentum = marketMomentum(signals);
   // Several signals counts real signals only: an example award or backer is never one of the two.
   const several = new Set(topConvergence(buildSignalIntelligence(momentum, undefined, fundMoves, REAL_BACKING_ONLY), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
@@ -175,16 +178,16 @@ function stepWords(company: ScoredCompany): string {
 const part = (name: string, score: number, words?: string): SmallCapPart => ({ name, reading: words ?? crowdingWord(score), share: score / 100 });
 
 /** Price momentum is the scan's, not the June research's, so it gives the scan's own day where the row carries one. */
-const momentumWords = (score: number, day: string | null | undefined): string =>
-  day ? `${crowdingWord(score)}, scan of ${dayLabel(day)}` : crowdingWord(score);
+const momentumWords = (score: number, row: MomentumRow | undefined): string =>
+  row?.scoredDay ? `${crowdingWord(score)}, ${row.onceADay ? 'once-a-day read' : 'scan'} of ${dayLabel(row.scoredDay)}` : crowdingWord(score);
 
 /**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
  * so, rather than "Not measured", which is for a name the scan does not cover.
  */
-export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): SmallCapDetail | null {
+export function buildSmallCapDetail(symbol: string, signals: MomentumRow[], scanFailed = false, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): SmallCapDetail | null {
   const momentum = marketMomentum(signals);
-  const scanned = signals.find((signal) => !signal.sample && signal.symbol === symbol.toUpperCase())?.scoredDay;
+  const scanned = signals.find((signal) => !signal.sample && signal.symbol === symbol.toUpperCase());
   const company = smallCompanies(momentum).find((candidate) => candidate.symbol === symbol.toUpperCase());
   if (!company) return null;
 

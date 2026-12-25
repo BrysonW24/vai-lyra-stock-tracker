@@ -740,6 +740,8 @@
       "section": "Coverage rehearsal (hand-started: scores the S&P 500 and the ASX 200 through the added-names path, prints counts, stores nothing)",
       "paths": [
         "workers/coverage_rehearsal/",
+        "workers/daily_scores/",
+        "src/lib/daily-scores.ts",
         ".github/workflows/coverage-rehearsal.yml"
       ],
       "chains": [
