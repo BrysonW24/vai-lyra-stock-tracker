@@ -3,16 +3,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const at = vi.hoisted(() => ({ data: {} as Record<string, unknown>, saved: {} as Record<string, unknown>, money: null as unknown, months: null as unknown }));
+const at = vi.hoisted(() => ({ data: {} as Record<string, unknown>, saved: {} as Record<string, unknown>, money: null as unknown, months: null as unknown, madeUp: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }), usePathname: () => '/goal' }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => at.data }));
 vi.mock('@/lib/market-context-live', () => ({ getFxRatesLive: async () => null }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => at.money }));
 vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
-vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: async () => ({}) }));
+vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: async () => ({}), readMadeUp: at.madeUp }));
 // Their months as kept; null is a read that failed, as it is without a session.
 vi.mock('@/lib/goal-months-read', () => ({ readGoalMonths: async () => at.months }));
+vi.mock('@/components/goal/MadeUpPage', () => ({ MadeUpPage: ({ names }: { names: number }) => <p>made up beside {names} names</p> }));
 vi.mock('@/components/goal/RoadPage', () => ({ RoadPage: ({ names }: { names: number }) => <p>road over {names} names</p> }));
 import { demoDashboardData } from '@/lib/demo-data';
 const { default: GoalPage } = await import('../page');
@@ -22,7 +23,7 @@ async function RoadOf(node: ReactNode): Promise<ReactNode> {
   for (const next of all) {
     if (Array.isArray(next)) all.push(...next);
     else if (isValidElement<Record<string, unknown>>(next)) {
-      if (typeof next.type === 'function' && next.type.name === 'Road') return (next.type as (props: object) => Promise<ReactNode>)(next.props);
+      if (typeof next.type === 'function' && ['Road', 'MadeUp'].includes(next.type.name)) return (next.type as (props: object) => Promise<ReactNode>)(next.props);
       all.push(next.props.children, next.props.fallback);
     }
   }
@@ -115,6 +116,47 @@ describe('/goal', () => {
     render(await GoalPage({}));
     expect(text()).not.toContain('Set a goal');
     expect(text()).toContain('your goal');
+  });
+});
+
+describe('/goal, the Made-up view', () => {
+  const open = async (params: Record<string, string>) => render(await RoadOf(await GoalPage({ searchParams: Promise.resolve(params) })));
+  it('is asked for by the address, with the fee, for what the account says they have', async () => {
+    at.madeUp.mockResolvedValue({ status: 'ready' });
+    await open({ view: 'made-up', fee: '0.5' });
+    expect(text()).toContain('made up beside 0 names');
+    expect(at.madeUp).toHaveBeenLastCalledWith(goal, 91_400, 0.5);
+    cleanup();
+    // A fee that is not one is no fee.
+    await open({ view: 'made-up', fee: '-3' });
+    expect(at.madeUp).toHaveBeenLastCalledWith(goal, 91_400, 0);
+    cleanup();
+    await open({ view: 'other' });
+    expect(text()).toContain('road over 0 names');
+  });
+  it('keeps the switch in place while a view is worked out, where there are two to switch between', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T03:00:00Z') });
+    try {
+      at.madeUp.mockReturnValue(new Promise(() => {}));
+      render(await GoalPage({ searchParams: Promise.resolve({ view: 'made-up' }) }));
+      expect(text()).toContain('Loading the range for your goal');
+      expect(screen.getByRole('radio', { name: 'Made-up' }).getAttribute('aria-checked')).toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it.each([
+    [null, 'The market history did not load.'],
+    [{ status: 'unreadable' }, 'This goal could not be read.'],
+    ['too_many', 'That is a lot of looks in a short time.'],
+    ['too_many', 'Try again in a few minutes.'],
+  ])('with %j says so, shows nothing in its place, and keeps the switch', async (answer, line) => {
+    at.madeUp.mockResolvedValue(answer);
+    await open({ view: 'made-up' });
+    expect(text()).toContain(line);
+    expect(text()).toContain('Nothing is shown in its place.');
+    expect(screen.getByRole('radio', { name: 'The past' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThan(0);
   });
 });
 
