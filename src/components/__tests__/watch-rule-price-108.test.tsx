@@ -37,10 +37,10 @@ describe('price beside the level field', () => {
     await type(container, 'symbol', 'NVDA');
     await settle();
     const note = () => container.querySelector('[data-price-note]')!.textContent!;
-    expect(note()).toBe('NVDA is $132.82 now.');
+    expect(note()).toBe('NVDA is US$132.82 now.');
     // Where the price sits against the level is the row's to say once it is added, not this line's.
     await type(container, 'targetPrice', '150');
-    expect(note()).toBe('NVDA is $132.82 now.');
+    expect(note()).toBe('NVDA is US$132.82 now.');
   });
 
   it('says when the price is from, never "now", for a price from a session that has shut', async () => {
@@ -51,7 +51,7 @@ describe('price beside the level field', () => {
     const { container } = render(<AddWatchRuleForm />);
     await type(container, 'symbol', 'NVDA');
     await settle();
-    expect(container.querySelector('[data-price-note]')!.textContent).toBe("NVDA was $141.22 at Friday's close.");
+    expect(container.querySelector('[data-price-note]')!.textContent).toBe("NVDA was US$141.22 at Friday's close.");
   });
 
   it.each([

@@ -94,7 +94,7 @@ describe('Your holdings in depth', () => {
     expect(container.querySelector('[data-chart="BHP.AX"]')).not.toBeNull();
   });
 
-  it('shows a US holding in $ and an ASX holding in A$, never converted', () => {
+  it('shows a US holding in US$ and an ASX holding in A$, never converted', () => {
     const holdings = [
       holding('NVDA', { currency: 'USD', quantity: 10, averagePrice: 150, marketValue: 1_725, portfolioWeight: 60 }),
       holding('BHP.AX', { currency: undefined, quantity: 100, averagePrice: 40, marketValue: 4_410, portfolioWeight: 40 }),
@@ -106,8 +106,8 @@ describe('Your holdings in depth', () => {
       return document.getElementById(opener.getAttribute('aria-controls') ?? '')?.textContent ?? '';
     };
     const us = opened('NVDA');
-    expect(us).toContain('Value$1,725.00');
-    expect(us).toContain('Spent$1,500.00');
+    expect(us).toContain('ValueUS$1,725.00');
+    expect(us).toContain('SpentUS$1,500.00');
     const asx = opened('BHP.AX');
     expect(asx).toContain('ValueA$4,410.00');
     expect(asx).toContain('SpentA$4,000.00');

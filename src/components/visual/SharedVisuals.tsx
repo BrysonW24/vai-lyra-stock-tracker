@@ -4,7 +4,7 @@ import { DataMark, DATA_MARK_CLASS, type DataLabelKind } from '@/components/phon
 import { EmptyState } from '@/components/phone/EmptyState';
 import { type Figure, FigureText } from '@/components/phone/Figure';
 import { StatTile } from '@/components/phone/StatTile';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatSharePrice } from '@/lib/format';
 
 export type VisualState =
   | { kind: 'ready' }
@@ -71,7 +71,7 @@ export function LevelBar({ current, level, currency, asOf, distance: given, shor
   const distance = given != null && Number.isFinite(given) ? given : ((current - level) / level) * 100;
   const near = Math.abs(distance) <= 5;
   const relation = Math.abs(distance) < 0.05 ? 'at' : distance < 0 ? 'below' : 'above';
-  const label = `${formatCurrency(current, currency)} is ${Math.abs(distance).toFixed(1)} percent ${relation} your ${formatCurrency(level, currency)} level, as of ${asOf}`;
+  const label = `${formatSharePrice(current, currency)} is ${Math.abs(distance).toFixed(1)} percent ${relation} your ${formatSharePrice(level, currency)} level, as of ${asOf}`;
   if (short) {
     const gap = Math.abs(distance);
     const words = relation === 'at' ? 'At' : `${gap >= 1 ? Math.round(gap) : gap.toFixed(1)}% ${relation}`;
@@ -80,7 +80,7 @@ export function LevelBar({ current, level, currency, asOf, distance: given, shor
         <span className="absolute -top-[3px] h-[14px] w-[2px] rounded-[2px] bg-ink" style={{ left: place(level) }} />
         <span className="absolute -top-[2px] -ml-[6px] h-[12px] w-[12px] rounded-full border-2 border-panel bg-blue" style={{ left: place(current) }} />
       </div>
-      <p className="mt-[8px] text-sub text-ink-2"><b className="text-ink">{words}</b> your {formatCurrency(level, currency).replace(/\.00$/, '')} level</p>
+      <p className="mt-[8px] text-sub text-ink-2"><b className="text-ink">{words}</b> your {formatSharePrice(level, currency).replace(/\.00$/, '')} level</p>
     </div>;
   }
   return <div className="space-y-2" aria-label={label}>
@@ -88,7 +88,7 @@ export function LevelBar({ current, level, currency, asOf, distance: given, shor
       <span className="absolute top-0 h-5 w-0.5 bg-ink" style={{ left: place(level) }} />
       <span className={`absolute top-0 h-5 w-1 ${near ? 'bg-accent' : 'bg-blue-info'}`} style={{ left: place(current) }} />
     </div>
-    <p className={`text-sm ${near ? 'text-accent' : 'text-ink'}`}>{formatCurrency(current, currency)} is {Math.abs(distance).toFixed(1)}% {relation} your {formatCurrency(level, currency)} level · {asOf}</p>
+    <p className={`text-sm ${near ? 'text-accent' : 'text-ink'}`}>{formatSharePrice(current, currency)} is {Math.abs(distance).toFixed(1)}% {relation} your {formatSharePrice(level, currency)} level · {asOf}</p>
   </div>;
 }
 

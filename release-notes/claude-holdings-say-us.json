@@ -1,0 +1,8 @@
+{
+  "title": "Your US holdings say US$ too",
+  "highlights": [
+    "On Portfolio, a US share's price, cost, value, gain and dividends now all read US$, so none of them can be taken for Australian dollars beside your total.",
+    "Your opened holdings on Home, your Watchlist and Saved for later say it the same way."
+  ],
+  "bump": "patch"
+}

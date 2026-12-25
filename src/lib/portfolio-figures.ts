@@ -6,7 +6,7 @@
  * and said in words: never a nought.
  */
 import type { StatTile } from '@/components/ScreenKitCards';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import { barPriceAsOf, quoteWhen, type PriceStamp } from '@/lib/price-as-of';
 import { signedPct } from '@/lib/portfolio-first-card';
@@ -173,7 +173,7 @@ export interface BookFigures {
 }
 
 const named = (names: string[]) => (names.length > MAX_NAMED ? `${names.length} holdings` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''));
-const signed = (money: number, currency: string) => `${Math.round(money) > 0 ? '+' : ''}${formatWholeCurrency(money, currency)}`;
+const signed = (money: number, currency: string) => `${Math.round(money) > 0 ? '+' : ''}${formatWholeMoney(money, currency)}`;
 const toneOf = (money: number): StatTile['tone'] => (Math.round(money) > 0 ? 'up' : Math.round(money) < 0 ? 'down' : undefined);
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -183,7 +183,7 @@ export function figureTiles({ worth, countUnclear, days, dividends }: BookFigure
   const label = (words: string, currency: string) => (worth.length > 1 ? `${words}, ${currency}` : words);
   const tiles: StatTile[] = worth.map(({ currency, value, when }) => ({
     label: label(when === 'now' ? 'Worth now' : 'Worth', currency),
-    figure: formatWholeCurrency(value, currency),
+    figure: formatWholeMoney(value, currency),
     ...(when && when !== 'now' ? { second: when } : {}),
   }));
   const notes: string[] = [];
@@ -207,7 +207,7 @@ export function figureTiles({ worth, countUnclear, days, dividends }: BookFigure
     for (const paid of dividends.filter((each) => each.read > 0)) {
       tiles.push({
         label: label('Dividends, 12 months', paid.currency),
-        figure: paid.money > 0 ? formatWholeCurrency(paid.money, paid.currency) : 'None',
+        figure: paid.money > 0 ? formatWholeMoney(paid.money, paid.currency) : 'None',
         second: paid.leftOut.length ? `${paid.read} of ${paid.of} holdings` : paid.money > 0 ? 'on shares you hold now' : undefined,
       });
     }

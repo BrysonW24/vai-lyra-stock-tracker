@@ -343,7 +343,7 @@ describe('the Practice page', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Reflect on a trade/ }));
     const trade = screen.getByRole('region', { name: 'Your trade' });
     expect(within(trade).getByText('You logged a buy')).toBeTruthy();
-    expect(within(trade).getByText('$300.00')).toBeTruthy();
+    expect(within(trade).getByText('US$300.00')).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'No plan' }));

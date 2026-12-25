@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { takeHandOver } from '@/lib/hand-over';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
-import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatWholeMoney } from '@/lib/format';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
 import type { DashboardData } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -77,14 +77,14 @@ describe.each(splitMarkets)('Portfolio split confidence for $symbol', ({ symbol,
     // The gain since you bought sits beside what was paid, one tap in.
     const gain = container.querySelector('[data-book-stats]')!;
     // The headline and the phone rows draw book money in whole dollars (portfolio.html); the table keeps cents.
-    await waitFor(() => expect(gain.textContent).toContain(formatWholeCurrency(90, currency)));
+    await waitFor(() => expect(gain.textContent).toContain(formatWholeMoney(90, currency)));
     const desktopRow = screen.getByRole('row', { name: new RegExp(symbol, 'i') });
     const phoneList = container.querySelector('[data-view="list"]')!;
 
-    expect(headline.textContent).toContain(formatWholeCurrency(450, currency));
-    expect(desktopRow.textContent).toContain(formatCurrency(450, currency));
-    expect(desktopRow.textContent).toContain(formatCurrency(90, currency));
-    expect(phoneList.textContent).toContain(formatWholeCurrency(450, currency));
+    expect(headline.textContent).toContain(formatWholeMoney(450, currency));
+    expect(desktopRow.textContent).toContain(formatSharePrice(450, currency));
+    expect(desktopRow.textContent).toContain(formatSharePrice(90, currency));
+    expect(phoneList.textContent).toContain(formatWholeMoney(450, currency));
     expect(phoneList.textContent).toContain('25.0% since bought');
     expect(screen.queryByText(/share count unclear/i)).toBeNull();
     expect(within(detail).queryByText(/no value or gain is shown/i)).toBeNull();
@@ -98,13 +98,13 @@ describe.each(splitMarkets)('Portfolio split confidence for $symbol', ({ symbol,
       expect(await within(detail).findByText(/no value or gain is shown/i)).toBeTruthy();
       expect(screen.getByText(/left out of value, cost and gain/i).textContent).toContain(symbol);
       const headline = screen.getByRole('region', { name: 'Portfolio total' });
-      expect(headline.textContent).not.toContain(formatCurrency(450, currency));
-      expect(headline.textContent).not.toContain(formatCurrency(0, currency));
+      expect(headline.textContent).not.toContain(formatSharePrice(450, currency));
+      expect(headline.textContent).not.toContain(formatSharePrice(0, currency));
       const desktopRow = screen.getByRole('row', { name: new RegExp(symbol, 'i') });
       const phoneList = container.querySelector('[data-view="list"]')!;
       for (const view of [desktopRow, phoneList]) {
         expect(view.textContent).toContain('Share count unclear');
-        expect(view.textContent).not.toContain(formatCurrency(450, currency));
+        expect(view.textContent).not.toContain(formatSharePrice(450, currency));
       }
       unmount();
     }
@@ -121,9 +121,9 @@ it('keeps the dated holding in the total when the other currency has an unresolv
   await screen.findByText(/left out of value, cost and gain/i);
   // The list is drawn once the prices are read, so it is looked up after the wait.
   const gain = container.querySelector('[data-book-stats]')!;
-  expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
-  expect(gain.textContent).toContain(formatWholeCurrency(90, 'USD'));
-  expect(headline.textContent).not.toContain(formatWholeCurrency(450, 'AUD'));
+  expect(headline.textContent).toContain(formatWholeMoney(450, 'USD'));
+  expect(gain.textContent).toContain(formatWholeMoney(90, 'USD'));
+  expect(headline.textContent).not.toContain(formatWholeMoney(450, 'AUD'));
   expect(screen.queryByTestId('book-together')).toBeNull();
 });
 
@@ -144,7 +144,7 @@ it("keeps today's change for the rest of the book, and says a purchase date sett
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
   // MSFT alone: 3 at $150 is $450, up 2% on the day, so $8.82 of it is today's.
   await waitFor(() => expect(headline.textContent).toContain("The day's move leaves out NVDA."));
-  expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
+  expect(headline.textContent).toContain(formatWholeMoney(450, 'USD'));
   // It is one holding of two, so it says so in place of a percent.
-  expect(headline.textContent).toContain('On Thursday+$91 of 2 holdings');
+  expect(headline.textContent).toContain('On Thursday+US$91 of 2 holdings');
 });

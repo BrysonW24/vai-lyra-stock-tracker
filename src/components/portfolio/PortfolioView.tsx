@@ -44,7 +44,7 @@ import { dayParts } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
-import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, formatShares, formatWholeCurrency, toneClass, scanTimeframe } from '@/lib/format';
+import { formatSharePrice, formatNumber, formatPercent, formatSignedPercent, formatShares, formatWholeMoney, toneClass, scanTimeframe } from '@/lib/format';
 import { RISK_READ } from '@/lib/portfolio-actions';
 import { CGT_SOURCE, cgtBadgeClass, cgtRuleLines, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
@@ -498,7 +498,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     return moveOf(holding)?.pct ?? null;
   }
   const mood = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
-  const signedMoney = (holding: PortfolioHolding, money: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), currencyOf(holding))}`;
+  const signedMoney = (holding: PortfolioHolding, money: number) => `${money < 0 ? '-' : '+'}${formatWholeMoney(Math.abs(money), currencyOf(holding))}`;
   /** Today's move in money, from the value now and the day's percent. */
   const dayMoney = (holding: PortfolioHolding, dayMove: number) => holding.marketValue - holding.marketValue / (1 + dayMove / 100);
   /**
@@ -520,8 +520,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       ['Today', today],
       [readOnly ? 'Since it was bought' : 'Since you bought', since],
       [readOnly ? 'Shares' : 'You hold', `${formatQuantity(holding.quantity)} shares`],
-      ['Average price', hasCost(holding) ? formatCurrency(holding.averagePrice, currencyOf(holding)) : NO_COST],
-      ['Paid', Number.isFinite(paid) ? formatWholeCurrency(paid, currencyOf(holding)) : NO_COST],
+      ['Average price', hasCost(holding) ? formatSharePrice(holding.averagePrice, currencyOf(holding)) : NO_COST],
+      ['Paid', Number.isFinite(paid) ? formatWholeMoney(paid, currencyOf(holding)) : NO_COST],
     ];
   }
   /**
@@ -599,7 +599,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     const known = Number.isFinite(t.pnl);
     return [
       gainLines.length > 1 && currencyLabel(t.currency) ? `Since you bought (${t.currency})` : 'Since you bought',
-      known ? `${sign}${formatWholeCurrency(t.pnl, t.currency)}${Number.isFinite(t.pct) ? ` (${sign}${formatPercent(t.pct)})` : ''}` : noGainWords(holdings),
+      known ? `${sign}${formatWholeMoney(t.pnl, t.currency)}${Number.isFinite(t.pct) ? ` (${sign}${formatPercent(t.pct)})` : ''}` : noGainWords(holdings),
       known && !doubted && t.pnl !== 0 ? (t.pnl > 0 ? 'text-positive' : 'text-negative') : 'text-ink-2',
     ];
   });
@@ -608,7 +608,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
     ...gainStats,
-    ['Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatCurrency), 'text-ink-2'],
+    ['Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatSharePrice), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
@@ -650,7 +650,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     const move = holding ? sessionMove(holding) : null;
     return {
       company: companies.get(symbol),
-      price: holding && !holding.retired && isPriced(holding) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : null,
+      price: holding && !holding.retired && isPriced(holding) ? formatSharePrice(holding.currentPrice, currencyOf(holding)) : null,
       move: holding && move !== null ? placed(holding, move) : null,
     };
   }
@@ -676,7 +676,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         group={groups[symbol]}
         bell={readOnly ? undefined : alerts.bell(symbol)}
         worth={{
-          value: splitUnresolved(holding) ? '-' : formatWholeCurrency(holding.marketValue, currencyOf(holding)),
+          value: splitUnresolved(holding) ? '-' : formatWholeMoney(holding.marketValue, currencyOf(holding)),
           sub: holding.retired ? `${ended?.short ?? 'No longer covered'}, not priced` : splitUnresolved(holding) ? 'Share count unclear' : isPriced(holding) ? undefined : 'Not priced yet',
           lines: worthMoves(holding, dayMove),
           reading: waitingFor(holding) ? <div><p className={kitLabelClass}>Worth</p><div className="mt-1 min-h-10">{readingPrices}</div></div> : undefined,
@@ -850,7 +850,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                     )}
                   </>
                 }
-                value={Number.isFinite(holding.currentPrice) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : undefined}
+                value={Number.isFinite(holding.currentPrice) ? formatSharePrice(holding.currentPrice, currencyOf(holding)) : undefined}
                 sub={Number.isFinite(holding.currentPrice) ? undefined : 'No price right now'}
                 // A holding can be changed or taken off with no price, so one name never leaves the reader stuck here.
                 opened={
@@ -888,7 +888,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 const amount = holding.quantity * holding.averageBuyPrice + (holding.brokerageFee ?? 0);
                 const currency = quotes[holding.symbol]?.currency ?? (holding.symbol.endsWith('.AX') ? 'AUD' : null);
                 const cost = holding.averageBuyPrice <= 0 || !Number.isFinite(amount) ? NO_COST
-                  : currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
+                  : currency ? formatSharePrice(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
                 return <li key={holding.symbol}>{holding.symbol}: {cost}</li>;
               })}
             </ul>
@@ -1089,18 +1089,18 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                         </td>
                         <td className={cell('weight')}>{weightText(holding)}</td>
                         <td className={cell('qty')}>{formatQuantity(holding.quantity)}</td>
-                        <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, currencyOf(holding)) : '-'}</td>
+                        <td className={cell('avg')}>{hasCost(holding) ? formatSharePrice(holding.averagePrice, currencyOf(holding)) : '-'}</td>
                         <td className={cell('current')}>
-                          {formatCurrency(holding.currentPrice, currencyOf(holding))}
+                          {formatSharePrice(holding.currentPrice, currencyOf(holding))}
                           {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
                         <td className="px-3 py-2">
-                          {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, currencyOf(holding))}
+                          {splitUnresolved(holding) ? 'Share count unclear' : formatSharePrice(holding.marketValue, currencyOf(holding))}
                           {/* Without the price column, the value carries the price's date. */}
                           {shown('current') === 'hidden' && Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
-                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
+                          {hasCost(holding) ? `${formatSharePrice(holding.unrealisedPnl, currencyOf(holding))} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
                         </td>
                         <td className={cell('held')}>
                           {(() => {
@@ -1197,7 +1197,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       company={nameLines(holding.symbol)}
                       href={phone ? undefined : `/tickers/${holding.symbol}`}
                       prefetch={false}
-                      value={priced ? formatWholeCurrency(holding.marketValue, currencyOf(holding)) : undefined}
+                      value={priced ? formatWholeMoney(holding.marketValue, currencyOf(holding)) : undefined}
                       sub={dayMove === null ? undefined : placed(holding, dayMove).text}
                       subTone={dayMove === null ? undefined : placed(holding, dayMove).tone}
                       // null, not left out: the row then keeps one layout with a bell and without.

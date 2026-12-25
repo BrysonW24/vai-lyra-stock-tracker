@@ -1,4 +1,4 @@
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { WatchlistRow } from '@/types/scanner';
 import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
@@ -16,8 +16,8 @@ export function watchRuleReason(item: WatchlistRow): string | null {
     const gap = item.currentPrice - item.targetBuyZone;
     parts.push(
       gap > 0
-        ? `Price ${formatCurrency(item.currentPrice, currency)} is ${formatCurrency(gap, currency)} above your ${formatCurrency(item.targetBuyZone, currency)}.`
-        : `Price ${formatCurrency(item.currentPrice, currency)} is at or under your ${formatCurrency(item.targetBuyZone, currency)}.`,
+        ? `Price ${formatSharePrice(item.currentPrice, currency)} is ${formatSharePrice(gap, currency)} above your ${formatSharePrice(item.targetBuyZone, currency)}.`
+        : `Price ${formatSharePrice(item.currentPrice, currency)} is at or under your ${formatSharePrice(item.targetBuyZone, currency)}.`,
     );
   }
   if (!isKnown(item.signalScore)) {

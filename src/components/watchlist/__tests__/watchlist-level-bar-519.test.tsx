@@ -25,8 +25,8 @@ describe('the Simple watchlist row leads with the level bar (A5)', () => {
   it('draws the bar and says the engine gap before the setup score', () => {
     const row = card({ ...sample, symbol: 'MSFT', currentPrice: 103, targetBuyZone: 100, distanceToTarget: 3, levelUnchecked: false, priceFinal: true, priceBarDay: '2026-12-09' });
     const gap = row.querySelector('[data-level-gap]') as HTMLElement;
-    expect(gap.textContent).toContain('3% above your $100 level');
-    expect(gap.querySelector('[aria-label]')?.getAttribute('aria-label')).toContain('3.0 percent above your $100.00 level, as of Wed 9 Dec close');
+    expect(gap.textContent).toContain('3% above your US$100 level');
+    expect(gap.querySelector('[aria-label]')?.getAttribute('aria-label')).toContain('3.0 percent above your US$100.00 level, as of Wed 9 Dec close');
     expect(row.textContent!.indexOf('above your')).toBeLessThan(row.textContent!.indexOf('Score '));
   });
 

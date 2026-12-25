@@ -16,7 +16,7 @@ import { PRICE_WAIT_MS, useHomeBook, type PriorQuote } from '@/components/simple
 import { moveDayWords, sharedSession } from '@/lib/home-words';
 import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatWholeCurrency } from '@/lib/format';
 
 export { PRICE_WAIT_MS };
 
@@ -25,7 +25,7 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
   if (rows.length === 0) return null;
   return <div className="space-y-1 text-sm text-ink-2">
     {rows.map((row) => <p key={row.symbol}>
-      {row.symbol}: last known {formatCurrency(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
+      {row.symbol}: last known {formatSharePrice(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
       <PriceAsOf stamp={row.asOf} symbol={row.symbol} sessionDate={row.sessionDate} source={row.source} />
     </p>)}
     <p>Prior prices are not in the current total.</p>
