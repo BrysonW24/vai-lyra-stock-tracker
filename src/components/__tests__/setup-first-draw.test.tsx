@@ -196,12 +196,62 @@ describe('the five who open Home', () => {
     expect(before).toContain('row');
   });
 
-  it('two accounts in one browser: neither is guessed', () => {
-    signIn('sam');
-    store.set('lyra.onboarding.summary:sam', summary({ skipped: ['capital'] }));
-    store.set('lyra.onboarding.summary:alex', summary({ skipped: ['markets'] }));
+  it('a visitor whose sign-up waits for its email is still a visitor', () => {
+    store.set('lyra.gettingStartedDismissed', 'true');
+    document.cookie = 'sb-x-auth-token-code-verifier=base64-abc; path=/';
+    const { before, after } = visitor();
+    document.cookie = 'sb-x-auth-token-code-verifier=; path=/; max-age=0';
+    expect(before).toEqual(['account, no line', '/auth/login', '/auth/signup']);
+    expect(after).toEqual(before);
+  });
+});
+
+describe('signed in, only the answers under the account\'s own id count', () => {
+  const words = () => {
+    document.documentElement.removeAttribute('data-setup');
     new Function(SETUP_FIRST_DRAW_SCRIPT)();
-    expect(document.documentElement.hasAttribute('data-setup')).toBe(false);
+    return document.documentElement.getAttribute('data-setup');
+  };
+  const alex = () => store.set('lyra.onboarding.summary:alex', summary({ skipped: ['markets'] }));
+  beforeEach(() => vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'));
+
+  it('leaves no words when there are none under it', () => {
+    signIn('sam');
+    alex();
+    store.set('lyra.onboarding.summary', summary({ skipped: ['strategy'] }));
+    expect(words()).toBeNull();
+    store.set('lyra.device.set-aside', '{}');
+    const done = { signedIn: true, hasPortfolio: true, hasWatchlist: true, hasNotifications: true, profileComplete: true };
+    const { before, after } = bothWays(done, false);
+    expect(before).toEqual(after);
+  });
+
+  it('reads the ones under it', () => {
+    signIn('sam');
+    alex();
+    store.set('lyra.onboarding.summary:sam', summary({ skipped: ['capital'] }));
+    store.set('lyra.device.set-aside', '{}');
+    expect(words()).toBe('set-up lists skipped skip-capital');
+    const { before, after } = bothWays({ ...NOBODY, signedIn: true }, false);
+    expect(before).toEqual(after);
+  });
+
+  it('reads a sign-in saved in parts, with a name outside plain letters in it', () => {
+    const saved = Buffer.from(JSON.stringify({ user: { id: 'sam', email: 'zoë@example.test' } })).toString('base64url');
+    document.cookie = `sb-x-auth-token.0=base64-${saved.slice(0, 20)}; path=/`;
+    document.cookie = `sb-x-auth-token.1=${saved.slice(20)}; path=/`;
+    alex();
+    store.set('lyra.onboarding.summary:sam', summary({ skipped: ['capital'] }));
+    const found = words();
+    document.cookie = 'sb-x-auth-token.0=; path=/; max-age=0';
+    document.cookie = 'sb-x-auth-token.1=; path=/; max-age=0';
+    expect(found).toBe('set-up lists skipped skip-capital');
+  });
+
+  it('leaves no words when the id cannot be read', () => {
+    document.cookie = 'sb-x-auth-token=base64-%%%; path=/';
+    alex();
+    expect(words()).toBeNull();
   });
 });
 

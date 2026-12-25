@@ -9,7 +9,8 @@ import { expect, expectNoCrash } from './support';
  *
  * With accounts, the server knows every card, so everything on a phone's screen is watched. Without them the book and the
  * watchlist are read in the browser and still change height as they arrive, which moves what is under them: there, the top
- * of Home as far as Your book is watched, and that the row itself is right in the first drawing.
+ * of Home as far as Your book is watched, and that the row itself is right in the first drawing. For someone signed in,
+ * the Telegram card still arrives after the start, so the row, Your book, Needs you and everything above are watched.
  */
 export type Build = 'accounts' | 'solo';
 const COOKIE: Record<Build, string> = { accounts: 'lyra_demo', solo: 'lyra_onboarded' };
@@ -23,6 +24,8 @@ export interface Reader {
   kept: Record<string, string> | 'blocked';
   /** Whether "Finish setting up" is on Home for them. */
   row: boolean;
+  /** Signs them in. Left out for a visitor. */
+  signIn?: (page: Page) => Promise<void>;
 }
 export const READERS: Reader[] = [
   { who: 'someone new', kept: {}, row: true },
@@ -91,14 +94,15 @@ function watch(part: 'screen' | 'beside the row' | 'above the row') {
 export async function openHome(browser: Browser, reader: Reader, width: number, build: Build) {
   const laptop = width >= 1100;
   const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: !laptop, isMobile: false, timezoneId: 'Australia/Sydney', locale: 'en-AU' });
-  await context.addCookies([{ name: COOKIE[build], value: '1', domain: 'localhost', path: '/' }]);
   const page = await context.newPage();
+  if (reader.signIn) await reader.signIn(page);
+  else await context.addCookies([{ name: COOKIE[build], value: '1', domain: 'localhost', path: '/' }]);
   await page.addInitScript((kept) => {
     if (kept === 'blocked') {
       Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
     } else for (const [name, value] of Object.entries(kept)) window.localStorage.setItem(name, value);
   }, reader.kept);
-  await page.addInitScript(watch, build === 'solo' ? 'above the row' : laptop ? 'beside the row' : 'screen');
+  await page.addInitScript(watch, build === 'solo' ? 'above the row' : laptop || reader.signIn ? 'beside the row' : 'screen');
 
   let start = () => {};
   const started = new Promise<void>((resolve) => { start = resolve; });

@@ -14,12 +14,16 @@
  * setup-first-draw.test.tsx holds this to what the app itself decides.
  */
 export const SETUP_FIRST_DRAW_SCRIPT =
-  '(function(){try{var L=localStorage,w=[],s="lyra.onboarding.summary",k=s,i,n,' +
-  'A=/(^|; )sb-[^=]*-auth-token/.test(document.cookie),' +
+  '(function(){try{var L=localStorage,w=[],s="lyra.onboarding.summary",k=s,i,t,C={},A="",' +
   'g=function(x){try{return JSON.parse(L.getItem(x))}catch(e){return null}},' +
   'has=function(x){x=g(x);return Array.isArray(x)&&x.length>0};' +
-  // Signed in, the account's own values are under its id. Two accounts in one browser: neither is guessed.
-  'if(A){k="";for(i=0;i<L.length;i++){n=L.key(i)||"";if(n.indexOf(s+":")===0){if(k){k="";break}k=n}}}' +
+  // The saved sign-in, whole or in parts, as lib/auth/saved-sign-in reads it. The code a sign-up under way keeps is not one.
+  'document.cookie.split("; ").forEach(function(p){i=p.indexOf("=");t=p.slice(0,i);C[t]=p.slice(i+1);' +
+  't=/^(sb-.+-auth-token)([.]0)?$/.exec(t);if(t)A=t[1]});' +
+  // An account's answers are under its id. When the id cannot be read, no answers are used and the row is drawn as for someone new.
+  'if(A){k="";try{t=C[A]||"";for(i=0;!C[A]&&C[A+"."+i];i++)t+=C[A+"."+i];t=decodeURIComponent(t);' +
+  'if(t.indexOf("base64-")===0)t=atob(t.slice(7).replace(/-/g,"+").replace(/_/g,"/"));' +
+  't=JSON.parse(t).user.id;if(t&&typeof t==="string")k=s+":"+t}catch(e){k=""}}' +
   'if(L.getItem(A?"lyra.setupChecklistDismissed":"lyra.gettingStartedDismissed")==="true")w.push("away");' +
   'var h=has("lyra.portfolio.holdings"),v=has("lyra.watchlist.items"),a=k&&g(k);' +
   'if(h||v)w.push("names");' +

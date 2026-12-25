@@ -1,9 +1,9 @@
 {
-  "title": "Home holds still",
+  "title": "Finish setting up stays put",
   "highlights": [
-    "Home no longer moves as it opens. Finish setting up is in its place from the start, so a quick tap lands where you aimed.",
-    "Closing the quick tour moves nothing either.",
-    "If you put Finish setting up away, it stays away, with no gap and no flash."
+    "Finish setting up is in its place from the start, so it no longer pushes Home down as you tap.",
+    "Closing the quick tour leaves it where it was.",
+    "If you put it away, it stays away, with no gap and no flash."
   ],
   "bump": "patch"
 }

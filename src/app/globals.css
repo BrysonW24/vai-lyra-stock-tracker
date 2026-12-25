@@ -591,7 +591,8 @@ html[data-setup~='names'] [data-setup-closes] > :not(summary) {
   display: none !important;
 }
 html[data-setup~='names'] [data-setup-closes] > summary > svg {
-  transform: none;
+  /* Tailwind's own turn for an open row is the stronger rule without this. */
+  transform: none !important;
 }
 /* The account line has no line above it when it is the only thing left. */
 html[data-setup~='away'] [data-setup-visitor] > :last-child,
