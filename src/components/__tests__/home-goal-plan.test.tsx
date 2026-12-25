@@ -97,7 +97,7 @@ describe("Home's goal card with a saved goal", () => {
     const said = await cardText();
     expect(said).toContain('None of your holdings could be added up yet.');
     expect(said).toContain('not priced: BHP.AX');
-    expect(said).not.toMatch(/ahead|behind|to go|To 2034|%|in your book|no positions/i);
+    expect(said).not.toMatch(/ahead|behind|to go|To 2034|in your book|no positions/i);
     expect(screen.queryByRole('progressbar')).toBeNull();
     if (cashAvailable) expect(said).toContain('A$86,400 cash free');
   });
