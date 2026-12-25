@@ -1,6 +1,6 @@
 /** What would be kept after tax. Every expected figure is worked by hand, with its working beside it. */
 import { describe, expect, it } from 'vitest';
-import { AFTER_TAX_RULES, afterTax, type AfterTax, type AfterTaxInput } from '@/lib/after-tax';
+import { AFTER_TAX_RULES, afterTax, type AfterTax, type AfterTaxInput } from '@/lib/true-return/after-tax';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import type { LocalTradeLog } from '@/lib/local-trades';
 import type { DailyRates } from '@/lib/market/aud-per-usd';
