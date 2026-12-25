@@ -12,7 +12,7 @@ import {
   fullSimulationAnalysis,
   type TradeInputs,
 } from '@/lib/simulation';
-import { currencySign, formatCurrency, formatNumber, formatPercent, formatWholeCurrency, toneClass } from '@/lib/format';
+import { currencySign, formatNumber, formatPercent, formatSharePrice, formatWholeMoney, toneClass } from '@/lib/format';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { EmptyState, ListCard, Notice, PlainRow, SourceLine, Tag, TextAction } from '@/components/ScreenKit';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
@@ -37,7 +37,7 @@ interface SimulationLabProps {
 }
 
 /** An amount in its currency, or a plain number when the reader has saved none. */
-const money = (value: number, currency: string) => (currency ? formatCurrency(value, currency) : formatNumber(value));
+const money = (value: number, currency: string) => (currency ? formatSharePrice(value, currency) : formatNumber(value));
 
 /** The name the page opens on when the reader holds none it can price. */
 const EXAMPLE_TICKER = 'AMD';
@@ -366,7 +366,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
     });
   };
   // Money in whole dollars, as drawn ("+$384", "$14,258"); a price per share keeps its cents.
-  const whole = (value: number) => formatWholeCurrency(value, activeCurrency);
+  const whole = (value: number) => formatWholeMoney(value, activeCurrency);
   const signedWhole = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${whole(value)}`;
   const months = compoundingData.length - 1;
   const finalBalance = compoundingData[months]?.endBalance ?? availableCash;
@@ -468,8 +468,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                 ].map(([label, value, tone, share]) => (
                   <div className="terminal-panel min-w-0 rounded-panel p-3" key={label}>
                     <p className="text-small text-ink-3">{label}</p>
-                    {/* A figure never splits: past eight characters ("+$500,000") it steps down a size to fit a 320 tile. */}
-                    <p className={`numeric mt-[2px] whitespace-nowrap font-mono ${value.length > 8 ? 'text-body' : 'text-title'} font-bold tabular-nums ${tone}`}>{value}</p>
+                    {/* A figure never splits: past eight characters ("+US$1,250") it steps down a size to fit a 320 tile, and past eleven ("+US$1,000,000") one more. */}
+                    <p className={`numeric mt-[2px] whitespace-nowrap font-mono ${value.length > 11 ? 'text-small' : value.length > 8 ? 'text-body' : 'text-title'} font-bold tabular-nums ${tone}`}>{value}</p>
                     <p className="text-small text-ink-3">{share}</p>
                   </div>
                 ))}

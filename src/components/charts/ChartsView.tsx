@@ -9,7 +9,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { PortfolioDonut } from '@/components/charts/PortfolioDonut';
 import { ChartsTabs } from '@/components/charts/ChartsTabs';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
-import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent, toneClass } from '@/lib/format';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   loadLocalHoldings,
@@ -187,8 +187,8 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
             {data.mode === 'demo' && <DataLabel kind="example" phrase="A made-up book, to show what these charts draw" />}
             <HeadlineFigure
               label="Your book"
-              value={formatCurrency(book.value, book.currency)}
-              lines={[Number.isFinite(book.pnl) ? { figure: `${formatCurrency(book.pnl, book.currency)} (${formatSignedPercent(book.pnlPct)})`, tone: pnlTone, words: 'since you bought' } : { figure: book.noGain }]}
+              value={formatSharePrice(book.value, book.currency)}
+              lines={[Number.isFinite(book.pnl) ? { figure: `${formatSharePrice(book.pnl, book.currency)} (${formatSignedPercent(book.pnlPct)})`, tone: pnlTone, words: 'since you bought' } : { figure: book.noGain }]}
               note={`${heldCount} ${heldCount === 1 ? 'holding' : 'holdings'} · ${watchedCount} watched`}
             />
             {(book.note || book.gainNote) && (

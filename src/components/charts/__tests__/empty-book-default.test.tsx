@@ -9,6 +9,7 @@ vi.mock('@/lib/supabase/client', async (original) => ({ ...(await original<typeo
 import { ChartsView } from '@/components/charts/ChartsView';
 import { ChartsTabs } from '@/components/charts/ChartsTabs';
 import { demoDashboardData } from '@/lib/demo-data';
+import { bareDollars } from '../../../../tests/setup/bare-dollars';
 
 afterEach(cleanup);
 
@@ -42,6 +43,8 @@ describe('Charts first tab', () => {
     const book = screen.getByRole('region', { name: 'Your book' });
     expect(within(book).getByText('Composition')).toBeTruthy();
     expect(book.textContent).toContain('since you bought');
+    expect(book.textContent).toMatch(/US\$[\d,]+\.\d\d/);
+    expect(bareDollars(book)).toEqual([]);
     expect(screen.getByRole('region', { name: 'By sector' })).toBeTruthy();
     // The book's figures say when their prices are from, or at least what the gain is.
     expect(document.body.textContent).toMatch(/Yahoo Finance\. Gain is before tax\.|Gain is before tax, on prices from Yahoo Finance\./);
