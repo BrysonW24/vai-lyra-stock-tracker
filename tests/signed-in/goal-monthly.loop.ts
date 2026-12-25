@@ -9,7 +9,9 @@ import { signIn, startAgain, started } from './loop-page';
  * the question on Home and at the top of Your goal, a different amount in the list, the Clear sheet, and the goal
  * card in amber and in red, with each of its two ways of saying whose fall it is.
  *
- * Five made-up readers (goal-monthly-rows.json), each adding A$500 on the 23rd. Their shares are made-up names with
+ * Five made-up readers (goal-monthly-rows.json), each adding 500 on the 23rd. The three with shares keep US dollars,
+ * as their shares are in US dollars: the fixed day has no exchange rate file to read, and a card that needed one would
+ * rightly draw no colour. Their shares are made-up names with
  * made-up prices (fixed-day.cjs): AMBQ fell for the past month only, REDQ fell all year. Nothing is answered for the
  * app here: each page reads its rows from the stand-in and its prices from the fixed day, as the other loop tests do.
  * The stand-in keeps no answer, so no test presses one. Pictures: signed-in-pictures/loop-pages/<engine>/goal-monthly.
