@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map<string, unknown>();
+/** The shared store takes nothing and gives nothing back. */
+let down = false;
 vi.mock('@/lib/cache', () => ({
-  cacheGet: async (key: string) => store.get(key) ?? null,
-  cacheSet: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
+  cacheGet: async (key: string) => (down ? null : store.get(key) ?? null),
+  cacheSet: async (key: string, value: unknown) => {
+    if (down) return false;
+    store.set(key, structuredClone(value));
+    return true;
+  },
 }));
 
 import { keptCompanies, refreshCompanies } from '../read';
@@ -20,7 +26,10 @@ const sec = (status = 200) =>
   });
 const files = (fetchImpl: ReturnType<typeof sec>) => fetchImpl.mock.calls.filter(([url]) => String(url).includes('companyfacts')).length;
 
-beforeEach(() => store.clear());
+beforeEach(() => {
+  store.clear();
+  down = false;
+});
 
 describe('the accounts kept for a list of holdings', () => {
   it('says which are not read yet and which the SEC does not cover, asking nothing', async () => {
@@ -51,6 +60,15 @@ describe('the accounts kept for a list of holdings', () => {
       store.delete('sec:refused:v1');
       await refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
       expect(files(fetchImpl)).toBe(2);
+    }
+  });
+
+  it('stops at the first refusal with the store down too', async () => {
+    down = true;
+    for (const status of [403, 429]) {
+      const fetchImpl = sec(status);
+      await refreshCompanies(NAMES, { nowMs: NOW, fetchImpl });
+      expect(files(fetchImpl)).toBe(1);
     }
   });
 

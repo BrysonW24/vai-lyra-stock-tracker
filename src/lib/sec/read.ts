@@ -254,7 +254,7 @@ export async function readSecCompany(symbol: string, options: CompanyReadOptions
 type CompanyReadOptions = Pick<ReadOptions, 'nowMs' | 'fetchImpl'>;
 
 /** One company's reading. With `money`, one kept from before sales by year were read is read again rather than waited out. */
-async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fetch, money = false }: CompanyReadOptions & { money?: boolean }): Promise<{ row: FundamentalsRow; kept: CompanyQuarters | null } | null> {
+async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fetch, money = false }: CompanyReadOptions & { money?: boolean }): Promise<{ row: FundamentalsRow; kept: CompanyQuarters | null; /** SEC answered 403 or 429: ask it nothing more now. */ refused?: true } | null> {
   const ticker = secTicker(symbol);
   if (!ticker) return null;
   // The row carries the symbol it was asked for (BRK.B); SEC is asked, and the reading kept, under SEC's spelling (BRK-B).
@@ -299,9 +299,10 @@ async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fet
     await cacheSet(COMPANY_KEY(ticker), reading, KEEP_SECONDS);
     return { row: rowOf(reading), kept: now };
   } catch (error) {
-    if (error instanceof Refused) await cacheSet(REFUSED_KEY, new Date(nowMs).toISOString(), REFUSED_SECONDS);
+    const refused = error instanceof Refused;
+    if (refused) await cacheSet(REFUSED_KEY, new Date(nowMs).toISOString(), REFUSED_SECONDS);
     // The last reading, under its own date, beats none.
-    return { row: known ? rowOf(known) : { symbol: asked, name, state: 'failed' }, kept };
+    return { row: known ? rowOf(known) : { symbol: asked, name, state: 'failed' }, kept, ...(refused ? { refused } : {}) };
   }
 }
 
@@ -340,7 +341,8 @@ export async function refreshCompanies(symbols: ReadonlyArray<string>, { nowMs =
     if (await cacheGet<string>(ASKED_KEY(ticker))) continue;
     await cacheSet(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
     read += 1;
-    await companyRead(ticker, { nowMs, fetchImpl });
+    // Told here as well as kept: the shared cache may not have taken it.
+    if ((await companyRead(ticker, { nowMs, fetchImpl }))?.refused) return;
   }
 }
 
