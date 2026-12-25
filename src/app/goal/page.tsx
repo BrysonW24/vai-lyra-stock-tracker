@@ -9,7 +9,8 @@ import { TryAgain } from '@/components/TryAgain';
 import { NoAccountGoal, NoGoalYet } from '@/components/goal/NoGoal';
 import { NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
 import { RoadPage } from '@/components/goal/RoadPage';
-import { YourMonths } from '@/components/goal/YourMonths';
+import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
+import { MonthsNotLoaded, YourMonths } from '@/components/goal/YourMonths';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
 import { getFxRatesLive } from '@/lib/market-context-live';
@@ -51,7 +52,7 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
   const start = goal && !unread ? roadStart(goal, now) : null;
   // Their monthly amount and what they said, month by month. Left out when the months were not read, or they add nothing each month.
   const monthly = goal && kept ? monthlyNow(goal, kept, localDayIso(new Date())) : null;
-  const months = monthly && kept ? <YourMonths monthly={monthly} months={kept} /> : null;
+  const months = monthly && kept ? <YourMonths monthly={monthly} months={kept} /> : goal && goal.monthlyAddition > 0 && !kept ? <MonthsNotLoaded /> : null;
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[16px] pb-28 text-ink lg:max-w-[1160px] xl:pb-6">
@@ -64,6 +65,8 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
           <DataUnavailable what={!goal ? 'your goal' : unread ? 'your cash and currency' : 'your holdings'} />
         ) : (
           <>
+            {/* The monthly question, the same piece as in Home's goal card: asked once across the two. */}
+            {monthly ? <MonthlyQuestion monthly={monthly} card /> : null}
             {'lines' in start ? (
               <><section className={CARD}><NothingToDraw lines={start.lines} {...(start.fix === 'holdings' ? { button: 'Open your holdings', href: '/holdings' } : { button: 'Change your goal' })} /></section>{months}</>
             ) : (

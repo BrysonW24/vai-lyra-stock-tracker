@@ -97,7 +97,7 @@ export function dueDay(inMonth: string, additionDay: number): string {
  * had not already gone by when they said it. So an old month answered late doubles the next amount still
  * to come, never one that has passed.
  */
-function doubledMonth(kept: DepositMonth, additionDay: number): string | null {
+export function doubledMonth(kept: Pick<DepositMonth, 'month' | 'answer' | 'answeredOn'>, additionDay: number): string | null {
   if (kept.answer !== 'double_next' || !kept.answeredOn) return null;
   const answeredIn = `${kept.answeredOn.slice(0, 7)}-01`;
   const next = monthAfter(kept.month, 1);

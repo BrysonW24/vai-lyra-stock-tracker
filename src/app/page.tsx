@@ -74,6 +74,9 @@ import { leadingThemes } from '@/lib/world-radar';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
+/** A reader with a goal has the goal card on Home until they choose otherwise (founder, 24 Dec 2026). */
+const GOAL_ON_HOME = ['goal-cockpit'] as const;
+
 const NEEDS_DASHBOARD = new Set([
   'goal-cockpit', 'scores', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals',
   'watchlist',
@@ -345,7 +348,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} startWide={startWide} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} startWide={startWide} {...(savedGoal.state === 'saved' ? { alsoOn: GOAL_ON_HOME } : {})} {...header} />
         )}
 
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}

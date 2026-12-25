@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DepositMonth } from '@/lib/goal-deposits';
 import type { SavedGoal } from '@/lib/goal-input';
-import { amountSaid, answerChoices, answeredNote, askLabel, dueLine, monthlyNow, nextLine, saidTotal, saidWords, usualLine } from '@/lib/goal-monthly';
+import { amountSaid, answerChoices, answeredNote, nothingAsked, askLabel, dueLine, monthlyNow, nextLine, saidTotal, saidWords, usualLine } from '@/lib/goal-monthly';
 import { goalCardPlan } from '@/lib/goal-now';
 
 const goal: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-23', monthlyAddition: 500, additionDay: 23, currency: 'AUD' };
@@ -68,13 +68,19 @@ describe('your months', () => {
   it('opens a month with its amount and day, and three answers that say what each would mean', () => {
     const september = SIX[3]!;
     expect(dueLine(september)).toBe('A$500, due 23 Sep.');
-    const next = { month: '2027-01-01', dueOn: '2027-01-23', amount: 500, currency: 'AUD', doubled: false };
-    expect(answerChoices(september, { usual: 500, currency: 'AUD', next })).toEqual([
+    const now = { usual: 500, currency: 'AUD', additionDay: 23, today: '2026-12-24' };
+    expect(answerChoices(september, now)).toEqual([
       { value: 'added', label: 'I did add it', second: 'A$500 for September' },
       { value: 'double_next', label: 'We’ll double it next month', second: 'Next: A$1,000 on 23 Jan' },
       { value: 'skipped', label: 'Had to skip the month', second: 'You can say why, or not' },
     ]);
-    // Twice the usual amount and never more, even when the next one is already doubled.
-    expect(answerChoices(september, { usual: 500, currency: 'AUD', next: { ...next, amount: 1000, doubled: true } })[1]!.second).toBe('Next: A$1,000 on 23 Jan');
+    // A month already answered that way says the amount it doubled then, which has gone by: saying it again changes nothing.
+    expect(answerChoices(kept('2026-10-01', 'double_next'), now)[1]!.second).toBe('A$1,000 on 23 Nov');
+    // Said on the day itself, it doubled that day's amount.
+    expect(answerChoices(kept('2026-10-01', 'double_next', { answeredOn: '2026-11-23' }), now)[1]!.second).toBe('A$1,000 on 23 Nov');
+    // Said after the day had gone by, it doubles the one still to come.
+    expect(answerChoices(kept('2026-12-01', 'double_next'), now)[1]!.second).toBe('Next: A$1,000 on 23 Jan');
+    expect(nothingAsked({ dueOn: '2027-01-23' })).toEqual({ line: 'Nothing asked yet', second: 'Lyra asks the day after 23 Jan.' });
+    expect(nothingAsked(null)).toEqual({ line: 'Nothing asked yet' });
   });
 });

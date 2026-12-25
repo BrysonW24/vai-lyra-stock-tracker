@@ -12,9 +12,7 @@ export const dynamic = 'force-dynamic';
 /**
  * The signed-in reader's monthly amount (account_deposits, migration 133). GET answers what to ask, what
  * is next and their history. POST says the question has been shown, so it is not shown again. PUT keeps
- * an answer, from the question or later from the history. DELETE removes their whole history: every answer and
- * reason. Told their day, it keeps the latest month already asked about as asked, with no answer, so the question
- * does not come back.
+ * an answer, from the question or later from the history. DELETE removes their whole history.
  *
  * Every call runs under the reader's own session, so row access holds them to their own rows. The amount
  * and the day are worked out here from their saved goal, never taken from the browser. `unavailable`
@@ -132,20 +130,12 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-export async function DELETE(request?: NextRequest) {
+export async function DELETE() {
   try {
     const session = await open();
     if (session instanceof NextResponse) return session;
-    // With their day, the latest month Lyra has already asked about stays asked: clearing must not bring the question back.
-    const today = request?.nextUrl.searchParams.get('today') ?? '';
-    const held = isToday(today) ? await read(session) : null;
-    if (held instanceof NextResponse) return held;
-    const again = held?.goal ? depositToAsk(held.goal, [], today) : null;
-    const wasAsked = again !== null && held !== null && held.months.some((kept) => kept.month === again.month);
     const { error } = await session.supabase.from('account_deposits').delete().eq('user_id', session.userId);
     if (error) return notApplied(error.code) ? unavailable() : failed();
-    // Their answers and reasons are gone either way. If this one write fails the only cost is being asked once more.
-    if (again && wasAsked) await session.supabase.from('account_deposits').upsert([askedRow(session.userId, again, today)], once);
     return NextResponse.json({ ok: true });
   } catch {
     return failed();

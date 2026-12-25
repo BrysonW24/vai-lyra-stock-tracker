@@ -1,5 +1,5 @@
 import { formatWholeCurrency } from '@/lib/format';
-import { DEPOSIT_ANSWERS, NOT_ANSWERED, depositQuestion, depositToAsk, nextDeposit, ordinal, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
+import { DEPOSIT_ANSWERS, NOT_ANSWERED, depositQuestion, depositToAsk, doubledMonth, dueDay, nextDeposit, ordinal, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
 import type { SavedGoal } from '@/lib/goal-input';
 
 /**
@@ -68,11 +68,30 @@ export function saidTotal(months: readonly DepositMonth[]): string | null {
 /** The first line of a month opened from the list: "A$500, due 23 Sep." */
 export const dueLine = (kept: DepositMonth): string => `${money(kept.agreedAmount, kept.currency)}, due ${shortDay(kept.dueOn)}.`;
 
+/** The words when an answer could not be kept, as drawn. */
+export const ANSWER_NOT_SAVED = { headline: 'Your answer was not saved.', lines: ['Pick it again, or answer later on Your goal.'] } as const;
+/** The words when the months could not be read, as drawn. */
+export const MONTHS_NOT_LOADED = { headline: 'Your months did not load.', lines: ['Nothing is shown in their place.'] } as const;
+/** Before Lyra has asked about any month: "Nothing asked yet", and when it first will. */
+export const nothingAsked = (next: Pick<DepositDue, 'dueOn'> | null): { line: string; second?: string } => ({ line: 'Nothing asked yet', ...(next ? { second: `Lyra asks the day after ${shortDay(next.dueOn)}.` } : {}) });
+
+/**
+ * The amount "We'll double it next month" doubles, for a month opened from the list. A month already answered that
+ * way keeps the one it doubled when it was said, which may have gone by; picked now, it is the next one to come.
+ */
+function doubledLine(kept: DepositMonth, now: Pick<MonthlyNow, 'usual' | 'currency' | 'additionDay' | 'today'>): string {
+  const said = kept.answer === 'double_next' && kept.answeredOn ? kept : { month: kept.month, answer: 'double_next' as const, answeredOn: now.today };
+  const doubled = doubledMonth(said, now.additionDay);
+  if (!doubled) return 'Twice your usual amount next month';
+  const on = dueDay(doubled, now.additionDay);
+  return `${on >= now.today ? 'Next: ' : ''}${money(now.usual * 2, now.currency)} on ${shortDay(on)}`;
+}
+
 /** The three answers for a month opened from the list, each with what it would mean. Doubling is twice the usual amount and never more. */
-export function answerChoices(kept: DepositMonth, now: Pick<MonthlyNow, 'usual' | 'currency' | 'next'>): Array<{ value: DepositAnswer; label: string; second: string }> {
+export function answerChoices(kept: DepositMonth, now: Pick<MonthlyNow, 'usual' | 'currency' | 'additionDay' | 'today'>): Array<{ value: DepositAnswer; label: string; second: string }> {
   return [
     { value: 'added', label: DEPOSIT_ANSWERS.added, second: `${money(kept.agreedAmount, kept.currency)} for ${monthName(kept.month)}` },
-    { value: 'double_next', label: DEPOSIT_ANSWERS.double_next, second: now.next ? `Next: ${money(now.usual * 2, now.currency)} on ${shortDay(now.next.dueOn)}` : 'Twice your usual amount next month' },
+    { value: 'double_next', label: DEPOSIT_ANSWERS.double_next, second: doubledLine(kept, now) },
     { value: 'skipped', label: DEPOSIT_ANSWERS.skipped, second: 'You can say why, or not' },
   ];
 }
