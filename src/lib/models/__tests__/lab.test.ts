@@ -401,6 +401,13 @@ describe('buildRun - a run that stops', () => {
     expect([run.at, run.steps.length, run.reviewed]).toEqual([4, 4, 2]);
   });
 
+  it('points to no card in its source line, as a stopped run draws none', () => {
+    const days = ['2026-12-23', '2026-12-22'];
+    const signals = [sig('AAA', 60, { scoredDay: days[0] }), sig('BBB', 50, { scoredDay: days[1], explanation: undefined })];
+    const run = stopped({ ...RECOMMENDED_CONFIG, modelKey: 'oversold', outcomeKey: 'recovery-score', universeKey: 'tracked' }, { ...sample([]), signals, generatedFrom: 'supabase' });
+    expect(run.about.source).toBe('Scores: Lyra, on Yahoo Finance prices');
+  });
+
   it('names the highest resemblance, whatever the list is ranked by', () => {
     const top = [...DEMO_QUEUE.queue].sort((a, b) => b.winner_similarity - a.winner_similarity)[0]!.symbol;
     for (const { key } of getModel('emerging').outcomes) {

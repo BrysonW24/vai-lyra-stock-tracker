@@ -569,10 +569,13 @@ function marketIsEmpty(config: LabConfig): boolean {
   return key !== 'us' && key !== 'global';
 }
 
-/** Whose scores the radar shows, and the close they count to. Names scored on different days each give their own, on their card. */
-function radarSource(signals: SignalRow[]): string {
+/**
+ * Whose scores the radar shows, and the close they count to. Names scored on different days each give their own, on
+ * their card. A run that stopped draws no cards, so it says nothing of the days.
+ */
+function radarSource(signals: SignalRow[], cards = true): string {
   const day = sharedCloseDay(signals.map((s) => ({ symbol: s.symbol, stamp: s.lastUpdated, priceDay: s.scoredDay ?? s.priceDay, priceFinal: s.scoredDay ? true : s.priceFinal })));
-  return `Scores: Lyra, on Yahoo Finance prices${day ? ` to the ${day} close` : " · each name's day is on its card"}`;
+  return `Scores: Lyra, on Yahoo Finance prices${day ? ` to the ${day} close` : cards ? " · each name's day is on its card" : ''}`;
 }
 
 function buildRadarRun(config: LabConfig, data: RunData): RunResult {
@@ -582,7 +585,7 @@ function buildRadarRun(config: LabConfig, data: RunData): RunResult {
   // Demo-dataset runs are ALWAYS illustrative - signals merely existing proved nothing,
   // since the bundled sample book has signals too (2026-08-11 audit).
   const illustrative = data.generatedFrom !== 'supabase' || data.signals.length === 0;
-  const run = stepper(RADAR_STEPS, { universeLabel, illustrative, version: model.version, ...(illustrative ? {} : { source: radarSource(data.signals) }) });
+  const run = stepper(RADAR_STEPS, { universeLabel, illustrative, version: model.version, ...(illustrative ? {} : { source: radarSource(data.signals, false) }) });
   const sectorBySymbol = new Map<string, string>();
 
   const considered = run.next(() => {
