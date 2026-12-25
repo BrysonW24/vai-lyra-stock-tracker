@@ -10,20 +10,25 @@ the live database and CI history, not estimated from vibes. Every number below i
 the bottom regenerates every measurement in this file, and `npm run check:data-economics` runs
 the budget/horizon gate version of it every night.
 
+**The plan.** Lyra's database is on Supabase's Pro plan. Sections 1 to 12 were written while it was
+on the free plan. Where they give the 500 MB cap, the 5 GB a month sent out, the idle pause, or a date
+the free plan runs out, read that as the record of that time, not as today's limit. The Pro plan's own
+limits are not restated here. The nightly gate's 250 MB and 300 MB lines are unchanged.
+
 ---
 
 ## TL;DR
 
 | Question | Answer |
 |---|---|
-| Cash cost today | **$0/mo** - every dependency is on a free tier; the repo is public so GitHub Actions is unconditionally free |
-| Database used | **87 MB of 500 MB** Supabase free tier (17%), 89 public tables |
-| Database growth | **~1.1 MB/day ≈ 33 MB/mo** measured - free tier lasts **~11-13 more months** with zero intervention |
+| Cash cost today | **Supabase's Pro plan is the one monthly invoice** (Apple's developer membership is a yearly fee, in `COSTS.md`) - every other dependency is on a free tier; the repo is public so GitHub Actions is unconditionally free |
+| Database used | **87 MB** in July 2026, 89 public tables (later measures: sections 10 and 11). The database is on Supabase's Pro plan |
+| Database growth | **~1.1 MB/day ≈ 33 MB/mo** measured in July 2026 (later rates: sections 10 and 11) |
 | Biggest grower | `stock_candles` - ~45% of all growth; the audited 380-day retention horizon (section 6) caps it at ~66 MB steady-state |
 | Retention doctrine | Every table's **benefit horizon** audited 2026-07-18 (every reader traced to its lookback, adversarially verified) - section 6. Nightly gate: `npm run check:data-economics` |
 | Biggest compute consumer | Hourly scanner: ~4.6 executed scans/day (measured), 5-8 min each, all free (public repo) |
 | AI spend ceiling | Hosted budget hard-capped at 250k tokens/day = **~US$1.13/day worst case** at gpt-5.4-mini prices; real spend ≈ $0 (BYOK-first) |
-| Dormant paid switches | WhatsApp templates, Supabase Pro US$25/mo - all OFF today |
+| Dormant paid switches | WhatsApp templates - OFF today. Supabase Pro is in use |
 
 ---
 
@@ -117,9 +122,8 @@ Notes:
 | GitHub Actions | $0 (public) | ~4,000 min/mo | never while public | Going private -> ~US$12-20/mo at current cadence |
 | Hosted AI budget | ≈ $0 | hard ceiling 250k tokens/day | can't overrun - budget verdict blocks, fallback stands | Raise `LYRA_HOSTED_TOKENS_PER_DAY` only with a costed reason |
 
-The honest summary: **nothing needs money for about a year**, the first real invoice is either
-Supabase Pro (US$25/mo, mid-2027, avoidable with one retention policy) or a licensing-driven
-Vercel Pro / droplet the day Lyra charges users.
+The honest summary: the database is on Supabase's Pro plan, which is the one monthly invoice today
+(Apple's developer membership is a yearly fee, in `COSTS.md`). The next would be a licensing-driven Vercel Pro / droplet the day Lyra charges users.
 
 ---
 
@@ -130,7 +134,7 @@ Vercel Pro / droplet the day Lyra charges users.
 | `FINNHUB_API_KEY` | **$0** (free tier covers us ~100x over) | events/fundamentals/intelligence workers fetch real data nightly | immediately - it is free and currently unset |
 | WhatsApp templates | per-message (Meta pricing) | business-initiated WhatsApp alerts | probably never - Telegram covers it free |
 | Hosted AI key funded higher | linear with ceiling | more copilot/brief calls per day for anonymous users | if hosted-beta usage actually hits the 250k/day ceiling |
-| Supabase Pro | US$25/mo | 8 GB disk, 250 GB egress, no pause | at the 450 MB tripwire, or first real multi-user load |
+| Supabase Pro | US$25/mo list price when this table was written | In use: the database is on the Pro plan | - |
 
 ---
 

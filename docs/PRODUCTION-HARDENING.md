@@ -31,7 +31,9 @@ not a broker — it never holds funds or places trades, which keeps the blast ra
    auth pages. (Supabase Auth already rate-limits sign-in/sign-up server-side.)
 2. **Monitoring + error tracking.** Add Sentry (frontend + worker) for runtime errors and
    the worker's scan failures. Wire alerts on `stock_scanner_runs.status = 'error'`.
-3. **Backups + retention.** Enable Supabase PITR/backups. Define a retention policy for
+3. **Backups + retention.** The database is on Supabase's Pro plan, where the host takes its own daily
+   backups. `scripts/restore-drill.sh` proves the restore method on made-up rows. Still to do: restore one
+   host backup into a spare project and compare it. Define a retention policy for
    `stock_candles` / `stock_indicators` (they grow fast) and for `analytics_events` if added.
 4. **CSP.** A strict Content-Security-Policy header is deferred because the app loads the
    TradingView embed + cdnjs (Three.js). Add a CSP that allowlists those origins once the
