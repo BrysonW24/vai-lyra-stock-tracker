@@ -49,11 +49,11 @@ describe('a holding whose share count cannot be told across a split (row 647)', 
     const home = render(<SimpleBook data={data} />);
     // One unclear holding does not blank the book: NVDA and MSFT keep their total and their change.
     await waitFor(() => expect(home.container.textContent).toContain('In 2 of 3 holdings'));
-    expect(home.container.textContent).toContain('$5,800');
-    expect(home.container.textContent).toContain('-0.8%-$46');
+    expect(home.container.textContent).toContain('US$5,800');
+    expect(home.container.textContent).toContain('-0.8%-US$46');
     // Home names no holding and gives no reason: one row, and it opens Portfolio.
     expect(home.container.textContent).not.toMatch(/AAPL|Could not read|No cost saved|not priced|No total/i);
-    const row = screen.getByRole('link', { name: /\$5,800/ });
+    const row = screen.getByRole('link', { name: /US\$5,800/ });
     expect(row.getAttribute('href')).toBe('/portfolio');
     home.unmount();
 

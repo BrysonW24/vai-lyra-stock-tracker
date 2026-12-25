@@ -71,7 +71,7 @@ describe('Solo Trade log Undo', () => {
     expect(await screen.findByLabelText('Your reason for the AMD trade')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     const dialog = screen.getByRole('dialog', { name: 'Undo this trade?' });
-    expect(dialog.textContent).toContain('Bought 2 AMD at $150.00');
+    expect(dialog.textContent).toContain('Bought 2 AMD at US$150.00');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
     expect(loadLocalTradeLogs()[0].status).toBe('applied');
     expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(700);

@@ -68,7 +68,7 @@ export function formatCurrency(value: number, currency = 'USD'): string {
 export const currencySign = (currency: string): string => (currency === 'USD' ? 'US$' : formatCurrency(0, currency).replace(/[\d.,\s]/g, ''));
 
 /**
- * Book money in whole dollars, as the approved Portfolio render draws it ("$10,078", "Paid $2,404").
+ * Book money in whole dollars, with no country on a US figure ("$10,078"). Beside other money use formatWholeMoney.
  * A price per share keeps its cents through formatCurrency. Under half a dollar reads as $0, never -$0.
  */
 export function formatWholeCurrency(value: number, currency = 'USD'): string {

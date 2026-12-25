@@ -6,7 +6,7 @@ import { OwnedNotScored } from '@/components/OwnedNotScored';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 import { demoDashboardData } from '@/lib/demo-data';
-import { formatCurrency, formatSharePrice, formatShares } from '@/lib/format';
+import { formatSharePrice, formatShares } from '@/lib/format';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
@@ -58,6 +58,5 @@ it.each([['BHP.AX', 'AUD'], ['ZZZZ', 'USD']] as const)('keeps %s shares, cents a
   await screen.findByText(symbol);
   expect(screen.getByText('Bought')).toBeTruthy();
   expect(log.container.textContent).toContain(`${shares} sh`);
-  // The trade log still writes a US price with a bare "$", from its own writer.
-  expect(log.container.textContent).toContain(formatCurrency(averagePrice, currency));
+  expect(log.container.textContent).toContain(price);
 });
