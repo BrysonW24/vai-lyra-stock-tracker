@@ -11,7 +11,6 @@ import { NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
 import { RoadPage } from '@/components/goal/RoadPage';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
-import { getFxRatesLive } from '@/lib/market-context-live';
 import { formatWholeCurrency } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
@@ -40,8 +39,9 @@ async function Road({ goal, amount, names, firstYears }: { goal: SavedGoal; amou
 
 /** Your own goal and the road to it. Personal only: signed out and in Solo there is no goal to show. */
 export default async function GoalPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
-  const [params, data, saved, constraints, fx] = await Promise.all([searchParams, getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null), getFxRatesLive().catch(() => null)]);
-  const now = goalNow(data.portfolio, constraints, fx);
+  const [params, data, saved, constraints] = await Promise.all([searchParams, getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null)]);
+  // The rate Home and Portfolio total with, so the goal starts from the same figure.
+  const now = goalNow(data.portfolio, constraints, data.fx ?? null);
   const goal = saved.state === 'saved' && data.mode === 'supabase' ? saved.goal : null;
   const unread = moneyUnread(saved, constraints?.baseCurrency ?? null);
   const start = goal && !unread ? roadStart(goal, now) : null;

@@ -80,6 +80,9 @@ describe('How you trade, with no profile to show', () => {
     twin.value = { ...reflection([], 2), hasEnoughData: false, observations: ['Watch a few names, build your watchlist, and paper-trade some setups.'] };
     render(await TwinPage());
     expect(screen.getByText('Lyra is still learning how you trade')).toBeTruthy();
+    // How many it has is said; what it would read from two is not.
+    expect(screen.getByText('2 things so far, and it takes 3.')).toBeTruthy();
+    expect(screen.queryByText(/%|attention/)).toBeNull();
     expect(screen.queryByText(/paper-trade/)).toBeNull();
     expect(link('Add a name to watch')).toBe('/watchlist');
   });

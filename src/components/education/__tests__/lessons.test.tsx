@@ -229,10 +229,10 @@ describe('the lesson pages', () => {
     const tracks = screen.getByRole('region', { name: 'Tracks' });
     const row = within(tracks).getByRole('link', { name: /Lyra itself/ });
     expect(row.getAttribute('href')).toBe('/education/tracks/lyra-itself');
-    expect(row.textContent).toContain('6 lessons');
+    expect(row.textContent).toContain('0 of 6');
     const markets = within(tracks).getByRole('link', { name: /How markets fit together/ });
     expect(markets.getAttribute('href')).toBe('/education/tracks/how-markets-fit-together');
-    expect(markets.textContent).toContain('8 lessons');
-    expect((await screen.findByRole('link', { name: "Start today's lesson" })).getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
+    expect(markets.textContent).toContain('0 of 8');
+    expect((await screen.findByRole('link', { name: 'Start lesson 1' })).getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
   });
 });
