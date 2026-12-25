@@ -242,6 +242,8 @@ export interface WatchlistRow {
   currentPrice: number;
   /** The day's change in percent, or null when there is no day change yet (one daily bar, or no quote). */
   dayChangePct?: number | null;
+  /** The session that move is from, when it is not the price's: an account row's price is its alert scan's, its move the signal's. */
+  moveDay?: { priceDay?: string | null; priceFinal?: boolean; asOf?: string | null };
   distanceToTarget: number;
   /** null = no score for this name (not scanned, or the engine stored none): never shown as 0. */
   signalScore: number | null;
