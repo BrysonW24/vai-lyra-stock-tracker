@@ -59,15 +59,35 @@ export function duplicateVersionPrefixes(filenames) {
   return [...byVersion.entries()].filter(([, files]) => files.length > 1);
 }
 
-/** Substring inside the parens opening at index `open`, or null if unbalanced. */
-export function balancedParens(s, open) {
+/** Table rules, which sit among the columns and are not columns. */
+const TABLE_RULE = /^(unique|primary|foreign|constraint|check|references|exclude|like)\b/i;
+
+/**
+ * The columns of a CREATE TABLE whose list opens at index `open`: [{ name, rest }], or null if it never closes.
+ *
+ * Split at the commas between the columns, as Postgres does, and never by line. A rule may run over several lines, and
+ * a reader that goes by line takes its `and`, `case` and `else` for columns (135_company_values.sql, 25 Dec 2026).
+ * A comma or a bracket inside quotes or a comment is only text.
+ */
+export function columnsAt(sql, open) {
+  const parts = [''];
   let depth = 0;
-  for (let i = open; i < s.length; i++) {
-    if (s[i] === '(') depth++;
-    else if (s[i] === ')') {
-      depth--;
-      if (depth === 0) return s.slice(open + 1, i);
+  const token = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\/|[\s\S]/g;
+  token.lastIndex = open;
+  for (let m = token.exec(sql); m; m = token.exec(sql)) {
+    const text = m[0];
+    if (/^(--|\/\*)/.test(text)) continue;
+    if (text === '(' && ++depth === 1) continue;
+    if (text === ')' && --depth === 0) {
+      return parts
+        .map((part) => part.trim())
+        .filter((part) => !TABLE_RULE.test(part))
+        .map((part) => part.match(/^([a-z_][a-z0-9_]*)\s+([\s\S]+)$/i))
+        .filter(Boolean)
+        .map(([, name, rest]) => ({ name: name.toLowerCase(), rest }));
     }
+    if (text === ',' && depth === 1) parts.push('');
+    else parts[parts.length - 1] += text;
   }
   return null;
 }
@@ -111,20 +131,15 @@ export function parseMigrationSchema(rawSql) {
   while ((m = stmt.exec(sql))) {
     if (m[1]) {
       const table = m[1].toLowerCase();
-      const body = balancedParens(sql, stmt.lastIndex - 1);
-      if (body === null) continue;
+      const columns = columnsAt(sql, stmt.lastIndex - 1);
+      if (columns === null) continue;
       const cols = ensureTable(table);
       const firstCreate = !created.has(table);
       created.add(table);
-      for (const line of body.split('\n')) {
-        const t = line.trim();
-        if (!t || /^(unique|primary|foreign|constraint|check|references|exclude)\b/i.test(t)) continue;
-        const cm = t.match(/^([a-z_][a-z0-9_]*)\s+(.+)$/i);
-        if (!cm) continue;
-        const col = cm[1].toLowerCase();
-        cols.add(col);
-        if (firstCreate && (/\bnot\s+null\b/i.test(t) || /\bprimary\s+key\b/i.test(t))) addNotNull(table, col);
-        if (firstCreate) setType(table, col, cm[2]);
+      for (const { name, rest } of columns) {
+        cols.add(name);
+        if (firstCreate && /\bnot\s+null\b|\bprimary\s+key\b/i.test(rest)) addNotNull(table, name);
+        if (firstCreate) setType(table, name, rest);
       }
     } else if (m[2]) {
       const table = m[2].toLowerCase();
@@ -175,17 +190,8 @@ export function createTableColumns(sql) {
   const re = /create table(?:\s+if not exists)?\s+(?:public\.)?(\w+)\s*\(/gi;
   let m;
   while ((m = re.exec(sql))) {
-    const body = balancedParens(sql, re.lastIndex - 1);
-    if (body === null) continue;
-    const cols = [];
-    for (const line of body.split('\n')) {
-      const t = line.trim();
-      if (!t || t.startsWith('--')) continue;
-      if (/^(unique|primary|foreign|constraint|check|references|exclude)\b/i.test(t)) continue;
-      const cm = t.match(/^([a-z_][a-z0-9_]*)\s+/i);
-      if (cm) cols.push(cm[1].toLowerCase());
-    }
-    out.push([m[1].toLowerCase(), cols]);
+    const columns = columnsAt(sql, re.lastIndex - 1);
+    if (columns !== null) out.push([m[1].toLowerCase(), columns.map(({ name }) => name)]);
   }
   return out;
 }

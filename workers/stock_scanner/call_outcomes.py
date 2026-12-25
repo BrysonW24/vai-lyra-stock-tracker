@@ -2,6 +2,10 @@
 How each recorded call turned out (board rows 287 and 288): the daily close at the 5th, 20th and 60th
 trading day after it, and the price move to that close. Rides the nightly outcome job.
 
+The day is found on the exchange's own calendar (trading_days.py), never by counting the closes that came back: with
+one lost, the sixth day's move would be kept as the fifth's. A close lost before that day changes nothing. When that
+day's own close was not read, nothing is kept, and it is asked for again the next night.
+
 The price kept with a call is the one the reader saw. Daily closes are restated for share splits, so
 that price is divided by any split since the call before the two are compared. Dividends are not
 counted: this is the price move only. Held names are private and these logs are public: counts only.
@@ -15,12 +19,15 @@ from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.splits import YahooSplits, quiet_source
+from workers.stock_scanner.trading_days import trading_day_after
 
 LOGGER = get_logger("stock_scanner.call_outcomes")
 
 HORIZONS = (5, 20, 60)
 TABLE = "call_records"
 PAGE = 1000
+# Short of any result: a day not read stays open after the later ones are in.
+STILL_OPEN = ",".join(f"return_{days}d.is.null" for days in HORIZONS)
 
 
 class History(Protocol):
@@ -51,36 +58,38 @@ def exchange_day(symbol: str, when: datetime) -> str:
     return when.astimezone(ZoneInfo("Australia/Sydney" if symbol.endswith(".AX") else "America/New_York")).date().isoformat()
 
 
-def outcome_for(row: dict[str, Any], history: History, now: datetime) -> dict[str, Any]:
-    """The horizons that have closed and are not yet kept. Empty when there is nothing new."""
+def outcome_for(row: dict[str, Any], history: History, now: datetime, price_day: str | None = None) -> dict[str, Any]:
+    """The horizons that have closed and are not yet kept. Empty when there is nothing new. `price_day` is the day the
+    price is from, when that is known and is not the day of the call."""
     symbol = str(row["symbol"])
     called = datetime.fromisoformat(str(row["called_at"]).replace("Z", "+00:00"))
-    day = exchange_day(symbol, called)
+    day = price_day or exchange_day(symbol, called)
     today = exchange_day(symbol, now)
-    # Today's bar is still forming.
-    closes = [(stamp, close) for stamp, close in history.daily_closes(symbol, day) if day < stamp < today]
+    closes = dict(history.daily_closes(symbol, day))
     factor = 1.0
     for split_day, ratio in history.splits(symbol):
         if day < split_day <= today:
             factor *= ratio
     base = float(row["price"]) / factor
     update: dict[str, Any] = {}
-    for bars in HORIZONS:
-        if row.get(f"return_{bars}d") is None and len(closes) >= bars and base > 0:
-            close = closes[bars - 1][1]
-            update[f"close_{bars}d"] = round(close, 4)
-            update[f"return_{bars}d"] = round((close / base - 1) * 100, 4)
+    for days in HORIZONS:
+        due = trading_day_after(symbol, day, days)
+        # Today's bar is still forming.
+        if row.get(f"return_{days}d") is not None or base <= 0 or due is None or due >= today or due not in closes:
+            continue
+        update[f"close_{days}d"] = round(closes[due], 4)
+        update[f"return_{days}d"] = round((closes[due] / base - 1) * 100, 4)
     return update
 
 
 def _open_calls(client: Any) -> list[dict[str, Any]]:
-    """Every call still short of its last outcome, oldest first; the API returns 1,000 rows a page."""
+    """Every call still short of an outcome, oldest first; the API returns 1,000 rows a page."""
     rows: list[dict[str, Any]] = []
     while True:
         page = (
             client.table(TABLE)
             .select("id,symbol,price,called_at,return_5d,return_20d,return_60d")
-            .is_("return_60d", "null")
+            .or_(STILL_OPEN)
             .order("called_at")
             .order("id")
             .range(len(rows), len(rows) + PAGE - 1)

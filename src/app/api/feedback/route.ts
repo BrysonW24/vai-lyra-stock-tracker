@@ -1,4 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { coerceFeedbackType, deliverFeedback, feedbackChannel } from '@/lib/feedback';
 import { firstWords, plainWords } from '@/lib/feedback/issue';
 import { keepOnAccount, signedInReader } from '@/lib/feedback/mine';
@@ -52,12 +54,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { type?: unknown; message?: unknown; email?: unknown; agreedPublic?: unknown; from?: unknown } | null;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
-  }
+  const { body, tooLarge } = await readJsonCapped<{ type?: unknown; message?: unknown; email?: unknown; agreedPublic?: unknown; from?: unknown } | null>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return tooLargeAnswer('Message too long.');
   // A JSON body can be `null`, and its fields can be anything: check before treating as text.
   if (!body || typeof body !== 'object') return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
 

@@ -1,3 +1,4 @@
+import { dateWords } from '@/lib/date-words';
 import { validTimezone } from '@/lib/timezone';
 
 /** Where "today" is read when a reader has saved no zone: the zone Lyra's schedules and calendar use. */
@@ -19,11 +20,22 @@ export function localDayIso(now: Date, zone?: string | null): string {
  */
 export function dayLabel(day: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
-  const at = new Date(`${day}T12:00:00Z`);
-  if (Number.isNaN(at.getTime())) return day;
-  const parts = new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).formatToParts(at);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('weekday')} ${get('day')} ${get('month')}`;
+  const at = dateWords(new Date(`${day}T12:00:00Z`), 'UTC');
+  return at ? `${at.weekday} ${at.day} ${at.month}` : day;
+}
+
+/**
+ * Whether a session's day is recent enough to go by its weekday alone. Counted in calendar days to today in Sydney,
+ * which is never behind the reader's own day: on a Friday, last Friday is seven days back and needs its date.
+ */
+export function withinTheWeek(day: string, now: Date = new Date()): boolean {
+  return (Date.parse(localDayIso(now)) - Date.parse(day)) / 86_400_000 < 7;
+}
+
+/** A session's day in words: "Friday" within the last week, "Fri 11 Dec" once older, so an old Friday never reads as the last one. */
+export function sessionDayWords(day: string, now: Date = new Date()): string {
+  if (!withinTheWeek(day, now)) return dayLabel(day);
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
 }
 
 const WRITTEN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -34,3 +46,10 @@ export function writtenDay(iso: string): string {
   const month = m ? WRITTEN_MONTHS[Number(m[2]) - 1] : undefined;
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
+
+/**
+ * The earliest day a buy can be dated. It refuses a slip and not an old holding: a year typed as "24" is the year 24 in a
+ * date box, and saved it would move the day of a holding that already had a good one.
+ */
+export const EARLIEST_BUY_DAY = '1900-01-01';
+export const TOO_EARLY = 'Check the year, which must be 1900 or later.';

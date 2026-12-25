@@ -12,8 +12,8 @@ import { isStrongSetup } from '@/lib/strong-setups';
  * engine's status still says which names are strong setups, and its score still orders them. One place, so
  * Home and the stock page say the same words.
  *
- * From Lyra's own prices only. The drawing also has a government contract and an insider purchase with
- * their amounts; those need a read by name that Home does not make yet, so they are not drawn.
+ * From Lyra's own prices only. The government contract and the insider purchase the drawing puts first are read by
+ * name for the rows Home lists (components/simple/read-watch-reasons.ts), and add to these.
  */
 
 /**
@@ -22,6 +22,9 @@ import { isStrongSetup } from '@/lib/strong-setups';
  * reason whose span cannot be named is not given (Lyra-comms, 24 Dec 2026).
  */
 export type WatchReason = { short: string; long: string };
+
+/** How many names Home's card lists. The rest are on the radar, one tap from the card's last row. */
+export const WATCH_SHOWN = 3;
 
 /** Volume this many times its usual (the 20-day average) or more is worth saying. Under it, it is a normal day. */
 export const VOLUME_REASON_FROM = 1.5;

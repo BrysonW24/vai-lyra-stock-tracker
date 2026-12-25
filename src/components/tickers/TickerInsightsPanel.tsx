@@ -2,6 +2,8 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import Link from 'next/link';
 import { CALENDAR_AHEAD_DAYS } from '@/lib/calendar';
+import { readWords, sourceWords } from '@/components/calendar/words';
+import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
 import { CalendarClock } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
@@ -36,6 +38,9 @@ export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbo
   const showSample = pageMode === 'demo';
   const showEvents = eventsSource === 'live' || (showSample && eventsSource === 'sample');
   const { nextEarnings, lastEarnings } = earningsFor(symbol, events);
+  const dated = eventsSource === 'live' ? nextEarnings ?? lastEarnings : null;
+  // Whose date it is and when it was read, from the event's own stored row; nothing when the row kept no source.
+  const from = dated?.source ? (dated.source.readAt ? readWords([dated], null, DEFAULT_DAY_ZONE) : sourceWords(dated)) : null;
   return (
     <div className="rounded-cell border border-line-strong bg-panel p-2.5">
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
@@ -68,6 +73,7 @@ export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbo
           </Link>
         </p>
       )}
+      {from ? <p className="mt-1 text-xs text-ink-3" data-earnings-from>{from}</p> : null}
     </div>
   );
 }

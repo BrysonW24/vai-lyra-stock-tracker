@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cacheWarning } from '../../../scripts/lib/shared-cache.mjs';
 import { cached, cacheGet, cacheSet, cacheBackendName, cacheBackendStatus, resetCacheForTests, storePrefix } from '@/lib/cache';
 
 /**
@@ -139,16 +140,34 @@ describe('cache', () => {
       await expect(cacheSet('anything', 1, 60)).resolves.toBe(false);
     });
 
-    it('cacheBackendStatus PINGs: healthy -> upstash, dead -> upstash-unreachable', async () => {
+    it('cacheBackendStatus PINGs, and says upstash when it answers', async () => {
       stubUpstash((async (_url: string, init: RequestInit) => {
         const cmd = JSON.parse(String(init.body)) as unknown[];
         expect(cmd).toEqual(['PING']);
         return new Response(JSON.stringify({ result: 'PONG' }));
       }) as unknown as typeof fetch);
       expect(await cacheBackendStatus()).toBe('upstash');
+    });
 
-      stubUpstash((async () => new Response('nope', { status: 401 })) as unknown as typeof fetch);
-      expect(await cacheBackendStatus()).toBe('upstash-unreachable');
+    const answers = (body: string, status: number) => async () => new Response(body, { status });
+    const fails = (error: Error) => async () => {
+      throw error;
+    };
+    it.each([
+      ['timed-out', 'no answer in time', fails(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))],
+      ['refused', 'a bad key', answers('{"error":"WRONGPASS invalid or missing auth token"}', 401)],
+      ['refused', 'a bad key told in the answer', answers('{"error":"WRONGPASS invalid or missing auth token"}', 200)],
+      ['over-limit', 'a used-up month', answers('{"error":"ERR max requests limit exceeded. Limit: 500000, Usage: 500001."}', 400)],
+      ['over-limit', 'a used-up month told in the answer', answers('{"error":"ERR max requests limit exceeded."}', 200)],
+      ['over-limit', 'too many at once', answers('slow down', 429)],
+      ['other', 'a fault of theirs', answers('<html>bad gateway at 10.0.0.1</html>', 502)],
+      ['other', 'an address that is gone', fails(new TypeError('fetch failed: getaddrinfo ENOTFOUND example-redis.upstash.io'))],
+    ])('says %s for %s, and nothing the store said', async (why, _name, answer) => {
+      stubUpstash(answer as unknown as typeof fetch);
+      const status = await cacheBackendStatus();
+      expect(status).toBe(`upstash-unreachable-${why}`);
+      // The release check and the nightly walk have a sentence for every word health can say.
+      expect(cacheWarning({ cache: status })).toMatch(/^the shared cache can't be reached: /);
     });
 
     it('degrades to a miss (and computes) when Redis errors - never throws to the caller', async () => {

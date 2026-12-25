@@ -1,15 +1,29 @@
 'use client';
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
-import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
+import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
 import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
+import { SimpleBiggestMoves } from '@/components/simple/SimpleBiggestMoves';
+import { demoDashboardData } from '@/lib/demo-data';
+import { AskAboutAtFoot } from '@/components/chat/AskAbout';
+import { StepsCard } from '@/components/charts/StepBars';
 import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
+import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
+import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
+import type { StockDots } from '@/lib/market/dot-plot';
+import { shadeOf } from '@/lib/market/heat-words';
+import { treeMap } from '@/lib/tree-map';
+import { formatMove } from '@/lib/updates/flat-band';
+import { StepBars } from '@/components/charts/StepBars';
+import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { GitHubMark } from '@/components/GitHubMark';
+import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import { HomeTape } from '@/components/HomeTape';
@@ -31,6 +45,46 @@ const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unav
 const LONG_WORDS = Array.from({ length: 24 }, (_, i) => `Example line ${i + 1} of a long post.`).join('\n');
 
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
+const exampleHeat = treeMap(
+  [['EXA', 40, 1.8], ['EXB', 24, -0.4], ['EXC', 16, 0.3], ['EXD', 12, -2.1], ['EXE', 8, null]].map(([name, weight, move]) => ({ key: String(name), name: String(name), weight: Number(weight), move: move as number | null })),
+  { width: 254, height: 220 },
+).map(({ items, name, place, tooSmall }): HeatTile => {
+  const move = items[0]!.move;
+  return { key: name, name, text: move === null ? 'No price' : formatMove(move), shade: shadeOf(move), place, tooSmall, picked: name === 'EXA' ? true : undefined };
+});
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+const fewDots = Promise.resolve<StockDots>({
+  total: 7, middle: null, corner: [], above: 0, off: [], loss: [],
+  missing: ['EXD', 'EXE', 'EXF', 'EXG'].map((symbol) => ({ symbol, move: null, cost: null, why: 'Example: not read yet' })),
+  cost: { start: 5, end: 70, ticks: [10, 20, 30, 40, 50, 60] },
+  move: { start: -30, end: 50, ticks: [-20, 0, 20, 40] },
+  dots: [
+    { symbol: 'EXA', move: 26, cost: 13, left: 12.3, top: 30 },
+    { symbol: 'EXB', move: 7, cost: 16, left: 16.9, top: 53.8 },
+    // In the middle of the chart, so a press there has a name to choose.
+    { symbol: 'EXC', move: 10, cost: 37, left: 49.2, top: 50 },
+  ],
+});
+const noDots = Promise.resolve(null);
+
+/** One scan card that works as Radar's does: its switch, its dots and its counts. */
+function ExampleScan({ scan }: { scan: Promise<StockDots | null> }) {
+  const [view, setView] = useState<ScanView>('dots');
+  const [group, setGroup] = useState<ScanGroup | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const show = (next: ScanView, at: ScanGroup | null) => { setGroup(at); setView(next); };
+  return (
+    <Suspense fallback={null}>
+      <ScanCard scan={scan} view={view} onView={(next) => show(next, null)} group={group} onGroup={(next) => show('list', next)} picked={picked} onPick={setPicked} held={NO_NAMES} short={false} source="Example prices" signals={[]} mode="demo" />
+    </Suspense>
+  );
+}
+
+const EXAMPLE_MOVES = ([['KSL', 6.2], ['NWR', 3.1], ['HGD', -4.8]] as const).map(([symbol, priceChange1d]) => ({
+  ...demoDashboardData.signals[0]!, symbol, priceChange1d, sample: false, priceFinal: true, priceDay: '2026-12-09', scoredDay: '2026-12-09',
+}));
+
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [kind, setKind] = useState<typeof states[number]>('ready');
@@ -87,6 +141,9 @@ export function VisualShowcase() {
       {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag><Tag kind="muted">Example: not met</Tag><Tag kind="plain">Example: a reason</Tag></div>)}
       {frame('Reasons, alone and under a row', <div className="grid gap-3"><ReasonTags label="Example reasons" reasons={['Example: volume 2x usual', 'Example: above its 50-day average']} /><ul><TickerRow symbol="EXA" company="Example Robotics" value="US$48.10" sub="+4.1% today" subTone="up" href="/radar" prefetch={false} reasons={['Example: volume 2x usual', 'Example: near its 60-day low']} /></ul></div>)}
       {frame('Icon tiles, by Explore group', <div className="flex gap-2"><IconTile icon={TrendingUp} /><IconTile icon={Briefcase} group="discover" /><IconTile icon={Compass} group="research" /><IconTile icon={TrendingUp} group="practice" /><IconTile icon={BookOpen} group="learn" /></div>)}
+      {frame('Logo box: a company or a broker, four sizes, the letters where Lyra holds no mark', <div className="grid gap-2">{(['small', 'tile', 'row', 'head'] as const).map((size) => <div key={size} className="flex items-center gap-2"><LogoTile symbol="NVDA" size={size} /><LogoTile symbol="MSFT" size={size} /><LogoTile symbol="NWR" size={size} /><LogoTile symbol="CBA.AX" size={size} /><LogoTile broker="commsec" size={size} /></div>)}</div>)}
+      {frame('Rows with more at the end: a note under a value, a picture before it, a figure on a headline, a score on an opening row', <div className="grid gap-3"><ListCard label="Example rows"><PlainRow name="Example rate decision" second="United States" value="12:30am" valueNote="Sydney" /><PlainRow name="Example health checks" value="4 of 5" mark={<CheckDots passed={4} total={5} />} /><HeadlineRow title="Example: an officer bought" meta="10 Dec" value="US$1.0m" valueNote="5,400 shares" href="/visual-library" /><TickerRow symbol="EXA" company="Example Software" score={73} strongAt={72} watchAt={58} /></ListCard><ul><OpeningRow name="Momentum" second="Example: turning up" secondStays score={78}>Example detail line</OpeningRow></ul></div>)}
+      {frame('A settings card of labels and values, a card with its own buttons, the larger small line', <div className="grid gap-3"><ListCard title="Example score levels"><KeyValueRow label="Strong setup" value="75" /><KeyValueRow label="Worth watching" value="60" /><KeyValueRow label="Example setting" second="Example: fast, slow, signal" value="12 / 26 / 9" /></ListCard><ListCard title="Example: still to ask" actions={<><Action wide>Example: answer 2 questions</Action><Action wide quiet>Skip for now</Action></>}><PlainRow number={1} name="About you" /><PlainRow number={2} name="Your strategy" /></ListCard><div className="flex items-center justify-between gap-3"><HeadlineFigure label="Price" value="$84.10" change="+3.2% today" tone="up" note="Example close, 11 Dec" /><Spark card values={[0, 1, 0.5, 2, 3, 2.6, 3.4]} /></div><Spark card values={[5, 3, 1, 2]} start={0} /><ListCard title="Example: needs a look"><NextStepRow kind="down" fact="Example: EXA is down 8% this month" second="Example: the index rose 1%" action={{ label: 'Open', href: '/visual-library' }} /><NextStepRow fact="Example: EXB is 38% of the portfolio" second="Example: the largest holding" action={{ label: 'Open the trade check', href: '/visual-library' }} /></ListCard></div>)}
       {frame('What moved: up beside down', <div className="terminal-panel rounded-panel"><MoverPair up={[{ symbol: 'AVGO', move: '+8.7%', tone: 'up', company: 'Example Inc.', group: 'Chips', href: '/tickers/AVGO' }, { symbol: 'AFRM', move: '+7.3%', tone: 'up', company: 'Example Holdings', group: 'Payments', href: '/tickers/AFRM' }]} down={[{ symbol: 'DELL', move: '-8.8%', tone: 'down', company: 'Example Technologies', group: 'Hardware', href: '/tickers/DELL' }]} /></div>)}
       {frame('Status card: Telegram, connected on Home', <StatusCard icon={<TelegramLogo size={36} />} title="Example: Telegram is on" line="Example: next summary at 8:30am" rows={[{ name: 'Example alerts', second: 'Example second line', value: 'On' }, { name: 'Example summary', second: 'Example second line', value: 'On' }]} link={{ label: 'Manage', href: '/settings' }} />)}
       {frame('Telegram connect: larger head with a sample, no button, what is on', <div className="grid gap-3"><OfferCard large icon={<TelegramLogo size={36} />} title="Get Lyra on Telegram" line="Example: alerts on your names" preview={<MessagePreview><b>Example: fell below your level</b>{'\nExample company · chips\n'}<b>Example figure</b> at the last close</MessagePreview>} action={{ label: 'Connect Telegram', href: '/settings' }} under="Example: free, two taps in Telegram" onDismiss={() => undefined} /><OfferCard large icon={<TelegramLogo size={36} />} title="Example: unavailable here" line="Example: nothing to do on your side" /><StatusCard large icon={<TelegramLogo size={36} />} title="Example: Telegram is on" line="Example: this is what reaches you." rows={[{ name: 'Example alerts', second: 'Example second line', value: 'On' }, { name: 'Example summary', value: 'On' }]} link={{ label: 'Manage', href: '/settings' }} /><StatusCard large icon={<IconTile icon={Smartphone} row />} title="Example: this phone is on" line="Example line." link={{ label: 'Manage', href: '/settings' }} /></div>)}
@@ -101,8 +158,9 @@ export function VisualShowcase() {
       {frame('Back with its word, and rows that open a view', <div className="grid gap-3"><BackRow label="Portfolio" href="/visual-library" /><ListCard label="Example holdings"><TickerRow symbol="NVDA" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="AMD" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="MSFT" company="Example: tap to open" value="$2,551" bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} onOpen={() => undefined} /></ListCard></div>)}
       {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
       {frame('Segmented, the time a chart covers, and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><SpanSwitch label="Example: time shown" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
-      {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
-      {frame('A card that asks about itself, and next steps', <div className="grid gap-3"><ListCard title="Example card"><TickerRow symbol="NVDA" company="Example Semiconductors" value="$182.40" sub="+1.2% today" subTone="up" /></ListCard><section className="overflow-hidden rounded-panel border border-line bg-panel px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]"><AskRow question="Example: why did NVDA move today?" onAsk={(question) => openLauncher('chat', question)} /></section><ul className="rounded-panel border border-line bg-panel [&>li]:px-[16px]"><NextStepRow kind="setup" fact="Example: Telegram is not connected" second="Your evening read has nowhere to go" action={{ label: 'Connect Telegram', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow fact="Example: KSL reports in 6 days" second="Results on Wed 30 Dec · on your watchlist" action={{ label: 'Open KSL', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow kind="failed" fact="Example: a message to you failed" second="Telegram, 8:01pm Wed 23 Dec" action={{ label: 'Open messages', href: '/visual-library' }} onNotNow={() => undefined} /></ul></div>)}
+      {frame('Removing something', <div className="space-y-3"><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></div>)}
+      {frame('A card that asks about itself, and next steps', <div className="grid gap-3"><ListCard title="Example card"><TickerRow symbol="NVDA" company="Example Semiconductors" value="$182.40" sub="+1.2% today" subTone="up" /></ListCard><section className="overflow-hidden rounded-panel border border-line bg-panel px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]"><AskRow question="Example: why did NVDA move today?" onAsk={(question) => openLauncher('chat', { question, card: 'Example card' })} /></section><StepsCard label="Example day" figure="+$410" tone="up"><AskAboutAtFoot padded ask={{ question: 'Example: why did KSL move on Friday?', card: 'Example day', about: 'KSL' }} /></StepsCard><ul className="rounded-panel border border-line bg-panel [&>li]:px-[16px]"><NextStepRow kind="setup" fact="Example: Telegram is not connected" second="Your evening read has nowhere to go" action={{ label: 'Connect Telegram', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow fact="Example: KSL reports in 6 days" second="Results on Wed 30 Dec · on your watchlist" action={{ label: 'Open KSL', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow kind="failed" fact="Example: a message to you failed" second="Telegram, 8:01pm Wed 23 Dec" action={{ label: 'Open messages', href: '/visual-library' }} onNotNow={() => undefined} /></ul></div>)}
+      {frame('Biggest moves, ending with its question', <SimpleBiggestMoves moves={EXAMPLE_MOVES} ask={{ question: 'What moved the market today?', card: 'Biggest moves', about: 'the market' }} />)}
       {frame('A sample page, an answer with its sources, an action card', <div className="grid gap-3"><PageHeader title="Example page" sub="Thursday 24 Dec" sample /><AnswerSources sources={[{ of: 'Contract', from: 'an award record, 15 Dec' }, { of: 'Insider', from: 'a filing, 14 Oct', href: 'https://www.sec.gov' }, { of: 'Price', from: 'Wed 23 Dec close' }]} /><ActionCard title="Example: set a price alert on NWR" line="Lyra tells you if it closes below US$78" action={{ label: 'Set alert', onClick: () => undefined }} onNotNow={() => undefined} quiet /></div>)}
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
       {frame('Headline row with a second action', <ul>{['Example: show the price before the market opens', 'Example: a dark mode'].map((title) => <HeadlineRow key={title} icon={PenLine} group="practice" title={title} meta="Example #12" href="https://github.com" external under={{ label: 'Remove from this list', ariaLabel: `Remove from this list: ${title}`, onClick: () => undefined }} />)}</ul>)}
@@ -132,6 +190,20 @@ export function VisualShowcase() {
           <TilesOutline count={2} />
         </div>
       ))}
+      {frame('Heat map, being read, and not read', (
+        <div data-heat-states className="grid gap-3">
+          <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
+          <HeatKeys />
+          <MarketMapPending />
+          <MarketMapFailed lastRead="at 9:41 pm (example)" />
+        </div>
+      ))}
+      {frame('Every stock as a dot: too few names, being read, and not read', (
+        <div data-dots-states className="grid gap-3">
+          {[fewDots, noDots].map((scan, index) => <ExampleScan key={index} scan={scan} />)}
+          <ScanCardPending view="dots" />
+        </div>
+      ))}
       {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (
         <div className="grid gap-3">
           <AgainstIndexChart
@@ -149,6 +221,15 @@ export function VisualShowcase() {
           <ChartKeys label="Example dividends" keys={[{ name: 'EXA', value: '19 Feb', slot: 0 }, { name: 'EXB', value: '12 Mar', slot: 1 }, { name: 'EXC', value: '3 Apr', slot: 2 }]} />
           <p className="flex items-center gap-2 text-small text-ink-2"><CheckDots passed={5} total={6} quiet />Example: 5 of 6 checks pass</p>
           <p className="flex items-center gap-2 text-small text-ink-2"><NumberDot number={2} />Example: a numbered mark, as it leads its row</p>
+        </div>
+      ))}
+      {frame('Plan a trade: the price line and the range bar', (
+        <div className="grid gap-3">
+          <PlanLine label="Example: stop $170.00, buy $182.40, target $208.00, a loss of $124.00 at the stop and a gain of $256.00 at the target" stop={{ price: 170, text: '$170.00' }} buy={{ price: 182.4, text: '$182.40' }} target={{ price: 208, text: '$208.00' }} costs={{ price: 182.72, text: 'Costs covered: $182.72' }} loss="-$124.00" gain="+$256.00" />
+          <PlanLine label="Example: a buy at $100.00 with no stop and no target" buy={{ price: 100, text: '$100.00' }} costs={{ price: 100.4, text: 'Costs covered: $100.40' }} />
+          <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$12,400.00" gain="+$600.00" />
+          <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
+          <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
         </div>
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
@@ -173,10 +254,11 @@ export function VisualShowcase() {
             <SplitBar label="Example: EXA 50%, EXB 30%, EXC 20%" parts={[{ name: 'EXA', share: 50, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }, { name: 'EXC', share: 20, tone: slot.get('EXC')! }]} />
             <SplitBar label="Example: passes 4 of 5 checks" parts={[...[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })), { name: 'Check 5', share: 1, tone: 'off' as const }]} />
             <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 410, text: '+$410', slot: slot.get('EXA')! }, { name: 'EXB', value: 265, text: '+$265', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-$115', slot: slot.get('EXC')! }]} />
+            <StepBars label="Example: what moved your day" rows={[{ name: 'EXA', value: 410, text: '+$410' }, { name: 'EXB', value: 265, text: '+$265' }, { name: 'EXC', value: -915, text: '-$915' }, { name: 'Your day', value: -240, text: '-$240', total: true }]} />
           </div>
         );
       })())}
-      {frame('Rows that open, alert bells, short level bar', <div className="grid gap-3"><AlertsLine line="Example: alerts on for 1 of 2" action={{ label: 'Alert me on all', onClick: () => undefined }} /><ul><TickerRow symbol="MSFT" company="Example Software" href="/visual-library" score={68} word="inside" facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" below={<LevelBar short current={439.91} level={430} currency="USD" asOf={now} />} bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} opened={<><KeyValueLine label="RSI" value="48" /><p>Example reason line.</p><RowActions><TextAction label="Edit level" onClick={() => undefined} /><TextAction label="Remove" danger onClick={() => undefined} /></RowActions></>} /><TickerRow symbol="NVDA" company="Example Semiconductors" href="/visual-library" value="$2,551" sub="+1.6% today" subTone="up" below={<p className="mt-[8px] text-sub text-ink-3">Example: 25% of book</p>} bell={<AlertBell on={false} label="Alerts off for NVDA" onClick={() => undefined} />} opened={<><KeyValueLine label="You hold" value="20 at $120.20" /><RowActions><TextAction label="Edit" onClick={() => undefined} /></RowActions></>} /></ul><AlertsLine line="Example: alerts need an account." /></div>)}
+      {frame('Rows that open, alert bells, short level bar', <div className="grid gap-3"><AlertsLine line="Example: alerts on for 1 of 2" action={{ label: 'Alert me on all', onClick: () => undefined }} /><ul><TickerRow symbol="MSFT" company="Example Software" href="/visual-library" score={68} word="inside" facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" below={<LevelBar short current={439.91} level={430} currency="USD" asOf={now} />} bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} opened={<><KeyValueLine label="RSI" value="48" /><p>Example reason line.</p><RowActions><TextAction label="Edit level" onClick={() => undefined} /><TextAction label="Remove" danger onClick={() => undefined} /></RowActions></>} /><TickerRow symbol="NVDA" company="Example Semiconductors" href="/visual-library" value="$2,551" sub="+1.6% today" subTone="up" below={<p className="mt-[8px] text-sub text-ink-3">Example: 25% of book</p>} bell={<AlertBell on={false} label="Alerts off for NVDA" onClick={() => undefined} />} opened={<><KeyValueLine label="You hold" value="20 at $120.20" /><RowActions><TextAction label="Edit" onClick={() => undefined} /></RowActions></>} /><TickerRow symbol="CBA.AX" company="Example Commonwealth Corporation" value="A$4,833" sub="+0.4% on Thursday" subTone="up" facts={[{ text: '43% of AUD', tone: 'muted' }, { text: '+7.3% since bought', tone: 'muted' }]} bell={<AlertBell on label="Alerts on for CBA.AX" onClick={() => undefined} />} onOpen={() => undefined} /></ul><AlertsLine line="Example: alerts need an account." /></div>)}
       {frame('Send to rows', <ul><SwitchRow name="This phone" icon={Smartphone} checked={on} onChange={setOn} /><SwitchRow name="Telegram" mark={<ChannelLogo channel="telegram" />} action={{ label: 'Connect', onClick: () => undefined }} /></ul>)}
       {frame('A file to hand over, names to tick, and what was done', <div className="grid gap-3"><FileDrop title="Choose a file or drop it here" hint="Example: CSV, one or several" accept=".csv" multiple onFiles={() => undefined} /><ul><TickRow name="Example name" second="Example: 20 shares at $120.20" checked={on} onChange={setOn} /><TickRow name="Example: not ticked" checked={false} onChange={() => undefined} /></ul><DoneLine undo={{ onClick: () => undefined }}>Example: alert set</DoneLine><DoneLine quiet>Example: removed</DoneLine></div>)}
       {frame('Who card', <div className="grid gap-3"><WhoCard avatar="🦎" name="Example name" status="Signed in" /><WhoCard avatar="🦎" action={{ label: 'Change icon', onClick: () => undefined }} /></div>)}

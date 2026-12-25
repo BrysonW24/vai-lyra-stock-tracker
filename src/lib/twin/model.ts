@@ -44,8 +44,10 @@ export interface TwinTradeEvent {
   openedAt?: string | null;
   /** ISO close time - a trade is "closed" for after-loss detection once this is set. */
   closedAt?: string | null;
-  /** Position notional at entry (entry_price * quantity) - revealed sizing. */
+  /** Size at entry (entry_price * quantity) in the currency `capital` is in. Null when it could not be turned into it. */
   notional?: number | null;
+  /** The same size in the share's own currency. A null currency is one Lyra cannot name. */
+  ownSize?: { amount: number; currency: string | null } | null;
   /** Realised P/L on close - negative marks a losing close. */
   realisedPnl?: number | null;
 }
@@ -75,7 +77,14 @@ export interface TwinInputs {
   attention?: TwinAttentionEvent[];
   /** Account capital (starting cash / cash available) - denominator for size-as-%-of-capital. */
   capital?: number | null;
+  capitalFrom?: CapitalFrom;
 }
+
+/**
+ * Where the capital came from. `setup`: there is no practice account, so it is the cash saved in setup.
+ * `unread`: the practice account could not be read, which is not the same as having none, so there is no capital.
+ */
+export type CapitalFrom = 'practice_account' | 'setup' | 'unread';
 
 // --- Outputs -------------------------------------------------------------------------------------
 
@@ -91,11 +100,18 @@ export interface Affinity<T extends string = string> {
 
 export interface RevealedRisk {
   tradeCount: number;
+  /** Average trade size, in the currency `capital` is in. */
   avgNotional: number | null;
   /** avgNotional as a % of capital (null when capital unknown). */
   avgSizePctOfCap: number | null;
+  /** Where the capital came from. Only set when there is a trade size to measure against it. */
+  capitalFrom?: CapitalFrom;
+  /** Trades with a size that avgNotional and avgSizePctOfCap leave out, because no rate could be found. */
+  sizeLeftOut?: number;
   /** (avg size on trades opened right after a losing close - baseline) / baseline, as %. */
   sizeAfterLossDeltaPct: number | null;
+  /** Trades with a size that sizeAfterLossDeltaPct leaves out, because no rate could be found. */
+  sizeAfterLossLeftOut?: number;
   /** Weight share of the single most-engaged theme, 0-100 (concentration tendency). */
   topThemeConcentrationPct: number | null;
   /** Share of stage-tagged trade entries that were late-stage (scaling/crowded), 0-100. */
@@ -159,10 +175,11 @@ function mean(nums: number[]): number | null {
 /**
  * Size delta after a losing close: order closed trades by time, then compare the mean notional of
  * trades opened while the most recent prior CLOSED trade was a loss, against all other trades.
+ * `sizeOf` gives every trade's size in one currency, or null to leave the trade out.
  */
-function sizeAfterLossDelta(trades: TwinTradeEvent[]): number | null {
+function sizeAfterLossDelta(trades: TwinTradeEvent[], sizeOf: (t: TwinTradeEvent) => number | null): number | null {
   const dated = trades
-    .filter((t) => t.openedAt && typeof t.notional === 'number')
+    .filter((t) => t.openedAt && sizeOf(t) !== null)
     .sort((a, b) => (a.openedAt as string).localeCompare(b.openedAt as string));
   if (dated.length < 4) return null; // too few to say anything honest
 
@@ -184,12 +201,24 @@ function sizeAfterLossDelta(trades: TwinTradeEvent[]): number | null {
       else break;
     }
     if (priorLoss === null) continue;
-    (priorLoss ? afterLoss : baseline).push(t.notional as number);
+    (priorLoss ? afterLoss : baseline).push(sizeOf(t) as number);
   }
   const a = mean(afterLoss);
   const b = mean(baseline);
   if (a === null || b === null || b === 0) return null;
   return round(((a - b) / b) * 100, 1);
+}
+
+/** One way to compare sizes: in the shares' own currency when they all share one, so no rate is needed, else converted. */
+function comparableSize(trades: TwinTradeEvent[]): (t: TwinTradeEvent) => number | null {
+  const own = new Set(trades.flatMap((t) => (t.ownSize?.currency ? [t.ownSize.currency] : [])));
+  if (own.size === 1) return (t) => (t.ownSize?.currency ? t.ownSize.amount : null);
+  return (t) => (typeof t.notional === 'number' ? t.notional : null);
+}
+
+/** Trades that have a size of their own but none here. */
+function leftOut(trades: TwinTradeEvent[], sizeOf: (t: TwinTradeEvent) => number | null): number {
+  return trades.filter((t) => t.ownSize && sizeOf(t) === null).length;
 }
 
 function stageLean(stages: Affinity<LifecycleStage>[]): RevealedRisk['stageLean'] {
@@ -246,7 +275,9 @@ export function computeTwinProfile(inputs: TwinInputs, nowMs: number = Date.now(
   const signalKinds = toAffinities(kindC);
   const stages = toAffinities(stageC);
 
-  const notionals = trades.map((t) => t.notional).filter((n): n is number => typeof n === 'number');
+  const converted = (t: TwinTradeEvent) => (typeof t.notional === 'number' ? t.notional : null);
+  const comparable = comparableSize(trades);
+  const notionals = trades.map(converted).filter((n): n is number => n !== null);
   const avgNotional = mean(notionals);
   const avgSizePctOfCap =
     avgNotional !== null && typeof capital === 'number' && capital > 0
@@ -268,7 +299,10 @@ export function computeTwinProfile(inputs: TwinInputs, nowMs: number = Date.now(
     tradeCount: trades.length,
     avgNotional: avgNotional !== null ? round(avgNotional, 2) : null,
     avgSizePctOfCap,
-    sizeAfterLossDeltaPct: sizeAfterLossDelta(trades),
+    ...(inputs.capitalFrom && trades.some((t) => t.ownSize) ? { capitalFrom: inputs.capitalFrom } : {}),
+    sizeLeftOut: leftOut(trades, converted),
+    sizeAfterLossDeltaPct: sizeAfterLossDelta(trades, comparable),
+    sizeAfterLossLeftOut: leftOut(trades, comparable),
     topThemeConcentrationPct: themes.length > 0 ? themes[0].sharePct : null,
     lateStageChasePct,
     stageLean: stageLean(stages),

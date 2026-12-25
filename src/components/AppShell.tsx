@@ -4,7 +4,9 @@ import { cookies } from 'next/headers';
 import { AppShellClient, type AppShellProps } from '@/components/AppShellClient';
 import { parseShortNav, parseViewMode, SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 import { DirectCallsProvider } from '@/components/DirectCalls';
+import { HomeWidthNote } from '@/components/HomeWidthNote';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
+import { lookingAroundNow } from '@/lib/looking-around-server';
 import { getSessionUser } from '@/lib/supabase/server';
 
 /**
@@ -33,7 +35,8 @@ export async function AppShell({ viewMode, publicPage = false, ...props }: AppSh
   const signedOut = publicPage && !solo && !demo && !(await getSessionUser().catch(() => null));
   return (
     <DirectCallsProvider value={directCallsAllowed({ email: user?.email, solo })}>
-      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} showBriefingInExplore={briefingIsOn()} showYourFeedback={issuesAreOn()} />
+      <HomeWidthNote />
+      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} lookingAround={await lookingAroundNow()} showBriefingInExplore={briefingIsOn()} showYourFeedback={issuesAreOn()} />
     </DirectCallsProvider>
   );
 }

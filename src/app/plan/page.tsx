@@ -8,7 +8,7 @@ import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { getFundMovesRead } from '@/lib/investor-filings';
 import { fundStatusWords } from '@/lib/world-radar';
 import { Notice } from '@/components/ScreenKit';
-import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
+import { readSignalHistory } from '@/lib/signal-history';
 import { bookTotals } from '@/lib/portfolio-totals';
 import { oneNameLimit } from '@/lib/size-limit';
 
@@ -18,7 +18,7 @@ const humanizeTheme = (slug: string) => slug.replace(/-/g, ' ');
 
 /**
  * The trade-plan surface: a cost-aware, expectancy-aware sizing sketch for one name against the
- * user's own capital. Per-symbol context (price, liquidity, lifecycle stage, outcome base rate) is
+ * user's own capital. Per-symbol context (price, liquidity, lifecycle stage, past results) is
  * assembled server-side from the deterministic engine and handed to the pure client card, which
  * runs the sizing math live. Demo-safe: with no capital on file it starts from an example balance.
  */
@@ -29,7 +29,9 @@ export default async function PlanPage({ searchParams }: Props) {
   // "Other names Lyra scans" opens one tap deeper, as its own list.
   const allNames = params?.names === 'all';
   const data = await getDashboardData();
-  const soloMode = !(
+  // Solo keeps the reader's cash, limits and holdings in the browser, and so does a visitor on Look around:
+  // the server has none of them, so the plan and its check read them from the device.
+  const soloMode = data.lookAround === true || !(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
@@ -56,6 +58,13 @@ export default async function PlanPage({ searchParams }: Props) {
   const heldValue = book && book.currency === baseCurrency && book.valued.length === liveHoldings.length ? book.value : undefined;
   // How many were left unvalued, so the plan can say why no holding is counted.
   const unvaluedHoldings = book && heldValue === undefined ? Math.max(0, liveHoldings.length - book.valued.length) : 0;
+  // The check before the trade counts what is already held of the name being planned. Only from a book
+  // valued in full: part of a book would make every share of it look bigger than it is.
+  const heldByName: Record<string, number> = {};
+  for (const { holding, value } of heldValue === undefined ? [] : book?.valued ?? []) {
+    const name = holding.symbol.toUpperCase();
+    if (Number.isFinite(value)) heldByName[name] = (heldByName[name] ?? 0) + value;
+  }
   const themeOf = (sym: string) => companies.find((c) => c.symbol.toUpperCase() === sym.toUpperCase())?.theme;
   const themeValue = new Map<string, number>();
   for (const { holding, value } of heldValue === undefined ? [] : book?.valued ?? []) {
@@ -63,13 +72,13 @@ export default async function PlanPage({ searchParams }: Props) {
     if (t && Number.isFinite(value)) themeValue.set(t, (themeValue.get(t) ?? 0) + value);
   }
 
-  const symbols: PlanSymbolContext[] = data.signals
-    // A sample close is not a price to size a trade from.
-    .filter((s) => !s.sample)
+  // A sample close is not a price to size a trade from.
+  const priced = data.signals.filter((s) => !s.sample);
+  const history = await readSignalHistory(priced.map((s) => String(s.status)));
+  const symbols: PlanSymbolContext[] = priced
     .map((s) => {
       const company = companies.find((c) => c.symbol.toUpperCase() === s.symbol.toUpperCase());
       const lifecycleStage = company ? stageFor(company, backingFor(company.symbol, undefined, fundMoves), s.score ?? 50) : undefined;
-      const dist = getOutcomeDistribution('momentum_recovery_v1', String(s.status));
       // Same-theme money already held EXCLUDING this name (the guard adds this position on top).
       const theme = company?.theme;
       const selfInTheme = (book?.valued ?? [])
@@ -88,8 +97,9 @@ export default async function PlanPage({ searchParams }: Props) {
         status: String(s.status),
         liquidity: company?.liquidity,
         lifecycleStage,
-        outcome: expectancyFromOutcome(dist),
-        provenance: dist?.provenance,
+        // No expected return is worked out from past setups: the plan says how many rose, and stops there.
+        outcome: null,
+        history: history[String(s.status)],
         themeLabel: theme ? humanizeTheme(theme) : undefined,
         sameThemeValue,
       };
@@ -120,10 +130,11 @@ export default async function PlanPage({ searchParams }: Props) {
         defaultAccountSize={defaultAccountSize}
         baseCurrency={baseCurrency}
         defaultMaxPositionPct={defaultMaxPositionPct}
-        crossCurrencyDefault={baseCurrency !== null && baseCurrency.toUpperCase() !== 'USD'}
         hasCapitalOnFile={hasCapitalOnFile}
         cashWithoutCurrency={cashWithoutCurrency}
         heldValue={heldValue}
+        heldByName={heldByName}
+        heldNames={liveHoldings.map((holding) => holding.symbol)}
         unvaluedHoldings={unvaluedHoldings}
         allNames={allNames}
         soloMode={soloMode}

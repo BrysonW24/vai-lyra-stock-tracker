@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { isBlank, normalisePlan } from '@/lib/holding-plans';
 
@@ -42,7 +44,9 @@ export async function GET() {
 
 /** Save one plan. A blank plan removes the row. */
 export async function PUT(request: NextRequest) {
-  const plan = normalisePlan(await request.json().catch(() => null));
+  const { body, tooLarge } = await readJsonCapped<unknown>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return tooLargeAnswer('That is too much to save at once, so nothing was saved.');
+  const plan = normalisePlan(body ?? null);
   if (!plan) return NextResponse.json({ ok: false, error: 'A valid symbol is required.' }, { status: 400 });
   const { supabase, owner } = await session();
   if (!supabase || !owner) return onDevice(owner);

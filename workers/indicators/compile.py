@@ -2,12 +2,16 @@
 series, the last stored session per chart and the clock come in; rows and the summary go out.
 
 A chart is current when its newest bar is no more than its source's usual lag behind the session that
-should have closed by now (one weekday for a market; two for the RBA's tables), and a market price is not
+should have closed by now (one weekday for a market; two for an official source that
+publishes a day late, so one holiday between is allowed for; three for the Office of Financial Research,
+which publishes two working days late; a chart worked out from others, the slowest of them), and a market price is not
 repeating itself. A market that did not trade is not a stale feed: when no chart on an exchange has a bar for the
 session that should have closed, that exchange's session steps back a weekday at a time, up to three, so a
 two-day close (Boxing Day then Christmas, Easter) leaves its charts current. An exchange still empty after three
-steps is named "exchange_closed_or_feed_stopped", so a feed that has really stopped is reported within three weekdays. A chart's changes are reported once, by the first
-run that sees its new bar, and only while it is current. Under 90 current charts there is no read.
+steps is named "exchange_closed_or_feed_stopped" in the summary (its charts' rows say "behind"), so a feed that has really stopped is reported within three weekdays. A chart's changes are reported once, by the first
+run that sees its new bar, and only while it is current. Under nine charts in ten current there is no read.
+One publisher that could not be read at all (sources_down) is counted apart: its charts are set aside and nine in
+ten of the rest must still be current. Only one publisher a day, never Yahoo, and the read names it.
 """
 
 from __future__ import annotations
@@ -17,21 +21,25 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from workers.indicators import facts as f
+from workers.indicators.read_guard import needed_for_a_read
+from workers.indicators.registry import all_markets
+from workers.indicators.sources import PUBLISHERS
 from workers.world_sessions.sessions import closed_at
 
 Series = list[tuple[str, float]]
 
 MIN_SESSIONS = 60
-ALLOWED_LAG = {"rba": 2}  # weekdays; every other source 1
+ALLOWED_LAG = {"rba": 2, "ecb_yc": 2, "mof": 2, "boc": 2, "norges": 2, "ofr": 3}  # weekdays; every other source 1
+PUBLISHED = set(PUBLISHERS)  # sources whose series are keyed "<source>:<series>"
 MAX_STEPS_BACK = 3  # weekdays an exchange's expected session may step back when none of its charts traded
 CLOSED_OR_STOPPED = "exchange_closed_or_feed_stopped"
 SETTLE_NAMES = 10  # charts named in the settle check's output
-CURRENT_FOR_A_READ = 90
 QUOTED = ("better_than_usual", "worse_than_usual")
 QUOTABLE_LIMIT = 5
 BIGGEST_MOVES = 3
 WEEK = 5  # sessions in "this week"
-BREADTH = {"US above200": f.share_above_200, "US hilo": f.highs_minus_lows, "ASX sectors above200": f.count_above_200}
+BREADTH = {"US above200": f.share_above_200, "World markets above200": f.share_above_200,
+           "US hilo": f.highs_minus_lows, "ASX sectors above200": f.count_above_200}
 FUND_GROUPS = {"US": "us", "AU": "asx"}
 # Classes whose charts point opposite ways (a rising yield is a falling bond price; a rising VIX is more
 # risk, a rising share of names above their average is less), so a count by direction would mislead:
@@ -124,7 +132,7 @@ def build_series(registry: dict[str, Any], raw: dict[str, Series], members: list
         elif source == "ratio":
             top, bottom = series.split("/")
             built[chart["id"]] = f.ratio(raw[top], raw[bottom]) if top in raw and bottom in raw else None
-        elif source in ("treasury", "treasury_real", "rba"):
+        elif source in PUBLISHED:
             built[chart["id"]] = raw.get(f"{source}:{series}")
         else:
             later.append(chart)
@@ -144,8 +152,15 @@ def build_series(registry: dict[str, Any], raw: dict[str, Series], members: list
     return built
 
 
+def allowed_lag(chart: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> int:
+    """How many weekdays behind a chart may be: its source's own, or for one chart less another, the slower of the two."""
+    if chart.get("source") == "derived":
+        return max(allowed_lag(by_id[part], by_id) for part in chart["series"].split("-"))
+    return ALLOWED_LAG.get(chart.get("source", "yahoo"), 1)
+
+
 def chart_state(entry: dict[str, Any], series: Series | None, pair: tuple[Series | None, str] | None,
-                expected: date, last_stored: str | None) -> dict[str, Any]:
+                expected: date, last_stored: str | None, lag: int = 1) -> dict[str, Any]:
     """Everything the run knows about one chart today: its row, whether it is current, and whether the
     row is new (a bar the store has not seen)."""
     if not series or len(series) < MIN_SESSIONS:
@@ -153,7 +168,7 @@ def chart_state(entry: dict[str, Any], series: Series | None, pair: tuple[Series
     facts = f.facts_by_session(series, entry["unit"], futures=entry.get("kind") == "future")
     latest = facts[-1]
     source = entry.get("source", "yahoo")
-    why = f.staleness(series, expected.isoformat(), allowed_weekdays=ALLOWED_LAG.get(source, 1),
+    why = f.staleness(series, expected.isoformat(), allowed_weekdays=lag,
                       market_price=source in ("yahoo", "ratio"))
     new = last_stored is None or latest["date"] > last_stored
     changed = []
@@ -252,6 +267,29 @@ def confirmation(chart_id: str, direction: str, links: dict[str, list[str]], sta
     return {"confirmed_by": agree, "not_confirmed_by": disagree}
 
 
+def reads_from(chart: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> set[str]:
+    """The publishers a chart's own numbers come from: both parts of a chart worked out from two others."""
+    if chart["source"] == "derived":
+        return set().union(*(reads_from(by_id[part], by_id) for part in chart["series"].split("-")))
+    return {PUBLISHERS[chart["source"]]} if chart["source"] in PUBLISHED else set()
+
+
+def sources_down(charts: list[dict[str, Any]], raw: dict[str, Series], states: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """The publishers nothing came back from, most charts first, with how many charts each one costs. The first
+    is set aside from the count a read needs; any other still counts against it. A publisher that answered with
+    old figures, or with some of its series, is not down: its charts are simply not current. Yahoo is never here."""
+    by_id = {c["id"]: c for c in charts}
+    came: dict[str, bool] = {}
+    for chart in charts:
+        if chart["source"] in PUBLISHED:
+            publisher = PUBLISHERS[chart["source"]]
+            came[publisher] = came.get(publisher, False) or bool(raw.get(f"{chart['source']}:{chart['series']}"))
+    cost = {publisher: sum(states[c["id"]]["why"] == "not_read" and publisher in reads_from(c, by_id) for c in charts)
+            for publisher, answered in came.items() if not answered}
+    ranked = sorted(cost.items(), key=lambda item: (-item[1], item[0]))
+    return [{"source": publisher, "charts": n, "set_aside": place == 0} for place, (publisher, n) in enumerate(ranked)]
+
+
 def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[str],
                 contract: dict[str, Any], now: datetime, settle_minutes: int,
                 last_stored: dict[str, str],
@@ -259,8 +297,10 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
     """The rows to store (new bars only: a chart whose bar the store already holds keeps its row) and the
     day's summary, which is what the read is handed. The summary's "settle" key is the run's own check
     (settle_check) and is not for the read: the job takes it out before storing."""
+    contract = {**contract, "markets": all_markets(registry, contract)}
     built = build_series(registry, raw, members)
     charts = registry["charts"]
+    by_id = {c["id"]: c for c in charts}
     units = {c["id"]: c["unit"] for c in charts}
     names = {c["id"]: c["name"] for c in charts}
     names.update({e["id"]: e["name"] for e in registry.get("etfs", [])})
@@ -269,18 +309,18 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
     sessions, closed = exchange_sessions(own, built, contract, now, settle_minutes)
 
     def hold(state: dict[str, Any], exchange: str | None) -> dict[str, Any]:
-        """A chart behind on an exchange that is empty even three weekdays back is named for that."""
+        """A chart behind on an exchange that is empty even three weekdays back is named for that in the
+        summary. Its row still says "behind": the table takes only that or "not_updating" (migration 120)."""
         if state["why"] == "behind" and closed.get(exchange, {}).get("status") == "capped":
             state["why"] = CLOSED_OR_STOPPED
-            if state["row"]:
-                state["row"]["stale"] = CLOSED_OR_STOPPED
         return state
 
     states: dict[str, dict[str, Any]] = {}
     for chart in charts:
         pair = (built.get(chart["pair"]), units[chart["pair"]]) if chart.get("pair") else None
         exchange = chart.get("exchange")
-        states[chart["id"]] = hold(chart_state(chart, built[chart["id"]], pair, sessions[exchange], last_stored.get(chart["id"])), exchange)
+        states[chart["id"]] = hold(chart_state(chart, built[chart["id"]], pair, sessions[exchange],
+                                               last_stored.get(chart["id"]), allowed_lag(chart, by_id)), exchange)
     for etf in funds:
         if etf.get("same_as"):
             states[etf["id"]] = {**states[etf["same_as"]], "new": False}  # the chart's row stands for it
@@ -303,11 +343,15 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
     ]
     quotable.sort(key=lambda q: -abs(q["rate"] - q["usual"]))
     current = sum(states[c["id"]]["why"] is None for c in charts)
+    down = sources_down(charts, raw, states)
+    needed = needed_for_a_read(len(charts) - sum(item["charts"] for item in down if item["set_aside"]))
     summary = {
         "as_of": expected_session("US", contract, now, settle_minutes).isoformat(),
         "charts": len(charts),
         "current": current,
-        "enough_for_a_read": current >= CURRENT_FOR_A_READ,
+        "needed": needed,
+        "enough_for_a_read": current >= needed,
+        "sources_down": down,
         "not_current": [{"chart": names[c["id"]], "why": states[c["id"]]["why"]} for c in charts
                         if states[c["id"]]["why"] is not None],
         # An exchange that did not trade the session it was due: "closed" says it last traded `last_session`

@@ -1,42 +1,47 @@
 'use client';
 
-import { useState } from 'react';
 import { Lightbulb } from 'lucide-react';
-import { Action } from '@/components/ScreenKit';
+import { FactSource } from '@/components/FactSource';
 import { SimpleSection } from '@/components/simple/SimpleSection';
-import { FINANCE_FACTS, type FinanceFact } from '@/lib/finance-facts';
+import { SOURCED_FACTS, type SourcedFact } from '@/lib/finance-facts';
 import { localDayIso } from '@/lib/local-day';
+import { splitSentences } from '@/lib/sentences';
 
-/** One tip a day, the same for everyone on the same day: the day number picks it, so the server and the browser agree. */
+const DAY_MS = 86_400_000;
+
+/**
+ * The day's place in the list, the same for everyone on the same day: one step a day, so a full turn of the list
+ * repeats nothing.
+ */
 export function tipIndexFor(day: string, count: number): number {
-  const n = Number(day.replaceAll('-', ''));
-  return count > 0 && Number.isFinite(n) ? n % count : 0;
+  const at = Date.parse(`${day}T00:00:00Z`);
+  return count > 0 && Number.isFinite(at) ? Math.floor(at / DAY_MS) % count : 0;
 }
 
-/** The tips that are one sentence. A longer one is never cut to fit: its second half is often what makes the first true. */
-export const ONE_SENTENCE_TIPS: readonly FinanceFact[] = FINANCE_FACTS.filter((fact) => !/[.!?]\s/.test(fact.body.trim()));
-
-/** The tip as one sentence, opening with what it is about when the sentence does not name it. */
-export function tipLine(fact: Pick<FinanceFact, 'term' | 'body'>): string {
-  return fact.body.toLowerCase().includes(fact.term.toLowerCase()) ? fact.body : `${fact.term}: ${fact.body}`;
+/** The day's fact, or null when the list is empty. */
+export function tipFor(day: string, facts: readonly SourcedFact[] = SOURCED_FACTS): SourcedFact | null {
+  return facts[tipIndexFor(day, facts.length)] ?? null;
 }
 
 /**
- * "Tip of the day" on Home (home-widgets-extras.html): one sentence from the built-in list, and a quiet "Next tip"
- * for another. The card opens nothing, so it has no arrow; the whole list,
- * with each tip's category and lesson, is on Practice trading's page.
+ * "Tip of the day" on Home (home-widgets-extras.html): one fact a day from the built-in list, whole, with the page
+ * it was checked against as a link. Only a fact that has such a page is ever shown, and there is no "next": one a
+ * day. A fact of two sentences keeps both, each on its own line; none is cut to fit.
  */
 export function SimpleTip() {
-  const [step, setStep] = useState(0);
-  if (ONE_SENTENCE_TIPS.length === 0) return null;
-  const start = tipIndexFor(localDayIso(new Date()), ONE_SENTENCE_TIPS.length);
-  const fact = ONE_SENTENCE_TIPS[(start + step) % ONE_SENTENCE_TIPS.length]!;
+  const fact = tipFor(localDayIso(new Date()));
+  if (!fact) return null;
   return (
     <SimpleSection title="Tip of the day" icon={Lightbulb} group="learn">
-      <p data-tip className="text-body leading-snug text-ink">{tipLine(fact)}</p>
-      <div className="mt-2 pb-1">
-        <Action quiet onClick={() => setStep((n) => n + 1)}>Next tip</Action>
+      <div data-tip className="space-y-1 text-body leading-snug text-ink">
+        {splitSentences(fact.body).map((sentence) => (
+          <p key={sentence}>{sentence}</p>
+        ))}
       </div>
+      <p className="flex flex-wrap items-center gap-x-1 text-sub text-ink-3">
+        <span>Source:</span>
+        <FactSource fact={fact} />
+      </p>
     </SimpleSection>
   );
 }

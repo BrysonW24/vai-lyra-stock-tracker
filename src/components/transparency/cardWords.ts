@@ -1,3 +1,4 @@
+import { writtenDay } from '@/lib/local-day';
 import type { AiSystemCard } from '@/lib/ai/system-card';
 
 /**
@@ -28,7 +29,7 @@ export type Measure = {
 export const two = (figure: number, failing = false) =>
   (failing ? Math.floor(figure * 100 + 1e-9) / 100 : figure).toFixed(2);
 
-/** The six checks, run as the page opens, in the render's order and words. */
+/** The six checks, in the render's order and words. Five run as the page opens; the recovery signal's was stored when it was trained, so it says that day. */
 export function measuresOf(evals: AiSystemCard['evaluations']): Measure[] {
   const finds = evals.retrieval.recallAt3 >= 0.9;
   const ranks = evals.retrieval.mrr >= 0.75;
@@ -38,7 +39,7 @@ export function measuresOf(evals: AiSystemCard['evaluations']): Measure[] {
     { name: 'Finds the right source', line: 'In its top three · 1 is perfect', value: two(evals.retrieval.recallAt3, !finds), ok: finds },
     { name: 'Ranks it first', line: '1 is perfect', value: two(evals.retrieval.mrr, !ranks), ok: ranks },
     { name: 'Stays inside the facts', ok: evals.retrieval.precisionGuard === 1, tagged: true },
-    { name: 'Recovery signal, on unseen data', line: '0.5 is a coin toss, 1 is perfect', value: two(evals.recoveryModel.oosAuc) },
+    { name: 'Recovery signal, on unseen data', line: `0.5 is a coin toss, 1 is perfect · measured when trained, ${writtenDay(evals.recoveryModel.trainedAt)}`, value: two(evals.recoveryModel.oosAuc) },
   ];
 }
 

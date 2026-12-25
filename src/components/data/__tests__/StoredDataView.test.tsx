@@ -61,6 +61,22 @@ describe('Stored data as tabs and rows', () => {
     expect(screen.getByText('US$4,777.16 bn')).toBeTruthy();
   });
 
+  it('says when Lyra found or stored the newest row, never that it read a source then', () => {
+    configured = true;
+    const tables = live(1);
+    tables[2] = { spec: fundamentals, rows: [{ symbol: 'AAPL', company_name: 'Apple', market_cap: 4777.16, snapshot_date: '2026-12-11' }], readAt: '2026-12-11', unavailable: false };
+    tables[3] = { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 30.1, valuation_flag: 'fair', computed_at: '2026-12-11T01:00:00Z' }], readAt: '2026-12-11T01:00:00Z', unavailable: false };
+    render(<StoredDataView tables={tables} />);
+    const newest = (label: string) => screen.getByRole('region', { name: label }).textContent;
+    expect(newest('Newest market event')).toContain('Found ');
+    fireEvent.click(screen.getByRole('button', { name: 'Valuations' }));
+    expect(newest('Newest valuation')).toContain('Stored ');
+    // Only a day is stored for company figures, so no time of day is made up for it.
+    fireEvent.click(screen.getByRole('button', { name: 'Fundamentals' }));
+    expect(newest('Newest fundamentals snapshot')).toMatch(/11 Dec.*The day Lyra stored it$/);
+    expect(document.body.textContent).not.toContain('Read ');
+  });
+
   it('says what each market-event figure measures, and opens to words not codes', () => {
     configured = true;
     const tables = live(0);

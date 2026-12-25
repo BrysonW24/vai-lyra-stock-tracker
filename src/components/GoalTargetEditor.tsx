@@ -8,13 +8,14 @@ import { Pencil } from 'lucide-react';
 /**
  * Saving the reader's own money goal, shared by every goal editor so each saves the same way: posts to
  * /api/account/goal (RLS-scoped) and refreshes the server render so the progress re-anchors at once.
- * `clear` saves no target.
+ * `clear` saves no target. `saved` is true once a goal has been saved from here, until it is cleared.
  */
 export function useGoalTarget(currentTarget: number | null, startOpen = false) {
   const router = useRouter();
   const [open, setOpen] = useState(startOpen);
   const [value, setValue] = useState(currentTarget ? String(currentTarget) : '');
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (clear: boolean) => {
@@ -38,6 +39,7 @@ export function useGoalTarget(currentTarget: number | null, startOpen = false) {
         return;
       }
       setSaving(false);
+      setSaved(targetAmount !== null);
       setValue(targetAmount === null ? '' : String(targetAmount));
       setOpen(false);
       router.refresh();
@@ -52,7 +54,7 @@ export function useGoalTarget(currentTarget: number | null, startOpen = false) {
     setError(null);
   };
 
-  return { open, setOpen, value, edit, saving, error, submit };
+  return { open, setOpen, value, edit, saving, saved, error, submit };
 }
 
 /**

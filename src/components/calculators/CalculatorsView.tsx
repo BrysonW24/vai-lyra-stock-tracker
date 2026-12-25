@@ -12,9 +12,10 @@ import {
   calculateDCA,
   calculateProfitTarget,
 } from '@/lib/calculators';
+import { HandsOver } from '@/components/HandsOver';
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
+import { lossAtStop } from '@/lib/edge/costs';
 import { formatCurrency, formatPercent, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
-import { PLAN_FROM_POSITION_SIZE_HREF, savePlanHandoff } from '@/lib/plan-handoff';
 import { BackRow, Chips, OpeningRow, PageHeader, SwitchRow } from '@/components/ScreenKitForms';
 import { Action, EmptyState, HeadlineFigure, PlainRow, SourceLine, type TileGroup } from '@/components/ScreenKit';
 
@@ -254,16 +255,11 @@ export function CalculatorsView() {
   const posResult = ok('posAccount', 'posRisk', 'posEntry', 'posStop') ? calculatePositionSizing(posAccount, posRisk, posEntry, posStop) : null;
   // Whole shares unless the reader asks for the fraction: nobody buys 100.0000 shares.
   const posExactShares = posResult ? posResult.positionSizeShares : 0;
-  const posShares = posPartShares ? posExactShares : Math.floor(posExactShares);
+  const posShares = !posResult ? 0 : posPartShares ? posExactShares : posResult.wholeShares;
+  const posAtStop = posResult && posShares > 0 ? lossAtStop(posShares, { entryPrice: posEntry, stopPrice: posStop }) : null;
   const cents = (value: number) => Math.round(value * 100) / 100;
   // The risk sets the size, not the account: a stop close to the entry can size more shares than the account buys.
   const posOver = posResult !== null && cents(posShares * posEntry) > posAccount;
-  // "Take this to a trade plan" takes the figures of the answer on screen. They stay on this device: kept here
-  // while the answer shows, forgotten when it does not, and read once by the plan the button opens.
-  const posAnswered = activeTab === 'position' && posResult !== null;
-  useEffect(() => {
-    savePlanHandoff(posAnswered ? { account: posAccount, riskPct: posRisk, entry: posEntry, stop: posStop } : null);
-  }, [posAnswered, posAccount, posRisk, posEntry, posStop]);
   const cagrResult = ok('cagrStart', 'cagrEnd', 'cagrYears') ? calculateCAGR(cagrStart, cagrEnd, cagrYears) : null;
   const r72Result = cagrResult ? calculateRule72(cagrResult.annualGrowthRate * 100) : null;
 
@@ -276,6 +272,7 @@ export function CalculatorsView() {
   });
   const dcaResult = dcaOk ? calculateDCA(dcaAmount, dcaPeriods, dcaPrices, dcaCurrentPrice) : null;
   const profitResult = ok('profitEntry', 'profitTarget', 'profitStop', 'profitShares') ? calculateProfitTarget(profitEntry, profitTarget, profitStop, profitShares) : null;
+  const noProfitRatio = profitStop > 0 ? 'Costs use up the target' : 'No stop set';
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
@@ -358,14 +355,17 @@ export function CalculatorsView() {
               figure: <HeadlineFigure label="Position size" value={count(posShares)} unit={posShares === 1 ? 'share' : 'shares'} />,
               // The exact figure is never hidden: when whole shares are shown and the sum is not whole, a line says it.
               line:
-                posShares === 0
-                  ? `Less than one whole share fits this risk: the exact figure is ${count(posExactShares)}.`
-                  : // What these shares lose at the stop, which is under the limit when they are rounded down.
-                    `${money(cents(posShares * posEntry))}, risking ${money(cents(posShares * (posEntry - posStop)))}.`,
+                posAtStop === null
+                  ? posExactShares === 0
+                    ? 'No share fits: the cost to buy and sell alone is over this risk.'
+                    : `Less than one whole share fits this risk: the exact figure is ${count(posExactShares)}.`
+                  : // What these shares lose at the stop with the cost to buy and sell, never over the limit.
+                    `${money(cents(posShares * posEntry))}, risking ${money(posAtStop.loss)} with costs.`,
               limit: posOver ? `More than the ${money(posAccount)} account can hold.` : undefined,
               rows: (
                 <>
                   <PlainRow tall name="Risk a trade" value={money(posResult.riskDollars)} />
+                  {posAtStop && <PlainRow tall name="Cost to buy and sell" second="Lyra's estimate, no currency cost" value={money(posAtStop.cost.roundTripCost)} />}
                   <PlainRow tall name="Most you could hold" value={`${count(posResult.maxShares)} ${posResult.maxShares === 1 ? 'share' : 'shares'}`} />
                   <SwitchRow
                     name="Show part shares"
@@ -376,9 +376,11 @@ export function CalculatorsView() {
                 </>
               ),
               next: (
-                <Action href={PLAN_FROM_POSITION_SIZE_HREF} wide>
-                  Take this to a trade plan
-                </Action>
+                <HandsOver to="plan" figures={{ account: posAccount, riskPct: posRisk, entry: posEntry, stop: posStop }}>
+                  <Action href="/plan" wide>
+                    Take this to a trade plan
+                  </Action>
+                </HandsOver>
               ),
             }
           }
@@ -440,7 +442,7 @@ export function CalculatorsView() {
           answer={
             profitResult && {
               figure: <HeadlineFigure label="Target price" value={formatCurrency(profitResult.targetPrice)} />,
-              line: `${money(profitResult.profitAtTarget)} profit at the target.`,
+              line: `${money(Math.abs(profitResult.profitAtTarget))} ${profitResult.profitAtTarget < 0 ? 'loss' : 'profit'} at the target after costs.`,
               rows: (
                 <>
                   {/* Tinted by a stated threshold (>= 1 favourable) - hardcoded green
@@ -448,14 +450,15 @@ export function CalculatorsView() {
                   <PlainRow
                     tall
                     name="Risk to reward"
-                    value={profitResult.riskRewardRatio === null ? 'No stop set' : `1:${profitResult.riskRewardRatio.toFixed(2)}`}
+                    value={profitResult.riskRewardRatio === null ? noProfitRatio : `1:${profitResult.riskRewardRatio.toFixed(2)}`}
                     tone={profitResult.riskRewardRatio !== null && profitResult.riskRewardRatio >= 1 ? 'up' : 'flat'}
                   />
-                  <PlainRow tall name="Win rate to break even" value={profitResult.winRateRequired === null ? 'No stop set' : `${profitResult.winRateRequired.toFixed(1)}%`} />
+                  <PlainRow tall name="Cost to buy and sell" second="Lyra's estimate, no currency cost" value={money(profitResult.tradeCost)} />
+                  <PlainRow tall name="Win rate to break even" value={profitResult.winRateRequired === null ? noProfitRatio : `${profitResult.winRateRequired.toFixed(1)}%`} />
                   {explained(
                     'How breaking even works',
                     profitResult.winRateRequired === null
-                      ? ['Set a stop loss above 0% to see the win rate you need to break even.']
+                      ? [profitStop > 0 ? 'The cost to buy and sell uses up all this target makes, so even a win makes no money.' : 'Set a stop loss above 0% to see the win rate you need to break even.']
                       : [`If you win ${profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you break even.`, 'The higher your win rate, the more profitable.'],
                   )}
                 </>

@@ -1,5 +1,6 @@
 /** Public daily closes for one ticker, for the lines Portfolio draws. Share splits are already taken out by the source; dividends are not put back in. */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { chartAddress } from '@/lib/market/chart-address';
 import { parseChart } from '@/lib/world/fetch';
 import type { DailyBars } from '@/lib/world/compute';
 import type { IndexSeries } from '@/lib/portfolio-frame';
@@ -29,7 +30,7 @@ const SETTLE_SECONDS = 30 * 60;
  * A bar from that session's day is finished once the session has ended and settled. Without those times,
  * a bar dated today on the exchange's own clock is taken as still open.
  */
-function lastDayFinished(bars: DailyBars, day: Intl.DateTimeFormat, nowSeconds: number): boolean {
+export function lastDayFinished(bars: DailyBars, day: Intl.DateTimeFormat, nowSeconds: number): boolean {
   const dayOf = (seconds: number) => day.format(new Date(seconds * 1000));
   const last = dayOf(bars.times[bars.times.length - 1]!);
   if (!bars.period) return last !== dayOf(nowSeconds);
@@ -60,7 +61,7 @@ export async function readDailyCloses(symbol: string, range: ClosesRange, fetchI
   const kept = await cacheGet<DailyCloses>(key);
   if (kept) return kept;
   try {
-    const res = await fetchImpl(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`, {
+    const res = await fetchImpl(chartAddress(symbol, `range=${range}&interval=1d`), {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       cache: 'no-store',
       signal: AbortSignal.timeout(6_000),

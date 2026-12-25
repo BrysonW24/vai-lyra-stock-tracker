@@ -16,26 +16,11 @@ vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, cre
 
 import { CalculatorsView } from '@/components/calculators/CalculatorsView';
 import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
-import { PLAN_FROM_POSITION_SIZE_HREF, planOpenedFromCalculator, readPlanHandoff, savePlanHandoff, takePlanHandoff } from '@/lib/plan-handoff';
+import { handOverPlan, takePlanFigures } from '@/lib/hand-over';
 
-/** This tab's session storage, which is where the figures travel. */
-function installSessionStorage() {
-  const items = new Map<string, string>();
-  Object.defineProperty(window, 'sessionStorage', {
-    configurable: true,
-    value: {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => void items.set(key, String(value)),
-      removeItem: (key: string) => void items.delete(key),
-    },
-  });
-  return items;
-}
-
-let kept: Map<string, string>;
 beforeEach(() => {
   installMemoryStorage();
-  kept = installSessionStorage();
+  window.sessionStorage.clear();
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 200 }))));
   window.history.replaceState(null, '', '/calculators');
 });
@@ -51,7 +36,7 @@ const names: PlanSymbolContext[] = [
   { symbol: 'AMD', name: 'Advanced Micro Devices', close: 160, status: 'strong_setup', outcome, provenance: 'illustrative' },
 ];
 const plan = (symbols = names) =>
-  render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
 const pick = (symbol: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + symbol) }));
 const box = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -64,7 +49,11 @@ function takeToPlan(figures: { account: string; risk: string; entry: string; sto
   type('Risk % a trade', figures.risk);
   type('Entry price', figures.entry);
   type('Stop price', figures.stop);
-  const address = screen.getByRole('link', { name: 'Take this to a trade plan' }).getAttribute('href')!;
+  const link = screen.getByRole('link', { name: 'Take this to a trade plan' });
+  fireEvent.click(link);
+  const address = link.getAttribute('href')!;
+  // The figures are the reader's own: they are never in the address.
+  expect(address).toBe('/plan');
   cleanup();
   window.history.replaceState(null, '', address);
   plan(symbols);
@@ -111,23 +100,25 @@ describe('Take this to a trade plan', () => {
 
   it('takes the figures once: they are gone from the device after the plan has read them', () => {
     takeToPlan({ account: '80000', risk: '2', entry: '40', stop: '36' });
-    expect([...kept.keys()]).toEqual([]);
+    expect(window.sessionStorage).toHaveLength(0);
     cleanup();
     plan();
     pick('AMD');
     expect(box('Account size')).toBe('10000');
     expect(box('Price you would buy at')).toBe('160.00');
   });
-
-  it('puts no figure in the address', () => {
-    expect(PLAN_FROM_POSITION_SIZE_HREF).toBe('/plan?from=position-size');
-  });
 });
 
-describe('a plan that was not opened from the calculator', () => {
-  it('starts from its own blanks, even with figures kept on the device', () => {
-    savePlanHandoff({ account: 80000, riskPct: 2, entry: 40, stop: 36 });
-    window.history.replaceState(null, '', '/plan');
+describe('figures that do not hold up', () => {
+  const good = { account: 80000, riskPct: 2, entry: 40, stop: 36 };
+  it.each([
+    ['an account of zero', { ...good, account: 0 }],
+    ['an account that is not a number', { ...good, account: '80000' }],
+    ['a risk over 100%', { ...good, riskPct: 250 }],
+    ['no entry', { ...good, entry: undefined }],
+    ['a stop above the entry', { ...good, stop: 44 }],
+  ])('leave the plan on its own blanks: %s', (_, figures) => {
+    handOverPlan(figures as typeof good);
     plan();
     pick('AMD');
     expect(box('Account size')).toBe('10000');
@@ -136,36 +127,15 @@ describe('a plan that was not opened from the calculator', () => {
     expect(box(/^Get out at/)).toBe('');
   });
 
-  it.each(['', '?from=', '?from=elsewhere', '?from=position-size-2', '?names=all'])('reads "%s" as not from the calculator', (search) => {
-    expect(planOpenedFromCalculator(search)).toBe(false);
-  });
-});
-
-describe('figures on the device that do not hold up', () => {
-  it.each([
-    ['not an object', 'x'],
-    ['an account of zero', { account: 0, riskPct: 2, entry: 40, stop: 36 }],
-    ['a negative account', { account: -5, riskPct: 2, entry: 40, stop: 36 }],
-    ['an account that is not a number', { account: '80000', riskPct: 2, entry: 40, stop: 36 }],
-    ['a risk over 100%', { account: 80000, riskPct: 250, entry: 40, stop: 36 }],
-    ['an entry that is not finite', { account: 80000, riskPct: 2, entry: Number.POSITIVE_INFINITY, stop: 36 }],
-    ['no entry', { account: 80000, riskPct: 2, stop: 36 }],
-  ])('are not used: %s', (_, raw) => {
-    expect(readPlanHandoff(raw)).toBeNull();
+  it('are dropped when the plan is opened more than two minutes later', () => {
+    handOverPlan(good, 1_000);
+    expect(takePlanFigures(1_000 + 121_000)).toBeNull();
+    handOverPlan(good, 1_000);
+    expect(takePlanFigures(1_000 + 60_000)).toEqual(good);
   });
 
-  it('keep the rest when only the stop is not below the entry', () => {
-    expect(readPlanHandoff({ account: 80000, riskPct: 2, entry: 40, stop: 44 })).toEqual({ account: 80000, riskPct: 2, entry: 40, stop: null });
-    expect(readPlanHandoff({ account: 80000, riskPct: 2, entry: 40, stop: 'x' })).toEqual({ account: 80000, riskPct: 2, entry: 40, stop: null });
-  });
-
-  it('leave the plan on its blanks when what is kept is not readable', () => {
-    kept.set('lyra-plan-handoff', '{"account":');
-    window.history.replaceState(null, '', PLAN_FROM_POSITION_SIZE_HREF);
-    plan();
-    pick('AMD');
-    expect(box('Account size')).toBe('10000');
-    expect(box('Price you would buy at')).toBe('160.00');
-    expect(takePlanHandoff()).toBeNull();
+  it('are dropped when they cannot be read', () => {
+    window.sessionStorage.setItem('lyra.hand-over.plan', '{"account":');
+    expect(takePlanFigures()).toBeNull();
   });
 });

@@ -39,6 +39,23 @@ export const ABS_CALENDAR_URL = 'https://www.abs.gov.au/release-calendar/future-
 export const ABS_HELD_FROM = '2026-12-18';
 export const ABS_HELD_TO = '2027-05-31';
 
+/**
+ * The ABS switched its website and data service off over the holidays, for everyone, "as part of precautionary
+ * measures". Its own notice, read 25 Dec 2026 (the file is dated 23 Dec, 3:54pm Sydney), expects it back at 9am on
+ * 4 January 2027. Nothing says it after that day begins, whatever the ABS does.
+ */
+export const ABS_SWITCHED_OFF = { from: '2026-12-23T04:54:00Z', until: '2027-01-03T22:00:00Z', backOn: '2027-01-04' } as const;
+
+/** Is the ABS inside the shutdown it announced? */
+export function absSwitchedOff(now: Date): boolean {
+  return now.getTime() >= Date.parse(ABS_SWITCHED_OFF.from) && now.getTime() < Date.parse(ABS_SWITCHED_OFF.until);
+}
+
+/** The day the ABS expects to be back (ISO), for a page whose day is before it; null from that day on. */
+export function absBackOn(today: string | undefined): string | null {
+  return today && today >= ABS_SWITCHED_OFF.from.slice(0, 10) && today < ABS_SWITCHED_OFF.backOn ? ABS_SWITCHED_OFF.backOn : null;
+}
+
 export type AbsRelease = 'cpi' | 'labourForce' | 'wpi' | 'nationalAccounts';
 
 export const ABS_RELEASE_DAYS: Record<AbsRelease, readonly string[]> = {
@@ -65,6 +82,40 @@ function absReleaseFor(indicatorId: string): AbsRelease | null {
 export function nextAbsRelease(release: AbsRelease, today: string): string | null {
   if (today < ABS_HELD_FROM || today > ABS_HELD_TO) return null;
   return ABS_RELEASE_DAYS[release].find((day) => day >= today) ?? null;
+}
+
+/** The day and the minute of the day on Sydney's clock, where both agencies announce. */
+function sydneyClock(at: Date): { day: string; minutes: number } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Australia/Sydney', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(at).map(({ type, value }) => [type, value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/**
+ * The first announcement held for a figure that was due after it was read and by now (ISO day), or null.
+ * The ABS publishes at 11:30am Sydney and the RBA announces its rate at 2:30pm.
+ */
+export function newerDueSince(indicatorId: string, readAt: Date, now: Date): string | null {
+  // What pay buys moves when the quarterly wages figure does.
+  const release = absReleaseFor(indicatorId === 'realWages' ? 'wages' : indicatorId);
+  const days: readonly string[] = indicatorId === 'cashRate' ? RBA_DECISION_DAYS : release ? ABS_RELEASE_DAYS[release] : [];
+  const minute = indicatorId === 'cashRate' ? 14 * 60 + 30 : 11 * 60 + 30;
+  const passed = (at: { day: string; minutes: number }, day: string) => at.day > day || (at.day === day && at.minutes >= minute);
+  const read = sydneyClock(readAt);
+  const today = sydneyClock(now);
+  return days.find((day) => !passed(read, day) && passed(today, day)) ?? null;
+}
+
+/** The moment the ABS next publishes a figure (11:30am Sydney on its day), or null when no date is held. */
+export function nextAbsReleaseAt(indicatorId: string, now: Date): Date | null {
+  const release = absReleaseFor(indicatorId);
+  for (const day of release ? ABS_RELEASE_DAYS[release] : []) {
+    // 11:30am is 00:30 UTC in Sydney's summer time and 01:30 in winter: the one that reads 11:30 there.
+    const at = [`${day}T00:30:00Z`, `${day}T01:30:00Z`].map((iso) => new Date(iso)).find((d) => sydneyClock(d).minutes === 11 * 60 + 30);
+    if (at && at > now) return at;
+  }
+  return null;
 }
 
 export interface NextFigures {

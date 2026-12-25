@@ -1,7 +1,8 @@
 {
   "title": "The position size calculator hands its figures to your trade plan",
   "highlights": [
-    "Take this to a trade plan now opens the plan with your account, your risk, your entry and your stop already filled in. Before, the plan opened blank and you typed every figure again.",
-    "The figures stay on your device: they are not put in the page address."
+    "Take this to a trade plan now opens the plan with your account, risk, entry and stop already filled in. Before, the plan opened blank and you typed every figure again.",
+    "The calculator has no company, so the entry and stop go to the first company you choose. The next one you choose starts from its own price.",
+    "The figures stay on your device and are not put in the page address."
   ]
 }

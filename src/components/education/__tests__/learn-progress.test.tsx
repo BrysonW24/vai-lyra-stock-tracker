@@ -136,6 +136,45 @@ describe('what reads it', () => {
     expect(screen.queryByText(/Sounds|Remind me|streak/i)).toBeNull();
   });
 
+  it('Your progress with nothing done: one card holds the figure, the week and the one button, and no Next card', async () => {
+    render(<ProgressScreen />);
+    const first = await screen.findByRole('region', { name: 'Learned so far' });
+    // As drawn: this week sits in the figure's card under its own title, and the button under the week.
+    expect(first.contains(screen.getByRole('region', { name: 'This week' }))).toBe(true);
+    expect(within(first).getByRole('heading', { level: 2, name: 'This week' })).toBeTruthy();
+    expect(within(first).getByRole('link', { name: 'Start lesson 1' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Start lesson 1' })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Next' })).toBeNull();
+    // The cards in the drawn order.
+    expect(screen.getAllByRole('region').map((card) => card.getAttribute('aria-label') ?? 'This week')).toEqual(['Learned so far', 'This week', 'Tracks', 'Level']);
+  });
+
+  it('Your progress draws each track as Learn does: its tile, its bar, and Done only when every lesson is', async () => {
+    const all = Object.fromEntries(track.lessons.map((_, i) => [`lyra-itself/${i + 1}`, '2026-12-16']));
+    seed(all);
+    render(<ProgressScreen />);
+    const tracks = await screen.findByRole('region', { name: 'Tracks' });
+    const rows = within(tracks).getAllByRole('link');
+    expect(rows).toHaveLength(TRACKS.length);
+    await waitFor(() => expect(rows[0]!.textContent).toContain(`${track.lessons.length} of ${track.lessons.length} lessons`));
+    expect(rows[0]!.textContent).toContain('Done');
+    for (const row of rows.slice(1)) expect(row.textContent).not.toContain('Done');
+    // A bar under each: the share done, as a width.
+    expect(rows.map((row) => (row.querySelector('[aria-hidden] > span') as HTMLElement).style.width)).toEqual(['100%', ...TRACKS.slice(1).map(() => '0%')]);
+  });
+
+  it('Your progress names the next lesson with its track and minutes, and the level in one line', async () => {
+    seed({ 'lyra-itself/1': '2026-12-16' });
+    render(<ProgressScreen />);
+    const next = within(await screen.findByRole('region', { name: 'Next' })).getByRole('link');
+    const lesson = track.lessons[1]!;
+    expect(next.textContent).toBe(`${lesson.title}${track.title} · ${lesson.minutes} minutes`);
+    expect(screen.queryByRole('link', { name: 'Start lesson 1' })).toBeNull();
+    const level = within(screen.getByRole('region', { name: 'Level' })).getByRole('link');
+    expect(level.getAttribute('href')).toBe('/education/path');
+    await waitFor(() => expect(level.textContent).toBe('LevelBeginner'));
+  });
+
   it('Your progress counts the lessons, the days this week and each track', async () => {
     const today = localDay(new Date());
     seed({ 'lyra-itself/1': today, 'lyra-itself/2': today });

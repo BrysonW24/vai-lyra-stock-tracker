@@ -15,6 +15,7 @@ import { championWords } from '@/lib/models/champion';
 import type { SignalRow, TickerSetting, PortfolioHolding, WatchlistRow } from '@/types/scanner';
 import type { EmergingWinnerQueue, EmergingWinnerResult } from '@/lib/emerging-winner/types';
 import { isKnown } from '@/lib/score-words';
+import { runDay } from '@/lib/emerging-winner/run-time';
 
 // ---------------------------------------------------------------------------
 // Availability - four unambiguous states (replaces the old built/designed pair)
@@ -453,6 +454,8 @@ export interface RunSummary {
   surfaced: number;
   universeLabel: string;
   illustrative: boolean;
+  /** The Sydney day the stored run behind these names started ("19 Dec"). Absent on a sample and on a live scan. */
+  ranOn?: string;
   version: string;
   marketLabel?: string;
   capBandLabel?: string;
@@ -879,8 +882,9 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
       reviewed: considered.length,
       passed: nonBlocked,
       surfaced: surfacedListed.length,
-      universeLabel: model.universeNote,
-      illustrative: true,
+      universeLabel: modelOn(model, data.ew).universeNote,
+      illustrative: !isStoredRun(data.ew),
+      ...(isStoredRun(data.ew) ? { ranOn: runDay(data.ew.generated_at) } : {}),
       version: data.ew.engine_version || model.version,
       marketLabel: marketFor(config.market).label,
       capBandLabel: band.label,
@@ -921,6 +925,30 @@ function headlineForEw(r: EmergingWinnerResult, outcomeKey: string): { value: nu
     default:
       return { value: Math.round(r.winner_similarity), label: 'resemblance', tone: r.winner_similarity };
   }
+}
+
+/**
+ * A finished run over real companies, read from the ledger with the day it started. Anything short of that keeps
+ * the sample label: the bundled set, a failed read, no finished run, or a run with no time.
+ */
+function isStoredRun(ew: EmergingWinnerQueue): ew is EmergingWinnerQueue & { generated_at: string } {
+  return ew.demo === false && !ew.unavailable && !ew.empty && Number.isFinite(Date.parse(ew.generated_at ?? ''));
+}
+
+const STORED_CAPTION: Record<string, string> = {
+  emerging: 'Steps through the latest finished run with real-v1, a classifier trained on real past outcomes from a survivor-biased set, so it is research only.',
+  analogue: 'Matches the companies in the latest finished run against an illustrative library of past profiles, and labels every match with that caveat.',
+  'risk-gate': 'The five gates from the latest finished run: missing data reads INSUFFICIENT, never a silent pass.',
+};
+
+/** The model with the words for what it runs on here: the illustrative set, or the latest stored run. */
+export function modelOn(model: LabModel, ew: EmergingWinnerQueue): LabModel {
+  if (model.family !== 'ew' || !isStoredRun(ew)) return model;
+  return {
+    ...model,
+    universeNote: model.key === 'analogue' ? 'Companies in the latest finished run, against an illustrative library' : 'Companies in the latest finished run',
+    runCaption: STORED_CAPTION[model.key] ?? model.runCaption,
+  };
 }
 
 /** Build a full, honest run from a config. Pure - deterministic given the same data. */

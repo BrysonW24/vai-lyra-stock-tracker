@@ -8,23 +8,27 @@ import contract from '../../../contracts/feedback/telegram-feedback.json';
 import { pairedUserForChat } from '@/lib/notifications/telegram-pairing';
 import { accountAnswer, mutedNames, unmuteName } from '@/lib/notifications/telegram-account-replies';
 import { recordMuted } from '@/lib/messaging/log';
+import { saveGoalMessage } from '@/lib/preferences/goal-message';
 import { saveMarketReads } from '@/lib/preferences/market-reads';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
 type Button = { text: string; callback_data?: string; url?: string };
 export type ActionKeyboard = { inline_keyboard: Button[][] };
 
-export type Action = { what: 'why' | 'mute' | 'less' | 'nodaily' | 'noweekly' | 'noreads' } | { what: 'x' | 'u'; symbol: string };
+export type Action = { what: 'why' | 'mute' | 'less' | 'nodaily' | 'noweekly' | 'noreads' | 'nogoal' | 'goalon' } | { what: 'x' | 'u'; symbol: string };
 
 const PREFIX = contract.action_prefix;
 const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 const MUTE_CHOICES = 12;
 
+const PLAIN = ['why', 'mute', 'less', 'nodaily', 'noweekly', 'noreads', 'nogoal', 'goalon'] as const;
+
 export function parseActionData(data: string | undefined | null): Action | null {
   const [prefix, what, symbol, extra] = (data ?? '').split(':');
   if (prefix !== PREFIX || extra !== undefined) return null;
   if (what === 'x' || what === 'u') return symbol && SYMBOL_RE.test(symbol) ? { what, symbol } : null;
-  return symbol === undefined && (what === 'why' || what === 'mute' || what === 'less' || what === 'nodaily' || what === 'noweekly' || what === 'noreads') ? { what } : null;
+  const plain = PLAIN.find((known) => known === what);
+  return symbol === undefined && plain ? { what: plain } : null;
 }
 
 /** For a message to a connected account. Telegram takes only an https link on a button. */
@@ -43,6 +47,11 @@ export function openKeyboard(label: string, openUrl: string | null): ActionKeybo
 /** Under every morning and evening read: one tap turns them off. */
 export function readsStopRow(): Button[] {
   return [{ text: contract.actions.stop_reads, callback_data: `${PREFIX}:noreads` }];
+}
+
+/** Under every goal message: one tap turns it off. The answer carries the way back. */
+export function goalStopRow(): Button[] {
+  return [{ text: contract.actions.stop_goal, callback_data: `${PREFIX}:nogoal` }];
 }
 
 export interface ActionReply {
@@ -97,6 +106,14 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
       const saved = await saveMarketReads(client, userId, { on: false });
       if (saved) await recordMuted(client, userId, 'telegram', 'market_read');
       return { text: saved ? `The morning and evening reads are off.\nTurn them back on here: ${ctx.base}/account/notifications` : 'That could not be saved - try again in a minute.' };
+    }
+    case 'nogoal':
+    case 'goalon': {
+      const on = action.what === 'goalon';
+      if (!(await saveGoalMessage(client, userId, on))) return { text: 'That could not be saved - try again in a minute.' };
+      if (on) return { text: 'The daily goal message is back on.' };
+      await recordMuted(client, userId, 'telegram', 'goal_message');
+      return { text: 'The daily goal message is off.\nYour goal is still saved.', keyboard: { inline_keyboard: [[{ text: 'Turn it back on', callback_data: `${PREFIX}:goalon` }]] } };
     }
     case 'nodaily':
     case 'noweekly': {

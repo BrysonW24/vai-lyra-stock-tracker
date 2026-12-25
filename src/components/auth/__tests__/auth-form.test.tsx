@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 import { AuthForm, plainAuthError } from '@/components/auth/AuthForm';
+import { cardChatReader, keepCardChat, keptCardChat } from '@/components/chat/card-answers';
 import SupportPage from '@/app/support/page';
 
 afterEach(() => {
@@ -115,6 +116,18 @@ describe('sign in', () => {
     const line = await screen.findByText('That email and PIN do not match.');
     expect(screen.getByLabelText(/PIN/).getAttribute('aria-describedby')).toBe(line.id);
     expect(signInWithPassword).toHaveBeenCalledWith({ email: 'ana@example.com', password: '123456' });
+  });
+
+  it('clears what Ask told the last person here, whose session may have run out without a sign-out', async () => {
+    const ask = { card: 'Ones to watch', question: 'Why is NWR on this list?' };
+    keepCardChat(ask, true, { messages: [], suggestions: [], codeNext: {}, nextLink: null, failed: null, bookInChat: false }, cardChatReader());
+    expect(keptCardChat(ask, true)).not.toBeNull();
+    signInWithPassword.mockResolvedValue({ error: null });
+    render(<AuthForm mode="login" />);
+    type('Email', 'ana@example.com');
+    type(/PIN/, '123456');
+    submit();
+    await waitFor(() => expect(keptCardChat(ask, true)).toBeNull());
   });
 
   it('explains a confirmation link that failed, until the next try', () => {

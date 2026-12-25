@@ -1,0 +1,10 @@
+{
+  "title": "How far you are below your peak",
+  "highlights": [
+    "Portfolio now shows how far your holdings sit below their highest close, how deep the worst fall was, and the rise it would take to get back.",
+    "Tell Lyra how deep a fall you would sit through and it draws your line on the chart. It starts empty, and you can change or remove it.",
+    "Each share you hold gets its own small picture. Tap one to see its peak, its worst fall and the rise back. With an account, the same card is on its stock page.",
+    "Nothing new is sent to you."
+  ],
+  "bump": "minor"
+}

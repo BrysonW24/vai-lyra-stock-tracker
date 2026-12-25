@@ -15,6 +15,12 @@ describe('stored government awards', () => {
     expect(row).toMatchObject({ source_name: 'USAspending', source_url: 'https://www.usaspending.gov/award/CONT_AWD_W911_9700', read_at: '2026-12-10T13:00:00Z', award_date: '2026-11-30' });
   });
 
+  it('stores the figure as a number too, and nothing when the source gave none', () => {
+    expect(awardRow(live, 'now')).toMatchObject({ amount_text: '$5M', amount_usd: 5_000_000 });
+    expect(awardRow({ ...live, amountUsd: null }, 'now').amount_usd).toBeNull();
+    expect(awardRow({ ...live, amountUsd: undefined }, 'now').amount_usd).toBeNull();
+  });
+
   it('keeps only live awards, not the curated sample', async () => {
     const upsert = vi.fn(async () => ({ error: null }));
     const client = { from: () => ({ upsert }) };

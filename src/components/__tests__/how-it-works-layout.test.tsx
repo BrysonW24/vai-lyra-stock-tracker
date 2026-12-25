@@ -182,7 +182,7 @@ describe("How Lyra works", () => {
       "Press Search, then Download CSV",
     ]);
     expect(text).toContain("Your file is read on this device and is never uploaded.");
-    expect(text).toContain("Only the rows you tick are sent when you press Save in an account.");
+    expect(text).toContain("When you press Save in an account, the names you tick are sent, with their sales in this file.");
   });
 
   it("says what the check before a trade shows, and that it logs nothing", () => {

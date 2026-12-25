@@ -1,75 +1,52 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { buildLiveSignal } from '@/lib/live-signals';
-import { getOutcomeDistribution, formatOutcomeSummary, formatMeasuredOutcome } from '@/lib/outcomes';
+import { formatMeasuredOutcome, historyWords, type SignalHistory } from '@/lib/outcomes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { fetchAllRows } from '@/lib/supabase/paging';
 import { rateLimitShared } from '@/lib/ratelimit';
-import { dateWithAge, newestSignalDate } from '@/lib/track-record';
+import { isTickerSymbol } from '@/lib/recent-tickers';
+import { readSignalHistory } from '@/lib/signal-history';
+import { MIN_SAMPLE_FOR_CONFIDENCE, dateWithAge } from '@/lib/track-record';
 import { clientIp } from '@/lib/api/ai-guard';
 
 /**
  * Per-symbol signal refresh: the deterministic engine recomputed NOW for one name,
- * plus how similar past setups actually resolved (live signal_outcomes aggregate when
- * enough history exists, honest sample data otherwise). Powers the SignalDrawer's
+ * plus how similar past setups actually resolved, from the labelled signal_outcomes at any
+ * size. Nothing made up ever stands in for them (src/lib/outcomes.ts). Powers the SignalDrawer's
  * refetch-on-open so an explainer opened minutes after page load shows current
- * numbers, not the page-load snapshot. Demo-safe: unconfigured Supabase just skips
- * the live outcome aggregate.
+ * numbers, not the page-load snapshot.
  */
 
-const SYMBOL_RE = /^[A-Z0-9.\-]{1,10}$/;
-// A win rate on a handful of samples is noise. Require a real sample before showing a measured
-// aggregate, and caveat it as low-confidence until the sample is comfortably large.
-const MIN_LIVE_SAMPLE = 20;
+const MAX_SYMBOL_LENGTH = 10;
+// The averages and the rate are caveated as low-confidence until the sample is comfortably large.
 const LOW_CONFIDENCE_BELOW = 40;
-// A move under round-trip friction is not a win - counting break-evens as wins inflates the rate.
-const WIN_THRESHOLD_PCT = 0.3;
 
-interface OutcomeRow {
-  return_20d: number | null;
-  return_5d: number | null;
-  signal_candle_time: string | null;
+interface PastOutcome {
+  summary: string;
+  /** How many results stand behind it; null when that is not known. */
+  sampleSize: number | null;
+  state: SignalHistory['state'];
+  /** Every figure is measured. A drawer opened on an older version of the app reads this to say so. */
+  source: 'live';
 }
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
+const pastOutcome = (history: SignalHistory, summary = `${historyWords(history)}.`): PastOutcome => ({
+  summary,
+  sampleSize: history.state === 'counted' ? history.measured : history.state === 'none' ? 0 : null,
+  state: history.state,
+  source: 'live',
+});
 
-/** Aggregate real labeled outcomes for this signal status; null when history is thin. */
-async function liveOutcomeSummary(status: string): Promise<{ summary: string; sampleSize: number } | null> {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return null;
-  try {
-    // Every labelled outcome for this status - not an arbitrary 500 of them. The sentence below
-    // states the sample size, so the sample has to be the whole population (see lib/supabase/paging).
-    const { rows: all, complete } = await fetchAllRows<OutcomeRow>((from, to) =>
-      supabase
-        .from('signal_outcomes')
-        .select('return_20d, return_5d, signal_candle_time')
-        .eq('signal_status', status)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-    if (!complete) return null;
-
-    const rows = all.filter((r) => r.return_20d !== null);
-    if (rows.length < MIN_LIVE_SAMPLE) return null;
-
-    const returns = rows.map((r) => r.return_20d as number);
-    const med = median(returns);
-    if (med === null) return null;
-    const winRate = Math.round((returns.filter((r) => r > WIN_THRESHOLD_PCT).length / returns.length) * 100);
-    const caveat = rows.length < LOW_CONFIDENCE_BELOW ? ' Small sample - low confidence.' : '';
-    const newest = newestSignalDate(rows);
-    const age = newest ? ` Newest of them: ${dateWithAge(newest)}.` : '';
-    const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
-    const summary = formatMeasuredOutcome({ count: rows.length, median: med, mean, winRatePct: winRate, newestNote: age, caveat });
-    return { summary, sampleSize: rows.length };
-  } catch {
-    return null;
-  }
+/** How past setups of this status turned out: the count under 20 results, the averages and the rate from 20. */
+async function pastOutcomes(status: string): Promise<PastOutcome | null> {
+  const history = (await readSignalHistory([status]))[status]!;
+  // Not a setup now, so there are no past ones like it and the drawer shows no panel.
+  if (history.state === 'not_counted') return null;
+  if (history.state !== 'counted') return pastOutcome(history);
+  const { measured, rose, median, mean, newest } = history;
+  const newestNote = newest ? ` Newest of them: ${dateWithAge(newest)}.` : '';
+  if (measured < MIN_SAMPLE_FOR_CONFIDENCE) return pastOutcome(history, `${historyWords(history)}.${newestNote}`);
+  const caveat = measured < LOW_CONFIDENCE_BELOW ? ' Small sample - low confidence.' : '';
+  return pastOutcome(history, formatMeasuredOutcome({ count: measured, median, mean, winRatePct: Math.round((rose / measured) * 100), newestNote, caveat }));
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ symbol: string }> }) {
@@ -81,7 +58,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { symbol: raw } = await params;
   const symbol = raw.toUpperCase().trim();
-  if (!SYMBOL_RE.test(symbol)) {
+  if (!isTickerSymbol(symbol) || symbol.length > MAX_SYMBOL_LENGTH) {
     return NextResponse.json({ ok: false, reason: 'bad_symbol' }, { status: 400 });
   }
 
@@ -98,15 +75,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const status = typeof signal.status === 'string' ? signal.status : 'inactive';
-  const live = await liveOutcomeSummary(status);
-  const outcome = live
-    ? { summary: live.summary, sampleSize: live.sampleSize, source: 'live' as const, provenance: 'measured' as const }
-    : (() => {
-        const dist = getOutcomeDistribution('momentum_recovery_v1', status);
-        return dist
-          ? { summary: formatOutcomeSummary(dist), sampleSize: dist.sampleSize, source: 'sample' as const, provenance: 'illustrative' as const }
-          : null;
-      })();
+  const outcome = await pastOutcomes(status);
 
   return NextResponse.json({ ok: true, asOf: new Date().toISOString(), signal, outcome });
 }

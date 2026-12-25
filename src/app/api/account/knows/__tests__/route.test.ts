@@ -8,6 +8,9 @@ const db = {
   email: null as string | null,
   tables: {} as Record<string, Result>,
   writes: [] as Array<{ client: string; table: string; op: string; value?: unknown; filters: unknown[][] }>,
+  /** What each database function answers with, and which were called. */
+  functions: {} as Record<string, Result>,
+  calls: [] as string[],
 };
 
 /** A query that records its filters and resolves to the table's answer. */
@@ -18,6 +21,10 @@ function client(name: 'session' | 'admin') {
       getUser: async () => ({
         data: { user: db.user ? { id: db.user, email: db.email, email_confirmed_at: db.email ? '2026-12-01' : null } : null },
       }),
+    },
+    rpc: async (fn: string) => {
+      db.calls.push(fn);
+      return { data: null, error: null, ...db.functions[fn] };
     },
     from: (table: string) => {
       const filters: unknown[][] = [];
@@ -64,7 +71,7 @@ const erase = async (body: unknown) =>
   (await DELETE(new NextRequest('http://lyra.test/api/account/knows', { method: 'DELETE', body: JSON.stringify(body) }))).status;
 
 beforeEach(() => {
-  Object.assign(db, { user: 'u1', email: null, tables: {}, writes: [] });
+  Object.assign(db, { user: 'u1', email: null, tables: {}, writes: [], functions: {}, calls: [] });
   Object.assign(redis, { keys: null, down: false });
 });
 
@@ -114,6 +121,24 @@ describe('/api/account/knows', () => {
     expect(await erase({ item: 'setup' })).toBe(200);
     expect(db.writes[0]).toMatchObject({ table: 'operator_profiles', op: 'update', value: { risk_comfort: null, cash_available: null } });
     expect(await erase({ item: 'holdings' })).toBe(400);
+  });
+
+  it('removes the goal as a plan with the setup answers', async () => {
+    expect(await erase({ item: 'setup' })).toBe(200);
+    expect(db.calls).toEqual(['clear_account_goal']);
+    expect(db.writes[0]).toMatchObject({ table: 'operator_profiles', op: 'update', value: { goal_target_amount: null } });
+  });
+
+  it.each(['PGRST202', '42883'])('still clears the answers where the goal plan is not applied yet (%s)', async (code) => {
+    db.functions.clear_account_goal = { error: { code } };
+    expect(await erase({ item: 'setup' })).toBe(200);
+    expect(db.writes[0]).toMatchObject({ table: 'operator_profiles', op: 'update' });
+  });
+
+  it('clears nothing, and says it failed, when the goal plan could not be removed', async () => {
+    db.functions.clear_account_goal = { error: { code: '57014' } };
+    expect(await erase({ item: 'setup' })).toBe(500);
+    expect(db.writes).toHaveLength(0);
   });
 });
 

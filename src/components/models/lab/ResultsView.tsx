@@ -37,6 +37,8 @@ import { DomainRadar } from '@/components/models/lab/viz/DomainRadar';
 import { fmtCap } from '@/components/models/lab/viz/scale';
 import { sydneyDayTime } from '@/lib/models/lab-time';
 import { isKnown } from '@/lib/score-words';
+import { dayLabel } from '@/lib/local-day';
+import { barPriceAsOf } from '@/lib/price-as-of';
 import { directionsKnown } from '@/lib/emerging-winner/explanation';
 
 /**
@@ -173,6 +175,7 @@ export function ResultsView({
                 real
               </span>
             )}
+            {run.summary.ranOn ? <ScopeChip k="Run" v={run.summary.ranOn} /> : null}
             {run.summary.marketLabel ? <ScopeChip k="Market" v={run.summary.marketLabel} /> : null}
             {run.summary.capBandLabel && run.summary.capBandLabel !== 'All caps' ? <ScopeChip k="Cap" v={run.summary.capBandLabel} /> : null}
             {run.summary.focusLabels?.length ? <ScopeChip k="Focus" v={run.summary.focusLabels.join(', ')} tone="sky" /> : null}
@@ -588,6 +591,13 @@ function Bar({ label, value, cap, tone = 'sky' }: { label: string; value: number
   );
 }
 
+/** The close the score counts to. A stored scan keeps only its bar's own time, so that is given instead. */
+function scoredWhen(s: SignalRow): string {
+  if (s.scoredDay) return `at the ${dayLabel(s.scoredDay)} close`;
+  const bar = barPriceAsOf({ stamp: s.lastUpdated, symbol: s.symbol })?.label;
+  return bar ? `on the bar at ${bar.replace(/^close, /, 'the close, ')}` : 'on a day Lyra did not keep';
+}
+
 export function RadarDetail({ s }: { s: SignalRow }) {
   const b = s.scoreBreakdown;
   return (
@@ -655,7 +665,7 @@ export function RadarDetail({ s }: { s: SignalRow }) {
       ) : null}
 
       <Section title="Provenance">
-        <p className="text-xs text-ink-3">Deterministic score (TS + Python golden-vector parity). Last updated {s.lastUpdated}.</p>
+        <p className="text-xs text-ink-3">Deterministic score (TS + Python golden-vector parity). Scored {scoredWhen(s)}{s.sample ? '' : ', on Yahoo Finance prices'}.</p>
         <Link href={`/tickers/${s.symbol}`} className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-xs text-blue-info hover:underline">
           Open full ticker view <ArrowRight size={12} />
         </Link>

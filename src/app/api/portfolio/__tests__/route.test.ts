@@ -254,7 +254,7 @@ describe('PUT /api/portfolio with add_holdings_if_absent (migration 098)', () =>
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const res = await PUT(request('PUT', { holdings: [{ symbol: 'cba', quantity: 5, averageBuyPrice: 100 }] }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ ok: false });
+    expect(await res.json()).toEqual({ ok: false, error: 'Lyra could not save the new holdings, so check your portfolio before you try again.' });
     expect(inserted).toEqual([]);
     expect(queries).toEqual([]);
     expect(warn).not.toHaveBeenCalled();

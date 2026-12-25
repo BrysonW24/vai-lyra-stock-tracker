@@ -3,9 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
-import { Action, ICON, IconTile, Notice, SampleTag, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { loadsAhead } from '@/components/kitLink';
+import { LogoTile } from '@/components/LogoTile';
 import { useModalDialog } from '@/components/useModalDialog';
+import type { LogoBroker } from '@/lib/ticker-logos';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -95,7 +98,7 @@ export function BackRow({ label, href, onBack }: { label: string } & ({ href: st
     );
   }
   return (
-    <Link href={href!} className={look}>
+    <Link href={href!} prefetch={loadsAhead(href!)} className={look}>
       {inside}
     </Link>
   );
@@ -120,7 +123,8 @@ export function PageHeader({
   sample = false,
 }: {
   title: string;
-  sub?: string;
+  /** A node is for a line that says more where there is room for it. */
+  sub?: ReactNode;
   /** The page shows the sample portfolio: "Sample" beside its name. */
   sample?: boolean;
   backHref?: string;
@@ -188,14 +192,20 @@ export function PageHeader({
 
 /** How a SwitchRow ends: the switch, or a word that acts in its place. */
 type SwitchEnd =
-  | { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
+  | {
+      checked: boolean;
+      onChange: (checked: boolean) => void;
+      disabled?: boolean;
+      /** On, but doing nothing just now (alerts are paused): grey in place of blue. It still turns on and off. */
+      quiet?: boolean;
+    }
   | {
       /** A word in place of the switch, as the alerts sheet's "Connect" on a Telegram not yet joined. */
       action: { label: string; href?: string; onClick?: () => void };
     };
 
 /**
- * A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green
+ * A setting that is on or off: its name, at most one muted line (it wraps where it does not fit, never cut), and the switch. Blue when on: green
  * means up. As the renders' .srow: 52px high, the name 16px medium, the muted line 12px. `icon` puts a
  * 36px tile first. Use `mark` for custom artwork and `action` for a word in place of the switch.
  */
@@ -206,24 +216,43 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
       {mark ?? (icon ? <IconTile icon={icon} group={group} row /> : null)}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-ink">{name}</span>
-        {second ? <span className="block truncate text-xs text-ink-3">{second}</span> : null}
+        {second ? <span className="block break-words text-xs text-ink-3">{second}</span> : null}
       </span>
       {'action' in props ? (
         <TextAction label={props.action.label} href={props.action.href} onClick={props.action.onClick} />
       ) : (
-        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName={props.quiet ? 'bg-ink-3' : 'bg-blue'} offClassName="bg-line-strong" />
       )}
     </li>
   );
 }
 
 /** Ties a box to the line under it, for a screen reader. */
-const noteId = (id: string, error?: string, hint?: string) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
+const noteId = (id: string, error?: ReactNode, hint?: ReactNode) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
 
 /** The one line under a box: what is wrong with it, or else its hint. */
-function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+function FieldNote({ id, error, hint }: { id: string; error?: ReactNode; hint?: ReactNode }) {
   if (error) return <span id={noteId(id, error)} role="alert" className={ERROR}>{error}</span>;
   return hint ? <span id={noteId(id, error, hint)} className={HINT}>{hint}</span> : null;
+}
+
+/**
+ * Keeps what was typed before the app started. A box the server sends already open can be typed in on a slow phone
+ * while the app is still on its way. React leaves those words in the box and never hears of them, so the next redraw
+ * put the old value back. As the app starts, the page is told what the box holds. A box the app draws itself already
+ * holds its value, so nothing is said. One case is still lost: words typed over text already in a several-line box,
+ * which React puts back before this runs. No screen sends one with text in it.
+ */
+function useKeepsTyped<Box extends HTMLInputElement | HTMLTextAreaElement>(value: string, onChange: (value: string) => void) {
+  const box = useRef<Box>(null);
+  const first = useRef({ value, onChange });
+  useLayoutEffect(() => {
+    const typed = box.current?.value;
+    // Line ends are left out of it: a browser rewrites them in a box by itself, and drops them from a one-line box.
+    const words = (text: string) => text.replace(/[\r\n]/g, '');
+    if (typed !== undefined && words(typed) !== words(first.current.value)) first.current.onChange(typed);
+  }, []);
+  return box;
 }
 
 /** One line of typed input, with its label above and at most one hint or one error below. For more than a line, `TextArea`. */
@@ -245,9 +274,10 @@ export function TextField({
   label: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  hint?: string;
+  /** Two sentences go in as `<Sentences>`, one to a line. */
+  hint?: ReactNode;
   /** What is wrong with this box. It takes the hint's place. */
-  error?: string;
+  error?: ReactNode;
   type?: 'text' | 'email' | 'number' | 'search' | 'password';
   inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
   placeholder?: string;
@@ -280,6 +310,7 @@ export function TextField({
   below?: ReactNode;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLInputElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -288,6 +319,7 @@ export function TextField({
       <span className="relative block">
         <input
           {...input}
+          ref={box}
           id={id}
           type={type}
           inputMode={inputMode}
@@ -334,6 +366,7 @@ export function TextArea({
   hideLabel?: boolean;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLTextAreaElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -341,6 +374,7 @@ export function TextArea({
       </label>
       <textarea
         {...input}
+        ref={box}
         id={id}
         rows={3}
         value={value}
@@ -398,14 +432,20 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  fit = false,
 }: {
   label: string;
   value: T;
   onChange: (value: T) => void;
   options: Option<T>[];
+  /**
+   * Equal widths until a word needs more: then its choice takes what the word needs, and the others share the rest.
+   * Important, because globals.css makes every grid's columns equal on a phone, which is where the word runs out.
+   */
+  fit?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-[4px] rounded-control bg-well p-[4px]">
+    <div role="radiogroup" aria-label={label} className={`grid ${fit ? '!auto-cols-[minmax(max-content,1fr)]' : 'auto-cols-fr'} grid-flow-col gap-[4px] rounded-control bg-well p-[4px]`}>
       {options.map((option) => {
         const on = option.value === value;
         return (
@@ -529,10 +569,13 @@ export function OpeningRow({
   second,
   icon,
   group = 'desk',
+  broker,
   chevron = 'down',
   value,
   openGroup,
   secondWraps = false,
+  secondStays = false,
+  score,
 }: {
   name: string;
   children: ReactNode;
@@ -548,8 +591,14 @@ export function OpeningRow({
   second?: string;
   /** Show the whole second line, wrapping as it must, instead of two lines cut with "...". */
   secondWraps?: boolean;
+  /** Keep the second line while the row is open, as ticker-v3.html keeps a factor's reading over its detail. Without it the line gives way to the content. */
+  secondStays?: boolean;
+  /** A score chip before the chevron (or the value), as ticker-v3.html ends a factor row. `null` draws the chip with a dash: not scored. */
+  score?: number | null;
   icon?: LucideIcon;
   group?: TileGroup;
+  /** A broker's logo box before the name, in place of an icon: the row is about that broker. */
+  broker?: LogoBroker;
   chevron?: 'down' | 'right';
   /** What the row comes to, muted at the right end in place of the chevron. Without one the chevron stays. */
   value?: string;
@@ -559,28 +608,37 @@ export function OpeningRow({
   const title = second ? (
     <span className="min-w-0 py-2">
       <span className="block">{name}</span>
-      <span className={`${secondWraps ? 'block break-words' : 'line-clamp-2'} text-xs font-normal text-ink-3 group-open/open:hidden`}>{second}</span>
+      <span className={`${secondWraps ? 'block break-words' : 'line-clamp-2'} text-xs font-normal text-ink-3 ${secondStays ? '' : 'group-open/open:hidden'}`}>{second}</span>
     </span>
   ) : (
     <span className="min-w-0">{name}</span>
+  );
+  const end = value ? (
+    <span className="min-w-0 break-words text-right text-sub font-normal text-ink-3">{value}</span>
+  ) : (
+    <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
   );
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
       <details open={open} name={openGroup} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
-          {icon ? (
+          {icon || broker ? (
             <span className="flex min-w-0 items-center gap-[12px]">
-              <IconTile icon={icon} group={group} />
+              {icon ? <IconTile icon={icon} group={group} /> : broker ? <LogoTile broker={broker} name={name} /> : null}
               {title}
             </span>
           ) : (
             title
           )}
-          {value ? (
-            <span className="min-w-0 break-words text-right text-sub font-normal text-ink-3">{value}</span>
+          {score === undefined ? (
+            end
           ) : (
-            <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
+            // With a value the pair may shrink, so a long value wraps under itself and never passes the card's edge.
+            <span className={`flex items-center gap-[10px] ${value ? 'min-w-0' : 'shrink-0'}`}>
+              <span className="shrink-0"><ScoreChip score={score} /></span>
+              {end}
+            </span>
           )}
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
@@ -611,7 +669,11 @@ export function SheetHead({ title, sub, onBack, backRef }: { title: string; sub?
   );
 }
 
-/** A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it. */
+/**
+ * A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it.
+ * It is drawn where it is opened from, so it sets its own left alignment: a button inside a centred empty
+ * state would otherwise centre everything in the sheet. A line that should be centred says so itself.
+ */
 export function Sheet({ open, title, onClose, children, wide }: {
   open: boolean;
   title: string;
@@ -633,7 +695,8 @@ export function Sheet({ open, title, onClose, children, wide }: {
   if (!open) return null;
   const side = wide === 'side';
   return (
-    <div className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
+    // No margin of its own: a list with gaps (`space-y`) would push the whole cover down and leave a strip undimmed.
+    <div style={{ margin: 0 }} className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={side ? 'absolute inset-0 bg-black/40 md:bg-transparent' : 'absolute inset-0 bg-black/40'} />
       <div
         ref={container}
@@ -643,8 +706,8 @@ export function Sheet({ open, title, onClose, children, wide }: {
         data-sheet={wide}
         className={
           side
-            ? 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[420px] md:rounded-none md:border-y-0 md:border-r-0 md:pt-[max(1rem,env(safe-area-inset-top))] md:shadow-2xl'
-            : `relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel${wide === 'columns' ? ' md:max-w-[min(760px,calc(100%-32px))]' : ''}`
+            ? 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 text-left pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[420px] md:rounded-none md:border-y-0 md:border-r-0 md:pt-[max(1rem,env(safe-area-inset-top))] md:shadow-2xl'
+            : `relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 text-left pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel${wide === 'columns' ? ' md:max-w-[min(760px,calc(100%-32px))]' : ''}`
         }
       >
         <span aria-hidden className={side ? 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong md:hidden' : 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden'} />
@@ -929,11 +992,13 @@ export function LessonAnswers<T extends string>({
 /**
  * Where the reader is in setup, as onboarding.html draws it: a back arrow, a 6px bar with "1 of 8"
  * under it, and a quiet Skip. Leave out back where there is nowhere to go back to, and Skip on a step
- * that cannot be skipped. The page gives it its 10px 16px space.
+ * that cannot be skipped. The page gives it its 10px 16px space. `says` replaces "1 of 8" where a count
+ * would be wrong: before the total is known, and on a closing screen that is not a step.
  */
 export function StepHeader({
   step,
   of,
+  says,
   label = 'Setup',
   onBack,
   backHref,
@@ -943,6 +1008,7 @@ export function StepHeader({
 }: {
   step: number;
   of: number;
+  says?: string;
   /** Names the bar for a screen reader. */
   label?: string;
   onBack?: () => void;
@@ -953,7 +1019,7 @@ export function StepHeader({
 }) {
   const total = Math.max(1, Math.round(of));
   const at = Math.min(Math.max(Math.round(step), 1), total);
-  const words = `${at} of ${total}`;
+  const words = says ?? `${at} of ${total}`;
   const arrow = <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />;
   return (
     <div className="flex items-center gap-[12px]">
@@ -962,7 +1028,7 @@ export function StepHeader({
           {arrow}
         </button>
       ) : backHref ? (
-        <Link href={backHref} aria-label="Back" className={BACK}>
+        <Link href={backHref} prefetch={loadsAhead(backHref)} aria-label="Back" className={BACK}>
           {arrow}
         </Link>
       ) : null}

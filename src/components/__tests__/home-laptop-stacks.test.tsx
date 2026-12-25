@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { COMMAND_LAYOUT_KEY, OLD_DEFAULT_ORDER, homeStacks, saveCommandLayout } from '@/lib/command-layout';
+import { COMMAND_LAYOUT_KEY, OLD_DEFAULT_ORDER, homeStacks, saveCommandLayout, stacksThenRest } from '@/lib/command-layout';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -52,6 +52,97 @@ describe('Home on a laptop', () => {
       right: ['market-story'],
       bottom: ['daily-brief', 'unknown-board'],
     });
+  });
+
+  describe('after a change in Customise', () => {
+    const KNOWN = [...DEFAULT_ON, 'world', 'evening-briefing', 'scores'];
+    const after = (shown: string[]) => stacksThenRest(shown, KNOWN);
+    const lyras = homeStacks(DEFAULT_ON);
+
+    it('keeps the two stacks when a card is added, with the added ones after them in the order they were added', () => {
+      expect(after([...DEFAULT_ON, 'evening-briefing'])).toEqual({ stacks: lyras, pairs: [], rest: ['evening-briefing'] });
+      expect(after([...DEFAULT_ON, 'scores', 'evening-briefing', 'world'])).toEqual({ stacks: lyras, pairs: [], rest: ['scores', 'evening-briefing', 'world'] });
+    });
+
+    const off = (...gone: string[]) => after(DEFAULT_ON.filter((id) => !gone.includes(id)));
+
+    it('draws rows of two of about one height when one of its cards is taken off, and the one left over has a row to itself', () => {
+      const watch = ['watching', 'coming-up'];
+      const notes = ['telegram', 'alerts'];
+      const names = ['setups', 'movers'];
+      expect(['watching', 'coming-up', 'telegram', 'alerts', 'setups', 'movers'].map((id) => off(id)!.pairs)).toEqual([
+        [notes, names, ['coming-up']],
+        [['watching'], notes, names],
+        [watch, names, ['alerts']],
+        [watch, ['telegram'], names],
+        [watch, notes, ['movers']],
+        [watch, notes, ['setups']],
+      ]);
+      expect(off('movers')!.stacks).toEqual({ ...lyras, left: [], right: [] });
+    });
+
+    it('keeps the rows when the card is put back, which adds it at the end', () => {
+      const without = DEFAULT_ON.filter((id) => id !== 'movers');
+      expect(after([...without, 'movers'])).toEqual({ ...after(without)!, rest: ['movers'] });
+    });
+
+    it('keeps the two stacks when only a tape under them is taken off', () => {
+      expect(off('news-tape')).toEqual({ stacks: { ...lyras, bottom: ['au-tape'] }, pairs: [], rest: [] });
+    });
+
+    it('opens on the book and what needs you when the Markets tape is off, so the book is never beside a far shorter card', () => {
+      expect(off('markets-tape')!.pairs[0]).toEqual(['book', 'needs-you']);
+      expect(off('markets-tape', 'needs-you')!.pairs[0]).toEqual(['book']);
+    });
+
+    it("draws the reader's own order from the first card they moved", () => {
+      expect(after(['movers', ...DEFAULT_ON.filter((id) => id !== 'movers')])).toBeNull();
+      const tapeUp = ['book', 'needs-you', 'markets-tape', 'watching', 'telegram', 'setups', 'news-tape', 'movers', 'coming-up', 'alerts', 'au-tape'];
+      expect(after(tapeUp)).toEqual({ stacks: { ...lyras, left: [], right: [], bottom: ['news-tape'] }, pairs: [['watching', 'telegram'], ['setups']], rest: ['movers', 'coming-up', 'alerts', 'au-tape'] });
+    });
+
+    it('places every card once, in stacks only while they hold all of its cards, for every set of cards', () => {
+      const added = [[], ['evening-briefing'], ['scores', 'world']];
+      let checked = 0;
+      for (let set = 0; set < 2 ** DEFAULT_ON.length; set++) {
+        for (const extra of added) {
+          const shown = [...DEFAULT_ON.filter((_, at) => set & (1 << at)), ...extra];
+          const wide = after(shown);
+          checked += 1;
+          if (!wide) continue; // The reader's own order: the rows wrap, and a card alone in one takes it.
+          const { lead, top, left, right, bottom } = wide.stacks;
+          expect([...lead, ...top, ...left, ...right, ...wide.pairs.flat(), ...bottom, ...wide.rest].sort(), shown.join()).toEqual([...shown].sort());
+          for (const pair of wide.pairs) expect([1, 2], shown.join()).toContain(pair.length);
+          if (wide.pairs.length) expect([...left, ...right], shown.join()).toEqual([]);
+          else expect([left, right], shown.join()).toEqual([lyras.left, lyras.right]);
+        }
+      }
+      expect(checked).toBe(3 * 2 ** DEFAULT_ON.length);
+    });
+
+    it('has no stacks when one of them would hold nothing, or when Home is empty', () => {
+      expect(after(['book', 'markets-tape', 'watching', 'movers'])).toMatchObject({ stacks: { left: [], right: [] }, pairs: [['watching'], ['movers']] });
+      expect(after([])).toBeNull();
+    });
+  });
+
+  it('draws a card added in Customise after the stacks, on a laptop', async () => {
+    screenWidth(true);
+    saveCommandLayout({ order: [...DEFAULT_ON, 'evening-briefing'], hidden: [] });
+    render(<CommandLayout sections={[...sections, { id: 'evening-briefing', node: <p>widget evening-briefing</p> }]} />);
+    await waitFor(() => expect(ids('[data-home-widgets] [data-widget]')).toContain('evening-briefing'));
+    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+    expect(ids('[data-home-wide] > [data-widget]')).toEqual(['markets-tape', 'news-tape', 'au-tape', 'evening-briefing']);
+  });
+
+  it('draws rows in place of the stacks when a card is off, each card once', async () => {
+    screenWidth(true);
+    saveCommandLayout({ order: DEFAULT_ON, hidden: ['setups'] });
+    render(<CommandLayout sections={sections} />);
+    await waitFor(() => expect(document.querySelectorAll('[data-home-pair]')).toHaveLength(3));
+    expect([...document.querySelectorAll('[data-home-pair]')].map((pair) => [...pair.children].map((card) => card.getAttribute('data-widget')))).toEqual([['watching', 'coming-up'], ['telegram', 'alerts'], ['movers']]);
+    expect(document.querySelector('[data-home-stack]')).toBeNull();
+    expect(ids('[data-home-widgets] [data-widget]').sort()).toEqual(DEFAULT_ON.filter((id) => id !== 'setups').sort());
   });
 
   it('draws the two stacks from 1100px', async () => {

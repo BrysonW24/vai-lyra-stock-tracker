@@ -16,6 +16,7 @@ REGISTRY = ROOT / "lyra-harness" / "indicators.json"
 WORLD = ROOT / "contracts" / "world" / "instruments.json"
 
 UNITS = {"percent", "points"}
+SHORT_NAME = 10  # characters a small tile holds
 BREADTH_MEMBERS = {"us_scan_list"}  # members named by list rather than by chart id
 
 
@@ -27,9 +28,19 @@ def _markets(world: Path = WORLD) -> set[str]:
     return set(json.loads(world.read_text())["markets"])
 
 
+def all_markets(registry: dict[str, Any], contract: dict[str, Any]) -> dict[str, Any]:
+    """Every exchange a chart may close on: the world board's, and the few only these charts need (the registry's
+    own "markets"), so a new home market here does not change the board."""
+    return {**contract["markets"], **registry.get("markets", {})}
+
+
 def problems(registry: dict[str, Any], markets: set[str]) -> list[str]:
     """Every way the registry fails to hold together; empty when it is sound."""
     found: list[str] = []
+    own = registry.get("markets", {})
+    for code in sorted(set(own) & markets):
+        found.append(f"{code}: already has a close time in the world contract")
+    markets = markets | set(own)
     classes = set(registry.get("classes", []))
     sources = set(registry.get("sources", {}))
     charts = registry.get("charts", [])
@@ -51,6 +62,8 @@ def problems(registry: dict[str, Any], markets: set[str]) -> list[str]:
             found.append(f"{cid}: exchange {chart['exchange']!r} has no close time in the world contract")
         if not chart.get("name"):
             found.append(f"{cid}: no name")
+        if len(chart.get("short", "")) > SHORT_NAME:
+            found.append(f"{cid}: short name {chart['short']!r} is over {SHORT_NAME} characters")
         pair = chart.get("pair")
         if pair is not None and (pair not in chart_ids or pair == cid):
             found.append(f"{cid}: pair {pair!r} is not another chart")
@@ -59,8 +72,8 @@ def problems(registry: dict[str, Any], markets: set[str]) -> list[str]:
             parts = series.split("-")
             if len(parts) != 2 or not all(part in known for part in parts):
                 found.append(f"{cid}: derived from {series!r}, which is not two charts listed above it")
-        if chart.get("source") == "ratio" and len([part for part in series.split("/") if part]) != 2:
-            found.append(f"{cid}: ratio {series!r} is not two series")
+        if chart.get("source") in ("ratio", "ecb_fx") and len([part for part in series.split("/") if part]) != 2:
+            found.append(f"{cid}: {chart['source']} {series!r} is not two series")
         if chart.get("source") == "breadth":
             members = chart.get("members")
             if isinstance(members, list):

@@ -7,15 +7,17 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { Action, EmptyState, Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
+import { Spark } from '@/components/ScreenKitCharts';
+import { AskAbout } from '@/components/chat/AskAbout';
+import { askOnesToWatch } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { formatSignedPercent } from '@/lib/format';
-import { companyLine, latestSession, moveDayWords } from '@/lib/home-words';
+import { companyLine, moveDayWords, sharedSession } from '@/lib/home-words';
 import { isKnown } from '@/lib/score-words';
 import { priceText } from '@/lib/ticker-screen';
-import { onesToWatch } from '@/lib/watch-reasons';
-
-/** How many names the card lists. The rest are on the radar, one tap from the card's last row. */
-const SHOWN = 3;
+import type { WatchLines } from '@/lib/watch-lines';
+import { onesToWatch, WATCH_SHOWN, type WatchReason } from '@/lib/watch-reasons';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Today's move as the row's second figure: "+1.2% today", "-0.4% on Friday". A move that was not read says so. */
 function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
@@ -37,11 +39,13 @@ function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat
  * is left out only when no real scored row exists yet (examples only, or no scan), where neither state
  * would be true.
  *
- * Not drawn yet, each for want of a true source on Home: the 30-day small line in a row (no daily
- * closes for a scanned name are read here), so the second line does not say "lines show 30 days"; and
- * the contract and insider reasons (see watch-reasons.ts).
+ * `lines` are the 30-day closes behind the small line in a row (`readWatchLines`, on the server). A name whose
+ * closes could not be read has no line, and the second line says "lines show 30 days" only when one is drawn.
+ *
+ * `sourced` are each name's contract and insider purchase (`readHomeWatchReasons`, on the server), drawn before the
+ * reasons from its prices as on the stock page. They are read before Home is drawn, so no row changes height later.
  */
-export function SimpleSetups({ data }: { data: DashboardData }) {
+export function SimpleSetups({ data, lines, sourced }: { data: DashboardData; lines?: WatchLines; sourced?: Record<string, readonly WatchReason[]> }) {
   const solo = data.mode === 'solo';
   const [local, setLocal] = useState<string[] | null>(null);
   useEffect(() => {
@@ -58,7 +62,7 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
 
   const mine = solo ? local : [...data.watchlist, ...data.portfolio].map((row) => row.symbol);
   if (mine === null) return null;
-  const card = (sub: string | undefined, children: React.ReactNode) => (
+  const card = (sub: React.ReactNode, children: React.ReactNode) => (
     <SimpleSection title="Ones to watch" icon={Target} group="research" sub={sub} rows={!data.unavailable}>
       {children}
     </SimpleSection>
@@ -79,15 +83,26 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
       </section>
     );
   }
-  const session = latestSession(data);
-  // "today" while the session is open, else the day it closed: "3 today", "3 on Friday".
-  const day = session ? (session.open ? 'today' : `on ${session.day}`) : null;
-  return card(day ? `${ones.length} ${day}` : undefined, (
+  // "3 today" while the session is open, else the day it closed: "3 on Friday". When the names are from different
+  // sessions no one day is claimed, and each row's own move names its day.
+  const session = sharedSession(ones.map(({ signal }) => signal));
+  const count = `${ones.length} ${session ? (session.open ? 'today' : `on ${session.day}`) : ones.length === 1 ? 'name' : 'names'}`;
+  const shown = ones.slice(0, WATCH_SHOWN);
+  const lineOf = (symbol: string) => {
+    const closes = lines?.[symbol]?.map(({ close }) => close) ?? [];
+    return closes.filter((close) => close !== null).length > 1 ? closes : null;
+  };
+  // The small line is dropped under 360px wide (Spark), so the words that name its span go with it.
+  const span = shown.some(({ signal }) => lineOf(signal.symbol)) ? <span className="max-[359px]:hidden">{' · '}lines show 30 days</span> : null;
+  return card(<>{count}{span}</>, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some of these are examples, not today's" />}
+      {/* The list is the Strong list: it says what that is worth before the first name. */}
+      <ScoreLabel />
       <ul>
-        {ones.slice(0, SHOWN).map(({ signal, reasons }) => {
+        {shown.map(({ signal, reasons }) => {
           const move = dayMove(signal);
+          const line = lineOf(signal.symbol);
           return (
             <TickerRow
               key={signal.symbol}
@@ -98,12 +113,14 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
               subTone={move.tone}
               href={`/tickers/${signal.symbol}`}
               prefetch={false}
-              reasons={reasons}
+              reasons={[...(sourced?.[signal.symbol] ?? []), ...reasons]}
+              spark={line ? <Spark values={line} /> : undefined}
             />
           );
         })}
         <PlainRow tall chevron name="Open radar" second={`All ${scored.length} names Lyra is watching`} href="/radar" />
       </ul>
+      <AskAbout ask={askOnesToWatch(data, shown[0]?.signal.symbol)} />
     </>
   ));
 }

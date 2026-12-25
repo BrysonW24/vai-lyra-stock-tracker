@@ -117,7 +117,7 @@ const momentIn = (iso: string, zone?: string, todayIso?: string) => {
 };
 
 /**
- * Where the signal rows came from: "Scores at the Fri 18 Dec close, prices read 1:41pm" for daily scores, "Scan 9:05am"
+ * Where the signal rows came from: "Scores at the Fri 18 Dec close, Yahoo Finance prices read 1:41pm" for daily scores, "Scan 9:05am"
  * for a stored scan's. Exchanges close on different days, so each close among the rows is named.
  */
 function scoresWords(signals: FeedItem[], zone?: string, todayIso?: string): string[] {
@@ -127,7 +127,7 @@ function scoresWords(signals: FeedItem[], zone?: string, todayIso?: string): str
   const pricesRead = newest(daily);
   const scan = newest(signals.filter((item) => !isDaily(item)));
   return [
-    ...(pricesRead ? [`${closes.length ? `Scores at the ${closes.join(' and ')} ${closes.length > 1 ? 'closes' : 'close'}, prices` : 'Prices'} read ${momentIn(pricesRead, zone, todayIso)}`] : []),
+    ...(pricesRead ? [`${closes.length ? `Scores at the ${closes.join(' and ')} ${closes.length > 1 ? 'closes' : 'close'}, Yahoo Finance prices` : 'Yahoo Finance prices'} read ${momentIn(pricesRead, zone, todayIso)}`] : []),
     ...(scan ? [`Scan ${momentIn(scan, zone, todayIso)}`] : []),
   ];
 }

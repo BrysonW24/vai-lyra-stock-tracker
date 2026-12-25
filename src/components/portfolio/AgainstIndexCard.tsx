@@ -1,17 +1,21 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { HandsOver } from '@/components/HandsOver';
 import { HeadlineFigure, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
-import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
-import { Segmented } from '@/components/ScreenKitForms';
+import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, PinKeys, seriesSlots, type ChartKey } from '@/components/ScreenKitCharts';
+import { Segmented, SpanSwitch } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
+import { OnYourLine, type WaysIn } from '@/components/portfolio/OnYourLine';
+import { onYourLine, type OnYourLine as LineRead } from '@/lib/line-marks';
 import type { ClosesRange } from '@/lib/market/daily-closes';
 import { canDrawYou, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
 import { namesBySize, rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
-import { addPurchaseDateHref } from '@/lib/portfolio-totals';
+import { ADD_PURCHASE_DATE_HREF } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { requestPortfolioFrame, type FrameMarket } from '@/lib/request-portfolio-frame';
+import { readSales, type SalesRead } from '@/lib/saved-sales-client';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const SPANS: Array<{ value: LineSpan; label: string }> = [
@@ -38,7 +42,9 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
         <div className="mt-[8px]">
           <RowActions>
             {open.slice(0, LINKS).map((symbol) => (
-              <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+              <HandsOver key={symbol} to="purchase-date" symbol={symbol} className="inline-flex">
+                <TextAction href={ADD_PURCHASE_DATE_HREF} label={`Open ${symbol}`} ariaLabel={`Open ${symbol} to add its purchase date`} />
+              </HandsOver>
             ))}
           </RowActions>
         </div>
@@ -55,30 +61,36 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
  * A book with holdings outside US dollars has no "You" view: one figure against a US index needs each day's
  * exchange rate, which is not read yet. The card then shows a line for each holding and says nothing of the rest.
  */
-export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS }: {
+export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS, period, onPeriod, onOpen, hrefOf }: {
   holdings: PortfolioHolding[];
   account?: boolean;
   /** What the card calls these holdings. Yours unless said otherwise, such as a sample's. */
   labels?: CardLabels;
-}) {
+  /** The page's own period, where other charts follow this card's switch. Without them the card keeps its own. */
+  period?: LineSpan;
+  onPeriod?: (period: LineSpan) => void;
+} & WaysIn) {
   const held = holdingsKey(holdings);
-  const you = canDrawYou(holdings);
-  const [view, setView] = useState<CardView>(() => firstView(holdings));
-  const [span, setSpan] = useState<LineSpan>(() => firstSpan(holdings));
-  const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null } | null>(null);
+  const you = !labels.eachOnly && canDrawYou(holdings);
+  const [view, setView] = useState<CardView>(() => (labels.eachOnly ? 'holdings' : firstView(holdings)));
+  const [own, setOwn] = useState<LineSpan>(() => firstSpan(holdings));
+  const span = period ?? own;
+  const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null; sales: SalesRead | null } | null>(null);
+  /** The mark whose words are open. It is one of the period's own, so another period opens with none. */
+  const [pin, setPin] = useState<{ span: LineSpan; place: number } | null>(null);
   const [closes, setCloses] = useState<Partial<Record<ClosesRange, { key: string; read: ClosesBySymbol | null }>>>({});
   const range = rangeFor(span);
 
   useEffect(() => {
     let live = true;
-    // Both before anything is drawn, so the comparison never changes its basis while it is being read.
-    Promise.all([requestPortfolioFrame(), held ? requestHoldingActions(held, account) : null]).then(([market, actions]) => {
-      if (live) setBase({ market, actions });
+    // All before anything is drawn, so the comparison never changes its basis and no mark arrives after the line.
+    Promise.all([requestPortfolioFrame(), held ? requestHoldingActions(held, account) : null, held && account && you ? readSales() : null]).then(([market, actions, sales]) => {
+      if (live) setBase({ market, actions, sales });
     });
     return () => {
       live = false;
     };
-  }, [held, account]);
+  }, [held, account, you]);
 
   useEffect(() => {
     if (!held) return undefined;
@@ -100,11 +112,13 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   const read = closes[range]?.key === held ? closes[range]! : null;
   const market = base?.market ?? null;
   const loading = base === null || read === null;
+  /** The page can be answered with nothing in it, so the answer itself is not a close. */
+  const closesRead = Boolean(market?.indices.USD) || Object.values(read?.read ?? {}).some((series) => (series?.closes.length ?? 0) > 0);
 
   const switches = (
     <div className="mt-[12px] grid gap-[8px]">
       {you ? <Segmented label="What the chart draws" value={shown} onChange={setView} options={[{ value: 'you', label: labels.one }, { value: 'holdings', label: 'By holding' }]} /> : null}
-      <Segmented label="Period" value={span} onChange={setSpan} options={SPANS} />
+      <SpanSwitch label="Period" value={span} onChange={onPeriod ?? setOwn} options={SPANS} />
     </div>
   );
 
@@ -123,6 +137,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
     </div>
   );
 
+  let onLine: LineRead | null = null;
   if (!loading && !market) {
     body = (
       <div className="mt-[12px]">
@@ -132,7 +147,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   } else if (!loading && market) {
     // The whole book's figure, where there is one, leads both views: By holding changes the picture, not the figure.
     const mine = you ? youCard(holdings, market, read!.read, base!.actions, span, labels) : null;
-    const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span) : null;
+    const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span, labels) : null;
     const figure = mine?.head;
     // The figure keeps its own words over either picture: the days it covers and how much of the book it is for. What
     // the lines are is said with them, unless the figure's words have said it.
@@ -171,10 +186,13 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
       );
     } else {
       const card = mine!;
+      onLine = card.chart ? onYourLine({ holdings, sales: base!.sales, actions: base!.actions, line: card.chart }) : null;
+      const pins = onLine?.pins ?? [];
       body = (
         <div className="mt-[12px]">
-          {card.chart ? <AgainstIndexChart own={card.chart.own} index={card.chart.index} days={card.chart.days} label={card.chart.label} /> : null}
+          {card.chart ? <AgainstIndexChart own={card.chart.own} index={card.chart.index} days={card.chart.days} label={card.chart.label} pins={pins} openPin={pin?.span === span ? pin.place : null} onPin={(place) => setPin(place === null ? null : { span, place })} /> : null}
           <ChartKeys label="Lines in the chart" keys={card.indexKey ? [{ ...card.indexKey, slot: 'index' }] : []} />
+          <PinKeys label="Marks on the line" kinds={pins.flatMap(({ kind }) => (kind ? [kind] : []))} />
           <Under facts={card.facts} open={card.open} />
         </div>
       );
@@ -182,10 +200,15 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   }
 
   return (
-    <section className="terminal-panel rounded-panel p-4" aria-label={labels.period} aria-busy={loading || undefined} data-against-index={shown}>
-      {head}
-      {switches}
-      {body}
-    </section>
+    <>
+      <section className="terminal-panel rounded-panel p-4" aria-label={labels.period} aria-busy={loading || undefined} data-against-index={shown}>
+        {head}
+        {switches}
+        {body}
+        {/* The days are said over the picture; this says whose closes they are. Nothing read, nothing named. */}
+        {!loading && market && closesRead ? <p className="mt-[8px] text-xs text-ink-3">Daily closes: Yahoo Finance</p> : null}
+      </section>
+      {onLine ? <OnYourLine read={onLine} onOpen={onOpen} hrefOf={hrefOf} /> : null}
+    </>
   );
 }

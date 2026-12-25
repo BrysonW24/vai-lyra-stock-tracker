@@ -122,4 +122,45 @@ describe('GET /api/ai/status', () => {
     hoisted.client = signedInClient({ id: 'u2' }, false);
     expect(await (await GET()).json()).toMatchObject({ freeAvailable: true, hostedOpenAi: true, sharedGoogle: false, aiIncluded: true, authenticated: true });
   });
+
+  describe('whether the reader watches anything, for the questions Ask opens on', () => {
+    /** Live rows by table, and what was asked for: the reader's own, live, and only a count. */
+    function rowsClient(rows: Record<string, number | Error>) {
+      const reads: unknown[] = [];
+      hoisted.client = {
+        auth: { getUser: async () => ({ data: { user: { id: 'u5' } } }) },
+        from: (table: string) => ({
+          select: (_columns: string, options: unknown) => {
+            const filters: Record<string, unknown> = {};
+            const query = {
+              eq(column: string, value: unknown) {
+                filters[column] = value;
+                return query;
+              },
+              then(resolve: (value: unknown) => void) {
+                reads.push({ table, options, filters });
+                const found = rows[table];
+                resolve(found instanceof Error ? { count: null, error: found } : { count: found, error: null });
+              },
+            };
+            return query;
+          },
+        }),
+      };
+      return reads;
+    }
+
+    it('says yes or no from the reader\'s own live rows, and reads no row itself', async () => {
+      const reads = rowsClient({ watchlist_items: 0 });
+      expect(await (await GET()).json()).toMatchObject({ authenticated: true, watches: false });
+      expect(reads).toEqual([{ table: 'watchlist_items', options: { count: 'exact', head: true }, filters: { user_id: 'u5', is_active: true } }]);
+    });
+
+    it('leaves out what it could not read, never a "no"', async () => {
+      rowsClient({ watchlist_items: new Error('timeout') });
+      const body = await (await GET()).json();
+      expect(body).toMatchObject({ authenticated: true });
+      expect(body).not.toHaveProperty('watches');
+    });
+  });
 });
