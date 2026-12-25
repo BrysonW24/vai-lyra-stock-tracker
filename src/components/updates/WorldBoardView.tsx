@@ -72,13 +72,26 @@ function MoodRow({ mood }: { mood: CryptoMood }) {
   );
 }
 
-/** "23 of 30 tech names down": each technology name's day move at its region's last close, as the region cards count. */
+/**
+ * "23 of 30 tech names down · Thu 24 Dec close": each technology name's day move on its own region's day, as the region
+ * cards count. Regions can stand on different days and some may still be trading, and the count says so.
+ */
 export function techBreadth(moves: InstrumentMove[]): string | undefined {
   const onTheDay = moves.filter((move) => move.tech && !move.themeOnly && move.change1d !== null && !behindItsRegion(move));
   const up = onTheDay.filter((move) => move.change1d! > 0).length;
   const down = onTheDay.filter((move) => move.change1d! < 0).length;
   if (!onTheDay.length || up === down) return undefined;
-  return `${Math.max(up, down)} of ${onTheDay.length} tech names ${up > down ? 'up' : 'down'}`;
+  return `${Math.max(up, down)} of ${onTheDay.length} tech names ${up > down ? 'up' : 'down'} · ${countedOn(onTheDay)}`;
+}
+
+/** The day, or days, a count's moves are from, in the region cards' words. */
+function countedOn(moves: InstrumentMove[]): string {
+  const days = [...new Set(moves.map((move) => move.session))].sort();
+  const first = sessionLabel(days[0]!);
+  const trading = moves.filter((move) => move.trading).length;
+  const still = trading === moves.length ? ', still trading' : ', some still trading';
+  if (days.length === 1) return trading ? `${first}${still}` : `${first} close`;
+  return `each market's ${trading ? 'latest day' : 'last close'} (${first} to ${sessionLabel(days[days.length - 1]!)})${trading ? still : ''}`;
 }
 
 function tone(move: InstrumentMove, value: number | null): string {
