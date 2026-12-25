@@ -121,8 +121,8 @@ export const DID_IT_PAY_STATES = [
     before: serve(SOLD_EARLY),
   },
   {
-    // Bought two days ago: when each check is due, and no answer.
-    name: 'did-it-pay-no-result-yet', path: PATH, user, open: shows('No result yet'),
+    // Bought two days ago: the day of the first result leads, then when each check is due.
+    name: 'did-it-pay-no-result-yet', path: PATH, user, open: shows('First result'),
     before: serve({ symbol: 'AAPL', boughtAgo: 2, price: 250, shares: 8, tag: 'Volume 1.8x usual', results: {} }),
   },
 ];

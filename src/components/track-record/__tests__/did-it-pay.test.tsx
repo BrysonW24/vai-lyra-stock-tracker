@@ -79,8 +79,10 @@ describe('the answer', () => {
     expect(answer()).toContain("After you sold, the share went on to +4.2% by Lyra's latest check.");
     const points = plain(screen.getByRole('list', { name: 'Points against the fund' }));
     expect(points).toBe('+0.7Day 5+0.5Sold+1.1If held');
-    expect(page()).toContain('Target US$196.00Reached 18 Dec, after you sold');
-    expect(page()).toContain('Stop US$168.00Not reached by 23 Dec');
+    // The stop and target are the drawn bar, marked where they sold: 182 and +2.0% is US$185.64.
+    expect(screen.getByRole('img', { name: 'Bought at US$182.00, stop US$168.00, target US$196.00, sold at US$185.64' })).toBeTruthy();
+    expect(plain(document.querySelector('[data-trade-bar]'))).toBe('Stop US$168.00Target US$196.00SoldTarget reached 18 Dec, after you soldStop not reached by 23 Dec');
+    expect(document.querySelector<HTMLElement>('[data-trade-mark]')?.style.left).toBe('60.4%');
     // The picture's words and its key give the sale's figures, never the +4.2% the line runs on to.
     expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +2.0% when you sold, Nasdaq-100 fund +1.5%, Sold Fri 11 Dec' })).toBeTruthy();
     expect(plain(screen.getByRole('list', { name: 'Lines in the chart' }))).toBe('NVDA+2.0%Nasdaq-100 fund+1.5%');
@@ -108,9 +110,25 @@ describe('the answer', () => {
     expect(plain(screen.getByRole('list', { name: 'Points against the fund' }))).toBe('+0.7Day 5');
   });
 
-  it('gives no answer before the first result: when each check is due, and no percentage', () => {
+  it('leads with "due since" once the first result\'s day has passed with nothing saved, never a day still to come', () => {
+    // Bought Mon 14 Dec: its 5-day result was due Mon 21 Dec, two days before now, and the nightly read has not saved it.
+    show(ready(row('AAPL', '2026-12-14T15:00:00Z', 250)));
+    expect(answer()).toContain('First result due since');
+    expect(answer()).toContain('Mon 21 Dec');
+    expect(answer()).toContain('Day 7 of 60');
+  });
+
+  it('leads with the day of the first result before any is in: when each check is due, and no percentage', () => {
     show(ready(AAPL, { shares: 8 }));
-    expect(answer()).toContain('No result yet');
+    // Bought Mon 21 Dec, two trading days ago; Christmas Day is shut, so the fifth trading day is Tue 29 Dec.
+    expect(answer()).toContain('First result');
+    expect(answer()).toContain('Tue 29 Dec');
+    expect(answer()).toContain('Day 2 of 60');
+    expect(answer()).not.toMatch(/No result yet|due since/);
+    // The drawn meter: filled to day 2 of 60, with a tick at day 5 and at day 20.
+    const meter = screen.getByRole('img', { name: 'Day 2 of 60' });
+    expect(meter.querySelector<HTMLElement>('[data-progress-fill]')?.style.width).toBe('3.3%');
+    expect([...meter.querySelectorAll<HTMLElement>('[data-progress-tick]')].map((tick) => tick.style.left)).toEqual(['8.3%', '33.3%']);
     expect(answer()).not.toMatch(/Yes\.|No\.|%/);
     expect(plain(screen.getByRole('list', { name: 'When Lyra checks it' }))).toMatch(/^29 DecDay 5\d+ JanDay 20\d+ MarDay 60$/);
     expect(page()).toContain('8 shares at US$250.00');
@@ -151,6 +169,54 @@ describe('the picture and its source', () => {
     expect(page()).toContain("Results: Lyra's nightly check of each close · Before dividends and fees");
   });
 
+  it("draws the share alone when the fund's result is missing, though its daily prices are there: no fund in the key, no fund line, no shading", () => {
+    // The fund's price was kept at the buy, so its line can be drawn, but the nightly check could not read its 20-day result.
+    const noFundResult = row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: null });
+    const { container } = show(ready(noFundResult), PRICES);
+    expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +4.2%' })).toBeTruthy();
+    expect(plain(screen.getByRole('list', { name: 'Lines in the chart' }))).toBe('NVDA+4.2%');
+    expect(container.querySelector('[data-line="index"]')).toBeNull();
+    expect(container.querySelector('[data-wash]')).toBeNull();
+    // Its prices were read, so nothing says they were not.
+    expect(answer()).not.toContain('only the share is drawn');
+    // With the result there, the same lines draw the fund: this test would see it.
+    cleanup();
+    const drawn = show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: 3.1 })), PRICES);
+    expect(drawn.container.querySelector('[data-line="index"]')).not.toBeNull();
+  });
+
+  describe('the stop and target bar', () => {
+    const bar = () => plain(document.querySelector('[data-trade-bar]'));
+    const levels = { stop_price: 150, target_price: 200, levels_checked_to: '2026-12-22' };
+
+    it("marks the close of Lyra's latest kept check, named with its day, and says neither was reached", () => {
+      // Bought Mon 28 Sep at 170; the 60-day check, +9.6%, was read at the close of Tue 22 Dec: US$186.32.
+      show(ready(row('TXN', '2026-09-28T15:00:00Z', 170, { return_60d: 9.6, index_return_60d: 6.3, ...levels })));
+      expect(screen.getByRole('img', { name: 'Bought at US$170.00, stop US$150.00, target US$200.00, US$186.32 on 22 Dec' })).toBeTruthy();
+      expect(bar()).toBe('Stop US$150.00Target US$200.00Price on 22 DecNeither reached by 22 Dec');
+    });
+
+    it('has no mark before any result, and stands with a target alone', () => {
+      show(ready(row('AAPL', '2026-12-21T15:00:00Z', 250, { target_price: 270 })));
+      expect(document.querySelector('[data-trade-mark]')).toBeNull();
+      expect(document.querySelector('[data-trade-fill="stop"]')).toBeNull();
+      expect(bar()).toBe('Target US$270.00Target not checked yet');
+    });
+
+    it('has no mark for a sale with no price', () => {
+      show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { ...levels, return_5d: 1.1, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: null } })));
+      expect(document.querySelector('[data-trade-mark]')).toBeNull();
+      expect(bar()).toBe('Stop US$150.00Target US$200.00Neither reached by 22 Dec');
+    });
+
+    it('keeps them as words when no price paid was kept, since there is nowhere to place them', () => {
+      show(ready({ ...row('NVDA', '2026-11-23T15:00:00Z', 182, levels), entry_price: null, paper_trades: null } as IdeaRow));
+      expect(document.querySelector('[data-trade-bar]')).toBeNull();
+      expect(page()).toContain('Target US$200.00Not reached by 22 Dec');
+      expect(page()).toContain('Stop US$150.00Not reached by 22 Dec');
+    });
+  });
+
   it('says a share split is why no line is drawn, and still gives the kept result', () => {
     show(ready(TXN), { state: 'ready', share: { state: 'no_price', symbol: 'TXN', why: 'no_match' }, index: NO_LINE });
     expect(screen.queryByRole('img')).toBeNull();
@@ -177,15 +243,6 @@ describe('the picture and its source', () => {
     expect(answer()).not.toContain('could not be read');
   });
 
-  it("draws no line for the fund when the fund's result is not known, though its prices were read", () => {
-    const { container } = show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { return_5d: 1.1, return_20d: 4.2 })), PRICES);
-    expect(answer()).toContain('No index price, so ahead or behind is not known');
-    expect(container.querySelector('[data-line="own"]')).toBeTruthy();
-    expect(container.querySelector('[data-line="index"]')).toBeNull();
-    expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +4.2%' })).toBeTruthy();
-    expect(answer()).not.toContain('only the share is drawn');
-  });
-
   it('does not call a price from a session still open a close', () => {
     show(ready(NVDA), { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2], false), index: line('QQQ', DAYS, [0, 0.4, 1.5, 3.1], false) });
     expect(page()).toContain('Prices: Yahoo Finance, before the close on Tue 22 Dec · Before dividends and fees');
@@ -206,7 +263,7 @@ describe('the picture and its source', () => {
     asked.length = 0;
     reply(AAPL);
     render(<DidItPay id="a-trade" />);
-    await waitFor(() => expect(answer()).toContain('No result yet'));
+    await waitFor(() => expect(screen.getByRole('list', { name: 'When Lyra checks it' })).toBeTruthy());
     expect(asked).toEqual(['/api/trading/pretend-trades/a-trade']);
     vi.unstubAllGlobals();
   });

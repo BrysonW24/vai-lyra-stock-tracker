@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ComponentProps } from 'react';
+import { ProgressTrack, TradeBar } from '@/components/ScreenKitTracks';
 import { Action, EmptyState, HeadlineFigure, KeyValueLine, ListCard, SourceLine, Tag, kitLabelClass } from '@/components/ScreenKit';
 import { AgainstIndexChart, ChartKeys, PinKeys, type ChartKey, type ChartPin } from '@/components/ScreenKitCharts';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -159,6 +160,34 @@ function PictureWaits({ trade, fund, move }: { trade: PretendTrade; fund: string
 }
 
 /**
+ * The stop and target as the drawn bar: red from the stop to the price paid, green from there to the target, and a
+ * mark at the last price the page knows. That is the sale's once sold, else the close of Lyra's latest kept check,
+ * named with its day; before any result there is no mark. Under it, what the nightly check found of each level.
+ */
+function tradeBar(trade: PretendTrade, paid: number, money: (value: number) => string, now: Date): ComponentProps<typeof TradeBar> {
+  const soldOn = trade.sold?.on ?? null;
+  const priced = (level: Level | null) => (level ? { price: level.price, text: money(level.price) } : null);
+  const at = (pct: number) => paid * (1 + pct / 100);
+  const checked = trade.steps.find((step) => step.days === trade.latest?.days)?.dueOn ?? null;
+  const mark = trade.sold
+    ? trade.sold.move ? { price: at(trade.sold.move.pct), name: 'Sold' } : null
+    : trade.latest && checked ? { price: at(trade.latest.pct), name: `Price on ${dayOf(checked, now)}` } : null;
+  const { stop, target } = trade;
+  const neither = stop && target && !stop.reachedOn && !target.reachedOn && stop.checkedTo && stop.checkedTo === target.checkedTo;
+  const notes = neither
+    ? [`Neither reached by ${dayOf(stop.checkedTo as string, now)}`]
+    : [target ? `Target ${lowerFirst(levelWords(target, soldOn, now))}` : null, stop ? `Stop ${lowerFirst(levelWords(stop, soldOn, now))}` : null].filter((note): note is string => note !== null);
+  const label = [
+    `Bought at ${money(paid)}`,
+    stop ? `stop ${money(stop.price)}` : null,
+    target ? `target ${money(target.price)}` : null,
+    mark ? (trade.sold ? `sold at ${money(mark.price)}` : `${money(mark.price)} on ${dayOf(checked as string, now)}`) : null,
+  ].filter(Boolean).join(', ');
+  return { paid, stop: priced(stop), target: priced(target), mark, notes, label };
+}
+const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
+/**
  * The share against the fund, with the sale marked on the share's line. Nothing draws without the daily closes.
  * The key gives the answer's own figures (`move`: the kept result, or the sale's), never the end of the line:
  * after a sale the line runs on past the reader's own result. Line and result are both from the price paid.
@@ -166,7 +195,7 @@ function PictureWaits({ trade, fund, move }: { trade: PretendTrade; fund: string
 function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines: DrawnLines; fund: string | null; move: Move; now: Date }) {
   const soldAt = trade.sold ? lines.days.indexOf(trade.sold.on) : -1;
   const pins: ChartPin[] = soldAt > 0 && trade.sold ? [{ at: soldAt, kind: 'sell', title: `Sold ${dayOf(trade.sold.on, now, true)}` }] : [];
-  // No line for the fund when its result is not known: the page says so, and a line would answer it.
+  // The fund is drawn only when its result is known: a line and a shaded gap with no figure would take a side the page cannot.
   const fundPct = lines.fund && fund ? move.indexPct : null;
   const first = dayOf(lines.days[0], now);
   const end = dayOf(lines.lastDay, now);
@@ -218,7 +247,15 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
         ) : pay.state === 'sold_no_price' && trade.sold ? (
           <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note="The price of the sale is missing, so Lyra cannot say what it paid" />
         ) : (
-          <HeadlineFigure value="No result yet" sub={`Bought ${dayOf(trade.boughtOn, now, true)}`} note="Lyra checks it after 5, 20 and 60 trading days" />
+          <>
+            <HeadlineFigure {...firstResult(trade, now)} />
+            {/* How far through its 60 trading days, with a tick at day 5 and day 20, as drawn. */}
+            {trade.daysIn !== null && trade.daysIn > 0 && trade.daysIn <= 60 ? (
+              <div className="mt-[12px]">
+                <ProgressTrack share={trade.daysIn / 60} ticks={[5 / 60, 20 / 60]} label={`Day ${trade.daysIn} of 60`} />
+              </div>
+            ) : null}
+          </>
         )}
         {lines && pay.move ? (
           <>
@@ -287,8 +324,17 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
           />
           {trade.countedFrom !== trade.boughtOn ? <KeyValueLine label="Price from" value={dayOf(trade.countedFrom, now, true)} /> : null}
           {trade.sold ? <KeyValueLine label="Sold" value={dayOf(trade.sold.on, now, true)} /> : null}
-          {trade.target ? <KeyValueLine label={`Target ${money(trade.target.price)}`} value={levelWords(trade.target, trade.sold?.on ?? null, now)} /> : null}
-          {trade.stop ? <KeyValueLine label={`Stop ${money(trade.stop.price)}`} value={levelWords(trade.stop, trade.sold?.on ?? null, now)} /> : null}
+          {trade.boughtPrice !== null && (trade.stop || trade.target) ? (
+            <div className="py-[10px]">
+              <TradeBar {...tradeBar(trade, trade.boughtPrice, money, now)} />
+            </div>
+          ) : (
+            <>
+              {/* With no price paid there is no bar to place them on, so they stay as words. */}
+              {trade.target ? <KeyValueLine label={`Target ${money(trade.target.price)}`} value={levelWords(trade.target, trade.sold?.on ?? null, now)} /> : null}
+              {trade.stop ? <KeyValueLine label={`Stop ${money(trade.stop.price)}`} value={levelWords(trade.stop, trade.sold?.on ?? null, now)} /> : null}
+            </>
+          )}
         </li>
       </ListCard>
 
@@ -306,6 +352,19 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
       />
     </>
   );
+}
+
+/**
+ * Before any result the page leads with the day the first one is read, as drawn: never "no result yet". Once that
+ * day has passed with nothing saved it is "due since" that day, and a read that never came says so.
+ */
+function firstResult(trade: PretendTrade, now: Date): { label: string; value: string; note: string } {
+  const [first] = trade.steps;
+  const last = trade.steps[trade.steps.length - 1].days;
+  const note = trade.daysIn !== null && trade.daysIn > 0 && trade.daysIn <= last ? `Day ${trade.daysIn} of ${last}` : `Bought ${dayOf(trade.boughtOn, now, true)}`;
+  if (first.state === 'not_read') return { label: `${first.days}-day result`, value: 'Not read yet', note };
+  if (!first.dueOn) return { label: 'First result', value: `After ${first.days} trading days`, note };
+  return { label: first.late ? 'First result due since' : 'First result', value: dayOf(first.dueOn, now, true), note };
 }
 
 export function DidItPayView({ read, prices, onRetry, now = new Date() }: { read: DidItPayState; prices: PricesState; onRetry: () => void; now?: Date }) {
