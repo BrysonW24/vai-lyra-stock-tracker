@@ -2,6 +2,7 @@ import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { FALL_STATES } from './fall-states';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
@@ -171,6 +172,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     },
   },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  // How far down from the top, on Portfolio and the stock page.
+  ...FALL_STATES,
 ];
 
 /** A finger needs 44px. */
