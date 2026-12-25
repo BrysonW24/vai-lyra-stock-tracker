@@ -82,7 +82,7 @@ describe('an account watch row', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Edit watch rule for NVDA' }));
       await waitFor(() => expect(steps).toEqual([
         ['focus', 'targetPrice', { preventScroll: true }],
-        ['scroll', 'watch-rule', { block: 'start' }],
+        ['scroll', 'watch-rule', { block: 'start', behavior: 'instant' }],
       ]));
     } finally {
       focus.mockRestore();
