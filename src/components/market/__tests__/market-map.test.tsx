@@ -135,6 +135,19 @@ describe("Portfolio's map", () => {
     expect(text()).toContain('60% of yours');
   });
 
+  it('is taller on a phone past five names, so more of them have a tile of their own', () => {
+    const worth = [7520, 6972, 5412, 3816, 3420, 3150, 2340, 1724, 1284, 840];
+    const book = worth.map((each, index) => held(`N${index}.AX`, each));
+    const own = () => phoneMap().getAllByRole('link').length;
+    draw(book.slice(0, 5));
+    expect(document.querySelector('[data-map="phone"]')!.className).toContain('h-[220px]');
+    cleanup();
+    draw(book);
+    expect(document.querySelector('[data-map="phone"]')!.className).toContain('h-[320px]');
+    expect(own()).toBeGreaterThanOrEqual(6);
+    expect(text()).not.toContain('too small to label');
+  });
+
   it('opens a holding in the page on a phone', () => {
     const open = vi.fn();
     draw([held('CBA.AX', 600), held('BHP.AX', 400)], open);

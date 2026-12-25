@@ -710,7 +710,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </div>
       )}
 
-      {bookRead && !empty && !adding && !opened && (pricesPending ? <HoldingsMapPending /> : (
+      {bookRead && !empty && !adding && !opened && (pricesPending ? <HoldingsMapPending names={uniqueNames(holdings).length} /> : (
         <HoldingsMapCard
           holdings={holdings}
           read={heldMap}
