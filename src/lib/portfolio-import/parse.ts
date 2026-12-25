@@ -66,8 +66,10 @@ export type ParseResult =
   | {
       ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; explains: string[]; traded: string[]; unplaced?: string[];
       /**
-       * How many buys and sells were read, one listed twice counted once. Left out for a list of what is held, and for
-       * a statement chosen with other trades, as the two are read apart and may list the same one.
+       * How many buys and sells were read, one listed twice counted once. Shares from a reinvestment or an opening balance
+       * count as a buy, as they are read as one. The rows of a list of what is held do not count. Left out when that
+       * is all there is, and for a statement's trades chosen with other trades, as the two are read apart and may list
+       * the same one.
        */
       tradeCount?: number;
       /** What was sold, with the purchases each sale used. A share sold out of has sales and no row. */
@@ -1013,7 +1015,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   for (const sale of sales) if (!sure(sale) && !unmatchedSales.has(sale.symbol)) unkeptSales.add(sale.symbol);
   // A share of which another sale could not be kept is left whole: one of its sales saved and one not would read as all of them.
   const salesWithNoPurchase = sales.filter(({ symbol }) => unmatchedSales.has(symbol) && !unkeptSales.has(symbol)).map((sale) => ({ ...sale, pieces: [] }));
-  return { ok: true, broker, rows, issues, notes, explains, traded: [...lots.keys()], sales: sales.filter(sure), unmatchedSales: [...unmatchedSales], salesWithNoPurchase, unkeptSales: [...unkeptSales], ...(isHistory ? { tradeCount: once.length } : {}), ...(unplaced.length ? { unplaced } : {}) };
+  return { ok: true, broker, rows, issues, notes, explains, traded: [...lots.keys()], sales: sales.filter(sure), unmatchedSales: [...unmatchedSales], salesWithNoPurchase, unkeptSales: [...unkeptSales], ...(isHistory ? { tradeCount: once.filter(({ table }) => isTrades(table)).length } : {}), ...(unplaced.length ? { unplaced } : {}) };
 }
 
 export type IfHeld = 'skip' | 'replace';
