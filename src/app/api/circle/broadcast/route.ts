@@ -13,7 +13,9 @@ import { sendGoalMessages } from '@/lib/circle/goal-send';
 import { shortReadsIo } from '@/lib/circle/short-reads';
 import { getDashboardData } from '@/lib/data';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
-import { CircleStore, CircleStoreUnavailable, circleStoreConfigured } from '@/lib/circle/store';
+import { sydneyDate } from '@/lib/circle/reads';
+import { CircleStore, CircleStoreUnavailable, CircleStoreUnreachable, circleStoreConfigured } from '@/lib/circle/store';
+import { storeAwayAnswer } from '@/lib/circle/store-away';
 import { record } from '@/lib/messaging/ledger';
 import { sendWeeklyLoopReport } from '@/lib/messaging/loop-report';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
@@ -180,6 +182,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof CircleStoreUnavailable) return refuse('not_configured', 503);
+    if (error instanceof CircleStoreUnreachable) {
+      // Nothing was sent. `page` is true on one firing per read, so the schedule pages once (src/lib/circle/store-away.ts).
+      const away = await storeAwayAnswer(body, sydneyDate(Date.now()), createSupabaseServiceClient());
+      console.warn(JSON.stringify({ at: 'circle.broadcast', event: 'store_unreachable', page: away.page }));
+      return NextResponse.json(away, { status: 503 });
+    }
     console.warn(JSON.stringify({ at: 'circle.broadcast', event: 'error', error: error instanceof Error ? error.name : 'unknown' }));
     return refuse('error', 500);
   }

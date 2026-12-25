@@ -19,6 +19,8 @@
  * the retry firing (30+ minutes after the read's Sydney time) - so the schedule's failure pager fires.
  * A firing before the read's Sydney time (too_early), a read already sent, and a circle switched off
  * (no invite code) are quiet exits.
+ * A shared store that does not answer (`store_unreachable`) sends nothing; the app marks one firing
+ * per read to page (exit 1) and the other firings of that read warn and exit 0.
  * A circle that is not switched on yet (no secret here, or the app answers `not_configured`) is a
  * visible ::warning:: on the run and exit 0: four pages a day for a feature nobody turned on would
  * teach the founder to ignore the pager.
@@ -51,8 +53,8 @@ const res = await fetch(`${base}/api/circle/broadcast`, {
 }).catch((error) => ({ ok: false, status: 0, json: async () => ({ reason: error instanceof Error ? error.name : 'network' }) }));
 
 const result = await res.json().catch(() => ({}));
-const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason } = result ?? {};
-console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason }));
+const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, page } = result ?? {};
+console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, page }));
 if (status === 'off') {
   if (goal) {
     console.log('circle-read: the daily goal message is switched off on the app (GOAL_MESSAGE_ENABLED) - nothing sent.');
@@ -64,6 +66,15 @@ if (status === 'off') {
 if (res.status === 503 && (reason === 'not_configured' || reason === 'no_bot')) {
   console.log(`::warning::circle-read: the app says the circle is not switched on (${reason}) - nothing sent.`);
   process.exit(0);
+}
+if (res.status === 503 && reason === 'store_unreachable') {
+  // The app sent nothing. It says `page: true` on one firing per read, so one outage is one page per read.
+  if (page === false) {
+    console.log('::warning::circle-read: the shared store is still not answering - nothing sent. This read has already paged; a later firing tries again.');
+    process.exit(0);
+  }
+  console.log('::error::circle-read: the shared store did not answer - nothing sent. Later firings of this read try again and stay quiet.');
+  process.exit(1);
 }
 if (status === 'circle_off') {
   console.log('::warning::circle-read: the circle is switched off on the app (no CIRCLE_INVITE_CODE) - nothing sent.');
