@@ -3,6 +3,7 @@ import type { GoalPlan } from '@/lib/goal';
 import { feeWords, madeUpHref, readFee } from '@/lib/goal-fee';
 import { madeUpFor, withinRange } from '@/lib/goal-made-up';
 import type { PriceHistory } from '@/lib/goal-range';
+import { goalRoad } from '@/lib/goal-road';
 
 const history = { firstMonth: '1926-07', moves: Array.from({ length: 1204 }, (_, i) => 1.008 + 0.05 * Math.sin(i * 1.7)) };
 const prices: PriceHistory = { firstMonth: '1926-06', levels: Array.from({ length: 1205 }, (_, i) => 17 * 1.0025 ** i), readOn: '2026-12-24' };
@@ -47,6 +48,17 @@ describe('the Made-up view', () => {
     expect(range()).toMatchObject({ status: 'ready', todaysMoney: true, goalAmount: 160_000, monthlyAmount: 400, currency: 'AUD' });
     expect(range({}, { levels: null })).toMatchObject({ status: 'ready', todaysMoney: false });
     expect(range({}, { levels: { ...prices, firstMonth: '1990-01' } })).toMatchObject({ status: 'ready', todaysMoney: false });
+  });
+  it.each([['2031-12-26', false], ['2036-11-26', false], ['2036-12-26', true], ['2038-12-26', true]])("counts a goal for %s in the same money as the past does: today's money %s", (targetDate, todaysMoney) => {
+    const road = goalRoad({ plan: plan({ targetDate }), amountNow: 30_000, today: '2026-12-26' }, history, prices);
+    expect(road).toMatchObject({ status: 'ready', todaysMoney });
+    expect(range({ targetDate })).toMatchObject({ status: 'ready', todaysMoney });
+  });
+  it('ends its range exactly where the bad run and the good run end', () => {
+    const answer = range();
+    if (answer.status !== 'ready') throw new Error('no range');
+    const { low, high } = answer.points.at(-1)!;
+    expect([low, high]).toEqual([answer.badRun.points.at(-1)!.worth, answer.goodRun.points.at(-1)!.worth]);
   });
   it('ends lower with a fee taken off', () => {
     const [none, one] = [range(), range({}, { yearlyFeePct: 1 })];
