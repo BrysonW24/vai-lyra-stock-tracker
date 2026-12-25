@@ -65,6 +65,20 @@ describe('ChatWidget trade card', () => {
     expect(saved[0]).toMatchObject({ symbol: 'NVDA', notional: 123.5, shares: 1000, price: 0.1235 });
   });
 
+  it('will not confirm a sale whose fee is more than it brings in, until the figures are put right', async () => {
+    // 1 at 5 is 5, less than the 9.50 fee. 2 at 5 is 10.
+    const saved = await toCard({ side: 'sell', notional: 5, typedShares: 1, typedPrice: 5, typedFee: 9.5 }, { id: 'log-4', quantity: 2, fillPrice: 5 });
+    expect(screen.getByText('A fee cannot be more than the sale itself.')).toBeTruthy();
+    expect(screen.getByText<HTMLButtonElement>('Confirm', { selector: 'button' }).disabled).toBe(true);
+    confirm();
+    expect(saved).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Shares'), { target: { value: '2' } });
+    expect(screen.queryByText('A fee cannot be more than the sale itself.')).toBeNull();
+    confirm();
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ side: 'sell', shares: 2, price: 5, fee: 9.5 });
+  });
+
   it('requires the actual count and price when quote proof is absent, and posts those entries', async () => {
     const saved = await toCard({ notional: 500 }, { id: 'log-2', quantity: 2.5, fillPrice: 200 });
     expect(screen.getByText(/Enter the shares and actual fill price you paid before confirming/)).toBeTruthy();

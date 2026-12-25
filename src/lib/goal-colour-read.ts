@@ -14,8 +14,10 @@ import type { SoldShares } from '@/lib/true-return/sold-shares';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const LOT_COLUMNS = 'id, symbol, currency, quantity, bought_on, cost, sold_on, proceeds, trade_number, fingerprint, piece, created_at';
-const LOG_COLUMNS = 'id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency, traded_on';
-type LogRow = Omit<LocalTradeLog, 'notional_value' | 'quantity_delta' | 'fill_price' | 'cash_delta'> & Record<'notional_value' | 'quantity_delta' | 'fill_price' | 'cash_delta', number | string>;
+const LOG_COLUMNS = 'id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency, traded_on, fee';
+/** The columns that can come back as text. None can be empty: a sale with no fee typed is saved with 0 (migration 149). */
+type Amounts = 'notional_value' | 'quantity_delta' | 'fill_price' | 'cash_delta' | 'fee';
+type LogRow = Omit<LocalTradeLog, Amounts> & Record<Amounts, number | string>;
 
 export interface SalesReaders {
   /** Each share's splits, by ticker alone. */
@@ -48,7 +50,7 @@ export async function readGoalSales(today: string, readers: SalesReaders = READE
     ]);
     if (!lots.complete || !logs.complete) return null;
     const kept: ReadLot[] = lots.rows.map((row) => ({ ...fromRow(row), savedAt: row.created_at }));
-    const sells: LocalTradeLog[] = logs.rows.map((row) => ({ ...row, notional_value: Number(row.notional_value), quantity_delta: Number(row.quantity_delta), fill_price: Number(row.fill_price), cash_delta: Number(row.cash_delta) }));
+    const sells: LocalTradeLog[] = logs.rows.map((row) => ({ ...row, notional_value: Number(row.notional_value), quantity_delta: Number(row.quantity_delta), fill_price: Number(row.fill_price), cash_delta: Number(row.cash_delta), fee: Number(row.fee) }));
     const symbols = [...new Set([...kept, ...sells].map(({ symbol }) => symbol))];
     if (symbols.length === 0) return { parcels: [], leftOut: [], kept: {} };
     const ended = await Promise.all(symbols.map((symbol) => readers.retired(symbol)));

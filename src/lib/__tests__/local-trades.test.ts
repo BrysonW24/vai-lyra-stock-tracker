@@ -11,7 +11,7 @@
  *  - the server's undo rule holds locally too: reverse-chronological per symbol.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addLocalTradeLog, loadLocalTradeLogs, undoLocalTradeLog } from '@/lib/local-trades';
+import { addLocalTradeLog, loadLocalTradeLogs, previewTradeCash, undoLocalTradeLog } from '@/lib/local-trades';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import {
   loadOnboardingSummary,
@@ -217,6 +217,37 @@ describe('a typed fee and day (row 396)', () => {
     expect(log?.fee).toBeUndefined();
     expect(log?.traded_on).toBeUndefined();
     expect(log?.cash_delta).toBe(-5000);
+  });
+});
+
+describe('a sale whose fee is more than it brings in', () => {
+  /** 2 sold at 15 is 30. */
+  const sale = (fee: number) => ({ side: 'sell' as const, symbol: 'NVDA', shares: 2, price: 15, fee });
+  // The words of the account's own save (log_sell_trade).
+  const WORDS = 'A fee cannot be more than the sale itself.';
+
+  it('is refused before and on the save, in the words an account gets, and changes nothing', async () => {
+    stubQuote(15);
+    await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 1000, shares: 10, price: 100 });
+    const holdings = JSON.stringify(loadLocalHoldings());
+    expect(await previewTradeCash(sale(30.01))).toEqual({ kind: 'refused', words: WORDS });
+    const said: string[] = [];
+    expect(await addLocalTradeLog({ ...sale(30.01), notional: 30, onRefused: (words) => said.push(words) })).toBeNull();
+    expect(said).toEqual([WORDS]);
+    expect(loadLocalTradeLogs()).toHaveLength(1);
+    expect(JSON.stringify(loadLocalHoldings())).toBe(holdings);
+  });
+
+  it('is logged when the fee is all of it, bringing in nothing', async () => {
+    stubQuote(15);
+    await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 1000, shares: 10, price: 100 });
+    expect((await previewTradeCash(sale(30))).kind).not.toBe('refused');
+    expect(await addLocalTradeLog({ ...sale(30), notional: 30 })).toMatchObject({ fee: 30, cash_delta: 0 });
+  });
+
+  it('is a rule for sales only: a buy may cost more in fees than in shares', async () => {
+    stubQuote(15);
+    expect(await addLocalTradeLog({ ...sale(35), side: 'buy', notional: 30 })).toMatchObject({ fee: 35, cash_delta: -65 });
   });
 });
 

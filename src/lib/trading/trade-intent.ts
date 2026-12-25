@@ -178,6 +178,15 @@ export function isTypedPair(shares: number, price: number): boolean {
   return shares > 0 && shares <= 1_000_000_000 && price > 0 && price <= 100_000_000;
 }
 
+/** Why a sale with such a fee is not logged, in the words the account's own save uses (log_sell_trade, migration 149). */
+export const FEE_OVER_SALE = 'A fee cannot be more than the sale itself.';
+
+/** A sale's fee is more than the sale brings in, rounded as migration 149 rounds the two. A fee of the whole sale is allowed. */
+export function feeOverSale(shares: number, price: number, fee: number | undefined): boolean {
+  const kept = (value: number) => Math.round(value * 10_000) / 10_000;
+  return kept(fee ?? 0) > kept(shares * price);
+}
+
 function parseAmount(raw: string, suffix?: string): number {
   const base = Number(raw.replace(/,/g, ''));
   if (!Number.isFinite(base) || base <= 0) return 0;
