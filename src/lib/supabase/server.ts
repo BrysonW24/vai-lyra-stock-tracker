@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type UserResponse } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 /**
  * Catch the silent split where the worker fills the DB (unprefixed SUPABASE_URL set) but the
@@ -14,6 +15,9 @@ if (process.env.SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_URL) {
       'Set NEXT_PUBLIC_SUPABASE_URL (+ NEXT_PUBLIC_SUPABASE_ANON_KEY) in the deploy env to serve live data.',
   );
 }
+
+/** One of these for each page being built. Outside a page build, such as in an API route, a new one every time. */
+const pageBuild = cache((): { reader?: Promise<UserResponse> } => ({}));
 
 /**
  * Server Supabase client (anon key + the request's auth cookies). RLS applies, so
@@ -33,7 +37,7 @@ export async function createSupabaseServerClient() {
 
   const cookieStore = await cookies();
 
-  return createServerClient(url, key, {
+  const client = createServerClient(url, key, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -49,6 +53,14 @@ export async function createSupabaseServerClient() {
       },
     },
   });
+
+  // The parts of one page each ask who is signed in. The answer is the same for all of them, so the page asks once.
+  const page = pageBuild();
+  if (page === pageBuild()) {
+    const ask = client.auth.getUser.bind(client.auth);
+    client.auth.getUser = (jwt) => (jwt ? ask(jwt) : (page.reader ??= ask()));
+  }
+  return client;
 }
 
 /**
