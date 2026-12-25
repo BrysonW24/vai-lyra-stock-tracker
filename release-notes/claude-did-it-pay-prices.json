@@ -1,0 +1,7 @@
+{
+  "title": "The prices behind Did it pay?",
+  "bump": "patch",
+  "highlights": [
+    "Lyra can now follow one of your pretend trades day by day, beside an index fund over the same days, from the price you paid. If there is no price for either, it says so. It is not on a screen yet."
+  ]
+}

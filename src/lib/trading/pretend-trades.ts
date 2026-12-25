@@ -280,3 +280,18 @@ export async function readPretendTrades(client: SupabaseClient, userId: string, 
     return { state: 'failed' };
   }
 }
+
+export type OneTradeRead = { state: 'ready'; row: IdeaRow; trade: PretendTrade } | { state: 'none' } | { state: 'failed' };
+
+/** One idea by its trade's id, by the same rules as the whole list. 'none' is also the answer for somebody else's. */
+export async function readPretendTrade(client: SupabaseClient, userId: string, tradeId: string, now: Date): Promise<OneTradeRead> {
+  try {
+    const { data, error } = await client.from('paper_trade_ideas').select(COLUMNS).eq('user_id', userId).eq('paper_trade_id', tradeId).maybeSingle();
+    if (error) return { state: NO_TABLE.has(error.code) ? 'none' : 'failed' };
+    if (!data) return { state: 'none' };
+    const row = data as unknown as IdeaRow;
+    return { state: 'ready', row, trade: pretendTrade(row, now) };
+  } catch {
+    return { state: 'failed' };
+  }
+}
