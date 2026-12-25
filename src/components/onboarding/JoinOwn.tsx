@@ -307,7 +307,7 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
     return (
       <JoinLayout
         {...screen} title={found(names.length)} sub={from} onBack={file.saving ? undefined : file.reset}
-        error={file.trouble ? <p role="alert" className="text-sub text-negative-soft">{troubleWords(file.trouble)}</p> : error}
+        error={file.trouble ? <Notice kind="trouble" icon={CircleAlert} headline={troubleWords(file.trouble)} /> : error}
         picture={inFile.length && !file.askMarket ? <CheckCard holdings={parsed.rows.filter(({ symbol }) => !unticked.includes(symbol))} /> : undefined}
       >
         {input}

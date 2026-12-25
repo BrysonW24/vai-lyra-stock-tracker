@@ -3,7 +3,7 @@
  * A new account opened after a look around (join-in-five-v3.html, frame 3e). Setup shows the holdings it already has from
  * this device before it saves them, and skipping it never drops what was brought.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
@@ -110,7 +110,10 @@ describe('a new account with holdings and names kept on this device', () => {
     press('Skip');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     press('Open Home');
-    expect((await screen.findByRole('alert')).textContent).toContain('BBB.AX');
+    const said = within(await screen.findByRole('alert'));
+    expect(said.getByText(/^We could not save .*BBB\.AX/)).toBeTruthy();
+    // What to do next is a line of its own.
+    expect(said.getByText(/^Your entries are kept/)).toBeTruthy();
     expect(updateUser).not.toHaveBeenCalled();
     press('Back');
     press('Fix one');
