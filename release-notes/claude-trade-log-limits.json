@@ -1,0 +1,7 @@
+{
+  "title": "Limits on the trade log route",
+  "highlights": [
+    "Logging or undoing a trade is limited to thirty a minute for each person, and a trade that is sent must be small.",
+    "The sentence kept with a logged trade is cut at 2,000 characters."
+  ]
+}

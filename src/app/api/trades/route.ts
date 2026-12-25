@@ -7,7 +7,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { holdingSplit, knownSplits, longDate } from '@/lib/holding-splits';
 import { readHoldingActions } from '@/lib/market/corporate-actions';
 import { sessionDay } from '@/lib/saved-price-since';
+import { readJsonCapped } from '@/lib/api/body';
 import { saveRefused } from '@/lib/api/save-refused';
+import { rateLimitShared } from '@/lib/ratelimit';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
 import { countTradeAfterMessage } from '@/lib/messaging/next-step';
@@ -51,6 +53,28 @@ const demoResponse = () =>
   );
 
 const unauthenticated = () => NextResponse.json({ ok: false, error: 'Sign in to log trades.' }, { status: 401 });
+
+/** One trade, with the sentence it was typed as: a few hundred bytes. */
+const TRADE_BODY_BYTES = 16 * 1024;
+/** The most of the typed sentence, and of where it came from, that is kept with a trade. */
+const RAW_TEXT_CHARS = 2000;
+const SOURCE_CHARS = 40;
+/** Each person may log or undo this many trades a minute: far more than a hand can type. */
+const CHANGES_A_MINUTE = { scope: 'trade-log', capacity: 30, windowMs: 60_000 };
+
+const kept = (value: unknown, most: number): string | undefined => (typeof value === 'string' && value ? value.slice(0, most) : undefined);
+
+/** The body, or the answer to give: too many in a minute, too big, or not readable. Nothing is saved on any of them. */
+async function sent<T extends object>(request: NextRequest, userId: string): Promise<{ body: T; refusal?: undefined } | { body?: undefined; refusal: NextResponse }> {
+  const limit = await rateLimitShared(`user:${userId}`, CHANGES_A_MINUTE);
+  if (!limit.allowed) {
+    return { refusal: NextResponse.json({ ok: false, code: 'too_many', error: 'That is a lot of trades in one minute, so nothing was changed: try again in a minute.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }) };
+  }
+  const { body, tooLarge } = await readJsonCapped<T>(request, TRADE_BODY_BYTES);
+  if (tooLarge) return { refusal: NextResponse.json({ ok: false, error: 'That is too much to send for one trade, so nothing was changed.' }, { status: 413 }) };
+  if (!body || typeof body !== 'object') return { refusal: NextResponse.json({ ok: false, error: 'That could not be read, so nothing was changed.' }, { status: 400 }) };
+  return { body };
+}
 
 async function ensureTicker(symbol: string, quote: Awaited<ReturnType<typeof lookupMarketQuote>>, currency: string, supabase: SupabaseServerClient) {
   const { data: existing } = await supabase.from('stock_tickers').select('symbol').eq('symbol', symbol).maybeSingle();
@@ -109,6 +133,8 @@ export async function POST(request: NextRequest) {
     const { data: userData } = await supabase.auth.getUser();
     const user = userData.user;
     if (!user) return unauthenticated();
+    const read = await sent<LogTradeRequest>(request, user.id);
+    if (read.refusal) return read.refusal;
 
     // Cash is held in the saved currency, and the database reads a missing one as US dollars: so with none
     // saved the trade is declined here, never logged against cash in a currency the reader did not choose.
@@ -117,7 +143,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, code: 'currency_not_set', error: "Your currency isn't set, so this trade was not logged (set it in Your money at /onboarding?beat=capital&only=1)." }, { status: 409 });
     }
 
-    const body = (await request.json()) as LogTradeRequest;
+    const body = { ...read.body, rawText: kept(read.body.rawText, RAW_TEXT_CHARS), source: kept(read.body.source, SOURCE_CHARS) };
     if (body.side !== 'buy' && body.side !== 'sell') return NextResponse.json({ ok: false, error: 'A trade is a buy or a sale.' }, { status: 400 });
     const selling = body.side === 'sell';
 
@@ -277,8 +303,10 @@ export async function DELETE(request: NextRequest) {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const body = (await request.json()) as UndoTradeRequest;
-    if (!body.id) return NextResponse.json({ ok: false, error: 'Missing trade log id.' }, { status: 400 });
+    const read = await sent<UndoTradeRequest>(request, user.id);
+    if (read.refusal) return read.refusal;
+    const body = read.body;
+    if (!body.id || typeof body.id !== 'string') return NextResponse.json({ ok: false, error: 'Missing trade log id.' }, { status: 400 });
 
     // A sale has its own undo (migration 149): the buy undo takes shares off, and refuses a sale's row.
     const { data: row } = await supabase.from('user_trade_logs').select('side').eq('id', body.id).maybeSingle();

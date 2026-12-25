@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rateLimitShared } from '@/lib/ratelimit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { readPretendTrade, type PretendTradeRead } from '@/lib/trading/pretend-trades';
 
@@ -7,8 +8,8 @@ export const dynamic = 'force-dynamic';
 /** One pretend trade for its own page. Its daily prices are read apart, at `prices` under this address. */
 export type PretendTradeReply = PretendTradeRead | { state: 'signed_out' };
 
-const answer = (body: PretendTradeReply) =>
-  NextResponse.json(body, { status: body.state === 'failed' ? 503 : 200, headers: { 'Cache-Control': 'private, no-store' } });
+const answer = (body: PretendTradeReply, status = body.state === 'failed' ? 503 : 200) =>
+  NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,6 +27,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     if (!client) return answer({ state: 'signed_out' });
     const { data, error } = await client.auth.getUser();
     if (!data.user) return answer({ state: error && error.name !== 'AuthSessionMissingError' ? 'failed' : 'signed_out' });
+    const limit = await rateLimitShared(`user:${data.user.id}`, { scope: 'pretend-trade', capacity: 60, windowMs: 60_000 });
+    if (!limit.allowed) return answer({ state: 'failed' }, 429);
     return answer(await readPretendTrade(client, data.user.id, id, new Date()));
   } catch {
     return answer({ state: 'failed' });
