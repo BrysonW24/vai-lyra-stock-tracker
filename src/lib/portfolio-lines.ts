@@ -5,7 +5,8 @@
  * rate moves a line; a rate is used only to order holdings by size and to weigh them against each other.
  */
 import type { IndexSeries } from '@/lib/portfolio-frame';
-import { currencyOf, hasCost, isPriced, noWorth } from '@/lib/portfolio-totals';
+import { priceDayOf } from '@/lib/price-as-of';
+import { costOf, currencyOf, hasCost, isPriced, noWorth } from '@/lib/portfolio-totals';
 import type { ClosesRange } from '@/lib/market/daily-closes';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -35,7 +36,7 @@ export interface ChangeLine {
   points: Array<number | null>;
   /** The change on the last day. */
   changePct: number;
-  /** The price 0% stands for: the close on the line's first day, or the average price paid on "since bought". */
+  /** The price 0% stands for: the close on the line's first day, or on "since bought" the average paid a share, buying fees included. */
   base: number;
   /** The day the line starts on: the first day asked for, or later for a share bought or first priced part way through. */
   from: string;
@@ -48,7 +49,7 @@ export interface HoldingLine extends ChangeLine {
    * The price on the holding's row can be newer than it, so the screen says the line is of the day so far.
    */
   lastDayOpen: boolean;
-  /** The share's own last close in the line. Two markets can end a day apart, and a read is kept for hours. */
+  /** The day of the share's own last figure in the line: its last close, or on "since bought" the day of its row's price. Two markets can end a day apart, and a read is kept for hours. */
   to: string;
   /** Why the line starts after the period does: the share was bought inside it, or has no earlier price. Null when it does not. */
   late: 'bought' | 'listed' | null;
@@ -146,7 +147,10 @@ interface Sized {
   /** Worth now in Australian dollars, for the order. */
   aud: number;
   shares: number;
+  /** What was paid for all of it, buying fees included: the cost its row's gain is measured on. */
   paid: number;
+  /** Worth now in its own currency, and the day of the price behind that. Null when no day is known for the price. */
+  now: { worth: number; day: string; open: boolean } | null;
   /** The earliest purchase day. Null when a lot has none saved, so the first day it was held is not known. */
   since: string | null;
   /** What keeps "since bought" from being worked out: no purchase day, a share count in doubt, or no cost. */
@@ -159,6 +163,23 @@ export function rateInto(from: string, to: string, audPerUsd: number | null): nu
   if (from === to) return 1;
   const [a, b] = [rateOf(from, audPerUsd), rateOf(to, audPerUsd)];
   return a !== null && b !== null && b > 0 ? a / b : null;
+}
+
+/** A holding's worth with the day of its price, on its exchange. Null when no day came with the price. */
+function pricedNow(holding: PortfolioHolding): Sized['now'] {
+  const day = priceDayOf({ symbol: holding.symbol, priceDay: holding.priceBarDay ?? holding.priceSessionDate, lastUpdated: holding.priceAsOf });
+  return day ? { worth: holding.marketValue, day, open: holding.priceFinal === false } : null;
+}
+
+/**
+ * The daily closes, ending on the price the holding's row shows and on that price's day. The gain since bought is then
+ * one figure on the whole page: a price newer than the last close adds its day, and an older one ends the line on its own.
+ */
+function toRowPrice(series: Closes, { now, shares }: Sized): Closes {
+  if (!now) return series;
+  const before = series.dates.filter((day) => day < now.day);
+  const open = now.open || (now.day === lastDay(series) && series.lastDayFinished === false);
+  return { dates: [...before, now.day], closes: [...series.closes.slice(0, before.length), now.worth / shares], lastDayFinished: !open };
 }
 
 /**
@@ -178,10 +199,11 @@ function sized(holdings: PortfolioHolding[], audPerUsd: number | null): { rows: 
     }
     const day = holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null;
     const seen = rows.get(holding.symbol);
-    const row: Sized = seen ?? { symbol: holding.symbol, aud: 0, shares: 0, paid: 0, since: day, bar: null };
+    const row: Sized = seen ?? { symbol: holding.symbol, aud: 0, shares: 0, paid: 0, now: pricedNow(holding), since: day, bar: null };
     row.aud += holding.marketValue * rate;
     row.shares += holding.quantity;
-    row.paid += holding.averagePrice * holding.quantity;
+    row.paid += costOf(holding);
+    if (seen && row.now) row.now.worth += holding.marketValue;
     // One lot with no day saved and the first day held is not known, whatever the others say.
     if (seen) row.since = day === null || row.since === null ? null : day < row.since ? day : row.since;
     row.bar ??= day === null ? 'date' : holding.splitCheck ? (holding.splitCheck === 'pending' ? 'checking' : 'split') : hasCost(holding) ? null : 'cost';
@@ -217,7 +239,8 @@ const daysApart = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) -
  * before the day that long before it. Each line is the share's own price in its own currency. A share bought
  * inside the period starts on the day it was bought, at that day's close, and one with no earlier price starts on
  * its first close: `from` and `late` say so, and the line is never stretched back to the period's start. On "since
- * bought" each line starts on its own earliest purchase day and is measured from the average price paid.
+ * bought" each line starts on its own earliest purchase day, is measured from the average paid with buying fees, and
+ * ends on the price its row shows, so its figure is the row's own.
  *
  * Null when no holding has two closes read. With closes read and no line to draw, `lines` is empty and `leftOut` says why.
  */
@@ -235,7 +258,11 @@ export function holdingLines(holdings: PortfolioHolding[], closes: ClosesBySymbo
     else if (sinceBought && daysApart(row.since!, series.dates[0]!) > NEAR_DAYS) leave(row, 'early');
     // Bought after the last close read: that close is of a day it was not held.
     else if (row.since && row.since > lastDay(series)) leave(row, daysApart(lastDay(series), row.since) > NEAR_DAYS ? 'closes' : 'new');
-    else read.push({ row, series });
+    else {
+      const drawn = sinceBought ? toRowPrice(series, row) : series;
+      if (row.since && row.since > lastDay(drawn)) leave(row, 'new');
+      else read.push({ row, series: drawn });
+    }
   }
   if (read.length === 0) return nothing();
 
@@ -261,7 +288,10 @@ export function holdingLines(holdings: PortfolioHolding[], closes: ClosesBySymbo
       lines.push({ symbol: row.symbol, ...made, lastDayOpen: series.lastDayFinished === false, to: lastDay(series), late });
     }
   }
-  return lines.length > 0 && days.length > 1 ? { span, days, lines, leftOut } : nothing();
+  if (lines.length > 0 && days.length > 1) return { span, days, lines, leftOut };
+  // Bought on the last day read: there is one point and no line yet, which is not the same as prices that were not read.
+  leftOut.push(...lines.map(({ symbol }) => ({ symbol, reason: 'new' as const })));
+  return nothing();
 }
 
 export interface DayPush {

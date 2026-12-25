@@ -196,6 +196,66 @@ describe('a line for each holding since it was bought', () => {
   });
 });
 
+describe('one figure since bought, the chart and the list', () => {
+  const closes = series([['2026-03-02', 41], ['2026-12-22', 44], ['2026-12-23', 45]]);
+  // 100 shares at 40 is 4,000, and 100 to buy them is 4,100: 41 each. The row's price is 45.10, so they are worth 4,510.
+  // 4,510 over 4,100 is 1.10, a gain of 10%. Without the fee it would read 12.75%, and on the last close 9.8%.
+  const bhp = (patch: Partial<PortfolioHolding> = {}) =>
+    held({ symbol: 'BHP.AX', currency: 'AUD', quantity: 100, averagePrice: 40, brokerageFee: 100, marketValue: 4510, purchaseDate: '2026-03-02', priceBarDay: '2026-12-23', ...patch });
+  const bought = (book: PortfolioHolding[]) => holdingLines(book, { 'BHP.AX': closes }, null, 'Bought')!;
+
+  it('counts the buying fee in what was paid, and ends on the price the row shows', () => {
+    const line = bought([bhp()]).lines[0]!;
+    expect(line.base).toBe(41);
+    // 41 is what was paid; 44 is 3 more, 7.317%.
+    expect(near(line.points)).toEqual([0, 7.317073, 10]);
+    expect(line.to).toBe('2026-12-23');
+  });
+
+  it('adds the day of a price newer than the last close', () => {
+    const lines = bought([bhp({ priceBarDay: '2026-12-24', priceFinal: false })]);
+    expect(lines.days).toEqual(['2026-03-02', '2026-12-22', '2026-12-23', '2026-12-24']);
+    // The close of the 23rd stays a point of its own: 45 over 41.
+    expect(near(lines.lines[0]!.points)).toEqual([0, 7.317073, 9.756098, 10]);
+    expect(lines.lines[0]).toMatchObject({ to: '2026-12-24', lastDayOpen: true });
+  });
+
+  it('ends on an older price\'s own day, not on a later close', () => {
+    const lines = bought([bhp({ marketValue: 4305, priceBarDay: '2026-12-22' })]);
+    // 4,305 over 4,100 is 5%.
+    expect(near(lines.lines[0]!.points)).toEqual([0, 5]);
+    expect(lines.lines[0]!.to).toBe('2026-12-22');
+  });
+
+  it('reads the day off the price\'s own time on its exchange', () => {
+    // 05:10 on the 23rd in London is 4:10pm in Sydney: the session of the 23rd.
+    expect(bought([bhp({ priceBarDay: undefined, priceAsOf: '2026-12-23T05:10:00Z' })]).lines[0]).toMatchObject({ to: '2026-12-23', changePct: expect.closeTo(10, 6) });
+  });
+
+  it('adds the fees of every purchase', () => {
+    // 4,100 and 60 at 45 with 100 to buy them, 2,800: 6,900 for 160 shares. At 45.10 they are worth 7,216, up 4.5797%.
+    const line = bought([bhp(), bhp({ quantity: 60, averagePrice: 45, marketValue: 2706, purchaseDate: '2026-12-22' })]).lines[0]!;
+    expect(line.changePct).toBeCloseTo((316 / 6900) * 100, 6);
+  });
+
+  it('keeps the daily closes when no day came with the price', () => {
+    expect(near(bought([bhp({ priceBarDay: undefined })]).lines[0]!.points)).toEqual([0, 7.317073, 9.756098]);
+  });
+
+  it('says a share bought on its last price\'s day is too new for a line, not that its prices could not be read', () => {
+    const lines = bought([bhp({ purchaseDate: '2026-12-23' })]);
+    expect(lines.lines).toEqual([]);
+    expect(lines.leftOut).toEqual([{ symbol: 'BHP.AX', reason: 'new' }]);
+  });
+
+  it('leaves a week, a month and a year on daily closes, with no fee in them', () => {
+    const line = holdingLines([bhp()], { 'BHP.AX': closes }, null, '1W')!.lines[0]!;
+    // Measured from 2 March, the last close on or before the day a week back: 45 over 41.
+    expect(line.base).toBe(41);
+    expect(line.changePct).toBeCloseTo((4 / 41) * 100, 6);
+  });
+});
+
 describe('what the lines leave out', () => {
   const nvda = series([['2026-11-23', 100], ['2026-12-23', 138]]);
 

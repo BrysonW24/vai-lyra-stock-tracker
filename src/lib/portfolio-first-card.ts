@@ -385,14 +385,16 @@ export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, c
   const apart = lines.some((line) => line.from !== days[0]);
   const behind = lines.filter((line) => line.to < end);
   const latest = behind.map((line) => line.to).sort().pop();
+  // Since bought, a line ends on the price its row shows, which can be from a day still trading.
+  const endWords = period ? 'last close' : 'price from';
   const facts = [
     index ? null : `The ${INDEX} could not be read, so it is not drawn.`,
     // A share with no price at the start of the period says from when, by name (Lyra-comms, 24 Dec).
     ...lines.filter((line) => line.late === 'listed').map((line) => `${line.symbol} starts on ${dayWords(line.from)}, the first day it has a price.`),
     lines.some((line) => line.lastDayOpen) ? 'The last day is still trading, so its point is the day so far.' : null,
     indexTo && indexTo < end ? `${INDEX}: last close ${dayOfWeekWords(indexTo)}.` : null,
-    latest ? `${nameList(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: last close ${dayOfWeekWords(latest)}.` : null,
-    ...behind.filter((line) => line.to !== latest).map((line) => `${line.symbol}: last close ${dayOfWeekWords(line.to)}.`),
+    latest ? `${nameList(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: ${endWords} ${dayOfWeekWords(latest)}.` : null,
+    ...behind.filter((line) => line.to !== latest).map((line) => `${line.symbol}: ${endWords} ${dayOfWeekWords(line.to)}.`),
     noLine,
   ];
   return {
