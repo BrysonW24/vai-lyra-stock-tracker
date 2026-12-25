@@ -44,6 +44,13 @@
  * MEANINGFUL_EDGE_PCT, so its line would read "not passed". The pass mark, the costs, the yardsticks, the counting and
  * every threshold did not change.
  *
+ * A TICKER THAT CHANGES HANDS, written down on 26 December 2026, before any saved row was affected. When a company is
+ * bought or renamed its ticker can pass to another company (contracts/ended-listings.json holds the day). This test does
+ * not look at that: it would count a setup flagged on or after the day, and a result read on or after it, as any other.
+ * Checked that day against all five tickers in the file, the record held neither. The ideas card (picks-proof.ts) leaves
+ * both out, so the two would stop counting the same setups once one is saved. Leaving them out here too can move the pass
+ * mark, so it is decided before such a row is counted, and never after seeing which way it moves the result.
+ *
  * The rows are the worker's own scores, made from HOURLY bars. Screens show a score remade from daily bars.
  *
  * Pure: it only averages rows the worker already labelled.
