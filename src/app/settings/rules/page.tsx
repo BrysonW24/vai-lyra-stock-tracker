@@ -1,15 +1,22 @@
-import { Activity, ChartNoAxesColumn, Clock, Layers, SlidersHorizontal } from "lucide-react";
+import { Clock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { HeadlineFigure, ListCard, Notice, PlainRow, SourceLine } from "@/components/ScreenKit";
-import { PageHeader } from "@/components/ScreenKitForms";
+import { ChartKeys, SplitBar } from "@/components/ScreenKitCharts";
+import { OpeningRow, PageHeader } from "@/components/ScreenKitForms";
 import { getDashboardData } from "@/lib/data";
 import { scanTimeframe, scoreTimeframe } from "@/lib/format";
 import { howItWorks } from "@/lib/how-it-works-links";
+import { SCORE_COMPONENTS } from "@/lib/score-breakdown";
 
 export const metadata = { title: "Strategy rules" };
 
 const TIMEFRAME_WORDS: Record<string, string> = { "1H": "Hourly", "1D": "Daily" };
 const inWords = (timeframe: string) => TIMEFRAME_WORDS[timeframe] ?? timeframe;
+
+/** The five parts of the score, the largest first, as How Lyra works draws them. */
+const PARTS = [...SCORE_COMPONENTS]
+  .sort((a, b) => b.max - a.max)
+  .map(({ label, max }, slot) => ({ name: label.split(" ")[0]!, max, slot }));
 
 /**
  * The two levels on one scale from 0 to 100: hollow up to worth watching, grey from there to a strong setup,
@@ -41,8 +48,9 @@ function LevelScale({ watch, strong }: { watch: number; strong: number }) {
 
 /**
  * The eight fixed values the score is worked out from, as account-strategy-rules-v3.html draws them: the
- * two levels as the biggest thing on the page with a scale under them, then what the score reads. Read
- * only, with the one link to how the score works.
+ * two levels as the biggest thing on the page with a scale under them, then what the score reads. The design
+ * review of 25 Dec put a picture first there: the score's 100 points in five parts, with the fixed settings
+ * one tap down. Read only, with the one link to how the score works.
  */
 export default async function StrategyRulesPage() {
   const data = await getDashboardData();
@@ -76,16 +84,25 @@ export default async function StrategyRulesPage() {
           />
         ) : null}
         <ListCard title="What the score reads">
+          <li className="grid gap-[8px] border-b border-line pb-[12px] pt-[8px]">
+            <SplitBar label={`The 100 points: ${PARTS.map(({ name, max }) => `${name} ${max}`).join(", ")}`} parts={PARTS.map(({ name, max, slot }) => ({ name, share: max, tone: slot }))} />
+            <ChartKeys label="The five parts and their most points" keys={PARTS.map(({ name, max, slot }) => ({ name, value: String(max), slot }))} />
+          </li>
           <PlainRow
             name="Timeframe"
             icon={Clock}
             value={data.unavailable ? "Not known" : inWords(timeframe)}
             second={onScan > 0 ? `${onScan} ${onScan === 1 ? "name shows" : "names show"} the last scan's score, ${inWords(scanTimeframe(data)).toLowerCase()}` : undefined}
           />
-          <PlainRow name="RSI period" icon={Activity} value="14" />
-          <PlainRow name="MACD" icon={Layers} value="12 / 26 / 9" />
-          <PlainRow name="Moving averages" icon={SlidersHorizontal} value="20 / 50 / 200" />
-          <PlainRow name="Volume minimum" icon={ChartNoAxesColumn} value="0.8x" />
+          {/* No icon: this row is drawn in the browser, and a server page cannot hand it one. */}
+          <OpeningRow name="The fixed settings" chevron="right">
+            <ul>
+              <PlainRow name="RSI period" value="14" />
+              <PlainRow name="MACD" value="12 / 26 / 9" />
+              <PlainRow name="Moving averages" value="20 / 50 / 200" />
+              <PlainRow name="Volume minimum" value="0.8x" />
+            </ul>
+          </OpeningRow>
         </ListCard>
         <SourceLine words="Fixed rules, the same for everyone." href={howItWorks("score")} linkLabel="How the score works" />
       </div>

@@ -13,6 +13,7 @@ import { LESSONS_LIST_STATES } from './lessons-list-states';
 import { LINE_STATES } from './line-states';
 import { MODEL_LAB_STATES } from './model-lab-states';
 import { MOOD_STATES } from './mood-states';
+import { RULES_STATES } from './rules-states';
 import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
@@ -236,6 +237,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...LINE_STATES,
   // The Model Lab, from the question to a finished run.
   ...MODEL_LAB_STATES,
+  // Strategy rules, closed and open.
+  ...RULES_STATES,
   // A small chart for each holding.
   ...TILE_STATES,
   // Learn, Account, Support and Live trading as each page opens.
