@@ -14,6 +14,7 @@ import {
 } from '@/lib/calculators';
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
 import { formatCurrency, formatPercent, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { PLAN_FROM_POSITION_SIZE_HREF, savePlanHandoff } from '@/lib/plan-handoff';
 import { BackRow, Chips, OpeningRow, PageHeader, SwitchRow } from '@/components/ScreenKitForms';
 import { Action, EmptyState, HeadlineFigure, PlainRow, SourceLine, type TileGroup } from '@/components/ScreenKit';
 
@@ -257,6 +258,12 @@ export function CalculatorsView() {
   const cents = (value: number) => Math.round(value * 100) / 100;
   // The risk sets the size, not the account: a stop close to the entry can size more shares than the account buys.
   const posOver = posResult !== null && cents(posShares * posEntry) > posAccount;
+  // "Take this to a trade plan" takes the figures of the answer on screen. They stay on this device: kept here
+  // while the answer shows, forgotten when it does not, and read once by the plan the button opens.
+  const posAnswered = activeTab === 'position' && posResult !== null;
+  useEffect(() => {
+    savePlanHandoff(posAnswered ? { account: posAccount, riskPct: posRisk, entry: posEntry, stop: posStop } : null);
+  }, [posAnswered, posAccount, posRisk, posEntry, posStop]);
   const cagrResult = ok('cagrStart', 'cagrEnd', 'cagrYears') ? calculateCAGR(cagrStart, cagrEnd, cagrYears) : null;
   const r72Result = cagrResult ? calculateRule72(cagrResult.annualGrowthRate * 100) : null;
 
@@ -369,7 +376,7 @@ export function CalculatorsView() {
                 </>
               ),
               next: (
-                <Action href="/plan" wide>
+                <Action href={PLAN_FROM_POSITION_SIZE_HREF} wide>
                   Take this to a trade plan
                 </Action>
               ),

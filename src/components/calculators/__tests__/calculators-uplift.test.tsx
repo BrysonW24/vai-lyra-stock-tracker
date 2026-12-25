@@ -158,6 +158,7 @@ describe('Calculators uplift', () => {
   it('takes the size to a trade plan with the page\'s one main button', () => {
     render(<CalculatorsView />);
     open('Position size');
-    expect(screen.getByRole('link', { name: 'Take this to a trade plan' }).getAttribute('href')).toBe('/plan');
+    // What the plan then shows is followed in plan/__tests__/calculator-to-plan.test.tsx.
+    expect(screen.getByRole('link', { name: 'Take this to a trade plan' }).getAttribute('href')).toMatch(/^\/plan\b/);
   });
 });

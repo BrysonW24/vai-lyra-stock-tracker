@@ -10,7 +10,8 @@ import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { planOpenedFromCalculator, takePlanHandoff } from '@/lib/plan-handoff';
 import { buildTradePlan, MAX_PORTFOLIO_HEAT_PCT, renderTradePlanText, type TradePlan, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
 import { planProblems } from '@/components/forms/checks';
@@ -281,11 +282,34 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const accountSize: number | string = typedAccount ?? autoAccount;
   const exampleInUse = !capitalOnFile && typedAccount === null;
 
+  // Opened from the position size calculator ("Take this to a trade plan"): its account and risk fill their boxes,
+  // and its entry and stop wait for the company, which the calculator does not have. Read once, from this device.
+  const carried = useRef<{ entry: string; stop: string } | null>(null);
+  const tookHandoff = useRef(false);
+  useEffect(() => {
+    if (tookHandoff.current) return;
+    tookHandoff.current = true;
+    if (!planOpenedFromCalculator(window.location.search)) return;
+    const figures = takePlanHandoff();
+    if (!figures) return;
+    setTypedAccount(String(figures.account));
+    setRiskPct(figures.riskPct);
+    const stop = figures.stop === null ? '' : String(figures.stop);
+    if (symbols.length === 1) {
+      setManualPrice(String(figures.entry));
+      setStopPrice(stop);
+    } else {
+      carried.current = { entry: String(figures.entry), stop };
+    }
+  }, [symbols.length]);
+
   const onPickSymbol = (next: string) => {
     if (next !== symbol) {
+      const figures = carried.current;
+      carried.current = null;
       setSymbol(next);
-      setManualPrice(null);
-      setStopPrice('');
+      setManualPrice(figures ? figures.entry : null);
+      setStopPrice(figures ? figures.stop : '');
       setTargetPrice('');
       setCopied(false);
     }
