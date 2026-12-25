@@ -6,9 +6,11 @@ import type { LoopGoal } from './goal';
 import type { TodaysIdea } from './idea';
 import type { PaidResult, TryingRow } from './trades';
 
+const SAMPLE_SOURCES = [{ text: 'Holdings: Yahoo Finance closes', from: '2026-12-22', to: '2026-12-22' }, { text: 'Cash: the amount you saved' }];
+
 export const LOOP_EXAMPLE_GOAL: Record<'ahead' | 'behind', LoopGoal> = {
-  ahead: { state: 'standing', label: 'Ahead of your path', figure: 'A$2,300', since: { day: '2026-06-23', change: 'A$9,400' }, bar: { have: 0.8, path: 0.69 }, says: 'You have A$41,800: your path says A$39,500 by now' },
-  behind: { state: 'standing', label: 'Behind your path', figure: 'A$1,150', since: { day: '2026-06-23', change: 'A$5,950' }, bar: { have: 0.77, path: 0.8 }, says: 'You have A$38,350: your path says A$39,500 by now' },
+  ahead: { state: 'standing', label: 'Ahead of your path', figure: 'A$2,300', since: { day: '2026-06-23', change: 'A$9,400' }, bar: { have: 0.8, path: 0.69 }, says: 'You have A$41,800: your path says A$39,500 by now', sources: SAMPLE_SOURCES },
+  behind: { state: 'standing', label: 'Behind your path', figure: 'A$1,150', since: { day: '2026-06-23', change: 'A$5,950' }, bar: { have: 0.77, path: 0.8 }, says: 'You have A$38,350: your path says A$39,500 by now', sources: SAMPLE_SOURCES },
 };
 
 export const LOOP_EXAMPLE_IDEA: TodaysIdea = {
@@ -22,6 +24,13 @@ export const LOOP_EXAMPLE_IDEA: TodaysIdea = {
     risks: ['Up 11% in 30 days'],
     cautions: [],
     priced: { source: 'Yahoo Finance', on: '2026-12-22' },
+    cost: 0.3,
+    sources: [
+      { about: 'Price', source: 'Yahoo Finance', on: '2026-12-22', close: true },
+      { about: 'Setups like this', source: "Lyra's Track Record", on: '2026-12-22' },
+      { about: 'Insiders', source: 'SEC Form 4', on: '2026-12-18' },
+      { about: 'Price move', source: 'Yahoo Finance', on: '2026-12-22', close: true },
+    ],
   },
 };
 

@@ -20,6 +20,17 @@ export interface LoopRecord {
   mark: PassMark;
 }
 
+/** Where one figure on the card comes from and the day it is for. Every figure shown has one, or is not shown. */
+export interface LoopSource {
+  /** Which figure, in a word or two: "Price", "Setups like this", "Insiders". */
+  about: string;
+  source: string;
+  /** YYYY-MM-DD. */
+  on: string;
+  /** The figure is from that day's closing price. */
+  close?: boolean;
+}
+
 export interface LoopIdea {
   symbol: string;
   company: string;
@@ -34,6 +45,10 @@ export interface LoopIdea {
   cautions: string[];
   /** Where the price is from, and its day. */
   priced: Dated | null;
+  /** The cost of a round trip, in percent, that a past setup had to beat to count as one that rose. Null when the record does not say. */
+  cost: number | null;
+  /** The source and day of the price, of the past setups, and of each reason and risk, in the order the card shows them. */
+  sources: LoopSource[];
 }
 
 export type TodaysIdea =
@@ -63,6 +78,18 @@ export function tagOf(from: Dated): string | null {
   return null;
 }
 
+const ABOUT: Record<string, string> = { insiders: 'Insiders', revenue: 'Sales', run: 'Price move', setup: 'Lyra score' };
+/** A source as a reader knows it: the record's is Lyra's own. */
+const named = (source: string) => (source === 'Track Record' ? "Lyra's Track Record" : source);
+const sourced = (from: Dated): boolean => typeof from.source === 'string' && from.source.trim() !== '' && /^\d{4}-\d{2}-\d{2}$/.test(from.on);
+
+/** The source of a fact the card tags. Null for one it does not tag. */
+function tagSource(from: Dated): LoopSource | null {
+  if (tagOf(from) === null) return null;
+  const kind = (from as Dated & { kind: string }).kind;
+  return { about: ABOUT[kind] ?? kind, source: named(from.source), on: from.on, ...(kind === 'run' ? { close: true } : {}) };
+}
+
 /** The record with every move, or with none when the moves kept do not add up to the count: the same rule the message's picture keeps. */
 function recordOf(record: SetupRecord): LoopRecord {
   const { cost } = record;
@@ -78,17 +105,26 @@ export const SALES_NOT_CHECKED = 'Latest sales not checked';
 export function loopIdea(pick: Pick): LoopIdea {
   const { idea } = pick;
   const tested = pick.why.map((line) => line.from).find(isRecord);
-  const tags = (lines: Pick['why']) => lines.flatMap((line) => tagOf(line.from) ?? []);
+  // A fact with no source or no day is not tagged: a figure never stands on the card without them.
+  const shown = (lines: Pick['why']) => lines.map((line) => line.from).filter(sourced);
+  const tags = (lines: Pick['why']) => shown(lines).flatMap((from) => tagOf(from) ?? []);
+  const record = tested && sourced(tested) ? tested : null;
   const price = idea.price && finite(idea.price.value) && idea.price.value > 0 ? idea.price : null;
   return {
     symbol: pick.symbol,
     company: idea.company.trim(),
     price: price ? { value: price.value, change: finite(price.change) ? price.change : null, currency: tradeCurrency(pick.symbol) } : null,
-    record: tested ? recordOf(tested) : null,
+    record: record ? recordOf(record) : null,
     reasons: tags(pick.why),
     risks: tags(pick.wrong),
     cautions: pick.salesUnknown ? [SALES_NOT_CHECKED] : [],
     priced: price ? { source: price.source, on: price.on } : null,
+    cost: record && finite(record.cost) ? record.cost : null,
+    sources: [
+      ...(price ? [{ about: 'Price', source: price.source, on: price.on, close: true }] : []),
+      ...(record ? [{ about: 'Setups like this', source: named(record.source), on: record.on }] : []),
+      ...[...shown(pick.why), ...shown(pick.wrong)].flatMap((from) => tagSource(from) ?? []),
+    ],
   };
 }
 

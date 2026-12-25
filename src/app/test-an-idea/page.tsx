@@ -1,17 +1,17 @@
 import { AppShell } from '@/components/AppShell';
 import { Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { LoopGoalCard, LoopIdeaCard, LoopPaidCard, LoopSteps, LoopTryingCard, shortDay } from '@/components/loop/LoopCards';
+import { LoopGoalCard, LoopIdeaCard, LoopPaidCard, LoopSteps, LoopTryingCard } from '@/components/loop/LoopCards';
 import { LoopTry } from '@/components/loop/LoopTry';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
 import { goalNow, moneyUnread } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { localDayIso } from '@/lib/local-day';
-import { loopGoal } from '@/lib/loop/goal';
+import { holdingsPriced, loopGoal } from '@/lib/loop/goal';
 import type { TodaysIdea } from '@/lib/loop/idea';
 import { readTodaysIdea } from '@/lib/loop/read-idea';
-import { aheadBehind, latestResult, tryingNow } from '@/lib/loop/trades';
+import { aheadBehind, checkedTo, latestResult, tryingNow } from '@/lib/loop/trades';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { readPretendTrades, type PretendTradesRead } from '@/lib/trading/pretend-trades';
 
@@ -43,6 +43,7 @@ export default async function TestAnIdeaPage() {
     unread: moneyUnread(saved, constraints?.baseCurrency ?? null),
     now: goalNow(data.portfolio, constraints, data.fx ?? null),
     today: localDayIso(now),
+    priced: holdingsPriced(data.portfolio),
   });
   const kept = trades.state === 'ready' ? trades.trades : [];
   const trying = tryingNow(kept, now);
@@ -50,7 +51,6 @@ export default async function TestAnIdeaPage() {
   const tradesState = trades.state === 'failed' ? 'failed' : trades.state === 'ready' ? 'ready' : 'none';
   // Only while it is in Trying now: once its checks are done the idea's evidence is shown again.
   const tryingIdea = idea.state === 'idea' && trying.some((row) => row.symbol === idea.idea.symbol);
-  const priced = idea.state === 'idea' ? idea.idea.priced : null;
 
   return (
     <AppShell data={data}>
@@ -66,8 +66,9 @@ export default async function TestAnIdeaPage() {
             <LoopGoalCard goal={goal} />
             <LoopIdeaCard read={idea} trying={tryingIdea} action={(symbol) => <LoopTry symbol={symbol} />} />
             <LoopTryingCard state={tradesState} rows={trying} />
-            <LoopPaidCard state={tradesState} result={result} counts={trades.state === 'ready' ? aheadBehind(trades.counts) : null} />
-            <SourceLine source={`Past results do not predict the next one${priced ? ` · ${priced.source}, ${shortDay(priced.on)} close` : ''}`} />
+            <LoopPaidCard state={tradesState} result={result} counts={trades.state === 'ready' ? aheadBehind(trades.counts) : null} countsTo={checkedTo(kept)} />
+            {/* Each card names its own figures' sources and days: one line here could not, and read as the source of them all. */}
+            <SourceLine words="Past results do not predict the next one" />
           </>
         )}
       </div>

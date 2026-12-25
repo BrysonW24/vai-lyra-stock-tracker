@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SavedGoal } from '@/lib/goal-input';
 import type { GoalNow } from '@/lib/goal-now';
 import { standingOn } from '@/lib/goal';
-import { loopGoal } from '@/lib/loop/goal';
+import { holdingsPriced, loopGoal } from '@/lib/loop/goal';
 
 const TODAY = '2026-12-24';
 const goal = { kind: 'amount', targetValue: 100_000, targetDate: '2030-06-23', startAmount: 30_000, startDate: '2026-06-23', monthlyAddition: 500, currency: 'AUD' } as SavedGoal;
@@ -52,5 +52,37 @@ describe('the goal card', () => {
       expect(shown.state).toBe('no_standing');
       if (shown.state === 'no_standing') expect(shown.lines.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('where the goal card\'s amount comes from', () => {
+  const nvda = { symbol: 'NVDA', priceAsOf: '2026-12-22T21:00:00Z' };
+  const aapl = { symbol: 'AAPL', priceAsOf: '2026-12-18T21:00:00Z' };
+
+  it('reads the source and the days of the holdings\' prices', () => {
+    expect(holdingsPriced([nvda, aapl])).toEqual({ source: 'Yahoo Finance', from: '2026-12-18', to: '2026-12-22' });
+    expect(holdingsPriced([nvda, { symbol: 'CBA.AX', priceAsOf: '2026-12-22T05:10:00Z', priceSource: 'EODHD' }])).toMatchObject({ source: 'Yahoo Finance and EODHD' });
+    expect(holdingsPriced([{ symbol: 'NVDA' }])).toBe('unknown');
+    expect(holdingsPriced([])).toBeNull();
+  });
+
+  it('names the prices with their days, the cash, and what the total leaves out or converts', () => {
+    const shown = read(40_000, { priced: holdingsPriced([nvda, aapl]), now: now(40_000, { note: 'US$2,000 converted at A$1.52, 22 Dec' }) });
+    if (shown.state !== 'standing') throw new Error('no standing');
+    expect(shown.sources).toEqual([
+      { text: 'Holdings: Yahoo Finance closes', from: '2026-12-18', to: '2026-12-22' },
+      { text: 'Cash: the amount you saved' },
+      { text: 'US$2,000 converted at A$1.52, 22 Dec' },
+    ]);
+  });
+
+  it('says so when the day of the prices is not known, and names no price source for cash alone or an amount they gave', () => {
+    const unknown = read(40_000, { priced: 'unknown' });
+    const cashOnly = read(40_000);
+    const given = read(0, { now: now(0, { empty: true }), priced: null });
+    for (const shown of [unknown, cashOnly, given]) if (shown.state !== 'standing') throw new Error('no standing');
+    expect(unknown.state === 'standing' && unknown.sources[0]).toEqual({ text: 'Holdings: the day of their prices is not known' });
+    expect(cashOnly.state === 'standing' && cashOnly.sources).toEqual([{ text: 'Cash: the amount you saved' }]);
+    expect(given.state === 'standing' && given.sources).toEqual([{ text: 'What you have: the amount you gave with your goal' }]);
   });
 });
