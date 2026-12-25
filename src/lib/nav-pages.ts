@@ -101,7 +101,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/paper-bot', label: 'Practice account', was: 'Paper Bot', short: 'Paper Bot', icon: Bot, bucket: 'practice', primary: true },
   { href: '/simulation', label: 'What-if tests', was: 'Simulation Lab', short: 'Simulate', icon: Calculator, bucket: 'practice' },
   { href: '/strategy-lab', label: 'Test a rule', was: 'Strategy Lab', short: 'Strategy', icon: FlaskConical, bucket: 'practice' },
-  { href: '/track-record', label: 'Track Record', short: 'Record', icon: Trophy, bucket: 'practice', gloss: 'How past signals did' },
+  { href: '/track-record', label: 'Track Record', was: 'How past signals did', short: 'Record', icon: Trophy, bucket: 'practice' },
   { href: '/calculators', label: 'Calculators', short: 'Calc', icon: Coins, bucket: 'practice' },
   // LEARN & SET UP
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
