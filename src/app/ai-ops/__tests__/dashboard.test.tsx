@@ -112,6 +112,18 @@ describe('the AI Ops dashboard', () => {
     expect(screen.getAllByRole('button').length).toBeGreaterThanOrEqual(8);
   });
 
+  it('says the recovery model was tested on made-up examples, on its row and beside its figure', () => {
+    show();
+    const row = screen.getByRole('button', { name: /Recovery model/ });
+    expect(row.textContent).toContain('made-up examples');
+    fireEvent.click(row);
+    const figure = screen.getByText('Tells which fallen shares recover').closest('li')!;
+    expect(figure.textContent).toContain('0.61');
+    expect(figure.textContent).toContain('made-up examples');
+    // Real prices the model had not seen is what these words claimed, and it never saw any.
+    expect(document.body.textContent).not.toMatch(/unseen/i);
+  });
+
   it('offers no control that switches anything on', () => {
     show();
     expect(screen.queryAllByRole('switch')).toEqual([]);
