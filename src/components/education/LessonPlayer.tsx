@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { Ban, Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Landmark, Radar, ReceiptText, Shapes, Star, type LucideIcon } from 'lucide-react';
+import { Ban, Briefcase, Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Landmark, Radar, ReceiptText, Scale, Shapes, Star, Target, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/ScreenKit';
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
 import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
 import { LessonFigure } from '@/components/education/LessonFigure';
+import { LessonSketch } from '@/components/education/LessonSketch';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
 import { TRY_SCREENS, getTrack, lessonHref, shownNumber, trackHref, type Lesson, type LessonCardData, type TryScreen } from '@/lib/lessons';
 import { doneInTrack, lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
@@ -46,9 +47,44 @@ const TRY_ICON: Record<TryScreen, LucideIcon> = {
   dividends: Calculator,
   cybersecurity: Shapes,
   economy: Landmark,
+  portfolio: Briefcase,
+  'track-record': Target,
+  compound: Calculator,
+  averaging: Calculator,
+  disclaimer: Scale,
   commodities: ChartLine,
   'check-a-trade': ClipboardList,
 };
+
+/** A lesson's short list (learn-lessons-markets-6-10-b-v3.html): each with its small picture, one under another, or in two columns of words. */
+function LessonRows({ rows }: { rows: NonNullable<Extract<LessonCardData, { kind: 'picture' }>['rows']> }) {
+  if (!rows.some((row) => row.art)) {
+    return (
+      <dl data-lesson-rows className="grid grid-cols-2 gap-x-[16px] gap-y-[12px] px-[16px] pb-[16px]">
+        {rows.map(({ name, second }) => (
+          <div key={name} className="min-w-0">
+            <dt className="text-body font-semibold text-ink">{name}</dt>
+            <dd className="text-small text-ink-2">{second}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return (
+    <ul data-lesson-rows className="border-t border-line px-[16px]">
+      {rows.map(({ name, second, art }) => (
+        <li key={name} className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-[8px] last:border-b-0">
+          {/* The words beside it say the same, so the picture is silent. */}
+          {art ? <span className="w-[52px] shrink-0"><LessonSketch silent size={art.size} parts={art.parts} label={name} /></span> : null}
+          <span className="min-w-0">
+            <span className="block text-body font-semibold text-ink">{name}</span>
+            <span className="block text-small text-ink-2">{second}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** A whole lesson on one card (learn-lesson-visuals-1-9-b-v3.html): its picture, what it shows, what it cannot say, and a screen to try it on. */
 function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture' }> }) {
@@ -70,12 +106,13 @@ function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture'
           <h2 className={BIG}>{card.line}</h2>
           {card.lines.map((text) => <p key={text} className="mt-[8px] text-body text-ink-2">{text}</p>)}
         </div>
+        {card.rows ? <LessonRows rows={card.rows} /> : null}
         <ul className="border-t border-line px-[16px]">
           {'says' in tryIt || !screen ? (
             // Nowhere in Lyra to try it: the row says so, with no arrow and nothing to press.
             <PlainRow tall name="Try it" second={'says' in tryIt ? tryIt.says : ''} icon={Ban} />
           ) : (
-            <PlainRow tall name="Try it" second={`${screen.name}: ${tryIt.does}`} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
+            <PlainRow tall name="Try it" second={tryIt.does ? `${screen.name}: ${tryIt.does}` : screen.name} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
           )}
         </ul>
         {'note' in tryIt && tryIt.note ? <p data-try-note className="px-[16px] pb-[12px] text-small text-ink-2">{tryIt.note.join(' ')}</p> : null}

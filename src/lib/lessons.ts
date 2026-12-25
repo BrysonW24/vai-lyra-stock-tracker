@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { MarkedChart } from '@/components/ScreenKitMarked';
-import type { Sketch } from '@/components/education/LessonSketch';
+import type { Sketch, SketchPart } from '@/components/education/LessonSketch';
 import { DIVIDENDS_AND_TAX } from '@/lib/lessons-more-instruments';
 import type { PayoffPoint } from '@/components/ScreenKitShaded';
 import { ORDERS_AND_INSTRUMENTS } from '@/lib/lessons-orders';
@@ -59,6 +59,11 @@ export const TRY_SCREENS = {
   dividends: { name: 'Calculators, Dividends', href: '/calculators' },
   cybersecurity: { name: 'Themes, Cybersecurity', href: '/themes/cybersecurity' },
   economy: { name: 'Australian Economy', href: '/economy' },
+  portfolio: { name: 'Portfolio', href: '/portfolio' },
+  'track-record': { name: 'How past signals did', href: '/track-record' },
+  compound: { name: 'Calculators, Compound interest', href: '/calculators' },
+  averaging: { name: 'Calculators, Dollar-cost averaging', href: '/calculators' },
+  disclaimer: { name: 'Disclaimer', href: '/disclaimer' },
   commodities: { name: 'Commodities', href: '/commodities' },
   'check-a-trade': { name: 'Portfolio, Check a trade first', href: '/portfolio' },
 } as const;
@@ -70,7 +75,7 @@ export type LessonCardData =
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
-  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk'; /** More lines under the row, a sentence each, for what the screen leaves out. */ note?: string[] } | { /** Lyra has nowhere to try this: one plain line that says so, and the row opens nothing. */ says: string } }
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; /** A short list under the reading, a name and a line each: with a small silent picture (`art`), one under another; without, two across. */ rows?: Array<{ name: string; second: string; art?: Sketch }>; tryIt: { screen: TryScreen; /** What to do there. Empty when the screen's name says it all. */ does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk'; /** More lines under the row, a sentence each, for what the screen leaves out. */ note?: string[] } | { /** Lyra has nowhere to try this: one plain line that says so, and the row opens nothing. */ says: string } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -105,6 +110,44 @@ export interface Track {
   startsAt?: number;
   lessons: Lesson[];
 }
+
+/** Lesson 5 of How markets behave: $100,000 growing 8% a year less a yearly fee, compounded yearly for 30 years. A sum, not a forecast. */
+const FEE_START = 100_000;
+const FEE_YEARS = 30;
+const FEE_GROWTH = 0.08;
+export const feeEnd = (fee: number): number => Math.round(FEE_START * Math.pow(1 + FEE_GROWTH - fee, FEE_YEARS));
+const dollars = (amount: number): string => `$${amount.toLocaleString('en-US')}`;
+/** The balance year by year on the lesson's sheet: 28 to 160 across, and 16.2 down for each $100,000. */
+const feeLine = (fee: number): string =>
+  Array.from({ length: FEE_YEARS + 1 }, (_, year) => `${(28 + (year * 132) / FEE_YEARS).toFixed(1)},${(150 - 16.2 * Math.pow(1 + FEE_GROWTH - fee, year)).toFixed(1)}`).join(' ');
+const [FEE_ONE, FEE_TWO, FEE_THREE] = [feeEnd(0.01), feeEnd(0.02), feeEnd(0.03)];
+
+/** Lesson 6: made-up funds round the index line, four ahead of it and twenty behind. A shape, not a count of real funds. */
+const FUNDS_AHEAD: Array<[number, number]> = [[114.7, 19.5], [159, 31.5], [195.9, 13.5], [235.2, 28.5]];
+const FUNDS_BEHIND: Array<[number, number]> = [[73.4, 70.3], [104.1, 69.6], [130, 72.3], [151.8, 73.5], [178.7, 72.9], [206, 69.8], [237, 76.5], [81, 97.9], [113.7, 104.6], [140, 99.6], [171.5, 96.4], [197.4, 98.6], [216.5, 97.1], [245.1, 103.4], [71.9, 128.2], [103.9, 126.3], [130, 123.6], [151.8, 124.8], [185.5, 126.9], [208.7, 128.2]];
+
+/** Lesson 7: one lane, from who pays through the adviser to you. */
+const adviceLane = (top: number, payer: 'You' | 'Maker'): SketchPart[] => [
+  { box: [0, top, 68, 40], round: 10, fill: payer === 'You' ? 'blue-tint' : 'accent-tint' },
+  { box: [94, top, 68, 40], round: 10, fill: 'well' },
+  { box: [188, top, 68, 40], round: 10, fill: 'blue-tint' },
+  ...[73, 167].flatMap((left): SketchPart[] => [
+    { line: `${left},${top + 20} ${left + 16},${top + 20}`, ink: 'quiet', thick: 1.5 },
+    { line: `${left + 11},${top + 15} ${left + 16},${top + 20} ${left + 11},${top + 25}`, ink: 'quiet', thick: 1.5 },
+  ]),
+  { says: payer, at: [34, top + 24], lean: 'middle', look: payer === 'You' ? 'one' : undefined },
+  { says: 'Adviser', at: [128, top + 24], lean: 'middle' },
+  { says: 'You', at: [222, top + 24], lean: 'middle', look: 'one' },
+];
+
+/** Lesson 8: the gain that takes a loss back to where it began, both as shares: lose a half, and what is left has to double. */
+export const gainNeeded = (loss: number): number => loss / (1 - loss);
+const LOSSES = [0.2, 0.5, 0.75];
+const percent = (share: number): string => `${Math.round(share * 100)}%`;
+const lossWords = (loss: number): string => `Lose ${percent(loss)}, need ${percent(gainNeeded(loss))}`;
+/** Its place on the lesson's sheet: no loss at the left to 80% at the right, and 32 up for each 100% of gain. */
+const lossSpot = (loss: number): [number, number] => [Math.round(loss * 3200) / 10, Math.round(1400 - 320 * gainNeeded(loss)) / 10];
+const LOSS_CURVE = Array.from({ length: 41 }, (_, step) => lossSpot(step / 50).join(',')).join(' ');
 
 export const TRACKS: Track[] = [
   {
@@ -901,6 +944,505 @@ export const TRACKS: Track[] = [
         ],
         learned: 'You can judge an amount by how calmly you can hold it.',
         topic: 'position-sizing',
+      },
+    ],
+  },
+  {
+    // learn-lessons-markets-1-5-c-v3.html, then learn-lessons-markets-6-10-b-v3.html. Lyra's own words. A figure here is either worked in this file or was read at
+    // its publisher (learn-lessons-markets-figures-check-2026-12-25.md), and its caption names the source and the day.
+    id: 'how-markets-behave',
+    title: 'How markets behave',
+    about: 'What falls, forecasts and fees have done, and what that does not promise.',
+    lessons: [
+      {
+        id: 'corrections-are-normal',
+        title: 'Corrections are normal',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'An American index that rises over decades with many falls of ten percent or more along the way',
+              caption: 'A made-up line, not the real index, and no count is shown: none could be read at an index provider',
+              size: [256, 126],
+              parts: [
+                { line: '28,106 250,106', ink: 'rule' },
+                { line: '28,100 44,92 52,98 70,84 80,91 100,72 112,80 130,62 140,71 162,50 174,60 196,38 206,47 228,26 236,33 250,20', ink: 'ink', thick: 2.5 },
+                { dot: [52, 98], ink: 'two', size: 3.5 },
+                { dot: [80, 91], ink: 'two', size: 3.5 },
+                { dot: [112, 80], ink: 'two', size: 3.5 },
+                { dot: [140, 71], ink: 'two', size: 3.5 },
+                { dot: [174, 60], ink: 'two', size: 3.5 },
+                { dot: [206, 47], ink: 'two', size: 3.5 },
+                { dot: [236, 33], ink: 'two', size: 3.5 },
+                { says: 'Decades ago', at: [28, 120], look: 'quiet' },
+                { says: 'Today', at: [250, 120], lean: 'end', look: 'quiet' },
+              ],
+              keys: [{ name: 'A fall of 10% or more', slot: 1 }],
+            },
+            line: 'On the American index, a 10% fall is routine.',
+            lines: [
+              'A correction is a fall of 10% or more from a peak.',
+              'The American index has had many, and how many depends on how you count, so a count always comes with its rule.',
+              'Some stop there and some go on to fall 20% or more.',
+              "Other indexes, such as Japan's, and single shares have behaved differently.",
+            ],
+            tryIt: { screen: 'charts', does: 'an index, at its longest period', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'The American index is 10% below its peak: what does its history say?',
+            answers: [
+              { value: 'routine', label: 'It has happened many times', why: 'Falls this size are routine on the American index.' },
+              { value: 'crash', label: 'A crash is coming', why: 'Some falls of 10% go further and some stop there.' },
+              { value: 'month', label: 'It will be back next month', why: 'History gives no date for the turn.' },
+            ],
+            right: 'routine',
+          },
+        ],
+        learned: 'You can see a 10% fall as routine, not rare.',
+      },
+      {
+        id: 'bear-markets-end',
+        title: 'Bear markets end',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'An American index that falls well below its old peak, then climbs back above it',
+              caption: 'The line is a made-up shape; 27 since 1928, average loss 35%, average length 9.6 months: Hartford Funds, citing Ned Davis Research, 2025, read 25 Dec 2026',
+              size: [256, 154],
+              parts: [
+                { shape: '90,40 104,60 120,84 140,104 160,90 180,70 200,52 215,40', fill: 'two', faint: 0.14 },
+                { line: '28,40 250,40', ink: 'rule', dash: '4 3' },
+                { line: '28,80 50,66 70,54 90,40 104,60 120,84 140,104 160,90 180,70 200,52 215,40 232,32 250,22', ink: 'ink', thick: 2.5 },
+                { dot: [90, 40], ink: 'ink', size: 4.5 },
+                { dot: [215, 40], ink: 'one', size: 4.5 },
+                { says: 'Old peak', at: [28, 34] },
+                { says: 'Average loss 35%,', at: [152, 126], lean: 'middle' },
+                { says: 'over 9.6 months', at: [152, 140], lean: 'middle' },
+                { says: 'Back above it', at: [250, 14], lean: 'end' },
+                { line: '28,150 250,150', ink: 'rule' },
+              ],
+            },
+            line: 'So far, the American index has passed every old peak.',
+            lines: [
+              'A bear market is a fall of 20% or more.',
+              'Hartford Funds counts 27 on the American index since 1928.',
+              'That is the American index only.',
+              "Japan's index took decades to regain its old peak, and single shares often never recover.",
+              'Past recoveries do not promise the next.',
+            ],
+            tryIt: { screen: 'portfolio', does: 'how far down from the top', group: 'desk' },
+          },
+          {
+            kind: 'question',
+            line: 'A broad American index is 25% below its peak: which is true?',
+            answers: [
+              { value: 'so-far', label: 'It has recovered from every such fall so far', why: 'So far is not a promise, and some took years.' },
+              { value: 'always', label: 'Every market always comes back', why: "Japan's index took decades, and many single shares never did." },
+              { value: 'year', label: 'It will be back within a year', why: 'History sets no date.' },
+            ],
+            right: 'so-far',
+          },
+        ],
+        learned: 'You know what "it comes back" covers, and what it does not.',
+      },
+      {
+        id: 'nobody-can-call-it',
+        title: 'Nobody can call it',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'A price line up to today, then three dashed paths that go different ways: each is a forecast, and none has happened yet',
+              caption: 'A made-up line and made-up forecasts, and no study is quoted',
+              size: [256, 170],
+              parts: [
+                { line: '28,150 250,150', ink: 'rule' },
+                { line: '140,10 140,150', ink: 'rule', dash: '4 3' },
+                { line: '28,96 48,88 66,92 86,76 104,80 124,64 140,70', ink: 'ink', thick: 2.5 },
+                { line: '140,70 196,41 250,24', ink: 'one', thick: 2, dash: '5 4' },
+                { line: '140,70 196,70 250,70', ink: 'quiet', thick: 2, dash: '5 4' },
+                { line: '140,70 196,102 250,122', ink: 'two', thick: 2, dash: '5 4' },
+                { dot: [140, 70], ink: 'ink', size: 4.5 },
+                { says: 'Today', at: [134, 22], lean: 'end' },
+                { says: 'One forecast', at: [250, 12], lean: 'end' },
+                { says: 'Another', at: [250, 140], lean: 'end' },
+                { says: 'So far', at: [28, 166], look: 'quiet' },
+                { says: 'Not seen yet', at: [250, 166], lean: 'end', look: 'quiet' },
+              ],
+            },
+            line: 'A forecast is a guess about days nobody has seen.',
+            lines: [
+              'However confident it sounds, a call about next month is still a guess.',
+              'Some come true by chance, and those are the ones people remember.',
+              'A plan does not need the call.',
+              'It says what you will do if prices rise, and what you will do if they fall.',
+            ],
+            tryIt: { screen: 'track-record', does: '', group: 'practice' },
+          },
+          {
+            kind: 'question',
+            line: 'A commentator says a crash is coming this year: what do you know?',
+            answers: [
+              { value: 'guess', label: 'It is a guess, however confident', why: 'Some calls land by chance, and many do not.' },
+              { value: 'will', label: 'It will happen', why: 'A confident forecast is still a forecast.' },
+              { value: 'cannot', label: 'It cannot happen', why: "Falls are routine, on no one's schedule." },
+            ],
+            right: 'guess',
+          },
+        ],
+        learned: 'You can tell a plan from a forecast.',
+      },
+      {
+        id: 'the-cost-of-sitting-out',
+        title: 'The cost of sitting out',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'Ten thousand dollars in the American index from 2006 to 2025: staying in ended at 80,619 dollars, missing the ten best days at 35,866 dollars, and missing the ten worst days would have ended higher',
+              caption: '$10,000 in the American index with dividends put back in, 2 Jan 2006 to 31 Dec 2025, before fees: JPMorgan Asset Management, Guide to Retirement 2026, read 25 Dec 2026; the third bar is a made-up shape with no figure',
+              size: [256, 182],
+              parts: [
+                { box: [52, 50, 56, 100], round: 4, fill: 'one' },
+                { box: [120, 105.5, 56, 44.5], round: 4, fill: 'two' },
+                { line: '188,24 244,24 244,150 188,150 188,24', ink: 'quiet', thick: 1.5, dash: '4 3' },
+                { line: '46,137.6 250,137.6', ink: 'rule', dash: '4 3' },
+                { says: '$10,000', at: [0, 141.6], look: 'quiet' },
+                { line: '46,150 250,150', ink: 'rule' },
+                { says: '$80,619', at: [80, 44], lean: 'middle' },
+                { says: '$35,866', at: [148, 99.5], lean: 'middle' },
+                { says: 'Higher', at: [216, 18], lean: 'middle' },
+                { says: 'Stayed', at: [80, 164], lean: 'middle', look: 'quiet' },
+                { says: 'in', at: [80, 177], lean: 'middle', look: 'quiet' },
+                { says: 'Missed', at: [148, 164], lean: 'middle', look: 'quiet' },
+                { says: '10 best', at: [148, 177], lean: 'middle', look: 'quiet' },
+                { says: 'Missed', at: [216, 164], lean: 'middle', look: 'quiet' },
+                { says: '10 worst', at: [216, 177], lean: 'middle', look: 'quiet' },
+              ],
+            },
+            line: 'The best days and the worst days sit together.',
+            lines: [
+              'Missing the 10 best days more than halved the result.',
+              'Missing the 10 worst instead would have left more, not less.',
+              '6 of the 10 best fell within two weeks of the 10 worst, so stepping out of one often means missing the other.',
+            ],
+            tryIt: { says: 'Lyra has no screen that shows this' },
+          },
+          {
+            kind: 'question',
+            line: 'You step out of the market to dodge a bad week: what is the catch?',
+            answers: [
+              { value: 'together', label: 'The best days come near the worst', why: 'Stepping out of one often means missing the other.' },
+              { value: 'none', label: 'There is none', why: 'You would also need to know when to come back.' },
+              { value: 'never', label: 'Bad weeks never recover', why: 'On the American index they have so far, which is not a promise.' },
+            ],
+            right: 'together',
+          },
+        ],
+        learned: 'You can see both sides of sitting out.',
+      },
+      {
+        id: 'fees-compound-against-you',
+        title: 'Fees compound against you',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: `One hundred thousand dollars over 30 years at eight percent before fees: with a one percent fee it ends at ${dollars(FEE_ONE)}, with two percent ${dollars(FEE_TWO)}, with three percent ${dollars(FEE_THREE)}`,
+              caption: 'A made-up example worked here: $100,000 growing 8% a year less the fee, compounded yearly for 30 years, and no real fund',
+              size: [256, 170],
+              parts: [
+                { line: '28,150 160,150', ink: 'rule' },
+                { line: feeLine(0.03), ink: 'ink', thick: 2.5 },
+                { line: feeLine(0.02), ink: 'two', thick: 2.5 },
+                { line: feeLine(0.01), ink: 'one', thick: 2.5 },
+                // Each line's fee and where it ends, beside the line's end.
+                { says: `1%: ${dollars(FEE_ONE)}`, at: [166, 30.7] },
+                { says: `2%: ${dollars(FEE_TWO)}`, at: [166, 60.7] },
+                { says: `3%: ${dollars(FEE_THREE)}`, at: [166, 83.8] },
+                { says: `Today: ${dollars(FEE_START)}`, at: [28, 166], look: 'quiet' },
+                { says: '30 years', at: [164, 166], lean: 'middle', look: 'quiet' },
+              ],
+              note: ['Each line is the same money under a different yearly fee.'],
+            },
+            line: 'A small yearly fee takes a large share.',
+            lines: [
+              'The fee comes off every year, and so does everything it would have grown into.',
+              `Going from 1% to 2% costs ${dollars(FEE_ONE - FEE_TWO)} here; to 3%, ${dollars(FEE_ONE - FEE_THREE)}.`,
+              'The 8% is an assumption to show the sum, not a forecast.',
+              'Real fees vary, and each fund publishes its own.',
+            ],
+            tryIt: { screen: 'compound', does: 'try 7%, then 5%', group: 'desk' },
+          },
+          {
+            kind: 'question',
+            line: 'Two funds hold the same things and one charges 1% more a year: what happens after 30 years?',
+            answers: [
+              { value: 'ahead', label: 'The cheaper one ends well ahead', why: 'The fee comes off every year, and so does its growth.' },
+              { value: 'one', label: 'They end about 1% apart', why: '1% a year compounds to far more than 1%.' },
+              { value: 'dearer', label: 'The dearer one does better', why: 'Holding the same things, a higher fee only takes more.' },
+            ],
+            right: 'ahead',
+          },
+        ],
+        learned: 'You can turn a yearly fee into a 30-year cost.',
+      },
+      {
+        id: 'active-or-index',
+        title: 'Active or index',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'A line for the index, with a few dots above it for funds that beat it and most dots below it for funds that trailed it',
+              // "Most" is said, never counted: no scorecard of funds could be read at its publisher.
+              caption: 'Made-up dots that show the shape, not a count, and no study is quoted',
+              size: [256, 168],
+              parts: [
+                { line: '0,51 256,51', ink: 'ink', thick: 1.5 },
+                ...FUNDS_AHEAD.map((dot): SketchPart => ({ dot, ink: 'one', size: 5.5 })),
+                ...FUNDS_BEHIND.map((dot): SketchPart => ({ dot, ink: 'quiet', size: 5.5 })),
+                { says: 'Beat it', at: [0, 24], look: 'one' },
+                { says: 'The index', at: [0, 45] },
+                { says: 'Trailed it', at: [0, 109], look: 'quiet' },
+                { says: 'Each dot is a fund, after its fees', at: [0, 162], look: 'quiet' },
+              ],
+            },
+            line: 'Most funds that pick shares trail the index they try to beat.',
+            lines: [
+              'An index fund holds every share in its index.',
+              'A fund that picks shares usually charges more, so it has to win by that extra just to draw level.',
+              'Some kinds of fund do better, and no past result says which fund will.',
+            ],
+            tryIt: { screen: 'track-record', does: 'your pretend trades beside an index fund', group: 'practice' },
+          },
+          {
+            kind: 'question',
+            line: 'Before its fee, a fund matched the index: where does it end after the fee?',
+            answers: [
+              { value: 'above', label: 'Above the index', why: 'It would have to win by more than its fee, and this one only matched.' },
+              { value: 'level', label: 'Level with the index', why: 'Only a free fund would stay level.' },
+              { value: 'below', label: 'Below the index', why: 'Matching is not enough once a fee comes off.' },
+            ],
+            right: 'below',
+          },
+        ],
+        learned: 'You can say why matching the index is not enough.',
+      },
+      {
+        id: 'who-gives-you-advice',
+        title: 'Who gives you advice',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: "Two lanes: in the first you pay the adviser and you follow the advice, and in the second a product's maker pays the adviser and you follow the advice",
+              caption: 'Made-up lanes; the rules are from Moneysmart, updated 23 Dec 2026, read 25 Dec 2026, and Lyra is not a financial adviser',
+              size: [256, 118],
+              parts: [
+                { says: 'Pays', at: [34, 12], lean: 'middle', look: 'quiet' },
+                { says: 'Advises', at: [128, 12], lean: 'middle', look: 'quiet' },
+                { says: 'Follows', at: [222, 12], lean: 'middle', look: 'quiet' },
+                ...adviceLane(22, 'You'),
+                ...adviceLane(74, 'Maker'),
+              ],
+            },
+            line: 'Ask who pays the person advising you.',
+            lines: [
+              'In Australia, advisers may still be paid commission on some insurance.',
+              'The Financial Services Guide lists fees and any links to product makers.',
+              'The financial advisers register shows who is registered.',
+            ],
+            tryIt: { screen: 'disclaimer', does: 'what Lyra is, and is not', group: 'practice' },
+          },
+          {
+            kind: 'question',
+            line: 'Which way of paying an adviser can favour one product?',
+            answers: [
+              { value: 'set', label: 'You pay a set fee', why: 'The pay is the same whichever product you pick.' },
+              { value: 'yearly', label: 'You pay a yearly percent', why: 'The percent is the same whichever product you pick.' },
+              { value: 'maker', label: 'The maker pays for each sale', why: 'That is a reason to ask, not proof of bad advice.' },
+            ],
+            right: 'maker',
+          },
+        ],
+        learned: 'You can ask who pays for the advice you get.',
+      },
+      {
+        id: 'four-rules-that-last',
+        title: 'Four rules that last',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: `A curve of the gain a loss needs to get back: ${LOSSES.map((loss) => `lose ${percent(loss)}, need ${percent(gainNeeded(loss))}`).join('; ')}`,
+              caption: 'Sums worked here on made-up money, and Lyra is not a tax or financial adviser',
+              size: [256, 176],
+              parts: [
+                { line: '0,140 256,140', ink: 'rule' },
+                { line: LOSS_CURVE, ink: 'one', thick: 2.5 },
+                ...LOSSES.map((loss): SketchPart => ({ dot: lossSpot(loss), ink: 'ink' })),
+                { says: lossWords(0.2), at: [56, 156] },
+                { says: lossWords(0.5), at: [148, 98], lean: 'end' },
+                { says: lossWords(0.75), at: [226, 44], lean: 'end' },
+                { says: 'No loss', at: [0, 173], look: 'quiet' },
+                { says: '80% lost', at: [256, 173], lean: 'end', look: 'quiet' },
+              ],
+            },
+            line: 'A loss needs a bigger gain to get back.',
+            lines: ['Rule one: protect what you have.'],
+            rows: [
+              {
+                name: 'Risk $1 to make $5',
+                second: 'Miss four, win one: still $1 ahead.',
+                // Four losses of 1 and one gain of 5, to one scale.
+                art: { size: [52, 44], parts: [...[2, 12, 22, 32].map((x): SketchPart => ({ box: [x, 34, 7, 6.4], round: 1.5, fill: 'negative' })), { box: [42, 2, 7, 32], round: 1.5, fill: 'positive' }, { line: '0,34 52,34', ink: 'rule' }] },
+              },
+              {
+                // No rate and no date: neither is on the list of figures checked at their publisher.
+                name: 'Count the tax',
+                second: 'What is left after tax is the real gain.',
+                art: { size: [52, 44], parts: [{ box: [6, 3, 40, 24], round: 1.5, fill: 'positive' }, { box: [6, 30, 40, 11], round: 1.5, fill: 'quiet' }] },
+              },
+              {
+                name: 'Spread it',
+                second: 'Across assets, countries and time.',
+                art: { size: [52, 44], parts: (['one', 'two', 'accent', 'quiet', 'ink', 'one', 'two', 'accent', 'quiet'] as const).map((fill, place): SketchPart => ({ box: [6 + 14 * (place % 3), 2 + 14 * Math.floor(place / 3), 12, 12], round: 1.5, fill })) },
+              },
+            ],
+            tryIt: { screen: 'position-size', does: '', group: 'practice' },
+          },
+          {
+            kind: 'question',
+            line: 'A share halved: what rise takes it back to where it began?',
+            answers: [
+              { value: 'half', label: '50%', why: 'Half as much again leaves it at three quarters.' },
+              { value: 'more', label: '75%', why: 'That still leaves it an eighth short.' },
+              { value: 'double', label: '100%', why: 'Doubling only undoes a halving.' },
+            ],
+            right: 'double',
+          },
+        ],
+        learned: 'You can work out the gain a loss needs.',
+      },
+      {
+        id: 'the-plan-for-a-fall',
+        title: 'The plan for a fall',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'A price over three years that falls by a third, past a line 20 percent down, and climbs back, with a plan written on the first day, money added at even steps and the mix put back once a year',
+              caption: 'A made-up price, not a forecast and not advice',
+              size: [256, 152],
+              parts: [
+                { line: '6,132 250,132', ink: 'rule' },
+                { line: '6,89.7 250,89.7', ink: 'rule', dash: '4 3' },
+                { line: '6,61.7 6,8', ink: 'ink', thick: 1.5 },
+                { line: '6,61.7 46.7,45.4 80.7,78.3 114.3,119.4 155.1,102.9 195.8,76.2 250,53.5', ink: 'ink', thick: 2.5 },
+                { dot: [6, 61.7], ink: 'ink', size: 5.5 },
+                ...([[26.3, 53.5], [46.7, 45.4], [67, 65.1], [107.7, 111.2], [128, 114], [148.3, 105.7], [189, 80.6], [209.3, 70.6], [229.7, 62]] as Array<[number, number]>).map((dot): SketchPart => ({ dot, ink: 'one' })),
+                { shape: '81.3,86.5 87.3,80.5 93.3,86.5 87.3,92.5', fill: 'two' },
+                { shape: '162.7,94.1 168.7,88.1 174.7,94.1 168.7,100.1', fill: 'two' },
+                { shape: '244,53.5 250,47.5 256,53.5 250,59.5', fill: 'two' },
+                { says: 'Plan written', at: [14, 17] },
+                { says: '20% down', at: [0, 105], look: 'quiet' },
+                { says: 'Year 1', at: [0, 148], look: 'quiet' },
+                { says: 'Year 3', at: [256, 148], lean: 'end', look: 'quiet' },
+              ],
+              keys: [{ name: 'Money added', slot: 0 }, { name: 'Mix put back', slot: 1 }],
+            },
+            line: 'The plan for a fall is written before the fall.',
+            lines: [
+              'It sets your mix, your cash for near spending, and when to put the mix back.',
+              'A fall of 20% or more is a bear market.',
+              "No index is sure to recover, and Japan's took decades.",
+            ],
+            tryIt: { screen: 'averaging', does: '', group: 'practice' },
+          },
+          {
+            kind: 'question',
+            line: 'The plan adds the same money at every step: who kept to it when prices fell by a third?',
+            answers: [
+              { value: 'kept', label: 'The one who added at every step', why: 'The money went in through the fall, as written.' },
+              { value: 'stopped', label: 'The one who stopped in the fall', why: 'Stopping was not in the plan.' },
+              { value: 'left', label: 'The one who sold near the low', why: 'Now they also have to guess when to return.' },
+            ],
+            right: 'kept',
+          },
+        ],
+        learned: 'You know what a plan for a fall holds.',
+      },
+      {
+        id: 'your-brain-is-the-risk',
+        title: 'Your brain is the risk',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              label: 'One share through two windows: down 12 percent over three months, and up 166 percent over ten years, with those three months a thin strip at the end',
+              caption: 'One made-up share in both pictures',
+              size: [256, 158],
+              parts: [
+                { line: '0,100 118,100', ink: 'rule' },
+                { line: '138,100 256,100', ink: 'rule' },
+                { line: '0,7.7 9.2,14.9 18.5,14.6 27.7,26.8 37,35.1 46.2,45.8 55.4,44.9 64.6,52.2 73.8,63.2 83,68.9 92.3,71.3 101.5,73.8 110.8,81.6 120,90.2', ink: 'negative', thick: 2 },
+                { box: [253, 0, 3, 100], fill: 'negative', faint: 0.35 },
+                { line: '136,90 137.8,89.7 139.7,88.6 141.5,88 143.4,87.7 145.2,86.8 147,86.6 149,83.6 150.8,80 152.6,79.6 154.5,72.8 156.3,68.3 158.2,62 160,55.9 161.8,55.9 163.7,54.2 165.5,45.3 167.4,45.1 169.2,40.2 171,40.6 173,37.4 174.8,36.8 176.6,39.8 178.5,45.3 180.3,42 182.2,37.2 184,42 185.8,39.8 187.7,40.5 189.5,41.9 191.4,40.5 193.2,39.6 195,36.4 197,43 198.8,43.3 200.6,47.6 202.5,47.4 204.3,46.7 206.2,44.7 208,43.3 209.8,46.8 211.7,46.9 213.5,40 215.4,42.3 217.2,39.4 219,40.3 221,37.7 222.8,33.8 224.6,32.7 226.5,21.8 228.3,20.6 230.2,27.4 232,14.3 233.8,9.4 235.7,12.8 237.5,16.4 239.4,20 241.2,12.7 243,16.2 245,15.1 246.8,22 248.6,20.4 250.5,25.4 252.3,23 254.2,33.1 256,39.2', ink: 'one', thick: 2 },
+                { says: 'What you feel', at: [0, 117], look: 'quiet' },
+                { says: '-12%', at: [0, 138], look: 'large', tone: 'negative' },
+                { says: 'in 3 months', at: [0, 154], look: 'quiet' },
+                { says: 'What happened', at: [138, 117], look: 'quiet' },
+                { says: '+166%', at: [138, 138], look: 'large', tone: 'positive' },
+                { says: 'in 10 years', at: [138, 154], look: 'quiet' },
+              ],
+            },
+            line: 'The risk you control is your own reaction.',
+            lines: ['Six habits, and the usual counter to each:'],
+            rows: [
+              { name: 'Recency', second: 'Keep to your mix' },
+              { name: 'Fear of loss', second: 'Write the plan first' },
+              { name: 'Greed', second: 'Think in decades' },
+              { name: 'Overconfidence', second: 'Start from the index' },
+              { name: 'Home bias', second: 'Look past one country' },
+              { name: 'Seeking agreement', second: 'Ask who disagrees' },
+            ],
+            tryIt: { screen: 'plan-a-trade', does: 'write it before you go in', group: 'practice' },
+          },
+          {
+            kind: 'question',
+            line: 'Which habit lets the latest stretch stand for the whole?',
+            answers: [
+              { value: 'home', label: 'Home bias', why: 'That is holding nearly everything in one country.' },
+              { value: 'loss', label: 'Fear of loss', why: 'That is when losing $100 feels bigger than winning it.' },
+              { value: 'recency', label: 'Recency', why: 'Three bad months are a thin strip of ten years.' },
+            ],
+            right: 'recency',
+          },
+        ],
+        learned: 'You can name six habits and a counter for each.',
       },
     ],
   },
