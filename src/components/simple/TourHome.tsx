@@ -16,6 +16,7 @@ import type { MarketContextSnapshot } from '@/lib/market-context';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { isPriced } from '@/lib/portfolio-totals';
 import { SAMPLE_CURRENCY } from '@/lib/sample-book';
+import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
@@ -62,6 +63,7 @@ function DeviceNext({ data, ...shared }: { data: DashboardData } & NextShared) {
   const [waited, setWaited] = useState(false);
   const quotes = useSoloQuotes(data.signals, true);
   const limit = useOneNameLimit(null, true);
+  const currency = useDeviceCurrency(true);
   const splitHistory = useSplitHistory((kept?.watched ?? []).filter((item) => item.targetBuyPrice).map((item) => item.symbol));
   useEffect(() => {
     const read = () => setKept({ held: loadLocalHoldings(), watched: loadLocalWatchlist(), riskComfort: loadOnboardingSummary()?.riskComfort ?? null });
@@ -89,6 +91,7 @@ function DeviceNext({ data, ...shared }: { data: DashboardData } & NextShared) {
       watchedSymbols={(kept?.watched ?? []).map((item) => item.symbol)}
       signals={data.signals}
       fx={data.fx}
+      baseCurrency={currency ?? null}
       riskComfort={kept?.riskComfort ?? null}
       maxPositionPct={limit.own ? limit.pct : null}
     />

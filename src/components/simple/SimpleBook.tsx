@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import type { LocalQuotes } from '@/lib/local-dashboard';
-import { bookOf, convert, currencyOf, isPriced, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { bookOf, convert, currencyOf, isPriced, splitUnresolved, uniqueNames, type Book, type FxRates } from '@/lib/portfolio-totals';
 import { Notice } from '@/components/ScreenKit';
 import { PortfolioAgainstIndex } from '@/components/simple/PortfolioAgainstIndex';
 import { signedPct } from '@/lib/portfolio-first-card';
@@ -35,6 +35,18 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
 /** By the symbols alone, before a price has said its currency: anything listed outside the US has a suffix. The early script asks the same. */
 /** Something held is listed in the US, so the card keeps room for its chart (`canChartHome`). */
 const someInUsDollars = (rows: ReadonlyArray<{ symbol: string }>) => rows.some((row) => tradeCurrency(row.symbol) === 'USD');
+
+/**
+ * Whose rate a total in two currencies was worked out at, and the rate's day, for the card itself. Null when nothing in
+ * the total was converted. A rate with no source named says its day alone: a source is never filled in.
+ */
+export function bookRateLine(book: Pick<Book, 'note'>, fx: FxRates | null | undefined): string | null {
+  if (!fx || !book.note?.startsWith('Includes')) return null;
+  return fx.source ? `Rate, ${fx.asOf}: ${fx.source}.` : `Rate, ${fx.asOf}.`;
+}
+
+/** By the symbols alone: the book is in more than one currency, so its total will name a rate once it is read. */
+const inTwoCurrencies = (rows: ReadonlyArray<{ symbol: string }>) => new Set(rows.map((row) => tradeCurrency(row.symbol))).size > 1;
 
 /** The widget's card: the header row, and a body only when there is something to say. */
 function BookCard({ sub, sample = false, children }: { sub?: string; sample?: boolean; children?: ReactNode }) {
@@ -149,13 +161,17 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
     );
   }
 
+  // A book in two currencies, with a currency to total in and a rate read: its total will name the rate, so the line
+  // has its room from the first drawing and keeps it whatever the read gives.
+  const rateRoom = (data.baseCurrency ?? deviceCurrency) != null && !!data.fx && inTwoCurrencies(local?.length ? local : data.portfolio) ? ('room' as const) : null;
+
   if (reading) {
-    const waiting = (inUsDollars: boolean) => (
-      <PortfolioAgainstIndex head={null} total={null} holdings={null} inUsDollars={inUsDollars} account={false} waiting={localRead ? 'Reading prices for your portfolio' : 'Loading your portfolio'}>
+    const waiting = (inUsDollars: boolean, rate?: 'room' | null) => (
+      <PortfolioAgainstIndex head={null} total={null} rate={rate} holdings={null} inUsDollars={inUsDollars} account={false} waiting={localRead ? 'Reading prices for your portfolio' : 'Loading your portfolio'}>
         {priorRows.length ? <PriorPrices rows={priorRows} refreshing={refreshing} /> : null}
       </PortfolioAgainstIndex>
     );
-    if (localRead || !soloMode) return waiting(someInUsDollars(local?.length ? local : data.portfolio));
+    if (localRead || !soloMode) return waiting(someInUsDollars(local?.length ? local : data.portfolio), rateRoom);
     // Only this browser knows what is held, so each card is sent and the early script's word picks one before the first paint.
     return (
       <>
@@ -187,6 +203,7 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
         sample={sample}
         account={data.mode === 'supabase'}
         holdings={holdings}
+        rate={rateRoom}
         waiting={reading ? 'Still reading prices' : undefined}
         head={{
           label: sample ? 'A sample portfolio' : 'Your portfolio',
@@ -245,6 +262,7 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
             }
           : { label: sample ? 'A sample portfolio' : name, value: formatWholeCurrency(book.value, book.currency), line: { figure: 'Latest move not known' } }
       }
+      rate={bookRateLine(book, data.fx) ?? rateRoom}
       total={{
         value: change || part ? formatWholeCurrency(book.value, book.currency) : 'Open portfolio',
         // A holding left out of the total is counted here, and named on Portfolio.

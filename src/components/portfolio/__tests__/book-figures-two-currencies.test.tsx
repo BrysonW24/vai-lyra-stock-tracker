@@ -52,6 +52,20 @@ it('does not say a currency is left out of the total when it has a total of its 
   expect(total).not.toContain('Not in this total');
 });
 
+it('credits the map to the feeds its prices came from, not always to one', () => {
+  read.actions = null;
+  const draw = (cba: object) => {
+    const book = [{ ...held('CBA.AX', 'AUD', 505), ...cba }, held('NVDA', 'USD', 300)];
+    const { container } = render(<PortfolioView data={{ ...data, portfolio: book, fx: { asOf: '23 Dec', usdPer: { AUD: 0.5 } }, baseCurrency: 'AUD' } as unknown as DashboardData} firstView />);
+    return container.querySelector('[data-holdings-map]')!.textContent!;
+  };
+  expect(draw({})).toContain('Prices: Yahoo Finance');
+  cleanup();
+  // An Australian close read from another feed is named beside Yahoo, as the page's foot names it.
+  const two = draw({ priceSource: 'EODHD' });
+  expect(two).toContain('Prices: Yahoo Finance and EODHD');
+});
+
 it("dates the map's moves as Step by step does, and calls no session open when only one market's is", () => {
   read.actions = null;
   const draw = (nvda: object) => {

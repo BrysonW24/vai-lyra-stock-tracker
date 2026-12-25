@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Clock, SlidersHorizontal } from 'lucide-react';
+import { HandsOver } from '@/components/HandsOver';
 import { HoldingDividends } from '@/components/portfolio/DividendsPanel';
 import { HoldingTradesRow } from '@/components/portfolio/HoldingTrades';
 import { Action, HeadlineFigure, IconTile, Notice, SampleTag, TextAction, type FigureLine } from '@/components/ScreenKit';
@@ -248,9 +249,12 @@ export function HoldingPage({
         ) : null}
         {onRemove ? (
           <>
-            <Action wide quiet className={button} href="/holdings">
-              <span>Edit <span className="sr-only">{symbol}</span></span>
-            </Action>
+            {/* The holdings page opens this holding's own form, not the list. */}
+            <HandsOver to="edit-holding" symbol={symbol}>
+              <Action wide quiet className={button} href="/holdings">
+                <span>Edit <span className="sr-only">{symbol}</span></span>
+              </Action>
+            </HandsOver>
             <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>
               <span>Remove <span className="sr-only">{symbol}</span></span>
             </Action>

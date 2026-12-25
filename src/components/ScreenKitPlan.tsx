@@ -30,7 +30,8 @@ const holds = (share: number, figure: string) => share >= Math.max(SIDE_HOLDS_FI
  * A plan on one price line: a dot for the stop, the buy and the target, each in its true place between the
  * two ends, with its word and price under it. The side from the stop to the buy is shaded as the loss and
  * the side from the buy to the target as the gain, each with its figure printed in it (`loss`, `gain`). A
- * side too narrow for its figure prints it under the picture. `costs` is the price that covers the cost of
+ * side too narrow for its figure prints it under the picture. When costs use up the gain, `gainIsLoss` draws
+ * that side, its figure and the target's dot in the loss colour, so green never sits on a minus. `costs` is the price that covers the cost of
  * buying and selling: a tick on the line, and its words as a key under it.
  *
  * With no target the line runs as far past the buy as the stop is before it, and that side is not shaded;
@@ -52,6 +53,7 @@ export function PlanLine({
   costs,
   loss,
   gain,
+  gainIsLoss = false,
   label,
 }: {
   buy: PlanPrice;
@@ -60,6 +62,8 @@ export function PlanLine({
   costs?: PlanPrice | null;
   loss?: string;
   gain?: string;
+  /** The figure at the target is below nought once costs are counted. */
+  gainIsLoss?: boolean;
   label: string;
 }) {
   if (!usable(buy)) return null;
@@ -80,7 +84,7 @@ export function PlanLine({
   const before = `calc(${Number((at * 100).toFixed(1))}% + ${Number((LINE_INSET - 2 * LINE_INSET * at - WORDS_APART).toFixed(1))}px - ${half}ch)`;
   const words = 'whitespace-nowrap';
   const dot = 'absolute top-full h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full';
-  const outside = [below && loss && !lossInside ? { key: 'loss', text: `${loss} at the stop`, tone: 'bg-negative' } : null, above && gain && !gainInside ? { key: 'gain', text: `${gain} at the target`, tone: 'bg-positive' } : null].filter((item) => item !== null);
+  const outside = [below && loss && !lossInside ? { key: 'loss', text: `${loss} at the stop`, tone: 'bg-negative' } : null, above && gain && !gainInside ? { key: 'gain', text: `${gain} at the target`, tone: gainIsLoss ? 'bg-negative' : 'bg-positive' } : null].filter((item) => item !== null);
   return (
     <div data-plan-line>
       <div role="img" aria-label={label}>
@@ -92,7 +96,7 @@ export function PlanLine({
               </span>
             ) : null}
             {above ? (
-              <span data-plan-side="gain" className="absolute inset-y-0 right-0 grid place-items-center overflow-hidden whitespace-nowrap bg-positive-tint text-small font-semibold tabular-nums text-positive" style={{ width: percent(1 - at) }}>
+              <span data-plan-side="gain" className={`absolute inset-y-0 right-0 grid place-items-center overflow-hidden whitespace-nowrap text-small font-semibold tabular-nums ${gainIsLoss ? 'bg-negative-tint text-negative-soft' : 'bg-positive-tint text-positive'}`} style={{ width: percent(1 - at) }}>
                 {gainInside ? <span data-plan-figure>{gain}</span> : null}
               </span>
             ) : null}
@@ -100,7 +104,7 @@ export function PlanLine({
             {tick === null ? null : <span data-plan-costs className="absolute bottom-[-2px] top-[-4px] w-[2px] bg-accent" style={{ left: percent(tick) }} />}
             {below ? <span data-plan-dot="stop" className={`${dot} bg-negative`} style={{ left: '0%' }} /> : null}
             <span data-plan-dot="buy" className={`${dot} bg-ink`} style={{ left: percent(at) }} />
-            {above ? <span data-plan-dot="target" className={`${dot} bg-positive`} style={{ left: '100%' }} /> : null}
+            {above ? <span data-plan-dot="target" className={`${dot} ${gainIsLoss ? 'bg-negative' : 'bg-positive'}`} style={{ left: '100%' }} /> : null}
           </div>
         </div>
         <div data-plan-words className="mt-[8px] grid text-small leading-[1.35] text-ink-3" style={{ gridTemplateColumns: `minmax(max-content, ${before}) max-content minmax(max-content, 1fr)`, columnGap: WORDS_APART }}>
@@ -146,19 +150,51 @@ export function PlanLine({
   );
 }
 
-/** One fill of a `RangeBar`: its share of the track (0 to 1) and its look. `quiet` is what is already there, `accent` what is being added. */
-export type RangeFill = { name: string; share: number; tone: 'quiet' | 'accent' };
+/**
+ * One fill of a `RangeBar`: its share of the track (0 to 1) and its look. `quiet` is what is already there, `accent` what
+ * is being added, `blue` how far along, and `own` the first series colour (what happened, against a mark for what was
+ * expected). `positive` and `negative` are a gain and a loss, whose words beside the bar say which.
+ */
+export type RangeFill = {
+  name: string;
+  share: number;
+  tone: keyof typeof FILL;
+  /** Its share in words, bold after its name in the key ("CBA.AX 38%"). A fill with one is in the key even when it is the only fill. */
+  figure?: string;
+};
 
-const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent' } as const;
+const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent', blue: 'bg-blue', own: 'bg-series-1', positive: 'bg-positive', negative: 'bg-negative' } as const;
+const RANGE_KEYS = 'flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2';
+
+/** One entry of a bar's key: the fill's colour, or the mark's line when there is no `tone`. */
+function RangeEntry({ name, figure, tone }: { name: string; figure?: string; tone?: RangeFill['tone'] }) {
+  return (
+    <span className="inline-flex min-h-[24px] items-center gap-[6px]">
+      <span aria-hidden className={tone ? `h-[10px] w-[10px] shrink-0 rounded-full ${FILL[tone]}` : 'h-[14px] w-[2px] shrink-0 bg-ink'} />
+      {name}
+      {figure ? <>{' '}<b className="font-semibold tabular-nums text-ink">{figure}</b></> : null}
+    </span>
+  );
+}
 
 /**
- * A share on a track, as the kit's range rows: fills laid end to end from the left, and an ink mark where a
- * limit sits (`mark.at`, 0 to 1). A fill that is drawn is at least 2px wide, and the fills stop at the end of the track. Under it, a key: each fill's name
- * with its colour when there are two or more, then the mark's name ("Limit 10%"). With no fills it draws the
- * empty track and no key, for a share that is not known: the caller says why. `label` is what a screen
- * reader hears.
+ * A share on a track, as the kit's range rows: fills laid end to end from the left, and an ink mark where a limit sits
+ * (`mark.at`, 0 to 1, with a `figure` of its own if it has one). A fill that is drawn is at least 2px wide, and the fills
+ * stop at the end of the track. Under it, a key: each fill's name with its colour when there are two or more, then the
+ * mark's name ("Limit 10%"). With no fills it draws the empty track and no key, for a share that is not known: the
+ * caller says why. `mark.known` keeps the mark there, where nothing has filled the track yet but the mark is known.
+ *
+ * `label` is what a screen reader hears of the track. The key is plain text outside it, as under `PlanLine`. `bare`
+ * leaves the key out, for several bars that share one `RangeKey`, and a mark with no name has none. `head` is a name and
+ * its figure over the track ("Since 23 Jun", "A$5,100").
  */
-export function RangeBar({ fills, mark, label }: { fills: RangeFill[]; mark?: { at: number; name: string } | null; label: string }) {
+export function RangeBar({ fills, mark, label, bare = false, head }: {
+  fills: RangeFill[];
+  mark?: { at: number; name?: string; figure?: string; known?: boolean } | null;
+  label: string;
+  bare?: boolean;
+  head?: { name: string; figure: string };
+}) {
   const shown = fills.filter((fill) => Number.isFinite(fill.share) && fill.share > 0);
   let from = 0;
   const placed = shown.map((fill) => {
@@ -166,10 +202,16 @@ export function RangeBar({ fills, mark, label }: { fills: RangeFill[]; mark?: { 
     from += fill.share;
     return { ...fill, start, width: Math.min(1, from) - start };
   });
-  const marked = shown.length > 0 && mark && Number.isFinite(mark.at) && mark.at >= 0 && mark.at <= 1 ? mark : null;
+  const marked = mark && (shown.length > 0 || mark.known) && Number.isFinite(mark.at) && mark.at >= 0 && mark.at <= 1 ? mark : null;
+  const keyed = placed.length > 1 ? placed : placed.filter((fill) => fill.figure);
   return (
-    <div role="img" aria-label={label} data-range-bar>
-      <div className="relative h-[8px] rounded-full bg-well">
+    <div data-range-bar>
+      {head ? (
+        <p data-range-head className="mb-[8px] flex flex-wrap items-baseline justify-between gap-x-[12px] text-sub text-ink-2">
+          {head.name} <span className="font-semibold tabular-nums text-ink">{head.figure}</span>
+        </p>
+      ) : null}
+      <div role="img" aria-label={label} className="relative h-[8px] rounded-full bg-track">
         {placed.map((fill, order) => (
           <span
             key={fill.name}
@@ -180,25 +222,23 @@ export function RangeBar({ fills, mark, label }: { fills: RangeFill[]; mark?: { 
         ))}
         {marked ? <span data-range-mark className="absolute bottom-[-5px] top-[-5px] ml-[-1px] w-[2px] bg-ink" style={{ left: percent(marked.at) }} /> : null}
       </div>
-      {marked || placed.length > 1 ? (
-        <p className="mt-[6px] flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
-          {placed.length > 1
-            ? placed.map((fill) => (
-                <span key={fill.name} className="inline-flex min-h-[24px] items-center gap-[6px]">
-                  <span className={`h-[10px] w-[10px] shrink-0 rounded-full ${FILL[fill.tone]}`} />
-                  {fill.name}
-                </span>
-              ))
-            : null}
-          {marked ? (
-            <span className="inline-flex min-h-[24px] items-center gap-[6px]">
-              <span className="h-[14px] w-[2px] shrink-0 bg-ink" />
-              {marked.name}
-            </span>
-          ) : null}
+      {!bare && (marked?.name || keyed.length > 0) ? (
+        <p className={`mt-[6px] ${RANGE_KEYS}`}>
+          {keyed.map((fill) => <RangeEntry key={fill.name} name={fill.name} figure={fill.figure} tone={fill.tone} />)}
+          {marked?.name ? <RangeEntry name={marked.name} figure={marked.figure} /> : null}
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** One key for several `RangeBar`s that mean the same thing: what the fill is, where there is one, and what the mark is. */
+export function RangeKey({ fill, mark }: { fill?: Pick<RangeFill, 'name' | 'tone'>; mark: string }) {
+  return (
+    <p data-range-key className={RANGE_KEYS}>
+      {fill ? <RangeEntry name={fill.name} tone={fill.tone} /> : null}
+      <RangeEntry name={mark} />
+    </p>
   );
 }
 

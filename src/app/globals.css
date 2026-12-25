@@ -583,6 +583,7 @@ html:not([data-setup~='skip-strategy']) [data-setup-if='skip-strategy'],
 html:not([data-setup~='skip-capital']) [data-setup-if='skip-capital'],
 html[data-setup~='holds'] [data-setup-unless~='holds'],
 html[data-setup~='away'] [data-setup-unless~='away'],
+html[data-setup~='telegram-away'] [data-setup-unless~='telegram-away'],
 html[data-setup~='set-up'] [data-setup-unless~='set-up'],
 html[data-setup~='basics'] [data-setup-unless~='basics'],
 html[data-setup~='finished'] [data-setup-unless~='finished'],
@@ -596,6 +597,13 @@ html[data-setup~='names'] [data-setup-closes] > :not(summary) {
 }
 /* A Home cell that holds only a card for someone who owns something takes no room, and no gap, for anyone else. */
 html:not([data-setup~='holds']) [data-widget]:has(> [data-setup-if='holds']:only-child) {
+  display: none !important;
+}
+/*
+ * Home's place for the Telegram card goes with it, so it leaves no gap. A rule of its own: a browser that cannot read
+ * :has (Safari before 15.4) drops the whole rule it is in, and must not lose the list above with it.
+ */
+html[data-setup~='telegram-away'] [data-widget]:has(> [data-setup-unless~='telegram-away']) {
   display: none !important;
 }
 html[data-setup~='names'] [data-setup-closes] > summary > svg {

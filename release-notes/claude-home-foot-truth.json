@@ -1,9 +1,0 @@
-{
-  "title": "Home's foot line says what is true",
-  "highlights": [
-    "When US and Australian shares closed on different days, the bottom of Home now names each market's close.",
-    "It names a closed market's day while the other market is still open.",
-    "It always says the scores are Lyra's, and names every source of a price on the page, including the sample's on Look around."
-  ],
-  "bump": "patch"
-}

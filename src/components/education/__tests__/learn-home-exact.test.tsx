@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-/** Learn, as learn-home.html draws it: Back and the title, today's lesson with its journey, the tracks, the reference rows, the closing line. */
+/** Learn, as learn-home-v3.html draws it: today's lesson with its picture and one button, the week, the tracks, the reference rows, the closing line. */
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
@@ -19,8 +20,8 @@ import LearningPathPage from '@/app/education/path/page';
 import { ProgressScreen } from '@/components/education/LearnProgressViews';
 import { EDUCATION_MODULES } from '@/lib/education';
 import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
-import { LEARN_PROGRESS_KEY } from '@/lib/learn-progress';
-import { TRACKS } from '@/lib/lessons';
+import { LEARN_PROGRESS_KEY, localDay } from '@/lib/learn-progress';
+import { LESSON_COUNT, TRACKS } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(installMemoryStorage);
@@ -29,31 +30,76 @@ afterEach(cleanup);
 const icons = (root: Element) => Array.from(root.querySelectorAll('svg.lucide')).map((svg) => [...svg.classList].find((name) => name.startsWith('lucide-') && name !== 'lucide'));
 const open = async () => render(<>{await EducationPage({ searchParams: Promise.resolve({}) })}</>);
 
-describe('Learn, as learn-home.html draws it', () => {
-  it('opens on Back and "Guides", the name the menu shows, with no line under the title', async () => {
+describe('Learn, as learn-home-v3.html draws it', () => {
+  it('opens on Back and "Guides", the name the menu shows, with only the day under it', async () => {
     const { container } = await open();
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
     const title = screen.getByRole('heading', { level: 1 });
     expect(title.textContent).toBe('Guides');
+    expect(container.textContent).toMatch(/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} \p{Lu}\p{Ll}+/u);
     expect(container.textContent).not.toContain('Continue a lesson or look up a term.');
     expect(container.textContent).not.toContain('Your learning path');
   });
 
-  it('puts today\'s lesson first: the label, the title, its track, the journey and the one gradient button', async () => {
+  it('puts today\'s lesson first: the label, the title, its track, its picture and the one gradient button', async () => {
     const { container } = await open();
     const today = screen.getByRole('region', { name: "Today's lesson" });
     expect(container.querySelector('section')).toBe(today);
     expect(within(today).getByText(`Today · ${TRACKS[0]!.lessons[0]!.minutes} minutes`)).toBeTruthy();
     expect(within(today).getByRole('heading', { level: 2 }).textContent).toBe('What a share is');
     expect(within(today).getByText('Lyra itself · lesson 1 of 6')).toBeTruthy();
-    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: lesson one, What a share is, is next, five to come');
-    const start = within(today).getByRole('link', { name: "Start today's lesson" });
+    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe("Harbour Bakery's made-up share price, rising unevenly from $8 to $12 over five years");
+    expect(within(today).getByText('A made-up company')).toBeTruthy();
+    const start = within(today).getByRole('link', { name: 'Start lesson 1' });
     expect(start.getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
     expect(start.className).toContain('min-h-11');
     expect(container.querySelectorAll('[class*="lyra-brand-gradient"]')).toHaveLength(1);
   });
 
-  it('lists the tracks with a tile, the count, the bar, and Done for a finished one', async () => {
+  it('puts the week under it, with how many of the written lessons are done', async () => {
+    const day = localDay(new Date());
+    window.localStorage.setItem(LEARN_PROGRESS_KEY, JSON.stringify({ v: 1, done: { 'lyra-itself/1': day, 'lyra-itself/2': day, 'lyra-itself/3': day } }));
+    await open();
+    const week = screen.getByRole('region', { name: 'This week' });
+    expect(within(week).getByRole('img').getAttribute('aria-label')).toMatch(/^1 day this week/);
+    const row = within(week).getByRole('link');
+    expect(row.textContent).toBe(`3 of ${LESSON_COUNT} lessons learnedYour progress`);
+    expect(row.getAttribute('href')).toBe('/education/progress');
+    // Lesson 4 has no picture of its own, so its place in the track is drawn; the button is no longer lesson 1's.
+    const today = screen.getByRole('region', { name: "Today's lesson" });
+    expect(within(today).getByRole('img').getAttribute('aria-label')).toMatch(/^Lyra itself: three lessons done, lesson four, /);
+    expect(within(today).getByRole('link', { name: "Start today's lesson" }).getAttribute('href')).toBe('/education/lesson/lyra-itself/4');
+    expect(screen.getAllByRole('region').map((card) => card.getAttribute('aria-label'))).toEqual(["Today's lesson", 'This week', 'Tracks', 'Look something up']);
+  });
+
+  it('says so when this device will not give its progress, shows no count, and every track still opens', async () => {
+    const blocked = vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    await open();
+    expect(screen.getByText('Your progress could not be read just now')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: "Today's lesson" })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'This week' })).toBeNull();
+    const tracks = within(screen.getByRole('region', { name: 'Tracks' })).getAllByRole('link');
+    expect(tracks.map((track) => track.textContent)).toEqual(TRACKS.map((track) => track.title));
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    blocked.mockRestore();
+  });
+
+  it('holds each card at its height before this device is read, and shows nobody a lesson or a count yet', async () => {
+    const html = renderToString(<>{await EducationPage({ searchParams: Promise.resolve({}) })}</>);
+    const page = document.createElement('div');
+    page.innerHTML = html;
+    document.body.append(page);
+    expect(page.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(0);
+    expect(within(page).getByRole('status').textContent).toBe('Reading your progress on this device');
+    // The cards are there for their height only: a screen reader finds none of them, and the reference rows are open.
+    expect(within(page).getAllByRole('region').map((card) => card.getAttribute('aria-label'))).toEqual(['Look something up']);
+    expect(within(page).queryByRole('link', { name: /lesson/ })).toBeNull();
+    page.remove();
+  });
+
+  it('lists the tracks as tiles with a step a lesson, the count, and Done for a finished one', async () => {
     const [first] = TRACKS;
     window.localStorage.setItem(LEARN_PROGRESS_KEY, JSON.stringify({ v: 1, done: Object.fromEntries(first!.lessons.map((_, i) => [`${first!.id}/${i + 1}`, '2026-12-16'])) }));
     await open();
@@ -61,20 +107,16 @@ describe('Learn, as learn-home.html draws it', () => {
     expect(within(tracks).getByRole('heading', { level: 2 }).textContent).toBe('Tracks');
     const rows = within(tracks).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual(TRACKS.map((t) => `/education/tracks/${t.id}`));
-    expect(icons(rows[0]!)).toEqual(['lucide-compass']);
-    await waitFor(() => expect(rows[0]!.textContent).toBe(`${first!.title}${first!.lessons.length} of ${first!.lessons.length} lessonsDone`));
-    expect((rows[0]!.querySelector('[aria-hidden] > span') as HTMLElement).style.width).toBe('100%');
-    // A track not finished ends on its arrow, its bar at its share.
-    expect(rows[1]!.textContent).not.toContain('Done');
-    expect(icons(rows[1]!)).toEqual(['lucide-network', 'lucide-chevron-right']);
+    expect(rows.map((row) => row.textContent)).toEqual(TRACKS.map((t, i) => (i === 0 ? `${t.title}${t.lessons.length} of ${t.lessons.length}Done` : `${t.title}0 of ${t.lessons.length}`)));
+    expect(rows.map((row) => row.querySelectorAll('[data-part]').length)).toEqual(TRACKS.map((t) => t.lessons.length));
   });
 
-  it('keeps Practice, Your progress, the Glossary and All topics as rows, with the counts at the end', async () => {
+  it('keeps Practice, Your progress, the Glossary and All topics as rows, with the counts under the names', async () => {
     await open();
     const rows = within(screen.getByRole('region', { name: 'Look something up' })).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual(['/education/practice', '/education/progress', '/education/glossary', '/education/topics']);
     expect(rows.map((row) => icons(row)[0])).toEqual(['lucide-circle-play', 'lucide-trophy', 'lucide-book', 'lucide-list']);
-    await waitFor(() => expect(rows[1]!.textContent).toBe('Your progress0 lessons'));
+    await waitFor(() => expect(rows[1]!.textContent).toBe(`Your progress0 of ${LESSON_COUNT} lessons`));
     expect(rows[2]!.textContent).toBe(`Glossary${GLOSSARY_TERM_COUNT} terms`);
     expect(rows[3]!.textContent).toBe(`All topics${EDUCATION_MODULES.length}`);
   });
@@ -102,8 +144,10 @@ describe('the beginner walkthrough, one tap from Home (ruling, 21 Dec)', () => {
   it('opens Your learning path there with the walkthrough open, and Back goes back the way the reader came', async () => {
     window.history.replaceState(null, '', '/education/path?track=beginner');
     render(<>{await LearningPathPage()}</>);
-    const walk = await screen.findByRole('button', { name: /Hide walkthrough/ });
-    expect(walk.getAttribute('aria-expanded')).toBe('true');
+    // The walkthrough is already showing: its own title is on the page, under the row that opens it.
+    expect(await screen.findByRole('heading', { level: 2, name: 'Learn the basics' })).toBeTruthy();
+    // As main's button said it was open, the row says so: an open details element.
+    expect(screen.getByText('Beginner walkthrough').closest('details')!.open).toBe(true);
     // The page's own Back, before its title, is a button that goes back (to Home, here), not a fixed
     // link to Your progress. The walkthrough below has a Back of its own for its steps.
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
@@ -124,16 +168,14 @@ describe('Your learning path, one tap from Your progress', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your learning path');
     expect(screen.queryByRole('heading', { level: 2, name: 'Your learning path' })).toBeNull();
     expect(screen.getAllByRole('button', { pressed: undefined }).filter((b) => b.hasAttribute('aria-pressed')).map((b) => b.textContent?.replace(' · you', ''))).toEqual(['Beginner', 'Intermediate', 'Advanced']);
-    expect(screen.getByRole('button', { name: /Start the beginner walkthrough/i })).toBeTruthy();
+    expect(screen.getByText('Beginner walkthrough').closest('details')).toBeTruthy();
   });
 
-  it('keeps Start the beginner walkthrough to one line on a phone, and 44px on touch (GAPS row 88)', async () => {
+  it('names the walkthrough in a row of its own and says how many cards it has (learn-path-v3.html)', async () => {
     render(<>{await LearningPathPage()}</>);
-    const walk = screen.getByRole('button', { name: 'Start the beginner walkthrough' });
-    // Capitals with wide letter spacing wrapped it at 320 and 375; sentence case at 12px fits.
-    expect(walk.className).not.toMatch(/(^|\s)uppercase(\s|$)/);
-    expect(walk.className).not.toMatch(/tracking-/);
-    expect(walk.className).toContain('text-xs');
-    expect(walk.className).toContain('[@media(pointer:coarse)]:min-h-11');
+    const walk = screen.getByText('Beginner walkthrough').closest('details')!;
+    expect(walk.querySelector('summary')!.textContent).toMatch(/\d+ cards/);
+    // Shut until asked for, and it says so, as main's button did with aria-expanded.
+    expect(walk.open).toBe(false);
   });
 });

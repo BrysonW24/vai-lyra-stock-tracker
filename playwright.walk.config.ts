@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 import signedIn from './playwright.signed-in.config';
 
 /**
- * No dead ends: follows every link and presses every button (tests/walk). It uses the build, the
+ * No dead ends: follows every link and presses every button (tests/walk), in Chromium and in Safari's engine. It uses the build, the
  * stand-in and the server of the signed-in pictures (playwright.signed-in.config.ts), so no real account, secret or
  * database is involved. See .github/workflows/no-dead-ends.yml.
  */
@@ -22,5 +22,9 @@ export default defineConfig({
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     { name: 'laptop', use: { ...devices['Desktop Chrome'] } },
+    // The same walk in WebKit, Safari's engine. It has no clipboard permission to grant, and asking for one is an error
+    // there, so these two ask for none. The workflow looks for these names: keep them as written.
+    { name: 'phone-safari', use: { ...devices['iPhone 15'], permissions: [] } },
+    { name: 'laptop-safari', use: { ...devices['Desktop Safari'], permissions: [] } },
   ],
 });

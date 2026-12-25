@@ -9,8 +9,7 @@ import { SpanSwitch } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { SKELETON } from '@/components/phone/Figure';
 import type { ClosesRange } from '@/lib/market/daily-closes';
-import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
-import { inAustralianDollars, type InAustralianDollars } from '@/lib/market/in-australian-dollars';
+import { inAustralianDollars, rateFacts, type InAustralianDollars } from '@/lib/market/in-australian-dollars';
 import { canChartHome, canDrawYou, YOUR_LABELS, youCard, type YouCard } from '@/lib/portfolio-first-card';
 import { rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -69,27 +68,12 @@ function cardFor(holdings: PortfolioHolding[], { market, closes, actions }: Read
   return { card: youCard(inAud.holdings, inAud.market, inAud.closes, inAud.actions, span, YOUR_LABELS, 'AUD'), inAud };
 }
 
-const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
 /** What the opened card says of the money both lines are in, and of the rates when there are any. */
 function moneyFacts(inAud: InAustralianDollars | undefined): string[] {
   if (!inAud) return ['Both lines are in US dollars.', 'Daily closes: Yahoo Finance.'];
-  const other = inAud.leftOut.filter(({ why }) => why === 'currency').map(({ symbol }) => symbol);
-  const unrated = inAud.leftOut.filter(({ why }) => why === 'rate').map(({ symbol }) => symbol);
-  return [
-    "Both lines are in Australian dollars, each day at that day's exchange rate.",
-    // The bank is shut on some days New York is open, so the rate's day is said as the index's only when it is.
-    ...(inAud.valuedOn
-      ? [inAud.valuedOn.published === inAud.valuedOn.day
-          ? `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the day the ${INDEX} last closed.`
-          : `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the last one published before the ${INDEX} closed on ${shortDay(inAud.valuedOn.day)}.`]
-      : []),
-    ...(other.length ? [`Left out, priced in another currency: ${[...new Set(other)].join(', ')}.`] : []),
-    ...(unrated.length ? [`Left out, with no exchange rate for a day of its own: ${[...new Set(unrated)].join(', ')}.`] : []),
-    'Daily closes: Yahoo Finance.',
-    `Exchange rates: ${RATES_CREDIT.name}.`,
-    `${RATES_CREDIT.worked}.`,
-  ];
+  const said = rateFacts(inAud, INDEX);
+  // Whose closes, then whose rates: the last two lines of the rate's own facts are its credit.
+  return [...said.slice(0, -2), 'Daily closes: Yahoo Finance.', ...said.slice(-2)];
 }
 
 /**
@@ -103,7 +87,7 @@ function moneyFacts(inAud: InAustralianDollars | undefined): string[] {
  * The line is for holdings that are all in US dollars. Any other needs each day's exchange rate to be set against a US
  * index, and that history is not read yet, so those holdings get a sentence in the chart's place and no switch.
  */
-export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false, head, total, holdings, inUsDollars = true, account, waiting, children }: {
+export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false, head, total, rate, holdings, inUsDollars = true, account, waiting, children }: {
   /** What the card is called: Look around's sample says it is one. */
   name?: string;
   /** Look around's sample: nobody holds it, so it has no line of its own, as on Portfolio. */
@@ -115,6 +99,9 @@ export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false,
   children?: ReactNode;
   /** The total's row. Null while it is being read: the row still opens Portfolio. */
   total: { value: string; second: string } | null;
+  /** Whose exchange rate the total and its move use, and its day, when one was used: on the view, never behind a press.
+   *  'room' keeps the line's place while a book that will need it is being read, so nothing moves when it arrives. */
+  rate?: string | 'room' | null;
   /** What the picture is of. Null while they are being read. */
   holdings: PortfolioHolding[] | null;
   /** While `holdings` is null: whether they are all in US dollars, so the card keeps the room it will need. */
@@ -190,6 +177,8 @@ export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false,
       <ul className="border-t border-line px-[16px]">
         <PlainRow tall chevron href="/portfolio" name={total?.value ?? 'Open portfolio'} second={total?.second ?? '\u00a0'} />
       </ul>
+      {/* Room for two lines from the first drawing: the line is one on a laptop and two on a phone. */}
+      {rate ? <p data-total-rate aria-hidden={rate === 'room' || undefined} className="min-h-[44px] px-[16px] pb-[12px] text-xs leading-[16px] text-ink-3">{rate === 'room' ? '\u00a0' : rate}</p> : null}
       {children ? <div className="space-y-[4px] px-[16px] pb-[12px] empty:hidden">{children}</div> : null}
     </section>
   );

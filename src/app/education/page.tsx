@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { Action } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { LookSomethingUp } from '@/components/education/LookSomethingUp';
-import { TodayCard, TracksCard } from '@/components/education/LearnProgressViews';
+import { LearnHome, TodayLine } from '@/components/education/LearnHome';
 import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { getDashboardData } from '@/lib/data';
 import { EDUCATION_MODULES, getModuleHref } from '@/lib/education';
@@ -13,8 +14,8 @@ export const metadata = { title: 'Guides' };
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * Guides (learn-home.html, titled with the menu's name: the name you tap is the name you land on,
- * ruling 21 Dec): today's lesson with its track's journey and one button, the tracks with their
+ * Guides (learn-home-v3.html, titled with the menu's name: the name you tap is the name you land on,
+ * ruling 21 Dec): today's lesson with its picture and one button, the week, the tracks with their
  * progress, then the reference pages as rows, and the line that lessons never say buy or sell.
  * The levels, each level's topics and the beginner walkthrough are Your learning path
  * (/education/path), opened from the Level row on Your progress. Older links still land: #glossary
@@ -31,11 +32,12 @@ export default async function EducationPage({ searchParams }: Props) {
 
   return (
     <AppShell data={data}>
-      <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)] gap-[12px] pb-28 xl:pb-6">
-        <PageHeader title="Guides" backFallback="/" />
-        <TodayCard />
-        <TracksCard />
-        <LookSomethingUp glossaryCount={GLOSSARY_TERM_COUNT} topicCount={EDUCATION_MODULES.length} />
+      <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)] gap-[12px] pb-28 xl:max-w-[1160px] xl:pb-6">
+        <PageHeader title="Guides" sub={<TodayLine />} backFallback="/" />
+        <LearnHome>
+          <LookSomethingUp glossaryCount={GLOSSARY_TERM_COUNT} topicCount={EDUCATION_MODULES.length} />
+        </LearnHome>
+        <Action quiet wide href="/education/tracks">Lessons in pictures</Action>
         <p className="px-[6px] text-center text-xs leading-[1.6] text-ink-3">
           <Sentences plain headline="Lessons teach how to think." lines={['Lyra never says buy or sell.']} />
         </p>

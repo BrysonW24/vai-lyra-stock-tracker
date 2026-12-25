@@ -65,6 +65,13 @@ const MONITORED = [
   // One ~120-byte row per copy of a scheduled read (migration 127, applied by hand): friends and accounts x 2 reads a day.
   // The next firing of the same slot is its only reader, so a row is spent after a day; nothing prunes it yet.
   { table: 'read_claims', ageColumn: 'claimed_at', horizonDays: 3, budgetMb: 5, prunedBy: 'none', awaitingApply: true, feeds: 'the next firing of the same read slot, so no copy is sent twice' },
+  // The database's copy of each published market read (migration 147, applied by hand): one row of a few KB per US
+  // session, about 250 a year. The Updates page reads the newest one, and only when the shared store does not answer.
+  { table: 'published_reads', ageColumn: 'saved_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'the Updates page and /api/updates/latest, when the shared store does not answer' },
+  // The facts each market read is written from (migration 152, applied by hand): one row of about 60 KB per US
+  // session. The app deletes rows more than 30 days older than the session it saves, so about 22 rows are held.
+  // Read only when the shared store does not answer, or answers and holds nothing for a session.
+  { table: 'published_read_facts', ageColumn: 'saved_at', horizonDays: 30, budgetMb: 5, prunedBy: 'the app, at each save (src/lib/updates/saved-facts.ts)', awaitingApply: true, feeds: 'the facts route, the publish check and the Updates page figures, when the shared store does not answer' },
   // Market moves worth a look, a few hundred rows a year. Migration 080 is applied by hand.
   // Nightly dividend history (migration 094, applied by hand): a few rows per name per year.
   { table: 'dividends', ageColumn: 'ex_date', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'dividend dates and amounts, each with its source and time read' },
@@ -139,6 +146,11 @@ const MONITORED = [
   { table: 'scout_theme_days', ageColumn: 'day', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'nothing yet - whether a theme is louder than usual, once the theme page is approved' },
   // Two ids a row, one for each counted feed that listed a story; goes with the story at 90 days (on delete cascade).
   { table: 'scout_story_feeds', ageColumn: 'listed_at', horizonDays: 90, budgetMb: 5, prunedBy: 'worker (scout nightly prune, with its story)', awaitingApply: true, feeds: 'the nightly count per feed (scout_theme_days)' },
+  // Stories that name a company, per counted feed per day (migration 150, applied by hand): up to 5 rows a day, each a
+  // small map of symbol to count, ~1,800 a year (under 2 MB). Kept: the usual week is worked from it, and it outlives the stories.
+  { table: 'scout_company_days', ageColumn: 'day', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'News this week on a stock page: this week against the usual week' },
+  // One row a counted story: the companies it names. Goes with the story at 90 days (on delete cascade).
+  { table: 'scout_story_companies', ageColumn: 'counted_at', horizonDays: 90, budgetMb: 5, prunedBy: 'worker (scout nightly prune, with its story)', awaitingApply: true, feeds: "the week's list of stories under News this week" },
   // KEEP (audited - no safe finite horizon): findings/graph project events with no age bound,
   // and portfolio/watchlist threshold dedupe keys are date-less and holding-lifetime. Held
   // deliveries must live until released. All three are tiny.

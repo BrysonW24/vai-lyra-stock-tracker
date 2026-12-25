@@ -208,7 +208,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     onClick: () => {
       close();
       window.dispatchEvent(new CustomEvent(WATCHLIST_EDIT_EVENT, { detail: { ...selected, targetBuyPrice: selected.targetBuyZone } }));
-      document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'nearest' });
+      document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'start' });
     },
   } : { label: 'Watchlist', href: '/watchlist#watch-rule' };
   const saveError = error ? <p role="alert" className="text-sm text-negative-soft">{error}</p> : null;
@@ -313,15 +313,23 @@ export function useBookAlerts({ kind, names, solo }: Book) {
 
 const NOT_HELD = () => null;
 
-/** Watchlist's count and list are siblings in the server-rendered page. */
-export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
+/**
+ * Watchlist's count and list are siblings in the server-rendered page. With `foot` the alerts line comes after
+ * the children and the foot after it: the page opens on its names, then the line, then the add form.
+ */
+export function WatchlistAlerts({ names, children, foot }: { names: Name[]; children: ReactNode; foot?: ReactNode }) {
   const { bell, line, sheet, levelHeld, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
+  const held = (inside: ReactNode) => (
+    <LevelHeldContext.Provider value={levelHeld ?? NOT_HELD}>
+      <SheetOpenContext.Provider value={sheetOpen}>{inside}</SheetOpenContext.Provider>
+    </LevelHeldContext.Provider>
+  );
   return (
     <BellContext.Provider value={bell}>
-      {names.length > 0 && line}
-      <LevelHeldContext.Provider value={levelHeld ?? NOT_HELD}>
-        <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
-      </LevelHeldContext.Provider>
+      {foot === undefined && names.length > 0 && line}
+      {held(children)}
+      {foot !== undefined && names.length > 0 && line}
+      {foot !== undefined && held(foot)}
       {sheet}
     </BellContext.Provider>
   );

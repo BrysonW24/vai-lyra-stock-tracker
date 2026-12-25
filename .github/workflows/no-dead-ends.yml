@@ -1,15 +1,19 @@
 name: No Dead Ends
 
 # Follows every link and presses every button in the app, as a visitor in Look around and as a signed-in reader, at
-# phone and laptop widths. It fails on a page that errors or is not found, a button that does nothing, a link whose
+# phone and laptop widths, in Chromium and in WebKit (Safari's engine). It fails on a page that errors or is not found, a button that does nothing, a link whose
 # value the page it opens ignores, a page or sheet with no way back, and a part that did not visit every page.
 #
 # It is the browser suite's walk (tests/walk), on the same build as the signed-in pictures in e2e-smoke.yml: the
 # app with a made-up database (tests/signed-in/stand-in.mjs). No real account, no secret, nothing to send with and
 # no paid AI. What it will not press is one list, tests/walk/rules.ts, and the report prints every match.
 #
-# Every night it follows the code that is live (tests/walk/live.mjs), and a red night pages the operator. It gates
-# nothing: a pull request that edits the walk runs it on its own code, as its proof.
+# Every night, and when started by hand on main, it follows the code that is live (tests/walk/live.mjs), and a red
+# night pages the operator. Started by hand on any other branch it walks that branch's own code, so a batch can be
+# walked before it merges. It gates nothing: a pull request that edits the walk runs it on its own code, as its proof.
+#
+# A live version from before the walk ran in Safari's engine has no Safari parts to run. On such a night the four
+# Safari parts walk nothing and say so on the run's page. Chromium's parts are never passed over.
 on:
   schedule:
     - cron: '10 16 * * *'   # 3:10am Sydney (2:10am in winter), after the evening's deploy
@@ -35,22 +39,22 @@ jobs:
     timeout-minutes: 10
     outputs:
       sha: ${{ steps.live.outputs.sha || github.sha }}
-      walked: ${{ steps.live.outputs.walked || 'This is the pull request, not the live version.' }}
+      walked: ${{ steps.live.outputs.walked || (github.event_name == 'pull_request' && 'This is the pull request, not the live version.') || format('This is the branch {0}, not the live version.', github.ref_name) }}
     steps:
       # The history is needed to find the live version. File contents are fetched only when read.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         with:
           fetch-depth: 0
           filter: blob:none
       - name: Find the live version
         id: live
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         run: node tests/walk/live.mjs
 
   walk:
     needs: [which]
-    name: ${{ matrix.reader }}, ${{ matrix.width }}
+    name: ${{ matrix.reader }}, ${{ matrix.width }}, ${{ matrix.engine }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -58,6 +62,7 @@ jobs:
       matrix:
         reader: [look around, signed in]
         width: [phone, laptop]
+        engine: [chromium, webkit]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
@@ -66,11 +71,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.which.outputs.sha }}
+      # The walk's parts are named in the checked-out code, which on a scheduled night is the live version's.
+      - name: Find this part in this version's walk
+        id: part
+        env:
+          WIDTH: ${{ matrix.width }}
+          ENGINE: ${{ matrix.engine }}
+          OWN_CODE: ${{ needs.which.outputs.sha == github.sha }}
+        run: |
+          if [ "$ENGINE" = chromium ]; then echo "project=$WIDTH" >> "$GITHUB_OUTPUT"; echo "walks=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          project="$WIDTH-safari"
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+          # This commit's own walk always runs, so a part that went missing from it is a red and never passed over.
+          if [ "$OWN_CODE" = true ] || grep -Fq "'$project'" playwright.walk.config.ts; then echo "walks=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "walks=false" >> "$GITHUB_OUTPUT"
+          echo "The version walked is from before the walk ran in Safari's engine, so this part walked nothing." >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/setup-app
+        if: steps.part.outputs.walks == 'true'
       - name: Install the browser (version pinned by @playwright/test)
-        run: npx playwright install --with-deps chromium
+        if: steps.part.outputs.walks == 'true'
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: npx playwright install --with-deps "$ENGINE"
       # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
       - name: Start the stand-in for Supabase
+        if: steps.part.outputs.walks == 'true'
         run: |
           # The address is the checked-out code's own, which on a scheduled night is the live version's, not this file's.
           address="http://127.0.0.1:$(node -e "import('./tests/signed-in/stand-in.mjs').then((standIn) => console.log(standIn.STAND_IN_PORT))")"
@@ -79,20 +104,22 @@ jobs:
           for attempt in $(seq 1 30); do curl -sf "$address/" > /dev/null && exit 0; sleep 1; done
           cat stand-in.log; exit 1
       - name: Build (against the stand-in)
+        if: steps.part.outputs.walks == 'true'
         run: npm run build
       # The made-up page with one fault of each kind goes with every part, so each run proves it can still see them.
       - name: Follow every link and press every button
+        if: steps.part.outputs.walks == 'true'
         env:
           READER: ${{ matrix.reader }}
-          WIDTH: ${{ matrix.width }}
-        run: npx playwright test -c playwright.walk.config.ts --project "$WIDTH" --grep "^(.* )?(made-up|$READER:) "
+          PROJECT: ${{ steps.part.outputs.project }}
+        run: npx playwright test -c playwright.walk.config.ts --project "$PROJECT" --grep "^(.* )?(made-up|$READER:) "
       - name: Report
-        if: always()
+        if: always() && steps.part.outputs.walks != 'false'
         env:
           WALKED: ${{ needs.which.outputs.walked }}
         run: node tests/walk/report.mjs >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.part.outputs.walks != 'false'
         with:
           name: no-dead-ends-${{ strategy.job-index }}
           path: |

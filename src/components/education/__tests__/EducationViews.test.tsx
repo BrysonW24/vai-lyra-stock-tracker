@@ -7,9 +7,9 @@ import { EducationHub, TopicView } from '@/components/education/EducationHub';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { LearningPath } from '@/components/education/LearningPath';
 import { LyraGlossary } from '@/components/education/LyraGlossary';
-import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
+import { GLOSSARY, GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { demoDashboardData } from '@/lib/demo-data';
-import { EDUCATION_MODULES, getModule, liveExampleFor } from '@/lib/education';
+import { EDUCATION_MODULES, getModule, liveExampleFor, topicExample } from '@/lib/education';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import type { SignalRow } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -29,15 +29,16 @@ afterEach(() => {
 const signal = (symbol: string, rsi: number): SignalRow => ({ ...demoDashboardData.signals[0], symbol, rsi });
 
 describe('LearningPath', () => {
-  it('opens at the level chosen in setup and unfolds a topic on tap', () => {
+  it('opens at the level chosen in setup, and an idea opens one tap down', () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, experienceLevel: 'advanced' });
     render(<LearningPath />);
-    expect(screen.getByRole('button', { name: 'Advanced · you' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Market regimes')).toBeTruthy();
 
     expect(screen.queryByText('How Lyra uses it')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Market regimes/ }));
     expect(screen.getByText('How Lyra uses it')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next: Backtest a rule' })).toBeTruthy();
   });
 
   it('links the walkthrough to the shared definitions and existing score thresholds', () => {
@@ -45,11 +46,10 @@ describe('LearningPath', () => {
     const finalSlide = screen.getAllByRole('button', { name: /^Go to slide / }).at(-1)!;
     fireEvent.click(finalSlide);
     expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('/education/glossary');
-    const glossary = screen.getByRole('region', { name: 'Lyra glossary' });
-    const rows = within(glossary).getAllByRole('listitem');
-    expect(rows.map((row) => row.querySelector('span span')?.textContent).slice(0, 4)).toEqual(['Score', 'Band', 'Level', 'Reading']);
-    expect(rows).toHaveLength(GLOSSARY_TERM_COUNT);
-    expect(glossary.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
+    const drawn = ['Score', 'Band', 'Level', 'Reading'].map((name) => screen.getByRole('region', { name }));
+    const rows = within(screen.getByRole('region', { name: 'More terms' })).getAllByRole('listitem');
+    expect(drawn.length + rows.length).toBe(GLOSSARY_TERM_COUNT);
+    expect(drawn[1]!.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
   });
 
   it('marks the walkthrough dot you are on, by dot, by Next and by Back', () => {
@@ -70,16 +70,22 @@ describe('LearningPath', () => {
       expect(screen.getByText(term)).toBeTruthy();
     }
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'liquid' } });
-    const rows = within(screen.getByRole('region', { name: 'Lyra glossary' })).getAllByRole('listitem');
+    const rows = within(screen.getByRole('region', { name: 'More terms' })).getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('span span')?.textContent)).toEqual(['Liquidity']);
+    // A term the search did not match leaves no picture behind, and no line about pictures.
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByText(/pictures are examples/)).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'a price you set' } });
+    expect(screen.getByRole('region', { name: 'Level' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'More terms' })).toBeNull();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'zzzz' } });
     expect(screen.getByText(/No term matches/)).toBeTruthy();
   });
 
   it('puts each meaning on one line under its term: one sentence each', () => {
     render(<LyraGlossary />);
-    for (const row of within(screen.getByRole('region', { name: 'Lyra glossary' })).getAllByRole('listitem')) {
-      const meaning = row.querySelector('span.block')?.textContent ?? '';
+    for (const { meaning } of GLOSSARY) {
+      expect(screen.getByText(meaning)).toBeTruthy();
       expect(meaning.split(/[.!?](?=\s)/).length, meaning).toBe(1);
     }
   });
@@ -164,22 +170,100 @@ describe('One topic', () => {
     expect(screen.queryByText('Sample')).toBeNull();
   });
 
-  it("says which close a live example's score is from, and names no source for a sample or a score with no day", () => {
-    const low = { ...signal('LOW', 30), scoredDay: '2026-12-11' };
+  it('gives each figure of a live example its own time and source, and names no source for a sample', () => {
+    const low = { ...signal('LOW', 30), scoredDay: '2026-12-11', priceDay: '2026-12-14', priceFinal: false };
     const shown = (example: typeof low, sample = false) => {
       const { unmount } = render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [example])} sample={sample} />);
       const words = screen.getByRole('region', { name: 'Live example' }).textContent!.replace(/\u00a0/g, ' ');
       unmount();
       return words;
     };
-    expect(shown(low)).toContain('At the Fri 11 Dec close, on Yahoo Finance prices.');
+    // The RSI is the scored close's; the price is a newer, still moving bar, and says so.
+    expect(shown(low)).toContain('RSI at the Fri 11 Dec close.');
+    expect(shown(low)).toContain('Price during the Mon 14 Dec session.');
+    expect(shown(low)).toContain('Source: Yahoo Finance prices.');
+    expect(shown({ ...low, priceFinal: true })).toContain('Price at the Mon 14 Dec close.');
+    expect(shown({ ...low, priceDay: undefined } as unknown as typeof low)).toContain('Price day not known.');
     expect(shown(low, true)).not.toContain('Yahoo');
-    expect(shown({ ...low, scoredDay: undefined } as unknown as typeof low)).not.toContain('Yahoo');
+    expect(shown(low, true)).not.toContain('close');
+  });
+
+  it('leaves the RSI figure out when the row has no scored day to name, and still names the price source', () => {
+    const { container } = render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [{ ...signal('LOW', 32.4), priceDay: '2026-12-11', priceFinal: true }])} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    expect(within(card).queryByRole('img', { name: /RSI/ })).toBeNull();
+    expect(card.textContent).not.toContain('RSI 32');
+    expect(card.textContent).not.toContain('at the last scan');
+    expect(card.textContent).toContain('Source: Yahoo Finance prices.');
+    expect(container.textContent).not.toContain('undefined');
+  });
+
+  it('never picks a row that is itself a sample outside the demo tour: a row really read, or no live example', () => {
+    const invented = { ...signal('FAKE', 30), sample: true };
+    const read = { ...signal('LOW', 28), scoredDay: '2026-12-11' };
+    expect(topicExample('rsi', [invented, read], false)?.symbol).toBe('LOW');
+    expect(topicExample('rsi', [invented], false)).toBeNull();
+    // The tour's scan is all samples, and shows them as such.
+    expect(topicExample('rsi', [invented, read], true)?.symbol).toBe('FAKE');
+    render(<TopicView module={getModule('rsi')!} example={topicExample('rsi', [invented], false)} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    expect(within(card).getByText('No live example right now')).toBeTruthy();
+    expect(card.textContent).not.toContain('FAKE');
+    expect(within(card).queryByText('Sample')).toBeNull();
   });
 
   it('marks an example from the built-in sample scan as a sample', () => {
     render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [signal('LOW', 30)])} sample />);
     expect(within(screen.getByRole('region', { name: 'Live example' })).getByText('Sample')).toBeTruthy();
+  });
+
+  it('gives each topic in the list an icon for its kind', () => {
+    render(<EducationHub />);
+    const row = screen.getByRole('link', { name: /^RSI/ });
+    expect(row.querySelector('svg')).toBeTruthy();
+  });
+
+  it('leads a live example with its price and the move, and draws no score', () => {
+    const low = { ...signal('LOW', 32.4), close: 412.3, priceChange1d: -1.4, score: 81, scoredDay: '2026-12-11' };
+    render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [low])} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    const row = within(card).getByRole('link', { name: /LOW/ });
+    expect(row.textContent).toContain('$412.30');
+    expect(row.textContent).toContain('RSI 32');
+    expect(row.textContent).not.toContain('81');
+  });
+
+  it('draws the RSI reading where it sits between 0 and 100, with both levels, and says whose it is', () => {
+    const low = { ...signal('LOW', 32.4), rsiDelta: -2, scoredDay: '2026-12-11' };
+    render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [low])} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    const picture = within(card).getByRole('img', { name: /^RSI of LOW: 32 on a line from 0 to 100, between the two levels/ });
+    expect(picture.querySelector<HTMLElement>('[data-reading]')!.style.left).toBe('32.4%');
+    expect([...picture.querySelectorAll<HTMLElement>('[data-level]')].map((level) => level.style.left)).toEqual(['30%', '70%']);
+    expect(within(card).getByText('RSI of LOW at the Fri 11 Dec close · weakening')).toBeTruthy();
+  });
+
+  it('heads the candle closes example as made up, with no ticker, date or clock time in it', () => {
+    render(<TopicView module={getModule('candle-closes')!} example={null} />);
+    expect(screen.getByText('A made-up example')).toBeTruthy();
+    expect(screen.getByText('No real share, day or price: the figures are invented to show the idea.')).toBeTruthy();
+    const words = document.body.textContent!;
+    for (const gone of ['SPCX', 'Real Chart', '17 Jun 2026', '00:20:14', '195.13', '204.79']) expect(words).not.toContain(gone);
+    expect(words).toContain('The $204 level is made up');
+  });
+
+  it('draws a made-up reading, said to be one, when no scanned name fits RSI', () => {
+    render(<TopicView module={getModule('rsi')!} example={null} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    expect(within(card).getByRole('img', { name: /^A made-up RSI reading: 38/ })).toBeTruthy();
+    expect(within(card).getByText('RSI, a made-up reading')).toBeTruthy();
+    expect(within(card).getByText('The reading above is a sample.')).toBeTruthy();
+  });
+
+  it('draws no RSI line on a topic that is not RSI', () => {
+    const macd = getModule('macd')!;
+    render(<TopicView module={macd} example={null} />);
+    expect(screen.queryByRole('img', { name: /RSI/ })).toBeNull();
   });
 });
 
