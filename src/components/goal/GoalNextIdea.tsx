@@ -32,8 +32,8 @@ function NoIdea({ line, more = [], action }: { line: string; more?: string[]; ac
 interface TryProps {
   /** The sheet opens here: only once a trade started here can be kept. */
   twoTaps: boolean;
-  /** The reader has an open pretend trade in it already. */
-  trying: boolean;
+  /** The reader has an open pretend trade in it already. Null when their practice account could not be read, and then no trade is offered. */
+  trying: boolean | null;
   /** Why the order could only be refused. Null when it can be placed. */
   cannotTry: NotTried | null;
 }
@@ -72,6 +72,11 @@ function TheIdea({ idea, twoTaps, trying, cannotTry }: { idea: LoopIdea } & TryP
       </ul>
       {trying ? (
         <Action quiet wide href="/track-record#pretend-trades">See your pretend trade in it</Action>
+      ) : trying === null ? (
+        <>
+          <p className="text-sub text-ink-2">Lyra could not check whether you are trying it already.</p>
+          <TryAgain />
+        </>
       ) : cannotTry ? (
         <CannotTry why={cannotTry} />
       ) : twoTaps ? (

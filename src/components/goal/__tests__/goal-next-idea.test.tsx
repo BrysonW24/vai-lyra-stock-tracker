@@ -82,6 +82,13 @@ describe('the goal card’s one idea', () => {
     expect(within(part()).getByRole('link', { name: 'See your pretend trade in it' }).getAttribute('href')).toBe('/track-record#pretend-trades');
   });
 
+  it('offers no trade when the practice account could not be read, since it may be one already being tried', () => {
+    draw(idea(), { trying: null });
+    expect(part().textContent).toContain('Lyra could not check whether you are trying it already.');
+    expect(within(part()).queryByRole('button', { name: 'Try it with pretend money' })).toBeNull();
+    expect(within(part()).getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
   it('says why in place of the button when the order could only be refused', () => {
     draw(idea(), { cannotTry: { because: 'its price is old' } as Parameters<typeof GoalNextIdea>[0]['cannotTry'] });
     expect(within(part()).queryByRole('button')).toBeNull();
