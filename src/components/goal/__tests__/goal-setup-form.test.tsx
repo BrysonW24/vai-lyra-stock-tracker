@@ -48,6 +48,13 @@ describe('Set a goal', () => {
     expect(row.getAttribute('href')).toBe('/goal/pictures');
     expect(row.textContent).toContain('Growth, adding, fees, spread, falls, the long run');
   });
+  it('says where the filled Have now is from until the reader types their own', () => {
+    const from = 'Share prices: Yahoo Finance, Thu 24 Dec close';
+    render(<GoalSetup initial={blank} currency="AUD" today="2026-06-24" additionDay={null} saved={false} haveNowFrom={from} />);
+    expect(text()).toContain(from);
+    type('Have now', '5,000');
+    expect(text()).not.toContain(from);
+  });
   it('says a rate as what it would come to', () => {
     show();
     fireEvent.click(screen.getByRole('radio', { name: 'A growth rate' }));

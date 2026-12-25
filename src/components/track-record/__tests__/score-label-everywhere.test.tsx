@@ -143,7 +143,7 @@ const LABELLED: Record<string, (() => ReactElement) | Shown> = {
     />
   ),
   // The goal card's one idea keeps its own line: it is a Strong name beside a count of how often they rose.
-  'src/components/goal/GoalNextIdea.tsx': () => <GoalNextIdea idea={{ signal: SIGNALS[0]!, reasons: [], count: null, results: null }} company="AAA Inc" price="US$182.40" twoTaps={false} />,
+  'src/components/goal/GoalNextIdea.tsx': () => <GoalNextIdea risk={{ fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'Made up (Yahoo).' }} idea={{ signal: SIGNALS[0]!, reasons: [], count: null, results: null }} company="AAA Inc" price="US$182.40" twoTaps={false} />,
   'src/components/radar/RadarList.tsx': () => <RadarList signals={SIGNALS} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />,
   // An opened name is its own view: the list and its line are gone, so the view carries the line itself.
   'src/components/radar/WhyItScored.tsx': () => <WhyItScored signal={SIGNALS[0]!} record={null} />,

@@ -42,6 +42,7 @@ export default async function SetGoalPage() {
             additionDay={goal?.additionDay ?? null}
             saved={goal !== null}
             haveNowNote={haveNow && !haveNow.empty ? haveNow.note : null}
+            haveNowFrom={haveNow && !haveNow.empty ? (haveNow.prices ?? null) : null}
           />
         )}
       </div>
