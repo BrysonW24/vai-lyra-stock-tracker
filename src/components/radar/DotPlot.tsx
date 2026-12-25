@@ -40,6 +40,8 @@ export function DotPlot({ plot, held, picked, onPick }: { plot: StockDots; held:
     const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!by) return;
     event.preventDefault();
+    // A held key is one step: each choice is kept in the address's entry, and Safari refuses too many of those at once.
+    if (event.repeat) return;
     const now = dots.findIndex((dot) => dot.symbol === picked);
     onPick(dots[now < 0 ? 0 : (now + by + dots.length) % dots.length]!.symbol);
   };

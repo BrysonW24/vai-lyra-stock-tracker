@@ -118,8 +118,9 @@ function whyOff(name: DotName, plot: StockDots, signals: SignalRow[]): string | 
 
 function Dots({ plot, held, picked, onPick, onGroup, signals, mode, top }: Shared & { plot: StockDots; held: ReadonlySet<string>; picked: string | null; onPick: (symbol: string) => void; onGroup: (group: ScanGroup) => void; top: ReactNode }) {
   const known = [...plot.dots, ...plot.off, ...plot.loss];
+  const called = (symbol: string | null | undefined) => known.find((name) => name.symbol === symbol);
   // The first look has a name open already: the one in the corner that rose most.
-  const chosen = known.find((name) => name.symbol === picked) ?? plot.corner[0] ?? plot.dots[0] ?? null;
+  const chosen = called(picked) ?? called(plot.corner[0]?.symbol) ?? plot.dots[0] ?? null;
   const symbol = chosen?.symbol ?? null;
   const why = chosen ? whyOff(chosen, plot, signals) : null;
   const missing = plot.missing.length;
@@ -172,14 +173,14 @@ function Names({ plot, group, signals, mode, top, short }: Shared & { plot: Stoc
     row?.scrollIntoView?.({ block: 'start' });
   }, [group]);
   if (short) return <section className={`${CARD} pb-[16px]`}>{top}</section>;
-  const { corner, dots, off, loss, missing, middle, cost } = plot;
+  const { corner, above, dots, off, loss, missing, middle, cost } = plot;
   const few = middle === null;
   const first = few ? dots : corner;
   const others = few ? [] : dots.filter((dot) => !corner.some((name) => name.symbol === dot.symbol));
   const over = off.length > 0 && off.every((name) => name.cost! > cost.end);
   const rows: Array<{ key: ScanGroup; name: string; names: DotName[] }> = [
     { key: 'others', name: `${others.length} ${others.length === 1 ? 'other' : 'others'} on the chart`, names: others },
-    { key: 'off', name: `${off.length} off the chart${over ? `, over ${wholeDollars(cost.end)}` : ''}`, names: off },
+    { key: 'off', name: `${off.length} off the chart${over ? `, over ${wholeDollars(cost.end)}` : above ? `, ${above} also listed above` : ''}`, names: off },
     { key: 'loss', name: `${loss.length} with no profit`, names: loss },
     { key: 'missing', name: `${missing.length} with a figure missing`, names: missing },
   ];

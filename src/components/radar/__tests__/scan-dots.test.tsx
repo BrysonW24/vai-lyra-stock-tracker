@@ -90,6 +90,30 @@ describe('as dots', () => {
     expect(chosen().getAttribute('data-picked')).toBe('MRK');
   });
 
+  it('moves one name for a held arrow key, not one for every repeat', async () => {
+    await draw();
+    toDots();
+    pressAt('NOW');
+    const written = vi.spyOn(window.history, 'replaceState');
+    fireEvent.keyDown(plotButton(), { key: 'ArrowRight' });
+    for (let i = 0; i < 150; i += 1) fireEvent.keyDown(plotButton(), { key: 'ArrowRight', repeat: true });
+    expect(chosen().getAttribute('data-picked')).toBe('MRK');
+    expect(written.mock.calls.length).toBeLessThan(5);
+  });
+
+  it('says why the name it opens on is not drawn, when the largest rise is past the top', async () => {
+    // Enough names that one far move is left off rather than squashing the rest.
+    const filler = Array.from({ length: 12 }, (_, i) => ({ ...rows[0]!, symbol: `F${String.fromCharCode(65 + i)}`, threeMonthMove: i, pricePerDollarOfProfit: { value: 20 + i } }) as unknown as ScanListRow);
+    const moon = { ...rows[0]!, symbol: 'MOON', threeMonthMove: 900, pricePerDollarOfProfit: { value: 12 } } as unknown as ScanListRow;
+    await draw(stockDots([...rows, ...filler, moon]));
+    toDots();
+    expect(chosen().getAttribute('data-picked')).toBe('MOON');
+    expect(text()).toContain('1 name rose past the top of the chart');
+    expect(chosen().textContent).toContain('Its price moved up further than the chart shows.');
+    fireEvent.click(screen.getByRole('radio', { name: 'List' }));
+    expect(document.querySelector('[data-scan-names]')!.textContent).toContain('3 off the chart, 1 also listed above');
+  });
+
   it('gives the real figure of a name off the chart, and of one with no profit', async () => {
     await draw();
     toDots();
