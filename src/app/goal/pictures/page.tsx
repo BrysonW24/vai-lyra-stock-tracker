@@ -91,7 +91,7 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
   // The sample's holdings are nobody's, and Solo's are kept on the device: only an account's own are "yours".
   const book = own && !data.unavailable ? bookTotals(data.portfolio, constraints?.baseCurrency ?? null, 0, data.fx ?? null) : null;
   const shares = book ? nameShares(book.valued) : [];
-  // Holdings with no price to count: the parts drawn are of the rest, and the cards say which were left out.
+  // Holdings the total could not count (no price, no rate for their currency, an unclear share count): the parts drawn are of the rest, and the cards say which were left out.
   const counted = new Set(shares.map(({ symbol }) => symbol));
   const leftOut = book ? [...new Set(data.portfolio.map(({ symbol }) => symbol))].filter((symbol) => !counted.has(symbol)) : [];
 
@@ -141,7 +141,7 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
                 {next}
               </GoalPictureFailed>
             ) : (
-              <GoalPictureCard card={card === 1 ? growthCard(plan) : card === 2 ? addingCard(plan) : card === 3 ? feesCard(plan) : spreadCard(shares[0] ?? null, leftOut)}>{next}</GoalPictureCard>
+              <GoalPictureCard card={card === 1 ? growthCard(plan) : card === 2 ? addingCard(plan) : card === 3 ? feesCard(plan) : spreadCard(shares[0] ?? null, leftOut, own && shares.length === 0 && (!book || leftOut.length > 0))}>{next}</GoalPictureCard>
             )}
           </div>
           <div className="hidden xl:block">

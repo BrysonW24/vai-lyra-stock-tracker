@@ -177,16 +177,45 @@ describe('/goal/pictures, what each limit means', () => {
     const unpriced = { ...held, symbol: 'XRO.AX', marketValue: Number.NaN, currentPrice: Number.NaN };
     at.data = { mode: 'supabase', portfolio: [unpriced] };
     render(await open({ limit: 'one-share' }));
-    expect(text()).toContain('Your holdings could not be priced');
+    expect(text()).toContain('Your holdings could not be counted');
     expect(text()).not.toContain('You hold no shares yet');
     cleanup();
     at.data = { mode: 'supabase', portfolio: [{ ...held, symbol: 'CBA.AX', marketValue: 5_000 }, unpriced] };
     render(await open({ limit: 'one-share' }));
     expect(text()).toContain('CBA is 100% today');
-    expect(text()).toMatch(/Not counted, no price: XRO\s+Each part is of the rest/);
+    expect(text()).toMatch(/Not counted: XRO\s+Each part is of the rest/);
     cleanup();
     render(await open({ card: '4' }));
-    expect(text()).toMatch(/Not counted, no price: XRO\s+Each part is of the rest/);
+    expect(text()).toMatch(/Not counted: XRO\s+Each part is of the rest/);
+  });
+
+  it('a share in a currency with no rate is left out and named, and is never said to have no price', async () => {
+    const held = { ...demoDashboardData.portfolio[0]!, currency: 'AUD', symbol: 'CBA.AX', marketValue: 5_000 };
+    // No rate is read here, so the US share cannot be brought into an Australian-dollar total.
+    at.data = { mode: 'supabase', portfolio: [held, { ...held, symbol: 'NVDA', currency: 'USD', marketValue: 5_000 }] };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('CBA is 100% today');
+    expect(text()).toMatch(/Not counted: NVDA\s+Each part is of the rest/);
+    expect(text()).not.toContain('no price');
+    cleanup();
+    render(await open({ card: '4' }));
+    expect(text()).toMatch(/Not counted: NVDA\s+Each part is of the rest/);
+  });
+
+  it('card 4 with holdings that could not be counted or read says so under the general picture', async () => {
+    const unpriced = { ...demoDashboardData.portfolio[0]!, currency: 'AUD', symbol: 'XRO.AX', marketValue: Number.NaN, currentPrice: Number.NaN };
+    at.data = { mode: 'supabase', portfolio: [unpriced] };
+    render(await open({ card: '4' }));
+    expect(text()).toContain('If your only share halved');
+    expect(text()).toContain('Your holdings could not be counted');
+    cleanup();
+    at.data = { mode: 'supabase', portfolio: [], unavailable: true };
+    render(await open({ card: '4' }));
+    expect(text()).toContain('Your holdings could not be counted');
+    cleanup();
+    at.data = { mode: 'supabase', portfolio: [] };
+    render(await open({ card: '4' }));
+    expect(text()).not.toContain('Your holdings could not be counted');
   });
 
   it('the second limit never writes a money figure: it counts from the highest point, not from today', async () => {

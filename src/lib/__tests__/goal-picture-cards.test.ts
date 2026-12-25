@@ -65,11 +65,14 @@ describe('card 4, one bet or many', () => {
     expect(card.said).toBe('What is lost when one share halves. All in one share: 50%. Yours: 19%. In 10 equal shares: 5%. In 25 equal shares: 2%.');
   });
 
-  it('names the holdings left out for want of a price, since each part is then of the rest', () => {
-    expect(spreadCard({ symbol: 'CBA.AX', pct: 38 }, ['XRO.AX']).foot.slice(0, 3)).toEqual(['Not counted, no price: XRO', 'Each part is of the rest', 'Arithmetic: one share halves and the others do not move']);
+  it('names the holdings left out, since each part is then of the rest', () => {
+    expect(spreadCard({ symbol: 'CBA.AX', pct: 38 }, ['XRO.AX']).foot.slice(0, 3)).toEqual(['Not counted: XRO', 'Each part is of the rest', 'Arithmetic: one share halves and the others do not move']);
     expect(spreadCard({ symbol: 'CBA.AX', pct: 38 }).foot[0]).toMatch(/^Arithmetic: /);
     // With no share of the reader's drawn there is no part to qualify.
     expect(spreadCard(null, ['XRO.AX']).foot[0]).toMatch(/^Arithmetic: /);
+    // Held, and none could be counted: the general picture says so in its small print.
+    expect(spreadCard(null, ['XRO.AX'], true).foot[0]).toBe('Your holdings could not be counted');
+    expect(spreadCard(null, [], false).foot[0]).toMatch(/^Arithmetic: /);
   });
 
   it('with no holding, draws the spreads alone and names nobody’s share', () => {
@@ -136,15 +139,15 @@ describe('the first limit, most in one share', () => {
     expect(oneShareCard({ pct: 20, own: true }, [])).toMatchObject({ note: 'You hold no shares yet', picture: null, keys: [] });
   });
 
-  it('holdings that could not be priced are not "no shares"', () => {
+  it('holdings that could not be counted are not "no shares"', () => {
     const none = oneShareCard({ pct: 20, own: true }, [], ['CBA.AX', 'NVDA']);
-    expect(none).toMatchObject({ note: 'Your holdings could not be priced', picture: null, foot: ['Lyra flags it', 'It never sells for you'] });
+    expect(none).toMatchObject({ note: 'Your holdings could not be counted', picture: null, foot: ['Lyra flags it', 'It never sells for you'] });
     expect(JSON.stringify(none)).not.toContain('You hold no shares');
   });
 
   it('says which holdings the parts leave out', () => {
-    expect(oneShareCard({ pct: 20, own: true }, shares, ['XRO.AX']).foot).toEqual(['Not counted, no price: XRO', 'Each part is of the rest', 'Lyra flags it', 'It never sells for you']);
-    expect(oneShareCard({ pct: 20, own: true }, shares, ['XRO.AX', 'ABC.AX', 'TSLA']).foot[0]).toBe('Not counted, no price: XRO, ABC and TSLA');
+    expect(oneShareCard({ pct: 20, own: true }, shares, ['XRO.AX']).foot).toEqual(['Not counted: XRO', 'Each part is of the rest', 'Lyra flags it', 'It never sells for you']);
+    expect(oneShareCard({ pct: 20, own: true }, shares, ['XRO.AX', 'ABC.AX', 'TSLA']).foot[0]).toBe('Not counted: XRO, ABC and TSLA');
     expect(oneShareCard({ pct: 20, own: true }, shares).foot).toEqual(['Lyra flags it', 'It never sells for you']);
   });
 });

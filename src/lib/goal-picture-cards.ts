@@ -130,7 +130,7 @@ export function feesCard(plan: PicturePlan): PictureCard {
 }
 
 /** Card 4: one share halving, with the reader's biggest holding beside equal spreads. Without a holding, the spreads alone. */
-export function spreadCard(biggest: NameShare | null, leftOut: readonly string[] = []): PictureCard {
+export function spreadCard(biggest: NameShare | null, leftOut: readonly string[] = [], /** The reader holds shares and none could be counted or read: the picture is the general one, and says so. */ uncounted = false): PictureCard {
   const column = (name: string, loss: number): Column => ({ name, value: 100 - loss, over: { value: loss, tone: 'negative' }, text: `-${part(loss)}` });
   const spreads = SPREADS.map((count) => ({ name: `In ${count}`, loss: equalSpreadLoss(count) }));
   const own = biggest ? halvedLoss(biggest.pct) : null;
@@ -147,7 +147,7 @@ export function spreadCard(biggest: NameShare | null, leftOut: readonly string[]
     keys: [{ tone: 'plain', says: 'Still there' }, { tone: 'negative', says: 'Gone when one halves' }],
     beside: [],
     line: ['One bad result hurts less when no single share is most of your money.'],
-    foot: [...(biggest ? leftOutWords(leftOut) : []), 'Arithmetic: one share halves and the others do not move', `${SPREADS[1]} and ${SPREADS[2]} shares in equal amounts`],
+    foot: [...(biggest ? leftOutWords(leftOut) : uncounted ? ['Your holdings could not be counted'] : []), 'Arithmetic: one share halves and the others do not move', `${SPREADS[1]} and ${SPREADS[2]} shares in equal amounts`],
   };
 }
 
@@ -212,18 +212,21 @@ export function longRunCard(market: MarketPictures, plan: PicturePlan | null, so
 /** The names the first limit's picture draws. */
 export const NAMES_DRAWN = 4;
 
-/** "Not counted, no price: ABC and XYZ", then "Each part is of the rest". Empty when every holding was priced. */
+/**
+ * "Not counted: ABC and XYZ", then "Each part is of the rest". Empty when every holding was counted. No reason is
+ * given: a holding is left out for want of a price, of a rate for its currency, or of a clear share count.
+ */
 export function leftOutWords(leftOut: readonly string[]): string[] {
   if (leftOut.length === 0) return [];
   const names = leftOut.map(displaySymbol);
   const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
-  return [`Not counted, no price: ${list}`, 'Each part is of the rest'];
+  return [`Not counted: ${list}`, 'Each part is of the rest'];
 }
 
 /**
  * The first limit: the most of the reader's money in one share, against what they hold today. `own` is false when the
- * limit is Lyra's usual one, because they set none. `leftOut` are the holdings with no price to count: with every
- * holding left out the card says they could not be priced, never that the reader holds none.
+ * limit is Lyra's usual one, because they set none. `leftOut` are the holdings the total could not count: with every
+ * holding left out the card says they could not be counted, never that the reader holds none.
  */
 export function oneShareCard(limit: { pct: number; own: boolean }, shares: NameShare[], leftOut: readonly string[] = []): PictureCard {
   const biggest = shares[0] ?? null;
@@ -234,7 +237,7 @@ export function oneShareCard(limit: { pct: number; own: boolean }, shares: NameS
     title: 'Most in one share',
     label: limit.own ? 'Your limit' : 'You set none, so Lyra uses',
     figure: part(limit.pct),
-    note: biggest ? `${displaySymbol(biggest.symbol)} is ${part(biggest.pct)} today` : leftOut.length > 0 ? 'Your holdings could not be priced' : 'You hold no shares yet',
+    note: biggest ? `${displaySymbol(biggest.symbol)} is ${part(biggest.pct)} today` : leftOut.length > 0 ? 'Your holdings could not be counted' : 'You hold no shares yet',
     picture: drawn.length === 0 ? null : {
       kind: 'columns',
       columns: drawn.map(({ symbol, pct }) => ({ name: displaySymbol(symbol), value: pct, ...(pct > limit.pct ? { text: part(pct) } : {}) })),
