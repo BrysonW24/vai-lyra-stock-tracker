@@ -85,6 +85,8 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   const [buying, setBuying] = useState(false);
   /** The second view is showing: the rate and the sum. Nothing in it buys or changes the order. */
   const [dollar, setDollar] = useState(false);
+  /** Back was pressed in the second view, so the reader's place goes back to the link that opened it. */
+  const cameBack = useRef(false);
   /** What the last press of buy came to, when it bought nothing. `look`: it may have, so buying again is not offered. */
   const [trouble, setTrouble] = useState<{ said: Said; look?: boolean } | null>(null);
   const asked = useRef(0);
@@ -129,6 +131,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   };
   const again = () => {
     setTrouble(null);
+    setDollar(false);
     setStep({ at: 'reading' });
     void read(planned ? count : null);
   };
@@ -168,9 +171,21 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
     setBuying(false);
   };
 
+  // One answer for the title and the body, so the second view's title is never over the trade.
+  const second = dollar ? dollarOf(step, picked) : null;
   return (
-    <Sheet open title={dollar && step.at === 'ready' ? DOLLAR_TITLE : TITLE} onClose={close}>
-      {step.at === 'reading' ? (
+    <Sheet open title={second ? DOLLAR_TITLE : TITLE} onClose={close}>
+      {second ? (
+        <DollarView
+          offer={second.offer}
+          rate={second.rate}
+          size={second.size}
+          onBack={() => {
+            cameBack.current = true;
+            setDollar(false);
+          }}
+        />
+      ) : step.at === 'reading' ? (
         <p role="status" className="py-3 text-sub text-ink-3">Reading the price and your practice cash...</p>
       ) : step.at === 'stopped' ? (
         <div className="space-y-3">
@@ -183,8 +198,6 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
           <Bought shares={step.shares} symbol={step.symbol} checks={step.checks} />
           <Action block quiet onClick={onClose}>Done</Action>
         </div>
-      ) : dollar && step.offer.rate && sizeShown(step.offer, picked)?.shares ? (
-        <DollarView offer={step.offer} rate={step.offer.rate} size={sizeShown(step.offer, picked)!} onBack={() => setDollar(false)} />
       ) : (
         <Ready
           offer={step.offer}
@@ -199,6 +212,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
           onDollar={() => {
             if (!buying) setDollar(true);
           }}
+          cameBack={cameBack}
         />
       )}
     </Sheet>
@@ -242,11 +256,18 @@ function Bought({ shares, symbol, checks }: { shares: number; symbol: string; ch
 }
 
 /** The amount shown first: the middle one, or the most there is cash for. */
+/** What the second view shows, or null when there is nothing for it: no trade ready, no money changed, or no shares. */
+function dollarOf(step: Step, picked: number | null): { offer: PaperTryOffer; rate: { rate: number; day: string }; size: PaperTrySize } | null {
+  if (step.at !== 'ready' || !step.offer.rate) return null;
+  const size = sizeShown(step.offer, picked);
+  return size?.shares ? { offer: step.offer, rate: step.offer.rate, size } : null;
+}
+
 function sizeShown(offer: PaperTryOffer, picked: number | null): PaperTrySize | undefined {
   return offer.sizes.find((size) => size.amount === picked) ?? offer.sizes[Math.min(1, offer.sizes.length - 1)];
 }
 
-function Ready({ offer, picked, onPick, shares, levels, buying, trouble, troubleRef, onBuy, onDollar }: {
+function Ready({ offer, picked, onPick, shares, levels, buying, trouble, troubleRef, onBuy, onDollar, cameBack }: {
   offer: PaperTryOffer;
   picked: number | null;
   onPick: (amount: number) => void;
@@ -259,6 +280,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   onBuy: (size: PaperTrySize) => void;
   /** Opens the second view. */
   onDollar: () => void;
+  cameBack: RefObject<boolean>;
 }) {
   const { account, currency } = offer;
   const whole = (amount: number) => wholeMoneyNamed(amount, account);
@@ -304,7 +326,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
             <KeyValueRow label="Practice cash left" value={pricing ? '...' : whole(size.cashLeft)} second={offer.rate ? undefined : 'After the price and its costs'} />
           </ListCard>
         </div>
-        <ExchangeNote offer={offer} size={size} pricing={pricing} onOpen={onDollar} />
+        <ExchangeNote offer={offer} size={size} pricing={pricing} onOpen={onDollar} cameBack={cameBack} />
         <div>
           <div className="grid grid-cols-2 items-start gap-3">
             <LevelField label={`Stop (${unit})`} side="stop" typed={levels.stop} onType={levels.setStop} price={offer.price} />
@@ -452,7 +474,14 @@ const toCent = (value: number) => Math.round(value * 100 + 1e-6) / 100;
  * priced in the account's own currency says there is no exchange. A rate's day is always said, so one from before today
  * is never read as today's.
  */
-function ExchangeNote({ offer, size, pricing, onOpen }: { offer: PaperTryOffer; size: PaperTrySize; pricing: boolean; onOpen: () => void }) {
+function ExchangeNote({ offer, size, pricing, onOpen, cameBack }: { offer: PaperTryOffer; size: PaperTrySize; pricing: boolean; onOpen: () => void; cameBack: RefObject<boolean> }) {
+  const link = useRef<HTMLDivElement>(null);
+  // Back from the second view: the reader's place returns to the link that opened it.
+  useEffect(() => {
+    if (!cameBack.current) return;
+    cameBack.current = false;
+    link.current?.querySelector('button')?.focus();
+  }, [cameBack]);
   if (!offer.rate) {
     return offer.currency === offer.account ? <p data-rate-line className="text-xs text-ink-3">Priced in {currencyNamed(offer.currency)}, so there is no exchange.</p> : null;
   }
@@ -460,7 +489,8 @@ function ExchangeNote({ offer, size, pricing, onOpen }: { offer: PaperTryOffer; 
     <div data-rate-line>
       <p className="text-xs text-ink-3">{pricing ? '...' : moneyNamed(toCent(size.shares * offer.price), offer.currency)} of shares.</p>
       <p className="text-xs text-ink-3">{rateWords(offer, offer.rate.rate)}, the rate from {dayInWords(offer.rate.day)}.</p>
-      <TextAction label="How the dollar changes this" onClick={onOpen} />
+      {/* Not while a new number of shares is being priced: the second view would show the old count's sum. */}
+      <div ref={link}>{pricing ? null : <TextAction label="How the dollar changes this" onClick={onOpen} />}</div>
     </div>
   );
 }

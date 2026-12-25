@@ -162,8 +162,11 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
   return intent.notionalValue > settings.maxOrderNotional * 0.5;
 }
 
-/** A rate older than a week is not used (src/lib/fx.ts), so this is said only when there is none newer. */
-export const NO_RATE = 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.';
+/**
+ * No rate Lyra can use: none from the last week (an older one is refused, src/lib/fx.ts), or the read of it failed just
+ * now. The words are true of both, so one bad moment at the source is never told as a week without a rate.
+ */
+export const NO_RATE = 'Lyra has no exchange rate it can use right now, so try again.';
 
 /** What the reader's practice account has for this share, or why it cannot be told. */
 export async function readRoom(symbol: string): Promise<PracticeRoom | string> {

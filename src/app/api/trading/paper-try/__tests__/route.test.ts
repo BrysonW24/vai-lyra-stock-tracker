@@ -396,7 +396,7 @@ describe('what each amount buys', () => {
       expect(size.currencyCost).toBeGreaterThan(0);
     }
     db.rate = null;
-    expect(await offer()).toMatchObject({ ok: false, reason: 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.' });
+    expect(await offer()).toMatchObject({ ok: false, reason: 'Lyra has no exchange rate it can use right now, so try again.' });
   });
 
   it('is nothing, with no way to buy, when one share costs more than the amount', async () => {

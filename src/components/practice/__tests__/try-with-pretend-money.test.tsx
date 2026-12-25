@@ -123,7 +123,7 @@ describe('the first tap', () => {
   it.each([
     ['too little practice cash', { ...OFFER, cash: 312.4, sizes: [] }, 200, 'You have A$312.40 of practice cash left.'],
     ['a price too old to use', { ok: false, reason: "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet." }, 200, "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet."],
-    ['no exchange rate', { ok: false, reason: 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.' }, 200, 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.'],
+    ['no exchange rate', { ok: false, reason: 'Lyra has no exchange rate it can use right now, so try again.' }, 200, 'Lyra has no exchange rate it can use right now, so try again.'],
     ['nobody signed in', { ok: false, signIn: true, reason: 'Sign in to keep a pretend trade.' }, 401, 'Sign in to keep a pretend trade.'],
   ])('offers nothing to buy with %s, and says why', async (what, answer, status, words) => {
     const sheet = await open(answer, undefined, status);
@@ -351,6 +351,18 @@ describe('from a plan', () => {
     expect(buyButton(sheet)).toHaveProperty('disabled', true);
   });
 
+  it('offers the second view again only once a changed number of shares is priced', async () => {
+    const sheet = await open(planned(2, 263.64), PLAN);
+    const link = () => sheet.queryByRole('button', { name: 'How the dollar changes this' });
+    expect(link()).toBeTruthy();
+    answers.push({ body: planned(4, 522.3) });
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Shares, from your plan' }), { target: { value: '4' } });
+    // The old count's sum is never shown under a new count.
+    expect(link()).toBeNull();
+    expect(await sheet.findByText('A$522')).toBeTruthy();
+    expect(link()).toBeTruthy();
+  });
+
   it('prices a changed number of shares before it can be bought', async () => {
     const sheet = await open(planned(2, 263.64), PLAN);
     answers.push({ body: planned(4, 522.3) });
@@ -424,6 +436,8 @@ describe('the exchange rate on the sheet (practice-trade-currency-v3.html)', () 
     await screen.findByRole('dialog', { name: 'Try it with pretend money' });
     expect(buyButton(sheet)?.textContent).toBe('Buy 7 with pretend money');
     expect(sent.filter(({ body }) => body.action === 'buy')).toEqual([]);
+    // The reader's place is back on the link that opened the view.
+    expect(document.activeElement).toBe(sheet.getByRole('button', { name: 'How the dollar changes this' }));
   });
 
   it('keeps the sum, and draws no line, when the three months cannot be read', async () => {
