@@ -22,6 +22,7 @@ import type {
 } from '@/types/scanner';
 import { computeLyraScore } from '@/lib/score-model';
 import { chartAddress } from '@/lib/market/chart-address';
+import { answersForAnotherCompany } from '@/lib/market/same-company';
 import { isRetired } from '@/lib/retired-symbols';
 import { macdStateOf, plainReadOf, trendStateOf } from '@/lib/engine-read';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
@@ -170,6 +171,8 @@ async function readOhlcv(symbol: string, caching: Pick<RequestInit, 'cache'> & {
         result?: Array<{
           timestamp?: Array<number | null>;
           meta?: {
+            longName?: string;
+            shortName?: string;
             exchangeTimezoneName?: string;
             currency?: string;
             currentTradingPeriod?: { regular?: { start?: number; end?: number } };
@@ -183,6 +186,8 @@ async function readOhlcv(symbol: string, caching: Pick<RequestInit, 'cache'> & {
     const result = json?.chart?.result?.[0];
     const q = result?.indicators?.quote?.[0];
     if (!q) return null;
+    // The hourly job's own check: a ticker reused by another company has no price here, exactly like a failed read.
+    if (await answersForAnotherCompany(symbol, result?.meta)) return null;
 
     const close: number[] = [];
     const high: number[] = [];

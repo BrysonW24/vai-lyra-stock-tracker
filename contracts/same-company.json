@@ -1,0 +1,30 @@
+{
+  "about": "Whether the price source's name for a ticker is still the company Lyra means. The hourly job (workers/stock_scanner/ticker_health.py) and the app's own price read (src/lib/market/same-company.ts) both take the words from here, and both are held to every case below.",
+  "generic_words": [
+    "the", "inc", "corp", "corporation", "company", "ltd", "limited", "plc", "group", "holding", "holdings",
+    "class", "adr", "com", "technology", "technologies", "systems", "solutions", "platforms", "global",
+    "international", "industries", "energy", "digital", "data"
+  ],
+  "cases": [
+    { "why": "a ticker reused by a fund", "symbol": "ANSS", "ours": "Ansys", "theirs": "Leverage Shares 1X Short Anthropic Daily ETF", "another": true },
+    { "why": "a ticker reused by another company", "symbol": "XYZ", "ours": "Confluent", "theirs": "Harbor Mining Limited", "another": true },
+    { "why": "the same letters without .AX are a different company in New York", "symbol": "CBA.AX", "ours": "Commonwealth Bank", "theirs": "Made Up American Pipeline Fund Inc.", "another": true },
+    { "why": "only a general word is shared", "symbol": "KSTL", "ours": "Kestrel Technologies", "theirs": "Harbour Technologies Inc.", "another": true },
+    { "why": "a company that changed its whole name is held back until our saved name is changed", "symbol": "META", "ours": "Facebook", "theirs": "Meta Platforms, Inc.", "another": true },
+    { "why": "one share class of two", "symbol": "GOOGL", "ours": "Alphabet Class A", "theirs": "Alphabet Inc.", "another": false },
+    { "why": "the other share class", "symbol": "GOOG", "ours": "Alphabet Class C", "theirs": "Alphabet Inc.", "another": false },
+    { "why": "a share class in the ticker", "symbol": "BRK-B", "ours": "Berkshire Hathaway Class B", "theirs": "Berkshire Hathaway Inc. New", "another": false },
+    { "why": "a renamed company that kept part of its name", "symbol": "MSTR", "ours": "MicroStrategy", "theirs": "Strategy Inc", "another": false },
+    { "why": "a renamed company under a new ticker, its old name still saved", "symbol": "P", "ours": "Pure Storage", "theirs": "Everpure, Inc.", "another": false },
+    { "why": "a company saved under its new ticker", "symbol": "XYZ", "ours": "Block", "theirs": "Block, Inc.", "another": false },
+    { "why": "our name is the company's initials", "symbol": "TSM", "ours": "TSMC", "theirs": "Taiwan Semiconductor Manufacturing Company Limited", "another": false },
+    { "why": "an ASX company", "symbol": "CBA.AX", "ours": "Commonwealth Bank", "theirs": "Commonwealth Bank of Australia", "another": false },
+    { "why": "an ASX company with a longer registered name", "symbol": "BHP.AX", "ours": "BHP", "theirs": "BHP Group Limited", "another": false },
+    { "why": "a dot in the name", "symbol": "AI", "ours": "C3.ai", "theirs": "C3.ai, Inc.", "another": false },
+    { "why": "capitals only", "symbol": "NVDA", "ours": "Nvidia", "theirs": "NVIDIA CORPORATION", "another": false },
+    { "why": "saved with the ticker for a name, so nothing to compare", "symbol": "AMD", "ours": "AMD", "theirs": "Advanced Micro Devices, Inc.", "another": false },
+    { "why": "an ASX ticker saved for a name, so nothing to compare", "symbol": "WES.AX", "ours": "wes.ax", "theirs": "Wesfarmers Limited", "another": false },
+    { "why": "no name of ours", "symbol": "ZZZ", "ours": "", "theirs": "Harbor Mining Limited", "another": false },
+    { "why": "no name from the source", "symbol": "ZZZ", "ours": "Zed", "theirs": "", "another": false }
+  ]
+}
