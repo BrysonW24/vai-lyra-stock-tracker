@@ -186,6 +186,7 @@ export function PlainRow({
   progress,
   tall = false,
   valueNote,
+  valueNoteTone,
   mark,
 }: {
   name: string;
@@ -197,6 +198,8 @@ export function PlainRow({
    * name, beside it. Drawn only with a value.
    */
   valueNote?: string;
+  /** Green or red for a note that is itself a move, as chart-candles-v3.html draws "+2.5% on the day" under a close. Quiet without it. */
+  valueNoteTone?: keyof typeof TONE;
   /**
    * A small picture before the value, as ticker-v3.html draws a line or a row of check dots beside a
    * figure: pass `<Spark />` or `<CheckDots />` from ScreenKitCharts. Drawn only with a value.
@@ -260,7 +263,7 @@ export function PlainRow({
             {mark}
             <span className="text-right">
               <span className={`block font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span>
-              {valueNote ? <span className="block text-xs text-ink-3">{valueNote}</span> : null}
+              {valueNote ? <span className={`block text-xs ${valueNoteTone && valueNoteTone !== 'flat' ? TONE[valueNoteTone] : 'text-ink-3'}`}>{valueNote}</span> : null}
             </span>
           </span>
         </span>
