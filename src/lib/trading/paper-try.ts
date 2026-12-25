@@ -19,7 +19,7 @@ import type { DailyPriceSeries } from '@/lib/live-signals';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { markPrice } from '@/lib/mark-price';
 import { exchangeOf } from '@/lib/market-calendar';
-import { lastFinishedSession, priceDayOf } from '@/lib/price-as-of';
+import { lastFinishedSession, priceDayOf, priceSources } from '@/lib/price-as-of';
 import { isKnown } from '@/lib/score-words';
 import { onesToWatch, type WatchReason } from '@/lib/watch-reasons';
 import type { SignalRow } from '@/types/scanner';
@@ -75,6 +75,8 @@ export interface PaperTryOffer {
   symbol: string;
   company: string;
   price: number;
+  /** Where the price came from, as the rest of the app names it: "Yahoo Finance", or the source the price itself names. */
+  priceFrom: string;
   /** The share's own currency. */
   currency: 'USD' | 'AUD';
   move: { text: string; tone: 'up' | 'down' | 'flat' };
@@ -212,6 +214,7 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
     symbol: intent.symbol,
     company: signal.companyName,
     price,
+    priceFrom: priceSources([signal]),
     currency,
     move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal], now)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
     reasons: reasonsShown(signal),
