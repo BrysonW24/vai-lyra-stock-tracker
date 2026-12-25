@@ -17,10 +17,10 @@ import { keptQuarters } from '@/lib/sec/read';
 import { YARDSTICK_COLUMNS, type ScoreTestRow } from '@/lib/score-test';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { fetchAllRows, SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
-import { addDays, finite, type Company } from './briefing-edition';
+import { addDays, finite, type Company, type Scan } from './briefing-edition';
 import { sourceName, type GoalIdeaRows, type InsiderRow, type QuarterSales } from './goal-ideas';
 import { isWeekend, type GoalSet } from './goal-note';
-import { recentScan, rows, scanAt } from './read-sources';
+import { recentScan, rows } from './read-sources';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -59,18 +59,30 @@ async function salesOf(symbols: string[]): Promise<QuarterSales[]> {
   });
 }
 
+/**
+ * These companies' prices at the last hourly bar about 30 days before the scan's last one, from the stored prices. A scan
+ * row that old is kept for only some names and no longer holds a price, so it cannot say how far a company has run.
+ */
+async function monthBefore(client: SupabaseLike, last: string, symbols: string[]): Promise<Scan[]> {
+  if (!symbols.length) return [];
+  const hourly = (columns: string) => client.from('stock_candles').select(columns).eq('timeframe', '1h').in('symbol', symbols);
+  // Three hours past the same time of day, so that a clock change in between still finds that day's last bar.
+  const before = new Date(Date.parse(last) - 30 * DAY + 3 * HOUR).toISOString();
+  const [bar] = await rows<{ candle_time: string }>(hourly('candle_time').lt('candle_time', before).order('candle_time', { ascending: false }).limit(1));
+  if (!bar) return [];
+  const closes = await rows<{ symbol: string; close: number | string | null }>(hourly('symbol,close').eq('candle_time', bar.candle_time).limit(1000));
+  return closes.flatMap(({ symbol, close }) => {
+    const price = finite(close);
+    return price === null ? [] : [{ symbol, candle_time: bar.candle_time, signal_status: '', signal_score: null, raw_payload: { close: price } }];
+  });
+}
+
 /** Everything a company is chosen from. Each part is read on its own, so one failure is told apart from another. */
 export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: string): Promise<GoalIdeaRows> {
   // No company is shown at a weekend, so only what the total needs is read.
   if (isWeekend(date)) return { date, scans: null, prior: null, month: null, priceSource: await orNull(priceSourceOf(client)), companies: null, insiders: null, sales: null, earnings: null, outcomes: null, labelledOn: null };
   const [recent, priceSource, companies, insiders, outcomes, labelled] = await Promise.all([
-    orNull(
-      recentScan(client, ms).then(async ({ scans, prior }) => {
-        const last = scans[0]?.candle_time;
-        // Three hours past the same time of day, so that a clock change in between still finds that day's last bar.
-        return { scans, prior, month: last ? await scanAt(client, Date.parse(last) - 30 * DAY + 3 * HOUR) : [] };
-      }),
-    ),
+    orNull(recentScan(client, ms)),
     orNull(priceSourceOf(client)),
     orNull(every<Company>(() => client.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).order('symbol'))),
     // Planned purchases too: a correction can be the filing that says a purchase was planned.
@@ -92,12 +104,13 @@ export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: s
   const labelledAt = labelled?.[0]?.created_at;
   // Only a company with something new about it can be chosen, so only those are looked up.
   const fresh = new Set([...(insiders ?? []).map((row) => String(row.symbol ?? '')), ...(recent?.scans ?? []).flatMap((scan) => (scan.signal_status === 'strong_setup' ? [scan.symbol] : []))].map((symbol) => symbol.trim().toUpperCase()).filter(Boolean));
-  const sales = await orNull(salesOf([...fresh]));
+  const last = recent?.scans[0]?.candle_time;
+  const [sales, month] = await Promise.all([orNull(salesOf([...fresh])), recent ? orNull(last ? monthBefore(client, last, [...fresh]) : Promise.resolve([])) : null]);
   return {
     date,
     scans: recent?.scans ?? null,
     prior: recent?.prior ?? null,
-    month: recent?.month ?? null,
+    month,
     priceSource,
     companies,
     insiders,
