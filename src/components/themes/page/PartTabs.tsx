@@ -8,7 +8,7 @@ export function PartTabs({ label, tabs }: { label: string; tabs: readonly { name
   const [open, setOpen] = useState(tabs[0]?.name ?? '');
   return (
     <div className="grid gap-[12px]">
-      <Segmented label={label} value={open} onChange={setOpen} options={tabs.map(({ name }) => ({ value: name, label: name }))} />
+      <Segmented fit label={label} value={open} onChange={setOpen} options={tabs.map(({ name }) => ({ value: name, label: name }))} />
       {tabs.map(({ name, panel }) => <div key={name} hidden={name !== open}>{panel}</div>)}
     </div>
   );

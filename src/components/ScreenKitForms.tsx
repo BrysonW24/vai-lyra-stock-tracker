@@ -431,14 +431,17 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  fit = false,
 }: {
   label: string;
   value: T;
   onChange: (value: T) => void;
   options: Option<T>[];
+  /** Equal widths until a word needs more: then its choice takes what the word needs, and the others share the rest. */
+  fit?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-[4px] rounded-control bg-well p-[4px]">
+    <div role="radiogroup" aria-label={label} className={`grid ${fit ? 'auto-cols-[minmax(max-content,1fr)]' : 'auto-cols-fr'} grid-flow-col gap-[4px] rounded-control bg-well p-[4px]`}>
       {options.map((option) => {
         const on = option.value === value;
         return (
