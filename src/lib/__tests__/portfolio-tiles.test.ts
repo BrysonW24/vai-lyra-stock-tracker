@@ -105,8 +105,8 @@ describe('a tile for each holding', () => {
 
   it('names a day other than today by its three letters, and gives a flat day no sign', () => {
     expect(card({ whenOf: () => 'on Wednesday' }).tiles[0]!.day).toBe('+0.8% on Wed');
-    // A move whose day was not read says so: 'last session' named no day.
-    expect(card({ whenOf: () => 'last session', pricedOn: () => null }).tiles[0]!.day).toBe('+0.8% undated');
+    // A move whose day is not known is not printed: 'last session' named no day.
+    expect(card({ whenOf: () => 'last session', pricedOn: () => null }).tiles[0]).toMatchObject({ day: 'Day not known', dayTone: 'flat' });
     expect(card({ moveOf: () => 0.01 }).tiles[0]).toMatchObject({ day: '0.0% today', dayTone: 'flat' });
   });
 
@@ -119,7 +119,7 @@ describe('a tile for each holding', () => {
   it('gives the price its day when the move was not read', () => {
     expect(card({ moveOf: () => null }).tiles[0]).toMatchObject({ price: '$141.20', day: 'Price 23 Dec', dayTone: 'flat' });
     expect(card({ moveOf: () => null, pricedOn: () => ({ day: '2026-12-23', open: true }) }).tiles[0]!.day).toBe('Price today');
-    expect(card({ moveOf: () => null, pricedOn: () => null }).tiles[0]!.day).toBe('Day not read');
+    expect(card({ moveOf: () => null, pricedOn: () => null }).tiles[0]!.day).toBe('Day not known');
     // Every line a tile can print under its price fits the 15 letters a small phone has room for.
     for (const tile of [card({ moveOf: () => -12.3, whenOf: () => 'on Wednesday' }), card({ moveOf: () => null }), card({ moveOf: () => null, pricedOn: () => null }), card({ moveOf: () => -12.3, whenOf: () => 'last session' })]) {
       expect(tile.tiles[0]!.day!.length).toBeLessThanOrEqual(15);

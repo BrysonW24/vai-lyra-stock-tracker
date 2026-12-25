@@ -39,11 +39,12 @@ function over(span: LineSpan, lines: HoldingLine[]): string {
 
 /**
  * The line under a tile's price. A tile is about 15 letters wide on a small phone, so the words are short:
- * the move with its day; a move with no day says it has none; and with no move the price still gets its day.
+ * the move with its day; a move or a price with no day says so in the same words; and with no move the price still gets its day.
  */
 function dayLine(move: number | null, when: string, priced: { day: string; open: boolean } | null): string {
-  if (move !== null) return when === 'last session' ? `${signedPct(move)} undated` : `${signedPct(move)} ${when.replace(/^on (\w{3})\w*$/, 'on $1')}`;
-  if (!priced) return 'Day not read';
+  // A percent with no day is a figure nobody can place, and both do not fit, so the tile says which is missing.
+  if (move !== null) return when === 'last session' ? 'Day not known' : `${signedPct(move)} ${when.replace(/^on (\w{3})\w*$/, 'on $1')}`;
+  if (!priced) return 'Day not known';
   return priced.open ? 'Price today' : `Price ${shortDay(priced.day)}`;
 }
 
@@ -97,6 +98,7 @@ export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenO
     const short = held < LEAST[span];
     const priced = lots.find((lot) => Number.isFinite(lot.currentPrice));
     const move = lots.map(moveOf).find((value) => value !== null) ?? null;
+    const dayWords = priced ? dayLine(move, whenOf(first), pricedOn(priced)) : 'Move not read';
     if (line) measured.push(line);
     if (line && !short) drawn += 1;
     if (line?.late && !short) late = true;
@@ -108,8 +110,9 @@ export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenO
       sinceTone: line ? tone(line.changePct) : 'flat',
       price: priced ? formatCurrency(priced.currentPrice, currencyOf(priced)) : 'Not priced',
       // The day's name is cut to three letters so the move and its day stay on one line.
-      day: priced ? dayLine(move, whenOf(first), pricedOn(priced)) : 'Move not read',
-      dayTone: move === null ? 'flat' : tone(move),
+      day: dayWords,
+      // Green or red only where the move itself is printed.
+      dayTone: move === null || !dayWords.includes('%') ? 'flat' : tone(move),
       values: line && !short ? line.points : undefined,
       // Since bought, 0% is the price paid, which is seldom the first close.
       start: span === 'Bought' ? 0 : undefined,
