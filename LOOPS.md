@@ -696,11 +696,14 @@ NOTICE (every night)
   |
   +-> scout_theme_days: stories per feed per day, by      theme_days.py (4 feeds; every
   |   theme, kept for good. Numbers only. No row = the    run marks who answered, the
-  |   feed was not read, never a quiet day                nightly counts the last 7 days)
+  |   feed was not read, never a quiet day                nightly counts the last 7 days
+  |                                                       and older missed days it can
+  |                                                       prove were read, up to 90)
   |
   +-> scout_company_days: stories that name a company,    company_days.py (the same 4 feeds
   |   per feed per day, kept for good. Numbers only.      and the same days; the nightly
-  |   Read by "News this week" on a stock's page          counts the last 7 days)
+  |   Read by "News this week" on a stock's page          counts the last 7 days and adds
+  |                                                       any older day the themes have)
   |
   v
   14-day unmapped window (5,000 cap, saturation-loud)
