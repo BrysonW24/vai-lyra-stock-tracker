@@ -74,15 +74,13 @@ describe('the last saved read, from the database', () => {
     expect(await latestReadForPage(TUESDAY, saved)).toEqual({ read: friday, figures: null, failed: { lastGoodAt: null, saved: true } });
   });
 
-  it('is never asked for while the store answers, or while this server still holds a read', async () => {
+  it('is never asked for while the store answers', async () => {
     const saved = vi.fn().mockResolvedValue({ ...friday, session: '2026-12-10' });
     await latestReadForPage(SUNDAY, saved);
     store.loadLatestRead.mockResolvedValue(null);
     await latestReadForPage(SUNDAY, saved);
     store.loadLatestRead.mockResolvedValue(friday);
     await latestReadForPage(SUNDAY, saved);
-    store.loadLatestRead.mockRejectedValue(down);
-    expect((await latestReadForPage(TUESDAY, saved)).failed).toEqual({ lastGoodAt: SUNDAY.toISOString() });
     expect(saved).not.toHaveBeenCalled();
   });
 
@@ -99,6 +97,50 @@ describe('the last saved read, from the database', () => {
     expect(screen.getByText('41 closed higher, 20 lower, 3 flat.')).toBeTruthy();
     expect(document.body.textContent).not.toContain('could not be loaded');
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('the newer of the read this server holds and the database copy', () => {
+  const monday: PublishedRead = { ...friday, session: '2026-12-14', factsHash: 'mon', publishedAt: '2026-12-14T22:10:00Z' };
+  const minutesOn = (minutes: number) => new Date(TUESDAY.getTime() + minutes * 60_000);
+  const heldThenDown = async () => {
+    await latestReadForPage(SUNDAY, async () => null);
+    store.loadLatestRead.mockRejectedValue(down);
+  };
+
+  it('shows the copy, marked as saved, when it is from a later session than the read held', async () => {
+    await heldThenDown();
+    expect(await latestReadForPage(TUESDAY, async () => monday)).toEqual({ read: monday, figures: null, failed: { lastGoodAt: null, saved: true } });
+  });
+
+  it('shows the copy when it is the same session written again later', async () => {
+    await heldThenDown();
+    const again: PublishedRead = { ...friday, factsHash: 'fri-final', updatedAt: '2026-12-12T02:00:00Z' };
+    expect((await latestReadForPage(TUESDAY, async () => again)).read).toBe(again);
+  });
+
+  it('keeps the read held, with its figures, when the copy is older or the same, or there is none', async () => {
+    await heldThenDown();
+    const held = { read: friday, figures: { view: { drawnFrom: '2026-12-11' }, computedAt: '2026-12-11T21:40:00Z' }, failed: { lastGoodAt: SUNDAY.toISOString() } };
+    expect(await latestReadForPage(TUESDAY, async () => ({ ...friday, session: '2026-12-10' }))).toEqual(held);
+    expect(await latestReadForPage(minutesOn(1), async () => friday)).toEqual(held);
+    expect(await latestReadForPage(minutesOn(2), async () => null)).toEqual(held);
+    expect(await latestReadForPage(minutesOn(3), async () => { throw new Error('database away'); })).toEqual(held);
+  });
+
+  it('asks the database at most once a minute, and starts again once the store has answered', async () => {
+    await heldThenDown();
+    const saved = vi.fn().mockResolvedValue(monday);
+    await latestReadForPage(TUESDAY, saved);
+    expect((await latestReadForPage(new Date(TUESDAY.getTime() + 59_000), saved)).read).toBe(monday);
+    expect(saved).toHaveBeenCalledTimes(1);
+    await latestReadForPage(minutesOn(1), saved);
+    expect(saved).toHaveBeenCalledTimes(2);
+    store.loadLatestRead.mockResolvedValue(friday);
+    await latestReadForPage(minutesOn(1), saved);
+    store.loadLatestRead.mockRejectedValue(down);
+    await latestReadForPage(minutesOn(1), saved);
+    expect(saved).toHaveBeenCalledTimes(3);
   });
 });
 
