@@ -10,6 +10,8 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 export interface ResearchLine {
   title: string;
   detail: string;
+  /** Where this line's figures are from and their day, in words short enough to stand beside the closed list. */
+  from?: string;
   more?: string[];
   url?: string;
 }

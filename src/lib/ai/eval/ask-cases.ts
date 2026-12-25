@@ -173,6 +173,7 @@ export const ASK_SCAN: DashboardData = {
 
 const MARKET: MarketContextSnapshot = {
   capturedAt: READ_AT, regime: 'neutral', source: 'live',
+  days: { sp500: '2026-12-18', nasdaq: '2026-12-18', vix: '2026-12-18', yield_10y: '2026-12-18' },
   sp500Price: 6120.4, sp500ChangePct: -0.42, nasdaqPrice: 20110.8, nasdaqChangePct: -0.77, dowPrice: 44020.1, dowChangePct: -0.2,
   vixPrice: 16.8, vixChangePct: 3.1, yield10y: 4.21, yield10yChangePct: 0.4,
   goldPrice: null, goldChangePct: null, oilPrice: null, oilChangePct: null, btcPrice: null, btcChangePct: null, fearGreedIndex: null, fearGreedLabel: null,

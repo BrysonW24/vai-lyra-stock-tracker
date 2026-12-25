@@ -1,4 +1,5 @@
 /** Optional sources for a company question: stored rows, and SEC's own accounts (kept for a day). No market or model calls here. */
+import { writtenDay } from '@/lib/local-day';
 import { readNewRows } from '@/components/tickers/read-new';
 import { givesOrders, reportsFirst } from '@/lib/ai/news-lines';
 import { asksSinceResults, sinceResultsLine } from '@/lib/ai/since-results';
@@ -92,7 +93,7 @@ export function storedLines(symbol: string, now: number, news?: IntelligenceData
     const metrics = [['Revenue growth year on year', f.revenueGrowthPct], ['EPS growth year on year', f.epsGrowthPct], ['Operating margin', f.operatingMarginPct]] as const;
     const figures = metrics.flatMap(([label, n]) => Number.isFinite(n) ? [label + ' ' + Number(n!.toFixed(2)) + '%'] : []);
     if (figures.length && /^\d{4}-\d{2}-\d{2}$/.test(f.snapshotDate) && age >= 0 && age <= 120 * DAY) {
-      lines.push({ title: 'Finnhub snapshot, ' + f.snapshotDate, detail: figures.join('. ') + '.' });
+      lines.push({ title: 'Finnhub snapshot, ' + f.snapshotDate, detail: figures.join('. ') + '.', from: 'Growth and margin: Finnhub, stored ' + writtenDay(f.snapshotDate) });
     }
   }
   const contract = awards?.status === 'ok' && awards.contracts.find((c) =>

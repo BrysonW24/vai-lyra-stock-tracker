@@ -4,10 +4,14 @@ import type { CompanyResearch } from '@/lib/ai/company-research';
 
 /** Source links come from stored records. The model cannot write a link or decide which records appear. */
 export function ResearchNotes({ entry }: { entry: CompanyResearch }) {
+  const from = entry.lines.flatMap((line) => line.from ?? []);
   return (
     <details className="group mt-[12px] border-t border-line text-sub text-ink">
       <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-[8px] font-semibold">
-        Behind the read on {entry.symbol}
+        <span className="min-w-0 py-[8px]">
+          Behind the read on {entry.symbol}
+          {from.map((words) => <span key={words} className="block text-xs font-normal text-ink-2">{words}</span>)}
+        </span>
         <ChevronDown aria-hidden size={16} className="shrink-0 group-open:rotate-180" />
       </summary>
       <dl className="grid gap-[12px] pb-[8px] [overflow-wrap:anywhere]">

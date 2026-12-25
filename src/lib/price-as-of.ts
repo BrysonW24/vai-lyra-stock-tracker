@@ -193,6 +193,17 @@ export function priceDayOf(row: { symbol: string; priceDay?: string | null; last
 }
 
 /**
+ * The exchange's own day (YYYY-MM-DD) of a price, for any listing. A US or ASX price goes by its session. Lyra holds no
+ * calendar for the other exchanges, so theirs is the day stored with the price, else the day there when it was stamped.
+ */
+export function exchangeDayOf(row: { symbol: string; priceDay?: string | null; lastUpdated?: string | null }): string | null {
+  const { zone, sessions } = listingOf(row.symbol);
+  if (sessions) return priceDayOf(row);
+  const at = Date.parse(row.lastUpdated ?? '');
+  return row.priceDay ?? (Number.isFinite(at) ? dayIn(new Date(at), zone) : null);
+}
+
+/**
  * The last session that has finished on the listing's exchange, by its own calendar and the closing hour `quoteWhen`
  * uses. A price from before this day is an old one. US and ASX listings only.
  */

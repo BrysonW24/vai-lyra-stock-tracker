@@ -5,6 +5,7 @@
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
 import { priceDay } from '@/lib/today';
+import { exchangeDayOf } from '@/lib/price-as-of';
 import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes, onePerName, uniqueNames } from '@/lib/portfolio-totals';
 import { ipoGrounding } from '@/lib/ai/ipo-facts';
 import { calendarGrounding } from '@/lib/ai/calendar-facts';
@@ -191,16 +192,8 @@ function inListingCurrency(symbol: string, value: number): string {
   return currency ? formatCurrency(value, currency) : `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} (exchange currency)`;
 }
 
-/** When a price was read, from its own record. Said plainly when the record carries no time. */
-function priceReadAt(stored: string | undefined): string {
-  const at = new Date(stored ?? '');
-  if (Number.isNaN(at.getTime())) return 'time of reading not stored';
-  const parts = new Intl.DateTimeFormat('en-AU', {
-    timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
-  return `read ${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} Sydney time`;
-}
+/** The day behind a price, in the words every holding uses. Said plainly when it is not known. */
+const priceOf = (day: string | null): string => (day ? `price of ${day}` : 'the day of its price is not known');
 
 export type WatchLevel = 'adjusted' | 'before_split' | 'unavailable';
 
@@ -288,7 +281,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
         ? 'may not account for a share split, so no value, '
         : price === null || value === null
         ? 'no current price available, '
-        : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceReadAt(signal?.lastUpdated)}), value ${inListingCurrency(holding.symbol, value)}, `;
+        : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceOf(signal ? exchangeDayOf(signal) : null)}), value ${inListingCurrency(holding.symbol, value)}, `;
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
           `${holding.averageBuyPrice > 0 ? `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}` : 'no cost saved (so no gain or return is known)'}, ${priced}` +
@@ -361,8 +354,7 @@ const signalLine = (s: SignalRow, first = '') =>
 function holdingFigures(h: PortfolioHolding, cardOwnsBook: boolean): string {
   const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
   const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
-  const day = priceDay(h);
-  return `${cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`}${weight}, ${day ? `price of ${day}` : 'the day of its price is not known'}`;
+  return `${cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`}${weight}, ${priceOf(priceDay(h))}`;
 }
 
 /** The day's move with its day, then the reasons its card shows, from the same function, so Ask and the card agree. */
@@ -456,13 +448,15 @@ export function buildGrounding(
     lines.push(...(soloMode ? soloMarketLines(closeSetups) : [SAMPLE_MACRO_LINE]));
   } else if (market) {
     const pct = (v: number | null) => (v === null ? null : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+    // Each figure with its exchange's own day: on a Saturday, or after a US holiday, none of them is today's.
+    const on = (day?: string) => (day ? ` on ${day}` : ' (day not stored)');
     const macroBits = [
       `regime ${market.regime.replace('_', ' ')}`,
-      market.vixPrice !== null ? `VIX ${market.vixPrice.toFixed(1)}${pct(market.vixChangePct) ? ` (${pct(market.vixChangePct)})` : ''}` : null,
+      market.vixPrice !== null ? `VIX ${market.vixPrice.toFixed(1)}${pct(market.vixChangePct) ? ` (${pct(market.vixChangePct)})` : ''}${on(market.days?.vix)}` : null,
       market.fearGreedIndex !== null ? `Crypto Fear&Greed ${market.fearGreedIndex}${market.fearGreedLabel ? ` (${market.fearGreedLabel})` : ''}` : null,
-      market.yield10y !== null ? `10Y ${market.yield10y.toFixed(2)}%` : null,
-      market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}` : null,
-      market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}` : null,
+      market.yield10y !== null ? `10Y ${market.yield10y.toFixed(2)}%${on(market.days?.yield_10y)}` : null,
+      market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}${on(market.days?.sp500)}` : null,
+      market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}${on(market.days?.nasdaq)}` : null,
     ].filter(Boolean);
     lines.push(`MACRO (live hourly snapshot): ${macroBits.join(', ')}.`);
   }

@@ -1,0 +1,9 @@
+{
+  "title": "Ask gives its figures their day",
+  "highlights": [
+    "A holding's price in Ask goes by the day on its own exchange, so a Thursday price from New York is no longer called Friday's.",
+    "The VIX, the S&P 500, the Nasdaq and the 10-year yield each come with their day.",
+    "When Lyra answers with figures alone, the day's move and the score each say which day they are from."
+  ],
+  "bump": "patch"
+}

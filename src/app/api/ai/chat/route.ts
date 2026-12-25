@@ -626,7 +626,7 @@ export async function POST(request: NextRequest) {
         dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked, signedOut: !authenticated && !soloMode, shortlist: shortlistNeeded(questions, screen, plan) }),
         research: researchText(research),
         ...(lookups?.text ? { lookups: lookups.text } : {}),
-        card: card ? renderContextCard(card, readerZone) : '',
+        card: card ? renderContextCard(card) : '',
         deviceBook: soloGrounding,
         history,
         docs: knowledgeBlock,
@@ -671,7 +671,7 @@ export async function POST(request: NextRequest) {
     const { action } = completion.value;
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
-    const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
+    const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card) : '' }));
     // No next step asks for what this answer just gave.
     const next = await stepsAfter(scanned, { card, answered: finished.text });
     // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
