@@ -7,6 +7,8 @@ import { readDailyCloses } from '@/lib/market/daily-closes';
 export interface Doing {
   own: Closes;
   indexName: string;
+  /** Its market's index. Null when there is none to set it beside, or it did not come back. */
+  market: Closes | null;
   /** Every span its closes cover, shortest first. Empty for a stock listed under a month ago. */
   views: DoingView[];
 }
@@ -22,7 +24,7 @@ export const readDoing = cache(async (symbol: string): Promise<Doing | null> => 
     readDailyCloses(symbol, '5y').catch(() => null),
     index ? readDailyCloses(index.symbol, '5y').catch(() => null) : null,
   ]);
-  return own ? { own, indexName: index?.name ?? '', views: doingViews(symbol, own, index?.name ?? '', market) } : null;
+  return own ? { own, indexName: index?.name ?? '', market, views: doingViews(symbol, own, index?.name ?? '', market) } : null;
 });
 
 /** The dots on the line and the number each row starts with. Both cards ask this of the same two reads, so they always match. */

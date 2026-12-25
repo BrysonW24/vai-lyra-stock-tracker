@@ -16,6 +16,8 @@ const OK: CompanyMoney = {
   money: { quarter: null, perShare: null, years: [{ periodEnd: '2025-12-31', sales: 115e6, filing: null }] },
 };
 const show = async (symbol: string) => render(await MoneyOnPage({ symbol })).container;
+/** The cards on the page by name, leaving out a part named inside one (Company health is inside How it makes money). */
+const cards = () => screen.getAllByRole('region').filter((part) => !part.parentElement!.closest('section')).map((card) => card.getAttribute('aria-label'));
 const line = async (symbol = 'NWR') => render(await SourcedSourceLine({ symbol, readAt: null })).container.textContent!.replace(/\s/g, ' ');
 
 beforeEach(() => {
@@ -29,6 +31,35 @@ describe('How it makes money, on the stock page', () => {
   it('draws the card for a US company', async () => {
     await show('NWR');
     expect(screen.getByRole('region', { name: 'How it makes money' }).textContent).toContain('US$115m');
+  });
+
+  it('draws what it keeps from each $1 of sales straight after it, from the same read of the same accounts', async () => {
+    mocks.money.mockResolvedValue({
+      ...OK, money: { ...OK.money!, profit: [{ periodEnd: '2025-12-31', sales: 200e6, gross: 80e6, operating: 20e6, profit: 60e6, filing: { form: '10-K', filed: '2026-02-10', accession: 'A-1' } }] },
+    });
+    await show('NWR');
+    expect(cards()).toEqual(['How it makes money', 'Kept from each $1 of sales']);
+    expect(screen.getByRole('region', { name: 'Kept from each $1 of sales' }).textContent).toContain('30c');
+    expect(mocks.money).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no second card when the accounts give no yearly profit, or were not read', async () => {
+    await show('NWR');
+    expect(cards()).toEqual(['How it makes money']);
+    cleanup();
+    mocks.money.mockResolvedValue({ state: 'failed', symbol: 'NWR' });
+    await show('NWR');
+    expect(cards()).toEqual(['How it makes money']);
+  });
+
+  it('says so in words, with no figure, when the filing does not give both sales and profit', async () => {
+    mocks.money.mockResolvedValue({
+      ...OK, money: { ...OK.money!, profit: [{ periodEnd: '2025-12-31', sales: 200e6, gross: 80e6, operating: 20e6, profit: null, filing: { form: '10-K', filed: '2026-02-10', accession: 'A-1' } }] },
+    });
+    await show('NWR');
+    const card = screen.getByRole('region', { name: 'Kept from each $1 of sales' });
+    expect(card.textContent).toContain('does not give Lyra both sales and profit');
+    expect(card.textContent).not.toMatch(/\d+c/);
   });
 
   it('has no card for an ASX company, and does not ask the SEC about it', async () => {
