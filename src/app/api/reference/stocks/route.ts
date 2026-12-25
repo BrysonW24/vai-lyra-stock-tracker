@@ -28,7 +28,10 @@ function clean(raw: string): string {
  * match, biggest company first. Where the table is not applied, empty or unreadable, the bundled
  * starter list answers instead and says so in `source`.
  */
-/** `?symbols=A,B` answers each symbol's market value in US$ millions, for ordering a read by size. */
+/**
+ * `?symbols=A,B` answers each symbol's size band (`tiers`, worked out in US dollars), for ordering a read by size.
+ * `sizes` is the figure as the list holds it, in millions of the currency beside it there: never compare two of them.
+ */
 async function sizesFor(raw: string): Promise<NextResponse> {
   const symbols = [...new Set(raw.split(',').map((symbol) => clean(symbol).toUpperCase()).filter(Boolean))].slice(0, 40);
   const sizes: Record<string, number | null> = {};
