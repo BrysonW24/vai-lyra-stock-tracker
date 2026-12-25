@@ -119,7 +119,7 @@ const REFUSED_KEY = 'sec:refused:v1';
 const REFUSED_SECONDS = 600;
 
 /** True when a company's kept quarters are missing or a day old. */
-export const quartersAreDue = (kept: CompanyQuarters | null, nowMs = Date.now()): boolean => !kept || nowMs - Date.parse(kept.readAt) >= FRESH_MS;
+export const quartersAreDue = (kept: Pick<CompanyQuarters, 'readAt'> | null, nowMs = Date.now()): boolean => !kept || nowMs - Date.parse(kept.readAt) >= FRESH_MS;
 
 /**
  * Reads one scanned company's accounts again when its quarters are due, for the results row on its own page. That page
@@ -392,6 +392,18 @@ export type CompanyMoney =
     }
   /** `elsewhere`: not listed in the US, so the SEC has no accounts for it and is not asked. */
   | { state: 'none' | 'unclear' | 'failed' | 'elsewhere'; symbol: string };
+
+/**
+ * One company's quarters, for a page that is ready to wait for them: SEC is asked when none are kept or they are a day old.
+ * `answered` is false when SEC did not answer: the quarters are then the last ones kept, under their own day, or null.
+ */
+export async function readQuarters(symbol: string, options: CompanyReadOptions = {}): Promise<{ quarters: CompanyQuarters | null; answered: boolean }> {
+  const read = await companyRead(symbol, { ...options, money: true });
+  const quarters = read?.kept ?? null;
+  // With none back, "SEC holds no accounts for it" is an answer and "ok" is only the yearly figures, kept from before.
+  const answered = quarters ? !quartersAreDue(quarters, options.nowMs) : !read || read.row.state === 'none' || read.row.state === 'unclear';
+  return { quarters, answered };
+}
 
 /** How one company makes money: its newest quarter against a year earlier, profit a share, sales by year, and its yearly accounts. Nothing goes in the database. */
 export async function readCompanyMoney(symbol: string, options: CompanyReadOptions = {}): Promise<CompanyMoney> {

@@ -1,6 +1,8 @@
 import { EmptyState, HeadlineRow, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
+import { TryAgain } from '@/components/TryAgain';
+import { localDayIso } from '@/lib/local-day';
 import type { EventsRead } from './read-events';
-import { sourcesOf, type NewItem } from './what-is-new';
+import { dayWords, sourcesOf, type NewItem } from './what-is-new';
 
 /** The rows under the year each happened in, newest first, since a row gives its day and no year. */
 export function byYear(items: readonly NewItem[]): { year: string; items: NewItem[] }[] {
@@ -19,13 +21,27 @@ const listed = (kinds: readonly string[]) => [kinds.slice(0, -1).join(', '), kin
 /**
  * The full list behind "Everything older" (mockups/ticker-v3.html, frame 1f, whose notes say it "opens the full list
  * of events"). The list itself is not drawn, so it is the same rows as What is new, a card a year. Kit pieces only.
+ * While the results are still being read (`waiting`) the other rows are here to use. A kind that did not load is named, with
+ * Try again, and results kept from before are shown with the day they were read.
  */
-export function EventList({ symbol, items, failed, cut }: EventsRead & { symbol: string }) {
+export function EventList({ symbol, items, failed, cut, resultsReadAt, resultsOld, waiting = false }: EventsRead & { symbol: string; waiting?: boolean }) {
   const sources = sourcesOf(items);
+  const missing = waiting ? failed.filter((kind) => kind !== 'results') : failed;
+  const old = !waiting && resultsOld && resultsReadAt ? `The results here were read on ${dayWords(localDayIso(new Date(resultsReadAt)))}.` : null;
   return (
     <>
-      {failed.length > 0 ? <Notice kind="trouble" headline={`${listed(failed)} did not load.`} lines={['They are missing here, not empty.']} /> : null}
-      {items.length === 0 && failed.length === 0 ? (
+      {missing.length > 0 || old ? (
+        <>
+          <Notice
+            kind="trouble"
+            headline={missing.length > 0 ? `${listed(missing)} did not load.` : 'The newest results did not load.'}
+            lines={[...(missing.length > 0 ? ['They are missing here, not empty.'] : []), ...(old ? [old] : [])]}
+          />
+          <TryAgain />
+        </>
+      ) : null}
+      {waiting ? <p role="status" className="px-[4px] text-xs text-ink-3">Reading the latest results.</p> : null}
+      {items.length === 0 && missing.length === 0 && !old && !waiting ? (
         <EmptyState line={`Nothing stored about ${symbol} yet`} second="Lyra lists insider purchases, US government contracts and results here." />
       ) : null}
       {byYear(items).map(({ year, items: rows }) => (
