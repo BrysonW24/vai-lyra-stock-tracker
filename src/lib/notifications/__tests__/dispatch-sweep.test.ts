@@ -3,6 +3,8 @@
  * states recover: held events release for users with NO new inbound event, and a
  * failed chat delivery is retried exactly once (never looping, never re-retrying).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchNotificationEvent, sweepNotifications } from '../dispatch';
 import { baseTables, eventRow, fakeSupabase } from './fake-supabase';
@@ -221,6 +223,73 @@ describe('the day budget of scheduled messages', () => {
       const result = await sweepNotifications(fakeSupabase(tables), NOW, { retriesOnly: true });
       expect(result).toMatchObject({ released: 0, retried: 1 });
       expect(tables.notification_deliveries.find((row) => row.channel === 'held')?.status).toBe('held');
+    });
+  });
+
+  // delivery-watch.yml asks for retries at 7 and 37 past. GitHub starts it late, by 4 to 25 minutes on 24 to 26 Dec 2026.
+  describe('the retry passes of an hour, with delivery recovery on', () => {
+    const at = (time: string) => new Date(`2026-12-24T${time}:00Z`);
+    let made = 0;
+    /** One alert, refused the minute it was made. Each has its own id: the sender remembers what it sent. */
+    const refusedAt = (time: string, reason = '[refused_retry] slack 429') => {
+      const tables = baseTables();
+      const created_at = at(time).toISOString();
+      const id = `evt-pass-${(made += 1)}`;
+      tables.notification_events.push(eventRow(id, { created_at }));
+      tables.notification_deliveries.push({ event_id: id, user_id: 'u1', channel: 'slack', status: 'failed', error_message: reason, idempotency_key: `${id}:slack:ch-1`, created_at });
+      return tables;
+    };
+    const run = async (tables: ReturnType<typeof baseTables>, passes: string[]) => {
+      const retried: number[] = [];
+      for (const pass of passes) retried.push((await sweepNotifications(fakeSupabase(tables), at(pass), { retriesOnly: true })).retried);
+      return retried;
+    };
+    beforeEach(() => vi.stubEnv('DELIVERY_RECOVERY', 'on'));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('is asked for twice an hour, half an hour apart', () => {
+      const workflow = readFileSync(join(process.cwd(), '.github/workflows/delivery-watch.yml'), 'utf8');
+      const minutes = [...workflow.matchAll(/^\s*-\s*cron:\s*'(\d+) \* \* \* \*'/gm)].map((match) => Number(match[1])).sort((a, b) => a - b);
+      expect(minutes).toEqual([7, 37]);
+    });
+
+    it('sends an alert refused just after a late pass, which the next hourly pass would find too old', async () => {
+      // With passes at 02:13 and 03:16 only.
+      expect(await run(refusedAt('02:14'), ['03:16'])).toEqual([0]);
+      expect(fetch).not.toHaveBeenCalled();
+      const tables = refusedAt('02:14');
+      expect(await run(tables, ['02:44', '03:16', '03:44'])).toEqual([1, 0, 0]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      // 1:14pm in Sydney: the copy says when it is from.
+      expect(String(vi.mocked(fetch).mock.calls[0]![1]!.body)).toContain('Delayed: this alert is from 1:14pm Sydney time.');
+    });
+
+    it('still sends it once when a whole pass never starts', async () => {
+      expect(await run(refusedAt('02:20'), ['03:16', '03:44'])).toEqual([1, 0]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends one copy when two passes run at the same moment', async () => {
+      const db = fakeSupabase(refusedAt('02:14'));
+      const both = await Promise.all([1, 2].map(() => sweepNotifications(db, at('02:44'), { retriesOnly: true })));
+      expect(both.reduce((sum, pass) => sum + pass.retried, 0)).toBe(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('never tries a third time when the second try is refused too', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('slow down', { status: 429 })));
+      expect(await run(refusedAt('02:14'), ['02:44', '03:10'])).toEqual([0, 0]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops an alert over an hour old at every later pass', async () => {
+      expect(await run(refusedAt('02:14'), ['03:15', '03:44', '04:13'])).toEqual([0, 0, 0]);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it.each(['[unknown] slack timed out', '[refused_final] slack 404'])('never sends again after %s, however many passes there are', async (reason) => {
+      expect(await run(refusedAt('02:14', reason), ['02:20', '02:44', '03:10'])).toEqual([0, 0, 0]);
+      expect(fetch).not.toHaveBeenCalled();
     });
   });
 
