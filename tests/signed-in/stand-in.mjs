@@ -140,6 +140,38 @@ function keepGoal(tables, userId, asked) {
   if (profile) profile.goal_target_amount = asked?.p_kind === 'amount' ? asked.p_target_value : null;
 }
 
+/**
+ * The made-up scan (`scan` in rows.json), opened out into the tables the app reads: each name with its newest signal, its
+ * newest and older stored price, and what its filings gave. Only the readers it is for see its names.
+ */
+export function openScan(tables, scan, now) {
+  const ago = (days) => new Date(now - days * 86_400_000).toISOString();
+  // Their scan stands in place of the few names every other reader shares.
+  for (const row of tables.stock_tickers) row.not_for = [row.not_for ?? [], scan.only_for].flat();
+  for (const only_for of scan.only_for) {
+    for (const [symbol, company, price, move, threeMonths] of scan.names) {
+      tables.stock_tickers.push({
+        only_for, symbol, company_name: company, name: company, is_active: true, exchange: 'NYSE', currency: 'USD',
+        newest: [{ close: price }], older: threeMonths === null ? [] : [{ close: price / (1 + threeMonths / 100) }],
+        stock_signals: [{
+          symbol, timeframe: '1h', candle_time: ago(1 / 24), signal_score: 60, signal_type: 'Hourly scan', signal_status: 'watchlist', previous_signal_score: 58,
+          signal_score_delta: 2, action_state: 'watch', lifecycle_state: 'unchanged', explanation: null,
+          raw_payload: { close: price, ...(move === null ? {} : { price_change_1d: move }), rsi_14: 50, previous_rsi_14: 49, rsi_delta: 1, macd_histogram: 0.1, previous_macd_histogram: 0.05, macd_histogram_slope: 0.05, macd_state: 'Bullish', volume_ratio: 1 },
+        }],
+      });
+    }
+  }
+  tables.company_values = scan.names.map(([symbol, , price, , , worth, perDollar]) => {
+    const shares = (worth ?? 100) * 1e9 / price;
+    const loss = perDollar === 'loss';
+    return {
+      symbol, read_at: ago(1), price_at_read: price, cover_on: ago(40).slice(0, 10), profit_from: ago(425).slice(0, 10), profit_to: ago(60).slice(0, 10),
+      diluted_shares: shares, cover_shares: worth === null ? null : shares, no_value_reason: worth === null ? 'foreign_accounts' : null,
+      profit_usd: loss ? -1e9 : perDollar === null ? null : (price * shares) / perDollar, no_profit_reason: perDollar === null ? 'foreign_accounts' : null,
+    };
+  });
+}
+
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
@@ -155,6 +187,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
     return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
   });
+  if (data.scan) openScan(data.tables, data.scan, started);
   Object.assign(data.tables, worldRows(started));
   for (const [table, rows] of Object.entries(goalRows(started))) data.tables[table] = [...(data.tables[table] ?? []), ...rows];
   if (logFile) {
@@ -214,7 +247,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
       }
-      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && row.not_for !== reader), url.searchParams);
+      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && ![row.not_for ?? []].flat().includes(reader)), url.searchParams);
       note(`read ${table} ${url.search} -> ${rows.length} of ${(data.tables[table] ?? []).length}${known ? '' : ' NO SAMPLE ROWS'}`);
       const range = { 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${rows.length}` };
       if ((request.headers.accept ?? '').includes('vnd.pgrst.object')) {

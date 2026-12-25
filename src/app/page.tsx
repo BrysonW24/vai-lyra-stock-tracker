@@ -56,6 +56,8 @@ import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { homeGradientHolder } from '@/lib/home-gradient';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
+import { MarketMapLoader } from '@/components/market/MarketMapLoader';
+import { MarketMapPending } from '@/components/market/MarketMapCard';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -207,6 +209,16 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       ),
     },
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
+    // Lyra's own scan only: Solo and the sample have no company values to size it by, and before a first scan there is
+    // nothing to draw. Home never waits on its read.
+    {
+      id: 'market-map',
+      node: data.mode === 'supabase' && (data.unavailable || data.signals.length > 0) ? (
+        <Suspense fallback={<MarketMapPending />}>
+          <MarketMapLoader data={data} />
+        </Suspense>
+      ) : null,
+    },
     calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },

@@ -16,6 +16,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/emerging-winners': 'Rising names',
   '/models': 'AI models',
   '/ai-ops': 'AI Ops',
+  '/market': 'The market by sector',
   '/themes': 'Themes',
   '/smart-money': 'Smart Money',
   '/investors': 'Well-known investors',
