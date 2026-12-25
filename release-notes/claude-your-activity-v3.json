@@ -1,0 +1,8 @@
+{
+  "title": "Your activity shows the days you opened Lyra",
+  "highlights": [
+    "A dot for each day since the count began, filled on the days you opened Lyra.",
+    "Your four counts are tiles, and on a laptop the pages you use sit beside them."
+  ],
+  "bump": "minor"
+}

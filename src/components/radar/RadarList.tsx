@@ -1,5 +1,6 @@
 'use client';
 
+import { MoversStrip } from '@/components/radar/MoversStrip';
 import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
 import { allDaily, rowMove, scannedWords, scoredLabel } from '@/components/radar/words';
@@ -398,6 +399,7 @@ export function RadarList({
     return () => document.removeEventListener('click', onClick, true);
   }, [opened]);
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
+  const own = useMemo(() => new Set([...held, ...saved]), [held, saved]);
   // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.
   const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
   useEffect(() => {
@@ -481,6 +483,10 @@ export function RadarList({
   };
   const more = !all && rows.length > TOP;
   const bandWords = band && bandEdges ? scoreBandEdge(band, bandEdges) : null;
+  // A list opened from Home keeps the names it was opened for first. The strip is on both views, so the switch under it
+  // stays where it was pressed.
+  const cameFor = Boolean(bandWords || (setupsFromHome && prime));
+  const strip = cameFor ? null : <MoversStrip signals={signals} own={own} waits={solo} />;
   const card = dots ? (
     <Suspense fallback={<ScanCardPending view={scanView} />}>
       <ScanCard
@@ -501,8 +507,7 @@ export function RadarList({
         }}
         picked={dot}
         onPick={setDot}
-        // A list opened from Home keeps the names it was opened for first.
-        short={Boolean(bandWords || (setupsFromHome && prime))}
+        short={cameFor}
       />
     </Suspense>
   ) : null;
@@ -510,6 +515,7 @@ export function RadarList({
     return (
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
         {header}
+        {strip}
         {card}
       </div>
     );
@@ -518,6 +524,7 @@ export function RadarList({
   return (
     <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
       {header}
+      {strip}
       {card}
       {examples ? (
         <Notice kind="caution" icon={FlaskConical} headline="Sample data" lines={['No live scan is connected.', 'These are built-in examples.']} />

@@ -47,7 +47,7 @@ import { HOME_WIDE_COOKIE, parseHomeWide } from '@/lib/home-width';
 import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
 import { TourHomeBook, TourHomeDate, TourHomeFoot, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
-import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
+import { getMarketContextLive, getMacroContextLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { onTourNow } from '@/lib/looking-around-server';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
@@ -67,7 +67,7 @@ import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
 import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
 import { SimpleThemesLoader, SimpleThemesPending } from '@/components/simple/SimpleThemes';
-import { HomeWorld } from '@/components/simple/SimpleWorld';
+import { HomeMarkets } from '@/components/simple/SimpleMarkets';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
 
@@ -97,7 +97,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
   const dashboard = getDashboardData();
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next, watchReasons] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, account, savedGoal, next, watchReasons] = await Promise.all([
     dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
@@ -112,7 +112,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getIntelligenceLive().catch(() => null),
     getSessionUser().catch(() => null),
     // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
-    getFxRatesLive().catch(() => null),
     getHomeAccount(),
     readSavedGoal(),
     getNextReader(),
@@ -136,7 +135,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const currencyNotice = baseCurrency === null && (
     <CurrencyNotSet holdings={data.portfolio} hasCash={(constraints?.cashAvailable ?? 0) > 0} />
   );
-  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
+  // The same day's rate as the first card's total (`data.fx`), so the two figures on this page agree.
+  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, data.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const goalCurrency = savedGoal.state === 'saved' ? savedGoal.goal.currency : baseCurrency;
   const equity = book.value + cashAvailable;
@@ -261,6 +261,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
+    // Third on Home, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
+    { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets /> : null },
     calmWidget('movers'),
     // Counted from Lyra's own stored reads, so only an account that has them gets the card.
     { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
@@ -281,7 +283,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'date-weather', node: <SimpleDateWeather /> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} events={reportDates} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
-    { id: 'world', node: <HomeWorld /> },
     calmWidget('economy'),
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} events={reportDates} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} run={data.latestRun} demo={data.mode === 'demo'} /> },
