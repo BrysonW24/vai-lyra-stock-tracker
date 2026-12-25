@@ -105,6 +105,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
+  // The device kept the change and the account did not: said in its own words, never as Saved.
+  const [accountMissed, setAccountMissed] = useState(false);
+  // While the account is being asked: the button says so and takes no second press.
+  const [savingProfile, setSavingProfile] = useState(false);
+  const profileInFlight = useRef(false);
   const [profileProblems, setProfileProblems] = useState<{ name?: string | null; email?: string | null }>({});
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [serverDeleteBusy, setServerDeleteBusy] = useState(false);
@@ -235,8 +240,10 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   // Until the account has answered, "Not set" would be a claim nobody has checked.
   const currencyWord = savedCurrency === 'unreadable' ? 'Could not be read' : (isSupabaseConfigured() && signedIn === null) || savedCurrency === 'reading' ? 'Reading...' : 'Not set';
 
-  function commitProfile() {
+  async function commitProfile() {
+    if (profileInFlight.current) return;
     setProfileSaveError(null);
+    setAccountMissed(false);
     // Nothing is saved, and no tick shows, while a box holds something that cannot be right.
     const found = { name: nameProblem(profile.displayName), email: emailProblem(profile.email) };
     setProfileProblems(found);
@@ -251,16 +258,24 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
       setProfileSaveError('Check browser storage permissions and try again.');
       return;
     }
-    // Also sync to backend if Supabase is configured (non-blocking, resilient to errors).
-    if (isSupabaseConfigured()) {
+    // A reader with no sign-in has no account to ask: the device's copy is the whole save, and it is done.
+    if (isSupabaseConfigured() && signedIn !== false) {
+      profileInFlight.current = true;
+      setSavingProfile(true);
       // Only what the reader changed goes to the account. The region is a label for this device, never a timezone.
-      syncAccountProfile({
+      const taken = await syncAccountProfile({
         ...(touched.current.has('displayName') ? { displayName: profile.displayName } : {}),
         ...(touched.current.has('email') ? { email: profile.email } : {}),
         ...(touched.current.has('baseCurrency') && savedCurrency !== 'unreadable' ? { baseCurrency: profile.baseCurrency } : {}),
-      }).catch(() => {
-        // Silently fail - localStorage save already happened.
       });
+      profileInFlight.current = false;
+      setSavingProfile(false);
+      // A signed-in reader is told Saved only once the account has taken it.
+      if (!taken && signedIn === true) {
+        setProfileSaved(false);
+        setAccountMissed(true);
+        return;
+      }
     }
     setProfileSaved(true);
     setTimeout(() => setProfileSaved(false), 1800);
@@ -312,6 +327,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         <>
         {/* A save that failed, as drawn: the red notice first, Try again, and a foot line that says nothing changed. */}
         {profileSaveError && <Notice kind="trouble" headline="Not saved" lines={[profileSaveError]} />}
+        {accountMissed && <Notice kind="trouble" headline="Not saved to your account" lines={['Your change is kept on this device.', 'Try again to save it to your account.']} />}
         <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
           <div className="space-y-2.5">
             <div>
@@ -413,12 +429,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
           </div>
         </section>
         <div className="grid gap-1">
-          <Action block onClick={commitProfile}>{profileSaveError ? 'Try again' : 'Save'}</Action>
+          <Action block disabled={savingProfile} onClick={() => void commitProfile()}>{savingProfile ? 'Saving...' : profileSaveError || accountMissed ? 'Try again' : 'Save'}</Action>
           <SavedTick show={profileSaved} />
         </div>
         {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}
         {(deviceOnly || signedIn !== null) && (
-          <SourceLine words={profileSaveError ? 'Nothing was changed.' : signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />
+          <SourceLine words={profileSaveError ? 'Nothing was changed.' : accountMissed ? 'Kept on this device only.' : signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />
         )}
         </>
         )}
