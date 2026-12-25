@@ -259,7 +259,7 @@ export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, 
   if (charted) await expect(card.getByRole('list', { name: 'Lines in the chart' }).getByRole('listitem')).toHaveText([/^Your portfolio[+-]?\d+\.\d%$/, /^S&P 500[+-]?\d+\.\d%$/]);
   else await expect(card).toContainText('Not set against the S&P 500 yet');
   await expect(total).toContainText(/\$[\d,]+In \d+ holdings?/);
-  await expectStill(page, reader, width);
+  await expectStill(page, reader, width, 'solo');
   expect(await top(), 'the total is where it was in the first drawing').toBe(first);
 
   await expect(card.getByRole('radio')).toHaveCount(charted ? 4 : 0);
