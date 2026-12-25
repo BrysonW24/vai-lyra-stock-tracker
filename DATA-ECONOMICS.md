@@ -10,7 +10,8 @@ the live database and CI history, not estimated from vibes. Every number below i
 the bottom regenerates every measurement in this file, and `npm run check:data-economics` runs
 the budget/horizon gate version of it every night.
 
-**The plan.** Lyra's database is on Supabase's Pro plan. Sections 1 to 12 were written while it was
+**The plan.** Lyra's web app is on Vercel's Pro plan and its database is on Supabase's Pro plan. List
+prices for both are in `COSTS.md`; what is actually billed is not recorded here. Sections 1 to 12 were written while it was
 on the free plan. Where they give the 500 MB cap, the 5 GB a month sent out, the idle pause, or a date
 the free plan runs out, read that as the record of that time, not as today's limit. The Pro plan's own
 limits are not restated here. The nightly gate's 250 MB and 300 MB lines are unchanged.
@@ -21,13 +22,13 @@ limits are not restated here. The nightly gate's 250 MB and 300 MB lines are unc
 
 | Question | Answer |
 |---|---|
-| Cash cost today | **Supabase's Pro plan is the one monthly invoice** (Apple's developer membership is a yearly fee, in `COSTS.md`) - every other dependency is on a free tier; the repo is public so GitHub Actions is unconditionally free |
+| Cash cost today | **Two plans are paid monthly: Vercel Pro (US$20 list) and Supabase Pro (from US$25 list)**, so from US$45 a month before any usage past what they include. Apple's developer membership and the domain are yearly (`COSTS.md`). Every other running service is on a free tier; the repo is public so GitHub Actions is unconditionally free |
 | Database used | **87 MB** in July 2026, 89 public tables (later measures: sections 10 and 11). The database is on Supabase's Pro plan |
 | Database growth | **~1.1 MB/day ≈ 33 MB/mo** measured in July 2026 (later rates: sections 10 and 11) |
 | Biggest grower | `stock_candles` - ~45% of all growth; the audited 380-day retention horizon (section 6) caps it at ~66 MB steady-state |
 | Retention doctrine | Every table's **benefit horizon** audited 2026-07-18 (every reader traced to its lookback, adversarially verified) - section 6. Nightly gate: `npm run check:data-economics` |
 | Biggest compute consumer | Hourly scanner: ~4.6 executed scans/day (measured), 5-8 min each, all free (public repo) |
-| AI spend ceiling | Hosted budget hard-capped at 250k tokens/day = **~US$1.13/day worst case** at gpt-5.4-mini prices; real spend ≈ $0 (BYOK-first) |
+| AI spend ceiling | Hosted budget stops at 250k **counted** tokens a day. A chat counts as 600 whatever its real size, so that is about 416 chats: **~US$1.87/day, ~US$56/mo** at gpt-5.4-mini prices and the chat size in `COSTS.md`. Real spend ≈ $0 (every feature is set to open models or the reader's own key) |
 | Dormant paid switches | WhatsApp templates - OFF today. Supabase Pro is in use |
 
 ---
@@ -44,8 +45,10 @@ limits are not restated here. The nightly gate's 250 MB and 300 MB lines are unc
 
 **GitHub Actions minutes, all-in (est):** scanner full scans ~27 min/day + off-hours gate exits
 (~48 cron fires/day at ~1 min) + nightly ~10 min + CI/smoke ~50 min/day ≈ **3,500-4,500 min/mo**.
-Cost: **$0** (public repo, standard runners). If the repo ever went private: 2,000 free min/mo,
-then ~US$0.008/min ≈ **US$12-20/mo** at current cadence. Going private is the only way the
+Cost: **$0** (public repo, standard runners). If the repo ever went private: US$12 of use a month is
+included (2,000 minutes on a standard Linux runner), then US$0.006/min (read 2026-12-26) ≈
+**US$9-15/mo** at that estimate. Section 10 later measured about 5,700 min/mo for the scanner alone,
+which would be ≈ US$22/mo before any other workflow. Going private is the only way the
 scanner starts costing money.
 
 ---
@@ -70,11 +73,11 @@ One row per external dependency. "Headroom" is how far current usage sits from t
 | **Slack** (incoming webhook) | alert delivery | trivial | free; ~1 msg/sec per webhook | vast | n/a |
 | **Web Push (VAPID)** | alert delivery | 2 subscriptions (measured) | free by W3C design | n/a | n/a |
 | **WhatsApp Cloud API** | architecture-only | 0 | service replies free; business-initiated templates billed per message | $0 until templates are wired | Meta conversation pricing the day we wire it |
-| **Vercel Hobby** | web app + 1 cron | single-digit users; 1 of 2 Hobby cron slots used | 100 GB transfer/mo, 1M invocations/mo, **personal/non-commercial only** | vast on volume | the real gate is the licence, not volume: charging users -> Pro US$20/mo or Coolify (~US$13/mo, see COSTS.md) |
-| **GitHub Actions** | all scheduled compute | ~3,500-4,500 min/mo (est above) | unconditionally free (public repo) | infinite while public | private repo -> ~US$12-20/mo |
+| **Vercel** (Lyra's own: Pro) | web app + 2 crons (13 runs a day) | single-digit users | not on the free gate. For a copy on Hobby: 100 GB transfer/mo, 1M invocations/mo, each cron **once a day at most**, personal/non-commercial only | vast on volume | Lyra: use past the US$20 a month the plan includes is billed. A copy on Hobby: `vercel.json`'s briefings cron runs 12 times a day, so the deployment fails until it is removed or made daily (`COSTS.md`, gotcha 3) |
+| **GitHub Actions** | all scheduled compute | ~3,500-4,500 min/mo (est above) | unconditionally free (public repo) | infinite while public | private repo -> ~US$9-15/mo at this estimate, more at section 10's measured minutes |
 | **Sentry** | error tracking (`lyra-observability-sentry`) | near zero | Developer plan ~5k errors/mo | vast | error storm during an incident could clip the month's quota |
-| **OpenAI / Anthropic / Google** (BYOK or hosted key) | copilot (scout briefs, research summaries and paper-bot drafts use the reader's own key or the free pool only, never the hosted key, since v0.244.0) | hosted budget: 2,000 tokens/run, **250,000 tokens/day hard ceiling** (`LYRA_HOSTED_TOKENS_PER_*`); per-scope rate limits (scout_brief 6/min, paper-bot, signals 30/min...) | user's own key = user pays; hosted key = our ceiling | ceiling worst case ≈ US$1.13/day (mini) / US$0.31/day (nano) ≈ **US$7-25/mo if hammered every day**; real spend ≈ $0 | budget verdict blocks the call - template/deterministic fallback stands, nothing errors |
-| **Upstash Redis** (optional) | shared cache | not provisioned - in-process fallback active | command-metered free tier | n/a | n/a |
+| **OpenAI / Anthropic / Google** (BYOK or hosted key) | copilot (scout briefs, research summaries and paper-bot drafts use the reader's own key or the free pool only, never the hosted key, since v0.244.0) | hosted budget: 2,000 counted tokens/run, **250,000 counted tokens/day** (`LYRA_HOSTED_TOKENS_PER_*`; each call counts a fixed allowance, 600 for a chat, not its real tokens); per-scope rate limits (scout_brief 6/min, paper-bot, signals 30/min...) | user's own key = user pays; hosted key = our ceiling | at 416 chats a day of 3k input + 500 output tokens: ≈ US$1.87/day (mini) / US$0.51/day (nano) ≈ **US$15-56/mo if used up every day**; real spend ≈ $0. The default hosted model, `gpt-5.5`, has no listed price, so this does not cover it | budget verdict blocks the call - template/deterministic fallback stands, nothing errors |
+| **Upstash Redis** (optional) | shared cache, rate limits and counters | in use on the live site; the public `/api/health` said it was over its limit on 26 Dec 2026 | 500,000 commands, 250 MB, 10 GB transfer a month | none on 26 Dec 2026 | each running copy falls back to its own memory; pay-as-you-go is US$0.20 per 100,000 commands |
 
 **The scout reads free sources only:** 36 open RSS feeds and 1 API on a free Finnhub key (37 asked on
 the 11 Dec 2026 nightly run; some feeds refuse on a given night). The 63 sources that needed a paid
@@ -118,12 +121,12 @@ Notes:
 | Supabase 500 MB DB | 87 MB | ~33 MB/mo unmanaged; ~5 MB/mo once section-6 horizons are enforced | **~mid-2027 unmanaged; ~2029+ with retention; forever with the rollup lever** | At **300 MB**: ship the pruning jobs for the ratified section-6 horizons (candles 380d - NOT 180d, that corrupts the yearly review; alerts 31d; signals 120d; indicators 30d). At 450 MB: Supabase Pro US$25/mo |
 | Supabase 5 GB egress/mo | **EXCEEDED once - the project was restricted 2026-09-26 to 2026-09-30** (every API call returned HTTP 402 `exceed_egress_quota`; every scan failed). The earlier estimate here ("well under 1 GB - workers mostly write") was wrong: a write is also a download unless it says otherwise | Measured cause: each scan re-upserted ~120,000 candle rows and PostgREST echoed all of them back (~40 MB of JSON a run, 48 runs a day). Fixed in v0.132.0: the scanner writes only the bars that changed and asks for no echo, and the dashboard reads named columns (see section 9) | Not while the fix holds. **Not SQL-measurable - confirm in the Supabase dashboard (Reports -> Egress) a week after v0.132.0** | Egress is the binding free-tier quota, ahead of database size. Any new worker write must pass `returning=minimal` unless it reads the response; any new hot read must name its columns |
 | Supabase idle pause (7 days) | impossible - nightly + hourly crons write continuously | - | never while crons live | The GHA keepalive step resets the 60-day workflow auto-disable clock. (It was refused with HTTP 403 on every run until v0.132.0 - the token lacked `actions: write` - so the clock was in fact running; fixed and now warns loudly if refused) |
-| Vercel Hobby | tiny fraction of 100 GB / 1M invocations | scales with audience | volume: not soon | The binding constraint is **licensing**: first paying user -> Vercel Pro (US$20/mo) or Coolify (~US$13/mo) |
-| GitHub Actions | $0 (public) | ~4,000 min/mo | never while public | Going private -> ~US$12-20/mo at current cadence |
-| Hosted AI budget | ≈ $0 | hard ceiling 250k tokens/day | can't overrun - budget verdict blocks, fallback stands | Raise `LYRA_HOSTED_TOKENS_PER_DAY` only with a costed reason |
+| Vercel Pro | tiny fraction of the included traffic | builds as well as page views | does not stop: use past the US$20 a month included is billed | Watch the Usage page in Vercel. A copy on Hobby: the once-a-day cron rule first, then licensing (`COSTS.md`, gotcha 3) |
+| GitHub Actions | $0 (public) | ~4,000 min/mo | never while public | Going private -> ~US$9-15/mo at this estimate (section 1) |
+| Hosted AI budget | ≈ $0 | stops at 250k counted tokens/day (section 2) | the count can't overrun - budget verdict blocks, fallback stands. If the shared store is down, each running copy keeps its own count | Raise `LYRA_HOSTED_TOKENS_PER_DAY` only with a costed reason |
 
-The honest summary: the database is on Supabase's Pro plan, which is the one monthly invoice today
-(Apple's developer membership is a yearly fee, in `COSTS.md`). The next would be a licensing-driven Vercel Pro / droplet the day Lyra charges users.
+The honest summary: two plans are paid monthly today, Vercel Pro and Supabase Pro (Apple's developer
+membership and the domain are yearly, in `COSTS.md`). The next would be usage past what those plans include.
 
 ---
 
