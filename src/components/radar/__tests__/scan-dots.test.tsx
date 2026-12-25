@@ -147,6 +147,21 @@ describe('as dots', () => {
     expect(document.querySelector('[data-corner]')).toBeNull();
   });
 
+  it('is no button with one name, which is open already, and a button again once another is', async () => {
+    const [mu] = rows;
+    const loss = rows.find((row) => row.symbol === 'INTC')!;
+    await draw(stockDots([mu!, loss]));
+    toDots();
+    expect(document.querySelectorAll('[data-dot]')).toHaveLength(1);
+    expect(chosen().getAttribute('data-picked')).toBe('MU');
+    expect(document.querySelector('[data-dot-plot] button')).toBeNull();
+    fireEvent.click(strip('No profit').getAllByRole('button', { name: 'INTC' })[0]!);
+    expect(chosen().getAttribute('data-picked')).toBe('INTC');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose MU, the one name on the chart' }));
+    expect(chosen().getAttribute('data-picked')).toBe('MU');
+    expect(document.querySelector('[data-dot-plot] button')).toBeNull();
+  });
+
   it('says it did not load, with nothing in its place, and keeps the scored list', async () => {
     await draw(null);
     expect(screen.getByText('The three-month moves and profits did not load.')).toBeTruthy();
