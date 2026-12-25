@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 export default function MeasuresPage() {
   const measures = measuresOf(buildAiSystemCard().evaluations);
   return (
-    <CardPage title="All six measures" sub="Run as this page opened" backHref="/transparency">
+    <CardPage title="All six measures" sub="Run as this page opened" backHref="/transparency/rules">
       <ListCard label="All six measures">
         {measures.map((measure) => (
           <MeasureRow key={measure.name} measure={measure} />

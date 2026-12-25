@@ -6,7 +6,7 @@
   "stats": {
     "sections": 46,
     "chains": 16,
-    "gates": 12,
+    "gates": 13,
     "layers": 5
   },
   "chains": [
@@ -1073,6 +1073,12 @@
       "command": "npm run check:guard-lock",
       "enforces": "no guardrail changes by accident: the sha256 of every guard file (advice and level contracts, the app's guardrails, the worker's read and briefing guards, the app's briefing check) matches lyra-evals/guard-lock.json. A deliberate change comes with node scripts/check-guard-lock.mjs --write in the same pull request; a tuning loop never writes the lock",
       "runsIn": "CI evals job (+ gates-go-red.test.mjs)"
+    },
+    {
+      "name": "AI map",
+      "command": "npm run check:ai-map",
+      "enforces": "the public page on how Lyra's AI works says nothing the code does not - every entry is proved by a file, a part marked not built fails once it exists, and every job a model does has an entry",
+      "runsIn": "CI"
     },
     {
       "name": "Loop map",
