@@ -1,0 +1,7 @@
+{
+  "title": "The market test's rules cover a ticker that changes hands",
+  "highlights": [
+    "Written into the test's own rules: what it does when a ticker passes to another company. No saved result is affected and no figure changes."
+  ],
+  "bump": "patch"
+}
