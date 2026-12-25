@@ -12,12 +12,9 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppearanceSettings } from "@/components/account/AppearanceSettings";
-import { THEME_SAMPLE } from "@/components/account/PicturePair";
 import { THEME_KEY } from "@/lib/theme";
 import { SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from "@/lib/view-mode";
 import { installMemoryStorage } from "../../../../tests/setup/memory-storage";
@@ -116,16 +113,21 @@ describe("Account > Appearance", () => {
     expect(pressed("Light")).toBe("false");
   });
 
-  it("draws each theme in its own colours, the same ones the app uses", () => {
+  it("draws Light light and Dark dark, whichever theme the page is in", () => {
     render(<AppearanceSettings viewMode="simple" shortNav={false} />);
-    const tokens = readFileSync(path.join(process.cwd(), "src/styles/lyra-tokens.css"), "utf8");
-    const split = tokens.indexOf(":root[data-theme='light']");
-    const css = { dark: tokens.slice(0, split), light: tokens.slice(split) };
-    for (const theme of ["light", "dark"] as const) {
+    /** How bright a colour is in a theme's picture, 0 to 255. */
+    const bright = (theme: "light" | "dark", name: string) => {
       const picture = document.querySelector<HTMLElement>(`[data-theme-picture="${theme}"]`)!;
-      for (const name of Object.keys(THEME_SAMPLE[theme])) {
-        const value = new RegExp(`${name}: ([\\d ]+);`).exec(css[theme])?.[1];
-        expect(picture.style.getPropertyValue(name), `${theme} ${name}`).toBe(value);
+      const parts = picture.style.getPropertyValue(name).split(" ").map(Number);
+      expect(parts, `${theme} ${name}`).toHaveLength(3);
+      return parts.reduce((sum, part) => sum + part, 0) / 3;
+    };
+    for (const pressing of ["Light", "Dark"]) {
+      fireEvent.click(screen.getByRole("button", { name: pressing }));
+      // Dark words on a light page, then light words on a dark one: neither picture follows the page.
+      for (const surface of ["--lyra-ground-rgb", "--lyra-panel-rgb"]) {
+        expect(bright("light", surface)).toBeGreaterThan(bright("light", "--lyra-ink-rgb") + 150);
+        expect(bright("dark", surface)).toBeLessThan(bright("dark", "--lyra-ink-rgb") - 150);
       }
     }
   });

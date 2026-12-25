@@ -42,7 +42,7 @@ export function PicturePair<T extends string>({
 
 /**
  * The colours a theme picture is drawn in, so Light always looks light and Dark always looks dark,
- * whichever theme the page is in. They are lyra-tokens.css's own values; a test holds them to it.
+ * whichever theme the page is in. They are lyra-tokens.css's own values: change them there and here together.
  */
 export const THEME_SAMPLE: Record<Theme, Record<string, string>> = {
   light: {
