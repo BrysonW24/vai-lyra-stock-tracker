@@ -12,10 +12,12 @@ import type { SmallCapDetail } from '@/lib/small-caps-view';
  * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
  */
 export function SmallCapName({ detail, tickerPage }: { detail: SmallCapDetail; tickerPage: TickerPageState }) {
+  // Its price part names its own scan below, so the month is given to the written research alone.
+  const scanned = detail.parts.some((part) => part.name === 'Price momentum' && part.share !== null);
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
       <PageHeader title={detail.symbol} sub={detail.sub} backHref="/small-caps" />
-      <FactorCard label="Research score" head={{ value: detail.score, line: `Research score · ${RESEARCH_AS_OF}` }} factors={detail.parts} />
+      <FactorCard label="Research score" head={{ value: detail.score, line: scanned ? `Research to ${RESEARCH_AS_OF}, price from the scan` : `Research score · ${RESEARCH_AS_OF}` }} factors={detail.parts} />
       <section aria-labelledby="why-it-matters" className="terminal-panel rounded-panel px-[16px] pb-[16px] pt-[12px]">
         <h2 id="why-it-matters" className="text-body font-[650] text-ink">Why it matters</h2>
         <p className="mt-[8px] text-sub text-ink-2">{detail.why}</p>

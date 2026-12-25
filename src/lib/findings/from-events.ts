@@ -155,6 +155,7 @@ export function findingFromEvent(ev: NotificationEventRow, now: Date = new Date(
       sourceName: type === 'scanner_signal' ? 'Lyra scanner' : 'Lyra notification',
       sourceUrl: ev.url || undefined,
       eventDate: foundAt.slice(0, 10),
+      writtenDay: true,
       freshness: evidenceFreshness(foundAt, now),
       confidence: severityToConfidence(ev.severity),
       summary: ev.body || ev.title,

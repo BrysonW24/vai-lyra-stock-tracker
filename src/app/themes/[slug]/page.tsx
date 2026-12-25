@@ -8,6 +8,7 @@ import { env } from '@/lib/env';
 import { getInvestorsRead } from '@/lib/investor-filings';
 import { isRetired } from '@/lib/retired-symbols';
 import { tickerPageState, type TickerPageState } from '@/lib/scan-coverage';
+import { scanBehind } from '@/lib/small-caps-view';
 import { knownScores } from '@/lib/score-words';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import {
@@ -40,6 +41,7 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
 
   const nodes = getNodesForTheme(slug);
   const companies = scoreThemeCompanies(slug, momentumBySymbol);
+  const scan = scanBehind(companies, data.signals);
   const events = getCapitalEvents(slug);
   // The stock page's own test for a name it can open, with the names retired by hand, as an opened listing asks it.
   const tickerPages: Record<string, TickerPageState> = Object.fromEntries(
@@ -60,7 +62,7 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
         <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} tickerPages={tickerPages} investors={investors} investorsFailed={read.failed} scanFailed={data.unavailable === true} filingsConnected={Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY)} />
 
         {/* As the theme list: the research and the month it was written. Its scale and date sit by How it scores. */}
-        <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}`} />
+        <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}${scan ? `, with prices from ${scan}` : ''}`} />
       </div>
     </AppShell>
   );

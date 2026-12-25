@@ -27,7 +27,12 @@ export type SmallCapRow = {
 
 export type SmallCapTheme = { slug: string; label: string };
 
-export type SmallCapsView = { rows: SmallCapRow[]; themes: SmallCapTheme[] };
+export type SmallCapsView = {
+  rows: SmallCapRow[];
+  themes: SmallCapTheme[];
+  /** The scan behind the price part of these scores. Absent when no score has one. */
+  scan?: string;
+};
 
 /** One line of the opened name: a name, at most one muted line under it, and a value. */
 export type SmallCapLine = { name: string; second?: string; value?: string };
@@ -86,6 +91,18 @@ export function marketMomentum(signals: SignalRow[]): Record<string, number> {
   return knownScores(signals.filter((signal) => !signal.sample));
 }
 
+/**
+ * The scan behind the price part of some research scores: "the Thu 24 Dec scan", or "the latest scan" when the rows
+ * carry no shared day. Undefined when none of them has a price part, so the scores are the written research alone.
+ */
+export function scanBehind(companies: ScoredCompany[], signals: SignalRow[]): string | undefined {
+  const measured = new Set(companies.filter((company) => company.score.momentumMeasured).map((company) => company.symbol));
+  if (!measured.size) return undefined;
+  const days = new Set(signals.filter((signal) => !signal.sample && measured.has(signal.symbol)).map((signal) => signal.scoredDay ?? null));
+  const [day] = days;
+  return days.size === 1 && day ? `the ${dayLabel(day)} scan` : 'the latest scan';
+}
+
 function smallCompanies(momentum: Record<string, number>): ScoredCompany[] {
   return scoreThemeCompanies(undefined, momentum).filter((company) => SIZES.has(company.sizeBucket));
 }
@@ -94,8 +111,10 @@ export function buildSmallCapsView(signals: SignalRow[], fundMoves: StoredFundMo
   const momentum = marketMomentum(signals);
   // Several signals counts real signals only: an example award or backer is never one of the two.
   const several = new Set(topConvergence(buildSignalIntelligence(momentum, undefined, fundMoves, REAL_BACKING_ONLY), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+  const companies = smallCompanies(momentum);
   return {
-    rows: smallCompanies(momentum).map((company) => ({
+    scan: scanBehind(companies, signals),
+    rows: companies.map((company) => ({
       symbol: company.symbol,
       name: company.name,
       theme: company.theme,
