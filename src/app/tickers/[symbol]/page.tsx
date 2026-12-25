@@ -135,7 +135,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           money={
             data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
               <Suspense fallback={<MoneyLoading />}>
-                <MoneyOnPage symbol={signal.symbol} />
+                <MoneyOnPage symbol={signal.symbol} price={{ price: signal.close, stamp: signal.lastUpdated, symbol: signal.symbol, priceDay: signal.priceDay, priceFinal: signal.priceFinal }} />
               </Suspense>
             ) : undefined
           }

@@ -2,7 +2,10 @@ import type { ReactNode } from 'react';
 import { HealthChecks } from '@/components/fundamentals/HealthChecks';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { CheckDots } from '@/components/ScreenKitCharts';
+import { PlainRow } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
+import type { DividendRow } from '@/components/tickers/dividend-row';
+import { shareWords } from '@/components/tickers/share-words';
 import { edgarFilingUrl } from '@/lib/investor-filings';
 import { writtenDay } from '@/lib/local-day';
 import { companyHealth, healthWords, MIN_KNOWN } from '@/lib/sec/health';
@@ -34,11 +37,7 @@ export function moneyWords(dollars: number): string {
   return `US$${Math.round(size).toLocaleString('en-US')}`;
 }
 
-/** A share's worth to the cent: "US$0.52". Under half a cent keeps its digits, so a small figure never reads as nought. */
-export function shareWords(dollars: number): string {
-  const size = Math.abs(dollars);
-  return `US$${size > 0 && size < 0.005 ? String(Number(size.toPrecision(2))) : size.toFixed(2)}`;
-}
+export { shareWords };
 
 const PART = { profit: 'a profit of ', loss: 'a loss of ' } as const;
 const side = (value: number) => (value < 0 ? 'loss' : 'profit');
@@ -116,7 +115,7 @@ function Card({ children }: { children: ReactNode }) {
 const Said = ({ children }: { children: ReactNode }) => <p className="text-sub text-ink-3">{children}</p>;
 
 /** The card for a read that has already happened (pure, so it can be tested). */
-export function CompanyMoneyCard({ read }: { read: Read }) {
+export function CompanyMoneyCard({ read, dividend }: { read: Read; dividend?: DividendRow }) {
   if (read.state !== 'ok') {
     return (
       <Card>
@@ -188,6 +187,7 @@ export function CompanyMoneyCard({ read }: { read: Read }) {
       )}
 
       <ul className="border-t border-line">
+        {dividend ? <PlainRow tall name="Dividend" second={dividend.second} value={dividend.yearly} valueNote={dividend.yearly ? 'a year' : undefined} /> : null}
         <OpeningRow name="Health checks" second={healthWords(health)} secondStays preview={health.known >= MIN_KNOWN ? <CheckDots quiet passed={health.passed} total={health.known} /> : undefined}>
           <div className="grid gap-[8px]">
             <HealthChecks figures={figures} />
@@ -223,6 +223,7 @@ export function CompanyMoneyCard({ read }: { read: Read }) {
         ) : null}
       </ul>
       <p className="text-xs text-ink-3">US dollars, from the company&apos;s filings with the SEC.</p>
+      {dividend?.source ? <p className="text-xs text-ink-3">{dividend.source}</p> : null}
     </Card>
   );
 }

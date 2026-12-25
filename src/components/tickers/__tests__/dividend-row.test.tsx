@@ -1,0 +1,104 @@
+/** @vitest-environment jsdom */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CorporateActions } from '@/lib/market/corporate-actions';
+import type { CompanyMoney } from '@/lib/sec/read';
+import { dividendRow, type PagePrice } from '../dividend-row';
+import { MoneyOnPage } from '../MoneyOnPage';
+
+const mocks = vi.hoisted(() => ({ money: vi.fn(), actions: vi.fn(), retired: vi.fn() }));
+vi.mock('@/lib/sec/read', () => ({ readCompanyMoney: mocks.money }));
+vi.mock('@/lib/market/corporate-actions', () => ({ readActions: mocks.actions }));
+vi.mock('@/lib/retired-symbols', () => ({ isRetired: mocks.retired }));
+
+/** 10:00am Sydney, Fri 25 Dec 2026. */
+const NOW = new Date('2026-12-24T23:00:00Z');
+const read = (dividends: CorporateActions['dividends'], more: Partial<CorporateActions> = {}): CorporateActions => ({
+  currency: 'USD', dividends, splits: [], readAt: '2026-12-24T22:18:00Z', ...more,
+});
+const price = (more: Partial<PagePrice> = {}): PagePrice => ({
+  symbol: 'NWR', price: 80, stamp: '2026-12-24T21:00:00Z', priceDay: '2026-12-24', priceFinal: true, ...more,
+});
+const QUARTERS = ['2026-02-13', '2026-05-15', '2026-08-14', '2026-11-13'].map((exDate) => ({ exDate, amount: 0.12 }));
+
+describe('the Dividend row', () => {
+  it('gives the newest amount, its ex-date and a year of them against the close, each with its source and day', () => {
+    expect(dividendRow(read(QUARTERS), price(), NOW)).toEqual({
+      second: 'US$0.12 a share, ex-date 13 Nov 2026',
+      yearly: '0.6%',
+      source: 'Dividends: Yahoo Finance, read Fri 25 Dec, and the last 12 months of them against the price at Thu 24 Dec close.',
+    });
+  });
+
+  it('counts only what was paid: a dividend announced for a later day is named and left out of the year', () => {
+    const row = dividendRow(read([...QUARTERS, { exDate: '2027-02-12', amount: 4 }]), price(), NOW);
+    expect(row.second).toBe('US$4.00 a share, ex-date 12 Feb 2027');
+    expect(row.yearly).toBe('0.6%');
+  });
+
+  it('works out no date of its own: with none paid in 12 months it says none', () => {
+    const row = dividendRow(read([{ exDate: '2024-11-13', amount: 0.12 }]), price(), NOW);
+    expect(row).toEqual({ second: 'None in the last 12 months', source: 'Dividends: Yahoo Finance, read Fri 25 Dec.' });
+  });
+
+  it('says not read, with no figure and no source, when nothing answered: never none', () => {
+    expect(dividendRow(null, price(), NOW)).toEqual({ second: 'Not read just now' });
+  });
+
+  it('prints no amount that is not in US dollars, or has no currency', () => {
+    for (const currency of ['CAD', null]) {
+      const row = dividendRow(read(QUARTERS, { currency }), price(), NOW);
+      expect(row.second).toBe('Ex-date 13 Nov 2026, amount not in US dollars');
+      expect(row.yearly).toBeUndefined();
+    }
+  });
+
+  it('gives no yearly figure without a price that has a day', () => {
+    expect(dividendRow(read(QUARTERS), null, NOW).yearly).toBeUndefined();
+    expect(dividendRow(read(QUARTERS), price({ price: 0 }), NOW).yearly).toBeUndefined();
+    expect(dividendRow(read(QUARTERS), price({ stamp: null, priceDay: null }), NOW).yearly).toBeUndefined();
+  });
+
+  it('keeps a finely declared amount, and never rounds a small year to nought', () => {
+    expect(dividendRow(read([{ exDate: '2026-11-13', amount: 0.255 }]), price(), NOW).second).toContain('US$0.255 a share');
+    expect(dividendRow(read([{ exDate: '2026-11-13', amount: 0.01 }]), price({ price: 180 }), NOW).yearly).toBe('0.006%');
+  });
+});
+
+describe('on the stock page', () => {
+  const OK = {
+    state: 'ok', symbol: 'NWR', cik: 11, readAt: '2026-12-25T00:00:00Z', money: null,
+    figures: { periodEnd: '2025-12-31', filed: '2026-02-10', form: '10-K', revenue: 115e6, revenueGrowth: 37, grossMargin: 40, operatingMargin: 10, netIncome: 60e6, freeCashFlow: 5e6 },
+  } as unknown as CompanyMoney;
+  const show = async (symbol = 'NWR') => render(await MoneyOnPage({ symbol, price: price({ symbol }) })).container;
+  beforeEach(() => {
+    const fortyDaysAgo = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
+    mocks.money.mockReset().mockResolvedValue(OK);
+    mocks.actions.mockReset().mockResolvedValue(read([{ exDate: fortyDaysAgo, amount: 0.12 }]));
+    mocks.retired.mockReset().mockResolvedValue(false);
+  });
+  afterEach(cleanup);
+
+  it('puts the row in How it makes money, above the health checks', async () => {
+    await show();
+    const rows = within(screen.getByRole('region', { name: 'How it makes money' })).getAllByRole('listitem').map((row) => row.textContent ?? '');
+    const at = (name: string) => rows.findIndex((row) => row.startsWith(name));
+    expect(rows[at('Dividend')]).toMatch(/US\$0\.12 a share, ex-date \d+ \w+ \d{4}.*a year$/);
+    expect(at('Dividend')).toBeLessThan(at('Health checks'));
+  });
+
+  it('never asks for the dividends of a retired ticker, and still draws the card when the read throws', async () => {
+    mocks.retired.mockResolvedValue(true);
+    expect((await show()).textContent).toContain('Not read just now');
+    expect(mocks.actions).not.toHaveBeenCalled();
+    cleanup();
+    mocks.retired.mockResolvedValue(false);
+    mocks.actions.mockRejectedValue(new Error('down'));
+    expect((await show()).textContent).toContain('Not read just now');
+  });
+
+  it('asks nothing for an ASX company, which has no such card', async () => {
+    expect((await show('HGD.AX')).innerHTML).toBe('');
+    expect(mocks.actions).not.toHaveBeenCalled();
+  });
+});
