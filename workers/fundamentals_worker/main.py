@@ -32,13 +32,15 @@ logger = logging.getLogger(__name__)
 TIME_LIMIT_SECONDS = 480
 
 
-def _in_tonights_order(repo: SupabaseRepository, tickers: list[Any], today: date) -> list[Any]:
-    """The companies to read, or the list as it stands when the stored dates cannot be read."""
+def _in_tonights_order(repo: SupabaseRepository, tickers: list[Any], today: date) -> tuple[list[Any], bool]:
+    """The companies to read, and whether any was already read today. The list as it stands when the stored dates cannot be read."""
     try:
-        return tonights_order(tickers, last_reads(repo.client, today), result_days(repo.client, today), today)
+        read_on = last_reads(repo.client, today)
+        order = tonights_order(tickers, read_on, result_days(repo.client, today), today)
+        return order, any(read_on.get(ticker.symbol.upper(), date.min) >= today for ticker in tickers)
     except Exception as e:
         logger.warning(f"Could not read when each company was last read ({type(e).__name__}): reading the list in its usual order")
-        return tickers
+        return tickers, False
 
 
 def run_fundamentals_worker(
@@ -89,8 +91,9 @@ def run_fundamentals_worker(
         snapshots_persisted = 0
         metrics_persisted = 0
 
+        read_today = False
         if persist_live:
-            tickers = _in_tonights_order(repo, tickers, snapshot_date.date())
+            tickers, read_today = _in_tonights_order(repo, tickers, snapshot_date.date())
             if not tickers:
                 logger.info("Every company has already been read today: nothing to do")
                 summary["status"] = "success"
@@ -154,7 +157,11 @@ def run_fundamentals_worker(
         # to fall straight through to "success" - so a wrong endpoint, a revoked key, or a rate
         # limit on every call would have looked like a clean night forever. An empty universe is
         # handled above (no_tickers); this is "we asked about N names and learned nothing".
-        if persist_live and tried > 0 and fundamentals_fetched == 0:
+        # A second run the same day is the exception: it asks only what the first run did not get, which can be
+        # just the companies the source has nothing for, and the first run already showed the source answers.
+        if persist_live and tried > 0 and fundamentals_fetched == 0 and read_today:
+            logger.info(f"Nothing new for {tried} companies; others were already read today")
+        elif persist_live and tried > 0 and fundamentals_fetched == 0:
             summary["status"] = "failed"
             summary["error"] = (
                 f"the live provider returned fundamentals for 0 of {tried} tickers - every "

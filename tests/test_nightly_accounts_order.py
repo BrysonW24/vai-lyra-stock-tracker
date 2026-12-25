@@ -109,6 +109,21 @@ def test_a_second_run_the_same_day_has_nothing_to_do_and_does_not_fail(monkeypat
     assert (summary["status"], asked) == ("success", [])
 
 
+def test_a_second_run_that_asks_only_companies_the_source_has_nothing_for_does_not_fail(monkeypatch) -> None:
+    today = datetime.now(timezone.utc).date()
+    # Tomorrow as well, in case the day turns over while this runs.
+    database = Database({ticker.symbol: today + timedelta(days=1) for ticker in names(3)})
+    summary, asked = night(monkeypatch, database, names(4), covered=lambda symbol: symbol != "N003")
+    assert (summary["status"], summary["error"], asked) == ("success", None, ["N003"])
+
+
+def test_nothing_from_the_source_still_fails_when_nothing_was_read_today(monkeypatch) -> None:
+    yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
+    database = Database({ticker.symbol: yesterday for ticker in names(3)})
+    summary, asked = night(monkeypatch, database, names(4), covered=lambda _symbol: False)
+    assert (summary["status"], len(asked)) == ("failed", 4)
+
+
 def test_six_hundred_stop_at_the_limit_and_are_all_read_within_a_week(monkeypatch) -> None:
     everyone, start = names(600), datetime(2026, 12, 21, 22, 10, tzinfo=timezone.utc)
     # The source has nothing for the last 200, as with ASX names.
