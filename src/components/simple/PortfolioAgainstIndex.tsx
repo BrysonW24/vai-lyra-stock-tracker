@@ -9,7 +9,9 @@ import { SpanSwitch } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { SKELETON } from '@/components/phone/Figure';
 import type { ClosesRange } from '@/lib/market/daily-closes';
-import { canDrawYou, YOUR_LABELS, youCard, type YouCard } from '@/lib/portfolio-first-card';
+import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
+import { inAustralianDollars, type InAustralianDollars } from '@/lib/market/in-australian-dollars';
+import { canChartHome, canDrawYou, YOUR_LABELS, youCard, type YouCard } from '@/lib/portfolio-first-card';
 import { rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
@@ -54,11 +56,35 @@ function useRead(holdings: PortfolioHolding[] | null, account: boolean, span: Li
   return read?.key === key ? read : null;
 }
 
-/** The picture, or why there is none. Called only for holdings that are all in US dollars, as the S&P 500 is. */
-function cardFor(holdings: PortfolioHolding[], { market, closes, actions }: Read, span: LineSpan): { card: YouCard } | { why: string } {
-  return market
-    ? { card: youCard(holdings, market, closes, actions, span) }
-    : { why: `The ${INDEX} could not be read just now, so no chart is drawn.` };
+/**
+ * The picture, or why there is none. Holdings all in US dollars are drawn as they are, as the S&P 500 is. With Australian
+ * dollar holdings beside them, both lines are restated in Australian dollars, each day at that day's rate (`inAud`).
+ */
+function cardFor(holdings: PortfolioHolding[], { market, closes, actions }: Read, span: LineSpan): { card: YouCard; inAud?: InAustralianDollars } | { why: string } {
+  if (!market) return { why: `The ${INDEX} could not be read just now, so no chart is drawn.` };
+  if (canDrawYou(holdings)) return { card: youCard(holdings, market, closes, actions, span) };
+  const inAud = inAustralianDollars(holdings, closes, market, actions, market.rates ?? null);
+  // No rate is filled in: with none read there is no line, and the card says why.
+  if (!inAud) return { why: 'The daily exchange rates could not be read just now, so no chart is drawn.' };
+  return { card: youCard(inAud.holdings, inAud.market, inAud.closes, inAud.actions, span, YOUR_LABELS, 'AUD'), inAud };
+}
+
+const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/** What the opened card says of the money both lines are in, and of the rates when there are any. */
+function moneyFacts(inAud: InAustralianDollars | undefined): string[] {
+  if (!inAud) return ['Both lines are in US dollars.', 'Daily closes: Yahoo Finance.'];
+  const other = inAud.leftOut.filter(({ why }) => why === 'currency').map(({ symbol }) => symbol);
+  const unrated = inAud.leftOut.filter(({ why }) => why === 'rate').map(({ symbol }) => symbol);
+  return [
+    "Both lines are in Australian dollars, each day at that day's exchange rate.",
+    ...(inAud.valuedOn ? [`Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the day the ${INDEX} last closed.`] : []),
+    ...(other.length ? [`Left out, priced in another currency: ${[...new Set(other)].join(', ')}.`] : []),
+    ...(unrated.length ? [`Left out, with no exchange rate for a day of its own: ${[...new Set(unrated)].join(', ')}.`] : []),
+    'Daily closes: Yahoo Finance.',
+    `Exchange rates: ${RATES_CREDIT.name}.`,
+    `${RATES_CREDIT.worked}.`,
+  ];
 }
 
 /**
@@ -93,7 +119,7 @@ export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false,
   waiting?: string;
 }) {
   const [span, setSpan] = useState<LineSpan>('1M');
-  const inDollars = holdings ? canDrawYou(holdings) : inUsDollars;
+  const inDollars = holdings ? canChartHome(holdings) : inUsDollars;
   const charted = inDollars && !sample;
   const read = useRead(charted ? holdings : null, account, span);
   const drawn = useMemo(() => (holdings && read ? cardFor(holdings, read, span) : null), [holdings, read, span]);
@@ -149,8 +175,7 @@ export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false,
             <Under
               facts={[
                 ...(card ? [...card.head.notes, ...(card.chart ? card.facts : [])] : ['One line is your holdings.', `The dashed line is the ${INDEX}.`]),
-                'Both lines are in US dollars.',
-                'Daily closes: Yahoo Finance.',
+                ...moneyFacts(drawn && 'card' in drawn ? drawn.inAud : undefined),
               ]}
               open={card?.open}
             />

@@ -75,8 +75,8 @@ describe("Home's first card", () => {
     expect(plot()?.getAttribute('aria-label')).toContain('since you bought');
   });
 
-  it('sets nothing against the S&P 500 when a holding is not in US dollars, says so, and asks for no prices', () => {
-    const { container } = render(card([held({}), CBA]));
+  it('sets nothing against the S&P 500 when no holding is in US dollars, says so, and asks for no prices', () => {
+    const { container } = render(card([CBA]));
     expect(container.textContent).toContain('Not set against the S&P 500 yet, as not every holding is in US dollars. Portfolio has a line for each one.');
     expect(container.textContent).toContain('+0.7%');
     expect(container.querySelector('[aria-busy]')).toBeNull();
@@ -84,6 +84,41 @@ describe("Home's first card", () => {
     expect([...container.querySelectorAll('a, button, summary, svg[role="img"]')].map((part) => part.getAttribute('href'))).toEqual(['/portfolio']);
     expect(frame).not.toHaveBeenCalled();
     expect(closes).not.toHaveBeenCalled();
+  });
+
+  it("draws US and Australian shares as one line in Australian dollars, each day at that day's rate, and names the rates' source", async () => {
+    // The US dollar is A$1.50 until the last day, then A$1.65.
+    frame.mockResolvedValue({ ...market, rates: { dates: DAYS, audPerUsd: [1.5, 1.5, 1.5, 1.5, 1.5, 1.65], source: 'European Central Bank', readOn: '2026-12-05' } });
+    closes.mockResolvedValue({ NVDA: nvda, 'CBA.AX': on([150, 150, 150, 150, 150, 150]) });
+    const { container } = render(card([held({}), CBA]));
+    // A$1,500 of each a month ago. NVDA is now 10 x 120 x 1.65 = A$1,980, so A$3,480 on A$3,000; the index is 110 x 1.65 on 100 x 1.5.
+    expect(await keys()).toEqual(['Your portfolio+16.0%', 'S&P 500+21.0%']);
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    for (const said of ["Both lines are in Australian dollars, each day at that day's exchange rate.", "Today's values use the rate of 4 Dec, the day the S&P 500 last closed.", 'Exchange rates: European Central Bank.', 'Daily rates, worked out by Lyra from the euro rate of each dollar.']) {
+      expect(container.textContent).toContain(said);
+    }
+    expect(container.textContent).not.toContain('Both lines are in US dollars.');
+    expect(container.textContent).not.toContain('ASX 200');
+  });
+
+  it('keeps the room and says why when the daily rates could not be read: no line from a single rate', async () => {
+    closes.mockResolvedValue({ NVDA: nvda, 'CBA.AX': on([150, 150, 150, 150, 150, 150]) });
+    for (const rates of [null, undefined]) {
+      frame.mockResolvedValue({ ...market, ...(rates === null ? { rates } : {}) });
+      const drawn = render(card([held({}), CBA]));
+      expect(await screen.findByText('The daily exchange rates could not be read just now, so no chart is drawn.')).toBeTruthy();
+      expect(plot()).toBeNull();
+      expect(screen.getAllByRole('radio')).toHaveLength(4);
+      drawn.unmount();
+    }
+  });
+
+  it('names a holding in a third currency as left out, and draws the rest', async () => {
+    frame.mockResolvedValue({ ...market, rates: { dates: DAYS, audPerUsd: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5], source: 'European Central Bank', readOn: '2026-12-05' } });
+    closes.mockResolvedValue({ NVDA: nvda, 'SHEL.L': nvda });
+    const { container } = render(card([held({}), held({ symbol: 'SHEL.L', currency: 'GBP' })]));
+    expect(await keys()).toEqual(['Your portfolio+20.0%', 'S&P 500+10.0%']);
+    expect(container.textContent).toContain('Left out, priced in another currency: SHEL.L.');
   });
 
   it('says why there is no chart, and draws none: no market, no purchase date', async () => {
