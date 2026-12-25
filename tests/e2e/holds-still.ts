@@ -7,11 +7,11 @@ import { expect, expectNoCrash } from './support';
  * app's own files held back until the first drawing has been on screen, and everything that can be pressed is watched
  * on every frame from then on. Run without accounts (home-holds-still.e2e.ts) and with them (tests/signed-in), in both engines.
  *
- * With accounts, the server knows every card, so everything on a visitor's phone screen is watched once the whole page has
+ * With accounts, the server knows every card, so everything on a phone's screen is watched once the whole page has
  * been sent, and the row and what is beside and above it from the first frame. Without them the book and the
  * watchlist are read in the browser and still change height as they arrive, which moves what is under them: there, the top
- * of Home as far as Your book is watched, and that the row itself is right in the first drawing. For someone signed in,
- * the Telegram card still arrives after the start, so the row, Your book, Needs you and everything above are watched.
+ * of Home as far as Your book is watched, and that the row itself is right in the first drawing. For someone signed in
+ * the Telegram card is lower than the first screen, so it and the room it takes are measured on their own.
  */
 export type Build = 'accounts' | 'solo';
 const COOKIE: Record<Build, string> = { accounts: 'lyra_demo', solo: 'lyra_onboarded' };
@@ -25,6 +25,8 @@ export interface Reader {
   kept: Record<string, string> | 'blocked';
   /** Whether "Finish setting up" is on Home for them. */
   row: boolean;
+  /** Whether the Telegram card is on Home for them. Left out where Home has none to draw. */
+  telegram?: boolean;
   /** Signs them in. Left out for a visitor. */
   signIn?: (page: Page) => Promise<void>;
 }
@@ -111,7 +113,7 @@ export async function openHome(browser: Browser, reader: Reader, width: number, 
       Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
     } else for (const [name, value] of Object.entries(kept)) window.localStorage.setItem(name, value);
   }, reader.kept);
-  await page.addInitScript(watch, build === 'solo' ? 'above the row' : laptop || reader.signIn ? 'beside the row' : 'screen');
+  await page.addInitScript(watch, build === 'solo' ? 'above the row' : laptop ? 'beside the row' : 'screen');
 
   let start = () => {};
   const started = new Promise<void>((resolve) => { start = resolve; });
@@ -138,6 +140,15 @@ const row = (page: Page) => page.locator('summary').filter({ hasText: 'Finish se
 /** The day beside Customise is written by the app, so it says the app has started. */
 const started = (page: Page) => expect(page.locator('main div:has(> button[aria-label="Refresh data"]) p')).toHaveText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
 
+/** The Telegram card, and the room from the card above it to the one under it. */
+const telegram = (page: Page) => page.evaluate(() => {
+  const cards = [...document.querySelectorAll('[data-home-widgets] [data-widget]')].map((card) => ({ id: card.getAttribute('data-widget'), box: card.getBoundingClientRect() }));
+  const at = cards.findIndex(({ id }) => id === 'telegram');
+  const above = cards.slice(0, Math.max(at, 0)).reverse().find(({ box }) => box.height > 0);
+  const under = cards.slice(at + 1).find(({ box }) => box.height > 0);
+  return { height: Math.round(cards[at]?.box.height ?? 0), above: above?.id, under: under?.id, room: above && under ? Math.round(under.box.top - above.box.bottom) : null };
+});
+
 async function expectStill(page: Page, reader: Reader) {
   expect(Object.keys(await page.evaluate(() => window.holdsStill.first)).length, 'things to press were watched').toBeGreaterThan(1);
   expect(await page.evaluate(() => window.holdsStill.moved), `Home moved under ${reader.who}`).toEqual([]);
@@ -153,12 +164,16 @@ export async function homeHoldsStill(browser: Browser, reader: Reader, width: nu
   // Right in the first drawing, before the app has started.
   if (reader.row) await expect(row(page)).toBeVisible();
   else await expect(row(page).filter({ visible: true })).toHaveCount(0);
+  const card = reader.telegram === undefined ? null : await telegram(page);
+  if (card) expect(card.height > 0, 'the Telegram card in the first drawing').toBe(reader.telegram);
   start();
   await started(page);
   await page.waitForTimeout(1500);
   await expectNoCrash(page);
   await expect(row(page)).toHaveCount(reader.row ? 1 : 0);
   await expectStill(page, reader);
+  // A laptop sets these cards in two columns once the app starts, so the room between them is a phone's to keep.
+  if (card && width < 1100) expect(await telegram(page), 'the Telegram card and its room').toEqual(card);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing scrolls sideways').toBeLessThanOrEqual(0);
   await close();
 }

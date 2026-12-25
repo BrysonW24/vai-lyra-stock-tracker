@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RootLayout from '@/app/layout';
 import { GettingStartedBanner } from '@/components/GettingStartedBanner';
+import { TELEGRAM_OFFER_KEY, TelegramOffer } from '@/components/simple/TelegramOffer';
 import { forgetOwner } from '@/lib/device-owner';
 import { SETUP_FIRST_DRAW_SCRIPT } from '@/lib/setup-first-draw';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -252,6 +253,51 @@ describe('signed in, only the answers under the account\'s own id count', () => 
     document.cookie = 'sb-x-auth-token=base64-%%%; path=/';
     alex();
     expect(words()).toBeNull();
+  });
+});
+
+describe('the Telegram card on Home', () => {
+  const STATES: [string, Parameters<typeof TelegramOffer>[0]][] = [
+    ['not connected', { connected: false }],
+    ['connected', { connected: true, summary: { daily: true, weekly: true, instant: true, muted: false } }],
+    ['connected, settings not read', { connected: true }],
+    ['not known', { connected: null }],
+  ];
+  /** Its place on Home as CommandLayout draws it: what shows, and whether the place itself is there. */
+  const place = (props: Parameters<typeof TelegramOffer>[0]) => <div data-widget="telegram"><TelegramOffer {...props} /></div>;
+  const drawn = (root: Element) => {
+    const at = root.querySelector('[data-widget]')!;
+    return { place: at.childElementCount > 0 && getComputedStyle(at).display !== 'none', shows: seen(root) };
+  };
+  const bothDrawings = (props: Parameters<typeof TelegramOffer>[0]) => {
+    const sent = document.createElement('div');
+    document.body.append(sent);
+    sent.innerHTML = renderToStaticMarkup(place(props));
+    new Function(SETUP_FIRST_DRAW_SCRIPT)();
+    const before = drawn(sent);
+    sent.remove();
+    const app = render(place(props));
+    return { before, after: drawn(app.container) };
+  };
+
+  it.each(STATES.flatMap(([state, props]) => ['kept', 'closed', 'blocked'].map((browser) => ({ state, props, browser }))))('is drawn once and stays: $state, $browser', ({ state, props, browser }) => {
+    if (browser === 'closed') store.set(TELEGRAM_OFFER_KEY, '1');
+    blocked = browser === 'blocked';
+    const { before, after } = bothDrawings(props);
+    expect(before).toEqual(after);
+    expect(before.place).toBe(browser !== 'closed' && (state === 'not connected' || state === 'connected'));
+  });
+
+  it('is not hidden by putting the setup row away, nor the row by closing the card', () => {
+    signIn('sam');
+    store.set('lyra.setupChecklistDismissed', 'true');
+    expect(bothDrawings({ connected: false }).before.place).toBe(true);
+    cleanup();
+    store.clear();
+    store.set(TELEGRAM_OFFER_KEY, '1');
+    const { before, after } = bothWays({ ...NOBODY, signedIn: true }, false);
+    expect(before).toEqual(after);
+    expect(before).toContain('row');
   });
 });
 
