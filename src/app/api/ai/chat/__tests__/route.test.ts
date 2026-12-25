@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   authenticated: false,
   aiIncluded: false,
   poolAvailable: true,
+  /** The day's free answers, shared by everyone, are spent. */
+  daySpent: false,
   /** Ask Lyra's mode in the switch file (src/lib/ai/ai-components.json), when a test needs one it does not ship with. */
   chatMode: null as null | 'open' | 'paid' | 'byok',
   loadReaderCard: vi.fn(),
@@ -42,6 +44,7 @@ vi.mock('@/lib/ai/question-signals', async (original) => ({ ...(await original<o
 vi.mock('@/lib/ai/free-pool', () => ({
   freePoolAvailable: () => mocks.poolAvailable,
   poolTargets: () => [{ provider: 'groq', model: 'openai/gpt-oss-120b' }],
+  freeDaySpent: async () => mocks.daySpent,
 }));
 vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
 vi.mock('@/lib/ai/components', async (original) => {
@@ -66,7 +69,7 @@ vi.mock('@/lib/emerging-winner/insider-filings', async (original) => ({ ...(awai
 
 import { demoDashboardData } from '@/lib/demo-data';
 import { madeUpCard } from '@/lib/ai/__tests__/fixtures/context-card';
-import { FIGURES_ONLY_LEADS } from '@/lib/ai/figures-answer';
+import { FIGURES_ONLY_CLOSE, FIGURES_ONLY_LEADS } from '@/lib/ai/figures-answer';
 import { JUNE_2026 } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -406,6 +409,21 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(lines[1]).toContain(`- ${live.symbol}: score ${Math.round(live.score!)}`);
     // The market backdrop here is the bundled sample: it is never printed as today's.
     expect(reply.text).not.toContain('Risk-');
+  });
+
+  it('says when written answers come back once the day is spent, and to ask again soon only when it is not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T03:00:00Z') });
+    try {
+      mocks.answerWith.mockResolvedValue(failed('free_pool_exhausted', 'free_pool'));
+      expect((await ask(`How is ${live.symbol} looking?`)).text).toContain(FIGURES_ONLY_CLOSE);
+      mocks.daySpent = true;
+      const reply = await ask(`How is ${live.symbol} looking?`);
+      expect((reply.text ?? '').split('\n').at(-1)).toMatch(/^Written answers come back at \d{1,2}[ap]m .+ time\.$/);
+      expect(reply.text).not.toContain('a few minutes');
+    } finally {
+      mocks.daySpent = false;
+      vi.useRealTimers();
+    }
   });
 
   it('says the model could not answer - not that the allowance is used up - when a provider stumbled', async () => {

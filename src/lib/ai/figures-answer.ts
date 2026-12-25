@@ -58,6 +58,8 @@ export const FIGURES_ONLY_LEADS: Record<FiguresReason, string> = {
   unavailable: "Lyra's free model could not answer just now, so here are the engine's own figures without commentary.",
 };
 export const FIGURES_ONLY_CLOSE = 'Ask again in a few minutes for a written answer.';
+/** The last line once the whole day's count is known to be spent: minutes would not help. `backAt` is "11am Sydney time". */
+export const figuresSpentClose = (backAt: string) => `Written answers come back at ${backAt}.`;
 
 /** Capitals that are not a ticker, and words written large for weight. One the scan has is still found as a name. */
 const SHORT_FORMS = new Set(
@@ -110,6 +112,8 @@ export function figuresOnlyAnswer(
   brief: DailyBrief | null,
   ownSymbols: string[] = [],
   reason: FiguresReason = 'used_up',
+  /** When written answers come back, only when the day's count is known to be spent. */
+  backAt: string | null = null,
 ): string {
   const live = data.signals.filter((signal) => !signal.sample);
   const bySymbol = new Map(live.map((signal) => [signal.symbol.toUpperCase(), signal]));
@@ -141,6 +145,6 @@ export function figuresOnlyAnswer(
       lines.push('- No live figures are available right now.');
     }
   }
-  if (reason !== 'not_configured') lines.push(FIGURES_ONLY_CLOSE);
+  if (reason !== 'not_configured') lines.push(backAt ? figuresSpentClose(backAt) : FIGURES_ONLY_CLOSE);
   return lines.join('\n');
 }

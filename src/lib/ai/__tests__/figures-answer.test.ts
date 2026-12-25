@@ -95,6 +95,13 @@ describe('figuresOnlyAnswer', () => {
     expect(figuresOnlyAnswer('my book?', data, null, ['NVDA'])).not.toContain('score 82');
   });
 
+  it('ends with when written answers come back only when the day is known to be spent', () => {
+    const last = (...rest: [('used_up' | 'unavailable' | 'not_configured')?, (string | null)?]) => figuresOnlyAnswer('How is NVDA?', DATA, null, [], ...rest).split('\n').at(-1);
+    expect(last('used_up', '11am Sydney time')).toBe('Written answers come back at 11am Sydney time.');
+    expect(last('used_up')).toBe(FIGURES_ONLY_CLOSE);
+    expect(last('unavailable')).toBe(FIGURES_ONLY_CLOSE);
+  });
+
   it('caps how many names it prints', () => {
     const many = { ...DATA, signals: ['NVDA', 'AMD', 'CRWD', 'MSFT', 'ORCL', 'ADBE'].map((symbol, index) => signal(symbol, 90 - index)) } as DashboardData;
     const answer = figuresOnlyAnswer('NVDA AMD CRWD MSFT ORCL ADBE', many, null);

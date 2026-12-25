@@ -31,8 +31,13 @@ export function pageStarters({ watches }: { watches: boolean }): Starter[] {
     : [small, MARKET, CALENDAR, RADAR, { q: 'What does RSI mean?', icon: GraduationCap, group: 'learn' }];
 }
 
-/** Once the day's free answers are gone (21): only what Lyra answers with figures and no AI, a named stock or what the reader holds. */
-export function figureStarters({ symbol, holds }: { symbol: string; holds: boolean }): Starter[] {
-  const stock: Starter = { q: `How is ${symbol} doing?`, icon: TrendingUp, group: 'discover' };
-  return holds ? [stock, { q: 'How are my holdings doing?', icon: Wallet, group: 'desk' }] : [stock];
+/**
+ * Once the day's free answers are gone (21): only what Lyra answers with figures and no AI, a stock the scan has or what
+ * the reader holds. With no such stock known, none is named.
+ */
+export function figureStarters({ symbol, holds }: { symbol: string | null; holds: boolean }): Starter[] {
+  return [
+    ...(symbol ? [{ q: `How is ${symbol} doing?`, icon: TrendingUp, group: 'discover' as const }] : []),
+    ...(holds ? [{ q: 'How are my holdings doing?', icon: Wallet, group: 'desk' as const }] : []),
+  ];
 }

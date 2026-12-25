@@ -9,6 +9,7 @@ import { forgetPage, rememberPage } from '@/components/chat/ask-from';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 import { forgetCardChats } from '@/components/chat/card-answers';
 import { forgetChat, keptChat } from '@/components/chat/kept-chat';
+import { smallCompanies } from '@/lib/ai/small-company-risk';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -174,7 +175,7 @@ describe('the questions to start from', () => {
 });
 
 describe('when the free answers are used up', () => {
-  const spent = (more: object) => async () => Response.json({ freeAvailable: true, freeUsedUp: true, ...more });
+  const spent = (more: object) => async () => Response.json({ freeAvailable: true, freeUsedUp: true, scanned: ['MSFT', 'NVDA'], ...more });
 
   it('is said before anything is typed, with the hour they come back, and the box still sends', async () => {
     status = spent({ authenticated: true, watches: true, watched: 'MSFT', holds: true });
@@ -199,6 +200,27 @@ describe('when the free answers are used up', () => {
       expect(screen.getByText('You can still ask for the figures on a stock.')).toBeTruthy();
       cleanup();
     }
+  });
+
+  it('offers a name the scan has, never the small company whose page Ask was opened from', async () => {
+    const small = smallCompanies()[0]!.symbol;
+    for (const [path, offered] of [[`/small-caps/${small}`, 'MSFT'], ['/tickers/NVDA', 'NVDA']] as const) {
+      rememberPage(path);
+      status = spent({ authenticated: true, watched: 'MSFT', holds: false });
+      render(<AskPage />);
+      expect(await screen.findByRole('button', { name: `How is ${offered} doing?` })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: `How is ${small} doing?` })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('names no stock when Lyra could not read which ones the scan has', async () => {
+    rememberPage('/tickers/NVDA');
+    status = spent({ authenticated: true, scanned: undefined });
+    render(<AskPage />);
+    expect(await screen.findByText(/^Free answers are used up until/)).toBeTruthy();
+    expect(screen.queryByText('Try one')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^How (is|are) / })).toBeNull();
   });
 
   it('is not said to a reader whose own key answers', async () => {

@@ -13,6 +13,7 @@ const hoisted = vi.hoisted(() => ({
   },
   freePool: false,
   daySpent: false,
+  dashboard: async (): Promise<unknown> => null,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -30,6 +31,8 @@ vi.mock('@/lib/ai/credentials', () => ({
 }));
 
 vi.mock('@/lib/ai/free-pool', () => ({ freeDaySpent: async () => hoisted.daySpent }));
+
+vi.mock('@/lib/data', () => ({ getDashboardData: () => hoisted.dashboard() }));
 
 vi.mock('@/lib/ai/gateway', () => ({
   providerBreakerStatus: () => ({ openai: { open: false, consecutiveFailures: 0 } }),
@@ -66,6 +69,7 @@ describe('GET /api/ai/status', () => {
     hoisted.client = null;
     hoisted.freePool = false;
     hoisted.daySpent = false;
+    hoisted.dashboard = async () => null;
     vi.unstubAllEnvs();
   });
 
@@ -137,65 +141,60 @@ describe('GET /api/ai/status', () => {
   });
 
   describe('once the day\'s free answers are spent', () => {
-    /** The reader's own live rows by table; an Error is a read that failed. */
-    function ownRows(rows: Record<string, string[] | Error>) {
-      const asked: Array<Record<string, unknown>> = [];
-      hoisted.client = {
-        auth: { getUser: async () => ({ data: { user: { id: 'u6' } } }) },
-        from: (table: string) => ({
-          select: () => {
-            const filters: Record<string, unknown> = { table };
-            const found = rows[table] ?? [];
-            const query = {
-              eq(column: string, value: unknown) {
-                filters[column] = value;
-                return query;
-              },
-              limit: () => query,
-              then(resolve: (value: unknown) => void) {
-                asked.push(filters);
-                resolve(found instanceof Error ? { data: null, count: null, error: found } : { data: found.map((symbol) => ({ symbol })), count: found.length, error: null });
-              },
-            };
-            return query;
-          },
-        }),
-      };
-      return asked;
-    }
+    const small = smallCompanies()[0]!.symbol;
+    const rows = (...symbols: string[]) => symbols.map((symbol) => ({ symbol }));
+    /** The dashboard read, in Production's shape: AMD and MSFT have figures, a small company and a sample row do not. */
+    const read = (more: object = {}) => async () => ({
+      mode: 'supabase', unavailable: false, portfolio: [], watchlist: [],
+      signals: [{ symbol: 'AMD', close: 216 }, { symbol: 'MSFT', close: 480 }, { symbol: 'NVDA', close: 182, sample: true }], ...more,
+    });
+    const body = async () => (await GET()).json();
 
-    it('says so to anyone, and nothing before then', async () => {
+    it('says so to anyone, with the names that have figures, and nothing before then', async () => {
       hoisted.freePool = true;
-      expect(await (await GET()).json()).not.toHaveProperty('freeUsedUp');
+      hoisted.dashboard = vi.fn(read({ portfolio: rows('AMD'), watchlist: rows('MSFT') }));
+      expect(await body()).toEqual({ hostedAvailable: true, freeAvailable: true, authenticated: false });
+      expect(hoisted.dashboard).not.toHaveBeenCalled();
       hoisted.daySpent = true;
-      expect(await (await GET()).json()).toEqual({ hostedAvailable: true, freeAvailable: true, freeUsedUp: true, authenticated: false });
+      // A caller who is not signed in is told nothing of a book.
+      expect(await body()).toEqual({ hostedAvailable: true, freeAvailable: true, freeUsedUp: true, scanned: ['AMD', 'MSFT'], authenticated: false });
     });
 
     it('says nothing of it where there are no free answers to spend', async () => {
       hoisted.daySpent = true;
-      expect(await (await GET()).json()).not.toHaveProperty('freeUsedUp');
+      expect(await body()).not.toHaveProperty('freeUsedUp');
     });
 
-    it('names a stock the reader watches that has figures, never a small company, and whether they hold any', async () => {
+    it('names a watched stock that has figures, never a small company, and whether they hold one that has', async () => {
       hoisted.freePool = true;
       hoisted.daySpent = true;
-      const small = smallCompanies()[0]!.symbol;
-      const asked = ownRows({ watchlist_items: [small, 'MSFT'], portfolio_positions: ['AMD'] });
-      expect(await (await GET()).json()).toMatchObject({ freeUsedUp: true, watched: 'MSFT', holds: true });
-      expect(asked.every((filters) => filters.user_id === 'u6' && filters.is_active === true)).toBe(true);
+      hoisted.client = signedInClient({ id: 'u6' }, null);
+      hoisted.dashboard = read({ watchlist: rows(small, 'MSFT'), portfolio: rows(small, 'AMD') });
+      expect(await body()).toMatchObject({ freeUsedUp: true, watched: 'MSFT', holds: true });
+      hoisted.dashboard = read({ watchlist: rows(small), portfolio: rows(small) });
+      const onlySmall = await body();
+      expect(onlySmall).toMatchObject({ freeUsedUp: true, holds: false });
+      expect(onlySmall).not.toHaveProperty('watched');
     });
 
-    it('leaves out what it could not read, and reads no names while answers are left', async () => {
+    it('never takes the example book for the reader\'s own', async () => {
       hoisted.freePool = true;
-      const early = ownRows({ watchlist_items: ['MSFT'], portfolio_positions: ['AMD'] });
-      expect(await (await GET()).json()).not.toHaveProperty('watched');
-      expect(early.map((filters) => filters.table)).toEqual(['watchlist_items']);
       hoisted.daySpent = true;
-      ownRows({ watchlist_items: new Error('timeout'), portfolio_positions: new Error('timeout') });
-      const body = await (await GET()).json();
-      expect(body).toMatchObject({ freeUsedUp: true });
-      expect(body).not.toHaveProperty('watched');
-      expect(body).not.toHaveProperty('holds');
+      hoisted.client = signedInClient({ id: 'u6' }, null);
+      hoisted.dashboard = read({ lookAround: true, watchlist: rows('MSFT'), portfolio: rows('AMD') });
+      const found = await body();
+      expect(found).toMatchObject({ freeUsedUp: true, scanned: ['AMD', 'MSFT'] });
+      expect(found).not.toHaveProperty('watched');
+      expect(found).not.toHaveProperty('holds');
+    });
+
+    it('leaves the names out when the scan could not be read, or is only an example', async () => {
+      hoisted.freePool = true;
+      hoisted.daySpent = true;
+      for (const dashboard of [read({ unavailable: true }), read({ mode: 'demo' }), async () => { throw new Error('timeout'); }]) {
+        hoisted.dashboard = dashboard;
+        expect(await body()).toEqual({ hostedAvailable: true, freeAvailable: true, freeUsedUp: true, authenticated: false });
+      }
     });
   });
 

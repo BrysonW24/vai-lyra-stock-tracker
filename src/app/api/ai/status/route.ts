@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getAiRuntimeStatus, openFirstEnabled } from '@/lib/ai/credentials';
 import { freeDaySpent } from '@/lib/ai/free-pool';
-import { smallCompanies } from '@/lib/ai/small-company-risk';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveHostedEntitlement } from '@/lib/ai/entitlement';
 import { checkSignIn } from '@/lib/auth/sign-in-check';
 import { componentMode } from '@/lib/ai/components';
+import { getDashboardData } from '@/lib/data';
+import { scoredNames } from '@/lib/solo-not-scored';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,19 +23,36 @@ async function watchesAny(supabase: Client, userId: string): Promise<boolean | u
   }
 }
 
+const SCAN_WAIT_MS = 4_000;
+
+interface FiguresLeft {
+  /** The names the scan has figures for now. Left out when that could not be read in time: then no name is offered. */
+  scanned?: string[];
+  /** One of them the signed-in reader watches, and whether they hold any of them. */
+  watched?: string;
+  holds?: boolean;
+}
+
 /**
- * What this reader can still ask for figures on, once the free answers are spent: a stock they watch, never a small
- * company, which the scan has no figures for, and whether they hold anything. Each is left out when it could not be read.
+ * What can still be asked for once the free answers are spent. It is the read the figures themselves are answered from,
+ * so Ask never offers a name it would then have nothing to show for, such as a small company.
  */
-async function figuresLeft(supabase: Client, userId: string): Promise<{ watched?: string; holds?: boolean }> {
+async function figuresLeft(signedIn: boolean): Promise<FiguresLeft> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => { timer = setTimeout(() => done(null), SCAN_WAIT_MS); });
   try {
-    const own = (table: string) => supabase.from(table).select('symbol').eq('user_id', userId).eq('is_active', true).limit(20);
-    const [watching, holding] = await Promise.all([own('watchlist_items'), own('portfolio_positions')]);
-    const unscanned = new Set(smallCompanies().map(({ symbol }) => symbol));
-    const watched = (watching.error ? [] : (watching.data ?? [])).map((row) => String(row.symbol)).find((symbol) => !unscanned.has(symbol));
-    return { ...(watched ? { watched } : {}), ...(holding.error ? {} : { holds: (holding.data ?? []).length > 0 }) };
+    const data = await Promise.race([getDashboardData(), late]);
+    if (!data || data.unavailable || data.mode === 'demo') return {};
+    const scanned = scoredNames(data.signals);
+    // The example book of an account that is only looking around is not the reader's own.
+    if (!signedIn || data.mode !== 'supabase' || data.lookAround) return { scanned };
+    const has = ({ symbol }: { symbol: string }) => scanned.includes(symbol.toUpperCase());
+    const watched = data.watchlist.find(has)?.symbol;
+    return { scanned, ...(watched ? { watched } : {}), holds: data.portfolio.some(has) };
   } catch {
     return {};
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -63,18 +81,19 @@ export async function GET() {
 
   const freeAvailable = status.freePool === true;
   // Where the house key may answer chat, spent free answers are not the end of the day's answers.
-  const usedUp = freeAvailable && componentMode('chat') !== 'paid' && (await freeDaySpent()) ? { freeUsedUp: true } : {};
+  const spent = freeAvailable && componentMode('chat') !== 'paid' && (await freeDaySpent());
+  const usedUp = async (signedIn = false) => (spent ? { freeUsedUp: true, ...(await figuresLeft(signedIn)) } : {});
 
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...usedUp, authenticated: false });
+    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...(await usedUp()), authenticated: false });
   }
 
   const check = await checkSignIn(() => supabase.auth.getUser());
   // No answer is not "signed out": `authenticated` is left out, so Ask never tells an account holder to sign in.
-  if (check.state === 'unknown') return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...usedUp });
+  if (check.state === 'unknown') return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...(await usedUp()) });
   if (check.state === 'nobody') {
-    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...usedUp, authenticated: false });
+    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...(await usedUp()), authenticated: false });
   }
 
   const { user } = check;
@@ -94,7 +113,7 @@ export async function GET() {
     granted,
     authenticated: true,
     watches,
-    ...(usedUp.freeUsedUp ? { freeUsedUp: true, ...(await figuresLeft(supabase, user.id)) } : {}),
+    ...(await usedUp(true)),
     breakers: providerBreakerStatus(),
   });
 }

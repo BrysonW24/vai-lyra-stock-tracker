@@ -38,5 +38,6 @@ describe('what is left to ask once the free answers are spent', () => {
   it('is a named stock, and the holdings only of someone who holds', () => {
     expect(figureStarters({ symbol: 'MSFT', holds: true }).map((starter) => starter.q)).toEqual(['How is MSFT doing?', 'How are my holdings doing?']);
     expect(figureStarters({ symbol: 'MSFT', holds: false }).map((starter) => starter.q)).toEqual(['How is MSFT doing?']);
+    expect(figureStarters({ symbol: null, holds: false })).toEqual([]);
   });
 });

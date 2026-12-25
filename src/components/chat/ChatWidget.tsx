@@ -248,8 +248,10 @@ interface AiRuntimeStatus {
   authenticated?: boolean;
   // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
-  // The day's free answers are spent. Then also a stock the reader watches and whether they hold any, for what figures can still say.
+  // The day's free answers are spent. Then also the names the scan has figures for, one of them the reader watches, and
+  // whether they hold any of them, for what figures can still say.
   freeUsedUp?: boolean;
+  scanned?: string[];
   watched?: string;
   holds?: boolean;
   /** The UTC day this was read on: the free answers come back with the next one, page open or not. */
@@ -1009,9 +1011,15 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   );
   // Three to start with, five on the Ask page; the rest of the questions, and the saved ones, sit in the How it works fold. An account
   // whose watchlist could not be read is still offered that question: "nothing watched" is never assumed.
-  const canAskHoldings = soloMode ? !bookWithheld && loadLocalHoldings().length > 0 : runtime?.holds === true;
+  // Only a name the scan has figures for is offered: a small company's page can be open, watched or held, and has none.
+  const scanned = runtime?.scanned ?? [];
+  const inScan = (symbol: string | null | undefined) => Boolean(symbol && scanned.includes(symbol.toUpperCase()));
+  // A book kept on this device is not looked at when the reader has left it out of their questions.
+  const deviceBook = freeSpent && soloMode && !bookWithheld;
+  const canAskHoldings = deviceBook ? loadLocalHoldings().some(({ symbol }) => inScan(symbol)) : runtime?.holds === true;
+  const watchedInScan = deviceBook ? loadLocalWatchlist().find(({ symbol }) => inScan(symbol))?.symbol : runtime?.watched;
   const starters = freeSpent ? figureStarters({
-    symbol: page?.from?.symbol ?? (soloMode ? loadLocalWatchlist()[0]?.symbol : runtime?.watched) ?? 'NVDA',
+    symbol: [page?.from?.symbol, watchedInScan, 'NVDA', scanned[0]].find(inScan) ?? null,
     holds: canAskHoldings,
   }) : (onPage ? pageStarters : starterQuestions)(
     bookless
@@ -1511,30 +1519,34 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       facts={[...(zone ? [`${backAt} is ${zonePlace(zone)} time.`] : []), 'Everyone shares one daily count.']}
                     />
                   )}
-                  <GroupLabel>Try one</GroupLabel>
-                  <div className={`${panelClass} overflow-hidden`}>
-                    <ul aria-busy={!known}>
-                      {starters.map(({ q, icon, group }) => (
-                        <li key={q} className="border-b border-line">
-                          <button type="button" disabled={!known} onClick={() => send(q)} className="flex min-h-[60px] w-full items-center gap-[12px] px-[16px] py-[8px] text-left transition hover:bg-blue-tint">
-                            <IconTile icon={icon} group={group} />
-                            {/* Which questions a reader is offered is known once Lyra has looked up what they hold: grey until then. */}
-                            {known ? <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink">{q}</span> : <span className="h-3 flex-1 rounded-full bg-well motion-safe:animate-pulse"><span className="sr-only">Loading a question</span></span>}
-                            <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    {!freeSpent && (
-                      <details className="group px-[16px]">
-                        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
-                          More questions
-                          <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-90" />
-                        </summary>
-                        <div className="space-y-3 pb-[12px]">{questionLists}</div>
-                      </details>
-                    )}
-                  </div>
+                  {starters.length > 0 && (
+                    <>
+                      <GroupLabel>Try one</GroupLabel>
+                      <div className={`${panelClass} overflow-hidden`}>
+                        <ul aria-busy={!known}>
+                          {starters.map(({ q, icon, group }) => (
+                            <li key={q} className="border-b border-line">
+                              <button type="button" disabled={!known} onClick={() => send(q)} className="flex min-h-[60px] w-full items-center gap-[12px] px-[16px] py-[8px] text-left transition hover:bg-blue-tint">
+                                <IconTile icon={icon} group={group} />
+                                {/* Which questions a reader is offered is known once Lyra has looked up what they hold: grey until then. */}
+                                {known ? <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink">{q}</span> : <span className="h-3 flex-1 rounded-full bg-well motion-safe:animate-pulse"><span className="sr-only">Loading a question</span></span>}
+                                <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        {!freeSpent && (
+                          <details className="group px-[16px]">
+                            <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                              More questions
+                              <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-90" />
+                            </summary>
+                            <div className="space-y-3 pb-[12px]">{questionLists}</div>
+                          </details>
+                        )}
+                      </div>
+                    </>
+                  )}
                   {freeSpent && (
                     <Action quiet wide href="/account/ai">
                       Use my own AI key
