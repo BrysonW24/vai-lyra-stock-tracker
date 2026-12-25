@@ -375,6 +375,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
       <ul className={`-mt-2 ${NAME_WHOLE}`}>
         <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={breakBeforeDay(offer.move.text)} subTone={offer.move.tone} />
       </ul>
+      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}.</p>
       <ReasonTags reasons={offer.reasons} />
       <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
         <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">What could go wrong</h3>
@@ -488,7 +489,7 @@ function ExchangeNote({ offer, size, pricing, onOpen, cameBack }: { offer: Paper
   return (
     <div data-rate-line>
       <p className="text-xs text-ink-3">{pricing ? '...' : moneyNamed(toCent(size.shares * offer.price), offer.currency)} of shares.</p>
-      <p className="text-xs text-ink-3">{rateWords(offer, offer.rate.rate)}, the rate from {dayInWords(offer.rate.day)}.</p>
+      <p className="text-xs text-ink-3">{rateWords(offer, offer.rate.rate)}, Yahoo Finance&apos;s rate for {dayInWords(offer.rate.day)}.</p>
       {/* Not while a new number of shares is being priced: the second view would show the old count's sum. */}
       <div ref={link}>{pricing ? null : <TextAction label="How the dollar changes this" onClick={onOpen} />}</div>
     </div>

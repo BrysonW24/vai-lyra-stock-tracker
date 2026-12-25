@@ -1,0 +1,8 @@
+{
+  "title": "The pretend trade sheet names where its price and rate come from",
+  "highlights": [
+    "When you try a share with pretend money, the sheet now says where the price is from.",
+    "The exchange rate on that sheet now names its source beside its day."
+  ],
+  "bump": "patch"
+}

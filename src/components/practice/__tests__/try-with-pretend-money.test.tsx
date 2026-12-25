@@ -9,7 +9,7 @@ const size = (amount: number | null, shares: number, cost: number, over: Partial
   amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, currencyCost: 0, cashLeft: 10_000 - cost, accountShare: shares ? shares * 1.2939 : null, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
 });
 const OFFER: PaperTryOffer = {
-  ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, currency: 'USD',
+  ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, priceFrom: 'Yahoo Finance', currency: 'USD',
   move: { text: '+1.8% today', tone: 'up' }, reasons: [{ short: 'Volume 2.1x usual', long: 'Volume 2.1x usual on Wed 23 Dec' }],
   risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
   account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 134.13, smallest: 500,
@@ -409,7 +409,8 @@ describe('the exchange rate on the sheet (practice-trade-currency-v3.html)', () 
   it('says the shares in their own currency and the rate with its day, under what it costs', async () => {
     const sheet = await open();
     expect(sheet.getByText('US$588.70 of shares.')).toBeTruthy();
-    expect(sheet.getByText('US$1 = A$1.5385, the rate from Wed 23 Dec.')).toBeTruthy();
+    expect(sheet.getByText("US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.")).toBeTruthy();
+    expect(sheet.getByText('Price from Yahoo Finance.')).toBeTruthy();
     // Nothing more is asked for until the second view is opened.
     expect(sent).toHaveLength(1);
   });
