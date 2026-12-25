@@ -64,10 +64,12 @@ function signalLine(signal: SignalRow): string {
   const status = STATUS_WORDS[signal.status] ?? signal.status.replace(/_/g, ' ');
   // Two days, since a price can be newer than the bar its score was read from.
   const moved = exchangeDayOf(signal);
-  const scored = scoredAtWords(signal.scoredDay ?? signal.scoredThrough);
+  const at = scoredAtWords(signal.scoredDay ?? signal.scoredThrough);
+  // A row with no score has no day for one.
+  const scored = !isKnown(signal.score) ? '' : at ? `, scored ${at[0]!.toLowerCase()}${at.slice(1)}` : ', the day of the score not known';
   return (
     `- ${signal.symbol}: ${isKnown(signal.score) ? `score ${scoreText(signal.score)} (${changeText(signal.scoreDelta, signal.score)})` : 'no score yet'}, ${status}, ` +
-    `${isKnown(signal.priceChange1d) ? `${formatSignedPercent(signal.priceChange1d)} on ${moved ? dayLabel(moved) : 'a day not known'}` : "day's move not read"}, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}, ${scored ? `scored ${scored[0]!.toLowerCase()}${scored.slice(1)}` : 'the day of the score not known'}`
+    `${isKnown(signal.priceChange1d) ? `${formatSignedPercent(signal.priceChange1d)} on ${moved ? dayLabel(moved) : 'a day not known'}` : "day's move not read"}, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}${scored}`
   );
 }
 

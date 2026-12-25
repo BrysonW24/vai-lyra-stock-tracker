@@ -47,6 +47,8 @@ describe('figuresOnlyAnswer', () => {
   it('gives the price and the score a day each, and says so when one is not known', () => {
     const undated = { ...DATA, signals: [signal('NVDA', 82, { scoredDay: null, priceDay: null })] } as DashboardData;
     expect(figuresOnlyAnswer('How is NVDA looking?', undated, BRIEF)).toContain('-4.4% on a day not known, RSI 41, volume 1.34x, the day of the score not known');
+    const unscored = { ...DATA, signals: [signal('NVDA', Number.NaN)] } as DashboardData;
+    expect(figuresOnlyAnswer('How is NVDA looking?', unscored, BRIEF)).toMatch(/- NVDA: no score yet.*, volume 1\.34x\n/);
   });
 
   it('says why there is no written answer: used up is not the same as unavailable', () => {
