@@ -52,6 +52,25 @@ export const ASK_CARD_STATES = [
       await phoneFit(page, sheet);
     },
   },
+  {
+    name: 'ask-nothing-new', path: '/', user: reader('alerts-reader@example.test'), darkToo: true,
+    before: async (page: Page) => {
+      await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
+      await page.route('**/api/ai/chat', (route) => route.fulfill({ json: {
+        ok: true, text: 'Nothing new worth a look today.\nLyra checked 99 names, on prices from Wed 23 Dec.', suggestions: [], link: { label: 'Open radar', href: '/radar' },
+      } }));
+    },
+    open: async (page: Page) => {
+      const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+      await started(ask);
+      await ask.click();
+      const sheet = page.getByRole('dialog', { name: /^(Ask Lyra|Lyra copilot chat)$/ });
+      await sheet.getByLabel('Message to Lyra').fill('What is new on the radar today?');
+      await sheet.getByLabel('Message to Lyra').press('Enter');
+      await expect(sheet.getByRole('link', { name: 'Open radar' })).toBeVisible();
+      await phoneFit(page, sheet);
+    },
+  },
   ideaState('ask-should-i-buy', 'Should I buy NVDA?', 'Lyra does not say what to buy or sell. Here is what is on record.', 'Try it with pretend money', { logStep: { symbol: 'NVDA', company: 'NVIDIA', score: 80 } }),
   ideaState('ask-new-idea', 'What is new on the radar today?', "NVDA leads today's ones to watch.\nYou do not hold or watch it.", 'Test NVDA with pretend money', { suggestions: ['What could go wrong with NVDA?'] }, { symbols: ['AAA', 'BBB'], name: '3 more to watch', names: 'AAA, BBB and 1 more' }),
 ];

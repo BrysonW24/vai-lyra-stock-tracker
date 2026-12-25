@@ -65,6 +65,15 @@ describe('an answer about one name', () => {
     expect(reply.text).toMatch(/^Lyra is research only/);
   });
 
+  it('says when nothing is new, with the radar to open and no model asked', async () => {
+    const real = mocks.data as DashboardData;
+    mocks.data = { ...real, signals: real.signals.map((row) => ({ ...row, status: 'watchlist_setup', scoredDay: '2026-12-23' })) };
+    const reply = await ask('What is new on the radar today?');
+    expect(reply).toMatchObject({ text: expect.stringMatching(/^Nothing new worth a look today\.\nLyra checked 2 names/), link: { label: 'Open radar', href: '/radar' } });
+    expect(reply.idea).toBeUndefined();
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
   it('leads with a name a device\'s own book has not got, and says so only when the book was sent', async () => {
     const sent = await ask('What is new on the radar today?', { soloContext: { holdings: [{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }], watchlist: [] } });
     expect(sent.idea?.symbol).toBe('AMD');

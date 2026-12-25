@@ -106,7 +106,7 @@ export function notScannedReply(asked: BuyAsk, symbol: string): Pick<IdeaReply, 
 
 /**
  * The first of Home's own "Ones to watch", with the next two named. `mine` is what the reader holds or watches; null when
- * the server was not given it, and then nothing is said about it. Null on a day with no such name.
+ * the server was not given it, and then nothing is said about it. Null on a day with no such name: see `nothingNewReply`.
  */
 export async function newIdeaReply(data: DashboardData, mine: readonly string[] | null): Promise<IdeaReply | null> {
   if (data.unavailable || data.mode === 'demo') return null;
@@ -118,4 +118,27 @@ export async function newIdeaReply(data: DashboardData, mine: readonly string[] 
   const idea = { ...(await ideaOf(lead, data.mode === 'solo')), ...also };
   const text = [`${lead.symbol} leads today's ones to watch.`, ...(mine ? ['You do not hold or watch it.'] : [])].join('\n');
   return { text, said: ideaAsText(text, idea), idea, suggestions: [`What could go wrong with ${lead.symbol}?`], ...stepsFor(lead.symbol, `Test ${lead.symbol} with pretend money`) };
+}
+
+/**
+ * A day with no new name, as Home's own list says it: how many names were checked, on which day's prices, and the radar.
+ * Null when that would be a guess: a sample, a failed read, a strong setup whose prices were not read, or no name read on daily prices with a day.
+ */
+export function nothingNewReply(data: DashboardData, mine: readonly string[] | null): { text: string; suggestions: string[]; link: { label: string; href: string } } | null {
+  if (data.unavailable || data.mode === 'demo') return null;
+  const solo = data.mode === 'solo';
+  const { ones, unread } = onesToWatch(data.signals, mine ?? [], solo);
+  const scored = data.signals.filter((signal) => !signal.sample && isKnown(signal.score));
+  // A row left from the hourly scan was not checked on the day's prices, so it is never counted as checked.
+  const days = scored.filter((signal) => !isStoredRead(signal, solo)).map(scanDay).filter((day): day is string => Boolean(day)).sort();
+  const missed = scored.length - days.length;
+  const [first, last] = [days[0], days.at(-1)];
+  if (ones.length > 0 || unread > 0 || !first || !last) return null;
+  const names = `${days.length} ${days.length === 1 ? 'name' : 'names'}`;
+  const prices = first === last ? `from ${dayInWords(last)}` : `from ${dayInWords(first)} to ${dayInWords(last)}`;
+  return {
+    text: ['Nothing new worth a look today.', `Lyra checked ${names}, on prices ${prices}.`, ...(missed > 0 ? [`${missed} more could not be checked.`] : []), ...(mine?.length ? ['What you already hold or watch is left out.'] : [])].join('\n'),
+    suggestions: [],
+    link: { label: 'Open radar', href: '/radar' },
+  };
 }
