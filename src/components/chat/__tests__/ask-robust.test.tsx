@@ -102,7 +102,7 @@ describe('a conversation too big to send', () => {
     for (const [i, question] of ['First question', 'Second question', 'Third question', 'Fourth question'].entries()) {
       type(question);
       await waitFor(() => expect(sent).toHaveLength(i + 1));
-      await waitFor(() => expect(screen.queryByText("Reading today's scan")).toBeNull());
+      await waitFor(() => expect(screen.queryByText("Reading Lyra's last scan")).toBeNull());
     }
     expect(screen.getByText('Still here.')).toBeTruthy();
     expect(screen.getByText('First question')).toBeTruthy();

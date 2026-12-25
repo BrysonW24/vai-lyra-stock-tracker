@@ -1022,7 +1022,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const bookGoes = runtime?.authenticated === true || (soloMode && !bookWithheld);
   // An economy page's figures go with it too, once they loaded; with no model to answer, only the engine's do.
   const figuresGo = !figuresAvailable && (answeredWithFigures ?? pageFigures);
-  const goes = ["today's scan", ...(bookGoes ? ['your book'] : []), ...(figuresGo ? ["this page's figures"] : [])];
+  const goes = ["Lyra's last scan", ...(bookGoes ? ['your book'] : []), ...(figuresGo ? ["this page's figures"] : [])];
   const answersFrom = onPage ? 'Answers come from what Lyra has read' : `Answers come from ${goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}` : goes[0]}`;
   // The dock's one source line, as ask.html draws it: these words, then How it works after a space.
   const sourceWords = (
@@ -1710,7 +1710,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
               {(reading || held) && !(queued && !held) && (
                 <div role="status" className={`${panelClass} space-y-2.5 p-4`}>
                   {/* A follow-up can be about anything, so only the card's own question says what is being read. */}
-                  <p className="text-base text-ink-2">{held ? 'Opening your chat' : onCard?.about && shown.length === 1 ? `Reading what is on record for ${onCard.about}` : "Reading today's scan"}</p>
+                  <p className="text-base text-ink-2">{held ? 'Opening your chat' : onCard?.about && shown.length === 1 ? `Reading what is on record for ${onCard.about}` : "Reading Lyra's last scan"}</p>
                   {['w-11/12', 'w-4/5', 'w-1/2'].map((w) => (
                     <span key={w} aria-hidden className={`block h-3 rounded-full bg-well motion-safe:animate-pulse ${w}`} />
                   ))}
