@@ -71,7 +71,7 @@ export function SectorMap({ name, names, unsized, market }: { name: string; name
       <div className="grid gap-[12px] [@container_(min-width:900px)]:grid-cols-[3fr_2fr] [@container_(min-width:900px)]:items-start [@container_(min-width:900px)]:gap-[16px]">
         <section aria-label={title} className="terminal-panel min-w-0 overflow-hidden rounded-panel">
           <div className="px-[16px] pt-[16px]">
-            <HeadlineFigure label={title} value={moveText(moveTogether(names))} />
+            <HeadlineFigure label={title} value={names.length ? moveText(moveTogether(names)) : 'Not sized'} />
             {count ? <p className="mt-[2px] text-body text-ink-2">{`${count.count} of ${count.of} ${count.did}`}</p> : null}
             <MapWords words={map ? 'Sized by company value' : names.length === 1 ? 'One name here, so there is nothing to compare' : 'No name here has a company value'} day={market.day} open={market.open} missing={missingLines(names, unsized)} />
           </div>

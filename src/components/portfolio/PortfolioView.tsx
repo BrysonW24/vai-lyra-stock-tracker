@@ -26,7 +26,7 @@ import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
 import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
-import { holdingsMap } from '@/lib/portfolio-map';
+import { holdingsMap, mapDays } from '@/lib/portfolio-map';
 import { dayFigure } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -504,9 +504,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     into: (amount, from, to) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
     moveOf: sessionMove,
   });
-  const mapSessions = holdings.filter((holding) => sessionMove(holding) !== null).map((holding) => moveSession(moveSource(holding)));
-  const mapDay = mapSessions[0] && mapSessions.every((session) => session?.day === mapSessions[0]!.day) ? dayLabel(mapSessions[0].day) : null;
-  const mapOpen = mapSessions.some((session) => session?.open);
+  const mapRead = mapDays(heldMap.maps.flatMap((map) => map.names).filter((name) => name.move !== null).map((name) => moveSession(moveSource(name.holding))));
+  const mapDay = mapRead.day ? dayLabel(mapRead.day) : null;
   function showList() {
     const list = document.querySelector<HTMLElement>('[data-holdings-list]');
     list?.focus({ preventScroll: true });
@@ -714,12 +713,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         <HoldingsMapCard
           holdings={holdings}
           read={heldMap}
-          day={mapDay && mapOpen ? `${mapDay}, so far` : mapDay}
+          day={mapDay && mapRead.soFar ? `${mapDay}, so far` : mapDay}
+          eachDay={mapRead.each}
           whenOf={(holding) => moveDayWords([moveSource(holding)])}
           hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
-          source={`Prices: Yahoo Finance${mapOpen ? ', session open' : mapDay ? `, ${mapDay.split(' ')[0]} close` : ''}`}
+          source={`Prices: Yahoo Finance${mapRead.open ? ', session open' : mapDay && !mapRead.soFar ? `, ${mapDay.split(' ')[0]} close` : ''}`}
         />
       ))}
 
