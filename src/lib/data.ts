@@ -1,9 +1,8 @@
+import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
-import { cached } from '@/lib/cache';
-import { fxRate } from '@/lib/fx';
 import type { FxRates } from '@/lib/portfolio-totals';
 import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
 import { isTrendState } from '@/lib/engine-read';
@@ -19,7 +18,7 @@ import { dayMove } from '@/lib/day-move';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { pickLatestRun } from '@/lib/latest-run';
 import { readScanCoverage } from '@/lib/scan-coverage';
-import { SAMPLE_LOTS } from '@/lib/sample-book';
+import { SAMPLE_LOTS, SAMPLE_WATCH } from '@/lib/sample-book';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import { momentumWords } from '@/lib/ticker-screen';
@@ -38,7 +37,6 @@ import type {
   TickerSetting,
   WatchlistRow,
 } from '@/types/scanner';
-import { getFxRatesLive } from '@/lib/market-context-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
 
 export type SignalRecord = {
@@ -573,6 +571,7 @@ function mapWatchlist(
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
         dayChangePct: dayMove(item.symbol, scanned ? { signal } : { quote: quotes.get(item.symbol) })?.pct ?? null,
+        ...(scanned && signal && overlay?.current_price != null ? { moveDay: { priceDay: signal.priceDay, priceFinal: signal.priceFinal, asOf: signal.lastUpdated } } : {}),
         distanceToTarget:
           reading?.state === 'as_set' && !moved ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' || reading?.state === 'as_set' ? distance : Number.NaN,
         // The Setup column follows the same recomputed signal as the name page. The
@@ -777,12 +776,16 @@ function unavailableDashboard(): DashboardData {
   };
 }
 
-/** The same USD/AUD close the portfolio frame converts at; null (no total across currencies) when unreadable. */
-async function soloFxRates(): Promise<FxRates | null> {
-  const rate = await cached('fx:usd-aud', 3600, () => fxRate('USD', 'AUD')).catch(() => null);
+/**
+ * The day's rate for a total across the two currencies: the European Central Bank's, the same one the portfolio frame
+ * and every other total use. Null (the currencies stay apart) when it could not be read.
+ */
+async function bookFxRates(): Promise<FxRates | null> {
+  // Asked for here and not at the top: the reader is marked server-only, and this file is also read by code tests.
+  const rate = await import('@/lib/market/aud-per-usd-read').then(({ latestAudPerUsd }) => latestAudPerUsd({ forPage: true })).catch(() => null);
   if (!rate) return null;
   const asOf = new Date(`${rate.session}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  return { asOf, usdPer: { AUD: 1 / rate.rate } };
+  return { asOf, usdPer: { AUD: 1 / rate.rate }, source: `${RATES_CREDIT.name}, ${RATES_CREDIT.workedShort.charAt(0).toLowerCase()}${RATES_CREDIT.workedShort.slice(1)}` };
 }
 
 /** An empty signal row for a listed name the sample does not carry, to be filled in by the live read. It never reaches a screen unfilled. */
@@ -832,7 +835,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     const read = await applyLiveSignals(withListings([...demoDashboardData.signals, ...shell], demoDashboardData.tickers), 'demo', history);
     const signals = read.filter((row) => !(shell.length > 0 && row.symbol === shell[0]!.symbol && row.sample));
     // The day's rate, so a book in two currencies has one total on every screen, not just /portfolio.
-    return { ...buildSoloMarketDashboard(demoDashboardData, signals), fx: await soloFxRates() };
+    return { ...buildSoloMarketDashboard(demoDashboardData, signals), fx: await bookFxRates() };
   }
 
   try {
@@ -954,7 +957,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     );
 
     // What every surface needs to draw the same book total: the day's rate and the account's own currency and cash.
-    const [fx, constraints] = await Promise.all([getFxRatesLive().catch(() => null), getUserConstraints().catch(() => null)]);
+    const [fx, constraints] = await Promise.all([bookFxRates(), getUserConstraints().catch(() => null)]);
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
@@ -1005,5 +1008,21 @@ export const getSampleBook = cache(async (): Promise<PortfolioHolding[] | null> 
   const quotes = await quoteUnscanned(lots.map((lot) => lot.symbol), signalsBySymbol, retired);
   const rows = await withSplits(mapPortfolio(lots, [], signalsBySymbol, quotes), retired);
   // No row id: there is no stored row for a page to change or remove.
-  return rows.map((holding) => ({ ...holding, id: null }));
+  // Nobody bought these, so a split's note never says "you" or "your shares".
+  return rows.map((holding) => ({ ...holding, id: null, ...(holding.splitNote ? { splitNote: `${holding.symbol} has split since it was bought.` } : {}) }));
+});
+
+/**
+ * The sample watchlist for a visitor on Look around, and null for everyone else: a few real names at Lyra's own
+ * prices and scores, with no level of anyone's. Kept apart from `data.watchlist` as the sample portfolio is from the book.
+ */
+export const getSampleWatchlist = cache(async (): Promise<WatchlistRow[] | null> => {
+  const data = await getDashboardData();
+  if (!data.lookAround) return null;
+  const signalsBySymbol = new Map(data.signals.map((signal) => [signal.symbol, signal]));
+  const retired = new Set(data.retiredSymbols ?? []);
+  // With no row id, a page has nothing to edit or remove.
+  const items = SAMPLE_WATCH.filter((symbol) => !retired.has(symbol)).map((symbol): WatchlistItemRecord => ({ id: '', symbol, target_price: null, target_signal_score: null, notes: null, is_active: true }));
+  const quotes = await quoteUnscanned(items.map((item) => item.symbol), signalsBySymbol, retired);
+  return mapWatchlist(items, [], data.tickers, signalsBySymbol, quotes, new Map());
 });

@@ -1,25 +1,35 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
-import { readWorldToday } from '@/lib/world-today/read';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { standingOn } from '@/lib/goal';
+import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
+import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
+import { readStoredSessions } from '@/lib/world/stored';
+import { rankThemes } from '@/lib/world/theme-ranks';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
-import { read, startStandIn, tokenFor } from './stand-in.mjs';
+import { STAND_IN_PORT, holds, read, startStandIn, tokenFor } from './stand-in.mjs';
 
 /** The stand-in has to answer the real Supabase client the way the app uses it, or the pictures show nothing true. */
-const PORT = 54398;
+
+// Port 0 is any free one. A fixed port can already belong to another program on the machine.
+const addressOf = (started: Server) => `http://127.0.0.1:${(started.address() as AddressInfo).port}`;
 const ALERTS = '00000000-0000-4000-8000-00000000a1e7';
 const BRIEFS = '00000000-0000-4000-8000-0000000b71ef';
 let server: Server;
 
 const as = (userId: string) =>
-  createClient(`http://127.0.0.1:${PORT}`, 'sample-anon-key', {
+  createClient(addressOf(server), 'sample-anon-key', {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${tokenFor(userId)}` } },
   });
 
 beforeAll(async () => {
-  server = (await startStandIn({ port: PORT })) as Server;
+  server = (await startStandIn({ port: 0 })) as Server;
 });
 afterAll(() => new Promise((done) => server.close(done)));
 
@@ -29,6 +39,31 @@ describe('the stand-in for Supabase', () => {
     expect(known.data.user).toMatchObject({ id: ALERTS, user_metadata: { onboarded: true } });
     const unknown = await as(ALERTS).auth.getUser('not-a-session');
     expect(unknown.data.user).toBeNull();
+  });
+
+  it('gives Themes this week a figure for each of its five themes', async () => {
+    const ranks = rankThemes(await readStoredSessions(Date.now(), fetch, addressOf(server), 'sample-anon-key'));
+    const read = ranks.status === 'ok' ? ranks.themes.map(({ theme }) => theme) : [];
+    expect(read).toEqual(expect.arrayContaining(['ai', 'chips', 'robotics', 'cybersecurity', 'quantum']));
+  });
+
+  it('gives each goal reader a goal the app can read, set today, behind its path or ahead of it', async () => {
+    const readers = { on_path: '00000000-0000-4000-8000-0000000905e7', behind: '00000000-0000-4000-8000-00000009beb1', ahead: '00000000-0000-4000-8000-00000009a4ed' };
+    for (const [status, id] of Object.entries(readers)) {
+      const { data: row } = await as(id).from('account_goals').select(GOAL_COLUMNS).eq('user_id', id).maybeSingle();
+      const { data: money } = await as(id).from('operator_profiles').select('cash_available').eq('user_id', id).maybeSingle();
+      const { data: profile } = await as(id).from('profiles').select('base_currency').eq('id', id).maybeSingle();
+      expect(profile?.base_currency).toBe('AUD');
+      expect(standingOn(planFromRow(row)!, new Date().toISOString().slice(0, 10), money!.cash_available).status).toBe(status);
+    }
+    expect((await as(ALERTS).from('account_goals').select(GOAL_COLUMNS).eq('user_id', ALERTS).maybeSingle()).data).toBeNull();
+  });
+
+  it('names each table of sample rows once: joining two branches can name one twice, and the first list is then lost', () => {
+    const text = readFileSync('tests/signed-in/rows.json', 'utf8');
+    const named = [...text.slice(text.indexOf('\n "tables": {')).matchAll(/^ {2}"(\w+)": /gm)].map((found) => found[1]);
+    expect(new Set(named)).toEqual(new Set(Object.keys(JSON.parse(text).tables)));
+    expect(named.filter((name, i) => named.indexOf(name) !== i)).toEqual([]);
   });
 
   it('gives each reader their own row: one with stock alerts, one in Briefs only', async () => {
@@ -47,6 +82,14 @@ describe('the stand-in for Supabase', () => {
     expect(unknown).toMatchObject({ data: [], error: null });
   });
 
+  it('has where every name in the made-up scan sits, so a place by size can be drawn', async () => {
+    const CHARTS = '00000000-0000-4000-8000-00000000c4a7';
+    const { data: names } = await as(CHARTS).from('stock_tickers').select('symbol').eq('is_active', true);
+    const { data: sits } = await as(CHARTS).from('company_facts').select('symbol').eq('fact', 'sits');
+    expect(names!.length).toBeGreaterThan(30);
+    expect(new Set(sits!.map((row) => row.symbol))).toEqual(new Set(names!.map((row) => row.symbol)));
+  });
+
   it('keeps no write', async () => {
     await as(ALERTS).from('profiles').update({ display_name: 'Changed' }).eq('id', ALERTS);
     const after = await as(ALERTS).from('profiles').select('display_name').eq('id', ALERTS).maybeSingle();
@@ -54,7 +97,7 @@ describe('the stand-in for Supabase', () => {
   });
 
   it('holds a busy day of market charts that the app reads whole', async () => {
-    const read = await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT}`, 'sample-anon-key');
+    const read = await readWorldToday(Date.now(), fetch, addressOf(server), 'sample-anon-key');
     if (read.status !== 'ok' || !read.full) throw new Error(`the charts read as ${read.status}`);
     const states = [...daysOf(read.full).values()].map(({ state }) => state);
     const count = (state: string) => states.filter((one) => one === state).length;
@@ -79,6 +122,19 @@ describe('the stand-in for Supabase', () => {
     expect(await seen(ALERTS)).not.toContain('KO');
   });
 
+  it('gives the charts reader a whole scan, each name once, with its filings, and nobody else any of it', async () => {
+    const CHARTS = '00000000-0000-4000-8000-00000000c4a7';
+    const scan = (await as(CHARTS).from('stock_tickers').select('*')).data ?? [];
+    const symbols = scan.map((row) => row.symbol);
+    expect(symbols.length).toBeGreaterThan(30);
+    expect(new Set(symbols).size).toBe(symbols.length);
+    expect(scan.find((row) => row.symbol === 'NVDA')).toMatchObject({ newest: [{ close: 188 }], stock_signals: [{ raw_payload: { close: 188, price_change_1d: 1.8 } }] });
+    expect(scan.find((row) => row.symbol === 'ABBV').stock_signals[0].raw_payload).not.toHaveProperty('price_change_1d');
+    const filed = (await as(CHARTS).from('company_values').select('*')).data ?? [];
+    expect(filed.find((row) => row.symbol === 'SNOW')).toMatchObject({ cover_shares: null, no_value_reason: 'foreign_accounts', profit_usd: -1e9 });
+    expect(((await as(ALERTS).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol)).not.toContain('AVGO');
+  });
+
   it('gives the reader who tries an idea one priced company, so Plan opens on it, and the others NVDA', async () => {
     type Company = { symbol: string; stock_signals?: { raw_payload: { close: number } }[] };
     const priced = async (reader: string) => (((await as(reader).from('stock_tickers').select('*')).data ?? []) as Company[])
@@ -86,6 +142,20 @@ describe('the stand-in for Supabase', () => {
     expect(await priced('00000000-0000-4000-8000-0000000771e5')).toEqual(['KO']);
     expect(await priced(ALERTS)).toEqual(['NVDA']);
     expect(await priced(BRIEFS)).toEqual(['NVDA']);
+  });
+
+  it('has a port for the browser tests that no other program is handed, and says it when asked the way the workflows ask', () => {
+    // Linux and macOS give the ports from 32768 up to any program that asks for a free one.
+    expect(STAND_IN_PORT).toBeGreaterThan(1024);
+    expect(STAND_IN_PORT).toBeLessThan(32768);
+    // The pictures and the nightly walk get the address with this line. It has to print the port and end, not start a server.
+    const asked = execFileSync(process.execPath, ['-e', "import('./tests/signed-in/stand-in.mjs').then((standIn) => console.log(standIn.STAND_IN_PORT))"], { encoding: 'utf8', timeout: 15_000 });
+    expect(asked).toBe(`${STAND_IN_PORT}\n`);
+  });
+
+  it('says why when it cannot listen, and does not hang', async () => {
+    const { port } = server.address() as AddressInfo;
+    await expect(startStandIn({ port })).rejects.toMatchObject({ code: 'EADDRINUSE', port });
   });
 
   it('filters, orders and limits rows', () => {
@@ -96,5 +166,69 @@ describe('the stand-in for Supabase', () => {
     expect(ask('at=is.null')).toEqual([1]);
     expect(ask('at=not.is.null&order=at.asc')).toEqual([2, 3]);
     expect(ask('missing_column=eq.x&order=n.asc')).toEqual([1, 2, 3]);
+  });
+
+  it("reads the nightly job's own question: the pretend buys still short of a result", () => {
+    // Asked of the job's code itself, so a new question there is a new question here.
+    const open = execFileSync('python3', ['-c', 'from workers.stock_scanner.paper_idea_outcomes import STILL_OPEN; print(STILL_OPEN)'], { encoding: 'utf8' }).trim();
+    const asks = (row: object) => holds(row, `or(${open})`);
+    const share = { return_5d: 1, return_20d: 2, return_60d: 3 };
+    const all = { ...share, index_entry_price: 620, index_return_5d: 1, index_return_20d: 2, index_return_60d: 3 };
+    expect(asks(all)).toBe(false);
+    for (const missing of Object.keys(all).filter((key) => key.includes('return'))) expect(asks({ ...all, [missing]: null }), missing).toBe(true);
+    // With no index price at the buy, there is no index result to wait for.
+    expect(asks({ ...share, index_entry_price: null, index_return_5d: null, index_return_20d: null, index_return_60d: null }), 'no index price').toBe(false);
+  });
+});
+
+describe('the stand-in, with the loop test\'s rows', () => {
+  const READER = '00000000-0000-4000-8000-0000000100b5';
+  let loop: Server;
+  const reader = (userId = READER) =>
+    createClient(addressOf(loop), 'sample-anon-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${tokenFor(userId)}` } },
+    });
+  const goal = async () => (await reader().from('operator_profiles').select('*').eq('user_id', READER).maybeSingle()).data?.goal_target_amount ?? null;
+  const ideas = async () => (await reader().from('paper_trade_ideas').select('*').eq('user_id', READER).order('bought_at', { ascending: false })).data?.map((row) => [row.symbol, row.return_20d]);
+
+  beforeAll(async () => {
+    loop = (await startStandIn({ port: 0, rowsFile: join(__dirname, 'loop-rows.json') })) as Server;
+  });
+  afterAll(() => new Promise((done) => loop.close(done)));
+
+  it('keeps a goal and a pretend buy beside the finished trade, then starts again from its rows', async () => {
+    expect(await goal()).toBeNull();
+    await reader().rpc('save_account_goal', { p_kind: 'amount', p_target_value: 50000, p_target_date: '2032-06-30', p_starting_amount: 10000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_addition_day: 24, p_currency: 'AUD' });
+    expect(await goal()).toBe(50000);
+    await reader().rpc('save_paper_fill', { p_account_id: '00000000-0000-4000-8000-00000000acc7', p_order_id: 'order-1', p_symbol: 'NWRB', p_quantity: 7, p_fill_price: 84.14, p_fee: 1, p_idea: { came_from: 'stock_page', reason: null, stop_price: null, target_price: null } });
+    expect(await ideas()).toEqual([['NWRB', null], ['NVDA', 4.2]]);
+
+    await fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
+    expect(await goal()).toBeNull();
+    expect(await ideas()).toEqual([['NVDA', 4.2]]);
+    // The world's charts are made apart from the rows file, and a fresh start keeps them too.
+    resetWorldTodayForTests();
+    expect((await readWorldToday(Date.now(), fetch, addressOf(loop), 'sample-anon-key')).status).toBe('ok');
+  });
+
+  it('keeps a logged buy with the day given, today when none is, and no day when it is not known', async () => {
+    const DOLLARS = '00000000-0000-4000-8000-0000000100d5';
+    const dollars = reader(DOLLARS);
+    const buy = { p_symbol: 'NWRB', p_notional: 400, p_quantity_delta: 5, p_fill_price: 80, p_source: 'form', p_raw_text: null, p_currency: 'USD' };
+    const heldSince = async () => (await dollars.from('portfolio_positions').select('*').eq('user_id', DOLLARS)).data?.map((row) => row.purchase_date);
+    const again = () => fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
+
+    expect((await dollars.rpc('log_buy_trade', { ...buy, p_traded_on: '2026-12-01' })).data).toMatchObject({ tradedOn: '2026-12-01', cashAvailable: 9600 });
+    expect(await heldSince()).toEqual(['2026-12-01']);
+    await again();
+    await dollars.rpc('log_buy_trade', buy);
+    expect(await heldSince()).toEqual([new Date().toISOString().slice(0, 10)]);
+    await again();
+    expect((await dollars.rpc('log_buy_trade_day_unknown', buy)).data).toMatchObject({ tradedOn: null, holdingHasDay: false });
+    expect(await heldSince()).toEqual([null]);
+    await again();
+    // An account kept in Australian dollars is refused, as the database refuses it.
+    expect((await reader().rpc('log_buy_trade', buy)).error?.message).toContain('Cross-currency trade not supported yet');
   });
 });

@@ -7,9 +7,10 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Clock, SlidersHorizontal } from 'lucide-react';
+import { HandsOver } from '@/components/HandsOver';
 import { HoldingDividends } from '@/components/portfolio/DividendsPanel';
 import { HoldingTradesRow } from '@/components/portfolio/HoldingTrades';
-import { Action, HeadlineFigure, IconTile, Notice, TextAction, type FigureLine } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, IconTile, Notice, SampleTag, TextAction, type FigureLine } from '@/components/ScreenKit';
 import { BackRow } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -36,6 +37,9 @@ const viewIn = (state: unknown): string | null => {
 /** Moves the page itself. A test DOM without scrolling skips it. */
 const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
 
+/** Everything on the page that opens this holding, in page order. */
+const waysTo = (key: string) => [...document.querySelectorAll<HTMLElement>('[data-open-holding]')].filter((way) => way.dataset.openHolding === key);
+
 /**
  * Which holding is open. It opens at the same address as a history entry, as Model lab's sub-pages do,
  * so Back (the row or the phone's own gesture) returns to the list instead of leaving /portfolio.
@@ -44,6 +48,8 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
   const [openedKey, setOpenedKey] = useState<string | null>(null);
   const shown = useRef<string | null>(null);
   const listTop = useRef(0);
+  /** The way into the opened holding that was used, and whether it was a small chart: the page can draw more ways while the holding is open. */
+  const from = useRef<{ way: HTMLElement | null; tile: boolean }>({ way: null, tile: false });
   useEffect(() => {
     // A reload opens on the list, but the entry it reloaded may still name a holding: clear it (keeping
     // Next's own state), or Back from the next one would land on the old one.
@@ -76,10 +82,18 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
     shown.current = openedKey;
     if (openedKey || !before) return;
     scrollPage(listTop.current);
-    [...document.querySelectorAll<HTMLElement>('[data-open-holding]')].find((row) => row.dataset.openHolding === before)?.focus({ preventScroll: true });
+    const ways = waysTo(before);
+    // A small chart and a list row can open the same holding, and the charts can arrive while it is open. The one used
+    // takes the keyboard back, or one of its kind if it was drawn again. With no word on which it was, it is the list's.
+    const { way, tile } = from.current;
+    const inTiles = (one: HTMLElement) => one.closest('[data-holding-tiles]') !== null;
+    const back = ways.find((one) => one === way) ?? (way ? ways.filter((one) => inTiles(one) === tile).pop() : undefined) ?? ways.filter((one) => !inTiles(one)).pop() ?? ways[ways.length - 1];
+    back?.focus({ preventScroll: true });
   }, [openedKey]);
   const openHolding = useCallback((key: string) => {
     listTop.current = document.documentElement.scrollTop;
+    const way = waysTo(key).find((one) => one === document.activeElement) ?? null;
+    from.current = { way, tile: way?.closest('[data-holding-tiles]') != null };
     const state = window.history.state as Record<string, unknown> | null;
     window.history.pushState({ ...(state ?? {}), [VIEW]: key }, '', window.location.href);
     setOpenedKey(key);
@@ -135,6 +149,7 @@ export function HoldingPage({
   onLog,
   onRemove,
   removing,
+  sample = false,
 }: {
   holding: PortfolioHolding;
   company?: string;
@@ -159,8 +174,11 @@ export function HoldingPage({
   noOpen?: string | null;
   onBack: () => void;
   onLog?: () => void;
-  onRemove: () => void;
+  /** Left out for a holding nobody can change: the sample on Look around. Then Edit and Remove are not drawn. */
+  onRemove?: () => void;
   removing: boolean;
+  /** Look around's sample: it says so, and leaves out the plan and the trades, which are the reader's own. */
+  sample?: boolean;
 }) {
   const { symbol } = holding;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -180,6 +198,7 @@ export function HoldingPage({
           <h1 ref={heading} tabIndex={-1} className="break-words text-title font-bold text-ink outline-none">{company ?? symbol}</h1>
           {under ? <p className="truncate text-xs text-ink-3">{under}</p> : null}
         </div>
+        {sample ? <SampleTag /> : null}
         {bell ? <span className="-my-[4px] -ml-[4px] -mr-[12px] flex">{bell}</span> : null}
       </div>
 
@@ -192,7 +211,7 @@ export function HoldingPage({
         </div>
       ) : null}
 
-      <ul className={CARD} aria-label="What you hold">
+      <ul className={CARD} aria-label={sample ? 'The sample holding' : 'What you hold'}>
         {figures.map(({ label, value, second }) => (
           <li key={label} className={ROW}>
             <span className="min-w-0 flex-1 text-body font-medium text-ink">
@@ -204,36 +223,43 @@ export function HoldingPage({
         ))}
       </ul>
 
-      <ul className={CARD} aria-label={`Plan, dividends and trades for ${symbol}`}>
-        <li className={ROW}>
+      <ul className={CARD} aria-label={sample ? `Dividends for ${symbol}` : `Plan, dividends and trades for ${symbol}`}>
+        {sample ? null : <li className={ROW}>
           <IconTile icon={SlidersHorizontal} />
           <span className="min-w-0 flex-1 py-[8px] text-body font-semibold text-ink">
             Your plan
             {plan.second ? <span className={`block text-xs font-normal ${plan.due ? 'text-accent' : 'text-ink-3'}`}>{plan.second}</span> : null}
           </span>
           {plan.onOpen ? <TextAction label={plan.label} ariaLabel={`${plan.label} for ${symbol}`} onClick={plan.onOpen} /> : null}
-        </li>
-        <HoldingDividends holding={holding} account={account} />
-        <HoldingTradesRow symbol={symbol} read={trades} icon={Clock} note={tradesNote} />
+        </li>}
+        <HoldingDividends holding={holding} account={account} sample={sample} />
+        {sample ? null : <HoldingTradesRow symbol={symbol} read={trades} icon={Clock} note={tradesNote} />}
       </ul>
 
       {/* A button must lead somewhere: the ticker page only for a name the scan carries. */}
       {canOpen ? <Action wide quiet={quiet} href={`/tickers/${symbol}`}>Open {symbol}</Action>
         : noOpen ? <p className="text-sub text-ink-2">{noOpen}</p> : null}
       {/* Three across, as drawn. Under 360px "Log a trade" takes the width it needs. */}
-      <div className={`grid gap-[8px] ${onLog ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
+      <div className={`grid gap-[8px] empty:hidden ${onLog ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
         {onLog ? (
           <Action wide quiet className={button} onClick={onLog}>
             {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}
             <span>Log a trade <span className="sr-only">in {symbol}</span></span>
           </Action>
         ) : null}
-        <Action wide quiet className={button} href="/holdings">
-          <span>Edit <span className="sr-only">{symbol}</span></span>
-        </Action>
-        <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>
-          <span>Remove <span className="sr-only">{symbol}</span></span>
-        </Action>
+        {onRemove ? (
+          <>
+            {/* The holdings page opens this holding's own form, not the list. */}
+            <HandsOver to="edit-holding" symbol={symbol}>
+              <Action wide quiet className={button} href="/holdings">
+                <span>Edit <span className="sr-only">{symbol}</span></span>
+              </Action>
+            </HandsOver>
+            <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>
+              <span>Remove <span className="sr-only">{symbol}</span></span>
+            </Action>
+          </>
+        ) : null}
       </div>
     </div>
   );

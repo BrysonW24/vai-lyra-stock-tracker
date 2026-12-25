@@ -237,8 +237,8 @@ describe('when it goes', () => {
     expect((await sendGoalMessages(HALF_PAST, unknown.io)).delivered).toBe(0);
   });
 
-  it('waits for the next run when the companies cannot be read, then goes and says so', async () => {
-    const { io, sent } = rig(tables([{ id: '1' }]), { ideaRows: async () => shared({ insiders: null }) });
+  it.each(['insiders', 'sales'] as const)('waits for the next run when the %s cannot be read, then goes and says so', async (part) => {
+    const { io, sent } = rig(tables([{ id: '1' }]), { ideaRows: async () => shared({ [part]: null }) });
     expect((await sendGoalMessages(TEN, io)).status).toBe('ideas_unreadable');
     expect(sent).toHaveLength(0);
     expect(await sendGoalMessages(HALF_PAST, io)).toMatchObject({ delivered: 1, ideasUnread: true });

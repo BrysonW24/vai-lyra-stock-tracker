@@ -141,7 +141,8 @@ export function dayParts(
 
 /**
  * When the prices behind a total are from: 'now' only while every one of them is a fresh price from a session still
- * open, else the day they share ("At the Thu 24 Dec close"). Prices from different sessions are said to be, and with
+ * open, else the day they share ("At the Thu 24 Dec close"). A scanned name's time while its session is open is when
+ * Lyra read it, and is called that. Prices from different sessions are said to be, and with
  * no price that has a date nothing is claimed.
  */
 export function worthWhen(prices: readonly PriceStamp[], now: Date = new Date()): string | undefined {
@@ -149,11 +150,15 @@ export function worthWhen(prices: readonly PriceStamp[], now: Date = new Date())
   const live = (price: PriceStamp) =>
     quoteWhen({ symbol: price.symbol, asOf: price.stamp, sessionDate: price.sessionDate ?? (price.priceFinal === false ? null : price.priceDay) }, now).live;
   if (prices.every(live)) return 'now';
-  const read = prices.map((price) => barPriceAsOf(price.sessionDate ? { ...price, priceDay: price.sessionDate, priceFinal: true } : price, now)?.label);
+  const read = prices.map((price) => {
+    const label = barPriceAsOf(price.sessionDate ? { ...price, priceDay: price.sessionDate, priceFinal: true } : price, now)?.label;
+    if (label?.startsWith('close, ')) return `At the ${label.slice('close, '.length)} close`;
+    return label && `${price.priceFinal === false ? 'Read at' : 'At'} ${label}`;
+  });
   if (read.every((label) => label === undefined)) return undefined;
   const [label] = read;
   if (!label || read.some((other) => other !== label)) return 'Each at its latest price';
-  return label.startsWith('close, ') ? `At the ${label.slice('close, '.length)} close` : `At ${label}`;
+  return label;
 }
 
 export interface BookFigures {

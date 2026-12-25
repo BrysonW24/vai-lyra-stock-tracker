@@ -174,6 +174,36 @@ describe('WorldBoardView', () => {
     const bitcoin = screen.getByText('Bitcoin').closest('li')!;
     expect(bitcoin.textContent).toContain(sessionLabel('2026-11-23'));
   });
+
+  describe('says "Trading now" only of an exchange that is open today', () => {
+    // 1pm on Friday 25 December in Tokyo and Seoul. The source gives both exchanges their usual hours.
+    const MIDDAY = Date.parse('2026-12-25T04:00:00Z');
+    const hours = { start: Date.parse('2026-12-25T00:00:00Z') / 1000, end: Date.parse('2026-12-25T06:30:00Z') / 1000 };
+    const heading = (names: Array<[symbol: string, day: string, zone: string, open?: typeof hours]>) => {
+      const board = new Map(names.map(([symbol, day, zone, open = hours]) => [symbol, { ...weekdayBars([100, 100.4], day, zone, 3), period: open }]));
+      render(<WorldBoardView snapshot={buildWorldSnapshot(board, MIDDAY)} />);
+      return card('Asia').querySelector('summary')!.textContent!;
+    };
+
+    it('dates Korea on its Christmas holiday by Thursday, with Tokyo open', () => {
+      const text = heading([['^KS11', '2026-12-24', 'Asia/Seoul'], ['005930.KS', '2026-12-24', 'Asia/Seoul'], ['000660.KS', '2026-12-24', 'Asia/Seoul'], ['^N225', '2026-12-25', 'Asia/Tokyo']]);
+      expect(text).toContain('KOSPI');
+      expect(text).toContain(`${sessionLabel('2026-12-24')} close`);
+      expect(text).not.toContain('Trading now');
+    });
+
+    it('still says it of an index in its session', () => {
+      expect(heading([['^N225', '2026-12-25', 'Asia/Tokyo']])).toContain('Trading now');
+    });
+
+    it('gives the day of an index that has closed, and says others are still trading', () => {
+      const shut = { start: hours.start, end: Date.parse('2026-12-25T03:30:00Z') / 1000 };
+      const text = heading([['^N225', '2026-12-25', 'Asia/Tokyo', shut], ['^HSI', '2026-12-25', 'Asia/Hong_Kong']]);
+      expect(text).toContain('Nikkei 225');
+      expect(text).toContain(`${sessionLabel('2026-12-25')}, some still trading`);
+      expect(text).not.toMatch(/Trading now|close/);
+    });
+  });
 });
 
 describe('WorldBoardLoader', () => {

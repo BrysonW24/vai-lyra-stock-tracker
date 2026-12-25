@@ -11,6 +11,8 @@ import { Notice, TickerRow } from '@/components/ScreenKit';
 import { companyLine } from '@/lib/home-words';
 import { CalendarRead } from '@/components/calendar/CalendarRead';
 import { DataMark } from '@/components/phone/DataLabel';
+import { AskAbout } from '@/components/chat/AskAbout';
+import { askComingUp } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 
 function datesFor(names: string[], events: CalendarEvent[], today: string) {
@@ -102,6 +104,7 @@ export function SimpleComingUp({ data, events, source, unavailable = false }: {
           })}
         </ul>
         <CalendarRead events={nextDates} />
+        <AskAbout ask={askComingUp(data)} />
         </>
       ) : null}
     </SimpleSection>

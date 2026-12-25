@@ -40,7 +40,10 @@ describe('the portfolio first view', () => {
     const total = screen.getByRole('region', { name: 'Portfolio total' });
     expect(total.textContent).toContain('Last session+$200+20.0%');
     expect(container.querySelector('[data-book-stats]')?.textContent).toContain('Since you bought+$200 (+20.0%)');
-    expect(container.querySelector('[data-view="list"]')?.textContent).toContain('+20.0% last session');
+    // This row's move came with no day, so the row prints no move: the price, then that the day is not known.
+    const list = container.querySelector('[data-view="list"]')?.textContent ?? '';
+    expect(list).toContain('NVDA$1,200Day not known');
+    expect(list).not.toMatch(/\+20\.0% (last session|today|on )/);
     rerender(<PortfolioView data={{ ...data, signals, portfolio: [holding, { ...holding, symbol: 'AAPL' }] }} firstView />);
     // AAPL's move was not read: the figure is said to be one holding's of two, with no percent for the book.
     expect(total.textContent).toContain('Last session+$2001 of 2 holdings');
@@ -103,6 +106,15 @@ describe('the portfolio first view', () => {
     const stats = container.querySelector('[data-book-stats]')!;
     expect(stats.textContent).toContain('$1,000.00');
     expect(stats.closest('details')?.open).toBe(false);
+  });
+
+  it('ends on Company health, then Look closer, whose first row goes to the list of holdings', () => {
+    const { container } = render(<PortfolioView data={data} firstView />);
+    const health = screen.getByRole('region', { name: 'Company health' });
+    const closer = screen.getByRole('region', { name: 'Look closer' });
+    expect(health.compareDocumentPosition(closer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Every holding as a list/ }));
+    expect(document.activeElement).toBe(container.querySelector('[data-holdings-list]'));
   });
 
   it('puts the counts, cost and scan details behind one closed row, with how the book is split', () => {

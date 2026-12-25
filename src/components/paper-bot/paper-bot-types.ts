@@ -19,6 +19,8 @@ export interface MarketQuote {
   /** Exchange calendar day of a closing price that came with no instant. */
   sessionDate?: string;
   error?: string;
+  /** Who the price came from, as the reader is told. */
+  source?: string;
 }
 
 export type Action = 'propose' | 'approve' | 'execute';
@@ -118,6 +120,9 @@ export interface Account {
   equityCurve: number[];
   realisedPnl: number;
   closedTrades: number;
+  /** How many of them made money, and how many lost it: one that came out even is neither. Absent in an older reply. */
+  wins?: number;
+  losses?: number;
   winRate: number;
   avgWin: number;
   avgLoss: number;

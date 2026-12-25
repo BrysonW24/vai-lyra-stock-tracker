@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
+import { lineEnds } from '@/lib/local-day';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
 export type SeriesSlot = number | 'other';
@@ -67,7 +68,7 @@ const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
  * plot. A figure a little past the last gridline (under 15% of a step) stretches the plot to itself, so a line
  * that ends at +41% does not buy an empty band up to +60%; further past, the next gridline is drawn.
  */
-function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
+export function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
   const floor = Math.min(low, 0);
   const ceiling = Math.max(high, 0);
   const span = ceiling - floor || 1;
@@ -88,7 +89,7 @@ function scaleFor(low: number, high: number): { marks: number[]; top: number; bo
  * "Apr 2026" after it met, or all but met in a wider font, so there a year goes under its month, in the room the chart
  * already keeps below it.
  */
-function FootDays({ days }: { days: string[] }) {
+export function FootDays({ days }: { days: string[] }) {
   return days.map((day, position) => {
     const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
     const lean = at === 0 ? '' : at === 100 ? '-translate-x-full text-right' : '-translate-x-1/2 text-center';
@@ -330,26 +331,57 @@ const pathOf = (points: Array<number | null>, x: (position: number) => number, y
     .join(' ');
 };
 
+/** The two ends every small line in one card is drawn between, in percent from where each began. */
+export type LineRange = { low: number; high: number };
+
+/** A line of prices as percent changes from its first price, which is what lines on one scale are drawn from. */
+export function percentFromStart(prices: Array<number | null>): Array<number | null> {
+  const first = prices.find((price) => finite(price) && price > 0);
+  return prices.map((price) => (finite(first) && finite(price) ? (price / first - 1) * 100 : null));
+}
+
+/**
+ * One scale for the small lines of a card (the founder's yes, 25 Dec 2026), so a line that went twice as far is
+ * drawn twice as tall. Drawn each to its own height, +2% and +20% are the same shape. Every line is percent changes
+ * from its own start (`percentFromStart`), so 0% is the dashed line and sits at one height in them all. The ends are
+ * round figures: print them once in the card (`lineRangeWords`). Null under two lines, where there is nothing to compare.
+ */
+export function oneScale(lines: Array<Array<number | null> | undefined>): LineRange | null {
+  const drawn = lines.map((line) => (line ?? []).filter(finite)).filter((line) => line.length > 1);
+  if (drawn.length < 2) return null;
+  // Folded, not spread: five years of closes for every holding can be more arguments than a browser takes.
+  const low = drawn.flat().reduce((least, value) => Math.min(least, value), 0);
+  const high = drawn.flat().reduce((most, value) => Math.max(most, value), 0);
+  if (low === high) return null;
+  const step = STEPS.find((size) => (high - low) / size <= 4) ?? 10 ** Math.ceil(Math.log10((high - low) / 4));
+  // Adding nought turns the -0 that rounding up leaves into 0.
+  return { low: Math.floor(low / step + 1e-9) * step + 0, high: Math.ceil(high / step - 1e-9) * step + 0 };
+}
+
+/** "-10% to +30%": the ends of the scale the small lines share. */
+export const lineRangeWords = ({ low, high }: LineRange) => `${signedPercent(low)} to ${signedPercent(high)}`;
+
 /**
  * A small line with no axes and no figures, as home-v3.html draws one in a row beside a price (44 by 24) and
  * under a market tile's words (`wide`: the tile's full width, 36px high). Green when it ends at or above where
  * it began, red when it ends below. A faint dashed line marks the level it started at, so a reader sees the
  * change over the span at a glance (the founder's rule 16, 24 Dec 2026: every chart shows its time). The
- * card says the span once, in its second line ("lines show 30 days"), and every small line in one card covers
- * the same span. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
+ * card names the two days once, in its second line (`lineSpanWords`: "24 Nov to Wed 23 Dec"); where the lines
+ * in one card start on different days, each has `LineDays` under it. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
  * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing. With `slot` the
  * line takes that holding's own colour instead of green or red, for a picture where colour is the name.
  * `card` is the larger line beside a headline figure, as ticker-v3.html draws one by the price: 96 by 48,
  * and 72 wide under 360px, where it stays (the row's small one is dropped there). `start` is the level the
  * dashed line sits at when that is not the first figure: nought for a line of gain since bought, so the
- * line is green above the price paid and red below it. The picture always holds that level.
+ * line is green above the price paid and red below it. The picture always holds that level. `range` draws the line
+ * on the scale its card shares (`oneScale`): `values` are then percent changes, and the dashed line is 0%.
  */
-export function Spark({ values, wide = false, card = false, slot, start: from }: { values: Array<number | null>; wide?: boolean; card?: boolean; slot?: SeriesSlot; start?: number }) {
+export function Spark({ values, wide = false, card = false, slot, start: from, range }: { values: Array<number | null>; wide?: boolean; card?: boolean; slot?: SeriesSlot; start?: number; range?: LineRange | null }) {
   const points = values.filter(finite);
   if (points.length < 2) return null;
-  const start = from !== undefined && Number.isFinite(from) ? from : points[0]!;
-  const low = Math.min(start, ...points);
-  const high = Math.max(start, ...points);
+  const start = range ? 0 : from !== undefined && Number.isFinite(from) ? from : points[0]!;
+  const low = Math.min(start, ...points, range?.low ?? start);
+  const high = Math.max(start, ...points, range?.high ?? start);
   const x = (position: number) => (position / (values.length - 1)) * 100;
   const y = (value: number) => (high === low ? 50 : 4 + ((high - value) / (high - low)) * 92);
   const rose = points[points.length - 1]! >= start;
@@ -358,6 +390,31 @@ export function Spark({ values, wide = false, card = false, slot, start: from }:
       <line data-start x1="0" x2="100" y1={y(start).toFixed(1)} y2={y(start).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <path data-line={slot === undefined ? (rose ? 'up' : 'down') : 'named'} d={pathOf(values, x, y)} fill="none" className={slot === undefined ? (rose ? 'stroke-positive' : 'stroke-negative') : look(slot).stroke} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
+  );
+}
+
+/**
+ * The first and last day of a small line, one at each end under it, 12px and quiet: "9 Feb 2026" and "23 Dec". Pass
+ * the days of its first and last figure (YYYY-MM-DD), not the days asked for: a price may start later. On a phone
+ * under 360px wide the first day is shorter ("Feb 2026"), so the two stay on one line in a tile; in a larger text
+ * size they wrap and are never cut. Days that are not a span draw nothing.
+ */
+export function LineDays({ from, to }: { from: string; to: string }) {
+  const ends = lineEnds(from, to);
+  if (!ends) return null;
+  return (
+    <span data-line-days className="flex flex-wrap justify-between gap-x-[6px] text-small tabular-nums text-ink-3">
+      {ends.short === ends.from ? (
+        <span>{ends.from}</span>
+      ) : (
+        <span>
+          <span className="max-[359px]:hidden">{ends.from}</span>
+          <span className="hidden max-[359px]:inline">{ends.short}</span>
+        </span>
+      )}
+      <span className="sr-only"> to </span>
+      <span>{ends.to}</span>
+    </span>
   );
 }
 
@@ -370,7 +427,8 @@ const MOVE_TEXT = { up: 'text-positive', down: 'text-negative-soft', flat: 'text
  * makes the tile a button, and `open` says whether what it opens is showing. `day` is the day the figure is
  * from ("Fri"), at the tile's top right: pass it only where a tile's day is not the one the card's second
  * line says, as regions close on different days. The move's colour says that day; the line's colour says
- * whether the whole span rose or fell, so the two can differ.
+ * whether the whole span rose or fell, so the two can differ. `said` is what a screen reader hears for a tile that
+ * opens something, in place of its words run together: pass it where the place it opens needs saying.
  */
 export type MarketTile = {
   name: string;
@@ -379,6 +437,7 @@ export type MarketTile = {
   move: string;
   tone: keyof typeof MOVE_TEXT;
   values?: Array<number | null>;
+  said?: string;
   href?: string;
   onOpen?: () => void;
   open?: boolean;
@@ -396,7 +455,7 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ name, sub, day, move, tone, values, href, onOpen, open }) => {
+      {tiles.map(({ name, sub, day, move, tone, values, said, href, onOpen, open }) => {
         const region = <span className="block truncate text-sub font-semibold text-ink">{name}</span>;
         const inside = (
           <>
@@ -418,11 +477,11 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
         return (
           <li key={name} className="flex min-w-0">
             {href ? (
-              <Link href={href} prefetch={loadsAhead(href)} className={`${tileLook} transition hover:bg-well`}>
+              <Link href={href} prefetch={loadsAhead(href)} aria-label={said} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </Link>
             ) : onOpen ? (
-              <button type="button" onClick={onOpen} aria-expanded={open} className={`${tileLook} transition hover:bg-well`}>
+              <button type="button" onClick={onOpen} aria-expanded={open} aria-label={said} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </button>
             ) : (
@@ -664,6 +723,16 @@ export type ThemeBlock = { name: string; weight: number; move: number; text: str
 
 type Box = { left: number; top: number; width: number; height: number };
 
+/** 80 of the 254px a map has on a 320 phone: the longest theme name in the widest font a phone falls back to, and its edges. */
+const LEAST_WIDTH = (80 / 254) * 100;
+
+/** 46 of a tall map's 288px: 44 to press, and the 1px each side that parts a block from its neighbours. */
+const LEAST_HEIGHT = (46 / 288) * 100;
+/** The most blocks `fairMap` tries every arrangement of: six take a few thousand steps, eight a hundred thousand. */
+const MOST_TRIED = 6;
+/** Room for rounding when two sizes are compared, in percent. */
+const HAIR = 1e-6;
+
 /** The map is drawn about 2.6 times as wide as it is high, and a block reads best about twice as wide as high. */
 const MAP_SHAPE = 2.6;
 const BLOCK_SHAPE = 2;
@@ -671,9 +740,34 @@ const offShape = (box: Box) => (box.width > 0 && box.height > 0 ? Math.abs(Math.
 
 /**
  * Splits a box among blocks so each one's area is its share of the weight: the heavier part first, side by side
- * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in.
+ * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in. With `least`,
+ * no block is narrower than that many percent of the map where the map has room: `besideWidth` moves the cut.
  */
-function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>) {
+function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>, least = 0) {
+  layOutIn(blocks, box, out, least);
+}
+
+/** The narrowest block these get in this box. */
+function narrowest(blocks: ThemeBlock[], box: Box, least: number): number {
+  const out: Array<{ block: ThemeBlock; box: Box }> = [];
+  layOutIn(blocks, box, out, least);
+  return Math.min(...out.map((placed) => placed.box.width));
+}
+
+/**
+ * How wide the first of two parts is, side by side, so that no block in either is narrower than `least`. A part's
+ * blocks widen with it, so a part whose narrowest block falls short needs that much more, and takes it from the part
+ * beside it as far as that one can spare. With no room for both, each gets its share of what they need.
+ */
+function besideWidth(first: ThemeBlock[], rest: ThemeBlock[], box: Box, share: number, least: number): number {
+  const natural = box.width * share;
+  const needs = (blocks: ThemeBlock[], width: number) => (width * least) / narrowest(blocks, { ...box, width }, least);
+  const [firstNeeds, restNeeds] = [needs(first, natural), needs(rest, box.width - natural)];
+  if (firstNeeds + restNeeds > box.width) return (box.width * firstNeeds) / (firstNeeds + restNeeds);
+  return Math.min(Math.max(natural, firstNeeds), box.width - restNeeds);
+}
+
+function layOutIn(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>, least: number) {
   if (blocks.length === 0) return;
   if (blocks.length === 1) {
     out.push({ block: blocks[0]!, box });
@@ -687,11 +781,62 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
     cut += 1;
   }
   const share = head / total;
-  const beside: [Box, Box] = [{ ...box, width: box.width * share }, { ...box, left: box.left + box.width * share, width: box.width * (1 - share) }];
+  const across = least > 0 ? besideWidth(blocks.slice(0, cut), blocks.slice(cut), box, share, least) : box.width * share;
+  const beside: [Box, Box] = [{ ...box, width: across }, { ...box, left: box.left + across, width: box.width - across }];
   const stacked: [Box, Box] = [{ ...box, height: box.height * share }, { ...box, top: box.top + box.height * share, height: box.height * (1 - share) }];
   const [firstBox, restBox] = offShape(beside[0]) + offShape(beside[1]) <= offShape(stacked[0]) + offShape(stacked[1]) ? beside : stacked;
-  layOut(blocks.slice(0, cut), firstBox, out);
-  layOut(blocks.slice(cut), restBox, out);
+  layOutIn(blocks.slice(0, cut), firstBox, out, least);
+  layOutIn(blocks.slice(cut), restBox, out, least);
+}
+
+type Placed = Array<{ block: ThemeBlock; box: Box }>;
+const wideAndHigh = (box: Box) => box.width >= LEAST_WIDTH - HAIR && box.height >= LEAST_HEIGHT - HAIR;
+const areaOf = (box: Box) => box.width * box.height;
+
+/** Every block wide enough for its name and high enough to press, and none as big as one that weighs more. */
+function readsRight(placed: Placed): boolean {
+  return placed.every((one) => wideAndHigh(one.box) && placed.every((other) => one.block.weight <= other.block.weight || areaOf(one.box) > areaOf(other.box) + HAIR));
+}
+
+/** The best-shaped way to place blocks in a box by these weights with none too small, or null when there is none. */
+function bestFit(weights: number[], box: Box): { off: number; boxes: Box[] } | null {
+  if (!wideAndHigh(box)) return null;
+  if (weights.length === 1) return { off: offShape(box), boxes: [box] };
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let best: { off: number; boxes: Box[] } | null = null;
+  let head = 0;
+  for (let cut = 1; cut < weights.length; cut += 1) {
+    head += weights[cut - 1]!;
+    const share = head / total;
+    const ways: Array<[Box, Box]> = [
+      [{ ...box, width: box.width * share }, { ...box, left: box.left + box.width * share, width: box.width * (1 - share) }],
+      [{ ...box, height: box.height * share }, { ...box, top: box.top + box.height * share, height: box.height * (1 - share) }],
+    ];
+    for (const [firstBox, restBox] of ways) {
+      const first = bestFit(weights.slice(0, cut), firstBox);
+      const rest = first && bestFit(weights.slice(cut), restBox);
+      if (rest && (!best || first.off + rest.off < best.off - HAIR)) best = { off: first.off + rest.off, boxes: [...first.boxes, ...rest.boxes] };
+    }
+  }
+  return best;
+}
+
+/**
+ * A tall map, heaviest first. `layOut` draws it where that reads right. Where it does not (a block too narrow or too
+ * low, or a lighter one drawn bigger), the weights are brought closer together, a twentieth at a time, until an
+ * arrangement fits. That never changes which of two is bigger, so "a bigger block holds more" is true on every map.
+ */
+function fairMap(blocks: ThemeBlock[]): Placed {
+  const whole: Box = { left: 0, top: 0, width: 100, height: 100 };
+  const first: Placed = [];
+  layOut(blocks, whole, first, LEAST_WIDTH);
+  if (blocks.length > MOST_TRIED || readsRight(first)) return first;
+  const even = blocks.reduce((sum, block) => sum + block.weight, 0) / blocks.length;
+  for (let step = 0; step <= 20; step += 1) {
+    const fit = bestFit(blocks.map((block) => block.weight + ((even - block.weight) * step) / 20), whole);
+    if (fit) return blocks.map((block, order) => ({ block, box: fit.boxes[order]! }));
+  }
+  return first;
 }
 
 /**
@@ -699,19 +844,23 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
  * names Lyra scans in it), green for a rise and red for a fall, pale under 1% and solid from 1%, grey for no
  * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
  * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
- * screen reader. A block with `href` opens the theme. 120px high. The caller picks
+ * screen reader. A block with `href` opens the theme. 120px high, or 288 with `tall`: the height at which the
+ * smallest of Home's five themes can still be pressed on a 320 phone. There every block is also kept wide enough
+ * for its name, so an area can be a little off its share (on Home the two smallest are 8% over, AI 3% under), and with
+ * up to six themes a bigger block always holds more (`fairMap`). The caller picks
  * the themes; the heaviest sits first. `label` names the list ("Themes this week").
  *
  * It is the money map too (portfolio-v3.html): one block a holding, `weight` the money held in it, `move`
  * and `text` its move today. Nothing else changes.
  */
-export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: string }) {
+export function ThemeMap({ blocks, label, tall = false }: { blocks: ThemeBlock[]; label: string; tall?: boolean }) {
   const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
   if (shown.length === 0) return null;
-  const placed: Array<{ block: ThemeBlock; box: Box }> = [];
-  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
+  let placed: Placed = [];
+  if (tall) placed = fairMap(shown);
+  else layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
   return (
-    <ul aria-label={label} className="relative h-[120px]">
+    <ul aria-label={label} className={`relative ${tall ? 'h-[288px]' : 'h-[120px]'}`}>
       {placed.map(({ block, box }) => {
         const strong = Math.abs(block.move) >= 1;
         const fill = block.move > 0 ? (strong ? 'bg-positive text-panel' : 'bg-positive-tint text-ink') : block.move < 0 ? (strong ? 'bg-negative text-panel' : 'bg-negative-tint text-ink') : 'bg-well text-ink';
@@ -769,7 +918,7 @@ const PIN_WORD: Record<PinKind, string> = { buy: 'Bought', sell: 'Sold', dividen
  * dividend, a diamond for results day and a ring for insider buying. The panel-coloured edge keeps it clear of
  * the line it sits on.
  */
-function PinShape({ kind }: { kind: PinKind }) {
+export function PinShape({ kind }: { kind: PinKind }) {
   const edge = 'stroke-panel';
   return (
     <svg aria-hidden data-shape={kind} viewBox="0 0 16 16" className="h-[14px] w-[14px] shrink-0 overflow-visible">
@@ -814,7 +963,14 @@ export type HoldingTile = {
   price: string;
   day?: string;
   dayTone?: keyof typeof MOVE_TEXT;
+  /** Percent changes from where the line begins, or from the price paid: every tile's line is drawn on one scale. */
   values?: Array<number | null>;
+  /** The level the dashed line sits at when that is not the first figure: 0 for a gain since bought, the price paid. */
+  start?: number;
+  /** The days of the line's first and last figure (YYYY-MM-DD), named under it (`LineDays`). Not drawn without a line. */
+  days?: { from: string; to: string };
+  /** A few quiet words under the line, such as "Bought 12 Jun". They wrap and are never cut. */
+  note?: string;
   slot: SeriesSlot;
   href?: string;
   /**
@@ -822,21 +978,24 @@ export type HoldingTile = {
    * symbol, and nothing is fetched ahead of the tap. Wins over `href`.
    */
   onOpen?: () => void;
+  /** What the page calls this holding, so the keyboard comes back to its tile. Its symbol without one. */
+  openKey?: string;
 };
 
 /**
  * A small chart for each holding, two across, as portfolio-v3.html draws them: the logo, the symbol with its
  * return over the span beside it, the holding's line in its own colour with a dashed start, then the price
- * and today's move. The card's second line says the span once ("lines show 1 month"). A tile with `href`
+ * and today's move. `days` names the line's own two days under it. A tile with `href`
  * opens that holding's page; one with `onOpen` opens it in place. `label` names the list ("Your holdings"). A symbol given twice (held in two accounts)
- * gets two tiles.
+ * gets two tiles. The lines share one scale, named once under the tiles.
  */
 export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: string }) {
   if (tiles.length === 0) return null;
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
-  return (
+  const range = oneScale(tiles.map(({ values }) => values));
+  const list = (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href, onOpen }, place) => {
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, start, days, note, slot, href, onOpen, openKey }, place) => {
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
@@ -846,7 +1005,9 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
                 <span className={`block text-small tabular-nums ${MOVE_TEXT[sinceTone]}`}>{since}</span>
               </span>
             </span>
-            {values ? <Spark values={values} wide slot={slot} /> : null}
+            {values ? <Spark values={values} wide slot={slot} start={start} range={range} /> : null}
+            {days && values && values.filter(finite).length > 1 ? <LineDays from={days.from} to={days.to} /> : null}
+            {note ? <span className="block break-words text-small text-ink-3">{note}</span> : null}
             <span className="block text-small">
               <span className="block truncate tabular-nums text-ink-2">{price}</span>
               {day ? <span className={`block truncate tabular-nums ${MOVE_TEXT[dayTone]}`}>{day}</span> : null}
@@ -856,7 +1017,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
         return (
           <li key={`${symbol}-${place}`} className="flex min-w-0">
             {onOpen ? (
-              <button type="button" data-open-holding={symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
+              <button type="button" data-open-holding={openKey ?? symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </button>
             ) : href ? (
@@ -871,6 +1032,12 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
       })}
     </ul>
   );
+  return range ? (
+    <>
+      {list}
+      <p data-line-range className="mt-[8px] text-xs text-ink-3">Every chart runs from {lineRangeWords(range)}.</p>
+    </>
+  ) : list;
 }
 
 /** Dates closer along the line than this share of it would overlap as dots, so the later one steps up. */

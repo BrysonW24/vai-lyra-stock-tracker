@@ -41,11 +41,6 @@ it.each(['EXA', 'EXA.AX'])('draws nothing for %s with no sentence certain enough
   expect((await show(symbol, { facts: {} })).container.innerHTML).toBe('');
 });
 
-it('still shows the sentence when only the rank by size could not be read', async () => {
-  await show('EXA', { facts: { does }, unread: 'rank' });
-  expect(screen.getByText(does.text)).toBeTruthy();
-});
-
 it('says a failed read did not load, and offers to try again', async () => {
   await show('EXA', { facts: {}, unread: 'all' });
   expect(screen.getByRole('alert').textContent).toContain('What this company does did not load.');

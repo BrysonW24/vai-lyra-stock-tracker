@@ -8,6 +8,8 @@
  * of truth. Browser-local only; never a secret, never synced.
  */
 
+import { rememberTour, TOUR_BOOK_COOKIE } from '@/lib/looking-around';
+
 export interface LocalHolding {
   symbol: string;
   quantity: number;
@@ -23,6 +25,9 @@ export interface LocalHolding {
    */
   countedOn?: string;
 }
+
+/** The longest note kept with a holding on this device. */
+export const NOTE_LIMIT = 500;
 
 const KEY = 'lyra.portfolio.holdings';
 const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
@@ -65,7 +70,7 @@ function normaliseHolding(input: unknown): LocalHolding | null {
     averageBuyPrice,
     ...(Number.isFinite(brokerageFee) && brokerageFee > 0 ? { brokerageFee } : {}),
     ...(typeof raw.purchaseDate === 'string' ? { purchaseDate: raw.purchaseDate.slice(0, 32) } : {}),
-    ...(typeof raw.notes === 'string' ? { notes: raw.notes.slice(0, 500) } : {}),
+    ...(typeof raw.notes === 'string' ? { notes: raw.notes.slice(0, NOTE_LIMIT) } : {}),
     ...(typeof raw.countedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.countedOn) ? { countedOn: raw.countedOn } : {}),
   };
 }
@@ -107,11 +112,27 @@ function persist(holdings: LocalHolding[]): boolean {
     const before = loadLocalHoldings().length;
     window.localStorage.setItem(KEY, JSON.stringify(holdings));
     // A holding just kept here is what the visitor came to see: an earlier tap on Sample no longer hides it.
-    if (holdings.length > before) window.localStorage.removeItem(TOUR_BOOK_KEY);
+    // Kept as a choice of Mine, so it stays Mine when the last holding is removed (look-around-v3.html:
+    // "it stays where the visitor left it"), and frame 3 shows, not the sample.
+    if (holdings.length > before) window.localStorage.setItem(TOUR_BOOK_KEY, 'mine');
     window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT));
+    if (holdings.length > before) tellServer();
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * The same choice of Mine as a cookie, so the next page the server draws is already Mine and does not change after
+ * it shows. It is no part of the save: where a cookie cannot be written the holding is kept all the same, and the
+ * next page changes to Mine once the app starts, as it did before.
+ */
+function tellServer(): void {
+  try {
+    rememberTour(TOUR_BOOK_COOKIE, 'mine');
+  } catch {
+    // Kept in this browser; only the server's first drawing goes without it.
   }
 }
 

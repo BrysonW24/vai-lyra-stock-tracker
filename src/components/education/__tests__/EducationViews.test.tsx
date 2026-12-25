@@ -7,7 +7,7 @@ import { EducationHub, TopicView } from '@/components/education/EducationHub';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { LearningPath } from '@/components/education/LearningPath';
 import { LyraGlossary } from '@/components/education/LyraGlossary';
-import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
+import { GLOSSARY, GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { demoDashboardData } from '@/lib/demo-data';
 import { EDUCATION_MODULES, getModule, liveExampleFor } from '@/lib/education';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
@@ -45,11 +45,10 @@ describe('LearningPath', () => {
     const finalSlide = screen.getAllByRole('button', { name: /^Go to slide / }).at(-1)!;
     fireEvent.click(finalSlide);
     expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('/education/glossary');
-    const glossary = screen.getByRole('region', { name: 'Lyra glossary' });
-    const rows = within(glossary).getAllByRole('listitem');
-    expect(rows.map((row) => row.querySelector('span span')?.textContent).slice(0, 4)).toEqual(['Score', 'Band', 'Level', 'Reading']);
-    expect(rows).toHaveLength(GLOSSARY_TERM_COUNT);
-    expect(glossary.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
+    const drawn = ['Score', 'Band', 'Level', 'Reading'].map((name) => screen.getByRole('region', { name }));
+    const rows = within(screen.getByRole('region', { name: 'More terms' })).getAllByRole('listitem');
+    expect(drawn.length + rows.length).toBe(GLOSSARY_TERM_COUNT);
+    expect(drawn[1]!.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
   });
 
   it('marks the walkthrough dot you are on, by dot, by Next and by Back', () => {
@@ -70,16 +69,22 @@ describe('LearningPath', () => {
       expect(screen.getByText(term)).toBeTruthy();
     }
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'liquid' } });
-    const rows = within(screen.getByRole('region', { name: 'Lyra glossary' })).getAllByRole('listitem');
+    const rows = within(screen.getByRole('region', { name: 'More terms' })).getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('span span')?.textContent)).toEqual(['Liquidity']);
+    // A term the search did not match leaves no picture behind, and no line about pictures.
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByText(/pictures are examples/)).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'a price you set' } });
+    expect(screen.getByRole('region', { name: 'Level' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'More terms' })).toBeNull();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'zzzz' } });
     expect(screen.getByText(/No term matches/)).toBeTruthy();
   });
 
   it('puts each meaning on one line under its term: one sentence each', () => {
     render(<LyraGlossary />);
-    for (const row of within(screen.getByRole('region', { name: 'Lyra glossary' })).getAllByRole('listitem')) {
-      const meaning = row.querySelector('span.block')?.textContent ?? '';
+    for (const { meaning } of GLOSSARY) {
+      expect(screen.getByText(meaning)).toBeTruthy();
       expect(meaning.split(/[.!?](?=\s)/).length, meaning).toBe(1);
     }
   });
@@ -162,6 +167,19 @@ describe('One topic', () => {
     expect(screen.getByRole('link', { name: /LOW/ }).getAttribute('href')).toBe('/tickers/LOW');
     expect(screen.queryByText('HOT')).toBeNull();
     expect(screen.queryByText('Sample')).toBeNull();
+  });
+
+  it("says which close a live example's score is from, and names no source for a sample or a score with no day", () => {
+    const low = { ...signal('LOW', 30), scoredDay: '2026-12-11' };
+    const shown = (example: typeof low, sample = false) => {
+      const { unmount } = render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [example])} sample={sample} />);
+      const words = screen.getByRole('region', { name: 'Live example' }).textContent!.replace(/\u00a0/g, ' ');
+      unmount();
+      return words;
+    };
+    expect(shown(low)).toContain('At the Fri 11 Dec close, on Yahoo Finance prices.');
+    expect(shown(low, true)).not.toContain('Yahoo');
+    expect(shown({ ...low, scoredDay: undefined } as unknown as typeof low)).not.toContain('Yahoo');
   });
 
   it('marks an example from the built-in sample scan as a sample', () => {

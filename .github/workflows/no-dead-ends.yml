@@ -8,9 +8,11 @@ name: No Dead Ends
 # app with a made-up database (tests/signed-in/stand-in.mjs). No real account, no secret, nothing to send with and
 # no paid AI. What it will not press is one list, tests/walk/rules.ts, and the report prints every match.
 #
-# It is started by hand for now, and follows the code that is live (tests/walk/live.mjs). It becomes nightly once the
-# faults it found are mended. It gates nothing: a pull request that edits the walk runs it, as its own proof.
+# Every night it follows the code that is live (tests/walk/live.mjs), and a red night pages the operator. It gates
+# nothing: a pull request that edits the walk runs it on its own code, as its proof.
 on:
+  schedule:
+    - cron: '10 16 * * *'   # 3:10am Sydney (2:10am in winter), after the evening's deploy
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -58,7 +60,6 @@ jobs:
         width: [phone, laptop]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
       SUPABASE_SERVICE_ROLE_KEY: sample-service-key
     steps:
@@ -71,8 +72,11 @@ jobs:
       # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
       - name: Start the stand-in for Supabase
         run: |
+          # The address is the checked-out code's own, which on a scheduled night is the live version's, not this file's.
+          address="http://127.0.0.1:$(node -e "import('./tests/signed-in/stand-in.mjs').then((standIn) => console.log(standIn.STAND_IN_PORT))")"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$address" >> "$GITHUB_ENV"
           node tests/signed-in/stand-in.mjs > stand-in.log 2>&1 &
-          for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
+          for attempt in $(seq 1 30); do curl -sf "$address/" > /dev/null && exit 0; sleep 1; done
           cat stand-in.log; exit 1
       - name: Build (against the stand-in)
         run: npm run build
@@ -96,3 +100,19 @@ jobs:
             walk-report/pages
           if-no-files-found: warn
           retention-days: 14
+
+  notify:
+    needs: [which, walk]
+    # Anything but a pass, so a part that is stopped at its time limit pages too.
+    if: always() && github.event_name == 'schedule' && (needs.which.result != 'success' || needs.walk.result != 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: "Lyra's nightly walk for dead ends is RED"
+          detail: "${{ needs.which.outputs.walked || 'The live version could not be found.' }} The run's page names each dead end and the path to it, or shows the step that failed."
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

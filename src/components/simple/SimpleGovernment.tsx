@@ -51,7 +51,7 @@ function awardWords(read: AwardRead, zone: string): string {
   if (read === 'reading') return 'Checking USAspending';
   if (read === 'failed') return 'Awards did not load';
   // Some companies have no answer yet, so this is neither the count nor a "none".
-  if (read.part) return read.count === 0 ? 'Not every company read yet' : `At least ${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`;
+  if (read.part) return read.count === 0 ? 'Not every company read yet' : `At least ${read.count} ${read.count === 1 ? 'award' : 'awards'} on record · USAspending`;
   if (read.count === 0) return 'No award records available';
   return [`${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`, readLine('USAspending', read.readAt, zone) ?? 'USAspending'].join(' · ');
 }
@@ -87,7 +87,7 @@ export function SimpleGovernment({
       <ul>
         <PlainRow name="Where government money went" second={awardWords(awards, zone)} href="/awards" chevron tall />
         <PlainRow name="Small companies with backing" second={backed === 0 ? 'None in the research' : `${backed} ${backed === 1 ? 'name' : 'names'} in Lyra's ${RESEARCH_AS_OF} research`} href="/small-caps" chevron tall />
-        <PlainRow name="Themes running now" second={leadWords(leaders)} href="/themes" chevron tall />
+        <PlainRow name="Themes running now" second={leaders.length === 0 ? leadWords(leaders) : `${leadWords(leaders)} in Lyra's ${RESEARCH_AS_OF} research`} href="/themes" chevron tall />
       </ul>
     </SimpleSection>
   );

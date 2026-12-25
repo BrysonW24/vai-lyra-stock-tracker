@@ -44,14 +44,29 @@ function MarketBar({ market, frame }: { market: Market; frame: Frame }) {
   );
 }
 
-function Key() {
+const NOT_COUNTED = [['late', 'late'], ['stuck', 'stuck'], ['none', 'not read yet'], ['ok', 'without a trend']] as const;
+
+/** What the arrows add up to when some charts have no trend: how many they count, and why the rest are out. Null when all are in. */
+export function countedWords(markets: readonly Market[], frame: Frame): [string, string] | null {
+  const tiles = markets.flatMap(({ groups }) => groups.flatMap((group) => group.tiles));
+  const out = tiles.filter(({ trends }) => trends[frame] === null);
+  if (out.length === 0) return null;
+  const why = NOT_COUNTED.filter(([state]) => out.some((tile) => tile.state === state)).map(([, words]) => words);
+  const reasons = why.length > 1 ? `${why.slice(0, -1).join(', ')} or ${why[why.length - 1]}` : why[0]!;
+  return [`The arrows count ${tiles.length - out.length} of ${tiles.length} charts`, out.length === 1 ? `The other one is ${reasons}` : `The other ${out.length} are ${reasons}`];
+}
+
+function Key({ counted }: { counted: [string, string] | null }) {
   return (
-    <p className="flex flex-wrap gap-x-[12px] px-[16px] py-[10px] text-small text-ink-3">
-      <span className="text-positive">▲ rising</span>
-      <span>▬ flat</span>
-      <span className="text-negative-soft">▼ falling</span>
-      <span>Direction, not good or bad</span>
-    </p>
+    <div className="grid gap-[2px] px-[16px] py-[10px] text-small text-ink-3">
+      <p className="flex flex-wrap gap-x-[12px]">
+        <span className="text-positive">▲ rising</span>
+        <span>▬ flat</span>
+        <span className="text-negative-soft">▼ falling</span>
+        <span>Direction, not good or bad</span>
+      </p>
+      {counted?.map((line) => <p key={line}>{line}</p>)}
+    </div>
   );
 }
 
@@ -109,10 +124,13 @@ export function WorldWall({ world }: { world: World }) {
               </div>
             );
           })}
-          <Key />
+          <Key counted={countedWords(markets, frame)} />
         </section>
         <ListCard label="Your stocks">
           <HeadlineRow href="/updates" title="Today's full read" meta="Your stocks, one by one" />
+        </ListCard>
+        <ListCard label="More">
+          <HeadlineRow href="/world/links" title="How they connect" meta="Which markets move together" />
         </ListCard>
       </div>
       <div className="hidden xl:block">

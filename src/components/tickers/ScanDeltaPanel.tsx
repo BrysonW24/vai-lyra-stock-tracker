@@ -1,3 +1,4 @@
+import { dayLabel } from '@/lib/local-day';
 import type { SignalRow } from '@/types/scanner';
 import { formatNumber, formatSignedNumber, relativeTime, toneClass, trendArrow } from '@/lib/format';
 import { changeText, isKnown } from '@/lib/score-words';
@@ -90,7 +91,7 @@ export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; so
           {signal.sample
             ? SAMPLE_READ_NOTE
             : daily
-              ? `Two daily reads - the previous trading day and the latest, read ${relativeTime(signal.lastUpdated)}.`
+              ? `Two daily reads - the previous trading day and ${signal.scoredDay ? `${dayLabel(signal.scoredDay)}'s close` : 'the latest'}, read ${relativeTime(signal.lastUpdated)}.`
               : `Two measured reads - the previous hourly scan and now, ${relativeTime(signal.lastUpdated)}.`}
         </p>
       </div>

@@ -216,8 +216,13 @@ function comingUp(input: MarketInputs, date: string): FullSection {
   }
   const followed = new Set((input.companies ?? []).map((r) => r.symbol));
   const reporting = new Map<string, number>();
-  for (const e of input.earnings ?? []) if (e.date >= date && e.date <= until && followed.has(e.symbol)) reporting.set(e.date, (reporting.get(e.date) ?? 0) + 1);
-  for (const [on, count] of reporting) items.push({ date: on, name: count === 1 ? '1 company Lyra follows reports' : `${count} companies Lyra follows report` });
+  // Each result's own stored source. Finnhub's stored name covers two calendars, and these are its earnings one.
+  const reportedBy = new Set<string>();
+  for (const e of input.earnings ?? []) if (e.date >= date && e.date <= until && followed.has(e.symbol)) {
+    reporting.set(e.date, (reporting.get(e.date) ?? 0) + 1);
+    if (e.source) reportedBy.add(e.source.startsWith('Finnhub') ? 'Finnhub earnings calendar' : e.source);
+  }
+  for (const [on, count] of reporting) items.push({ date: on, name: count === 1 ? '1 company Lyra follows reports' : `${count} companies Lyra follows report`, from: [...reportedBy].join(' and ') || null });
   const rba = nextRbaDecision(date);
   if (rba) items.push({ date: rba, name: 'RBA cash rate decision', from: '2:30pm · RBA' });
   for (const [release, name] of [['cpi', 'Australian inflation (CPI)'], ['labourForce', 'Australian jobs (Labour Force)']] as const) {

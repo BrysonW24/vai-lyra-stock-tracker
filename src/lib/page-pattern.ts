@@ -13,18 +13,18 @@ const PAGES = [
   '/commodities', '/commodities/[slug]', '/comparison', '/data', '/disclaimer', '/economy', '/economy/chart-pack', '/economy/how-to-read', '/economy/[figure]',
   '/education', '/education/glossary', '/education/lesson/[track]/[n]', '/education/path', '/education/practice', '/education/progress', '/education/topics',
   '/education/topics/[id]', '/education/tracks/[track]', '/emerging-winners', '/emerging-winners/[symbol]', '/feedback', '/filings', '/filings/[accession]',
-  '/findings', '/flows', '/fundamentals', '/graph', '/holdings', '/intelligence', '/intelligence/[story]', '/investors', '/ipos', '/ipos/[symbol]', '/models',
+  '/findings', '/flows', '/fundamentals', '/goal', '/goal/set', '/graph', '/holdings', '/intelligence', '/intelligence/[story]', '/investors', '/ipos', '/ipos/[symbol]', '/market', '/market/[sector]', '/models',
   '/onboarding', '/onboarding/activation', '/paper', '/paper-bot', '/plan', '/portfolio', '/portfolio/sold', '/privacy', '/radar', '/saved', '/settings', '/settings/rules',
   '/simulation', '/small-caps', '/small-caps/[symbol]', '/smart-money', '/story', '/strategy-lab', '/subscribe', '/supply-chain', '/supply-chain/how-to-read',
-  '/supply-chain/[link]', '/support', '/telegram', '/terms', '/themes', '/themes/[slug]', '/tickers/[symbol]', '/tickers/[symbol]/more', '/today', '/track-record',
+  '/supply-chain/[link]', '/support', '/telegram', '/terms', '/themes', '/themes/[slug]', '/themes/[slug]/idea', '/themes/[slug]/[part]', '/themes/[slug]/[part]/all', '/tickers/[symbol]', '/tickers/[symbol]/events', '/tickers/[symbol]/more', '/today', '/track-record',
   '/trades', '/trading',
   '/transparency', '/transparency/built-first', '/transparency/can-do', '/transparency/can-do/[group]', '/transparency/can-do/[group]/[item]',
   '/transparency/helpers', '/transparency/limits', '/transparency/limits/[item]', '/transparency/measures', '/transparency/models', '/transparency/models/[job]',
   '/transparency/parts/[group]', '/transparency/parts/[group]/[item]', '/transparency/routes', '/transparency/routes/[route]', '/transparency/rules',
   '/transparency/tests', '/transparency/tests/[item]',
   '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
-  '/visual-library/calendar', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/watchlist', '/welcome', '/whats-new', '/wire',
-  '/world', '/world/changed', '/world/[chart]',
+  '/visual-library/calendar', '/visual-library/markets', '/visual-library/new-this-week', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/watchlist', '/welcome', '/whats-new', '/wire',
+  '/world', '/world/changed', '/world/links', '/world/then', '/world/[chart]', '/world/then/[route]',
 ];
 
 const partsOf = (path: string) => path.split('/').filter(Boolean);

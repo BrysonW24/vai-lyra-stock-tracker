@@ -254,20 +254,22 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
               </p>
               <p>One stock can give several signals as its score is re-read, so the counts overlap and are not that many separate trades.</p>
               <p>The list of every signal keeps the first one of each trading day for a name in a band, so it is shorter than the counts.</p>
-              <p>A day is seven hourly bars, about one US trading day.</p>
+              <p>A day is a trading day on the stock&apos;s own exchange, read at the hour the signal was made.</p>
               <p>
                 Against the market compares Strong setups with what the average stock Lyra scans, and a fund that follows
                 the Nasdaq-100, did over the same hours.
               </p>
               <p>It uses prices only, with no dividends.</p>
               <p>Setups come in bunches, so each four weeks counts as one stretch, and Lyra gives no verdict on fewer than {MIN_SPELLS}.</p>
+              <p>The bars by score count how many Strong setups beat that average stock after 20 trading days and 0.3% in costs.</p>
+              <p>Setups on one day move together, so the true range around each count is wider than the one drawn.</p>
             </>
           }
         >
           <p>Every setup is checked after 1, 5, 20 and 60 trading days, from the price at the close of the hour it fired.</p>
           <p>A setup counts as a win when it closed more than {WIN_THRESHOLD_PCT}% above that price, Lyra&apos;s estimate for trading costs.</p>
           <p>The track record shows the measured win rate, or says &quot;Not measured yet&quot;.</p>
-          <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows the count and no rate.</p>
+          <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows how many rose and no rate.</p>
           <p>&quot;Measured since&quot; is the day of the first strong setup it counts.</p>
           <p>Against the market counts each stock once in each four-week stretch and takes off trading costs.</p>
           <p>To pass, Strong setups must beat both the average scanned stock and the Nasdaq-100, in rising and in falling markets.</p>

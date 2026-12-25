@@ -1,6 +1,11 @@
+import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { FALL_STATES } from './fall-states';
+import { LINE_STATES } from './line-states';
+import { SPAN_STATES } from './span-states';
+import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
@@ -37,7 +42,7 @@ const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
 /** A screen is an address and, for a sheet or a card state, the steps that reach it. `only` names the account states it exists in. */
-type Screen = { name: string; path: string; only?: string[]; open?: (page: Page) => Promise<void> };
+type Screen = { name: string; path: string; only?: string[]; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; open?: (page: Page) => Promise<void> };
 const SCREENS: Screen[] = [
   { name: 'account-notifications', path: '/account/notifications' },
   {
@@ -66,6 +71,8 @@ const SCREENS: Screen[] = [
   },
   { name: 'watchlist', path: '/watchlist' },
   { name: 'home', path: '/' },
+  // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
+  { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
   { name: 'portfolio', path: '/portfolio' },
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.
@@ -76,7 +83,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       // The row takes the tap. On a touch phone its press area lies over the name, which Playwright reads as covered.
       await page.locator('summary').filter({ hasText: 'Your pretend trades' }).click();
-      await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
+      await expect(page.getByText(/^(Against the .+, same days|No pretend trades yet)$/)).toBeVisible();
     },
   },
 ];
@@ -89,6 +96,12 @@ const pairing = (lastsMs: number) => async (page: Page) => {
   await page.route('**/api/notifications/telegram/pair', (route) =>
     route.fulfill({ json: { ok: true, url: 'https://t.me/sample_lyra_bot?start=sample-token', expiresAt: new Date(Date.now() + lastsMs).toISOString() } }));
   await page.addInitScript(() => { window.open = () => null; });
+};
+/** The road is drawn from a library's own file, read by the build under test. When that is down the card says so, which is a screen too. */
+const ROAD_OR_FAILED = /^(Would have reached |Where those stretches ended$|The market history did not load)/;
+const toTheGoal = async (page: Page) => {
+  await page.getByRole('radio', { name: /^To 20\d\d$/ }).click();
+  await expect(page.getByText(ROAD_OR_FAILED).first()).toBeVisible({ timeout: 30_000 });
 };
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
@@ -114,8 +127,84 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(dialog(page, 'Try it with pretend money').getByText('Practice cash left')).toBeVisible({ timeout: 45_000 });
     },
   },
+  {
+    // A target one cent over the buy, so costs use up the gain and red sits on both sides of the buy: can its dot still be told apart?
+    name: 'plan-loss-at-target', path: '/plan', user: reader('trying-reader@example.test'), darkToo: true,
+    open: async (page) => {
+      const buyAt = page.getByLabel('Price you would buy at');
+      await expect(buyAt).toHaveValue(/\d/, { timeout: 45_000 });
+      const price = Number(await buyAt.inputValue());
+      await page.getByLabel('Get out at (stop)').fill((price * 0.95).toFixed(2));
+      await page.getByLabel('Hope to sell at').fill((price + 0.01).toFixed(2));
+      const line = page.getByRole('region', { name: 'Plan figures' });
+      await expect(line.locator('[data-plan-key="gain"]')).toHaveText(/^-.+ at the target$/);
+      await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    },
+  },
+  // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test'), open: toTheGoal },
+  { name: 'goal', path: '/goal', user: reader('goal-behind-reader@example.test'), open: async (page) => { await expect(page.getByText(ROAD_OR_FAILED).first()).toBeAttached({ timeout: 30_000 }); } },
+  { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
+  // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
+  { name: 'stronger-flags', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN) },
+  {
+    name: 'stronger-flags-band', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('92 more')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-how-sure', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      // The row itself, as the pretend trades row above: in Safari's engine it takes the press for its words.
+      await page.locator('summary').filter({ hasText: 'How sure is this?' }).click();
+      // The list, not its words: the closed row's small line says the same.
+      await expect(page.getByRole('list', { name: 'The likely range for each count' })).toBeVisible();
+    },
+  },
+  { name: 'stronger-flags-few', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, FEW) },
+  {
+    name: 'stronger-flags-lost', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, LOST, { falling: true }),
+    open: async (page) => expect(page.getByText(/but still lost \d+\.\d% on average/)).toBeVisible(),
+  },
+  {
+    name: 'stronger-flags-band-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('Loading the flags...')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-band-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'fails' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('These flags did not load.')).toBeVisible();
+    },
+  },
+  {
+    name: 'track-record-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => expect(page.getByText('Could not load the track record.')).toBeVisible(),
+  },
+  {
+    // Its first read fails and the second never ends, so the wait is pictured without holding up the page's first load.
+    name: 'track-record-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page.getByText('Measuring the record...')).toBeVisible();
+    },
+  },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  // How far down from the top, on Portfolio and the stock page.
+  ...FALL_STATES,
+  // The marks on your line and the list under it.
+  ...LINE_STATES,
+  // A small chart for each holding.
+  ...TILE_STATES,
+  ...SPAN_STATES,
 ];
 
 /** A finger needs 44px. */
@@ -172,7 +261,7 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of themesAt(width)) {
+    for (const theme of screen.darkToo ? (['light', 'dark'] as const) : themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });
@@ -186,7 +275,7 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
 
         const response = await page.goto(screen.path);
         expect(response?.status(), `${screen.path} answered with an error`).toBeLessThan(400);
-        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path);
+        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path.split('?')[0]);
         // Let the screen's own reads settle. A screen that keeps polling is pictured as it stands.
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
         await expectNoCrash(page);

@@ -113,6 +113,10 @@ load every setup in the 90d window + stored candles, page by page (the API stops
   v
 label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolved rows
   |                                              never change again - the distilled learning)
+  |   a result is read at the setup's own hour on the Nth day its exchange trades (outcome_days.py),
+  |   never by counting hourly prices: an early close has fewer. A figure saved the old way, before
+  |   this code first ran, is written back as it is. Those read a day late are corrected by hand
+  |   only (outcome-day-fix.yml), old figures kept in before_day_fix (migration 145)
   |   each with its yardsticks: the average scanned name and QQQ over the same hours
   |   (outcome_baseline.py) --> "Against the market" on /track-record, whose pass mark is in
   |   src/lib/score-test.ts and was written before any result was seen. Each stock counts once in
@@ -1085,6 +1089,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 | also names a scanned stock with no price on its fifth trading day without one, and every fifth after, in the failure message (`price_watch.py`); reads only, changes nothing |
 | `daily-news.yml` | 5b | every day; free feeds and Finnhub's free tier only, no model call |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
+| `outcome-day-fix.yml` | 2 | hand-started by the owner, one-off; reports, then corrects, saved results read a trading day late; shares' prices from stored ones, the index from the nightly job's one request; sends nothing |
 | `score-record.yml` | 2 | nightly 22:40 UTC; writes one line for the day ten days earlier, which no scan can still write to (count and hash of the score's calls) to the branch `score-record`, never to main, then recomputes the last 125 recorded days and pages the operator if a recorded band or score changed; a change within the ten days is not caught; reads only, a missed night is written as a gap |
 | `ai-briefing.yml` | 3c | runs only when src/lib/ai/ai-components.json sets evening_briefing to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `circle-reads.yml` | 3g |  |
@@ -1115,7 +1120,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `ci.yml` | 11 |  |
 | `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them, then runs the import's own tests in `src/lib/portfolio-import`; pages the operator on a red; no secret, no database |
 | `tests-ahead.yml` | 11 | nightly 17:20 UTC; the unit and worker tests with the clock a day and a week ahead, so a test that fails on a coming date is found before it turns every pull request red; gates nothing; pages the operator on a red; no secret, no database |
-| `no-dead-ends.yml` | 11 | started by hand until the faults it found are mended, then nightly; follows every link and presses every button as a Look around visitor and as a made-up signed-in reader, phone and laptop, and names each dead end with the path to it; gates nothing; no secret, no database |
+| `no-dead-ends.yml` | 11 | nightly 16:10 UTC, on the code that is live; follows every link and presses every button as a Look around visitor and as a made-up signed-in reader, phone and laptop, and names each dead end with the path to it; gates nothing; pages the operator on a red; the walk itself has no secret and no database |
 | `deploy-smoke.yml` | 11 |  |
 | `e2e-smoke.yml` | 11 | browser smoke tests of the built app; pages the operator when it is red on main |
 | `signed-in-pictures.yml` | 11 | pictures of signed-in screens with made-up accounts, for a person to look at; main, batch branches and pull requests with the label `pictures`; not a gate, pages nobody |
@@ -1165,6 +1170,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `notification_events` | 4 |  |
 | `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
 | `message_events` | 4 | `delivered` at each send; `rated`, `stopped` and `muted` from the Telegram webhook (a thumb, STOP, or a mute button: a name, the daily summary or the weekly report). A mute set on the web settings page is tied to no message and is not logged |
+| `published_reads` | 3f | written by the publish route after each market read is stored; read back by the Updates page and `/api/updates/latest` only when the shared store does not answer, so the page shows the last saved read with its date (`src/lib/updates/saved-read.ts`). The read as everyone sees it: nothing personal |
 | `read_claims` | 4 | written before each copy of a friends read or an account read is sent; read back by the next firing of the same slot, so a cache that lost its claim keys cannot send a second copy (`src/lib/circle/read-claims.ts`). A hash and a state: no chat, no account, no text |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
@@ -1261,7 +1267,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `sold_lots` | none | reader state: what an account has sold, one row for each piece of a purchase a sale used, for the return on Portfolio; no code writes or reads it yet (migration 128, hand-applied; kept with no time limit, and every row goes with the account) |
 | `account_goals` | none | reader state: a reader's goal as a plan (a figure or a yearly rate, the date if there is one, the starting amount and day, the monthly addition), written and read back by /api/account/goal; a dollar figure is also written to operator_profiles.goal_target_amount, which Home and the goal_standing line still read; no job reads this table and nothing is sent from it (migration 132, hand-applied; one row an account, and it goes with the account) |
 | `account_deposits` | none | reader state: one row a month Lyra asked a reader about their own monthly amount, with the amount and day agreed and their answer, written and read back by /api/account/goal/deposits, where they can also delete it all; no job reads this table and nothing is sent from it (migration 133, hand-applied; at most twelve rows a person a year, and every row goes with the account) |
-| `account_fall_limits` | none | reader state: how far a reader said their holdings could fall before it was more than they would sit through, one whole percent an account, written, read back and deleted by /api/account/fall-limit; no job reads this table and nothing is sent from it (migration 143, hand-applied; one row an account, and it goes with the account) |
+| `account_fall_limits` | none | reader state: how far a reader said their holdings could fall before it was more than they would sit through, one whole percent an account, written, read back and deleted by /api/account/fall-limit; Portfolio and the stock page draw it; no job reads this table and nothing is sent from it (migration 143, hand-applied; one row an account, and it goes with the account) |
 | `paper_trade_ideas` | none | reader state: why a pretend buy was made (where the idea came from, the reader's own reason, stop and target), saved with the trade by `save_paper_fill`; the server fills the price, score and index at the buy, and the nightly outcome job fills the 5, 20 and 60 day price moves of the share and the index, and the day a stop or target was reached, up to the sale; the reader's own Track Record card shows them; nothing is sent from it (migration 134, hand-applied; one row a pretend buy, and it goes with the trade or the account) |
 | `indicator_days` | 14 | one row per chart per new bar (200 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |

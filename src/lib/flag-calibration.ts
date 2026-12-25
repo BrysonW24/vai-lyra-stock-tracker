@@ -27,6 +27,8 @@ import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT } from '@/lib/track-record
 
 export interface FlagRow extends ScoreTestRow {
   signal_score: number;
+  /** The price when it was flagged. Rows from before 21 August 2026 were stored without it. */
+  entry_price?: number | null;
 }
 
 /** Trading days after the flag that every count here is over. */
@@ -75,6 +77,35 @@ export interface FlagBand extends BandCount {
  */
 export type BandOrder = 'stronger_paid_more' | 'stronger_paid_less' | 'no_clear_difference' | 'cannot_tell';
 
+/** The middle one of a set of gaps, in points, and how many it is the middle of. */
+export interface MiddleGap {
+  n: number;
+  points: number;
+}
+
+/** What the chart draws: Strong flags against the average name, over each flag's own days, after costs. */
+export interface AgainstAverage {
+  /** As `order`, but for beating the average name, and only between bands with enough flags to draw. */
+  order: BandOrder;
+  /** Many flags in every band, and all of them level: a higher score has not helped. */
+  level: boolean;
+  /** How far ahead the flags that beat the average finished, and how far behind the rest. Null with too few. */
+  ahead: MiddleGap | null;
+  behind: MiddleGap | null;
+  /** What the highest band compared made on average, in percent after costs. Beating the average can still be a loss. Null with none to compare. */
+  topReturn: number | null;
+}
+
+/** One measured Strong flag, as the list behind a band shows it. Returns are percents, before costs. */
+export interface MeasuredFlag {
+  symbol: string;
+  /** YYYY-MM-DD */
+  day: string;
+  price: number | null;
+  returnPct: number;
+  averagePct: number;
+}
+
 export interface FlagCalibration {
   days: typeof BAND_DAYS;
   /** The first and last day (YYYY-MM-DD) a counted flag was raised. */
@@ -87,6 +118,8 @@ export interface FlagCalibration {
   /** Flags that were not yet strong; null when there are none. */
   forming: FlagBand | null;
   order: BandOrder;
+  /** Left out of a reply kept from before the chart was drawn. */
+  against?: AgainstAverage;
   /**
    * Stronger flags paid more often, no band is a handful, AND the top band is clearly better than the average name
    * on enough flags from enough separate stretches. Until then: "not proven yet". A clear gap alone is never proof.
@@ -117,10 +150,10 @@ function shareRange(hits: number, n: number): LikelyRange {
   return { from: (middle - reach) / whole, to: (middle + reach) / whole };
 }
 
-/** The same range in whole numbers out of 100. */
-export function likelyRange(hits: number, n: number): LikelyRange {
+/** The same range in whole numbers out of 100, or out of `of` when the range is wanted in flags. */
+export function likelyRange(hits: number, n: number, of = 100): LikelyRange {
   const { from, to } = shareRange(hits, n);
-  return { from: Math.round(100 * from), to: Math.round(100 * to) };
+  return { from: Math.round(of * from), to: Math.round(of * to) };
 }
 
 type Paid = Pick<BandCount, 'paid' | 'measured'>;
@@ -139,11 +172,16 @@ export function differenceRange(a: Paid, b: Paid): LikelyRange {
   };
 }
 
+/** How far a flag finished from the average name over its own days, after costs. Null when either is not measured. */
+function gapOf(row: FlagRow): number | null {
+  return isNumber(row.return_20d) && isNumber(row.scan_return_20d) ? row.return_20d - ROUND_TRIP_COST_PCT - row.scan_return_20d : null;
+}
+
 function countOf(flags: FlagRow[], now: Date): BandCount {
   const measured = flags.filter((row) => isNumber(row.return_20d));
   const paid = measured.filter((row) => row.return_20d! > WIN_THRESHOLD_PCT).length;
   const compared = measured.filter((row) => isNumber(row.scan_return_20d));
-  const beat = compared.filter((row) => row.return_20d! - ROUND_TRIP_COST_PCT > row.scan_return_20d!).length;
+  const beat = compared.filter((row) => gapOf(row)! > 0).length;
   return {
     flags: flags.length,
     measured: measured.length,
@@ -162,7 +200,7 @@ function clearlyMore(a: Paid, b: Paid): boolean {
 }
 
 /** Whether each band paid more often than the next one down. Cross-multiplied, so equal shares are equal and not a rounding apart. */
-const rises = (highestFirst: BandCount[]) =>
+const rises = (highestFirst: Paid[]) =>
   highestFirst.every((band, i) => i === 0 || highestFirst[i - 1]!.paid * band.measured > band.paid * highestFirst[i - 1]!.measured);
 
 function orderOf(strong: BandCount, bands: BandCount[]): BandOrder {
@@ -173,20 +211,81 @@ function orderOf(strong: BandCount, bands: BandCount[]): BandOrder {
   return clearlyMore(bottom, top) ? 'stronger_paid_less' : 'no_clear_difference';
 }
 
-/** Null when no flag has been raised since the score last changed. */
-export function flagCalibration(rows: readonly FlagRow[], now: Date = new Date(), restartedOn: string | null = SCORE_CHANGED_ON): FlagCalibration | null {
-  // The same rows and the same first day as testScore, so both count the same setups.
+function middleOf(gaps: number[]): MiddleGap | null {
+  if (gaps.length < MIN_SAMPLE_FOR_CONFIDENCE) return null;
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const half = Math.floor(sorted.length / 2);
+  return { n: sorted.length, points: sorted.length % 2 ? sorted[half]! : (sorted[half - 1]! + sorted[half]!) / 2 };
+}
+
+/** Every band this narrow, and all of them this close, is many flags saying the same thing. Both out of 100. */
+const LEVEL_RANGE = 20;
+const LEVEL_GAP = 3;
+
+/** The chart's own comparison. The bars show how often a flag beat the average name, so its sentence is about that too. */
+function againstAverage(strongFlags: FlagRow[], bands: FlagBand[]): AgainstAverage {
+  const gaps = strongFlags.map(gapOf).filter(isNumber);
+  // A band too small to draw is too small to compare.
+  const drawn = bands.flatMap(({ label, againstAverage: of }) => (of && of.measured >= MIN_SAMPLE_FOR_CONFIDENCE ? [{ label, paid: of.beat, measured: of.measured }] : []));
+  const [top, bottom] = [drawn[0], drawn.at(-1)];
+  const shares = drawn.map(({ paid, measured }) => (100 * paid) / measured);
+  const topReturns = strongFlags.flatMap((row) => (gapOf(row) !== null && bandOf(row) === top?.label ? [row.return_20d! - ROUND_TRIP_COST_PCT] : []));
+  let order: BandOrder = 'cannot_tell';
+  if (top && bottom && drawn.length > 1) {
+    if (clearlyMore(top, bottom) && rises(drawn)) order = 'stronger_paid_more';
+    else order = clearlyMore(bottom, top) ? 'stronger_paid_less' : 'no_clear_difference';
+  }
+  return {
+    order,
+    level:
+      order === 'no_clear_difference' &&
+      drawn.every(({ paid, measured }) => 100 * (shareRange(paid, measured).to - shareRange(paid, measured).from) < LEVEL_RANGE) &&
+      Math.max(...shares) - Math.min(...shares) < LEVEL_GAP,
+    ahead: middleOf(gaps.filter((gap) => gap > 0)),
+    behind: middleOf(gaps.filter((gap) => gap <= 0)),
+    topReturn: topReturns.length ? topReturns.reduce((sum, value) => sum + value, 0) / topReturns.length : null,
+  };
+}
+
+const bandOf = (row: FlagRow): string => STRONG_BANDS.find(({ floor }) => row.signal_score >= floor)!.label;
+export const STRONG_BAND_LABELS: readonly string[] = STRONG_BANDS.map(({ label }) => label);
+
+/** The flags every count here is made from: the same rows and the same first day as testScore, so both count the same setups. */
+function countedFlags(rows: readonly FlagRow[], restartedOn: string | null): { flags: FlagRow[]; start: number } {
   const since = restartedOn ? Date.parse(restartedOn) : -Infinity;
   // The table never stores a flag without a score. One that came back without it belongs to no band.
   const live = rows.filter((row) => row.symbol && isNumber(row.signal_score) && timeOf(row) >= since);
-  if (!live.length) return null;
   const start = live.reduce((earliest, row) => Math.min(earliest, timeOf(row)), Infinity);
-  const flags = oncePerStretch(live, start);
+  return { flags: live.length ? oncePerStretch(live, start) : [], start };
+}
+
+const toHundredths = (value: number) => Math.round(value * 100) / 100;
+
+/** The flags behind each Strong band's count against the average name, newest first. Each list is as long as that count. */
+export function flagsBehindBands(rows: readonly FlagRow[], restartedOn: string | null = SCORE_CHANGED_ON): Record<string, MeasuredFlag[]> {
+  const behind: Record<string, MeasuredFlag[]> = {};
+  const measured = countedFlags(rows, restartedOn).flags.filter((row) => row.signal_status === 'strong_setup' && gapOf(row) !== null);
+  for (const row of measured.sort((a, b) => timeOf(b) - timeOf(a) || a.symbol!.localeCompare(b.symbol!))) {
+    (behind[bandOf(row)] ??= []).push({
+      symbol: row.symbol!,
+      day: row.signal_candle_time!.slice(0, 10),
+      price: isNumber(row.entry_price) ? row.entry_price : null,
+      returnPct: toHundredths(row.return_20d!),
+      averagePct: toHundredths(row.scan_return_20d!),
+    });
+  }
+  return behind;
+}
+
+/** Null when no flag has been raised since the score last changed. */
+export function flagCalibration(rows: readonly FlagRow[], now: Date = new Date(), restartedOn: string | null = SCORE_CHANGED_ON): FlagCalibration | null {
+  const { flags, start } = countedFlags(rows, restartedOn);
+  if (!flags.length) return null;
   const strongFlags = flags.filter((row) => row.signal_status === 'strong_setup');
   const formingFlags = flags.filter((row) => row.signal_status === 'watchlist_setup');
 
   const byLabel = new Map<string, FlagRow[]>(STRONG_BANDS.map(({ label }) => [label, []]));
-  for (const row of strongFlags) byLabel.get(STRONG_BANDS.find(({ floor }) => row.signal_score >= floor)!.label)!.push(row);
+  for (const row of strongFlags) byLabel.get(bandOf(row))!.push(row);
   const held = [...byLabel].filter(([, inBand]) => inBand.length > 0);
   const bands = held.map(([label, inBand]) => ({ label, ...countOf(inBand, now) }));
 
@@ -204,6 +303,7 @@ export function flagCalibration(rows: readonly FlagRow[], now: Date = new Date()
     bands,
     forming: formingFlags.length ? { label: FORMING_LABEL, ...countOf(formingFlags, now) } : null,
     order,
+    against: againstAverage(strongFlags, bands),
     proven:
       order === 'stronger_paid_more' &&
       // The order looks at the top and bottom bands only. Proven asks it of every band on the way down.
@@ -238,4 +338,27 @@ export function orderWords({ order, proven }: Pick<FlagCalibration, 'order' | 'p
   if (order === 'cannot_tell') return 'Too few flags to say whether a higher score helps.';
   // A clear gap that is not proven says so. Proven names what else was tested: the strongest band against the average name.
   return proven ? 'Stronger flags paid more often, and the strongest beat the average name.' : 'Stronger flags paid more often, not proven yet.';
+}
+
+/**
+ * The sentence that closes the chart. It follows the counts against the average name, never the other count.
+ * `passed` is the page's own verdict: until the score passes its market test, a lead here is "not proven yet".
+ */
+export function againstWords({ against, proven }: Pick<FlagCalibration, 'against' | 'proven'>, passed: boolean): string {
+  switch (against?.order) {
+    case 'stronger_paid_more': {
+      const lost = -(against.topReturn ?? 0);
+      // Beating a falling average is not making money, so the same line says so (Lyra-comms, 25 Dec 2026).
+      const still = lost >= 0.05 ? `, but still lost ${lost.toFixed(1)}% on average` : '';
+      const lead = `Stronger flags beat the average more often${still}`;
+      if (proven && passed) return `${lead}.`;
+      return still ? `${lead}. Not proven yet.` : `${lead}, not proven yet.`;
+    }
+    case 'stronger_paid_less':
+      return 'Stronger flags beat the average less often.';
+    case 'no_clear_difference':
+      return against.level ? 'A higher score has not helped.' : 'No clear difference between the bands yet.';
+    default:
+      return 'Too few to compare the bands.';
+  }
 }

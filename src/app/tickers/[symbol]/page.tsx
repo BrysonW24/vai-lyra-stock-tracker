@@ -4,17 +4,22 @@ import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { AskStock, AskStockLoading } from '@/components/tickers/AskStock';
+import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
+import { WhereItSits, WhereItSitsLoading } from '@/components/tickers/WhereItSits';
 import { WhoRunsIt, WhoRunsItLoading } from '@/components/tickers/WhoRunsIt';
 import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
+import { priceTime } from '@/lib/ticker-screen';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
 import { WatchTags } from '@/components/tickers/WhyOneToWatch';
 import { scanReasons } from '@/components/tickers/scan-reasons';
+import { NameFallCard } from '@/components/portfolio/FallCards';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
@@ -25,6 +30,7 @@ import { tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
+import { currencyOf } from '@/lib/portfolio-totals';
 
 interface TickerPageProps {
   params: Promise<{
@@ -104,6 +110,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             position ? (
               <div className="grid gap-[12px]">
                 <YourPositionCard symbol={signal.symbol} position={position} />
+                <NameFallCard symbol={signal.symbol} currency={currencyOf(held[0]!)} account />
                 {bookSentence}
               </div>
             ) : (
@@ -127,19 +134,31 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               </Suspense>
             ) : undefined
           }
+          whereItSits={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<WhereItSitsLoading />}>
+                <WhereItSits symbol={signal.symbol} exchange={signal.exchange} tickers={data.tickers} signals={data.signals} />
+              </Suspense>
+            ) : undefined
+          }
           money={
             data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
               <Suspense fallback={<MoneyLoading />}>
-                <MoneyOnPage symbol={signal.symbol} />
+                <MoneyOnPage symbol={signal.symbol} price={{ price: signal.close, stamp: signal.lastUpdated, symbol: signal.symbol, priceDay: signal.priceDay, priceFinal: signal.priceFinal }} />
               </Suspense>
             ) : undefined
           }
           // A sample row has no real closes to draw, so the card is left out there.
           doing={
             data.mode !== 'demo' && signal.sample !== true ? (
-              <Suspense fallback={<HowItIsDoingLoading />}>
-                <HowItIsDoing symbol={signal.symbol} />
-              </Suspense>
+              <>
+                <Suspense fallback={<HowItIsDoingLoading />}>
+                  <HowItIsDoing symbol={signal.symbol} />
+                </Suspense>
+                <Suspense fallback={<AheadOrBehindLoading />}>
+                  <AheadOrBehind symbol={signal.symbol} />
+                </Suspense>
+              </>
             ) : undefined
           }
           // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
@@ -159,11 +178,19 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               </Suspense>
             ) : undefined
           }
+          // The same read again: which question the card can ask depends on whether results are held for this name.
+          ask={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={scan.length > 0 ? <AskStockLoading /> : null}>
+                <AskStock symbol={signal.symbol} mode={data.mode} reasons={scan.length > 0} />
+              </Suspense>
+            ) : undefined
+          }
           // The same read again: the prices' source shows at once, and the rows' own sources join it.
           sourceLine={
             data.mode === 'supabase' && signal.sample !== true ? (
-              <Suspense fallback={<PriceSourceLine readAt={signal.lastUpdated} />}>
-                <SourcedSourceLine symbol={signal.symbol} readAt={signal.lastUpdated} />
+              <Suspense fallback={<PriceSourceLine {...priceTime(signal, data.mode)} />}>
+                <SourcedSourceLine symbol={signal.symbol} {...priceTime(signal, data.mode)} />
               </Suspense>
             ) : undefined
           }

@@ -92,7 +92,8 @@ export function footnoteLines({ latest }: Insiders): string[] {
   const part = latest.filter((trade) => trade.usd > 0 && trade.sharesNoPrice);
   return [
     ...(latest.some((trade) => trade.usd <= 0 && trade.sharesNoPrice) ? ['No price means the filing gives it only in a footnote.'] : []),
-    ...part.map((trade) => `${usdShort(trade.usd)} leaves out ${sharesWords(Math.round(trade.sharesNoPrice!))} with a price only in a footnote.`),
+    // Two people who file the same trade make the same sentence: it is said once.
+    ...new Set(part.map((trade) => `${usdShort(trade.usd)} leaves out ${sharesWords(Math.round(trade.sharesNoPrice!))} with a price only in a footnote.`)),
   ];
 }
 

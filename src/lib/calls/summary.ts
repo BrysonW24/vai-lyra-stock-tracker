@@ -8,6 +8,8 @@ export interface CallRow {
   call: 'exit' | 'trim' | 'wait';
   called_on: string;
   price: number | string;
+  /** The exchange day the price is from. Null on a call kept before that was. */
+  price_day?: string | null;
   currency: string | null;
   return_5d: number | string | null;
   return_20d: number | string | null;

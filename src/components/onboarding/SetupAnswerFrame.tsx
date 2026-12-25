@@ -5,7 +5,7 @@ import { Check, ChevronLeft, type LucideIcon } from 'lucide-react';
 import { Action, IconTile, SourceLine } from '@/components/ScreenKit';
 
 /** A single answer from Finish setting up. The page owns saving, failure and return to Home. */
-export function SetupAnswerFrame({ label, title, sub, eyebrow, step, total, done, back, close, saving, children, action, note }: {
+export function SetupAnswerFrame({ label, title, sub, eyebrow, counts = 'Step', step, total, done, back, close, saving, children, action, note }: {
   label: string;
   title: string;
   /**
@@ -14,6 +14,8 @@ export function SetupAnswerFrame({ label, title, sub, eyebrow, step, total, done
    */
   sub?: string;
   eyebrow?: string;
+  /** What the bar counts, said beside the number: screens are steps. */
+  counts?: 'Step' | 'Question';
   step: number;
   total: number;
   done?: boolean;
@@ -31,7 +33,7 @@ export function SetupAnswerFrame({ label, title, sub, eyebrow, step, total, done
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView?.({ block: 'nearest' });
   }, [title]);
-  const progress = done ? 'done' : `${step} of ${total}`;
+  const progress = done ? 'done' : `${counts} ${step} of ${total}`;
   const backButton = (
     <button type="button" aria-label="Back" disabled={saving} onClick={back} className="-ml-[12px] grid h-11 w-11 shrink-0 place-items-center text-ink-2">
       <ChevronLeft size={20} aria-hidden />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beatWords, differenceRange, flagCalibration, likelyRange, orderWords, paidWords, type FlagRow } from '../flag-calibration';
+import { againstWords, beatWords, differenceRange, flagCalibration, flagsBehindBands, likelyRange, orderWords, paidWords, type FlagRow } from '../flag-calibration';
 import { testScore } from '../score-test';
 
 const NOW = new Date('2026-12-24T12:00:00Z');
@@ -248,5 +248,88 @@ describe('the words and the range', () => {
     expect(likelyRange(1, 1)).toEqual({ from: 21, to: 100 });
     expect(likelyRange(0, 1)).toEqual({ from: 0, to: 79 });
     expect(likelyRange(50, 100)).toEqual({ from: 40, to: 60 });
+  });
+});
+
+describe('against the average name, as the chart draws it', () => {
+  /** `beat` flags ahead of the average and the rest behind it, whatever they paid. The average rose 10%, so a flag up 5% paid and still lost to it. */
+  const flags = (score: number, beat: number, of: number, stretches = 6) =>
+    Array.from({ length: of }, (_, i) => flag(score, i < beat ? 14 : 5, { day: (i % stretches) * 28, scan_return_20d: 10 }));
+  const words = (rows: FlagRow[], passed = true) => againstWords(read(rows), passed);
+
+  it('follows the counts it draws, not how many paid', () => {
+    const rows = [...flags(92, 70, 80), ...flags(77, 20, 80)];
+    // Every flag paid, so the older sentence sees no difference at all.
+    expect(orderWords(read(rows))).toBe('No clear difference between the bands yet.');
+    expect(read(rows).against!.order).toBe('stronger_paid_more');
+  });
+
+  it('never calls a lead proven while the score has not passed its market test', () => {
+    const rows = [...flags(92, 70, 80), ...flags(77, 20, 80)];
+    expect(words(rows, false)).toBe('Stronger flags beat the average more often, not proven yet.');
+    const proven = { against: read(rows).against, proven: true };
+    expect(againstWords(proven, true)).toBe('Stronger flags beat the average more often.');
+    expect(againstWords(proven, false)).toBe('Stronger flags beat the average more often, not proven yet.');
+  });
+
+  /** The average fell 10%. `beat` flags did `best` and the rest fell 14%. */
+  const falling = (score: number, beat: number, of: number, best = -4) =>
+    Array.from({ length: of }, (_, i) => flag(score, i < beat ? best : -14, { day: (i % 6) * 28, scan_return_20d: -10 }));
+
+  it('never says flags paid when every band lost, and says how much the strongest lost', () => {
+    const lost = read([...falling(92, 72, 80), ...falling(77, 20, 80)]);
+    expect(lost.strong.paid).toBe(0);
+    // Seventy-two at -4 and eight at -14 is -5, and 0.3 in costs.
+    expect(lost.against!.topReturn).toBeCloseTo(-5.3);
+    expect(againstWords(lost, false)).toBe('Stronger flags beat the average more often, but still lost 5.3% on average. Not proven yet.');
+    expect(againstWords({ against: lost.against, proven: true }, true)).toBe('Stronger flags beat the average more often, but still lost 5.3% on average.');
+  });
+
+  it('says nothing of a loss when the strongest flags made money, or lost less than it can show', () => {
+    expect(words([...falling(92, 70, 80, 6), ...falling(77, 20, 80)], false)).toBe('Stronger flags beat the average more often, not proven yet.');
+    const nearly = { against: { ...read([...flags(92, 70, 80), ...flags(77, 20, 80)]).against!, topReturn: -0.04 }, proven: true };
+    expect(againstWords(nearly, true)).toBe('Stronger flags beat the average more often.');
+  });
+
+  it('has no comparison to word when the average is missing', () => {
+    const missing = read([...flags(92, 70, 80), ...flags(77, 20, 80)].map((row) => ({ ...row, scan_return_20d: null })));
+    expect(missing.strong.measured).toBe(160);
+    expect(missing.strong.againstAverage).toBeNull();
+    expect(missing.against).toMatchObject({ order: 'cannot_tell', topReturn: null, ahead: null, behind: null });
+  });
+
+  it('says less often, level, unclear and too few, each only when the counts do', () => {
+    expect(words([...flags(92, 20, 80), ...flags(77, 60, 80)])).toBe('Stronger flags beat the average less often.');
+    expect(words([...flags(92, 200, 400), ...flags(82, 201, 400), ...flags(77, 199, 400)])).toBe('A higher score has not helped.');
+    // Production on 25 December 2026.
+    expect(words([...flags(92, 46, 96), ...flags(87, 37, 95), ...flags(82, 47, 112), ...flags(77, 126, 254)])).toBe('No clear difference between the bands yet.');
+    expect(words([...flags(92, 1, 1), ...flags(77, 1, 2)])).toBe('Too few to compare the bands.');
+  });
+
+  it('needs every band to rise, and leaves a band too small to draw out of the comparison', () => {
+    expect(words([...flags(92, 60, 80), ...flags(82, 10, 80), ...flags(77, 30, 80)], false)).toBe('No clear difference between the bands yet.');
+    // Nineteen flags are one short of a bar, however far ahead they are.
+    expect(words([...flags(92, 19, 19), ...flags(77, 10, 80)])).toBe('Too few to compare the bands.');
+  });
+
+  it('gives the middle gap after costs on each side, and none from too few', () => {
+    const { ahead, behind } = read([...flags(92, 30, 60), ...flags(77, 12, 24)]).against!;
+    expect(ahead!.n).toBe(42);
+    expect(ahead!.points).toBeCloseTo(3.7);
+    expect(behind!.points).toBeCloseTo(-5.3);
+    expect(read(flags(92, 5, 60)).against!.ahead).toBeNull();
+  });
+
+  it('lists the flags behind each bar, as many as the bar counts, newest first', () => {
+    const rows = [...flags(92, 3, 7), ...flags(77, 5, 30), ...flags(66, 5, 30), flag(91, 6, { scan_return_20d: null }), flag(91, null)];
+    const behind = flagsBehindBands(rows);
+    for (const band of read(rows).bands) {
+      expect(behind[band.label]).toHaveLength(band.againstAverage!.measured);
+      expect(behind[band.label].filter((row) => row.returnPct - 0.3 > row.averagePct)).toHaveLength(band.againstAverage!.beat);
+    }
+    expect(Object.keys(behind).sort()).toEqual(['75 to 79', '90 and over']);
+    const days = behind['75 to 79'].map(({ day }) => day);
+    expect(days).toEqual([...days].sort().reverse());
+    expect(behind['90 and over'][0]).toEqual({ symbol: expect.any(String), day: '2026-05-25', price: null, returnPct: 5, averagePct: 10 });
   });
 });

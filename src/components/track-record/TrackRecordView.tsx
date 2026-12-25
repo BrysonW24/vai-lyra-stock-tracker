@@ -1,6 +1,6 @@
 'use client';
 
-import { ChartPie, Clock, List, Percent, Ruler } from 'lucide-react';
+import { ChartPie, Clock, Gauge, List, Percent, Ruler } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { ChartOutline, MoveBars } from '@/components/ScreenKitCharts';
@@ -9,9 +9,11 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
+import type { FlagCalibration } from '@/lib/flag-calibration';
 import { gapShowsFrom, scoreVerdict, strongMonth } from '@/lib/score-verdict';
 import { PretendTradesCard, usePretendTrades } from './PretendTrades';
 import { SignalList } from './SignalList';
+import { ByHowMuchCard, HowSureIsThis, NotYetStrongCard, StrongerFlagsCard, flagsWhen } from './StrongerFlags';
 import {
   type TrackRecord,
   type HorizonStat,
@@ -20,6 +22,7 @@ import {
   dayWords,
   daysSince,
   MIN_SAMPLE_FOR_CONFIDENCE,
+  roseCount,
 } from '@/lib/track-record';
 
 interface TrackRecordResponse extends TrackRecord {
@@ -30,6 +33,8 @@ interface TrackRecordResponse extends TrackRecord {
   measuredAt?: string;
   /** Left out of replies cached before the test existed. */
   scoreTest?: ScoreTest | null;
+  /** The flags counted by score. Left out of replies cached before it existed. */
+  calibration?: FlagCalibration | null;
 }
 
 /** The page's name: the one the menu opens it by (the 21 Dec titles ruling), not the drawing's "Track Record". */
@@ -85,7 +90,7 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
   const name = `${days} day${days === 1 ? '' : 's'}`;
   if (stat.n === 0) return <PlainRow name={name} second="Not measured yet" />;
   if (stat.n < MIN_SAMPLE_FOR_CONFIDENCE || stat.winRatePct === null) {
-    return <PlainRow name={name} second={`${setups(stat.n)}, too few to read yet`} />;
+    return <PlainRow name={name} second={`${roseOf(stat)} rose above costs`} />;
   }
   const second = full
     ? `${setups(stat.n)} · average ${formatPct(stat.avgReturnPct)} · middle ${formatPct(stat.medianReturnPct)}`
@@ -95,10 +100,15 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
   return <PlainRow name={name} value={`${stat.winRatePct.toFixed(0)}%`} second={second} progress={stat.winRatePct / 100} />;
 }
 
+/** A handful as its count, "4 of 6": how many rose above costs, of how many measured. No rate is made of it. */
+function roseOf(stat: HorizonStat): string {
+  return `${withCommas(roseCount(stat) ?? 0)} of ${withCommas(stat.n)}`;
+}
+
 /** The win rate in a line, for the closed row: the figure itself is one tap down. */
 function roseWords(month: HorizonStat | undefined): string {
   if (!month || month.n === 0) return 'Not measured yet';
-  if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) return `${setups(month.n)}, too few to read yet`;
+  if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) return `${roseOf(month)} after 20 days`;
   return `${month.winRatePct.toFixed(0)}% after 20 days`;
 }
 
@@ -109,7 +119,8 @@ function roseWords(month: HorizonStat | undefined): string {
  */
 function YardstickRow({ name, result }: { name: string; result: YardstickComparison | null }) {
   if (!result) return <PlainRow name={name} second="Not measured yet" />;
-  if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} second={`${withCommas(result.n)} setup${result.n === 1 ? '' : 's'}, too few to read yet`} />;
+  // Nothing is averaged from a handful: its count is said, and when the average starts.
+  if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} second={`${setups(result.n)}, no average until ${MIN_SAMPLE_FOR_CONFIDENCE}`} />;
   // No colour on the gap: whether it is more than luck is the verdict's to say.
   return (
     <PlainRow
@@ -327,12 +338,16 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
   // The test is never drawn from a demo reply, and a reply cached before the test existed carries none.
   const test = measured && !data.demo ? (data.scoreTest ?? null) : null;
 
+  // As the test: never from a demo reply. Without `against` it was kept from before the chart, and is not drawn.
+  const calibration = test && data?.calibration?.against ? data.calibration : null;
+  const against = calibration?.against;
+
   // Under whatever the record comes to: a person's own trades do not wait on the public record being readable.
   const pretendTrades = <PretendTradesCard read={pretend.read} onRetry={pretend.retry} />;
 
   return (
     <div className={`mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6 ${test ? 'xl:max-w-none' : ''}`}>
-      <PageHeader title={TITLE} />
+      <PageHeader title={TITLE} sub={calibration ? flagsWhen(calibration) : undefined} />
 
       {state === 'loading' && (
         // The shape the verdict card will take, so the page does not jump when it arrives.
@@ -373,8 +388,25 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
 
           <div className={test ? 'grid gap-[12px] xl:grid-cols-[3fr_2fr] xl:items-start xl:gap-[16px]' : 'grid gap-[12px]'}>
             {test ? <ScoreVerdictCard test={test} measuredAt={data.measuredAt} /> : null}
+            {/* On a laptop the chart and its two cards are a row of their own under the verdict, side by side as drawn. */}
+            {test && calibration ? (
+              <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+                <StrongerFlagsCard calibration={calibration} passed={test.passMark === 'passed'} />
+              </div>
+            ) : null}
+            {calibration ? (
+              <div className="grid gap-[12px] empty:hidden xl:col-start-2 xl:row-start-2">
+                {/* On a phone it is one tap down, behind each bar. */}
+                {against && calibration.strong.againstAverage ? (
+                  <div className="hidden xl:block">
+                    <ByHowMuchCard against={against} title="By how much" />
+                  </div>
+                ) : null}
+                {calibration.forming?.againstAverage ? <NotYetStrongCard band={calibration.forming} /> : null}
+              </div>
+            ) : null}
 
-            <div className="grid gap-[12px]">
+            <div className={`grid gap-[12px] ${test ? 'xl:col-start-2 xl:row-start-1' : ''}`}>
               <ListCard>
                 {/* The win rate, one tap down: on its own at the top it read as "it works" on a day the test
                     says that is not shown. */}
@@ -414,6 +446,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                     {data.groups.map((group) => {
                       const label = statusLabel(group.signalStatus);
                       const thin = group.totalRows < MIN_SAMPLE_FOR_CONFIDENCE;
+                      const month = group.horizons.find((row) => row.horizon === '20d');
                       return (
                         <section key={group.signalStatus} aria-label={label}>
                           <h3 className="flex items-baseline justify-between gap-3 text-sub font-semibold text-ink">
@@ -426,8 +459,8 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                           {group.newest ? <p className="mt-0.5 text-xs text-ink-3">Newest signal here: {dateWithAge(group.newest)}.</p> : null}
                           {thin ? (
                             <div className="mt-1 text-sub text-ink-2">
-                              <p>Below {MIN_SAMPLE_FOR_CONFIDENCE} setups, too few to read as a rate yet.</p>
-                              <p>Lyra shows the count and no rate.</p>
+                              <p>{month && month.n > 0 ? `After 20 days, ${roseOf(month)} rose above costs.` : 'None has a 20-day result yet.'}</p>
+                              <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} setups, Lyra shows the count and no rate.</p>
                             </div>
                           ) : (
                             <ul aria-label={`${label} by how long you wait`}>
@@ -450,6 +483,11 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                     <SignalList recorded={data.totalOutcomes} bandName={statusLabel} />
                   </OpeningRow>
                 )}
+                {calibration?.strong.againstAverage ? (
+                  <OpeningRow name="How sure is this?" second="The likely range for each count" icon={Gauge} group="practice" chevron="right">
+                    <HowSureIsThis bands={calibration.bands} />
+                  </OpeningRow>
+                ) : null}
                 {test ? (
                   <OpeningRow name="How the test works" icon={Ruler} group="practice" chevron="right">
                     <HowTheTestWorks test={test} />
@@ -470,7 +508,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                 url="/track-record"
               />
               {/* One sentence: how it is counted is behind the link and in "How the test works". */}
-              <SourceLine words="Past results do not predict the next one." href={howItWorks('trackRecord')} />
+              <SourceLine words={`Measured on Yahoo Finance prices${calibration ? ` after ${ROUND_TRIP_COST_PCT}% costs` : ''}, and past results do not predict the next one.`} href={howItWorks('trackRecord')} />
             </div>
           </div>
         </>

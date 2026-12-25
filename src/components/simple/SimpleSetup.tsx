@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { Check, ArrowRight, ChevronDown, SquareCheckBig } from 'lucide-react';
 import { Action, IconTile, Tag } from '@/components/ScreenKit';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -26,6 +26,90 @@ import { SKELETON } from '@/components/phone/Figure';
  * existed has no such list, so only the four questions this card always showed are listed for it.
  */
 
+/** The guide's row for someone who finished setup and has never traded. */
+export const CONTINUE_BASICS = { label: 'Continue the basics', href: '/education?track=beginner' };
+
+const LEARN_BASICS = { label: 'Learn the basics (5 min)', href: '/education' };
+
+interface DeviceAnswers {
+  holdings: number;
+  watch: number;
+  profile: boolean;
+  skipped: Beat[] | null;
+  onboarded: boolean;
+}
+
+/** As text, so the same answers are the same value to React. */
+function readDevice(): string {
+  const answers = loadOnboardingSummary();
+  return JSON.stringify({
+    holdings: loadLocalHoldings().length,
+    watch: loadLocalWatchlist().length,
+    profile: Boolean(answers && (answers.experienceLevel || answers.riskComfort || answers.tradedBefore === 'no')),
+    skipped: answers?.skipped ?? null,
+    onboarded: Boolean(answers?.onboarded),
+  } satisfies DeviceAnswers);
+}
+
+function onDeviceChange(changed: () => void) {
+  const events = [ONBOARDING_SUMMARY_CHANGED_EVENT, PORTFOLIO_CHANGED_EVENT, WATCHLIST_CHANGED_EVENT];
+  for (const name of events) window.addEventListener(name, changed);
+  return () => {
+    for (const name of events) window.removeEventListener(name, changed);
+  };
+}
+
+/** Which words of the early script (lib/setup-first-draw) show or hide a part of the first drawing. */
+interface Marks {
+  'data-setup-if'?: string;
+  'data-setup-unless'?: string;
+}
+
+function GuideRow({ guide, ...marks }: { guide: { label: string; href: string } } & Marks) {
+  return (
+    <Link {...marks} href={guide.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-medium text-ink-title">{guide.label}</span>
+        <span className="block text-sm leading-snug text-ink-2">Start with the plain-English investing guide.</span>
+      </span>
+      <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
+function SetupLink({ href, label, ...marks }: { href: string; label: string } & Marks) {
+  return (
+    <Link {...marks} href={href} className="flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline">
+      {label}
+    </Link>
+  );
+}
+
+function StepDone({ label, ...marks }: { label: string } & Marks) {
+  return (
+    <div {...marks} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-positive-tint text-positive">
+        <Check size={16} strokeWidth={2} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1 text-body font-semibold text-ink">{label}</span>
+      <Tag kind="good">Done</Tag>
+    </div>
+  );
+}
+
+function StepToDo({ item, at, ...marks }: { item: Item; at: number } & Marks) {
+  return (
+    <Link {...marks} href={item.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
+      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-well text-sub font-semibold text-ink-2">{at}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body font-semibold text-ink">{item.label}</span>
+        <span className="block text-sm leading-snug text-ink-2">{item.unlocks}</span>
+      </span>
+      <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+    </Link>
+  );
+}
+
 interface Item {
   id: Beat;
   label: string;
@@ -33,6 +117,8 @@ interface Item {
   href: string;
   done: boolean;
 }
+
+const GUIDE_ONLY = 'flex min-h-11 items-center px-4 text-sm font-medium text-ink-title underline-offset-2 hover:underline';
 
 export function SimpleSetup({
   status,
@@ -54,32 +140,14 @@ export function SimpleSetup({
   const stepsLabel = useId();
   // Solo has no backend to send anything from, so it must not offer alerts.
   const soloMode = !isSupabaseConfigured();
-  const [local, setLocal] = useState<{ holdings: number; watch: number; profile: boolean; skipped: Beat[] | null; onboarded: boolean } | null>(null);
-  useEffect(() => {
-    const sync = () => {
-      const answers = loadOnboardingSummary();
-      setLocal({
-        holdings: loadLocalHoldings().length,
-        watch: loadLocalWatchlist().length,
-        profile: Boolean(answers && (answers.experienceLevel || answers.riskComfort || answers.tradedBefore === 'no')),
-        skipped: answers?.skipped ?? null,
-        onboarded: Boolean(answers?.onboarded),
-      });
-    };
-    sync();
-    window.addEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, sync);
-    window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-    window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
-    return () => {
-      window.removeEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, sync);
-      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-      window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
-    };
-  }, []);
+  // Null in the page the server sends, and while the app takes that page over.
+  const kept = useSyncExternalStore(onDeviceChange, readDevice, () => null);
+  const local = useMemo(() => (kept === null ? null : (JSON.parse(kept) as DeviceAnswers)), [kept]);
 
   // Show the first steps to a reader with nothing added yet: by the account when signed in, else by
   // this browser's own book. A returning reader can open the same compact row.
-  const firstDay = local !== null && isFirstDay(status, local);
+  // The server's drawing is for someone new: this browser's names close it before the first paint.
+  const firstDay = isFirstDay(status, local ?? { holdings: 0, watch: 0 });
   useSetupHoldsGradient(firstDay);
 
   const skipped = local?.skipped ?? null;
@@ -144,28 +212,30 @@ export function SimpleSetup({
       always: true,
     },
   ];
-  const items: Item[] = all.filter((i) => (i.always || skipped !== null) && (i.id !== 'alerts' || (!soloMode && !visitor)));
+  // The first drawing holds the questions that may have been skipped too, shown only where setup kept that list.
+  const items = all.filter((i) => (i.always || local === null || skipped !== null) && (i.id !== 'alerts' || (!soloMode && !visitor)));
 
   const doneCount = items.filter((i) => i.done).length;
-  // Some answers are kept in this browser: Solo's book, and for everyone the questions skipped, which
-  // add to the total. Until they have been read, a count would be wrong (phone standard 3a).
-  if (local === null) {
-    return (
-      <div aria-busy="true" className="flex min-h-11 items-center justify-between gap-3 rounded-panel border border-line px-4">
-        <span data-skeleton className={`block h-4 w-32 ${SKELETON}`} />
-        <span data-skeleton className={`block h-3 w-16 ${SKELETON}`} />
-        <span className="sr-only">Loading</span>
-      </div>
-    );
-  }
+  /** How a step is drawn, and before the browser is read, under which of the early script's words. */
+  const step = (item: (typeof items)[number], i: number) => {
+    const asked = item.id === 'profile' || !item.always;
+    // On the account or in this browser, only a step setup asks about can turn out done before it is read.
+    if (local !== null || !asked || (item.id === 'profile' && status.signedIn && !status.profileComplete)) {
+      return item.done ? <StepDone label={item.label} /> : <StepToDo item={item} at={i + 1} />;
+    }
+    if (item.id === 'profile' && !status.signedIn) {
+      return <><StepDone label={item.label} data-setup-if="profile" /><StepToDo item={item} at={i + 1} data-setup-unless="profile" /></>;
+    }
+    return <><StepDone label={item.label} data-setup-unless={`skip-${item.id}`} /><StepToDo item={item} at={i + 1} data-setup-if={`skip-${item.id}`} /></>;
+  };
   // Fully set up: the block disappears rather than lingering as a green wall.
-  if (doneCount === items.length) {
+  if (local !== null && doneCount === items.length) {
     if (!footer && !guide) return null;
     // Setup is done, but the walkthrough and the account line stay reachable.
     return (
       <div className="overflow-hidden rounded-panel border border-line bg-panel">
         {guide ? (
-          <Link href={guide.href} className="flex min-h-11 items-center px-4 text-sm font-medium text-ink-title underline-offset-2 hover:underline">
+          <Link href={guide.href} className={GUIDE_ONLY}>
             {guide.label}
           </Link>
         ) : null}
@@ -182,14 +252,37 @@ export function SimpleSetup({
   // On a first day the open row ends in its next step as Home's one gradient button ("Add what you
   // own", the First day frame); Connect Telegram turns quiet beside it (src/lib/home-gradient.ts).
   const next = firstDay ? items.find((item) => !item.done) : undefined;
+
+  // The first drawing's marks. With an account line under it only the row itself goes; otherwise the whole panel does.
+  const first = local === null;
+  const away = onHide ? 'away' : '';
+  const accountDone = status.signedIn && status.hasPortfolio && status.hasWatchlist && status.hasNotifications && status.profileComplete;
+  const panel: Marks & { 'data-setup-visitor'?: string } = !first ? {} : visitor ? { 'data-setup-visitor': '' } : { 'data-setup-unless': soloMode && !status.signedIn ? `${away} set-up` : away, ...(accountDone ? { 'data-setup-if': 'skipped' } : {}) };
+  const row: Marks = first && visitor ? { 'data-setup-unless': `${away} finished` } : {};
   return (
-    <div className="terminal-panel overflow-hidden rounded-panel">
-    <details className="group" open={firstDay}>
+    <div {...panel} className="terminal-panel overflow-hidden rounded-panel">
+    {first && visitor ? (
+      <div data-setup-if="finished" data-setup-unless={away}>
+        <Link data-setup-if="basics" href={CONTINUE_BASICS.href} className={GUIDE_ONLY}>
+          {CONTINUE_BASICS.label}
+        </Link>
+      </div>
+    ) : null}
+    <details {...row} data-setup-closes={first && !status.signedIn ? '' : undefined} className="group" open={firstDay}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-1.5 [&::-webkit-details-marker]:hidden">
         <IconTile icon={SquareCheckBig} group="learn" />
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold leading-[1.4] text-ink">Finish setting up</span>
-          <span className="block text-xs tabular-nums text-ink-3">{doneCount} of {items.length} done</span>
+          {/* A count before the browser is read would be wrong (phone standard 3a). Its line is kept, so nothing moves. */}
+          {first ? (
+            <span aria-busy="true" className="relative block text-xs">
+              &nbsp;
+              <span data-skeleton className={`absolute left-0 top-1/2 block h-3 w-16 -translate-y-1/2 ${SKELETON}`} />
+              <span className="sr-only">Loading</span>
+            </span>
+          ) : (
+            <span className="block text-xs tabular-nums text-ink-3">{doneCount} of {items.length} done</span>
+          )}
         </span>
         <ChevronDown size={16} aria-hidden className="text-ink-3 transition-transform group-open:rotate-180" />
       </summary>
@@ -201,13 +294,15 @@ export function SimpleSetup({
           the rows under Steps and nothing else (walk 0.446.0: 2 of 4 done over six rows). */}
       <ul className="mt-3 divide-y divide-line/70 border-t border-line/70">
         <li>
-          <Link href={guide?.href ?? '/education'} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
-            <span className="min-w-0 flex-1">
-              <span className="block text-base font-medium text-ink-title">{guide?.label ?? 'Learn the basics (5 min)'}</span>
-              <span className="block text-sm leading-snug text-ink-2">Start with the plain-English investing guide.</span>
-            </span>
-            <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
-          </Link>
+          {first && guide ? (
+            <>
+              <GuideRow guide={guide} data-setup-unless="set-up" />
+              <GuideRow guide={CONTINUE_BASICS} data-setup-if="basics" />
+              <GuideRow guide={LEARN_BASICS} data-setup-if="set-up" data-setup-unless="basics" />
+            </>
+          ) : (
+            <GuideRow guide={guide ?? LEARN_BASICS} />
+          )}
         </li>
         {status.signedIn ? (
           <li>
@@ -224,25 +319,8 @@ export function SimpleSetup({
       <p id={stepsLabel} className="border-t border-line/70 px-4 pt-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Steps</p>
       <ul aria-labelledby={stepsLabel} className="divide-y divide-line/70">
         {items.map((item, i) => (
-          <li key={item.id}>
-            {item.done ? (
-              <div className="flex min-h-11 items-center gap-3 px-4 py-2.5">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-positive-tint text-positive">
-                  <Check size={16} strokeWidth={2} aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1 text-body font-semibold text-ink">{item.label}</span>
-                <Tag kind="good">Done</Tag>
-              </div>
-            ) : (
-              <Link href={item.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-well text-sub font-semibold text-ink-2">{i + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-body font-semibold text-ink">{item.label}</span>
-                  <span className="block text-sm leading-snug text-ink-2">{item.unlocks}</span>
-                </span>
-                <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
-              </Link>
-            )}
+          <li key={item.id} data-setup-if={first && !item.always ? 'lists' : undefined}>
+            {step(item, i)}
           </li>
         ))}
       </ul>
@@ -254,12 +332,8 @@ export function SimpleSetup({
         </div>
       ) : null}
       <div className="flex items-center justify-between gap-3 border-t border-line/70 px-4">
-        <Link
-          href={fresh ? start : CHANGE_SETUP_HREF}
-          className="flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
-        >
-          {fresh ? 'Set up Lyra' : 'Change my setup'}
-        </Link>
+        {first && fresh ? <SetupLink href={CHANGE_SETUP_HREF} label="Change my setup" data-setup-if="set-up" /> : null}
+        {fresh ? <SetupLink href={start} label="Set up Lyra" data-setup-unless={first ? 'set-up' : undefined} /> : <SetupLink href={CHANGE_SETUP_HREF} label="Change my setup" />}
         {onHide ? (
           <button type="button" onClick={onHide} className="min-h-11 px-1 text-sm text-ink-3 underline-offset-2 hover:underline">
             Hide this

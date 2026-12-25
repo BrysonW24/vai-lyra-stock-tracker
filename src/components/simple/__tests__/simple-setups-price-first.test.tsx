@@ -27,8 +27,8 @@ const strong = (symbol: string, extra: Partial<SignalRow> = {}): SignalRow => ({
   priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const account = (signals: SignalRow[]): DashboardData => ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: [], portfolio: [] }) as DashboardData;
-/** The rows that are names, without the card's last row, which opens the radar. */
-const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
+/** The rows that are names, without the card's last two rows, which open the radar and ask Lyra. */
+const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText(/^(Open radar|Ask about this)$/));
 
 it('reads the price and the move on the day it closed, and no score anywhere on the card', () => {
   const { container } = render(<SimpleSetups data={account([strong('AAA')])} />);
@@ -90,14 +90,15 @@ it('keeps the order by score, highest first, though no row prints it', () => {
   expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/TOP', '/tickers/MID', '/tickers/LOW']);
 });
 
-it('ends in a row that opens the radar, and says how many names Lyra scores', () => {
+it('ends its names in a row that opens the radar and says how many names Lyra scores, then asks about the first name', () => {
   render(<SimpleSetups data={account([strong('AAA'), strong('BBB'), { ...strong('CCC'), status: 'no_signal', score: 40 }])} />);
   const radar = screen.getByRole('link', { name: /Open radar/ });
   expect(radar.getAttribute('href')).toBe('/radar');
   expect(radar.textContent).toContain('All 3 names Lyra is watching');
-  // It is the last row, after the names.
+  // It comes after the names, and only Ask about this comes after it (ask-next-steps-v3.html, A2).
   const rows = screen.getAllByRole('listitem');
-  expect(rows[rows.length - 1]?.contains(radar)).toBe(true);
+  expect(rows[rows.length - 2]?.contains(radar)).toBe(true);
+  expect(rows[rows.length - 1]?.textContent).toContain('Why is AAA on this list?');
 });
 
 const day = (n: number, close: number | null) => ({ day: `2026-12-${String(n).padStart(2, '0')}`, close });
@@ -110,6 +111,29 @@ it('draws a small line where the closes were read, and says once what span the l
   // A name whose closes could not be read keeps its row and has no line.
   expect(second?.querySelector('svg path')).toBeNull();
   expect(container.textContent?.match(/lines show 30 days/g)).toHaveLength(1);
+});
+
+it('draws two lines on one scale, whatever each share costs, and names its ends', () => {
+  const lines = { AAA: [day(1, 10), day(2, 12)], BBB: [day(1, 400), day(2, 408)] };
+  const { container } = render(<SimpleSetups data={account([strong('AAA'), strong('BBB', { score: 80 })])} lines={lines} />);
+  const ends = names().slice(0, 2).map((row) => Number(row!.querySelector('svg path')!.getAttribute('d')!.split(' ').at(-1)));
+  // +20% reaches the top of the scale; +2% is a tenth of the way up it.
+  expect(ends).toEqual([4, 86.8]);
+  expect(container.textContent).toContain('lines show 30 days, 0% to +20%');
+});
+
+it('keeps the row that names the lines before they are read, so the card does not grow when they join it', () => {
+  const data = account([strong('AAA'), strong('BBB', { score: 80 })]);
+  const row = (lines?: WatchLines) => {
+    const { container, unmount } = render(<SimpleSetups data={data} lines={lines} />);
+    const found = [...container.querySelectorAll('[data-lines-span]')].map((span) => ({ look: span.className, said: span.textContent, silent: span.getAttribute('aria-hidden') }));
+    unmount();
+    return found;
+  };
+  const waiting = row();
+  const read = row({ AAA: [day(1, 10), day(2, 12)], BBB: [day(1, 400), day(2, 408)] });
+  expect(waiting).toEqual([{ look: read[0]!.look, said: '\u00a0', silent: 'true' }]);
+  expect(read).toEqual([{ look: waiting[0]!.look, said: 'lines show 30 days, 0% to +20%', silent: null }]);
 });
 
 it('says nothing about lines when none is drawn', () => {
@@ -127,4 +151,17 @@ it('breaks the line at a day with no close and never joins across it', () => {
   const path = names()[0]?.querySelector('svg path')?.getAttribute('d') ?? '';
   // Two pieces: the pen is lifted once, over the missing day.
   expect(path.match(/M/g)).toHaveLength(2);
+});
+
+it('puts a contract and an insider purchase before the reasons from its prices, three at most, on that name alone', () => {
+  const sourced = { AAA: [{ short: 'US Army contract, US$48m so far', long: 'US Army contract, signed 10 Dec, US$48m committed so far' }, { short: 'An officer bought US$1.0m', long: 'An officer bought US$1.0m of shares on 8 Dec' }] };
+  render(<SimpleSetups data={account([strong('AAA', { distanceFromLow: 4.2 }), strong('BBB', { score: 80 })])} sourced={sourced} />);
+  const drawn = names().map((row) => [...row.querySelectorAll('[data-reasons] [aria-hidden]')].map((tag) => tag.textContent));
+  expect(drawn).toEqual([['US Army contract, US$48m so far', 'An officer bought US$1.0m', 'Volume 2x usual'], ['Volume 2x usual']]);
+  expect(within(names()[0]!).getByRole('link', { name: /signed 10 Dec/ })).toBeTruthy();
+});
+
+it('never lists a name for a contract alone: which names are ones to watch does not change', () => {
+  render(<SimpleSetups data={account([strong('WHY'), strong('NONE', { volumeRatio: 1 })])} sourced={{ NONE: [{ short: 'US Army contract', long: 'US Army contract' }] }} />);
+  expect(names()).toHaveLength(1);
 });

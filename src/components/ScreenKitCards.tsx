@@ -8,6 +8,7 @@ import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
+import { SKELETON } from '@/components/phone/Figure';
 import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
@@ -593,7 +594,8 @@ export function NextStepRow({
   fact: string;
   /** The date or the detail under it: "Results on Wed 30 Dec · on your watchlist". */
   second: string;
-  action: { label: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
+  /** `about` is said aloud after the label, for rows that all show one word: "Open", spoken "Open NVDA". */
+  action: { label: string; about?: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
   /** Left out, the row has no "Not now" and its button sits at the right of the words. */
   onNotNow?: () => void;
 }) {
@@ -604,14 +606,16 @@ export function NextStepRow({
       <span className="mt-[2px] block text-small text-ink-3">{second}</span>
     </span>
   );
+  // The space sits outside the hidden words: one inside them is dropped from the spoken name.
+  const label = action.about ? <span>{action.label} <span className="sr-only">{action.about}</span></span> : action.label;
   const button =
     action.href !== undefined ? (
       <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
-        {action.label}
+        {label}
       </Action>
     ) : (
       <Action quiet onClick={action.onClick} className="max-w-full">
-        {action.label}
+        {label}
       </Action>
     );
   if (!onNotNow) {
@@ -1137,5 +1141,39 @@ export function FactorCard({
       ) : null}
       <FactorMeters factors={factors} />
     </section>
+  );
+}
+
+/**
+ * The room of a card that waits on a read, kept from the first drawing, so nothing under it moves when the answer
+ * arrives. `shape` is the card at its fullest, the most rows and lines it can show: it is laid out but never seen,
+ * heard or pressed, and every state is drawn over it. So the room is right at every width and text size, with no
+ * height typed in by hand.
+ *
+ * While `reading` has words, they are shown on one line ("Reading the month's prices") over a grey block that fills
+ * the rest of the room: a grey block alone reads as a fault. Then `children` is the answer, whichever it is: the
+ * figures, "nothing to say", or that the read failed. An answer fuller than `shape` is never cut: the room grows,
+ * which is the jump this piece is for, so `shape` has to be the fullest one. A shape of one line grows too, while it
+ * reads: the words and the grey block need 26px.
+ *
+ * Decide before the first drawing whether the card is there at all. A card that waits and then goes away moves the
+ * page as much as one that arrives late, so with nothing to say it says that.
+ */
+export function KeptRoom({ shape, reading, children }: { shape: ReactNode; reading?: string | null; children?: ReactNode }) {
+  return (
+    <div data-kept-room={reading ? 'reading' : 'read'} aria-busy={reading ? true : undefined} className="grid grid-cols-[minmax(0,1fr)]">
+      <div aria-hidden data-room-shape className="invisible col-start-1 row-start-1">{shape}</div>
+      {/* A plain block for the answer, as the shape is: in a flex column links stack and margins add up, so one answer had two heights. */}
+      <div data-room-state className={`col-start-1 row-start-1 min-w-0 ${reading ? 'flex flex-col' : ''}`}>
+        {reading ? (
+          <>
+            <p className="text-small text-ink-2">{reading}</p>
+            <span aria-hidden data-skeleton className={`mt-[8px] block min-h-0 flex-1 ${SKELETON}`} />
+          </>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
   );
 }

@@ -49,8 +49,8 @@ describe('/settings/rules when the read failed', () => {
   it('keeps the seven fixed values, which no read changes', async () => {
     await show(failedRead);
     const levels = screen.getByRole('region', { name: 'Score levels' });
-    expect(within(levels).getByText('Strong setup').closest('li')?.textContent).toContain(String(demoDashboardData.thresholds.alert));
-    expect(within(levels).getByText('Worth watching').closest('li')?.textContent).toContain(String(demoDashboardData.thresholds.watchlist));
+    expect(levels.textContent).toContain(`Worth watching${demoDashboardData.thresholds.watchlist}`);
+    expect(levels.textContent).toContain(`Strong setup${demoDashboardData.thresholds.alert}`);
     expect(within(levels).getByText('Counts as a change').closest('li')?.textContent).toContain(`${demoDashboardData.thresholds.signalChange} points`);
     const reads = screen.getByRole('region', { name: 'What the score reads' });
     for (const [name, value] of [['RSI period', '14'], ['MACD', '12 / 26 / 9'], ['Moving averages', '20 / 50 / 200'], ['Volume minimum', '0.8x']]) {

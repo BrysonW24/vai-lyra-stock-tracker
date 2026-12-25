@@ -9,14 +9,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const constraints = vi.hoisted(() => ({ value: null as null | { baseCurrency: string | null; cashAvailable?: number } }));
+/** What the page's data carries beyond the sample: holdings in two currencies and the day's rate, when a test sets them. */
+const page = vi.hoisted(() => ({ extra: {} as Record<string, unknown> }));
 
 vi.mock('next/server', () => ({ after: vi.fn() }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, mode: 'supabase' }) }));
+// Home reads its cookies on every visit; none is set here.
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, mode: 'supabase', ...page.extra }) }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => constraints.value }));
 vi.mock('@/lib/market-context-live', () => ({
   getMarketContextLive: async () => ({ source: 'unavailable', regime: 'neutral' }),
   getMacroContextLive: async () => null,
-  getFxRatesLive: async () => null,
+  // A different rate from the page's own, so a total worked out with it would show.
+  getFxRatesLive: async () => ({ asOf: '1 Dec', usdPer: { AUD: 0.65 } }),
 }));
 vi.mock('@/lib/setup-status', () => ({ getSetupStatus: async () => ({ signedIn: true, alerts: null }) }));
 vi.mock('@/lib/trading/paper-account-repo', () => ({ getPaperAccountSummaryAuthAware: async () => null }));
@@ -28,8 +33,9 @@ vi.mock('@/lib/home-account', () => ({ getHomeAccount: async () => ({ telegramCo
 vi.mock('@/lib/investor-filings', () => ({ getStoredFundMoves: async () => [] }));
 
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
+import { bookTotals } from '@/lib/portfolio-totals';
 
-type GoalProps = { accountCurrency?: string | null; goalCurrency?: string | null };
+type GoalProps = { accountCurrency?: string | null; goalCurrency?: string | null; bookValue?: number; currency?: string };
 
 /** Every SimpleGoal element anywhere in the page's tree: children, props, and the widget list's nodes. */
 function goalCards(node: unknown, found: ReactElement<GoalProps>[] = [], seen = new Set<unknown>()): ReactElement<GoalProps>[] {
@@ -61,6 +67,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   constraints.value = null;
+  page.extra = {};
 });
 
 describe('the goal card on signed-in Home', () => {
@@ -70,6 +77,21 @@ describe('the goal card on signed-in Home', () => {
     expect(cards).toHaveLength(1);
     expect(cards[0].props.accountCurrency).toBe('AUD');
     expect(cards[0].props.goalCurrency).toBe('AUD');
+  });
+
+  it("totals US and Australian shares at the page's own rate, so it agrees with the first card's total", async () => {
+    const held = (symbol: string, currency: string, value: number) => ({ ...demoDashboardData.portfolio[0], symbol, currency, quantity: 1, currentPrice: value, marketValue: value, averageBuyPrice: value });
+    const portfolio = [held('NVDA', 'USD', 1200), held('BHP.AX', 'AUD', 1500)];
+    // US$1 is A$1.50 on the page; the other reader in this file says about A$1.54.
+    const fx = { asOf: '24 Dec', usdPer: { AUD: 1 / 1.5 } };
+    page.extra = { portfolio, fx };
+    constraints.value = { baseCurrency: 'AUD', cashAvailable: 0 };
+    const cards = goalCards(await buildHome());
+    expect(cards).toHaveLength(1);
+    expect(cards[0].props.currency).toBe('AUD');
+    expect(cards[0].props.bookValue).toBeCloseTo(3300, 2);
+    // The first card works its total out with the same call and the same rate.
+    expect(cards[0].props.bookValue).toBe(bookTotals(portfolio, 'AUD', 0, fx).value);
   });
 
   it('is given none when the reader saved none, never a filled-in US dollar', async () => {

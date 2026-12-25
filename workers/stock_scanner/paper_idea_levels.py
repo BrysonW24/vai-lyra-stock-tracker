@@ -3,9 +3,8 @@ Was a pretend trade's stop or target reached? The first trading day after the bu
 stop, and whose high reached the target (paper_trade_ideas, migration 134). Rides the nightly outcome job.
 
 A day that could not be read ends the check there until it can: levels_checked_to is the last day with every
-day up to it read. A weekday with no close for the share is a day not read, unless the exchange was shut. The
-New York holidays are listed. For any other weekday that the index fund has no close for either, a source that
-lost the day looks the same as a holiday, so it is waited for, and taken as a holiday only after a week.
+day up to it read. The days to read are the exchange's own (trading_days.py), so a trading day with no close is
+always a day not read, however long ago, and is never taken for a holiday.
 
 It stops at the sale. Nobody can say from a day's low whether it came before or after a sale that same day, so
 that day counts only when neither price was touched, or when the sale itself was at or past the one that was.
@@ -22,9 +21,9 @@ from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.call_outcomes import exchange_day
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.nyse_calendar import NYSE_HOLIDAYS
 from workers.stock_scanner.paper_idea_outcomes import TABLE, open_ideas, price_day
 from workers.stock_scanner.splits import YahooSplits, quiet_source, set_day
+from workers.stock_scanner.trading_days import trading_days
 
 LOGGER = get_logger("stock_scanner.paper_idea_levels")
 
@@ -38,8 +37,6 @@ SLIPPAGE = 0.001
 HALF_A_CENT = 0.005
 # A sold trade whose days still cannot be read is left alone after this, or it would be asked for every night for good.
 DAYS_AFTER_SALE = 30
-# How long a weekday that neither the share nor the fund has is waited for before it is taken as a holiday.
-DAYS_TO_WAIT = 7
 
 Range = tuple[str, float, float]
 
@@ -107,24 +104,12 @@ def levels_for(row: dict[str, Any], history: Ranges, now: datetime) -> dict[str,
         # Bought and sold in one session: its low and high can still show that neither price was touched.
         return day > after or (checked is None and sale == (day, True))
 
-    # Asked from a week before, so there are always days. None means a lost connection, and then no gap could be seen.
+    # Asked from a week before, so there are always days. None means a lost connection.
     since = (date.fromisoformat(bought) - timedelta(days=7)).isoformat()
-    australian = symbol.endswith(".AX")
-    fund = {day for day, _low, _high in history.daily_ranges("STW.AX" if australian else "QQQ", since)}
-    if not fund:
-        raise ConnectionError("no days came back for the fund")
     days = {day: (low, high) for day, low, high in history.daily_ranges(symbol, since)}
-
-    def shut(day: str) -> bool:
-        on = date.fromisoformat(day)
-        if not australian and on in NYSE_HOLIDAYS:
-            return True
-        return day not in fund and (date.fromisoformat(today) - on).days > DAYS_TO_WAIT
-
-    first = date.fromisoformat(since)
-    span = [first + timedelta(days=ahead) for ahead in range((date.fromisoformat(today) - first).days)]
-    weekdays = {on.isoformat() for on in span if on.weekday() < 5}
-    to_read = sorted(day for day in weekdays | fund | days.keys() if wanted(day) and (day in days or not shut(day)))
+    if not days:
+        raise ConnectionError("no days came back for the share")
+    to_read = [day for day in trading_days(symbol, since, today) if wanted(day)]
     if not to_read:
         return {}
 

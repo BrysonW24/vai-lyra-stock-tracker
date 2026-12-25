@@ -98,6 +98,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   between two sources, never inside a date. `href` opens the filing itself.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+  With `lines` it is a few short lines, each one line at 320 (about 40 letters), then the research line: for a screen
+  with several things to say that must stay one height in every state, as Home's foot does.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
   ("How alerts work", "How the score works", "AI system card" to /transparency).
 - `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it
@@ -345,10 +347,37 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   itself, 44 by 24 in a row (`TickerRow spark`, dropped under 360px wide) or across a tile; green
   when it ends up, red when it ends down, with a faint dashed line at the level it started; it says
   nothing aloud, the figure does. Rule 16 (the founder, 24 Dec 2026): every chart shows its time. A
-  full chart sits under a span switch and passes its dates as `days`; a card of small lines says
-  their span once in its second line ("lines show 30 days") and gives every line the same span.
+  full chart sits under a span switch and passes its dates as `days`; a card of small lines names
+  their two days once in its second line (`lineSpanWords`: "24 Nov to Wed 23 Dec"), never only a length
+  ("30 days"), and gives every line the same span. Where they start on different days, as holdings do,
+  each has its own two days under it: `LineDays`, or `days` on a `HoldingTiles` tile. Pass the days of the
+  first and last figure drawn, not the days asked for. `ChartKeys` with `slot="index"` says once what the
+  dashed line is ("Price you paid"); give no dot for the price itself where each line has its own colour.
+  Small lines in one card share one scale (the founder's yes, 25 Dec 2026), so +20% is drawn ten times as
+  tall as +2%. `HoldingTiles` does it itself and names the scale under the tiles. In rows, turn the closes into percent
+  with `percentFromStart`, pass `oneScale(lines)` to each `Spark` as `range`, and print the ends once with
+  `lineRangeWords`, in a row that is there before the lines are read. A line on its own keeps its own height. `MarketTiles` still draws each line to its own height.
   `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
-  solid from 1%. Here green and red do mean a rise and a fall, and every piece prints the figure.
+  solid from 1%. `tall` is 288px high, for blocks that open a page: at 120 the smallest cannot be
+  pressed on a 320 phone. A tall map of up to six themes keeps every block wide enough for its name and
+  high enough to press, and a bigger one always holds more: where the true sizes do not allow both, they
+  are brought closer together just far enough. Here green and red do mean a rise and a fall, and every piece prints the figure.
+- The parts of the chart sheet (kit-charts-lyra-draw-1-v3.html, the founder's yes, 25 Dec 2026). The seven charts
+  on it are not kit pieces yet: each comes with the screen that uses it.
+  `PixelChart` (`src/components/ScreenKitPixels.tsx`): the frame for a chart with words or dots among its marks. It
+  hands the drawing its width in pixels, so nothing is stretched and 12px words stay 12px.
+  `PriceChart` (`src/components/ScreenKitPrice.tsx`): a price line with its prices at the right and any number of the
+  reader's levels dashed across it. Work the gridlines out from the closes and the levels together
+  (`priceMarks`); the rows under the chart name the levels. `LineChart` stays the small line with one level.
+  `CompareTable tight`: columns no wider than their figures, so four time spans show at once at 320.
+  `CompareTable tinted`: a green or red cell with the figure in ink, for New or lasting. Only for a price that rose
+  or fell, and every figure keeps its sign: the tint says which way, never how far, and never buy or sell.
+  `TickerRow picked` and `PlainRow picked`: the row whose view is open, tinted blue to the card's edges. One a
+  list, at every width: on a phone the sheet opens at half height with the list still in view.
+  `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
+  From three names it starts with a back arrow, one step back.
+  In a `Sheet`, rows go in a plain `ul`, and a chart goes in as it is: neither has sides of its own, so they
+  line up with the sheet's title. Never a `ListCard` in a `Sheet`: its sides would be added to the sheet's.
 - Portfolio's pictures (portfolio-v3.html), same file. Marks on your line: `AgainstIndexChart pins`,
   each on the day it happened, told apart by shape and never by colour (a triangle up for a buy,
   down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);
@@ -484,6 +513,13 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
   (warning icon + severity in `accent`); action rows per Actions above.
 - **Empty/insufficient states**: say "not enough evidence" / "no data yet" in `text-ink-3` -
   never a fake number, never a bare blank. Loading = skeleton blocks, not spinners.
+- **A card that waits on a read holds still.** It is one height from the first drawing, in every state,
+  and says in words what it is reading. Put its body in `KeptRoom` (`ScreenKitCards.tsx`): `shape` is the
+  card at its fullest, laid out but never seen, and `reading` is the line shown while it waits. Never type
+  a height in by hand: words wrap differently at 320 and in a larger text size. Decide whether the card is
+  there at all before the first drawing, and with nothing to say, say so rather than take the card away.
+  A shape of one line is too short to wait in: the words and the grey block need 26px.
+  `tests/e2e/holds-still.ts` fails a card on Home that moves what is under it.
 
 ## Moving tapes (`src/components/Tape.tsx`)
 

@@ -127,8 +127,10 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
   await target.focus();
   // A person types some time after they tap: the sheet has settled round the box before the words under it appear.
   await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
-  await target.fill('1');
   const wrong = sheet.getByText('Needs to be above the price.');
+  await target.fill('1');
+  // Said once the person stops typing, which makes the field taller.
+  await expect(wrong).toBeVisible();
   for (const part of [target, wrong]) {
     await expect.poll(() => hidden(part)).toBe(0);
     await expect(part).toBeInViewport({ ratio: 1 });
@@ -141,6 +143,28 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
   });
   expect(gap).toBeLessThanOrEqual(2);
   await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeDisabled();
+});
+
+test('pressing Buy while it is off says what is wrong with a half-typed target, clear of Buy', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await asReturningVisitor(page);
+  await page.route('**/api/trading/paper-try', (route) => route.fulfill({ json: { ...offer, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }));
+  await page.goto('/visual-library/pretend-trade');
+  await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+  const target = sheet.getByRole('textbox', { name: 'Target (US$)' });
+  await target.focus();
+  await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
+  await target.fill('1');
+  // The button is off, so the press goes to the place on the screen, as a finger does.
+  const at = (await sheet.getByRole('button', { name: 'Buy 7 with pretend money' }).boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  const wrong = sheet.getByText('Needs to be above the price.');
+  await expect(wrong).toBeVisible();
+  for (const part of [target, wrong]) {
+    await expect.poll(() => hidden(part)).toBe(0);
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('a buy with no clear answer leads to the practice account, and never to a second buy', async ({ page }) => {

@@ -1,16 +1,29 @@
 'use client';
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow } from '@/components/ScreenKitForms';
+import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow, Trail } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
-import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { SimpleBiggestMoves } from '@/components/simple/SimpleBiggestMoves';
+import { demoDashboardData } from '@/lib/demo-data';
+import { AskAboutAtFoot } from '@/components/chat/AskAbout';
+import { StepsCard } from '@/components/charts/StepBars';
+import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, KeptRoom, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
+import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
+import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
+import type { StockDots } from '@/lib/market/dot-plot';
+import { shadeOf } from '@/lib/market/heat-words';
+import { treeMap } from '@/lib/tree-map';
+import { formatMove } from '@/lib/updates/flat-band';
 import { StepBars } from '@/components/charts/StepBars';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { PixelChart } from '@/components/ScreenKitPixels';
+import { PriceChart } from '@/components/ScreenKitPrice';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
@@ -34,6 +47,61 @@ const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unav
 const LONG_WORDS = Array.from({ length: 24 }, (_, i) => `Example line ${i + 1} of a long post.`).join('\n');
 
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
+const exampleHeat = treeMap(
+  [['EXA', 40, 1.8], ['EXB', 24, -0.4], ['EXC', 16, 0.3], ['EXD', 12, -2.1], ['EXE', 8, null]].map(([name, weight, move]) => ({ key: String(name), name: String(name), weight: Number(weight), move: move as number | null })),
+  { width: 254, height: 220 },
+).map(({ items, name, place, tooSmall }): HeatTile => {
+  const move = items[0]!.move;
+  return { key: name, name, text: move === null ? 'No price' : formatMove(move), shade: shadeOf(move), place, tooSmall, picked: name === 'EXA' ? true : undefined };
+});
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+const fewDots = Promise.resolve<StockDots>({
+  total: 7, middle: null, corner: [], above: 0, off: [], loss: [],
+  missing: ['EXD', 'EXE', 'EXF', 'EXG'].map((symbol) => ({ symbol, move: null, cost: null, why: 'Example: not read yet' })),
+  cost: { start: 5, end: 70, ticks: [10, 20, 30, 40, 50, 60] },
+  move: { start: -30, end: 50, ticks: [-20, 0, 20, 40] },
+  dots: [
+    { symbol: 'EXA', move: 26, cost: 13, left: 12.3, top: 30 },
+    { symbol: 'EXB', move: 7, cost: 16, left: 16.9, top: 53.8 },
+    // In the middle of the chart, so a press there has a name to choose.
+    { symbol: 'EXC', move: 10, cost: 37, left: 49.2, top: 50 },
+  ],
+});
+const noDots = Promise.resolve(null);
+
+/** One scan card that works as Radar's does: its switch, its dots and its counts. */
+function ExampleScan({ scan }: { scan: Promise<StockDots | null> }) {
+  const [view, setView] = useState<ScanView>('dots');
+  const [group, setGroup] = useState<ScanGroup | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const show = (next: ScanView, at: ScanGroup | null) => { setGroup(at); setView(next); };
+  return (
+    <Suspense fallback={null}>
+      <ScanCard scan={scan} view={view} onView={(next) => show(next, null)} group={group} onGroup={(next) => show('list', next)} picked={picked} onPick={setPicked} held={NO_NAMES} short={false} source="Example prices" signals={[]} mode="demo" />
+    </Suspense>
+  );
+}
+
+/** The fullest answer of the waiting card: three rows. */
+const EXAMPLE_ROWS = (
+  <ul>
+    {['EXA', 'EXB', 'EXC'].map((symbol) => <TickerRow key={symbol} symbol={symbol} company="Example Software" value="$84.10" sub="+3.2% today" subTone="up" />)}
+  </ul>
+);
+/** A list with two links and two lines under it, as a card's body has them. */
+const EXAMPLE_LIST = (
+  <>
+    {EXAMPLE_ROWS}
+    <TextAction label="Example: open the list" href="/visual-library" /> <TextAction label="Example: add" href="/visual-library" />
+    <p className="my-[8px] text-small text-ink-2">Example: read on Wed 23 Dec.</p>
+    <p className="my-[8px] text-small text-ink-2">Example: one name had no price.</p>
+  </>
+);
+const EXAMPLE_MOVES = ([['KSL', 6.2], ['NWR', 3.1], ['HGD', -4.8]] as const).map(([symbol, priceChange1d]) => ({
+  ...demoDashboardData.signals[0]!, symbol, priceChange1d, sample: false, priceFinal: true, priceDay: '2026-12-09', scoredDay: '2026-12-09',
+}));
+
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [kind, setKind] = useState<typeof states[number]>('ready');
@@ -108,7 +176,8 @@ export function VisualShowcase() {
       {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
       {frame('Segmented, the time a chart covers, and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><SpanSwitch label="Example: time shown" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Removing something', <div className="space-y-3"><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></div>)}
-      {frame('A card that asks about itself, and next steps', <div className="grid gap-3"><ListCard title="Example card"><TickerRow symbol="NVDA" company="Example Semiconductors" value="$182.40" sub="+1.2% today" subTone="up" /></ListCard><section className="overflow-hidden rounded-panel border border-line bg-panel px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]"><AskRow question="Example: why did NVDA move today?" onAsk={(question) => openLauncher('chat', question)} /></section><ul className="rounded-panel border border-line bg-panel [&>li]:px-[16px]"><NextStepRow kind="setup" fact="Example: Telegram is not connected" second="Your evening read has nowhere to go" action={{ label: 'Connect Telegram', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow fact="Example: KSL reports in 6 days" second="Results on Wed 30 Dec · on your watchlist" action={{ label: 'Open KSL', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow kind="failed" fact="Example: a message to you failed" second="Telegram, 8:01pm Wed 23 Dec" action={{ label: 'Open messages', href: '/visual-library' }} onNotNow={() => undefined} /></ul></div>)}
+      {frame('A card that asks about itself, and next steps', <div className="grid gap-3"><ListCard title="Example card"><TickerRow symbol="NVDA" company="Example Semiconductors" value="$182.40" sub="+1.2% today" subTone="up" /></ListCard><section className="overflow-hidden rounded-panel border border-line bg-panel px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]"><AskRow question="Example: why did NVDA move today?" onAsk={(question) => openLauncher('chat', { question, card: 'Example card' })} /></section><StepsCard label="Example day" figure="+$410" tone="up"><AskAboutAtFoot padded ask={{ question: 'Example: why did KSL move on Friday?', card: 'Example day', about: 'KSL' }} /></StepsCard><ul className="rounded-panel border border-line bg-panel [&>li]:px-[16px]"><NextStepRow kind="setup" fact="Example: Telegram is not connected" second="Your evening read has nowhere to go" action={{ label: 'Connect Telegram', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow fact="Example: KSL reports in 6 days" second="Results on Wed 30 Dec · on your watchlist" action={{ label: 'Open KSL', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow kind="failed" fact="Example: a message to you failed" second="Telegram, 8:01pm Wed 23 Dec" action={{ label: 'Open messages', href: '/visual-library' }} onNotNow={() => undefined} /></ul></div>)}
+      {frame('Biggest moves, ending with its question', <SimpleBiggestMoves moves={EXAMPLE_MOVES} ask={{ question: 'What moved the market today?', card: 'Biggest moves', about: 'the market' }} />)}
       {frame('A sample page, an answer with its sources, an action card', <div className="grid gap-3"><PageHeader title="Example page" sub="Thursday 24 Dec" sample /><AnswerSources sources={[{ of: 'Contract', from: 'an award record, 15 Dec' }, { of: 'Insider', from: 'a filing, 14 Oct', href: 'https://www.sec.gov' }, { of: 'Price', from: 'Wed 23 Dec close' }]} /><ActionCard title="Example: set a price alert on NWR" line="Lyra tells you if it closes below US$78" action={{ label: 'Set alert', onClick: () => undefined }} onNotNow={() => undefined} quiet /></div>)}
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
       {frame('Headline row with a second action', <ul>{['Example: show the price before the market opens', 'Example: a dark mode'].map((title) => <HeadlineRow key={title} icon={PenLine} group="practice" title={title} meta="Example #12" href="https://github.com" external under={{ label: 'Remove from this list', ariaLabel: `Remove from this list: ${title}`, onClick: () => undefined }} />)}</ul>)}
@@ -138,6 +207,43 @@ export function VisualShowcase() {
           <TilesOutline count={2} />
         </div>
       ))}
+      {frame('A card that waits on a read, at one height', (
+        <div className="grid gap-3">
+          {[
+            { reading: 'Example: reading the prices' },
+            { answer: EXAMPLE_ROWS },
+            { answer: <p className="text-small text-ink-2">Example: nothing needs a look today.</p> },
+            { answer: <Notice kind="trouble" headline="Example: prices did not load." lines={['Nothing is shown in their place.']} /> },
+          ].map(({ reading, answer }, order) => (
+            <KeptRoom key={order} shape={EXAMPLE_ROWS} reading={reading}>{answer}</KeptRoom>
+          ))}
+          {/* The answer is the shape itself, with links and margins, which a different layout would draw at another height. */}
+          {['Example: reading the list', null].map((reading) => (
+            <KeptRoom key={reading ?? 'read'} shape={EXAMPLE_LIST} reading={reading}>{EXAMPLE_LIST}</KeptRoom>
+          ))}
+        </div>
+      ))}
+      {frame('Theme maps on a phone, with uneven counts', (
+        <div className="grid gap-3">
+          {[[61, 45, 40, 35, 11], [77, 9, 7, 5, 3], [72, 55, 52, 45, 39, 16]].map((counts, order) => (
+            <ThemeMap key={order} tall label={`Example map ${order + 1}`} blocks={counts.map((weight, place) => ({ name: ['One', 'Two', 'Three', 'Four', 'Five', 'Quantum'][place]!, weight, move: 1.2 - place, text: `${place > 1 ? '' : '+'}${(1.2 - place).toFixed(1)}%`, href: '/visual-library' }))} />
+          ))}
+        </div>
+      ))}
+      {frame('Heat map, being read, and not read', (
+        <div data-heat-states className="grid gap-3">
+          <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
+          <HeatKeys />
+          <MarketMapPending />
+          <MarketMapFailed lastRead="at 9:41 pm (example)" />
+        </div>
+      ))}
+      {frame('Every stock as a dot: too few names, being read, and not read', (
+        <div data-dots-states className="grid gap-3">
+          {[fewDots, noDots].map((scan, index) => <ExampleScan key={index} scan={scan} />)}
+          <ScanCardPending view="dots" />
+        </div>
+      ))}
       {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (
         <div className="grid gap-3">
           <AgainstIndexChart
@@ -150,7 +256,7 @@ export function VisualShowcase() {
             onPin={setOpenPin}
           />
           <PinKeys label="Example marks" kinds={['buy', 'sell', 'dividend', 'results', 'insider']} />
-          <HoldingTiles label="Example holdings" tiles={[{ symbol: 'EXA', company: 'Example Software', since: '+22.0%', sinceTone: 'up', price: '$158.20', day: '+0.8% today', dayTone: 'up', values: [0, 2, 1, 5, 9, 14, 22], slot: 0 }, { symbol: 'EXB', company: 'Example Mining', since: '-4.1%', sinceTone: 'down', price: '$41.10', day: '-0.9% today', dayTone: 'down', values: [0, -1, 1, -2, -3, -2, -4], slot: 1 }]} />
+          <HoldingTiles label="Example holdings" tiles={[{ symbol: 'EXA', company: 'Example Software', since: '+22.0%', sinceTone: 'up', price: '$158.20', day: '+0.8% today', dayTone: 'up', values: [0, 2, 1, 5, 9, 14, 22], days: { from: '2025-08-14', to: '2026-12-23' }, slot: 0 }, { symbol: 'EXB', company: 'Example Mining', since: '-4.1%', sinceTone: 'down', price: '$41.10', day: '-0.9% today', dayTone: 'down', values: [0, -1, 1, -2, -3, -2, -4], days: { from: '2026-12-16', to: '2026-12-23' }, slot: 1 }, { symbol: 'EXC', company: 'Example Shipping', since: '+3.2%', sinceTone: 'up', price: '$12.60', day: '+0.1% today', dayTone: 'up', values: [0, 1, 0, 2, 1, 3], days: { from: '2025-11-10', to: '2026-05-20' }, slot: 2 }]} />
           <DatesLine label="Example: three dividends between January and April" dots={[{ name: 'EXA', at: 0.27, slot: 0 }, { name: 'EXB', at: 0.46, slot: 1 }, { name: 'EXC', at: 0.71, slot: 2 }]} ticks={[{ text: 'Jan', at: 0 }, { text: 'Feb', at: 1 / 3 }, { text: 'Mar', at: 2 / 3 }, { text: 'Apr', at: 1 }]} />
           <ChartKeys label="Example dividends" keys={[{ name: 'EXA', value: '19 Feb', slot: 0 }, { name: 'EXB', value: '12 Mar', slot: 1 }, { name: 'EXC', value: '3 Apr', slot: 2 }]} />
           <p className="flex items-center gap-2 text-small text-ink-2"><CheckDots passed={5} total={6} quiet />Example: 5 of 6 checks pass</p>
@@ -161,7 +267,7 @@ export function VisualShowcase() {
         <div className="grid gap-3">
           <PlanLine label="Example: stop $170.00, buy $182.40, target $208.00, a loss of $124.00 at the stop and a gain of $256.00 at the target" stop={{ price: 170, text: '$170.00' }} buy={{ price: 182.4, text: '$182.40' }} target={{ price: 208, text: '$208.00' }} costs={{ price: 182.72, text: 'Costs covered: $182.72' }} loss="-$124.00" gain="+$256.00" />
           <PlanLine label="Example: a buy at $100.00 with no stop and no target" buy={{ price: 100, text: '$100.00' }} costs={{ price: 100.4, text: 'Costs covered: $100.40' }} />
-          <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$12,400.00" gain="+$600.00" />
+          <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$14,400.00" gain="-$1,800.00" gainIsLoss />
           <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
           <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
         </div>
@@ -230,6 +336,37 @@ export function VisualShowcase() {
         { day: 'Thursday', learned: true, today: true }, { day: 'Friday', learned: false }, { day: 'Saturday', learned: false }, { day: 'Sunday', learned: false },
       ]} />)}
       {frame('Card titles, news with chevrons, score meter', <div className="grid gap-3"><ListCard title="Example card title"><PlainRow name="Example row" value="41" /><PlainRow name="Example second row" value="+6.2%" /></ListCard><ListCard title="Example section" titleLook="label"><PlainRow name="Example setting" value="On" /></ListCard><ListCard title="Example news"><HeadlineRow title="Example: a headline long enough to run onto a second line in a phone frame" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: a short headline" meta="Example source · yesterday" href="/welcome" /></ListCard><div className="terminal-panel rounded-card p-[16px]"><ScoreMeter score={61} /><p className="text-xs text-ink-3">Example: strong setups start at 75</p></div></div>)}
+      {frame('A chart sheet: the trail, a picked row, tight columns, a price with levels, a chart in true pixels', <div className="grid gap-3">
+        <Trail steps={[{ name: 'Example list', onOpen: () => undefined }, { name: 'EXA', onOpen: () => undefined }, { name: 'EXB' }]} onClose={() => undefined} />
+        <ListCard label="Example list with a picked row">
+          <TickerRow symbol="EXA" company="Example Power" value="$24.10" sub="+1.8% today" subTone="up" onOpen={() => undefined} picked />
+          <TickerRow symbol="EXB" company="Example Water" value="$31.40" sub="-0.4% today" subTone="down" onOpen={() => undefined} />
+          <PlainRow name="Example theme" second="Example reason" value="+3.0%" tone="up" onClick={() => undefined} />
+        </ListCard>
+        <div className="terminal-panel rounded-panel p-4">
+          <CompareTable tight tinted caption="Example: four spans side by side" names={['1D', '1W', '1M', '3M']} rows={[
+            { measure: 'Example one', values: [{ text: '+3.0%', tone: 'up' }, { text: '+6.1%', tone: 'up' }, { text: '+24%', tone: 'up' }, { text: '+41%', tone: 'up' }] },
+            { measure: 'Semiconductors', values: [{ text: '+12.4%', tone: 'up' }, { text: '-10.1%', tone: 'down' }, { text: '+24.0%', tone: 'up' }, { text: '+41.2%', tone: 'up' }] },
+            { measure: 'Example two', values: [{ text: '-0.8%', tone: 'down' }, { text: '-2.1%', tone: 'down' }, { text: '-3.0%', tone: 'down' }, { text: '+19%', tone: 'up' }] },
+          ]} />
+        </div>
+        <div className="terminal-panel rounded-panel p-4">
+          <PriceChart points={[21, 22.4, 21.8, 23, 22.6, 24.1]} marks={[26, 24, 22, 20]} markWords={(mark) => `$${mark}`} levels={[25, 21]} days={['24 Nov', '23 Dec']} label="Example price from $21.00 to $24.10, with your levels at $25 and $21" />
+        </div>
+        <div className="terminal-panel rounded-panel p-4">
+          <PixelChart height={64} label="Example: three names rose and two fell">
+            {(width) => (
+              <>
+                <line x1={0} x2={width} y1={36} y2={36} className="stroke-line-strong" />
+                {[-4, -2, 1, 2, 5].map((move) => <circle key={move} cx={((move + 6) / 12) * width} cy={30} r={3} className={move > 0 ? 'fill-positive' : 'fill-negative'} />)}
+                <text x={0} y={54}>-6%</text>
+                <text x={width / 2} y={54} textAnchor="middle">0</text>
+                <text x={width} y={54} textAnchor="end">+6%</text>
+              </>
+            )}
+          </PixelChart>
+        </div>
+      </div>)}
       {frame('Empty state as drawn, own source words', <div className="grid gap-3"><EmptyState line="Example: no holdings yet." second="Add one to see what it is worth." action={<Action wide>Add holding</Action>} link={{ label: 'Import from a broker', href: '/visual-library' }} /><SourceLine words="Example prices at the last close, Fri 11 Dec." /></div>)}
       <div className="md:col-span-2">{frame('Moving tapes: one speed, still when they fit', <div className="grid gap-3">
         <HomeTape name="Two" entries={[{ kind: 'figure', figure: { key: 'a', name: 'Example rate', value: '4.35%', href: '/visual-library' } }, { kind: 'figure', figure: { key: 'b', name: 'Example pair', value: '0.668', move: 0.2, href: '/visual-library' } }]} />
