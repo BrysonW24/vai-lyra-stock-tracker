@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { chartAddress } from '@/lib/market/chart-address';
 import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { cacheGet, cacheSet } from '@/lib/cache';
@@ -35,7 +36,7 @@ async function closes(request: NextRequest, asked: string) {
   const kept = await cacheGet<PriceSeries>(key);
   if (kept) return NextResponse.json({ ok: true, series: kept });
   try {
-    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=2y&interval=1d`, {
+    const res = await fetch(chartAddress(symbol, 'range=2y&interval=1d'), {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       cache: 'no-store',
       signal: AbortSignal.timeout(6_000),

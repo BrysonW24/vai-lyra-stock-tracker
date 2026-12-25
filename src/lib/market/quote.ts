@@ -1,4 +1,5 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { chartAddress } from '@/lib/market/chart-address';
 import { isTickerSymbol } from '@/lib/recent-tickers';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { isRetired } from '@/lib/retired-symbols';
@@ -83,7 +84,7 @@ function isListingAsked(chart: YahooChart, symbol: string): boolean {
 
 async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<ChartRead> {
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
+    const url = chartAddress(symbol, `range=${range}&interval=1d`);
     // Never Next's saved answer: after its window Next serves the old answer once more, however old,
     // and refreshes behind it, so the first asker after a quiet spell got the last asker's price.
     const res = await fetch(url, {

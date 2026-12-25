@@ -5,6 +5,7 @@
  * today's shares (Yahoo restates them for later splits).
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { chartAddress } from '@/lib/market/chart-address';
 import { isTickerSymbol } from '@/lib/recent-tickers';
 import { env } from '@/lib/env';
 import type { Split } from '@/lib/holding-splits';
@@ -28,7 +29,6 @@ export interface CorporateActions {
   provider?: string;
 }
 
-const CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
 const DAY_S = 86_400;
 const TTL_SECONDS = 6 * 3_600;
 const TIMEOUT_MS = 6_000;
@@ -76,7 +76,7 @@ export function parseActions(json: unknown, readAt: string): CorporateActions | 
 }
 
 async function chart(symbol: string, from: number, to: number, query: string, fetchImpl: typeof fetch): Promise<unknown> {
-  const res = await fetchImpl(`${CHART}${encodeURIComponent(symbol)}?period1=${Math.floor(from)}&period2=${Math.floor(to)}&${query}`, {
+  const res = await fetchImpl(chartAddress(symbol, `period1=${Math.floor(from)}&period2=${Math.floor(to)}&${query}`), {
     headers: { 'User-Agent': 'Mozilla/5.0' },
     cache: 'no-store',
     signal: AbortSignal.timeout(TIMEOUT_MS),
