@@ -6,9 +6,10 @@
  * 1. A message to the reader failed. The next one would go the same way, so it hides everything else.
  * 2. A line was reached: a price level they saved, the loss line. It has already happened. A holding past the size limit
  *    they set has a card of its own on Home (`pastLimit`), and is a row only on Portfolio (`holdingRows`).
- * 3. A date is coming: results for a name they hold or watch, the 12-month tax date. The sooner first.
- * 4. A figure cannot be relied on: an old price, no price, a share count unclear after a split.
- * 5. Something is not set up. It waits, so it comes last.
+ * 3. A pretend trade's day 5, 20 or 60 result is in. One row, however many are.
+ * 4. A date is coming: results for a name they hold or watch, the 12-month tax date. The sooner first.
+ * 5. A figure cannot be relied on: an old price, no price, a share count unclear after a split.
+ * 6. Something is not set up. It waits, so it comes last.
  *
  * It never says buy or sell. Lyra's score is no reason for a row, so "the setup has broken" and "rising risk",
  * which are both read from the score, are left out. A fact that could not be read gives no row, and then nothing
@@ -23,6 +24,7 @@ import { oneNameLimit } from '@/lib/size-limit';
 import { tradeCurrency } from '@/lib/symbols';
 import { buildNeedsYou, everyReached, priceDay, type ReachedFact, type TodayInput } from '@/lib/today';
 import { clockIn } from '@/lib/timezone';
+import type { TestResult } from '@/lib/trading/test-results';
 import type { HandOver } from '@/lib/hand-over';
 import { tradeCheckHref } from '@/lib/trade-check';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -43,6 +45,8 @@ export interface NextRow {
   date: string | null;
   /** `handsOver`: the name the link passes on through HandsOver, where its address doesn't say it. */
   action: { label: string; href: string; handsOver?: { to: HandOver; symbol: string } };
+  /** The keys of the facts a row stands for, when it is more than one. "Not now" puts each away, so none comes back in another row. */
+  covers?: string[];
 }
 
 export interface NextInput extends TodayInput {
@@ -57,6 +61,8 @@ export interface NextInput extends TodayInput {
     setupDone: boolean | null;
     /** The newest message to Telegram, when Telegram refused it (messaging/centre lastTelegramFailure). */
     failedMessage: { id: string; at: string } | 'none' | null;
+    /** Results of their pretend trades that came in this week, newest first. Left out where they were not asked for. */
+    testResults?: TestResult[] | null;
   };
   /** An account's own limits (most in one name, comfort with risk) could not be read. Not the same as none saved: then Lyra's are used, and said to be. */
   limitsUnread?: boolean;
@@ -238,6 +244,52 @@ function reachedRows(input: NextInput, sizes: boolean): NextRow[] {
   ];
 }
 
+const signed = (pct: number) => `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+
+const testKey = ({ id, days }: TestResult): string => `test:${id}:${days}`;
+
+/** One pretend trade against the fund it is measured by, in the words the review page gave it. A loss is worded as a gain is. */
+function testRow(result: TestResult): NextRow {
+  const { id, symbol, days, day, pct, fundPct, fund } = result;
+  const name = fund ?? 'index fund';
+  // Taken from the two figures under it, so the three add up.
+  const points = fundPct === null ? null : Number((pct - fundPct).toFixed(1));
+  const how =
+    points === null ? signed(pct)
+    : points === 0 ? `level with the ${name}`
+    : `${Math.abs(points).toFixed(1)} points ${points > 0 ? 'ahead of' : 'behind'} the ${name}`;
+  return {
+    key: testKey(result),
+    kind: 'look',
+    text: `Your ${symbol} test, day ${days}: ${how}`,
+    detail: `Pretend money · ${fundPct === null ? `no price for the ${name}` : `test ${signed(pct)}, fund ${signed(fundPct)}`} · ${dayInWords(day)}`,
+    date: day,
+    action: { label: 'Open this test', href: `/track-record/trade/${encodeURIComponent(id)}` },
+  };
+}
+
+/**
+ * One row, however many came in: three pretend results must not push out a fact about real money. A result put away
+ * stays away, so a new one comes without it. When all are put away the row still stands for them, to be counted as such.
+ */
+function testRows(all: readonly TestResult[], putAway: NextInput['putAway']): NextRow[] {
+  const fresh = all.filter((result) => !putAway?.has(testKey(result)));
+  const results = fresh.length > 0 ? fresh : all;
+  const [newest] = results;
+  if (!newest) return [];
+  if (results.length === 1) return [testRow(newest)];
+  const names = results.slice(0, 3).map(({ symbol, days }) => `${symbol} day ${days}`).join(', ');
+  return [{
+    key: `test:${results.map(({ id, days }) => `${id}@${days}`).join(',')}`,
+    covers: results.map(testKey),
+    kind: 'look',
+    text: `${results.length} results are in from your pretend trades`,
+    detail: `Pretend money · ${names}${results.length > 3 ? ` and ${results.length - 3} more` : ''}`,
+    date: newest.day,
+    action: { label: 'Open your tests', href: '/track-record#pretend-trades' },
+  }];
+}
+
 /** Whether the calendar was read. A set with no dates in it at all is not a calendar with nothing on. */
 const calendarRead = (input: NextInput) => input.calendarSource === 'live' && !input.calendarUnavailable && input.events.length > 0;
 
@@ -382,6 +434,7 @@ export function nextRows(input: NextInput): NextRows {
   const all: NextRow[] = [
     ...(failed ? [failedRow(failed)] : []),
     ...(own ? reachedRows(input, false) : []),
+    ...(place === 'account' ? testRows(account?.testResults ?? [], input.putAway) : []),
     ...dated,
     ...(own ? doubtRows(input) : []),
     ...setupRows(input),
@@ -389,7 +442,7 @@ export function nextRows(input: NextInput): NextRows {
 
   const past = pastLimit(input);
   const here = all.filter((row) => !input.saidElsewhere?.has(row.key) && !input.saidElsewhere?.has(row.key.split(':')[0]!));
-  const kept = here.filter((row) => !input.putAway?.has(row.key));
+  const kept = here.filter((row) => !(row.covers ?? [row.key]).every((key) => input.putAway?.has(key)));
   const facts: [string, boolean][] = [
     ['your holdings', !input.unavailable],
     ['your watchlist', !input.unavailable],
@@ -399,6 +452,8 @@ export function nextRows(input: NextInput): NextRows {
       ? ([['your limits', !input.limitsUnread], ['your messages', account?.failedMessage != null], ['your Telegram connection', account?.telegramConnected != null], ['your setup answers', account?.setupDone != null]] as [string, boolean][])
       : []),
   ];
+  // Named only when it failed: most readers have no pretend trade, and nothing was checked for them.
+  if (place === 'account' && account?.testResults === null) facts.push(['your pretend trades', false]);
   const listed = (read: boolean) => (place === 'sample' ? [] : facts.filter(([, was]) => was === read).map(([name]) => name));
   const unread = listed(false);
   // What the figures leave out (a split still being read, two currencies, an undated price): a limit may have been passed unseen.
