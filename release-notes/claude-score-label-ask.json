@@ -1,7 +1,7 @@
 {
   "title": "Every score in Ask says what it is worth",
   "highlights": [
-    "An answer in Ask that gives a score now says under it that the score is a reading list, not a reason to buy, with a link to Track Record.",
+    "An answer in Ask that gives a score now says under it: \"A reading list: not yet shown to beat the average stock\", with a link to Track Record.",
     "So do the figures behind the score, on a stock's More page."
   ],
   "bump": "patch"
