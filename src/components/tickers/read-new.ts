@@ -1,9 +1,11 @@
 import { after } from 'next/server';
 import { cache } from 'react';
+import { readMoneyOnce } from '@/components/tickers/MoneyOnPage';
 import { resultsItem } from '@/components/tickers/results-item';
 import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
 import { readSourcedReasons } from '@/lib/ingestion/sourced-reasons';
 import { keptFilingIndex } from '@/lib/sec/filings-live';
+import { SCANNED_NAMES } from '@/lib/sec/names';
 import { keptQuarters, quartersAreDue, refreshQuarters } from '@/lib/sec/read';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -23,7 +25,7 @@ export const readNew = cache(async (symbol: string): Promise<readonly NewReason[
 
 /**
  * The name's latest results, from the accounts already kept, so the page never waits on SEC. When they are missing or a
- * day old they are read once the page has answered, and the next view has them.
+ * day old they are read once the page has answered, unless the page's own read of the accounts got there first.
  */
 const readResults = cache(async (symbol: string): Promise<NewItem | null> => {
   const [quarters, index] = await Promise.all([keptQuarters(symbol).catch(() => null), keptFilingIndex(symbol).catch(() => null)]);
@@ -36,3 +38,17 @@ export const readNewRows = cache(async (symbol: string): Promise<readonly NewIte
   const [reasons, results] = await Promise.all([readNew(symbol), readResults(symbol).catch(() => null)]);
   return whatIsNew(reasons, results);
 });
+
+/** True when none of the name's accounts were kept as this view began, so its results row may still come. Only a scanned name's are kept. */
+export const resultsMayCome = cache(async (symbol: string): Promise<boolean> =>
+  SCANNED_NAMES.some(([scanned]) => scanned === symbol.toUpperCase()) && (await keptQuarters(symbol).catch(() => null)) === null);
+
+/**
+ * The same rows once this view's own read of the accounts is back, the one "How it makes money" is drawn from: a first
+ * visit then has the results row too, and SEC is asked nothing more for it.
+ */
+export async function readRowsWithResults(symbol: string): Promise<readonly NewItem[]> {
+  await readMoneyOnce(symbol);
+  const [reasons, quarters, index] = await Promise.all([readNew(symbol), keptQuarters(symbol).catch(() => null), keptFilingIndex(symbol).catch(() => null)]);
+  return whatIsNew(reasons, resultsItem(quarters, index?.filings ?? [], new Date()));
+}

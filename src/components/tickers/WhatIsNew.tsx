@@ -1,6 +1,7 @@
+import { Suspense } from 'react';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
 import { dotsFor, readDoing } from '@/components/tickers/read-doing';
-import { readNewRows } from '@/components/tickers/read-new';
+import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { NewItem } from '@/components/tickers/what-is-new';
 
 /**
@@ -31,9 +32,18 @@ export function WhatIsNewCard({ items, numbers = {} }: { items: readonly NewItem
  * Reads the name's sourced items when the page is opened and draws the card. Nothing is stored. The read is
  * for US names; any other name has none. A read that does not come back gives no rows, so the card is left
  * out: the read does not say which of the two happened. When the daily closes do not come back the rows have no numbers.
+ * A name whose accounts were not kept shows its other rows at once, and its results join them when the page has read them.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
   const items = await readNewRows(symbol);
-  if (items.length === 0) return null;
-  return <WhatIsNewCard items={items} numbers={dotsFor(symbol, await readDoing(symbol), items).rows} />;
+  const more = await resultsMayCome(symbol);
+  if (items.length === 0 && !more) return null;
+  const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
+  const card = <WhatIsNewCard items={items} numbers={numbers} />;
+  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} /></Suspense> : card;
+}
+
+/** Results have no dot on the price line, so the other rows keep their numbers when it joins them. */
+async function WithResults({ symbol, numbers }: { symbol: string; numbers: Record<string, number> }) {
+  return <WhatIsNewCard items={await readRowsWithResults(symbol)} numbers={numbers} />;
 }

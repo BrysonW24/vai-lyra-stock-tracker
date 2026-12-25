@@ -44,20 +44,28 @@ describe('the numbers on the line and on the rows', () => {
 
   it('marks the five newest that have a place, and leaves the older rows without', () => {
     const items = whatIsNew(['2026-12-10', '2026-10-28', '2026-09-11', '2026-07-22', '2026-06-03', '2026-04-14'].map((day) => buy(day)));
-    // 28 Oct is too close to 10 Dec to have a dot of its own, and 22 Jul to 11 Sep: those rows carry the newer number.
-    expect(down(items)).toEqual([5, 5, 3, 3, 1, null]);
+    // 28 Oct is too close to 10 Dec to have a dot of its own, and 22 Jul to 11 Sep: those rows carry the newer one's number.
+    expect(down(items)).toEqual([3, 3, 2, 2, 1, null]);
   });
 
   it('dots too close to press apart share one, on the newest day and with its number, and both rows carry it', () => {
     const items = whatIsNew([buy('2026-12-10'), buy('2026-12-02', 330_000), award('2026-09-11')]);
-    expect(down(items)).toEqual([3, 3, 1]);
-    expect(numbered(items).dots.map((dot) => [dot.number, dot.session])).toEqual([[1, '2026-09-11'], [3, '2026-12-10']]);
+    expect(down(items)).toEqual([2, 2, 1]);
+    expect(numbered(items).dots.map((dot) => [dot.number, dot.session])).toEqual([[1, '2026-09-11'], [2, '2026-12-10']]);
+  });
+
+  it('numbers the dots from 1 with none left out, so two items on one dot are both 1', () => {
+    const items = whatIsNew([buy('2026-12-10'), award('2026-12-02')]);
+    expect(down(items)).toEqual([1, 1]);
+    expect(numbered(items).dots.map((dot) => dot.number)).toEqual([1]);
+    const many = numbered(whatIsNew(['2026-12-22', '2026-12-10', '2026-09-11', '2026-08-13', '2026-04-14'].map((day) => buy(day)))).dots;
+    expect(many.map((dot) => dot.number)).toEqual(many.map((_, place) => place + 1));
   });
 
   it('a third item far enough from the shared dot keeps its own, however near it is to the second', () => {
     // 10 Dec to 28 Oct is under 54 days of trading, and to 11 Sep is over: the second joins the first and the third does not.
     const items = whatIsNew([buy('2026-12-10'), buy('2026-10-28'), buy('2026-09-11')]);
-    expect(down(items)).toEqual([3, 3, 1]);
+    expect(down(items)).toEqual([2, 2, 1]);
   });
 
   it('leaves every two dots a full press area apart on the narrowest phone, on every span', () => {
