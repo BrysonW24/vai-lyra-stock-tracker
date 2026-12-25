@@ -96,6 +96,13 @@ describe('who is buying and selling', () => {
     expect(within(container).getByRole('img', { name: 'Filed Jan to Dec 2026: bought in Oct, sold in Dec' })).toBeTruthy();
   });
 
+  it('says the same footnote once when two people filed the same trade', async () => {
+    const trade = { side: 'bought' as const, filed: '2026-10-14', usd: 330_000, shares: 4_000, sharesNoPrice: 1_000, onPlan: false, sourceUrl: SEC };
+    await show({ insiders: { ...insiders, latest: [{ role: 'officer', ...trade }, { role: 'director', ...trade }] } });
+    expect(screen.getAllByRole('link', { name: /An officer bought|A director bought/ })).toHaveLength(2);
+    expect(screen.getAllByText('US$330k leaves out 1,000 shares with a price only in a footnote.')).toHaveLength(1);
+  });
+
   it('says so in one row, with no strip, when a year has no trades', async () => {
     await show({ insiders: { ...insiders, months: [], latest: [] } });
     expect(headings()).toEqual(['Who is buying and selling']);
