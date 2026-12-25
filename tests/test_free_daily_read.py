@@ -239,6 +239,20 @@ def test_main_reports_the_apps_reason_and_fails_when_the_facts_or_the_publish_ar
     assert code == 1 and len(published.calls) == 1 and "refused the read: facts_mismatch (status 409)" in caplog.text
 
 
+def test_a_read_kept_only_in_the_apps_saved_copy_is_published_once_and_still_fails_the_run(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    reported, captured = [], []
+    monkeypatch.setattr(fdr, "report", lambda score, **_kw: reported.append(score))
+    monkeypatch.setattr(fdr, "capture_read", lambda read, score, *, kept_by_app: captured.append(kept_by_app))
+    saved = Published(answer={"ok": True, "session": "2026-11-05", "prose": True, "rehearsal": False, "savedOnly": True})
+    code, _fetch, published = _run(monkeypatch, publish=saved, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+    # Readers have the read, scored and kept like any other, and the run is red so the fault is seen.
+    assert code == 1 and len(published.calls) == 1
+    assert len(reported) == 1 and captured == [True]
+    assert "published for session 2026-11-05" in caplog.text
+    assert [record.levelname for record in caplog.records if "saved copy" in record.message] == ["ERROR"]
+
+
 def test_main_fails_when_the_rows_do_not_make_a_session(monkeypatch, caplog):
     caplog.set_level(logging.ERROR)
     empty = Facts(session="2026-11-05", rows=[{"symbol": "NVDA", "category": "ai_infrastructure", "stock_signals": [], "stock_candles": []}], hash=FACTS.hash, listed=10, published=False)
