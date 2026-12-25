@@ -25,6 +25,7 @@ import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { localDayIso } from '@/lib/local-day';
 import { exchangeOf } from '@/lib/market-calendar';
 import { ROUND_TRIP_COST_PCT, SCORE_CHANGED_ON, STRETCH_DAYS, countedOnce, oncePerStretch, testScore, type PassMark, type ScoreTestRow } from '@/lib/score-test';
+import { firstCountMark } from '@/lib/score-verdict';
 import { MIN_SAMPLE_FOR_CONFIDENCE, type Horizon } from '@/lib/track-record';
 import { tradingDayAfter } from '@/lib/trading/pretend-trades';
 
@@ -98,11 +99,11 @@ export interface PicksProof {
   few: boolean;
   /** The market test's own verdict, over 20 days. */
   mark: PassMark;
-  /** The verdict under the way setups were first counted, which score-test.ts reports beside `mark` always. It decides nothing here. Null with no rows. */
+  /** The verdict under the way setups were first counted. When it differs from `mark` the page must say so, with any claim and without one. Null when the test gave none. */
   firstMark: PassMark | null;
-  /** True only when that test has passed, and only over the 20 days it is about. While false, no words may say the picks beat the fund. */
+  /** True only when that test has passed, and only over the 20 days it is about. While false, no words may say the picks beat the fund. While true, a different `firstMark` is said in the same breath as the claim. */
   mayClaim: boolean;
-  /** The average scanned stock beat the fund too, so a lead here is the list's and not the score's. */
+  /** Over 20 days, whichever horizon this is: the average scanned stock beat the fund too, so a lead over 20 days is the list's and not the score's. */
   listBeatFund: boolean;
 }
 
@@ -115,7 +116,7 @@ const ideaOf = (row: RaisedFlag): ProofIdea => ({ symbol: row.symbol!, day: dayO
 function unsaved(raised: readonly RaisedFlag[], ideas: readonly ScoreTestRow[], from: number, restartedOn: string | null): RaisedFlag[] {
   const since = restartedOn ? Date.parse(restartedOn) : -Infinity;
   const strong = raised.filter((row) => row.symbol && row.signal_status === STRONG && timeOf(row) >= since);
-  const start = Number.isFinite(from) ? from : Math.min(...strong.map(timeOf));
+  const start = Number.isFinite(from) ? from : strong.reduce((first, row) => Math.min(first, timeOf(row)), Infinity);
   const key = (row: RaisedFlag) => `${row.symbol}|${Math.floor((timeOf(row) - start) / (STRETCH_DAYS * DAY_MS))}`;
   const saved = new Set(ideas.map(key));
   const blank = { return_1d: null, return_5d: null, return_20d: null, return_60d: null };
@@ -187,7 +188,7 @@ export function picksProof(
     beatFund: finished.filter((one) => one.pickPct > one.fundPct).length,
     few: finished.length < MIN_SAMPLE_FOR_CONFIDENCE,
     mark: test.passMark,
-    firstMark: test.firstCounting?.passMark ?? null,
+    firstMark: firstCountMark(test),
     mayClaim: test.passMark === 'passed' && horizon === '20d',
     listBeatFund: test.listBeatFund,
   };

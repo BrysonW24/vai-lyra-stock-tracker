@@ -143,6 +143,13 @@ describe('what may be claimed', () => {
   it('gives the first counting\'s verdict beside it, and claims nothing from that one alone', () => {
     const rows = run(3);
     expect(picksProof(rows, { now: LATER }).firstMark).toBe(testScore(rows).firstCounting!.passMark);
+    // Every stock back ten days later, in the same four weeks, and well behind: counted at first, not counted now.
+    const back = Array.from({ length: 8 }, (_, spell) => {
+      const held = spell % 2 ? -5 : 5;
+      return Array.from({ length: 5 }, (_, i) => idea(`S${spell}N${i}`, spell * 28 + i + 10, held - 9, held));
+    }).flat();
+    const differ = picksProof([...rows, ...back], { now: LATER });
+    expect(differ).toMatchObject({ ideas: 40, mark: 'passed', firstMark: 'not_passed', mayClaim: true });
     // One stock flagged again after nine days off the list: two setups as first counted, one now.
     const again = [idea('AAA', 0, 5), idea('AAA', 9, 5)];
     expect(testScore(again).firstCounting!.setups).toBe(2);
