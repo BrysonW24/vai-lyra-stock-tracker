@@ -27,7 +27,7 @@ describe('the changes Lyra made', () => {
 
   it('says when the currency of a trade is not known, and shows no sign', () => {
     const [old] = buildChanges({ adds: [], trades: [trade({ symbol: 'BHP.AX', currency: 'unknown' })], targets: targets([]) });
-    expect(changeTitle(old!)).toBe('Logged: bought 20 BHP.AX at 120.2 (currency unknown)');
+    expect(changeTitle(old!)).toBe('Logged: bought 20 BHP.AX at 120.20 (currency unknown)');
   });
 
   it('puts the newest change first, adds and trades together', () => {

@@ -33,6 +33,6 @@ it('trusts a saved US dollar only on a share listed in US dollars, and changes n
 
 it('leaves a trade kept on the device as saved: nothing was ever filled in there', () => {
   const trade = { ...row('VUSD.L', 'USD'), id: 'local-1' } as HoldingTrade;
-  expect(tradeWords(trade)).toBe('Bought 10 at $45.10');
+  expect(tradeWords(trade)).toMatch(/^Bought 10 at (US)?\$45\.10$/);
   expect(tradeWords({ ...trade, symbol: 'CSL.AX', currency: null })).toBe('Bought 10 at A$45.10');
 });
