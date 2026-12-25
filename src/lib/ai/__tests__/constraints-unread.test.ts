@@ -5,6 +5,7 @@ const db = vi.hoisted(() => ({
   user: { id: 'u1' } as { id: string } | null,
   signInError: null as unknown,
   rows: {} as Record<string, { data: unknown; error: unknown }>,
+  goal: null as { data: unknown; error: unknown } | null,
   throws: false,
 }));
 vi.mock('@/lib/supabase/server', () => ({
@@ -12,7 +13,7 @@ vi.mock('@/lib/supabase/server', () => ({
     if (db.throws) throw new Error('unreachable');
     return {
       auth: { getUser: async () => ({ data: { user: db.user }, error: db.signInError }) },
-      from: (table: string) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => db.rows[table] ?? { data: null, error: null } }) }) }),
+      from: (table: string) => ({ select: (columns: string) => ({ eq: () => ({ maybeSingle: async () => (columns === 'goal_target_amount' ? db.goal : null) ?? db.rows[table] ?? { data: null, error: null } }) }) }),
     };
   },
 }));
@@ -24,6 +25,7 @@ beforeEach(() => {
   db.user = { id: 'u1' };
   db.signInError = null;
   db.throws = false;
+  db.goal = null;
   db.rows = { operator_profiles: { data: { cash_available: 5000 }, error: null }, profiles: { data: { base_currency: 'AUD' }, error: null } };
 });
 
@@ -44,6 +46,15 @@ describe('getUserConstraints', () => {
   it('is marked when only the currency could not be read, and keeps the rest', async () => {
     db.rows.profiles = DOWN;
     expect(await getUserConstraints()).toMatchObject({ unread: true, cashAvailable: 5000 });
+  });
+
+  it('says when only the dollar goal could not be read, and not when the database has no column for it', async () => {
+    db.goal = DOWN;
+    const own = await getUserConstraints();
+    expect(own).toMatchObject({ goalUnread: true, cashAvailable: 5000 });
+    expect(own?.unread).toBeUndefined();
+    db.goal = { data: null, error: { code: '42703', message: 'no such column' } };
+    expect((await getUserConstraints())?.goalUnread).toBeUndefined();
   });
 
   it('is not marked for a reader who saved no currency, one with no settings, or nobody', async () => {

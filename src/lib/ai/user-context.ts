@@ -41,9 +41,13 @@ export interface UserConstraints {
    * for it again. Whatever was read is still here. Null is someone with nothing saved, or nobody signed in.
    */
   unread?: boolean;
+  /** The dollar goal kept with the settings could not be read: never "no goal". A database without the column is not this. */
+  goalUnread?: boolean;
 }
 
 const UNREAD: UserConstraints = { unread: true };
+/** Postgres and PostgREST's ways of saying a column is not there. */
+const NO_COLUMN = new Set(['42703', 'PGRST204']);
 
 // Columns present since the onboarding baseline (migrations 003 + 022). Every one is guaranteed on
 // any project that has run the base schema, so this select can never 400 on a missing column.
@@ -79,7 +83,7 @@ export async function getUserConstraints(): Promise<UserConstraints | null> {
     // Best-effort optional columns (e.g. goal_target_amount from migration 037). A project that has
     // not applied the migration simply returns no value here - the rest of the profile is unaffected.
     let goalTargetAmount: number | null = null;
-    const { data: optional } = await supabase
+    const { data: optional, error: optionalError } = await supabase
       .from('operator_profiles')
       .select(OPTIONAL_PROFILE_COLUMNS.join(', '))
       .eq('user_id', user.id)
@@ -98,6 +102,7 @@ export async function getUserConstraints(): Promise<UserConstraints | null> {
     return {
       fromProfile: true,
       ...(profileError ? { unread: true } : {}),
+      ...(optionalError && !NO_COLUMN.has(optionalError.code) ? { goalUnread: true } : {}),
       experienceLevel: (row.experience_level as string) ?? undefined,
       investingStyle: (row.investing_style as string) ?? undefined,
       preferredTimeframe: (row.preferred_timeframe as string) ?? undefined,
