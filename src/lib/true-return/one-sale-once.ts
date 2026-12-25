@@ -32,6 +32,8 @@ const DAYS_APART = 4;
 const PRICE_APART = 0.02;
 /** A count and price restated after a share split come to the same money, but for the rounding of the price. */
 const WORTH_APART = 0.002;
+/** Past this many tokens a further split of the same order is no longer followed part by part. */
+const MOST_TOKENS = 2000;
 /** How many ways to add up a day's sales are tried for one order. */
 const MOST_TRIES = 5000;
 
@@ -58,10 +60,14 @@ interface Seen<T> {
   facts: Facts;
   typed: boolean;
   /**
-   * The counted sales it stands for, one token each, or a token for each part of one. A sale set aside stands for the
-   * one that counts, so what is like either is a repeat, and one record repeats a token once.
+   * What it stands for: a token for each counted sale, or for each piece of one that another record split. A sale set
+   * aside stands for the ones that count, so what is like either is a repeat, and one record repeats a token once.
    */
   tokens: Set<number>;
+  /** Not a repeat of one saved later. */
+  counts: boolean;
+  /** Set aside, or stood for, as a piece of an order that two records split differently. */
+  split: boolean;
 }
 
 const figuresAgree = (a: number, b: number, asWritten: string, other: string) => Math.abs(a - b) < 0.006 && roundsTo(asWritten, other);
@@ -96,22 +102,34 @@ function likeness<T extends ListedSale>(older: Seen<T>, newer: Seen<T>): number 
   return a.day === b.day || (count && near) || (price && soldBefore(older, newer)) ? 1 : 0;
 }
 
-/** The sales of one day that add up to this one order, at about its price. Null when none do. */
-function partsOf<T extends ListedSale>(whole: Seen<T>, sales: Seen<T>[]): Seen<T>[] | null {
+/** How far the price of these together is from this one, as a part of it. */
+const priceApart = (paid: number, { shares, each }: Pick<Facts, 'shares' | 'each'>) => Math.abs(paid / (shares * each) - 1);
+/** A sale and an edit of it are one, and so never two parts of an order. */
+const allApart = <T extends ListedSale>(sales: Seen<T>[]) => {
+  const tokens = sales.flatMap((sale) => [...sale.tokens]);
+  return new Set(tokens).size === tokens.length;
+};
+const together = <T extends ListedSale>(sales: Seen<T>[]) => {
+  const shares = sales.reduce((sum, { facts }) => sum + facts.shares, 0);
+  return { shares, each: sales.reduce((sum, { facts }) => sum + facts.shares * facts.each, 0) / shares };
+};
+const byDay = <T extends ListedSale>(sales: Seen<T>[]) => {
   const days = new Map<number, Seen<T>[]>();
-  for (const sale of sales) if (sale.facts.shares < whole.facts.shares) days.set(sale.facts.day, [...(days.get(sale.facts.day) ?? []), sale]);
+  for (const sale of sales) days.set(sale.facts.day, [...(days.get(sale.facts.day) ?? []), sale]);
+  return [...days.values()];
+};
+
+/** The sales of one day that add up to this one order, at about its price. Null when none do. */
+function partsOf<T extends ListedSale>(whole: Pick<Facts, 'shares' | 'each'>, sales: Seen<T>[]): Seen<T>[] | null {
   const best = { parts: null as Seen<T>[] | null, apart: PRICE_APART };
-  for (const day of days.values()) {
+  for (const day of byDay(sales.filter(({ facts }) => facts.shares < whole.shares))) {
     day.sort((a, b) => b.facts.shares - a.facts.shares);
     const rest = day.map((_, i) => day.slice(i).reduce((sum, { facts }) => sum + facts.shares, 0));
     let tries = 0;
     const add = (from: number, need: number, paid: number, parts: Seen<T>[]) => {
       if (Math.abs(need) < 0.006 && parts.length > 1) {
-        // A sale and an edit of it are not two parts.
-        const tokens = parts.flatMap((part) => [...part.tokens]);
-        if (new Set(tokens).size < tokens.length) return;
-        const apart = Math.abs(paid / (whole.facts.shares * whole.facts.each) - 1);
-        if (apart <= best.apart) Object.assign(best, { parts, apart });
+        const apart = priceApart(paid, whole);
+        if (apart <= best.apart && allApart(parts)) Object.assign(best, { parts, apart });
         return;
       }
       for (let i = from; i < day.length && rest[i] > need - 0.006 && tries < MOST_TRIES; i += 1) {
@@ -120,7 +138,7 @@ function partsOf<T extends ListedSale>(whole: Seen<T>, sales: Seen<T>[]): Seen<T
         if (shares < need + 0.006) add(i + 1, need - shares, paid + shares * each, [...parts, day[i]]);
       }
     };
-    add(0, whole.facts.shares, 0, []);
+    add(0, whole.shares, 0, []);
   }
   return best.parts;
 }
@@ -136,8 +154,12 @@ interface Compared<T> {
   unlike: number;
 }
 
-/** One record against those saved after it. `partsFirst`: orders in parts are looked for before looser pairs. */
-function compared<T extends ListedSale>(before: Seen<T>[], own: Seen<T>[], from: number, partsFirst: boolean): Compared<T> {
+type Pass = 'pairs' | 'days' | 'parts';
+/** The ways one record is read, the most careful first. The one that explains more of it is taken: see `repeatsOfShare`. */
+const READINGS: Pass[][] = [['days', 'parts', 'pairs'], ['pairs', 'days', 'parts'], ['parts', 'pairs', 'days']];
+
+/** One record against those saved after it. The surest pairs are always made first, and the loosest last. */
+function compared<T extends ListedSale>(before: Seen<T>[], own: Seen<T>[], from: number, passes: Pass[]): Compared<T> {
   const copy = (sales: Seen<T>[]) => sales.map((sale) => ({ ...sale, tokens: new Set(sale.tokens) }));
   const seen = copy(before);
   const record = copy(own);
@@ -150,6 +172,7 @@ function compared<T extends ListedSale>(before: Seen<T>[], own: Seen<T>[], from:
   const mark = (repeat: Repeat, older: Seen<T>, tokens: Set<number>) => {
     repeats.set(older.sale, repeat);
     older.tokens = tokens;
+    older.counts = false;
     for (const token of tokens) taken.add(token);
     left = left.filter((sale) => sale !== older);
   };
@@ -158,21 +181,56 @@ function compared<T extends ListedSale>(before: Seen<T>[], own: Seen<T>[], from:
     if (same) mark('same', sale, new Set(same.tokens));
   }
 
+  /** These sales of the record are, together, those sales: each token is split so that each has a piece of every one. */
+  const tie = (older: Seen<T>[], newer: Seen<T>[]) => {
+    for (const sale of [...older, ...newer]) sale.split = true;
+    const all = [...new Set(newer.flatMap(({ tokens }) => [...tokens]))];
+    if (older.length === 1 || all.length * older.length > MOST_TOKENS) {
+      for (const sale of older) mark('perhaps', sale, new Set(all));
+      return;
+    }
+    const own = older.map((_, i) => (i === 0 ? all : all.map(() => (last += 1))));
+    const pieces = new Map(all.map((token, i) => [token, own.map((tokens) => tokens[i])]));
+    for (const { tokens } of seen) for (const token of [...tokens]) for (const piece of pieces.get(token) ?? []) tokens.add(piece);
+    older.forEach((sale, i) => mark('perhaps', sale, new Set(own[i])));
+  };
+  const canBe = (older: Seen<T>[], newer: Seen<T>[]) => older.every((a) => newer.every((b) => !twoNumbers(a, b) && daysAgree(a, b)));
+
+  /** Two records that split a day's orders differently: all that one has left of the day is all, or some, of the other's. */
+  const inDays = () => {
+    // Two saved sales that are the same in all three were both in one file, so neither is a piece of the other.
+    const twins = (a: Seen<T>, sales: Seen<T>[]) => !a.typed && sales.some((b) => !b.typed && b.sale.fingerprint.replace(/\d+$/, '') === a.sale.fingerprint.replace(/\d+$/, ''));
+    const counted = seen.filter(({ counts }) => counts);
+    const saves = [...new Set(seen.map(({ sale }) => sale.savedAt))].map((save) => seen.filter(({ sale }) => sale.savedAt === save));
+    for (const list of [counted, ...saves]) {
+      for (const all of byDay(list)) {
+        for (const day of byDay(left)) {
+          const newer = all.filter((sale) => ![...sale.tokens].some((token) => taken.has(token)) && !twins(sale, day));
+          const older = day.filter((sale) => left.includes(sale) && !twins(sale, all));
+          if (!newer.length || !older.length || newer.length + older.length < 3 || !allApart(newer)) continue;
+          const [was, is] = [together(older), together(newer)];
+          if (Math.abs(was.shares - is.shares) < 0.006) {
+            if (canBe(older, newer) && priceApart(was.shares * was.each, is) <= PRICE_APART) tie(older, newer);
+            continue;
+          }
+          const some = was.shares > is.shares
+            ? partsOf(is, older.filter((sale) => canBe([sale], newer)))
+            : partsOf(was, free().filter((sale) => canBe(older, [sale]) && !twins(sale, day)));
+          if (some) tie(...((was.shares > is.shares ? [some, newer] : [older, some]) as [Seen<T>[], Seen<T>[]]));
+        }
+      }
+    }
+  };
+
   const inParts = () => {
     for (const whole of left) {
-      const parts = partsOf(whole, free().filter((part) => !twoNumbers(whole, part) && daysAgree(whole, part)));
-      if (parts) mark('perhaps', whole, new Set(parts.flatMap(({ tokens }) => [...tokens])));
+      const parts = partsOf(whole.facts, free().filter((part) => canBe([whole], [part])));
+      if (parts) tie([whole], parts);
     }
     for (const whole of free()) {
       if ([...whole.tokens].some((token) => taken.has(token))) continue;
-      const parts = partsOf(whole, left.filter((part) => !twoNumbers(part, whole) && daysAgree(part, whole)));
-      if (!parts) continue;
-      const [token] = whole.tokens;
-      const splits = whole.tokens.size === 1;
-      // One token for each part, in every sale that stands for the whole, so that a third record can repeat each.
-      const each = parts.map((_, i) => (i === 0 ? token : (last += 1)));
-      if (splits) for (const { tokens } of seen) if (tokens.has(token)) each.forEach((part) => tokens.add(part));
-      parts.forEach((part, i) => mark('perhaps', part, splits ? new Set([each[i]]) : new Set(whole.tokens)));
+      const parts = partsOf(whole.facts, left.filter((part) => canBe([part], [whole])));
+      if (parts) tie(parts, [whole]);
     }
   };
 
@@ -202,13 +260,46 @@ function compared<T extends ListedSale>(before: Seen<T>[], own: Seen<T>[], from:
   };
   // The surest first, so that a looser match does not use one up.
   pairUp(3);
-  if (partsFirst) inParts();
-  pairUp(2);
-  if (!partsFirst) inParts();
+  for (const pass of passes) {
+    if (pass === 'pairs') pairUp(2);
+    else if (pass === 'days') inDays();
+    else inParts();
+  }
   pairUp(1);
   const unlike = left.reduce((sum, { facts }) => sum + facts.shares, 0);
   for (const { tokens } of left) tokens.add((last += 1));
   return { seen, record, repeats, last, unlike };
+}
+
+/**
+ * A sale kept from an earlier file is not kept again from a later one, so what a later file kept can be less than it
+ * listed. With three or more records that split one order differently, the pieces may then not add up, and too much
+ * would count. No record lists more than was sold, so there the fullest one alone counts, the last saved of equals.
+ */
+function fullestOnly<T extends ListedSale>(seen: Seen<T>[], out: Map<T, Repeat>): void {
+  for (const day of byDay(seen)) {
+    day.sort((a, b) => a.facts.each - b.facts.each);
+    const prices: Seen<T>[][] = [];
+    for (const sale of day) {
+      const near = prices[prices.length - 1];
+      if (near && sale.facts.each <= near[near.length - 1].facts.each * (1 + PRICE_APART)) near.push(sale);
+      else prices.push([sale]);
+    }
+    for (const order of prices) {
+      const records = new Map<string, Seen<T>[]>();
+      for (const one of order) records.set(one.sale.savedAt ?? '', [...(records.get(one.sale.savedAt ?? '') ?? []), one]);
+      if (records.size < 3 || !order.some(({ split }) => split) || order.some(({ sale }) => sale.tradeNumber !== null)) continue;
+      const [[, fullest]] = [...records].sort(([a, x], [b, y]) => {
+        const more = together(y).shares - together(x).shares;
+        return Math.abs(more) < 0.006 ? b.localeCompare(a) : more;
+      });
+      if (together(order.filter(({ sale }) => !out.has(sale))).shares < together(fullest).shares + 0.006) continue;
+      for (const one of order) {
+        if (fullest.includes(one)) out.delete(one.sale);
+        else if (!out.has(one.sale)) out.set(one.sale, 'perhaps');
+      }
+    }
+  }
 }
 
 /** The sales of one share that are, or may be, listed already. */
@@ -216,7 +307,7 @@ function repeatsOfShare<T extends ListedSale>(sales: { sale: T; facts: Facts }[]
   const records = new Map<string, Seen<T>[]>();
   for (const { sale, facts } of sales) {
     const record = sale.savedAt ?? '';
-    records.set(record, [...(records.get(record) ?? []), { sale, facts, typed: sale.savedAt === null, tokens: new Set() }]);
+    records.set(record, [...(records.get(record) ?? []), { sale, facts, typed: sale.savedAt === null, tokens: new Set(), counts: true, split: false }]);
   }
   let seen: Seen<T>[] = [];
   let last = 0;
@@ -224,13 +315,17 @@ function repeatsOfShare<T extends ListedSale>(sales: { sale: T; facts: Facts }[]
   for (const [, record] of [...records].sort(([a], [b]) => b.localeCompare(a))) {
     // Two edited sales can add up to a third by chance, and a part can have its order's price. The reading that explains
     // more of the record is the one taken.
-    const inParts = compared(seen, record, last, true);
-    const inPairs = inParts.unlike > 0 ? compared(seen, record, last, false) : inParts;
-    const best = inPairs.unlike < inParts.unlike ? inPairs : inParts;
+    let best = compared(seen, record, last, READINGS[0]);
+    for (const passes of READINGS.slice(1)) {
+      if (best.unlike === 0) break;
+      const other = compared(seen, record, last, passes);
+      if (other.unlike < best.unlike - 1e-6) best = other;
+    }
     for (const [sale, repeat] of best.repeats) out.set(sale, repeat);
     seen = [...best.seen, ...best.record];
     last = best.last;
   }
+  fullestOnly(seen, out);
 }
 
 /** The sales that are, or may be, listed already. A sale that is in the answer is not counted. */

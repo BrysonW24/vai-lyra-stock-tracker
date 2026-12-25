@@ -216,6 +216,30 @@ describe('a whole order and its parts', () => {
     }
   });
 
+  const split = (...shares: number[]) => shares.map((count) => sale({ shares: count }));
+  const sum = (answer: ReturnType<typeof soldFromLots>) => counted(answer).reduce((total, [, shares]) => total + Number(shares), 0);
+
+  it.each<[string, FileSale[][]]>([
+    ['no part the same', [split(52, 115, 8), split(27, 148)]],
+    ['one part the same', [split(52, 115, 8), split(8, 27, 140)]],
+    ['three files', [split(52, 115, 8), split(27, 148), split(100, 75)]],
+    ['three files, the last as the first', [split(52, 115, 8), split(27, 148), split(52, 115, 8)]],
+    ['three files, a part of the first again in the second', [split(3, 172), split(1, 3, 171), split(175)]],
+    ['five files', [split(52, 115, 8), split(27, 148), split(175), split(60, 60, 55), split(1, 174)]],
+  ])('counts an order once when each file splits it its own way: %s', (_what, files) => {
+    expect(sum(read(saved(...files)))).toBe(175);
+  });
+
+  it('counts an order once when it was typed the way an older file splits it', () => {
+    const byHand = typed([52, 115, 8].map((shares) => ({ shares, price: 150, on: '2026-05-04' })), 200);
+    expect(sum(all(byHand, saved(split(52, 115, 8), split(27, 148))))).toBe(175);
+  });
+
+  it('counts another sale of the day beside an order the two files split differently', () => {
+    expect(sum(read(saved([...split(52, 115, 8), other], [...split(27, 148), other])))).toBe(195);
+    expect(sum(read(saved(split(52, 115, 8), [...split(27, 148), other])))).toBe(195);
+  });
+
   it('does not take sales for parts when their prices do not come to the order\'s', () => {
     expect(sharesOf(read(saved([sale(whole)], [sale({ shares: 60, price: 190 }), sale({ shares: 40, price: 195 })])))).toEqual([100, 40, 60]);
   });
