@@ -33,6 +33,23 @@ const footLines = () => [...document.querySelectorAll('footer p > span')].map((l
 const sub = () => plain(document.querySelector('section h1 ~ p')?.textContent);
 const radioText = (name: RegExp) => screen.getByRole('radio', { name }).textContent;
 
+describe('the strip that says answers are kept on this device', () => {
+  it('is inside the column that is one screen tall, so the last button keeps the space under it', () => {
+    const state: OnboardingState = { ...createInitialOnboardingState('full_setup'), firstQuestion: 0 };
+    const { container } = render(
+      <FirstAnswers state={state} update={() => {}} held={null} busy={false} device error={null} visitor
+        notice={<p data-strip>You are not signed in.</p>} back={() => {}} finish={() => {}} skipSetup={() => {}} />,
+    );
+    const column = container.querySelector('[data-setup-column]');
+    expect(column?.className).toContain('min-h-[100dvh]');
+    expect(column?.querySelector('[data-strip]')).not.toBeNull();
+    // Nothing of it is left above the column, where it added its height to the page.
+    expect(container.querySelector('main')?.firstElementChild?.querySelector('[data-setup-column]')).toBe(column);
+    // It comes before the question's header.
+    expect(column?.firstElementChild?.querySelector('[data-strip]')).not.toBeNull();
+  });
+});
+
 describe('the muted line sits only where the render draws one', () => {
   it('the first question: "Saved on this device" on Solo, with no Skip setup', () => {
     at(0);
