@@ -151,7 +151,7 @@ describe('How markets behave, 6 to 10, as written', () => {
 
   it('says "most" of the funds and gives no figure: no scorecard could be read at its publisher', () => {
     for (const line of wordsOf(funds)) expect(line, line).not.toMatch(/\d/);
-    expect(pictureCard(funds).picture.caption).toBe('Made-up dots that show the shape, not a count');
+    expect(pictureCard(funds).picture.caption).toBe('Made-up dots that show the shape, not a count, and no study is quoted');
     // The picture agrees with the headline: more dots under the index line than over it, and none on it.
     const level = lines(funds)[0]![0]![1];
     const [ahead, behind] = [dots(funds, 'one'), dots(funds, 'quiet')];

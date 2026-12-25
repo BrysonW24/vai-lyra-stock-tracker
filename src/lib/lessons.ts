@@ -1211,7 +1211,7 @@ export const TRACKS: Track[] = [
               kind: 'sketch',
               label: 'A line for the index, with a few dots above it for funds that beat it and most dots below it for funds that trailed it',
               // "Most" is said, never counted: no scorecard of funds could be read at its publisher.
-              caption: 'Made-up dots that show the shape, not a count',
+              caption: 'Made-up dots that show the shape, not a count, and no study is quoted',
               size: [256, 168],
               parts: [
                 { line: '0,51 256,51', ink: 'ink', thick: 1.5 },
