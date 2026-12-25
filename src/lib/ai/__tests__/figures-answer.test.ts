@@ -10,7 +10,7 @@ import type { DailyBrief } from '@/lib/daily-brief';
 import { FIGURES_ONLY_CLOSE, FIGURES_ONLY_LEADS, figuresOnlyAnswer } from '../figures-answer';
 
 const signal = (symbol: string, score: number, extra: Partial<SignalRow> = {}): SignalRow =>
-  ({ symbol, score, scoreDelta: 6, status: 'strong_setup', priceChange1d: -4.4, rsi: 41.2, volumeRatio: 1.34, ...extra }) as SignalRow;
+  ({ symbol, score, scoreDelta: 6, status: 'strong_setup', priceChange1d: -4.4, rsi: 41.2, volumeRatio: 1.34, scoredDay: '2026-12-10', priceDay: '2026-12-11', ...extra }) as SignalRow;
 
 const DATA = {
   signals: [signal('NVDA', 82), signal('AMD', 48, { status: 'weakening', scoreDelta: -37, priceChange1d: -17.3 }), signal('CRWD', 91, { status: 'strong_setup' }), signal('MSFT', 60, { status: 'watchlist_setup' })],
@@ -33,15 +33,20 @@ describe('figuresOnlyAnswer', () => {
     const answer = figuresOnlyAnswer('How are NVDA and AMD looking after that fall?', DATA, BRIEF);
     expect(answer.split('\n')).toEqual([
       FIGURES_ONLY_LEADS.used_up,
-      '- NVDA: score 82 (+6), strong setup, -4.4% on the day, RSI 41, volume 1.34x',
-      '- AMD: score 48 (-37), weakening, -17.3% on the day, RSI 41, volume 1.34x',
+      '- NVDA: score 82 (+6), strong setup, -4.4% on Fri 11 Dec, RSI 41, volume 1.34x, scored at the Thu 10 Dec close',
+      '- AMD: score 48 (-37), weakening, -17.3% on Fri 11 Dec, RSI 41, volume 1.34x, scored at the Thu 10 Dec close',
       FIGURES_ONLY_CLOSE,
     ]);
   });
 
   it("says a day's move was not read, never +0.0%", () => {
     const unread = { ...DATA, signals: DATA.signals.map((signal) => (signal.symbol === 'NVDA' ? { ...signal, priceChange1d: Number.NaN } : signal)) };
-    expect(figuresOnlyAnswer('How is NVDA looking?', unread, BRIEF)).toContain("- NVDA: score 82 (+6), strong setup, day's move not read, RSI 41, volume 1.34x");
+    expect(figuresOnlyAnswer('How is NVDA looking?', unread, BRIEF)).toContain("- NVDA: score 82 (+6), strong setup, day's move not read, RSI 41, volume 1.34x, scored at the Thu 10 Dec close");
+  });
+
+  it('gives the price and the score a day each, and says so when one is not known', () => {
+    const undated = { ...DATA, signals: [signal('NVDA', 82, { scoredDay: null, priceDay: null })] } as DashboardData;
+    expect(figuresOnlyAnswer('How is NVDA looking?', undated, BRIEF)).toContain('-4.4% on a day not known, RSI 41, volume 1.34x, the day of the score not known');
   });
 
   it('says why there is no written answer: used up is not the same as unavailable', () => {

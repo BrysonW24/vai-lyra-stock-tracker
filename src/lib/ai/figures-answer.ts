@@ -23,7 +23,9 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { DailyBrief } from '@/lib/daily-brief';
 import { extractSymbols } from '@/lib/ai/question-signals';
 import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
-import { changeText, isKnown, scoreText } from '@/lib/score-words';
+import { dayLabel } from '@/lib/local-day';
+import { exchangeDayOf } from '@/lib/price-as-of';
+import { changeText, isKnown, scoredAtWords, scoreText } from '@/lib/score-words';
 
 const STATUS_WORDS: Record<string, string> = {
   strong_setup: 'strong setup',
@@ -60,9 +62,12 @@ export const FIGURES_ONLY_CLOSE = 'Ask again in a few minutes for a written answ
 
 function signalLine(signal: SignalRow): string {
   const status = STATUS_WORDS[signal.status] ?? signal.status.replace(/_/g, ' ');
+  // Two days, since a price can be newer than the bar its score was read from.
+  const moved = exchangeDayOf(signal);
+  const scored = scoredAtWords(signal.scoredDay ?? signal.scoredThrough);
   return (
     `- ${signal.symbol}: ${isKnown(signal.score) ? `score ${scoreText(signal.score)} (${changeText(signal.scoreDelta, signal.score)})` : 'no score yet'}, ${status}, ` +
-    `${isKnown(signal.priceChange1d) ? `${formatSignedPercent(signal.priceChange1d)} on the day` : "day's move not read"}, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}`
+    `${isKnown(signal.priceChange1d) ? `${formatSignedPercent(signal.priceChange1d)} on ${moved ? dayLabel(moved) : 'a day not known'}` : "day's move not read"}, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}, ${scored ? `scored ${scored[0]!.toLowerCase()}${scored.slice(1)}` : 'the day of the score not known'}`
   );
 }
 
