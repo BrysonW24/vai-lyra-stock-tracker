@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { LogoTile } from '@/components/LogoTile';
 import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { PageHeader, Segmented } from '@/components/ScreenKitForms';
-import { endedListing } from '@/lib/ended-listings';
+import { endedListing, type EndedListing } from '@/lib/ended-listings';
 import { roundsToNothing } from '@/lib/format';
 import { exchangeOf } from '@/lib/market-calendar';
 import type { FinishedIdea, PicksProof, ProofIdea, RunningIdea } from '@/lib/picks-proof';
@@ -55,6 +55,12 @@ function FinishedRow({ idea, year }: { idea: FinishedIdea; year: string }) {
   );
 }
 
+/** "Bought by Skyworks on 5 Oct 2026", from the listing's own short words. */
+function whatHappened({ short, ended }: EndedListing): string {
+  const on = dayWords(ended);
+  return short.replace(`, ${on}`, ` on ${on}`);
+}
+
 /**
  * "Bought by Skyworks on 5 Oct 2026, so it has no price after 20 days", where contracts/ended-listings.json holds what
  * happened and it happened inside the idea's own 20 trading days. Otherwise the plain words: a stock whose days were
@@ -64,8 +70,13 @@ function whyNoPrice({ symbol, day }: ProofIdea, plain: string): string {
   const listing = endedListing(symbol);
   const last = tradingDayAfter(day, 20, exchangeOf(symbol));
   if (!listing || last === null || listing.ended <= day || listing.ended > last) return plain;
-  const on = dayWords(listing.ended);
-  return `${listing.short.replace(`, ${on}`, ` on ${on}`)}, so it has no price after 20 days`;
+  return `${whatHappened(listing)}, so it has no price after 20 days`;
+}
+
+/** "Bought by Synopsys on 17 Jul 2025, before this flag": the letters no longer stood for that company. */
+function whyNotItsOwn({ symbol }: ProofIdea): string {
+  const listing = endedListing(symbol);
+  return listing ? `${whatHappened(listing)}, before this flag` : 'The ticker had changed hands before this flag';
 }
 
 /** The ideas with nothing to compare, each with its reason. */
@@ -74,6 +85,7 @@ function NotComparable({ proof, year }: { proof: PicksProof; year: string }) {
     ...proof.noPrice.map((idea) => ({ idea, reason: whyNoPrice(idea, 'No price after 20 days') })),
     ...proof.noResult.map((idea) => ({ idea, reason: whyNoPrice(idea, 'No result kept') })),
     ...proof.noFund.map((idea) => ({ idea, reason: 'No fund figure for its days' })),
+    ...proof.notItsOwn.map((idea) => ({ idea, reason: whyNotItsOwn(idea) })),
   ];
   if (why.length === 0 && proof.raisedChecked) return null;
   return (

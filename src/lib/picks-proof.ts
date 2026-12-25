@@ -9,12 +9,17 @@
  * for the same trading days. The cost of buying and selling comes off the idea only. The amounts are added up, not
  * compounded: ideas overlap, so `putIn` is what was put in across all of them, not the size of an account.
  *
- * EVERY IDEA IS COUNTED SOMEWHERE. `compared + waiting + noPrice + noResult + noFund = ideas`. An idea whose days are up with no
+ * EVERY IDEA IS COUNTED SOMEWHERE. `compared + waiting + noPrice + noResult + noFund + notItsOwn = ideas`. An idea whose days are up with no
  * price (a stock that stopped trading, was bought out, or could not be read) and one with no fund figure for its days
  * (a split in its window, a stock no longer scanned, or an ASX name) are named, because leaving them out unsaid could
  * flatter or hurt the picks. The nightly job saves no row at all for a flag with too few later prices, so the
  * flags themselves can be handed in as `raised`: one whose days are up with no row is `noResult`. Without them `raisedChecked` is false, and the page must not say
  * that every idea is here.
+ *
+ * A RESULT IS THE FLAGGED COMPANY'S OWN. A ticker can pass to another company when the first is bought or renamed
+ * (contracts/ended-listings.json holds the day). A flag raised from that day on is `notItsOwn`. One raised before it whose
+ * result would be read on or after it has no price of its own, so a figure saved for it is not used.
+ * The market test (score-test.ts) does not leave these out: it and this count the same ideas while the record holds none.
  *
  * WHAT THE FIGURES ARE. Prices only: dividends are left out of both sides, never one. The fund is the Nasdaq-100
  * through QQQ. The scores were made from hourly prices, while screens show a score made from daily ones.
@@ -22,6 +27,7 @@
  * Pure: rows in, figures out.
  */
 import { MARKET_DAY_ZONE } from '@/lib/calendar';
+import { endedListing } from '@/lib/ended-listings';
 import { localDayIso } from '@/lib/local-day';
 import { exchangeOf } from '@/lib/market-calendar';
 import { ROUND_TRIP_COST_PCT, SCORE_CHANGED_ON, STRETCH_DAYS, countedOnce, oncePerStretch, testScore, type PassMark, type ScoreTestRow } from '@/lib/score-test';
@@ -83,12 +89,14 @@ export interface PicksProof {
   finished: FinishedIdea[];
   /** The waiting ideas one by one, newest first. */
   running: RunningIdea[];
-  /** A row is saved, their days are up and there is no price to measure by. */
+  /** A row is saved and there is no price to measure by: their days are up, or the ticker stopped standing for the company first. */
   noPrice: ProofIdea[];
   /** Flagged, their days are up, and no row was ever saved. Known only when `raisedChecked`. */
   noResult: ProofIdea[];
   /** They have a result and no fund figure over the same days. */
   noFund: ProofIdea[];
+  /** Flagged once the letters had stopped standing for the company they name. */
+  notItsOwn: ProofIdea[];
   /** Whether the flags themselves were read, so an idea with no saved row is counted too. */
   raisedChecked: boolean;
   /** Null with none compared. Never nought in its place. */
@@ -144,6 +152,22 @@ export function picksProof(
   const noPrice: ProofIdea[] = [];
   const noResult: ProofIdea[] = [];
   const noFund: ProofIdea[] = [];
+  const notItsOwn: ProofIdea[] = [];
+
+  /** Puts aside an idea whose letters stopped standing for its company before its result could be read. */
+  const endedFirst = (row: RaisedFlag, over: ProofIdea[]): boolean => {
+    const idea = ideaOf(row);
+    const ended = endedListing(idea.symbol)?.ended;
+    if (!ended) return false;
+    if (ended <= idea.day) {
+      notItsOwn.push(idea);
+      return true;
+    }
+    const last = tradingDayAfter(idea.day, DAYS[horizon], exchangeOf(idea.symbol));
+    if (last === null || ended > last) return false;
+    over.push(idea);
+    return true;
+  };
 
   const unmeasured = (row: RaisedFlag, over: ProofIdea[]) => {
     const idea = ideaOf(row);
@@ -153,13 +177,16 @@ export function picksProof(
   };
 
   for (const row of saved) {
+    if (endedFirst(row, noPrice)) continue;
     const result = row[`return_${horizon}`];
     const held = row[`index_return_${horizon}`];
     if (!isNumber(result)) unmeasured(row, noPrice);
     else if (!isNumber(held)) noFund.push(ideaOf(row));
     else finished.push({ ...ideaOf(row), pickPct: result - ROUND_TRIP_COST_PCT, fundPct: held });
   }
-  never.forEach((row) => unmeasured(row, noResult));
+  never.forEach((row) => {
+    if (!endedFirst(row, noResult)) unmeasured(row, noResult);
+  });
   const newestFirst = (a: ProofIdea, b: ProofIdea) => b.day.localeCompare(a.day) || a.symbol.localeCompare(b.symbol);
   finished.sort(newestFirst);
   running.sort(newestFirst);
@@ -183,6 +210,7 @@ export function picksProof(
     noPrice,
     noResult,
     noFund,
+    notItsOwn,
     raisedChecked: raised !== null,
     money: finished.length ? { putIn: each * finished.length, picks, fund, gap: picks - fund } : null,
     beatFund: finished.filter((one) => one.pickPct > one.fundPct).length,

@@ -35,7 +35,7 @@ export function resultDue(idea: RunningIdea, now: Date): boolean {
   return idea.endsOn !== null && localDayIso(now, exchangeOf(idea.symbol) === 'ASX' ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us) > idea.endsOn;
 }
 
-export const notComparable = (proof: PicksProof): number => proof.noPrice.length + proof.noResult.length + proof.noFund.length;
+export const notComparable = (proof: PicksProof): number => proof.noPrice.length + proof.noResult.length + proof.noFund.length + proof.notItsOwn.length;
 
 /** Said when the first way of counting gave another verdict, in the same breath as this one. */
 const FIRST_COUNTED: Record<PassMark, string> = {
