@@ -1,6 +1,6 @@
 {
   "src/app/api/account/route.ts": 2,
-  "src/app/api/ai/chat/route.ts": 12,
+  "src/app/api/ai/chat/route.ts": 11,
   "src/app/api/community/ideas/route.ts": 3,
   "src/app/api/memory/route.ts": 2,
   "src/app/api/notifications/route.ts": 4,

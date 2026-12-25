@@ -60,7 +60,8 @@ interface ProposedAction {
   /** The card's name row: company and industry, and the scan's score (null: not scored). */
   company?: string;
   score?: number | null;
-  side?: 'buy';
+  /** 'sell': a sale the reader says they made. It always carries the typed shares and price. */
+  side?: 'buy' | 'sell';
   notional?: number;
   typedShares?: number;
   typedPrice?: number;
@@ -113,6 +114,12 @@ function quoteTime(iso: string): string {
 export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null, entered?: { shares: number; price: number } | null): string {
   const shares = action.typedShares ?? entered?.shares;
   const price = action.typedPrice ?? entered?.price;
+  if (action.side === 'sell') {
+    if (!(shares && price && isTypedPair(shares, price))) return 'Enter the shares you sold and the price of each before confirming.';
+    const fee = action.typedFee ? `, less a $${figure(action.typedFee, 2)} fee` : '';
+    const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
+    return `Records a sale of ${figure(shares, 4)} shares at $${figure(price)}${fee}, ${day}: a sale you made, and no order is placed.`;
+  }
   if (shares && price && isTypedPair(shares, price)) {
     const base = `Records ${figure(shares, 4)} shares at $${figure(price)}`;
     // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one, or none when it has none (migration 131).
@@ -717,7 +724,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       } else {
         outcome = data.code === 'currency_not_set'
           ? { actionStatus: 'failed', actionError: "Your currency isn't set, so this trade was not logged.", actionLink: { href: '/onboarding?beat=capital&only=1', label: 'Set your currency' } }
-          : { actionStatus: 'failed', actionError: data.error === NOT_COVERED || type === 'set_level' ? data.error : undefined };
+          : // A sale's refusal is written for the reader (not held, more than held, a share split in the way), so it is shown as it came.
+            { actionStatus: 'failed', actionError: data.error === NOT_COVERED || type === 'set_level' || (type === 'log_trade' && msg.action.side === 'sell') ? data.error : undefined };
       }
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, ...outcome } : x)));
     } catch {
@@ -1006,12 +1014,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
               {type === 'log_trade'
                 ? m.undoId?.startsWith(LOCAL_TRADE_ID_PREFIX)
                   ? // Only what happened: the holdings moved; the cash sentence, if any, is the note (taken at a rate, or left alone).
-                    `${symbol} trade logged on this device. Holdings updated.`
-                  : `${symbol} trade logged. Cash and holdings updated.`
+                    `${symbol} ${action.side === 'sell' ? 'sale' : 'trade'} logged on this device. Holdings updated.`
+                  : `${symbol} ${action.side === 'sell' ? 'sale' : 'trade'} logged. Cash and holdings updated.`
                 : type === 'set_level'
                   ? `Price ${action.silent ? 'level saved' : 'alert set'} on ${symbol} at ${levelIn(action.level ?? 0, tradeCurrency(symbol))}.`
                   : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
-              {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
+              {m.recorded ? ` Recorded ${action.side === 'sell' ? 'a sale of ' : ''}${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
               {m.actionNote ? ` ${m.actionNote}` : ''}
               {m.undoNote ? ` ${m.undoNote}` : ''}
             </p>
@@ -1063,6 +1071,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const sharesDraft = positiveDraft(m.qty);
     const priceDraft = positiveDraft(m.price);
     const trade = type === 'log_trade';
+    const sale = trade && action.side === 'sell';
     const pairOk = sharesDraft && priceDraft ? isTypedPair(sharesDraft, priceDraft) : false;
     const asksFigures = type === 'add_portfolio' || trade;
     const ready = !asksFigures || (trade ? pairOk : Boolean(sharesDraft && priceDraft));
@@ -1070,12 +1079,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const sharesLine = !touched
       ? undefined
       : !sharesDraft
-        ? trade ? 'Enter how many shares you bought.' : 'Enter how many shares you hold.'
+        ? sale ? 'Enter how many shares you sold.' : trade ? 'Enter how many shares you bought.' : 'Enter how many shares you hold.'
         : trade && sharesDraft > 1_000_000_000 ? 'Enter at most 1 billion shares.' : undefined;
     const priceLine = !touched
       ? undefined
       : !priceDraft
-        ? 'Enter the price you paid.'
+        ? sale ? 'Enter the price you sold at.' : 'Enter the price you paid.'
         : trade && priceDraft > 100_000_000 ? 'Enter a price of at most $100,000,000.' : undefined;
     const card = (
       <div className={`${panelClass} grid gap-2.5 !border-line-strong p-3.5`}>
@@ -1087,7 +1096,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
           )}
         </ul>
-        <GroupLabel>{type === 'set_level' ? `${action.silent ? 'Save a price level' : ACTION_LABEL[type]} · ${levelIn(action.level ?? 0, tradeCurrency(symbol))}` : ACTION_LABEL[type]}</GroupLabel>
+        <GroupLabel>{type === 'set_level' ? `${action.silent ? 'Save a price level' : ACTION_LABEL[type]} · ${levelIn(action.level ?? 0, tradeCurrency(symbol))}` : sale ? 'Log a trade · sold' : ACTION_LABEL[type]}</GroupLabel>
         {asksFigures && (
           <div className="grid grid-cols-2 gap-2">
             <TextField
