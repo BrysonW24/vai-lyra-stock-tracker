@@ -42,6 +42,8 @@ describe('readNewThisWeek', () => {
     expect(await readNewThisWeek(db(good), account(SIGNALS), { now: NOW, strongDays, ranks: ranks() })).toEqual({ since: '2026-12-11', smallCaps: ['RGTI'], contracts: 2, themes: ['Quantum'] });
     // Only small companies that are strong now are asked about.
     expect(asked).toEqual(['RGTI', 'LEU']);
+    // From an earlier read, the themes carry the day they run to.
+    expect(await readNewThisWeek(db(good), account(SIGNALS), { now: NOW, strongDays: days(), ranks: async () => ({ ...(await ranks()()), old: true }) as ThemeRanks })).toMatchObject({ themes: ['Quantum'], themesTo: '2026-12-17' });
   });
 
   it('reads both ends from the daily score, whatever the hourly rows in the table say', async () => {
