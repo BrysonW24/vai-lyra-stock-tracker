@@ -217,7 +217,8 @@ export function BandChart({ points, band, middle, days = [], label, format, mark
     if (under.length === 0) return all;
     const over = note.side === 'over';
     let at = over ? y(Math.max(...under)) - CLEAR - TEXT : y(Math.min(...under)) + CLEAR;
-    const meets = () => all.find((other) => other.side === note.side && from < other.to + CLEAR && other.from < to + CLEAR && Math.abs(at - other.top) < TEXT + 2);
+    // A pixel less than the step below: the same 18 can come back as 17.999999999999996, and words that still met would be moved to the same place for ever.
+    const meets = () => all.find((other) => other.side === note.side && from < other.to + CLEAR && other.from < to + CLEAR && Math.abs(at - other.top) < TEXT + 1);
     for (let other = meets(); other; other = meets()) at = over ? other.top - TEXT - 2 : other.top + TEXT + 2;
     return [...all, { ...note, share, from, to, top: at }];
   }, []);
