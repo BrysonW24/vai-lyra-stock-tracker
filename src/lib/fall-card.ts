@@ -46,10 +46,12 @@ const SCALE_STEPS = [1, 2, 10, 20, 40];
 
 /**
  * Round lines a fall is read against, two or three of them, with room for the limit's own line and for the label
- * under the deepest point. A small fall is left looking small: 3% down is not stretched to fill the picture.
+ * under the deepest point when it has one. A small fall is left looking small: 3% down is not stretched to fill the picture.
  */
-export function fallScale(deepest: number, limitPct: number | null): FallScale {
-  const low = Math.min(100, Math.max(Math.abs(deepest) / ROOM_FOR_LABEL, (limitPct ?? 0) * 1.15));
+export function fallScale(deepest: number, limitPct: number | null, labelled = true): FallScale {
+  // A fall under 10% keeps the room either way, or a few days' small one would fill the picture.
+  const room = labelled || Math.abs(deepest) < 10 ? ROOM_FOR_LABEL : 1;
+  const low = Math.min(100, Math.max(Math.abs(deepest) / room, (limitPct ?? 0) * 1.15));
   const step = SCALE_STEPS.find((size) => low / size <= 3) ?? 40;
   const least = step * (step < 10 ? 3 : 2.5);
   const bottom = Math.min(100, Math.max(least, Math.ceil((low / step) * 2 - 1e-9) * (step / 2)));
@@ -68,7 +70,7 @@ export interface FallPicture extends FallScale {
   limitPct: number | null;
 }
 
-/** Two days for a couple of weeks and three for longer, each in the fewest words that place it. */
+/** Two days for a couple of weeks and three for longer, each in the fewest words that place it. Over a year, only the first needs its year. */
 function footDays(days: string[]): string[] {
   const last = days[days.length - 1]!;
   const length = (Date.parse(last) - Date.parse(days[0]!)) / 86_400_000;
@@ -76,7 +78,7 @@ function footDays(days: string[]): string[] {
   if (length <= 92) return picked.map((day) => dayWords(day).replace(/ \d{4}$/, ''));
   return picked.map((day, place) => {
     const words = dayWords(day).replace(/^\d+ /, '');
-    return place === 0 || yearOf(picked[place - 1]!) !== yearOf(day) ? words : words.replace(/ \d{4}$/, '');
+    return place === 0 || (length > 370 && yearOf(picked[place - 1]!) !== yearOf(day)) ? words : words.replace(/ \d{4}$/, '');
   });
 }
 
@@ -89,7 +91,7 @@ function pictureOf(fall: Fall, start: string, limitPct: number | null, pointed: 
   const deepest = Math.min(...depths);
   const at = depths.indexOf(deepest);
   return {
-    ...fallScale(deepest, limitPct),
+    ...fallScale(deepest, limitPct, pointed),
     depths,
     days: footDays(days),
     worst: pointed && deepest < 0 ? { at, day: dayWords(days[at]!), pct: fallPct(deepest) } : null,

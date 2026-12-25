@@ -22,6 +22,10 @@ describe('the scale', () => {
     expect(fallScale(-8, 20)).toEqual({ marks: [10, 20], bottom: 25 });
     expect(fallScale(-8, null)).toEqual({ marks: [10, 20], bottom: 25 });
     expect(fallScale(-22, 20)).toEqual({ marks: [10, 20, 30], bottom: 30 });
+    // With no label to hang under it, a deeper fall keeps the finer lines.
+    expect(fallScale(-26.2, 20, false)).toEqual({ marks: [10, 20, 30], bottom: 30 });
+    // A small one is still left looking small.
+    expect(fallScale(-5.8, null, false)).toEqual({ marks: [10, 20], bottom: 25 });
     expect(fallScale(-1.1, null)).toEqual({ marks: [1, 2, 3], bottom: 3 });
   });
 
@@ -45,7 +49,7 @@ describe('everything you hold', () => {
     expect(card).toMatchObject({ label: 'Deepest fall in a year', value: '-8.0%', sub: 'Your limit is -20%', past: null, note: 'Now 0.4% below its peak of 12 Dec', periods: true, most: null, toGetBack: null });
     expect(card.picture.worst).toMatchObject({ day: '10 Apr 2026', pct: '-8.0%' });
     expect(card.picture.depths[card.picture.worst!.at]).toBe(-8);
-    expect(card.picture.days).toEqual(['Dec 2025', 'Jun 2026', 'Dec']);
+    expect(card.picture.days).toEqual(['Dec 2025', 'Jun', 'Dec']);
   });
 
   it('names the period it can stand behind', () => {

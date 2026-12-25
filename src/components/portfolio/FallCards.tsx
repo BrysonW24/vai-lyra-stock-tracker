@@ -198,8 +198,8 @@ export function FallCards({ holdings, account, currency, nowOf, onOpen }: {
         {card.past ? <p className="mt-[4px] flex flex-wrap items-center gap-x-[12px]"><Tag kind="caution">{card.past}</Tag>{change}</p> : null}
         {card.sub ? <p className="mt-[2px] flex flex-wrap items-center gap-x-[12px] text-body text-ink-2">{card.sub}{limitPct !== null && card.sub.startsWith('Your limit') ? change : null}</p> : null}
         {card.note ? <p className="mt-[2px] text-small text-ink-3">{card.note}</p> : null}
-        {card.periods ? <div className="mt-[8px]"><SpanSwitch label="Period of the fall" value={span} onChange={setSpan} options={YOURS} /></div> : null}
-        <div className="mt-[8px]"><FallChart picture={card.picture} label={card.spoken} wide /></div>
+        {card.periods ? <div className="mt-[16px]"><SpanSwitch label="Period of the fall" value={span} onChange={setSpan} options={YOURS} /></div> : null}
+        <div className={card.periods ? 'mt-[8px]' : 'mt-[16px]'}><FallChart picture={card.picture} label={card.spoken} wide /></div>
       </>
     );
   }
@@ -290,8 +290,8 @@ export function NameFallCard({ symbol, currency, account, reason }: { symbol: st
           <>
             <HeadlineFigure label={name.label} value={name.value} />
             <p className="mt-[2px] text-body text-ink-2">{name.sub}</p>
-            {name.periods ? <div className="mt-[8px]"><SpanSwitch label="Period of the fall" value={span} onChange={setSpan} options={ONE_NAME} /></div> : null}
-            <div className="mt-[8px]"><FallChart picture={name.picture} label={name.spoken} /></div>
+            {name.periods ? <div className="mt-[16px]"><SpanSwitch label="Period of the fall" value={span} onChange={setSpan} options={ONE_NAME} /></div> : null}
+            <div className={name.periods ? 'mt-[8px]' : 'mt-[16px]'}><FallChart picture={name.picture} label={name.spoken} /></div>
             <Facts facts={name.facts} />
           </>
         )}
