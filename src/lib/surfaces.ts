@@ -30,6 +30,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/fundamentals': 'Company figures',
   '/supply-chain': 'Who supplies whom',
   '/comparison': 'Compare names',
+  '/world': 'The world today',
   '/charts': 'Charts',
   '/graph': 'Connections map',
   '/awards': 'Government contracts',

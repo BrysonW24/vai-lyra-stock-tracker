@@ -5,7 +5,7 @@ import { SKELETON } from '@/components/phone/Figure';
 import { kitLabelClass, ListCard, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 import { missingLines, moveTogether, rowDay, shadeOf } from '@/lib/market/heat-words';
-import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
+import { currencyOf, uniqueNames, type ListedWeight } from '@/lib/portfolio-totals';
 import { largestOf, type HeldName, type holdingsMap } from '@/lib/portfolio-map';
 import { treeMap, type MapSize } from '@/lib/tree-map';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
@@ -22,6 +22,8 @@ const LAPTOP: MapSize = { width: 490, height: 300 };
 const BESIDE = 6;
 
 const CARD = 'terminal-panel min-w-0 overflow-hidden rounded-panel';
+/** "40% of yours", or "62% of your AUD" when two currencies are held, as the list counts it. */
+const shareWords = ({ pct, of }: ListedWeight) => `${Math.round(pct) || 'under 1'}%${of === null ? ' of yours' : of === 'unknown' ? '' : ` of your ${of}`}`;
 const moveText = (move: number | null) => (move === null ? 'No price' : formatMove(move));
 
 /**
@@ -33,7 +35,6 @@ export function HoldingsMapCard({
   holdings,
   read: { maps, notes },
   day,
-  eachDay = false,
   whenOf,
   hrefOf,
   onOpen,
@@ -42,10 +43,8 @@ export function HoldingsMapCard({
 }: {
   holdings: PortfolioHolding[];
   read: ReturnType<typeof holdingsMap>;
-  /** "Wed 23 Dec" when every move is from that day, else null. */
+  /** "Wed 23 Dec" when every move is from that day, else "last session". Null with no move read. */
   day: string | null;
-  /** The moves are from different days. */
-  eachDay?: boolean;
   whenOf: (holding: PortfolioHolding) => string;
   hrefOf: (holding: PortfolioHolding) => string | undefined;
   /** On a phone a press opens the holding in the page. */
@@ -79,7 +78,7 @@ export function HoldingsMapCard({
         <section aria-label="What you hold, by size" className={CARD}>
           <p className="px-[16px] pt-[16px] text-sub text-ink-2">
             Sized by how much you hold{day ? <> · <span className="whitespace-nowrap">{day}</span></> : null}
-            {[...(eachDay ? ['Each move is from its own latest day'] : []), ...missingLines(every, 0), ...notes].map((line) => <span key={line} className="block">{line}</span>)}
+            {[...missingLines(every, 0), ...notes].map((line) => <span key={line} className="block">{line}</span>)}
           </p>
           {maps.map(({ currency, names }) => (
             <div key={currency} className="mx-[16px] mt-[12px]">
@@ -111,7 +110,7 @@ export function HoldingsMapCard({
                   symbol={symbol}
                   href={hrefOf(holding)}
                   prefetch={false}
-                  note={<span className="block text-xs text-ink-3">{[formatWholeCurrency(weight, currency), ...(share === null ? [] : [`${Math.round(share) || 'under 1'}% of ${maps.length > 1 ? `your ${currency}` : 'yours'}`])].join(' · ')}</span>}
+                  note={<span className="block text-xs text-ink-3">{[formatWholeCurrency(weight, currency), ...(share ? [shareWords(share)] : [])].join(' · ')}</span>}
                   value={formatCurrency(holding.currentPrice, currencyOf(holding))}
                   sub={move === null ? 'No price yet' : `${formatMove(move)} ${rowDay(whenOf(holding))}`}
                   subTone={move === null ? 'flat' : moveSide(move)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { holdingsMap, largestOf, mapDays } from '@/lib/portfolio-map';
-import { convert, type FxRates } from '@/lib/portfolio-totals';
+import { holdingsMap, largestOf } from '@/lib/portfolio-map';
+import { convert, rowWeightText, withPortfolioWeights, type FxRates } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const fx: FxRates = { asOf: '23 Dec', usdPer: { AUD: 0.5 } };
@@ -10,10 +10,10 @@ const read = (holdings: PortfolioHolding[], currencies: string[], rate: FxRates 
   holdingsMap({ holdings, currencies, into: (amount, from, to) => convert(amount, from, to, rate), moveOf: (holding) => (holding.symbol === 'QUIET' ? null : 1) });
 
 describe('what you hold as a map', () => {
-  it('sizes each name by its worth in the one currency, its lots together, with shares that add to the whole', () => {
+  it('sizes each name by its worth in the one currency, its lots together', () => {
     const { maps, notes } = read([held('NVDA', 100), held('BHP.AX', 100), held('NVDA', 50)], ['AUD']);
     expect(maps).toHaveLength(1);
-    expect(maps[0]!.names.map(({ symbol, weight, share }) => [symbol, weight, share])).toEqual([['NVDA', 300, 75], ['BHP.AX', 100, 25]]);
+    expect(maps[0]!.names.map(({ symbol, weight }) => [symbol, weight])).toEqual([['NVDA', 300], ['BHP.AX', 100]]);
     expect(notes).toEqual([]);
   });
 
@@ -41,31 +41,26 @@ describe('what you hold as a map', () => {
   });
 });
 
-describe('its share, its day and the names beside it', () => {
-  const shares = (holdings: PortfolioHolding[], currencies = ['USD']) => read(holdings, currencies).maps.flatMap((map) => map.names.map((name) => [name.symbol, name.share]));
+describe('its share and the names beside it', () => {
+  const mapped = (holdings: PortfolioHolding[], currencies: string[], rate: FxRates | null = fx) => read(holdings, currencies, rate).maps.flatMap((map) => map.names);
+  /** The share as the list's own row prints it: "40% of book", "62% of AUD". */
+  const asRow = (name: ReturnType<typeof mapped>[number]) => name.share && `${Math.round(name.share.pct)}% of ${name.share.of ?? 'book'}`;
 
-  it('counts a share of every priced holding, so a name left off the map does not raise the rest', () => {
-    expect(shares([held('NVDA', 100), held('AAPL', 100), held('KO', 50, { splitCheck: 'failed' })])).toEqual([['NVDA', 40], ['AAPL', 40]]);
+  it.each([
+    ['one left off the map while its splits are unread', [held('NVDA', 100), held('AAPL', 100), held('KO', 50, { splitCheck: 'failed' })], ['USD'], ['40% of book', '40% of book']],
+    ['weights the scan wrote before today', [held('NVDA', 100, { portfolioWeight: 70 }), held('AAPL', 100, { portfolioWeight: 30 })], ['USD'], ['70% of book', '30% of book']],
+    ['two currencies put together at a rate', [held('NVDA', 300), held('AAPL', 100), held('BHP.AX', 50), held('CBA.AX', 50)], ['AUD'], ['75% of USD', '25% of USD', '50% of AUD', '50% of AUD']],
+    ['two currencies kept apart', [held('NVDA', 300), held('AAPL', 100), held('BHP.AX', 60), held('CBA.AX', 40)], ['USD', 'AUD'], ['75% of USD', '25% of USD', '60% of AUD', '40% of AUD']],
+  ])('gives each name the share its own row in the list prints: %s', (_what, holdings, currencies, expected) => {
+    const listed = withPortfolioWeights(holdings);
+    const names = mapped(listed, currencies, currencies.length > 1 ? null : fx);
+    expect(names.map(asRow)).toEqual(expected);
+    expect(names.map(asRow)).toEqual(names.map(({ symbol }) => rowWeightText(listed.find((row) => row.symbol === symbol)!)));
   });
 
-  it("prints the list's own weight where the list has one, lots together", () => {
-    const book = [held('NVDA', 60, { portfolioWeight: 31 }), held('NVDA', 60, { portfolioWeight: 30 }), held('AAPL', 100, { portfolioWeight: 39 })];
-    expect(shares(book)).toEqual([['NVDA', 61], ['AAPL', 39]]);
-  });
-
-  it('gives no share when a priced holding cannot be put in the same currency', () => {
-    expect(shares([held('NVDA', 100), held('AAPL', 100), held('VOD.L', 100, { currency: 'GBP' })])).toEqual([['NVDA', null], ['AAPL', null]]);
-  });
-
-  it('names a day only when every move is from it, and a session open only when all are', () => {
-    const wed = { day: '2026-12-23', open: false };
-    const thu = { day: '2026-12-24', open: false };
-    expect(mapDays([wed, wed])).toEqual({ day: '2026-12-23', each: false, soFar: false, open: false });
-    expect(mapDays([thu, { ...wed, open: true }])).toEqual({ day: null, each: true, soFar: true, open: false });
-    expect(mapDays([thu, { ...thu, open: true }])).toEqual({ day: '2026-12-24', each: false, soFar: true, open: false });
-    expect(mapDays([{ ...thu, open: true }, { ...thu, open: true }]).open).toBe(true);
-    expect(mapDays([wed, null]).each).toBe(true);
-    expect(mapDays([])).toEqual({ day: null, each: false, soFar: false, open: false });
+  it("adds a name's lots together, and gives no share when the list has none", () => {
+    expect(mapped(withPortfolioWeights([held('NVDA', 30), held('NVDA', 30), held('AAPL', 40)]), ['USD']).map(asRow)).toEqual(['60% of book', '40% of book']);
+    expect(mapped([held('NVDA', 100, { portfolioWeight: Number.NaN }), held('AAPL', 100, { portfolioWeight: Number.NaN })], ['USD']).map(asRow)).toEqual([null, null]);
   });
 
   it('keeps room for the second currency beside a long first one', () => {

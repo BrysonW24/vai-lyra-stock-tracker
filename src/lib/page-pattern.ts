@@ -14,11 +14,12 @@ const PAGES = [
   '/education', '/education/glossary', '/education/lesson/[track]/[n]', '/education/path', '/education/practice', '/education/progress', '/education/topics',
   '/education/topics/[id]', '/education/tracks/[track]', '/emerging-winners', '/emerging-winners/[symbol]', '/feedback', '/filings', '/filings/[accession]',
   '/findings', '/flows', '/fundamentals', '/graph', '/holdings', '/intelligence', '/intelligence/[story]', '/investors', '/ipos', '/ipos/[symbol]', '/market', '/market/[sector]', '/models',
-  '/onboarding', '/onboarding/activation', '/paper', '/paper-bot', '/plan', '/portfolio', '/privacy', '/radar', '/saved', '/settings', '/settings/rules',
+  '/onboarding', '/onboarding/activation', '/paper', '/paper-bot', '/plan', '/portfolio', '/portfolio/sold', '/privacy', '/radar', '/saved', '/settings', '/settings/rules',
   '/simulation', '/small-caps', '/small-caps/[symbol]', '/smart-money', '/story', '/strategy-lab', '/subscribe', '/supply-chain', '/supply-chain/how-to-read',
   '/supply-chain/[link]', '/support', '/telegram', '/terms', '/themes', '/themes/[slug]', '/tickers/[symbol]', '/tickers/[symbol]/more', '/today', '/track-record',
   '/trades', '/trading', '/transparency', '/transparency/helpers', '/transparency/measures', '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
   '/visual-library/calendar', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/watchlist', '/welcome', '/whats-new', '/wire',
+  '/world', '/world/changed', '/world/[chart]',
 ];
 
 const partsOf = (path: string) => path.split('/').filter(Boolean);
