@@ -82,10 +82,10 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
   const scan = scanReasons(signal, data.mode === 'solo');
   const held = data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase());
-  // An account's holdings arrive priced, so the card can draw their figures. A browser with no database keeps
-  // its lots on the device, unpriced and with their splits unread: it keeps the plain sentence for now.
+  // An account's holdings arrive priced, so the card can draw their figures. A browser with no database, and
+  // a visitor's, keeps its lots on the device, unpriced and with their splits unread: it has the plain sentence for now.
   const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
-  const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
+  const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} lookAround={data.lookAround === true} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
   return (
     <AppShell data={data}>

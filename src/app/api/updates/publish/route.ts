@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readTextCapped } from '@/lib/api/size-limit';
 import { z } from 'zod';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import { checkBriefingItem, storedItem } from '@/lib/updates/briefing-check';
@@ -45,7 +46,7 @@ export const dynamic = 'force-dynamic';
  *
  * A `rehearsal` is checked exactly the same way and stored where no reader looks.
  */
-const MAX_BODY_BYTES = 240_000;
+const MAX_BODY_CHARS = 240_000;
 
 const MarketRead = z.object({
   kind: z.literal('market_read'),
@@ -110,8 +111,8 @@ export async function POST(request: NextRequest) {
   const secret = publishSecret();
   if (!secret || !updatesAvailable()) return refuse('not_configured', 503);
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return refuse('payload_too_large', 413);
+  const raw = await readTextCapped(request, MAX_BODY_CHARS);
+  if (raw === null) return refuse('payload_too_large', 413);
   const signature = verifySignature(secret, request.headers.get(SIGNATURE_HEADER), raw);
   if (!signature.ok) return refuse(`signature_${signature.reason}`, 401);
 

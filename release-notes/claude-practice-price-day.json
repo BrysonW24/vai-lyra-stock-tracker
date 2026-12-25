@@ -1,0 +1,7 @@
+{
+  "title": "The practice price names its day",
+  "highlights": [
+    "When you propose a practice trade, the price now says which day's close it is from, on days New York shuts early too, and a rise has its plus sign."
+  ],
+  "bump": "patch"
+}

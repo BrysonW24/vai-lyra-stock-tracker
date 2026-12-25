@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readSave, BOOK_SAVE_BYTES } from '@/lib/api/body';
+import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
 import { markConfirmedAddUndone, recordConfirmedAdd } from '@/lib/changes/server';
@@ -50,6 +52,8 @@ const demoResponse = () =>
     },
     { status: 200 },
   );
+
+const NOT_SAVED = 'Lyra could not save the new holdings, so check your portfolio before you try again.';
 
 const unauthenticated = () =>
   NextResponse.json({ ok: false, error: 'Sign in to save your portfolio.' }, { status: 401 });
@@ -119,11 +123,11 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      let friendlyError = error.message || 'Failed to add position';
+      let friendlyError = saveRefused(error, 'portfolio.add', 'Lyra could not save this holding, so check your portfolio before you try again.');
       if (error.message?.includes('unique') || error.code === '23505') {
-        friendlyError = `Ticker "${symbol}" is already in your portfolio.`;
+        friendlyError = `This holding was not saved, because Lyra already has ${symbol} saved at this price on this day, perhaps one you removed.`;
       } else if (error.message?.includes('foreign key') || error.code === '23503') {
-        friendlyError = `Ticker "${symbol}" is not supported or could not be initialised.`;
+        friendlyError = `Lyra could not add ${symbol} to its list of stocks, so this holding was not saved.`;
       }
       return NextResponse.json({ ok: false, error: friendlyError }, { status: 400 });
     }
@@ -193,7 +197,9 @@ export async function PUT(request: NextRequest) {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const body = (await request.json()) as ReplacePortfolioRequest;
+    const sent = await readSave<ReplacePortfolioRequest>(request, BOOK_SAVE_BYTES);
+    if (sent.refusal) return sent.refusal;
+    const body = sent.body;
 
     if (!Array.isArray(body.holdings)) {
       return NextResponse.json({ ok: false, error: 'Missing required field: holdings (array)' }, { status: 400 });
@@ -295,7 +301,7 @@ export async function PUT(request: NextRequest) {
     }
     if (!isMissingFunction(rpcError)) {
       return NextResponse.json(
-        { ok: false, error: `Could not save the new holdings (${rpcError.message}). Your portfolio is as it was - please try again.` },
+        { ok: false, error: saveRefused(rpcError, 'portfolio.put', NOT_SAVED) },
         { status: 400 },
       );
     }
@@ -315,7 +321,7 @@ export async function PUT(request: NextRequest) {
       .in('symbol', listed);
     if (readError) {
       return NextResponse.json(
-        { ok: false, error: `Could not read your portfolio, so nothing was changed (${readError.message}).` },
+        { ok: false, error: saveRefused(readError, 'portfolio.put.read', 'Could not read your portfolio, so nothing was changed.') },
         { status: 400 },
       );
     }
@@ -332,7 +338,7 @@ export async function PUT(request: NextRequest) {
     const { data, error: insertError } = await supabase.from('portfolio_positions').insert(fresh.map(({ row }) => row)).select();
     if (insertError) {
       return NextResponse.json(
-        { ok: false, error: `Could not save the new holdings (${insertError.message}). Your portfolio is as it was - please try again.` },
+        { ok: false, error: saveRefused(insertError, 'portfolio.put', NOT_SAVED) },
         { status: 400 },
       );
     }
@@ -365,7 +371,7 @@ export async function DELETE(request: NextRequest) {
       .eq('user_id', user.id);
 
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message || 'Failed to remove position' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: saveRefused(error, 'portfolio.remove', 'Lyra could not remove this holding, try again.') }, { status: 400 });
     }
 
     if (body.source === 'chat') await markConfirmedAddUndone(supabase, user.id, 'add_portfolio', body.id);

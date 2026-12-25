@@ -25,8 +25,14 @@ export default defineConfig({
     timezoneId: 'Australia/Sydney',
     locale: 'en-AU',
   },
-  // The pictures are Chromium's. What two people on one browser see is checked in WebKit, Safari's engine, as well.
-  projects: [{ name: 'chromium' }, { name: 'webkit', testMatch: '**/two-accounts.shots.ts', use: { ...devices['Desktop Safari'] } }],
+  projects: [
+    { name: 'chromium' },
+    // What two people on one browser see, and the phone faults, are checked in WebKit, Safari's engine, as well.
+    // Each engine has a job of its own that installs only that engine, so no file may choose its own browser.
+    { name: 'webkit', testMatch: ['**/two-accounts.shots.ts', '**/phone-faults.shots.ts'], use: { ...devices['Desktop Safari'] } },
+    // The same pictures on an iPhone, at the phone widths. One pixel per pixel, so they sit beside Chromium's.
+    { name: 'iphone', testMatch: '**/pictures.shots.ts', grepInvert: / at 1280 /, use: { ...devices['iPhone 15'], deviceScaleFactor: 1 } },
+  ],
   webServer: [
     {
       command: 'node tests/signed-in/stand-in.mjs',

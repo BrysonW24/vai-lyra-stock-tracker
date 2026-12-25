@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/api/ai-guard';
+import { readTickerList } from '@/lib/api/ticker-list';
 import { CLOSES_RANGES, readDailyCloses, type ClosesRange } from '@/lib/market/daily-closes';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { isRetired } from '@/lib/retired-symbols';
-import { normaliseSymbol } from '@/lib/symbols';
 
 /**
  * Daily closes by ticker, for Portfolio's lines: `POST { symbols: ["NVDA", "BHP.AX"], range: "1y" }`.
@@ -13,22 +13,13 @@ import { normaliseSymbol } from '@/lib/symbols';
  */
 export const dynamic = 'force-dynamic';
 
-const MAX_SYMBOLS = 30;
-
 export async function POST(request: NextRequest) {
   const rl = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'holding-closes', capacity: 20, windowMs: 60_000 });
   if (!rl.allowed) return NextResponse.json({ error: 'Too many lookups - wait a moment.' }, { status: 429 });
 
-  const body = (await request.json().catch(() => null)) as { symbols?: unknown; range?: unknown } | null;
-  const range: ClosesRange = CLOSES_RANGES.find((known) => known === body?.range) ?? '1y';
-  const symbols = [
-    ...new Set(
-      (Array.isArray(body?.symbols) ? body.symbols : [])
-        .slice(0, MAX_SYMBOLS)
-        .map((raw) => normaliseSymbol(typeof raw === 'string' ? raw : ''))
-        .filter((symbol) => /^[A-Z0-9.\-]{1,12}$/.test(symbol)),
-    ),
-  ];
+  const { tooLarge, symbols, range: wanted } = await readTickerList(request);
+  if (tooLarge) return NextResponse.json({ error: 'That is too many names to look up at once.' }, { status: 413 });
+  const range: ClosesRange = CLOSES_RANGES.find((known) => known === wanted) ?? '1y';
 
   const retired = await Promise.all(symbols.map(isRetired));
   const asked = symbols.filter((_, index) => !retired[index]);

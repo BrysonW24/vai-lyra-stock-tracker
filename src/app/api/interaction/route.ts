@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { isTickerSymbol } from '@/lib/recent-tickers';
 import { captureOn } from '@/lib/twin/consent';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -50,7 +51,9 @@ function cleanMeta(v: unknown): Record<string, unknown> | null {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json().catch(() => ({}))) as InteractionBody;
+    const sent = await readJsonCapped<InteractionBody>(request, SETTINGS_SAVE_BYTES);
+    if (sent.tooLarge) return skipped('too-large');
+    const body = sent.body ?? {};
 
     const eventType = typeof body.eventType === 'string' ? body.eventType : '';
     if (!EVENT_TYPES.has(eventType)) return skipped('invalid-event-type');
