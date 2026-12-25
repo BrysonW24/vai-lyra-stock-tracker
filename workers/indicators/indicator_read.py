@@ -1,4 +1,4 @@
-"""The daily read of the indicator layer: a few plain sentences about what the 100 charts did, written from
+"""The daily read of the indicator layer: a few plain sentences about what the 200 charts did, written from
 the day's compiled summary only.
 
 Run: python -m workers.indicators.indicator_read   (.github/workflows/indicators.yml, right after the compile)
@@ -14,7 +14,7 @@ How it stays to the summary (read_guard.py):
   3. Fewer than MIN_SENTENCES left: the next model in the chain tries; when none passes, the day says
      "No read today" in code's own words.
   4. The last line is always code's: how many charts, at which close, and the record rule.
-Under 90 current charts there is no read, and code says so. One read a day: a summary that already has
+Under nine charts in ten current there is no read, and code says so. One read a day: a summary that already has
 one is left alone.
 
 Public logs: this repository's Actions logs are public. The facts, the prompt and the read are never
@@ -49,7 +49,7 @@ LOGGER = get_logger("indicators.read")
 COMPONENT = "indicator_read"
 PROMPT_VERSION = "indicator-read-v1"
 
-SYSTEM = """You write Lyra's daily read of 100 market charts: shares, commodities, currencies, bonds and rates, volatility, and Australia.
+SYSTEM = """You write Lyra's daily read of 200 market charts: shares, commodities, currencies, bonds and rates, volatility, and Australia.
 
 You are given numbered facts. Use them and nothing else.
 - Write 3 to 5 sentences in plain Australian English, past tense, about what the charts did. Lead with what changed most across classes.

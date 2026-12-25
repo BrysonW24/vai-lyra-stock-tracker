@@ -15,6 +15,7 @@ from workers.indicators.read_guard import (
     NameBook,
     Sentence,
     closing_line,
+    needed_for_a_read,
     facts_from_summary,
     keep,
     no_read_line,
@@ -209,6 +210,10 @@ def test_under_90_current_charts_no_model_is_asked():
     text, model, _ = job.write(summary(current=84), REGISTRY, CHAIN, ask)
     assert model is None
     assert text == "No read today: 84 of 100 charts were current at the Fri 11 Dec close, and a read needs 90."
+
+
+def test_the_charts_a_read_needs_grow_with_the_charts():
+    assert [needed_for_a_read(charts) for charts in (7, 100, 200, 201)] == [90, 90, 180, 181]
 
 
 class Table:
