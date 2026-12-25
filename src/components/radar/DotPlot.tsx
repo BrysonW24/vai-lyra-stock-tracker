@@ -7,7 +7,6 @@ import { dotLabels, nearestDot, wholeDollars, type DotLabel, type Side, type Siz
 const PHONE: Size = { width: 222, height: 260 };
 const LAPTOP: Size = { width: 464, height: 420 };
 
-const WIDE = '[@container_(min-width:900px)]:';
 const BESIDE: Record<Side, string> = {
   right: 'translate(10px, -50%)',
   left: 'translate(calc(-100% - 11px), -50%)',
@@ -55,7 +54,7 @@ export function DotPlot({ plot, held, picked, onPick }: { plot: StockDots; held:
     });
 
   return (
-    <div ref={box} data-dot-plot className={`relative mb-[24px] ml-[16px] mr-[48px] mt-[8px] h-[260px] ${WIDE}h-[420px]`}>
+    <div ref={box} data-dot-plot className="relative mb-[24px] ml-[16px] mr-[48px] mt-[8px] h-[260px] [@container_(min-width:900px)]:h-[420px]">
       <div aria-hidden>
         {middleAt !== null ? <span data-corner className="absolute left-0 top-0 bg-positive opacity-[0.08]" style={{ width: `${middleAt}%`, height: `${down(0)}%` }} /> : null}
         {move.ticks.map((tick) => (
@@ -72,8 +71,8 @@ export function DotPlot({ plot, held, picked, onPick }: { plot: StockDots; held:
           const look = symbol === picked ? 'z-10 h-[15px] w-[15px] border-4 border-ink bg-panel' : held.has(symbol) ? 'h-[13px] w-[13px] border-2 border-panel bg-series-1' : 'h-[9px] w-[9px] border-[1.5px] border-ink-3 bg-panel';
           return <i key={symbol} data-dot={symbol} className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${look}`} style={{ left: `${left}%`, top: `${top}%` }} />;
         })}
-        {names(labels.phone, `${WIDE}hidden`)}
-        {names(labels.laptop, `hidden ${WIDE}block`)}
+        {names(labels.phone, '[@container_(min-width:900px)]:hidden')}
+        {names(labels.laptop, 'hidden [@container_(min-width:900px)]:block')}
       </div>
       <button
         type="button"

@@ -94,7 +94,13 @@ function faults(floor: number) {
     const { width, height } = press.getBoundingClientRect();
     if (Math.min(width, height) < floor) found.push(`${press.textContent} is ${width.toFixed(1)} x ${height.toFixed(1)}`);
   }
+  for (const strip of document.querySelectorAll<HTMLElement>('[data-strip]')) {
+    const chips = [...strip.querySelectorAll<HTMLElement>('button')].filter((chip) => chip.getClientRects().length > 0).map((chip) => chip.getBoundingClientRect());
+    if (strip.getClientRects().length > 0 && chips.length === 0) found.push(`${strip.dataset.strip} shows no name`);
+    if (chips.some((chip) => chip.right > strip.getBoundingClientRect().right || chip.top !== chips[0]!.top)) found.push(`${strip.dataset.strip} does not fit its names on one line`);
+  }
   for (const plot of document.querySelectorAll<HTMLElement>('[data-dot-plot]')) {
+    if (window.innerWidth >= 1200 && plot.closest('[data-scan-dots]') && plot.getBoundingClientRect().height < 400 && !plot.closest('[data-dots-states]')) found.push('the chart is not as tall as drawn on a laptop');
     const card = plot.closest('[data-scan-dots]')!.getBoundingClientRect();
     const labels = [...plot.querySelectorAll<HTMLElement>('[data-dot-label]')].filter((label) => label.getClientRects().length > 0).map((label) => ({ name: label.dataset.dotLabel, box: label.getBoundingClientRect() }));
     labels.forEach(({ name, box }, index) => {

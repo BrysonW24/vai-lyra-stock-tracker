@@ -16,9 +16,16 @@ export type ScanView = 'list' | 'dots';
 export type ScanGroup = 'others' | 'off' | 'loss' | 'missing';
 
 const CARD = 'terminal-panel min-w-0 overflow-hidden rounded-panel';
-/** A strip's room for names at 320 wide, and beside the opened name on a laptop. */
-const STRIP = { phone: 154, laptop: 396 };
-const WIDE = '[@container_(min-width:900px)]:';
+/**
+ * A strip's room for names at 320, 375 and 430 wide, and beside the opened name on a laptop. Each class is written out
+ * whole: the style builder reads this file as text, and a name put together in code is never made.
+ */
+const STRIP = [
+  { room: 154, where: 'flex [@container_(min-width:340px)]:hidden' },
+  { room: 206, where: 'hidden [@container_(min-width:340px)_and_(max-width:394.98px)]:flex' },
+  { room: 261, where: 'hidden [@container_(min-width:395px)_and_(max-width:899.98px)]:flex' },
+  { room: 396, where: 'hidden [@container_(min-width:900px)]:flex' },
+];
 /** What the list shows before "12 more". */
 const FIRST = 4;
 const nameCount = (count: number) => `${count} ${count === 1 ? 'name' : 'names'}`;
@@ -62,7 +69,7 @@ function Strip({ title, words = [], names, picked, onPick, onMore }: { title: st
   const row = (width: number, where: string) => {
     const count = chipsThatFit(symbols, width);
     return (
-      <span className={`flex-wrap gap-[8px] ${where}`}>
+      <span key={width} data-strip-room={width} className={`flex-wrap gap-[8px] ${where}`}>
         {symbols.slice(0, count).map((symbol) => (
           <button key={symbol} type="button" aria-pressed={symbol === picked} onClick={() => onPick(symbol)} className={`${chip} ${symbol === picked ? kitChipOnClass : kitChipClass}`}>
             {symbol}
@@ -82,8 +89,7 @@ function Strip({ title, words = [], names, picked, onPick, onMore }: { title: st
         <b className="block text-sub font-semibold text-ink">{title}</b>
         {words.map((line) => <span key={line} className="block">{line}</span>)}
       </span>
-      {row(STRIP.phone, `flex ${WIDE}hidden`)}
-      {row(STRIP.laptop, `hidden ${WIDE}flex`)}
+      {STRIP.map(({ room, where }) => row(room, where))}
     </div>
   );
 }
@@ -118,7 +124,7 @@ function Dots({ plot, held, picked, onPick, onGroup, signals, mode, top }: Share
   const why = chosen ? whyOff(chosen, plot, signals) : null;
   const missing = plot.missing.length;
   return (
-    <div className={`grid gap-[12px] ${WIDE}grid-cols-[3fr_2fr] ${WIDE}items-start ${WIDE}gap-[16px]`}>
+    <div className="grid gap-[12px] [@container_(min-width:900px)]:grid-cols-[3fr_2fr] [@container_(min-width:900px)]:items-start [@container_(min-width:900px)]:gap-[16px]">
       <section aria-label="Every stock as a dot" data-scan-dots className={CARD}>
         {top}
         <Lead plot={plot} />
