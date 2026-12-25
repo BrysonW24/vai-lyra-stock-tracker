@@ -9,7 +9,7 @@ import { tech as techSection } from '@/lib/circle/morning-note';
 import { move } from '@/lib/circle/__tests__/read-fixtures';
 import { techPulse, type InstrumentMove, type WorldSnapshot } from '../compute';
 import { fiveSessionsTo, pulseDays, pulseMoves } from '../pulse-days';
-import { sessionLabel, techPulseHtml } from '../text';
+import { sessionLabel, techPulseHtml, worldFactsText } from '../text';
 
 const WED = '2026-12-23';
 const THU = '2026-12-24';
@@ -101,5 +101,26 @@ describe('the Tech pulse part of the morning note', () => {
 
   it('keeps the sentence as it was when no session can be read', () => {
     expect(section(names(allOn(''))).lines[0]).toBe('8 of 8 tech names and gauges are down over five sessions (average -3.7%).');
+  });
+});
+
+describe('the Tech pulse line in the facts handed to the writer', () => {
+  // The facts read a whole snapshot: these have only the counted names, with no region or notable move.
+  const facts = (moves: InstrumentMove[]) => {
+    const snapshot = { asOf: '2026-12-24T22:00:00.000Z', moves, missing: [], regions: [], notable: [], themes: [], techPulse: techPulse(moves) } as unknown as WorldSnapshot;
+    return worldFactsText(snapshot).split('\n').find((line) => line.startsWith('TECH PULSE:'));
+  };
+
+  it('says the day the five sessions end on, written as the facts write a day', () => {
+    expect(facts(names(allOn(THU)))).toBe(`TECH PULSE: technology under pressure - average change -3.7% over the five sessions to ${THU} close across 8 technology names and gauges, 8 of 8 down.`);
+  });
+
+  it('gives both days when markets stand on different days, and says when some still trade', () => {
+    expect(facts(names([THU, WED, THU, WED, THU, THU, WED, THU]))).toContain(`over the five sessions to each market's last close (${WED} to ${THU}) across 8 technology names`);
+    expect(facts(names(allOn(THU), (index) => ({ trading: index < 3 })))).toContain(`over the five sessions to ${THU}, some still trading across 8 technology names`);
+  });
+
+  it('keeps the line as it was, with no day, when no session can be read', () => {
+    expect(facts(names(allOn('')))).toBe('TECH PULSE: technology under pressure - average 5-session change -3.7% across 8 technology names and gauges, 8 of 8 down.');
   });
 });
