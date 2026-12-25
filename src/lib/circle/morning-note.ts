@@ -367,7 +367,7 @@ function economy(indicators: readonly EconomyIndicator[] | undefined): Section |
 function pack(parts: Section[][], intro: string): Array<Section[]> {
   const size = (sections: Section[]) => visibleText(sections.map(render).join('\n\n')).length;
   // The heading, the opening words, the line about the scores and the footer, whichever message they land in.
-  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - SCORE_FROM_HOURLY.length - 60;
+  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - SCORE_FROM_HOURLY.length - 62;
   const all = parts.flat();
   if (size(all) <= room) return [all];
   return parts.flatMap((sections) => {

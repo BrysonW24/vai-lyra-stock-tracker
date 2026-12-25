@@ -243,7 +243,7 @@ const printsScore = (event: NotificationEvent): boolean =>
  *
  *   <code>███████░░░</code> 71/100    <- relevance, made visual
  *
- *   Scores here use hourly prices...  <- once, where a scanned score is printed
+ *   Scores here are from hourly prices...  <- once, where a scanned score is printed
  *
  *   💡 <b>Why</b>                     <- provenance, always present
  *   trigger reason

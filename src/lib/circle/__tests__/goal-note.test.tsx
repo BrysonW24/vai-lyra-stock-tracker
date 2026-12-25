@@ -164,7 +164,7 @@ describe('how long it is', () => {
     expect(text()).not.toContain('Lyra score');
     expect(text(withIdea({ reasons: [reasons[0]!] }))).toContain('• Lyra score 74 of 100, a strong setup (Yahoo Finance, 23 Dec)');
     // A printed score says once which prices it is from; a message without one does not.
-    const hourly = "Scores here use hourly prices. The app's use daily prices, so they can differ.";
+    const hourly = "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ.";
     expect(text(withIdea({ reasons: [reasons[0]!] })).split(hourly)).toHaveLength(2);
     expect(text()).not.toContain(hourly);
   });

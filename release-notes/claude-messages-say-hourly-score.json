@@ -1,6 +1,6 @@
 {
   "title": "Telegram says which prices a score is from",
   "highlights": [
-    "A Telegram message with a Lyra score now says, once, that the score uses hourly prices. The app's scores use daily prices, so the two can differ."
+    "A Telegram message with a Lyra score now says, once, that it is from hourly prices. The app's scores use daily prices, so the two can differ."
   ]
 }

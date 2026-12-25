@@ -11,7 +11,7 @@ from workers.stock_scanner.score_label import SCORE_FROM_HOURLY, SCORE_UNTESTED
 def test_the_words_are_the_ones_the_app_says() -> None:
     # src/lib/notifications/__tests__/telegram-cards.test.ts states the same sentence for the app's cards.
     assert SCORE_UNTESTED == "A reading list: not yet shown to beat the average stock."
-    assert SCORE_FROM_HOURLY == "Scores here use hourly prices. The app's use daily prices, so they can differ."
+    assert SCORE_FROM_HOURLY == "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ."
 
 
 @pytest.mark.parametrize("prompt", [daily_read.SYSTEM_PROMPT, free_read.MARKET_READ_PROMPT])

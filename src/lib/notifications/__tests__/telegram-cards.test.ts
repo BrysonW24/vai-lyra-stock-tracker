@@ -66,7 +66,7 @@ const watched = (figures: Record<string, unknown>, over: Partial<NotificationEve
 // The words every card with a score or a strong setup carries, as the contract has them.
 const UNTESTED = 'A reading list: not yet shown to beat the average stock.';
 // And the one a card says once when it prints a score, which is the hourly scan's.
-const HOURLY = "Scores here use hourly prices. The app's use daily prices, so they can differ.";
+const HOURLY = "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ.";
 
 describe('a level the reader set, crossed', () => {
   it('reads as the approved message: what happened, the company, the price, their own level', () => {
@@ -253,7 +253,7 @@ describe('a new strong setup', () => {
       '<b>Adobe</b> (ADBE) · design software',
       '',
       'Setup score 78 out of 100, up 9.',
-      HOURLY,
+      ...HOURLY.split('\n'),
       UNTESTED,
       '<i>Reading of Mon 14 Dec · Research, not advice.</i>',
     ]);
@@ -896,7 +896,7 @@ describe('sent through the dispatcher', () => {
       '',
       '🔺 <b>US$412.30, +3.4% on the day</b>',
       'Setup score 78 out of 100, up 9.',
-      HOURLY,
+      ...HOURLY.split('\n'),
       UNTESTED,
       '<i>Reading of Mon 14 Dec · Research, not advice.</i>',
     ]);

@@ -67,7 +67,7 @@ describe('the morning read in full', () => {
   });
 
   it('says once, in each message that prints a score, which prices the scores are from', () => {
-    const line = "Scores here use hourly prices. The app's use daily prices, so they can differ.";
+    const line = "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ.";
     const base = monday();
     const [seed] = base.scans;
     const symbols = Array.from({ length: 90 }, (_, i) => `H${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
