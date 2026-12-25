@@ -44,7 +44,7 @@ import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
-import { forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
+import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { starterQuestions } from '@/components/chat/starters';
 import type { CardAsk } from '@/lib/launcher-events';
 
@@ -334,10 +334,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const answeredTap = useRef<CardAsk | null>(null);
   /** Which conversation an answer belongs to: one that comes back after another has started is not drawn in it. */
   const chatNo = useRef(0);
+  /** Whose conversation this is, so one begun before a sign-out is never kept for the next person (card-answers). */
+  const began = useRef(cardChatReader());
 
   /** Clears the conversation. What the reader is typing is left alone. */
   const startOver = () => {
     chatNo.current += 1;
+    began.current = cardChatReader();
     setMessages([]);
     setOpenAsked(null);
     setSuggestions([]);
@@ -449,6 +452,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const prior = bookWithheld && bookInChat.current ? [] : base;
     bookInChat.current = soloMode && !bookWithheld ? true : prior.length === 0 ? false : bookInChat.current;
     const chat = chatNo.current;
+    const askedBy = began.current;
     const asker = from ?? card;
     const carried = bookInChat.current;
     const feedback = feedbackAsked(trimmed, [...prior].reverse().find((m) => m.role === 'user')?.content);
@@ -554,7 +558,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         };
         const page = data.link && data.link.href.startsWith('/') ? data.link : null;
         // Kept here as well as below: the page may have changed while Lyra answered, and that sheet is gone.
-        if (asker) keepCardChat(asker, signedIn, { messages: [...next, answer], suggestions: asks, codeNext: steps, nextLink: page, failed: null, bookInChat: carried });
+        if (asker) keepCardChat(asker, signedIn, { messages: [...next, answer], suggestions: asks, codeNext: steps, nextLink: page, failed: null, bookInChat: carried }, askedBy);
         if (chatNo.current !== chat) return;
         setMessages((m) => [...m, answer]);
         // A figures-only reply is the engine's alone.
@@ -599,7 +603,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (!open || !ask || answeredTap.current === ask || !known) return;
     answeredTap.current = ask;
     // This card's conversation is still on the sheet. A question refused for the day got no answer, so it may be asked again.
-    if (sameAsk(ask, card) && messages.length > 0 && !(refusedForDay && messages.length === 1)) return;
+    if (sameAsk(ask, card) && began.current === cardChatReader() && messages.length > 0 && !(refusedForDay && messages.length === 1)) return;
     askFromCard(ask);
   });
 
@@ -613,7 +617,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     // Still reading: kept as a question with no answer yet, so that tapping it again on another page does not ask twice.
     // A follow-up refused for the day is left out: the refusal is over tomorrow, and the answers before it stand.
     const failed = status === 'idle' || refusedForDay ? null : (errorReason ?? 'provider_unavailable');
-    keepCardChat(card, signedIn, { messages: refusedForDay ? messages.slice(0, -1) : messages, suggestions, codeNext, nextLink, failed, bookInChat: bookInChat.current });
+    keepCardChat(card, signedIn, { messages: refusedForDay ? messages.slice(0, -1) : messages, suggestions, codeNext, nextLink, failed, bookInChat: bookInChat.current }, began.current);
   }, [card, known, messages, suggestions, codeNext, nextLink, status, errorReason, refusedForDay, signedIn]);
 
   /** Confirm-to-act: the user explicitly approved, so deterministic code performs the reversible action. */

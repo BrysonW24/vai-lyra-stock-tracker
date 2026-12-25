@@ -25,7 +25,13 @@ const kept = new Map<string, CardChat & { day: string; signedIn: boolean }>();
 export const sameAsk = (a: CardAsk | null | undefined, b: CardAsk | null | undefined) => Boolean(a && b && keyOf(a) === keyOf(b));
 const keyOf = (ask: CardAsk) => `${ask.card}\n${ask.question}`;
 
-export function keepCardChat(ask: CardAsk, signedIn: boolean, chat: CardChat): void {
+/** Goes up each time everything is forgotten. A conversation remembers the one it began in. */
+let reader = 0;
+export const cardChatReader = (): number => reader;
+
+/** `began` is `cardChatReader()` when the conversation began: one from before the last forgetting is never kept. */
+export function keepCardChat(ask: CardAsk, signedIn: boolean, chat: CardChat, began: number): void {
+  if (began !== reader) return;
   kept.set(keyOf(ask), { ...chat, day: localDayIso(new Date()), signedIn });
 }
 
@@ -41,7 +47,11 @@ export function forgetCardChat(ask: CardAsk): void {
   kept.delete(keyOf(ask));
 }
 
-/** Signing out keeps the page's memory, so the next person here must not be shown the last one's answers. */
+/**
+ * Signing out or in keeps the page's memory, so the next person here must not be shown the last one's answers, nor one
+ * that was still on its way to them.
+ */
 export function forgetCardChats(): void {
+  reader += 1;
   kept.clear();
 }
