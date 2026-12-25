@@ -254,7 +254,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
               </p>
               <p>One stock can give several signals as its score is re-read, so the counts overlap and are not that many separate trades.</p>
               <p>The list of every signal keeps the first one of each trading day for a name in a band, so it is shorter than the counts.</p>
-              <p>A day is seven hourly bars, about one US trading day.</p>
+              <p>A day is a trading day on the stock&apos;s own exchange, read at the hour the signal was made.</p>
               <p>
                 Against the market compares Strong setups with what the average stock Lyra scans, and a fund that follows
                 the Nasdaq-100, did over the same hours.
