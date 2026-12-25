@@ -369,8 +369,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   `PriceChart` (`src/components/ScreenKitPrice.tsx`): a price line with its prices at the right and any number of the
   reader's levels dashed across it. Work the gridlines out from the closes and the levels together
   (`priceMarks`); the rows under the chart name the levels. `LineChart` stays the small line with one level.
-  `CompareTable tight`: columns no wider than their figures, so four time spans show at once at 320. It colours the
-  figure. The green and red cells of New or lasting are drawn by that chart itself, built by its own lane.
+  `CompareTable tight`: columns no wider than their figures, so four time spans show at once at 320.
+  `CompareTable tinted`: a green or red cell with the figure in ink, for New or lasting. Only for a price that rose
+  or fell, and every figure keeps its sign: the tint says which way, never how far, and never buy or sell.
   `TickerRow picked` and `PlainRow picked`: the row whose view is open, tinted blue to the card's edges. One a
   list, at every width: on a phone the sheet opens at half height with the list still in view.
   `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
