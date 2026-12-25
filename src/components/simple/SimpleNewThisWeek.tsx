@@ -41,7 +41,7 @@ export function weekTiles({ smallCaps, contracts, themes }: NewThisWeek): WeekTi
   // The drawn words stay on one line beside the dash at 320, so the card is the height it is with figures. `said` is whole.
   const missing = (label: string, said = label) => ({ figure: '-', label, said });
   return [
-    { href: '/small-caps', ...(smallCaps ? { figure: String(smallCaps.length), label: 'Small caps turning up', said: `${count(smallCaps.length, 'small company', 'small companies')} newly turning up${smallCaps.length ? `: ${smallCaps.join(', ')}` : ''}` } : missing('Small caps did not load')) },
+    { href: '/small-caps', ...(smallCaps === 'not scanned' ? missing('Small caps not scanned yet') : smallCaps ? { figure: String(smallCaps.length), label: 'Small caps turning up', said: `${count(smallCaps.length, 'small company', 'small companies')} newly turning up${smallCaps.length ? `: ${smallCaps.join(', ')}` : ''}` } : missing('Small caps did not load')) },
     { href: '/awards', ...(contracts !== null ? { figure: String(contracts), label: 'Government contracts', said: `${count(contracts, 'new US government contract', 'new US government contracts')} to companies Lyra follows, among the week's largest` } : missing('Contracts did not load', 'Government contracts did not load')) },
     { href: '/themes', ...(themes ? { figure: String(themes.length), label: themes.length === 1 ? newThemeLabel(themes[0]!) : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
   ];
