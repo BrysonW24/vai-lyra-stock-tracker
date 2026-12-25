@@ -21,15 +21,18 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
+    // One press that cannot land fails in 20 seconds and not in the whole two minutes. The reasons are printed once the
+    // run ends, and a few such presses used to outlast the job, so it was stopped with nothing said.
+    actionTimeout: 20_000,
     baseURL: `http://localhost:${PORT}`,
     timezoneId: 'Australia/Sydney',
     locale: 'en-AU',
   },
   projects: [
     { name: 'chromium' },
-    // What two people on one browser see, and the phone faults, are checked in WebKit, Safari's engine, as well.
+    // What two people on one browser see, a visitor's setup, the phone faults, and The world today are checked in WebKit, Safari's engine, as well.
     // Each engine has a job of its own that installs only that engine, so no file may choose its own browser.
-    { name: 'webkit', testMatch: ['**/two-accounts.shots.ts', '**/phone-faults.shots.ts'], use: { ...devices['Desktop Safari'] } },
+    { name: 'webkit', testMatch: ['**/two-accounts.shots.ts', '**/visitor-setup.shots.ts', '**/phone-faults.shots.ts', '**/world.shots.ts'], use: { ...devices['Desktop Safari'] } },
     // The same pictures on an iPhone, at the phone widths. One pixel per pixel, so they sit beside Chromium's.
     { name: 'iphone', testMatch: '**/pictures.shots.ts', grepInvert: / at 1280 /, use: { ...devices['iPhone 15'], deviceScaleFactor: 1 } },
   ],

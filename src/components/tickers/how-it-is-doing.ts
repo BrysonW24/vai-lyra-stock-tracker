@@ -13,7 +13,7 @@ export type Span = (typeof SPANS)[number];
 const MONTHS: Record<Span, number> = { '1M': 1, '3M': 3, '1Y': 12 };
 const WORDS: Record<Span, string> = { '1M': 'Past month', '3M': 'Past 3 months', '1Y': 'Past year' };
 const HEARD: Record<Span, string> = { '1M': 'over the past month', '3M': 'over the past 3 months', '1Y': 'over the past year' };
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTH_WORDS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
  * The index a stock is set beside: the ASX 200 for an Australian listing, the S&P 500 for a US one. Null for a
@@ -84,7 +84,7 @@ export function placeAt(dates: string[], day: string): number {
 
 export function footDay(day: string, withYear: boolean, byMonth: boolean): string {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  const name = MONTH_NAMES[month - 1]!;
+  const name = MONTH_WORDS[month - 1]!;
   if (byMonth) return withYear ? `${name} ${year}` : name;
   return withYear ? `${date} ${name} ${year}` : `${date} ${name}`;
 }

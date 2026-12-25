@@ -74,7 +74,8 @@ const SCREENS: Screen[] = [
     // One reader has kept four pretend trades, the other none.
     name: 'track-record-pretend-trades', path: '/track-record',
     open: async (page) => {
-      await page.getByText('Your pretend trades', { exact: true }).click();
+      // The row takes the tap. On a touch phone its press area lies over the name, which Playwright reads as covered.
+      await page.locator('summary').filter({ hasText: 'Your pretend trades' }).click();
       await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
     },
   },

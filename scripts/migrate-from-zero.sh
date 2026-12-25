@@ -69,6 +69,8 @@ echo "migrate-from-zero: asserting a goal plan is its owner's alone and moves wi
 $PSQL -f scripts/account-goals-owner-only.sql
 echo "migrate-from-zero: asserting a monthly history is its owner's alone (scripts/account-deposits-owner-only.sql)"
 $PSQL -f scripts/account-deposits-owner-only.sql
+echo "migrate-from-zero: asserting a reader's own limit is theirs alone (scripts/account-fall-limits-owner-only.sql)"
+$PSQL -f scripts/account-fall-limits-owner-only.sql
 echo "migrate-from-zero: asserting a pretend trade is saved once, whole, and only by its owner (scripts/paper-trade-ideas-owner-only.sql)"
 $PSQL -f scripts/paper-trade-ideas-owner-only.sql
 

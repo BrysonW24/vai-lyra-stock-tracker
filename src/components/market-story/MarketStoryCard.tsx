@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, Newspaper, RotateCw, Sparkles } from 'lucide-react';
 import { composeStory, noteText } from '@/lib/market-story/compose';
 import { formatInZone } from '@/lib/market-story/zone';
-import { sessionLine, storyDay, storySession, type StoryPayload } from '@/lib/market-story/load';
+import { figuresSession } from '@/lib/market-story/figure-day';
+import { sessionLine, type StoryPayload } from '@/lib/market-story/load';
 import type { Beat, Fact, FactSource, Story } from '@/lib/market-story/types';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist } from '@/lib/local-watchlist';
@@ -121,9 +122,10 @@ function BeatCard({ beat, story }: { beat: Story['beats'][number]; story: Story 
 /** Lines of the story on Home: the first in the story's own order, the rest on /story. */
 export const STORY_LINES_ON_HOME = 2;
 
-/** The session the story tells: its date once it has closed, and that it is still open until then. */
-function toldDay(now: Date): string {
-  return storySession(now).closed ? storyDay(now) : sessionLine(now);
+/** The session the story's figures are from: its date once it has closed, and that it is still open until then. */
+function toldDay(snapshot: StoryPayload['snapshot']): string | undefined {
+  const session = figuresSession(snapshot);
+  return session ? sessionLine(session.closed ? { date: session.date } : session) : undefined;
 }
 
 type Loaded = { state: 'loading' } | { state: 'error' } | { state: 'ready'; payload: StoryPayload; timeZone: string; held: string[]; watched: string[] };
@@ -280,7 +282,7 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
         : story && !story.enough
           ? 'No story yet today'
           : loaded.state === 'ready'
-            ? toldDay(new Date(loaded.payload.now))
+            ? toldDay(loaded.payload.snapshot)
             : undefined;
   return (
     <SimpleSection title="Today's market story" icon={Newspaper} group="discover" sub={sub} href="/story" linkLabel="Open the full story">

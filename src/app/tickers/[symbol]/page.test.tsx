@@ -145,6 +145,23 @@ it('hands an account holder the Your position card with their figures, and a vis
   expect(none.queryByTestId('your-position')).toBeNull();
 });
 
+it.each([
+  ['a real US company', { mode: 'supabase' }, {}, true, true],
+  ['an ASX company, which files nothing with the SEC', { mode: 'supabase' }, { symbol: 'HGD.AX' }, true, false],
+  ['a sample row', { mode: 'supabase' }, { sample: true }, false, false],
+  ['a copy with no database', { mode: 'solo' }, {}, false, false],
+] as const)('reads what it does, who runs it and how it makes money for %s', async (_name, data, row, does, filings) => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const signal = { ...demoDashboardData.signals[0]!, sample: false, ...row };
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, ...data, portfolio: [], watchlist: [], signals: [signal] });
+  await TickerPage({ params: Promise.resolve({ symbol: signal.symbol }), searchParams: Promise.resolve({}) }).then((page) => render(page));
+  const slots = mocks.detail.mock.calls.at(-1)![0] as { whatItDoes?: unknown; whoRunsIt?: unknown; money?: unknown };
+  expect(Boolean(slots.whatItDoes)).toBe(does);
+  expect(Boolean(slots.whoRunsIt)).toBe(filings);
+  expect(Boolean(slots.money)).toBe(filings);
+});
+
 it('tells the holding line when the reader is a visitor, whose book is on this device, and not when they are signed in', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
   const symbol = demoDashboardData.signals[0]!.symbol;

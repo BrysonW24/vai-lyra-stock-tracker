@@ -11,7 +11,7 @@ export interface MarketContextStripProps {
   data: MarketContextSnapshot;
 }
 
-type Market = keyof NonNullable<MarketContextSnapshot['days']>;
+type Market = keyof NonNullable<MarketContextSnapshot['movingAt']>;
 
 /**
  * When a figure is from: "Wed 23 Dec close" once its session has finished, "at 1:05am" while it is still

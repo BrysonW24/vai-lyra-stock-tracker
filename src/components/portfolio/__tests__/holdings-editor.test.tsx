@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/client', async (importOriginal) => ({
 
 import { HoldingsEditor } from '@/components/portfolio/HoldingsEditor';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
+import { handOver } from '@/lib/hand-over';
 import type { DashboardData } from '@/types/scanner';
 
 const solo = { mode: 'solo', generatedFrom: 'demo', portfolio: [] } as unknown as DashboardData;
@@ -252,12 +253,12 @@ describe('HoldingsEditor', () => {
 });
 
 describe('the link from an unclear share split', () => {
-  afterEach(() => window.history.replaceState(null, '', '/'));
+  afterEach(() => window.sessionStorage.clear());
 
   it('opens that holding with the purchase date box showing, and saving the date keeps the rest', async () => {
     hoisted.account = false;
     saveLocalHoldings([{ symbol: 'NVDA', quantity: 5, averageBuyPrice: 100 }, { symbol: 'AAPL', quantity: 12, averageBuyPrice: 232 }]);
-    window.history.replaceState(null, '', '/holdings?date=AAPL');
+    handOver('purchase-date', 'AAPL');
     render(<HoldingsEditor data={solo} />);
     const date = await screen.findByLabelText('Purchase date');
     expect(screen.getByRole('button', { name: 'Less' }).getAttribute('aria-expanded')).toBe('true');
@@ -271,7 +272,7 @@ describe('the link from an unclear share split', () => {
   it('stays on the list when the holding already has a date, or is not held', async () => {
     hoisted.account = false;
     saveLocalHoldings([{ symbol: 'AAPL', quantity: 12, averageBuyPrice: 232, purchaseDate: '2019-03-01' }]);
-    window.history.replaceState(null, '', '/holdings?date=AAPL');
+    handOver('purchase-date', 'AAPL');
     render(<HoldingsEditor data={solo} />);
     await screen.findByRole('button', { name: 'Add holding' });
     expect(screen.queryByLabelText('Purchase date')).toBeNull();
@@ -280,7 +281,7 @@ describe('the link from an unclear share split', () => {
   it('opens no form for a name bought more than once, so no save can replace its other purchases', async () => {
     // Signed in, a name's lots are separate rows and one row's form saves in place of all of them.
     const lot = (id: string, quantity: number) => ({ id, symbol: 'AAPL', quantity, averagePrice: 232, brokerageFee: 0, purchaseDate: null, notes: null });
-    window.history.replaceState(null, '', '/holdings?date=AAPL');
+    handOver('purchase-date', 'AAPL');
     render(<HoldingsEditor data={account([lot('a', 12), lot('b', 5)])} />);
     await screen.findByRole('button', { name: 'Add holding' });
     expect(screen.queryByLabelText('Purchase date')).toBeNull();
