@@ -144,6 +144,8 @@ function savePretendBuy(tables, userId, asked) {
     id: `90000000-0000-4000-8000-${String(tables.paper_trades.length + 1).padStart(12, '0')}`, user_id: userId, paper_account_id: asked.p_account_id,
     source_order_id: asked.p_order_id, symbol: asked.p_symbol, quantity: asked.p_quantity, entry_price: asked.p_fill_price, fees: asked.p_fee,
     exit_time: null, exit_price: null, realised_pnl: null, price_day: asked.p_signal?.priceDay ?? null,
+    // The tags the buy sheet showed, as the real read gives them from the trade's snapshot.
+    reasons: asked.p_signal?.reasons ?? null,
   };
   tables.paper_trades.push(trade);
   tables.paper_positions.push({ paper_account_id: asked.p_account_id, user_id: userId, symbol: asked.p_symbol, quantity: asked.p_quantity, average_price: asked.p_fill_price });
