@@ -83,13 +83,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(start: Partial<OnboardingState> = {}, { account = true, held = [], notice }: { account?: boolean; held?: string[]; notice?: ReactNode } = {}) {
+function open(start: Partial<OnboardingState> = {}, { account = true, held = [], notice, busy = false }: { account?: boolean; held?: string[]; notice?: ReactNode; busy?: boolean } = {}) {
   const book = new Set(held);
   function Setup() {
     const [state, setState] = useState<OnboardingState>({ ...createInitialOnboardingState('full_setup'), firstQuestion: OWN_AT, ...start });
     now = state;
     return (
-      <JoinSteps state={state} update={setState} held={book} saved={(symbol) => book.has(symbol)} account={account} busy={false} notice={notice}
+      <JoinSteps state={state} update={setState} held={book} saved={(symbol) => book.has(symbol)} account={account} busy={busy} notice={notice}
         saveHoldings={saveHoldings} fileSaved={fileSaved} finish={finish} />
     );
   }
@@ -260,6 +260,25 @@ it('holdings brought from a look around are checked before they are saved', asyn
   expect(saveHoldings).toHaveBeenCalledTimes(1);
 });
 
+it('"I own nothing yet" is not offered beside holdings that going on would keep', () => {
+  open({ portfolio: [DATED] });
+  press('Back');
+  expect(title()).toBe('What do you own?');
+  expect(screen.queryByRole('button', { name: /^I own nothing yet/ })).toBeNull();
+  press('Skip');
+  expect(now.portfolio.map(({ symbol }) => symbol)).toEqual(['NVDA']);
+});
+
+it('the button that sent a save says so while it runs', () => {
+  open({ portfolio: [DATED] }, { busy: true });
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Saving' }).matches(':disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: 'This is mine' })).toBeNull();
+  cleanup();
+  open({ firstQuestion: LAST_AT, portfolio: [DATED] }, { busy: true });
+  expect(screen.getByRole('button', { name: 'Saving' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Open Home' })).toBeNull();
+});
+
 it('the goal is the fourth of five: Skip goes on, Back returns to what you own', () => {
   open({ firstQuestion: GOAL_AT });
   expect([bar(), title()]).toEqual(['4 of 5', 'Your goal']);
@@ -298,6 +317,18 @@ describe('the last screen', () => {
     expect(title()).toBe('Your 2 holdings are in');
     expect(page()).toContain('Your line starts when every price is read.');
     expect(screen.queryByRole('region', { name: 'Your line' })).toBeNull();
+  });
+
+  it('counts one share as "1 share", with a price or without', async () => {
+    last([{ symbol: 'NVDA', quantity: 1 }]);
+    const card = await screen.findByRole('region', { name: 'You so far' });
+    expect(card.textContent).toMatch(/1 share(?!s)/);
+    cleanup();
+    last([{ ...DATED, quantity: 1 }, { symbol: 'TXN', quantity: 15, averageBuyPrice: 150, purchaseDate: '2025-02-03' }]);
+    await screen.findByText('No price for TXN yet');
+    const rows = screen.getByRole('region', { name: 'Your holdings' }).textContent;
+    expect(rows).toMatch(/1 share(?!s)/);
+    expect(rows).toContain('15 shares');
   });
 
   it('with nothing owned shows the example, and offers a holding', () => {
