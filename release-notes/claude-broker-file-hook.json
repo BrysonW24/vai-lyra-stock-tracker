@@ -1,0 +1,5 @@
+{
+  "title": "One reader for broker files",
+  "highlights": ["Importing a broker file works as it did, and setup can now use the same reader."],
+  "bump": "patch"
+}
