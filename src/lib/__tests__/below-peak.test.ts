@@ -117,6 +117,24 @@ describe('everything held, as one line', () => {
     expect(holdingsFall([held({ purchaseDate: undefined })], { MADE: made }, 1.5, 'USD')?.fall ?? null).toBeNull();
     expect(holdingsFall([held({})], {}, 1.5, 'USD')?.fall ?? null).toBeNull();
   });
+
+  it('leaves out a share whose prices stopped long ago, and does not carry it flat at its old price', () => {
+    const live = series([['2025-01-20', 100], ['2025-01-22', 100], ['2026-06-01', 80], ['2026-12-23', 50]]);
+    const stopped = series([['2025-01-20', 100], ['2025-01-22', 100]]);
+    const book = [held({ purchaseDate: '2025-01-20' }), held({ symbol: 'GONE', purchaseDate: '2025-01-20' })];
+    const both = holdingsFall(book, { MADE: live, GONE: stopped }, null, 'USD')!;
+    expect(both.fall!.now).toBeCloseTo(-50, 6);
+    expect(both.leftOut).toEqual([{ symbol: 'GONE', reason: 'closes', partly: false }]);
+    expect(both.sincePeak!.names).toEqual([{ symbol: 'MADE', money: -500 }]);
+  });
+
+  it('keeps a share whose last close is only days behind the others', () => {
+    const live = series([['2026-12-01', 100], ['2026-12-18', 100], ['2026-12-23', 50]]);
+    const behind = series([['2026-12-01', 100], ['2026-12-18', 100]]);
+    const both = holdingsFall([held({}), held({ symbol: 'SLOW' })], { MADE: live, SLOW: behind }, null, 'USD')!;
+    expect(both.leftOut).toEqual([]);
+    expect(both.fall!.now).toBeCloseTo(-25, 6);
+  });
 });
 
 describe('which holding took the money since the high', () => {

@@ -399,8 +399,10 @@ export function timeWeightedLine<Span extends HeldSpan>(
   const end = index && lastDay(index) < newest ? lastDay(index) : newest;
   const bought = (holding: PortfolioHolding) => holding.purchaseDate!.slice(0, 10);
   const start = span === 'Held' ? read.map(({ holding }) => bought(holding)).reduce((first, day) => (day < first ? day : first)) : startOf(span as PeriodSpan, end);
-  // Held since a day or two ago has not traded since and is new. Prices that stopped well before the purchase were not read.
-  const priced = ({ holding, series }: (typeof read)[number]) => (span === 'Held' ? daysApart(lastDay(series), bought(holding)) <= NEAR_DAYS : tradedIn(series, start, end));
+  // Held since a day or two ago has not traded since and is new. Prices that stopped well before the purchase, or well
+  // before the line's last day, were not read: the share would draw as a flat line at its old price.
+  const priced = ({ holding, series }: (typeof read)[number]) =>
+    span === 'Held' ? daysApart(lastDay(series), bought(holding)) <= NEAR_DAYS && daysApart(lastDay(series), end) <= NEAR_DAYS : tradedIn(series, start, end);
   read = read.filter((row) => priced(row) || leave(row.holding, 'closes'));
   const days = periodDays(read.map(({ series }) => series), start, end);
   const last = days.length - 1;
