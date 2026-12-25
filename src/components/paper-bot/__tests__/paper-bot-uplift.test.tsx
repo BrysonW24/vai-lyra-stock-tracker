@@ -65,7 +65,7 @@ describe('Paper Bot uplift', () => {
     render(<PaperBotView />);
     await screen.findByText('$5,199');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Practice account');
-    expect(screen.getByText('Paper account')).toBeTruthy();
+    expect(screen.getByText('Total pretend money')).toBeTruthy();
     expect(screen.getByText(/^Pretend money, real prices\./)).toBeTruthy();
     // Two closed trades are too few for a rate: how many won, and nothing averaged from them.
     expect(screen.getByText('2 closed · 1 won')).toBeTruthy();
@@ -168,9 +168,9 @@ describe('Practice account, with no trades yet', () => {
     render(<PaperBotView />);
     expect(await screen.findByText('$5,000')).toBeTruthy();
     expect(screen.getByText('Pretend money to practise with.')).toBeTruthy();
-    expect(screen.getByText('No paper trades yet.')).toBeTruthy();
+    expect(screen.getByText('No practice trades yet.')).toBeTruthy();
     expect(screen.getByText('Propose one and approve it yourself.')).toBeTruthy();
-    const propose = screen.getAllByRole('button', { name: 'Propose a paper trade' });
+    const propose = screen.getAllByRole('button', { name: 'Propose a practice trade' });
     expect(propose).toHaveLength(1);
     expect(propose[0].className).toContain('min-h-11');
     expect(propose[0].className).not.toContain('min-h-[52px]');

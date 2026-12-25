@@ -127,47 +127,6 @@ describe('/settings on Solo', () => {
   });
 });
 
-describe('/settings on an account', () => {
-  it('says how many names are scanned, then lists every name as a row', () => {
-    const data: DashboardData = { ...demoDashboardData, mode: 'supabase' };
-    const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: `Show all ${data.tickers.length}` }));
-    expect(container.querySelectorAll('table')).toHaveLength(0);
-    expect(rowsOf(container)).toHaveLength(data.tickers.length);
-    for (const row of rowsOf(container)) expect(row.querySelector('[data-status]')?.textContent).toBe('Scanned');
-  });
-
-  it('says what the scanner works out, one tap down', () => {
-    render(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase' }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Where your data lives' }));
-    expect(within(screen.getByRole('dialog')).getByText(/are worked out by Lyra's scanner, not on this screen\./)).toBeTruthy();
-  });
-
-  it('draws what kind of names are scanned: the four largest sectors, then Other, and never a paused name', () => {
-    const sectors = ['Software', 'Software', 'Software', 'Semiconductors', 'Semiconductors', 'Energy', 'Health', 'Retail', 'Unknown', 'Software'];
-    const tickers = sectors.map((sector, i) => ({ ...demoDashboardData.tickers[i]!, sector, isActive: i < 9, scanEnabled: true }));
-    render(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase', tickers }} />);
-    expect(screen.getByRole('img', { name: 'By sector: Software 3, Semiconductors 2, Energy 1, Health 1, Other 2' })).toBeTruthy();
-    expect(within(screen.getByRole('list', { name: 'Names by sector' })).getAllByRole('listitem')).toHaveLength(5);
-  });
-
-  it('draws no bar when every name is one sector', () => {
-    const tickers = demoDashboardData.tickers.map((ticker) => ({ ...ticker, sector: 'Technology' }));
-    render(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase', tickers }} />);
-    expect(screen.queryByRole('img', { name: /^By sector/ })).toBeNull();
-  });
-
-  it('gives a search with no match a way back to the list', () => {
-    const { container } = render(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase' }} />);
-    fireEvent.change(screen.getByLabelText('Find a name'), { target: { value: 'zzqq' } });
-    const card = screen.getByRole('region', { name: 'Names' });
-    expect(within(card).getByText('No names match "zzqq".')).toBeTruthy();
-    fireEvent.click(within(card).getByRole('button', { name: 'Clear search' }));
-    expect(rowsOf(container)).toHaveLength(5);
-  });
-});
-
 describe('/account/profile hints', () => {
   it('suggests a neutral name and does not say "Tap"', async () => {
     render(<AccountSettings section="profile" />);

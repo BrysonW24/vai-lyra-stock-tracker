@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Briefcase, Calculator, CalendarDays, ChartLine, Check, ClipboardList, EyeOff, FlaskConical, History, Landmark, Radar, ReceiptText, Shapes, Star, Target, type LucideIcon } from 'lucide-react';
+import { Ban, Briefcase, Calculator, CalendarDays, ChartLine, Check, ClipboardList, FlaskConical, History, Landmark, Radar, ReceiptText, Shapes, Star, Target, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/ScreenKit';
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
@@ -51,12 +51,14 @@ const TRY_ICON: Record<TryScreen, LucideIcon> = {
   portfolio: Briefcase,
   'track-record': Target,
   compound: Calculator,
+  commodities: ChartLine,
+  'check-a-trade': ClipboardList,
 };
 
 /** A whole lesson on one card (learn-lesson-visuals-1-9-b-v3.html): its picture, what it shows, what it cannot say, and a screen to try it on. */
 function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture' }> }) {
   const { picture, tryIt } = card;
-  const screen = tryIt.screen === 'none' ? null : TRY_SCREENS[tryIt.screen];
+  const screen = 'says' in tryIt ? null : TRY_SCREENS[tryIt.screen];
   const signs = picture.kind === 'marked' ? picture.signs : undefined;
   return (
     <>
@@ -74,13 +76,14 @@ function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture'
           {card.lines.map((text) => <p key={text} className="mt-[8px] text-body text-ink-2">{text}</p>)}
         </div>
         <ul className="border-t border-line px-[16px]">
-          {screen && tryIt.screen !== 'none' ? (
-            <PlainRow tall name="Try it" second={tryIt.does ? `${screen.name}: ${tryIt.does}` : screen.name} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
+          {'says' in tryIt || !screen ? (
+            // Nowhere in Lyra to try it: the row says so, with no arrow and nothing to press.
+            <PlainRow tall name="Try it" second={'says' in tryIt ? tryIt.says : ''} icon={Ban} />
           ) : (
-            // No screen in Lyra shows this idea: the row says so, and opens nothing.
-            <PlainRow tall name="Try it" second={tryIt.does} icon={EyeOff} group="desk" />
+            <PlainRow tall name="Try it" second={tryIt.does ? `${screen.name}: ${tryIt.does}` : screen.name} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
           )}
         </ul>
+        {'note' in tryIt && tryIt.note ? <p data-try-note className="px-[16px] pb-[12px] text-small text-ink-2">{tryIt.note.join(' ')}</p> : null}
       </section>
       <p className="text-xs text-ink-3">{picture.caption}</p>
     </>

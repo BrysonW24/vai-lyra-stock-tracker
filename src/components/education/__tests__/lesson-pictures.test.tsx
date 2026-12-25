@@ -80,7 +80,7 @@ describe('a picture-first lesson', () => {
     expect(screen.getByText('It was chosen while you were calm.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('You can tell fear from a plan.')).toBeTruthy();
-    expect(loadLearnProgress().done['managing-emotions/1']).toBeTruthy();
+    expect(loadLearnProgress().done.fear).toBeTruthy();
   });
 
   it('draws amounts as bars with one shared key for the mark', () => {
@@ -112,6 +112,14 @@ describe('a picture-first lesson', () => {
     expect([...container.querySelectorAll('[data-sketch] text')].map((text) => text.textContent)).toEqual(expect.arrayContaining(['Turn, week 5', '2 weeks late', 'Cross, week 7']));
     const keys = within(screen.getByRole('list', { name: 'Lines in the picture' })).getAllByRole('listitem');
     expect(keys.map((key) => key.textContent)).toEqual(['MACD line', 'Signal line']);
+    // Each dot is its own line's colour: the MACD line is the solid one, the signal line the dashed one.
+    const colour = (element: Element) => /series-\d/.exec(element.getAttribute('class') ?? '')?.[0];
+    const drawn = [...container.querySelectorAll('[data-sketch] polyline')].filter((line) => colour(line));
+    const macd = drawn.find((line) => !line.getAttribute('stroke-dasharray'))!;
+    const signal = drawn.find((line) => line.getAttribute('stroke-dasharray'))!;
+    expect(drawn).toHaveLength(2);
+    expect(colour(macd)).not.toBe(colour(signal));
+    expect(keys.map((key) => colour(key.querySelector('[aria-hidden]')!))).toEqual([colour(macd), colour(signal)]);
   });
 
   it('draws a basket as equal cells: half of one lost, or a fifth of every one', () => {

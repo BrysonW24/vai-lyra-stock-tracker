@@ -18,7 +18,10 @@ export type MarkedLabel = { says: string; at: number; value: number } & (
   | { /** Plain, just over its height unless `side` says under. */ look: 'plain'; side?: 'over' | 'under' }
 );
 
-/** The part that matters, in a light colour: between the first line and a height or another line, or the whole height. */
+/**
+ * The part that matters, in a light colour: between the first line and a height or another line, or the whole height.
+ * It slants from point to point, so it does not follow a line of `steps`.
+ */
 export type MarkedShade = { from: number; to: number; tone: 'positive' | 'negative'; /** A height to shade to. */ level?: number; /** Another line to shade to, by its place in `lines`. With neither, the whole height. */ line?: number };
 
 const LINE = { own: 'stroke-ink', up: 'stroke-positive', dashed: 'stroke-ink-3' } as const;

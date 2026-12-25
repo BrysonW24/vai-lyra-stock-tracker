@@ -39,7 +39,7 @@ const wordsOf = (lesson: Lesson): string[] => {
     lesson.learned,
     card.line,
     ...card.lines,
-    card.tryIt.does,
+    'says' in card.tryIt ? card.tryIt.says : card.tryIt.does,
     card.picture.caption,
     card.picture.label,
     ...(card.picture.note ?? []),

@@ -1,0 +1,8 @@
+{
+  "title": "Practice trading says where its prices are from",
+  "bump": "patch",
+  "highlights": [
+    "Under your open positions, Practice trading now names the source of the prices and which close they are from.",
+    "Where shares in another currency are counted, the exchange rate's source and day are on the page too."
+  ]
+}

@@ -43,16 +43,17 @@ function device() {
 const adbe = demoDashboardData.signals.filter((signal) => signal.symbol === 'ADBE');
 
 describe('an empty list while a name is being added', () => {
-  it.each([false, true])('steps aside while More is open, and comes back when it closes (Solo: %s)', async (soloMode) => {
+  // It used to step aside while More was open, when the form sat above it. The form is under the list now
+  // (v3 review, names before forms), so a card that went away would move More from under the finger.
+  it.each([false, true])('stays where it is while More is open and after it closes (Solo: %s)', async (soloMode) => {
     device();
     const { container } = render(<><AddWatchRuleForm /><WatchTriggers rows={[]} signals={[]} soloMode={soloMode} /></>);
     await waitFor(() => expect(container.querySelector('[data-watchlist-empty]')).toBeTruthy());
 
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
-    await waitFor(() => expect(container.querySelector('[data-watchlist-empty]')).toBeNull());
-    expect(container.textContent).not.toContain('Not watching anything yet.');
-    // The line under the form is still there, and names the score bands.
-    expect(container.querySelector('[data-watchlist-source]')?.textContent).toContain(SCORE_BANDS_LINES[0]);
+    // The line under the list names the score bands while More is open.
+    await waitFor(() => expect(container.querySelector('[data-watchlist-source]')?.textContent).toContain(SCORE_BANDS_LINES[0]));
+    expect(container.querySelector('[data-watchlist-empty]')?.textContent).toContain('Not watching anything yet.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Less' }));
     await waitFor(() => expect(container.querySelector('[data-watchlist-empty]')?.textContent).toContain('Not watching anything yet.'));
