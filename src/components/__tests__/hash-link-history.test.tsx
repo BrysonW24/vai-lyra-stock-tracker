@@ -2,6 +2,7 @@
 /**
  * A pressed # link gets its history entry through Next.js, once, and nothing else is touched.
  * Back and Forward themselves are proved in real browsers: tests/e2e/back-after-hash.e2e.ts.
+ * So is a copied # link opening at its section; here, when the page is and is not moved for the reader.
  */
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const at = vi.hoisted(() => ({ pathname: '/radar', search: '' }));
 vi.mock('next/navigation', () => ({ usePathname: () => at.pathname, useSearchParams: () => new URLSearchParams(at.search) }));
 
-import { HashLinkHistory, adoptEntry } from '@/components/HashLinkHistory';
+import { HashLinkHistory, adoptEntry, landOnSection } from '@/components/HashLinkHistory';
 
 const NEXT = { __NA: true, tree: 'radar' };
 let replace: ReturnType<typeof vi.spyOn>;
@@ -137,5 +138,107 @@ describe('a pressed link', () => {
     window.history.replaceState(null, '', '/radar');
     press(<a href="#main">Go</a>);
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('a copied # link whose section is shown after the browser has stopped looking', () => {
+  let scrolled: ReturnType<typeof vi.fn<Element['scrollIntoView']>>;
+  let stop: () => void;
+  /** A section as the page arrives behind the loading screen: in the document, inside a hidden block, with no box. */
+  const arrive = () => {
+    const held = document.createElement('div');
+    held.hidden = true;
+    const section = document.createElement('section');
+    section.id = 'your-rights';
+    section.scrollIntoView = scrolled;
+    held.append(section);
+    document.body.append(held);
+    return section;
+  };
+  /** What React does a moment later: the text takes its place on the page, and has a box. jsdom draws none. */
+  const show = async (section: HTMLElement) => {
+    section.getClientRects = () => [{}] as unknown as DOMRectList;
+    document.body.append(section);
+    await Promise.resolve();
+  };
+  const open = (how?: NavigationTimingType) => landOnSection({
+    document,
+    location: window.location,
+    performance: { getEntriesByType: () => (how ? [{ type: how }] : []) } as unknown as Performance,
+  });
+  const scrollY = (value: number) => Object.defineProperty(window, 'scrollY', { value, configurable: true });
+
+  beforeEach(() => {
+    scrolled = vi.fn<Element['scrollIntoView']>();
+    stop = () => {};
+    scrollY(0);
+    window.history.replaceState(NEXT, '', '/privacy#your-rights');
+  });
+  afterEach(() => {
+    stop();
+    document.body.replaceChildren();
+  });
+
+  it('is scrolled to once, when it is shown and not before', async () => {
+    const section = arrive();
+    stop = open('navigate');
+    expect(scrolled).not.toHaveBeenCalled();
+    await show(section);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    // Later changes to the page move nobody.
+    document.body.append(document.createElement('p'));
+    await Promise.resolve();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it('is scrolled to at once when it is already drawn and the page is still at the top', async () => {
+    await show(arrive());
+    stop = open('navigate');
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it('is left alone when the page has already moved: the browser found it, or the reader scrolled', async () => {
+    const section = arrive();
+    stop = open('navigate');
+    scrollY(640);
+    await show(section);
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it.each(['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown'])('is left alone after the reader makes a move of their own (%s)', async (move) => {
+    const section = arrive();
+    stop = open('navigate');
+    window.dispatchEvent(new Event(move));
+    await show(section);
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it.each<NavigationTimingType>(['reload', 'back_forward'])('is left alone after %s, where the browser puts the reader back itself', async (how) => {
+    const section = arrive();
+    stop = open(how);
+    await show(section);
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it.each([['no #', '/privacy'], ['a # that names no section', '/privacy#nowhere'], ['a # that cannot be read', '/privacy#%E0%A4%A']])('with %s nothing is moved', async (_name, address) => {
+    window.history.replaceState(NEXT, '', address);
+    const section = arrive();
+    stop = open('navigate');
+    await show(section);
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it('is what the listener in the layout does when the page opens, and stops doing when it goes', async () => {
+    const first = arrive();
+    const { unmount } = render(<HashLinkHistory />);
+    await show(first);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+
+    unmount();
+    document.body.replaceChildren();
+    const second = arrive();
+    render(<HashLinkHistory />).unmount();
+    await show(second);
+    expect(scrolled).toHaveBeenCalledTimes(1);
   });
 });
