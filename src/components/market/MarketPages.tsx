@@ -1,10 +1,13 @@
+import { HoldingUpCard } from '@/components/market/HoldingUpCard';
+import { TurningCard } from '@/components/themes/TurningCard';
 import { MarketMapCard, MarketMapFailed } from '@/components/market/MarketMapCard';
 import { UnsizedNames } from '@/components/market/UnsizedNames';
 import { SectorMap } from '@/components/market/SectorMap';
-import { EmptyState, ListCard, PlainRow } from '@/components/ScreenKit';
+import { EmptyState, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { clockTime } from '@/lib/format';
 import { groupName, type HeatMarket } from '@/lib/market/heat-map';
+import type { TurningRead } from '@/lib/market/turning-read';
 import { names as nameCount, sideCount } from '@/lib/market/heat-words';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
 import type { DashboardData } from '@/types/scanner';
@@ -21,8 +24,20 @@ function NoMap({ read, data }: { read: 'none' | null; data: DashboardData }) {
   );
 }
 
+/** The evening's two charts of the scanned names. The themes' own is on the Themes page, and here too where there is room. */
+function Evening({ read }: { read: TurningRead }) {
+  if (read.status === 'none') return null;
+  if (read.status === 'failed') return <Notice kind="trouble" headline="How many are holding up could not be read" lines={['Nothing is shown in its place.']} />;
+  return (
+    <div className="grid items-start gap-[12px] lg:grid-cols-2">
+      {read.holding ? <HoldingUpCard holding={read.holding} /> : null}
+      {read.turning ? <div className="hidden lg:block"><TurningCard turning={read.turning} /></div> : null}
+    </div>
+  );
+}
+
 /** Every sector: the map, then each as a row, so the ones that share a tile can be opened too. */
-export function MarketPage({ read, data }: { read: Read; data: DashboardData }) {
+export function MarketPage({ read, data, turning = { status: 'none' } }: { read: Read; data: DashboardData; turning?: TurningRead }) {
   return (
     <div className="space-y-[12px]">
       <PageHeader title="The market by sector" sub="US names Lyra scans" backFallback="/" />
@@ -48,6 +63,7 @@ export function MarketPage({ read, data }: { read: Read; data: DashboardData }) 
           <UnsizedNames names={read.unsized} />
         </>
       )}
+      <Evening read={turning} />
     </div>
   );
 }

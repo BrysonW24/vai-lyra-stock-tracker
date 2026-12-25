@@ -4,7 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Atom, Banknote, Bot, BrainCircuit, CalendarClock, CircleAlert, Cpu, Gem, Network, Orbit, Rocket, RotateCw, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
 import { Action, ICON, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
-import { Chips, PageHeader } from '@/components/ScreenKitForms';
+import { Chips, PageHeader, Segmented } from '@/components/ScreenKitForms';
+import { TurningCard } from '@/components/themes/TurningCard';
+import type { TurningRead } from '@/lib/market/turning-read';
 import { capitalAmount, capitalEventSource, capitalEventWords, getThemeCompanies, themeStageLine, type Theme, type CapitalEvent } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { writtenDay } from '@/lib/local-day';
@@ -39,7 +41,8 @@ const OPTIONS: { value: Sort; label: string }[] = [
   { value: 'confidence', label: 'Highest score' }, { value: 'capitalFlow', label: 'Most capital' }, { value: 'crowdingRisk', label: 'Least crowded' },
 ];
 
-export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: CapitalEvent[] }) {
+export function ThemeRadar({ themes, newest = [], turning = { status: 'none' } }: { themes: Theme[]; newest?: CapitalEvent[]; turning?: TurningRead }) {
+  const [view, setView] = useState<'list' | 'turning'>('list');
   const [sort, setSort] = useState<Sort>('confidence');
   const [allNews, setAllNews] = useState(false);
   const sorted = [...themes].sort((a, b) => sort === 'crowdingRisk' ? a[sort] - b[sort] : b[sort] - a[sort]);
@@ -60,6 +63,16 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
       {/* What each score means now sits by How it scores on the opened theme, where all six are shown. */}
       {/* The render heads the list with a back arrow, as the other Discover lists have: it goes Home. */}
       <PageHeader title={TITLE} sub={themesSub(themes.length)} backHref="/" />
+      {/* The switch is there only when the evening's figures are, or should be. */}
+      {turning.status === 'none' || (turning.status === 'ok' && !turning.turning) ? null : (
+        <Segmented label="Show the themes as" value={view} onChange={setView} options={[{ value: 'list', label: 'List' }, { value: 'turning', label: 'Turning' }]} />
+      )}
+      {view === 'turning' ? (
+        turning.status === 'ok' && turning.turning ? <TurningCard turning={turning.turning} /> : (
+          <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={["Lyra could not read the themes' prices.", 'Nothing is shown in its place.']} />
+        )
+      ) : (
+      <>
       {/* One sentence to a line, the house rule (lyra-ux/PATTERNS.md): the render runs the two together. */}
       <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', 'Theme scores are research scores.']} />
       <div className="min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:px-[10px]">
@@ -130,6 +143,8 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
         {newest.length > NEWS_SHOWN && <Action quiet wide onClick={() => setAllNews(!allNews)}>{allNews ? 'Show fewer' : `Show ${newest.length - NEWS_SHOWN} more`}</Action>}
         </div>
       </div>
+      </>
+      )}
     </>
   );
 }
