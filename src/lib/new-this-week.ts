@@ -3,6 +3,7 @@
  * Each count is read on its own. One that could not be read, or whose source has stopped, is null and never nought.
  */
 import { readNewContracts } from '@/lib/ingestion/new-contracts';
+import { buildStrongDays, type StrongDay } from '@/lib/live-signals';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { getSmallCapCompanies } from '@/lib/world-radar';
 import { readThemeRanks, type ThemeRanks } from '@/lib/world/theme-ranks';
@@ -33,25 +34,22 @@ const recent = (when: string | null | undefined, now: number) => Boolean(when) &
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Supabase client's builder types are not exported usefully */
 type Db = { from: (table: string) => any };
 
-async function smallCapsTurningUp(db: Db, data: DashboardData, now: number): Promise<string[] | null> {
+type StrongDays = (symbol: string, days: number, nowMs: number) => Promise<StrongDay[]>;
+
+/**
+ * Both ends are the one score, from daily closes: the one each name's row shows. The scan's stored rows are scored on
+ * hourly bars, and a name can be strong on one and not on the other, so they are never set beside it.
+ */
+async function smallCapsTurningUp(data: DashboardData, now: number, strongDays: StrongDays): Promise<string[] | null> {
   const scanned = data.signals.filter((signal) => !signal.sample);
   if (data.unavailable || !scanned.some((signal) => recent(signal.scoredDay, now))) return null;
   const small = new Set(getSmallCapCompanies().map((company) => company.symbol));
   const strong = [...new Set(scanned.filter((signal) => signal.status === 'strong_setup' && small.has(signal.symbol)).map((signal) => signal.symbol))];
-  if (strong.length === 0) return [];
-  // Each name's first strong scan of the last fortnight: inside the week, it is new this week.
-  const { data: rows, error } = await db
-    .from('stock_tickers')
-    .select('symbol, stock_signals(candle_time)')
-    .in('symbol', strong)
-    .eq('stock_signals.signal_status', 'strong_setup')
-    .gte('stock_signals.candle_time', new Date(now - 14 * DAY_MS).toISOString())
-    .order('candle_time', { referencedTable: 'stock_signals', ascending: true })
-    .limit(1, { referencedTable: 'stock_signals' });
-  if (error || !Array.isArray(rows)) return null;
-  const first = new Map((rows as Array<{ symbol: string; stock_signals?: Array<{ candle_time: string }> | null }>).map((row) => [row.symbol, row.stock_signals?.[0]?.candle_time]));
-  if (strong.some((symbol) => !first.get(symbol))) return null;
-  return strong.filter((symbol) => Date.parse(first.get(symbol)!) >= now - 7 * DAY_MS).sort();
+  const [since, before] = [isoDay(now - 7 * DAY_MS), isoDay(now - 14 * DAY_MS)];
+  const read = await Promise.all(strong.map(async (symbol) => ({ symbol, days: (await strongDays(symbol, 14, now)).filter(({ day }) => day >= before) })));
+  // Without a recent session, or one from the week before to set it beside, nobody can say whether a name is new.
+  if (read.some(({ days }) => !recent(days.at(-1)?.day, now) || !days.some(({ day }) => day < since))) return null;
+  return read.filter(({ days }) => days.at(-1)!.strong && !days.some(({ day, strong: was }) => was && day < since)).map(({ symbol }) => symbol).sort();
 }
 
 async function newContracts(db: Db, now: number): Promise<number | null> {
@@ -66,12 +64,12 @@ function newThemes(ranks: ThemeRanks, now: number): string[] | null {
 }
 
 /** Never throws, and never takes longer than `waitMs`. */
-export async function readNewThisWeek(db: SupabaseLike | null, data: DashboardData, { now = Date.now(), waitMs = NEW_THIS_WEEK_WAIT_MS, ranks = readThemeRanks }: { now?: number; waitMs?: number; ranks?: (nowMs: number) => Promise<ThemeRanks> } = {}): Promise<NewThisWeek> {
+export async function readNewThisWeek(db: SupabaseLike | null, data: DashboardData, { now = Date.now(), waitMs = NEW_THIS_WEEK_WAIT_MS, ranks = readThemeRanks, strongDays = buildStrongDays }: { now?: number; waitMs?: number; ranks?: (nowMs: number) => Promise<ThemeRanks>; strongDays?: StrongDays } = {}): Promise<NewThisWeek> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), waitMs); });
   const inTime = <T,>(read: () => Promise<T | null>): Promise<T | null> => Promise.race([Promise.resolve().then(read).catch(() => null), late]);
   const [smallCaps, contracts, themes] = await Promise.all([
-    inTime(async () => (db ? smallCapsTurningUp(db as unknown as Db, data, now) : null)),
+    inTime(() => smallCapsTurningUp(data, now, strongDays)),
     inTime(async () => (db ? newContracts(db as unknown as Db, now) : null)),
     inTime(async () => newThemes(await ranks(now), now)),
   ]);

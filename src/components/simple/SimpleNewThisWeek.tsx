@@ -7,7 +7,10 @@ import { readNewThisWeek, type NewThisWeek } from '@/lib/new-this-week';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { DashboardData } from '@/types/scanner';
 
-/** One tile, a third of a phone wide, so a theme's long name is cut at its "and" there and whole for a screen reader: its figure, the drawn words under it, and all of it in words for a screen reader. */
+/**
+ * One tile: its figure, the drawn words under it, and the whole of it in words for a screen reader. A tile is a third
+ * of a phone wide, so a long theme name is cut at its "and" on the tile and kept whole in `said`.
+ */
 interface WeekTile { href: string; figure: string; label: string; said: string }
 
 /** "AI chain: power and cooling" as it reads after "New theme:": "AI power and cooling", "quantum". */
