@@ -958,6 +958,7 @@
         "src/lib/scan-health.ts",
         "src/lib/surfaces.ts",
         "src/lib/theme.ts",
+        "src/lib/setup-first-draw.ts",
         "src/lib/ticker-logos.ts",
         "src/lib/use-relative-time.ts",
         "src/lib/ui.ts",

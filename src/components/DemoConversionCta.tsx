@@ -1,24 +1,19 @@
 'use client';
 
 import { Sentences } from '@/components/Sentences';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import { LOOKING_AROUND_AWAY, lookingAround, type LookingAround } from '@/lib/looking-around';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
-/** True while a signed-out visitor is on the demo tour of a deployment that has accounts. */
-export function useDemoTour(): boolean {
-  const [show, setShow] = useState(false);
+const neverChanges = () => () => {};
+const onDemoTour = () => isSupabaseConfigured() && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
 
-  useEffect(() => {
-    // Client-only (reads document.cookie) to avoid an SSR/hydration mismatch.
-    const demoTour = /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
-    setShow(isSupabaseConfigured() && demoTour);
-  }, []);
-
-  return show;
+/** True while a signed-out visitor is on the demo tour of a deployment that has accounts. `start` is the server's answer. */
+export function useDemoTour(start = false): boolean {
+  return useSyncExternalStore(neverChanges, onDemoTour, () => start);
 }
 
 const listeners = new Set<() => void>();

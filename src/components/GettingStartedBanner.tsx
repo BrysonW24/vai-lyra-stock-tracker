@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useDemoTour } from '@/components/DemoConversionCta';
-import { SimpleSetup } from '@/components/simple/SimpleSetup';
-import { useTourOpen } from '@/components/useTourOpen';
+import { CONTINUE_BASICS, SimpleSetup } from '@/components/simple/SimpleSetup';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -22,29 +21,33 @@ interface Reader {
   hidden: boolean;
 }
 
-/** What this device knows about the reader. Null until it has been read, after the first paint. */
+const onSetupChange = (changed: () => void) => {
+  window.addEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, changed);
+  return () => window.removeEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, changed);
+};
+
+/** As text, so the same answers are the same value to React. */
+function readReader(key: string): string {
+  let hidden = false;
+  try {
+    hidden = window.localStorage.getItem(key) === 'true';
+  } catch {
+    /* ignore */
+  }
+  const answers = loadOnboardingSummary();
+  return JSON.stringify({ onboarded: Boolean(answers?.onboarded), neverTraded: answers?.tradedBefore === 'no', hidden } satisfies Reader);
+}
+
+/** What this device knows about the reader. Null in the page the server sends, and while the app takes that page over. */
 function useReader(signedIn: boolean): [Reader | null, () => void] {
   const key = signedIn ? SIGNED_IN_DISMISS_KEY : DISMISS_KEY;
-  const [reader, setReader] = useState<Reader | null>(null);
-
-  useEffect(() => {
-    const read = () => {
-      let hidden = false;
-      try {
-        hidden = window.localStorage.getItem(key) === 'true';
-      } catch {
-        /* ignore */
-      }
-      const answers = loadOnboardingSummary();
-      setReader({ onboarded: Boolean(answers?.onboarded), neverTraded: answers?.tradedBefore === 'no', hidden });
-    };
-    read();
-    window.addEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, read);
-    return () => window.removeEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, read);
-  }, [key]);
+  const kept = useSyncExternalStore(onSetupChange, () => readReader(key), () => null);
+  // Put away in this visit, also when the browser will not keep it.
+  const [putAway, setPutAway] = useState(false);
+  const reader = useMemo(() => (kept === null ? null : (JSON.parse(kept) as Reader)), [kept]);
 
   function hide() {
-    setReader((now) => (now ? { ...now, hidden: true } : now));
+    setPutAway(true);
     try {
       window.localStorage.setItem(key, 'true');
     } catch {
@@ -52,7 +55,7 @@ function useReader(signedIn: boolean): [Reader | null, () => void] {
     }
   }
 
-  return [reader, hide];
+  return [reader && putAway ? { ...reader, hidden: true } : reader, hide];
 }
 
 /** The top of Home has the row for a visitor to a Lyra with accounts, and for a Solo reader not yet set up. */
@@ -68,26 +71,37 @@ export function WhenNoTopRow({ children, signedIn = false }: { children: ReactNo
   return <>{children}</>;
 }
 
+const NEW_TO_TRADING = { label: 'New to trading: start here', href: '/education?track=beginner' };
+
+/** The basics on their own, for a Solo reader who has set up and never traded. */
+function BasicsRow({ onHide, ...marks }: { onHide: () => void; 'data-setup-if'?: string; 'data-setup-unless'?: string }) {
+  return (
+    <div {...marks} className="flex items-center justify-between gap-3 rounded-panel border border-line bg-panel px-4">
+      <Link href={CONTINUE_BASICS.href} className="flex min-h-11 items-center text-sm font-medium text-ink-title underline-offset-2 hover:underline">
+        {CONTINUE_BASICS.label}
+      </Link>
+      <button type="button" onClick={onHide} className="min-h-11 px-1 text-sm text-ink-3 underline-offset-2 hover:underline">
+        Hide this
+      </button>
+    </div>
+  );
+}
+
 /**
  * Home's one setup row, "Finish setting up", for everyone. During the demo tour it carries the
  * account line under it. Signed in, it counts the account and takes the old checklist's place.
+ *
+ * It is in the page the server sends, in its place under Your book and under the quick tour, so nothing on Home moves
+ * when the app starts or the tour closes. Until the browser has been read it is drawn for someone new, with marks that
+ * hide it before the first paint for whoever put it away or finished it (lib/setup-first-draw).
  */
-export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: { status?: SetupStatus; waitForTour?: boolean }) {
-  const demo = useDemoTour();
+export function GettingStartedBanner({ status = NOBODY, visitor = false }: { status?: SetupStatus; /** The server saw a visitor on the tour. */ visitor?: boolean }) {
+  const demo = useDemoTour(visitor);
   const [reader, hide] = useReader(status.signedIn);
-  const tourOpen = useTourOpen(waitForTour);
-
-  if (!reader || tourOpen) return null;
 
   if (status.signedIn) {
-    return reader.hidden ? null : <SimpleSetup status={status} onHide={hide} />;
+    return reader?.hidden ? null : <SimpleSetup status={status} onHide={hide} />;
   }
-
-  const guide = !reader.onboarded
-    ? { label: 'New to trading: start here', href: '/education?track=beginner' }
-    : reader.neverTraded
-      ? { label: 'Continue the basics', href: '/education?track=beginner' }
-      : undefined;
 
   const account = demo ? (
     <p className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line/70 px-4 text-sm text-ink-2 first:border-t-0">
@@ -103,22 +117,27 @@ export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: {
     </p>
   ) : null;
 
-  // A Solo reader who has set up gets nothing at the top, except the basics if they are new to trading.
-  if (!rowIsDue(reader)) {
-    return guide && !reader.hidden ? (
-      <div className="flex items-center justify-between gap-3 rounded-panel border border-line bg-panel px-4">
-        <Link href={guide.href} className="flex min-h-11 items-center text-sm font-medium text-ink-title underline-offset-2 hover:underline">
-          {guide.label}
-        </Link>
-        <button type="button" onClick={hide} className="min-h-11 px-1 text-sm text-ink-3 underline-offset-2 hover:underline">
-          Hide this
-        </button>
-      </div>
-    ) : null;
+  if (!reader) {
+    return (
+      <>
+        {isSupabaseConfigured() ? null : <BasicsRow onHide={hide} data-setup-if="basics" data-setup-unless="away" />}
+        <SimpleSetup status={status} footer={account} onHide={hide} visitor={demo} guide={NEW_TO_TRADING} />
+      </>
+    );
   }
+
+  const guide = !reader.onboarded ? NEW_TO_TRADING : reader.neverTraded ? CONTINUE_BASICS : undefined;
+
+  // A Solo reader who has set up gets nothing at the top, except the basics if they are new to trading.
+  if (!rowIsDue(reader)) return guide && !reader.hidden ? <BasicsRow onHide={hide} /> : null;
 
   // Putting the setup row away leaves the account line, which never had a way to be dismissed.
   if (reader.hidden) return account ? <div className="overflow-hidden rounded-panel border border-line bg-panel">{account}</div> : null;
 
-  return <SimpleSetup status={status} footer={account} onHide={hide} visitor={demo} guide={guide} />;
+  return (
+    <>
+      {null}
+      <SimpleSetup status={status} footer={account} onHide={hide} visitor={demo} guide={guide} />
+    </>
+  );
 }

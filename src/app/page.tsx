@@ -41,6 +41,7 @@ import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
+import { onTourNow } from '@/lib/looking-around-server';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
@@ -259,7 +260,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       </>
     ),
     // The setup row sits under Your book, as the slim row it is.
-    afterBook: <GettingStartedBanner status={setupStatus} waitForTour />,
+    // Drawn here for everyone, and hidden before the first paint for whoever put it away or finished it.
+    afterBook: <GettingStartedBanner status={setupStatus} visitor={await onTourNow()} />,
   };
 
   return (

@@ -183,7 +183,8 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
     >
       {/* One widget that fails to draw never takes the rest of Home with it. */}
       <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
-      {id === 'book' && afterBook ? <div data-after-book className="mt-[12px] empty:hidden">{afterBook}</div> : null}
+      {/* The gap belongs to the row, so a row that is put away leaves none behind. */}
+      {id === 'book' && afterBook ? <div data-after-book className="empty:hidden [&>*]:mt-[12px]">{afterBook}</div> : null}
     </div>
   ) : null;
 

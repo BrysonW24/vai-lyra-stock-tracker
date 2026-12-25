@@ -1,0 +1,161 @@
+import type { Browser, Page } from '@playwright/test';
+import { expect, expectNoCrash } from './support';
+
+/**
+ * Home never moves under a finger. The setup row used to arrive after the first paint and push the rest of Home down, so
+ * a tap on an idea landed on nothing (25 Dec, Safari's engine). Five readers open Home here at every width, with the
+ * app's own files held back until the first drawing has been on screen, and everything that can be pressed is watched
+ * on every frame from then on. Run without accounts (home-holds-still.e2e.ts) and with them (tests/signed-in), in both engines.
+ *
+ * With accounts, the server knows every card, so everything on a phone's screen is watched. Without them the book and the
+ * watchlist are read in the browser and still change height as they arrive, which moves what is under them: there, the top
+ * of Home as far as Your book is watched, and that the row itself is right in the first drawing.
+ */
+export type Build = 'accounts' | 'solo';
+const COOKIE: Record<Build, string> = { accounts: 'lyra_demo', solo: 'lyra_onboarded' };
+export const WIDTHS = [320, 375, 430, 1280] as const;
+
+const SETUP = JSON.stringify({ onboarded: true, tradedBefore: 'yes', experienceLevel: 'intermediate', riskComfort: 'balanced', portfolioCount: 1, watchlistCount: 1, skipped: [] });
+const TOUR_SEEN = { 'lyra.tourSeen': 'true' };
+
+export interface Reader {
+  who: string;
+  kept: Record<string, string> | 'blocked';
+  /** Whether "Finish setting up" is on Home for them. */
+  row: boolean;
+}
+export const READERS: Reader[] = [
+  { who: 'someone new', kept: {}, row: true },
+  { who: 'someone who put the setup row away', kept: { ...TOUR_SEEN, 'lyra.gettingStartedDismissed': 'true' }, row: false },
+  {
+    who: 'someone who finished setup',
+    kept: {
+      ...TOUR_SEEN,
+      'lyra.onboarding.summary': SETUP,
+      'lyra.portfolio.holdings': JSON.stringify([{ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 }]),
+      'lyra.watchlist.items': JSON.stringify([{ symbol: 'AMD' }]),
+    },
+    row: false,
+  },
+  { who: 'someone whose browser keeps nothing', kept: 'blocked', row: true },
+];
+
+interface Seen { [what: string]: { top: number; left: number } }
+declare global {
+  interface Window { holdsStill: { first: Seen; moved: string[]; now: () => Seen } }
+}
+
+/** Runs in the page before anything else: notes where each thing that can be pressed first was, and every move after. */
+function watch(part: 'screen' | 'beside the row' | 'above the row') {
+  const now = () => {
+    const seen: Seen = {};
+    const times: Record<string, number> = {};
+    for (const thing of document.querySelectorAll('main a, main button, main summary')) {
+      if (thing.closest('[role="dialog"]')) continue;
+      const box = thing.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      // A laptop sets its lower cards in two columns once the app starts. That is not the setup row's doing, so there
+      // the row, the cards beside it and everything above are watched.
+      const card = thing.closest('[data-widget]')?.getAttribute('data-widget');
+      if (part !== 'screen' && card && card !== 'book' && card !== 'needs-you') continue;
+      if (part === 'above the row' && (card === 'needs-you' || thing.closest('[data-after-book]'))) continue;
+      const name = `${thing.tagName.toLowerCase()} ${thing.getAttribute('href') ?? thing.getAttribute('aria-label') ?? (thing.tagName === 'SUMMARY' ? 'row' : thing.textContent)}`;
+      times[name] = (times[name] ?? 0) + 1;
+      seen[`${name} #${times[name]}`] = { top: box.top + scrollY, left: box.left };
+    }
+    return seen;
+  };
+  const state: Window['holdsStill'] = { first: {}, moved: [], now };
+  window.holdsStill = state;
+  const frame = () => {
+    requestAnimationFrame(frame);
+    // Nothing is on screen until the page's styles are in.
+    if (!document.body || !getComputedStyle(document.documentElement).getPropertyValue('--lyra-well')) return;
+    for (const [what, at] of Object.entries(now())) {
+      const was = state.first[what];
+      if (!was) {
+        // Once the first drawing is whole, a new thing on screen is as bad as one that moved.
+        if (at.top < innerHeight && document.documentElement.hasAttribute('data-first-drawn')) state.moved.push(`${what} arrived at ${Math.round(at.top)}`);
+        state.first[what] = at;
+      } else if (was.top < innerHeight && (Math.abs(was.top - at.top) >= 1 || Math.abs(was.left - at.left) >= 1)) {
+        state.moved.push(`${what} went from ${was.left.toFixed(1)}, ${was.top.toFixed(1)} to ${at.left.toFixed(1)}, ${at.top.toFixed(1)}`);
+        state.first[what] = at;
+      }
+    }
+  };
+  requestAnimationFrame(frame);
+}
+
+/** Opens Home as `reader` in a browser of their own, and stops at the first drawing. `start` lets the app's files through. */
+export async function openHome(browser: Browser, reader: Reader, width: number, build: Build) {
+  const laptop = width >= 1100;
+  const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: !laptop, isMobile: false, timezoneId: 'Australia/Sydney', locale: 'en-AU' });
+  await context.addCookies([{ name: COOKIE[build], value: '1', domain: 'localhost', path: '/' }]);
+  const page = await context.newPage();
+  await page.addInitScript((kept) => {
+    if (kept === 'blocked') {
+      Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+    } else for (const [name, value] of Object.entries(kept)) window.localStorage.setItem(name, value);
+  }, reader.kept);
+  await page.addInitScript(watch, build === 'solo' ? 'above the row' : laptop ? 'beside the row' : 'screen');
+
+  let start = () => {};
+  const started = new Promise<void>((resolve) => { start = resolve; });
+  await page.route((url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1', (route) => route.fulfill({ status: 200, body: '', contentType: 'text/plain' }));
+  await page.route('**/_next/static/chunks/**/*.js*', async (route) => { await started; await route.continue(); });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-home-widgets] [data-widget="book"]')).toBeVisible();
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.setAttribute('data-first-drawn', '');
+    done();
+  }))));
+  return { page, start, close: () => context.close() };
+}
+
+const row = (page: Page) => page.locator('summary').filter({ hasText: 'Finish setting up' });
+/** The day beside Customise is written by the app, so it says the app has started. */
+const started = (page: Page) => expect(page.locator('main div:has(> button[aria-label="Refresh data"]) p')).toHaveText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
+
+async function expectStill(page: Page, reader: Reader) {
+  expect(Object.keys(await page.evaluate(() => window.holdsStill.first)).length, 'things to press were watched').toBeGreaterThan(1);
+  expect(await page.evaluate(() => window.holdsStill.moved), `Home moved under ${reader.who}`).toEqual([]);
+  // Nothing they could have been reaching for has gone.
+  expect(await page.evaluate(() => {
+    const left = window.holdsStill.now();
+    return Object.entries(window.holdsStill.first).filter(([what, at]) => at.top < innerHeight && !left[what]).map(([what]) => what);
+  })).toEqual([]);
+}
+
+export async function homeHoldsStill(browser: Browser, reader: Reader, width: number, build: Build) {
+  const { page, start, close } = await openHome(browser, reader, width, build);
+  // Right in the first drawing, before the app has started.
+  if (reader.row) await expect(row(page)).toBeVisible();
+  else await expect(row(page).filter({ visible: true })).toHaveCount(0);
+  start();
+  await started(page);
+  await page.waitForTimeout(1500);
+  await expectNoCrash(page);
+  await expect(row(page)).toHaveCount(reader.row ? 1 : 0);
+  await expectStill(page, reader);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing scrolls sideways').toBeLessThanOrEqual(0);
+  await close();
+}
+
+/** Closes the quick tour and presses at once where something to press was before it closed. */
+export async function pressAsTheTourCloses(browser: Browser, width: number, build: Build) {
+  const reader = READERS[0]!;
+  const { page, start, close } = await openHome(browser, reader, width, build);
+  const aim = async () => (await page.locator('main a[href="/education?track=beginner"]').filter({ visible: true }).first().boundingBox())!;
+  let box = await aim();
+  start();
+  const tour = page.getByRole('dialog', { name: /^Quick tour/ });
+  await expect(tour).toBeVisible();
+  // Solo's book has just been read, so there the aim is taken with the tour open.
+  if (build === 'solo') box = await aim();
+  await tour.getByRole('button', { name: 'Skip tour' }).click();
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  if (width >= 1100) await page.mouse.click(...at);
+  else await page.touchscreen.tap(...at);
+  await expect(page).toHaveURL(/\/education\?track=beginner$/);
+  await close();
+}
