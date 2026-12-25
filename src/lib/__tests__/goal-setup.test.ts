@@ -63,7 +63,7 @@ describe('the answer', () => {
 });
 
 describe('draftFrom', () => {
-  const have = { amount: 91_400.4, currency: 'AUD', note: null, empty: false };
+  const have = { amount: 91_400.4, currency: 'AUD', note: null, empty: false, uncounted: false };
   it('opens on the saved goal with what they have now', () => {
     const goal = { kind: 'amount' as const, targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: TODAY, monthlyAddition: 500, additionDay: 5, currency: 'AUD' };
     expect(draftFrom({ goal, currency: 'AUD', haveNow: have, monthly: 200, figure: 1 })).toEqual({ kind: 'amount', target: 'A$250,000', by: 'Jun 2034', haveNow: 'A$91,400', addMonthly: 'A$500' });

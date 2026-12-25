@@ -25,6 +25,6 @@ export async function WhoRunsIt({ symbol, companyName }: { symbol: string; compa
   if (tradingCurrency(symbol) === 'AUD') return null;
   const [{ facts, unread }, big] = await Promise.all([readCompany(symbol), readBigInvestors(symbol)]);
   if (unread === 'all') return <CompanyUnread title={TITLE} message="Who runs this company did not load." />;
-  if (!facts.runs && !facts.insiders && big.rows.length === 0) return null;
+  if (!facts.runs && !facts.insiders && big.rows.length === 0 && !big.failed) return null;
   return <WhoRunsItCard companyName={companyName} runs={facts.runs} insiders={facts.insiders} big={big} />;
 }

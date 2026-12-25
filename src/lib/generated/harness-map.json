@@ -800,7 +800,9 @@
         "src/lib/orientation.ts",
         "src/app/findings/",
         "src/app/api/findings/",
-        "src/lib/goal-range.ts"
+        "src/lib/goal-range.ts",
+        "src/lib/goal-road.ts",
+        "src/lib/goal-road-read.ts"
       ],
       "chains": [
         "logs-to-genui"

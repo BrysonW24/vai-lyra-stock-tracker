@@ -7,7 +7,7 @@
  * the rest after it has answered. SEC asks for a declared User-Agent and at most ten requests a
  * second: requests start at least 150ms apart, and a refusal (403 or 429) ends the pass.
  */
-import { cacheGet, cacheSet } from '@/lib/cache';
+import { cacheGet, cacheGetOrThrow, cacheSet } from '@/lib/cache';
 import { env } from '@/lib/env';
 import { secCikMap } from './client';
 import { companyNumber, sameCompany, secTicker, tickerNumbers, type ListedTicker } from './identity';
@@ -52,9 +52,9 @@ async function keep<T>(key: string, value: T, seconds: number): Promise<void> {
   if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
 }
 
-/** What the store has, else what this instance holds. */
-async function take<T>(key: string): Promise<T | null> {
-  const stored = await cacheGet<T>(key);
+/** What the store has, else what this instance holds. A `read` that throws when the store cannot be read throws here too, before this instance's own copy is looked at. */
+async function take<T>(key: string, read: typeof cacheGet = cacheGet): Promise<T | null> {
+  const stored = await read<T>(key);
   if (stored !== null) return stored;
   const own = held.get(key);
   return own && Date.now() < own.until ? (own.value as T) : null;
@@ -96,9 +96,18 @@ async function keepQuarters(symbol: string, cik: number, readAt: string, facts: 
 
 /** The quarters kept for one scanned name, or null when its company facts have not been read since they began. Never asks SEC. */
 export async function keptQuarters(symbol: string): Promise<CompanyQuarters | null> {
+  return quartersOf(symbol, cacheGet);
+}
+
+/** The same, but a store that cannot be read is a throw and not "none kept". */
+export async function keptQuartersOrThrow(symbol: string): Promise<CompanyQuarters | null> {
+  return quartersOf(symbol, cacheGetOrThrow);
+}
+
+async function quartersOf(symbol: string, read: typeof cacheGet): Promise<CompanyQuarters | null> {
   const ticker = symbol.toUpperCase();
   if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
-  return take<CompanyQuarters>(QUARTERS_KEY(ticker));
+  return take<CompanyQuarters>(QUARTERS_KEY(ticker), read);
 }
 
 /** Asked for in the last hour, so a company SEC does not answer for is not asked about again on every view. */

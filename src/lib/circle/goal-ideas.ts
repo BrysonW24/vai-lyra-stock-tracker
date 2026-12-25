@@ -204,6 +204,7 @@ export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
       price: close ? { value: close, change: believed(day!.change), source: priceSource!, on: session! } : null,
       reasons,
       risks,
+      ...(growth === null || !growthSource ? { salesUnknown: true as const } : {}),
     };
     return [{ idea, people: insiders?.people ?? 0, usd: insiders?.usd ?? 0, score: strong ?? 0, growth: growth ?? 0 }];
   });

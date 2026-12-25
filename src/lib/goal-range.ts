@@ -118,43 +118,63 @@ function levelsFor(history: MarketHistory, prices: PriceHistory): number[] | nul
   return levels.length > 1 && levels.every((level) => Number.isFinite(level) && level > 0) ? levels : null;
 }
 
+type Replay = { ok: false; range: Exclude<GoalRange, { status: 'ready' }> } | { ok: true; drawn: Drawn; months: number; worth: number[] };
+
 /**
- * Replays every past stretch of the plan's length over the plan, each month in the order it happened.
+ * Replays every past stretch of the plan's length over the plan, each month in the order it happened, and hands
+ * `see` what they stood at after each month, by the month each began. `worth` is where each ended.
  *
  * With `prices`, every amount is what it would buy at the prices of the month before its stretch began, which is
  * today's money for a plan that starts today. The monthly amount stays the same in plain dollars, as a reader's
  * would, so later ones buy less. The replay stops at the last month both histories hold, and `lastMonth` says so.
  */
-export function replayPlan(history: MarketHistory, plan: RangePlan, prices?: PriceHistory): GoalRange {
+function replay(history: MarketHistory, plan: RangePlan, prices: PriceHistory | undefined, see?: (month: number, worth: number[]) => void): Replay {
   const { startAmount, monthlyAmount, years } = plan;
   const months = monthsIn(years);
   const { firstMonth } = history;
   let { moves } = history;
-  if (!isMoney(startAmount) || !isMoney(monthlyAmount) || startAmount + monthlyAmount === 0) return { status: 'unreadable' };
-  if (!(months > 0)) return { status: 'unreadable' };
-  if (!MONTH.test(firstMonth) || moves.length === 0 || !moves.every((move) => Number.isFinite(move) && move > 0)) return { status: 'unreadable' };
+  const no = (range: Exclude<GoalRange, { status: 'ready' }>): Replay => ({ ok: false, range });
+  if (!isMoney(startAmount) || !isMoney(monthlyAmount) || startAmount + monthlyAmount === 0) return no({ status: 'unreadable' });
+  if (!(months > 0)) return no({ status: 'unreadable' });
+  if (!MONTH.test(firstMonth) || moves.length === 0 || !moves.every((move) => Number.isFinite(move) && move > 0)) return no({ status: 'unreadable' });
 
-  if (months < SHORTEST_RANGE_YEARS * 12 || months > LONGEST_RANGE_YEARS * 12) return { status: 'outside_years' };
+  if (months < SHORTEST_RANGE_YEARS * 12 || months > LONGEST_RANGE_YEARS * 12) return no({ status: 'outside_years' });
   const levels = prices ? levelsFor(history, prices) : null;
-  if (prices && !levels) return { status: 'unreadable' };
+  if (prices && !levels) return no({ status: 'unreadable' });
   if (levels) moves = moves.slice(0, levels.length - 1);
 
-  const separate = Math.floor(moves.length / months);
-  const drawn: Drawn = { separate, firstMonth, lastMonth: monthAfter(firstMonth, moves.length - 1) };
-  if (separate === 0) return { status: 'too_short', ...drawn };
-  if (separate < LEAST_SEPARATE) return { status: 'only_one', ...drawn };
+  const drawn = drawnFrom(firstMonth, moves.length, months);
+  if (drawn.separate === 0) return no({ status: 'too_short', ...drawn });
+  if (drawn.separate < LEAST_SEPARATE) return no({ status: 'only_one', ...drawn });
 
-  const standing = new Array<number>(moves.length - months + 1).fill(startAmount);
+  const standing = new Array<number>(stretchesIn(moves.length, months)).fill(startAmount);
   let worth = standing;
-  const points: RangePoint[] = [{ month: 0, worst: startAmount, middle: startAmount, best: startAmount }];
+  see?.(0, worth);
   for (let month = 1; month <= months; month += 1) {
     for (let s = 0; s < standing.length; s += 1) standing[s] = standing[s]! * moves[s + month - 1]! + monthlyAmount;
     worth = levels ? standing.map((amount, s) => (amount * levels[s]!) / levels[s + month]!) : standing;
-    const sorted = [...worth].sort((a, b) => a - b);
-    points.push({ month, worst: cents(sorted[0]!), middle: cents(middleOf(sorted)), best: cents(sorted[sorted.length - 1]!) });
+    see?.(month, worth);
   }
+  return { ok: true, drawn, months, worth };
+}
+
+/** One stretch starts in every month the history can hold a whole one from. */
+const stretchesIn = (held: number, months: number) => Math.max(0, held - months + 1);
+const drawnFrom = (firstMonth: string, held: number, months: number): Drawn => ({ separate: Math.floor(held / months), firstMonth, lastMonth: monthAfter(firstMonth, held - 1) });
+
+const lowestFirst = (amounts: number[]) => [...amounts].sort((a, b) => a - b);
+
+/** The lowest, the middle and the highest any stretch stood at, month by month. See `replay` for `prices`. */
+export function replayPlan(history: MarketHistory, plan: RangePlan, prices?: PriceHistory): GoalRange {
+  const points: RangePoint[] = [];
+  const run = replay(history, plan, prices, (month, stood) => {
+    const sorted = lowestFirst(stood);
+    points.push({ month, worst: cents(sorted[0]!), middle: cents(middleOf(sorted)), best: cents(sorted[sorted.length - 1]!) });
+  });
+  if (!run.ok) return run.range;
+  const { worth, drawn } = run;
   // To the cent, and the earliest when several tie, so a rounding crumb never picks the month.
-  const began = (ended: number) => monthAfter(firstMonth, worth.findIndex((amount) => cents(amount) === cents(ended)));
+  const began = (ended: number) => monthAfter(drawn.firstMonth, worth.findIndex((amount) => cents(amount) === cents(ended)));
   return {
     status: 'ready',
     points,
@@ -162,6 +182,57 @@ export function replayPlan(history: MarketHistory, plan: RangePlan, prices?: Pri
     bestBegan: began(worth.reduce((a, b) => Math.max(a, b))),
     ...drawn,
   };
+}
+
+/** What 1 in 10 stretches stood below, half stood below, and 1 in 10 stood above, after this many months. */
+export interface SpreadPoint {
+  month: number;
+  low: number;
+  middle: number;
+  high: number;
+}
+
+export type GoalSpread =
+  | ({
+      status: 'ready';
+      points: SpreadPoint[];
+      /** How many stretches were replayed. They overlap, so this is never a number of separate tries. */
+      stretches: number;
+      /** How many of them ended at the goal or above. One that passed it and fell back is not counted. */
+      reached: number;
+    } & Drawn)
+  | Exclude<GoalRange, { status: 'ready' }>;
+
+/** Where a share of a sorted list falls, between the two nearest when it lands on neither. */
+function shareOf(sorted: number[], share: number): number {
+  const at = (sorted.length - 1) * share;
+  const below = sorted[Math.floor(at)]!;
+  return below + (sorted[Math.ceil(at)]! - below) * (at - Math.floor(at));
+}
+
+/** The road as chart-goal-fan-v3.html draws it: the middle 8 in 10 of the stretches, and how many ended at `goal` or above. */
+export function spreadPlan(history: MarketHistory, plan: RangePlan, goal: number, prices?: PriceHistory): GoalSpread {
+  const points: SpreadPoint[] = [];
+  const run = replay(history, plan, prices, (month, stood) => {
+    const sorted = lowestFirst(stood);
+    points.push({ month, low: cents(shareOf(sorted, 0.1)), middle: cents(middleOf(sorted)), high: cents(shareOf(sorted, 0.9)) });
+  });
+  if (!run.ok) return run.range;
+  return { status: 'ready', points, ...reachedOf(run.worth, goal), ...run.drawn };
+}
+
+const reachedOf = (worth: number[], goal: number) => ({ stretches: worth.length, reached: worth.filter((amount) => cents(amount) >= cents(goal)).length });
+
+/** Only the count, for the same goal with another amount added each month. Null when there is no range to count from. */
+export function reachedWith(history: MarketHistory, plan: RangePlan, goal: number, prices?: PriceHistory): { stretches: number; reached: number } | null {
+  const run = replay(history, plan, prices);
+  return run.ok ? reachedOf(run.worth, goal) : null;
+}
+
+/** How many stretches of a length the history holds, for a length too long to draw. */
+export function stretchCount(history: MarketHistory, years: number): { stretches: number } & Drawn {
+  const months = Math.max(1, monthsIn(years));
+  return { stretches: stretchesIn(history.moves.length, months), ...drawnFrom(history.firstMonth, history.moves.length, months) };
 }
 
 const NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
