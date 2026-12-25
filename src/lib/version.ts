@@ -23,6 +23,111 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.960.7',
+    date: '2026-12-25',
+    title: 'The laptop bar on smaller laptop windows',
+    highlights: [
+      'In the simple view, a window from 1024 wide now gets the laptop bar, with Home, Watchlist, Portfolio, Updates, Ask and Explore along the top. Before, one under 1280 got an older bar and the phone\'s bottom menu.',
+      'In those windows, the Simple and Full switch, Latest news, What\'s new and Change my setup are in the account menu.',
+    ],
+  },
+  {
+    version: '0.960.6',
+    date: '2026-12-25',
+    title: 'The sign-out address opens a page',
+    highlights: [
+      'Opening the sign-out address by hand used to show a blank page. It now takes you to Account, where the Sign out button is, and signs nobody out by itself.',
+    ],
+  },
+  {
+    version: '0.960.5',
+    date: '2026-12-25',
+    title: 'Figures line up on the right',
+    highlights: [
+      'In Manage holdings, the share count now lines up on the right with the line under it.',
+    ],
+  },
+  {
+    version: '0.960.4',
+    date: '2026-12-25',
+    title: 'Pretend trade results are due on the right day',
+    highlights: [
+      'A pretend buy made before the market opens now has its results due from the day its price is from, the same day Lyra measures from. No page shows this yet.',
+    ],
+  },
+  {
+    version: '0.960.3',
+    date: '2026-12-25',
+    title: 'Plain words when something can\'t be saved',
+    highlights: [
+      'When a trade, holding or setting can\'t be saved, Lyra now says so in plain words and says whether anything changed. Before, some messages showed the database\'s own words.',
+    ],
+  },
+  {
+    version: '0.960.2',
+    date: '2026-12-25',
+    title: 'Routine package updates',
+    highlights: [
+      'Routine upkeep: the packages that build, test and report faults in Lyra move to newer releases. Nothing on any screen changes.',
+    ],
+  },
+  {
+    version: '0.960.1',
+    date: '2026-12-25',
+    title: 'Moving apart no longer depends on the day of the week',
+    highlights: [
+      'When Lyra checks whether two markets that usually move together have moved apart, it now measures their link from all five weekdays, not one. No screen shows this yet.',
+    ],
+  },
+  {
+    version: '0.960.0',
+    date: '2026-12-25',
+    title: 'Twice as many market charts behind the daily read of the markets',
+    highlights: [
+      'Lyra now reads 200 market charts each weekday morning instead of 100: 23 more countries\' shares, more commodities and currency pairs, and government bonds from the euro area, Japan, Canada and Norway.',
+      'Government bonds, currency rates and market stress come straight from the central banks and official bodies that publish them, where they do.',
+      'The US dollar against the Chinese yuan had stopped updating. It now comes from the European Central Bank.',
+      'No screen shows the new charts yet, so nothing on your screens changes.',
+    ],
+  },
+  {
+    version: '0.959.0',
+    date: '2026-12-25',
+    title: 'The 5-day follow-up counts similar setups properly',
+    highlights: [
+      'It now gives the real count, such as 4 of 6 similar setups, and a percentage only from 20 up.',
+      'Each stock counts once in four weeks, not once an hour, and the setup the message is about is never counted as a similar one.',
+    ],
+  },
+  {
+    version: '0.958.0',
+    date: '2026-12-25',
+    title: 'Economy figures while the ABS is switched off',
+    highlights: [
+      'Inflation, unemployment, jobs growth, GDP, GDP per person and household saving show the ABS figures the RBA publishes, each marked and dated.',
+      'The figures the RBA does not carry stay blank, and the page says the ABS is switched off until 4 Jan.',
+      'Lyra now reads the ABS once a day and keeps each figure, so the Economy page opens without waiting for it.',
+    ],
+  },
+  {
+    version: '0.957.4',
+    date: '2026-12-25',
+    title: 'A long market holiday can no longer stop the morning\'s market charts from saving',
+    highlights: [
+      'When a market shuts for more than three weekdays, as Shanghai and Hong Kong do at Lunar New Year, the day\'s charts are still saved.',
+      'If one chart cannot be saved, all the others still are.',
+    ],
+  },
+  {
+    version: '0.957.3',
+    date: '2026-12-25',
+    title: 'Visitor counts keep to the page and a fixed button name',
+    highlights: [
+      'Lyra\'s visitor counts now send only the kind of page you opened and whether Ask or Explore was opened from the menu.',
+      'The privacy page says exactly what is counted.',
+    ],
+  },
+  {
     version: '0.957.1',
     date: '2026-12-25',
     title: 'Log a share again after an undo',
