@@ -1,5 +1,0 @@
-{
-  "title": "Routine package updates",
-  "highlights": ["Routine upkeep: the packages that build, test and report faults in Lyra move to newer releases. Nothing on any screen changes."],
-  "bump": "patch"
-}
