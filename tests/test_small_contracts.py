@@ -5,6 +5,7 @@ import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from workers import finnhub_http
 from workers.emerging_winner import fresh_events
 from workers.finnhub_http import FinnhubError, FinnhubKeyRefused
 from workers.small_contracts import main as sc
@@ -69,8 +70,8 @@ class Client:
         return type("Answer", (), {"data": list(self.sizes.values())})()
 
 
-def profile(value, currency="USD"):
-    return lambda _path, params, _key: {"ticker": params["symbol"], "currency": currency, "marketCapitalization": value}
+def profile(value, currency="USD", country="US"):
+    return lambda _path, params, _key: {"ticker": params["symbol"], "currency": currency, "country": country, "marketCapitalization": value}
 
 
 def run(this_week=(), late_week=(), get=profile(900.0), client=None):
@@ -115,8 +116,39 @@ def test_a_late_defence_contract_keeps_its_own_day():
 def test_only_a_known_size_under_two_billion_dollars_is_kept():
     won = [contract("OMNICELL, INC.")]
     assert len(run(won, get=profile(1_999.0))[0]) == 1
-    for get in (profile(2_000.0), profile(None), profile(0), profile(900.0, "EUR"), lambda *_a: {}, lambda *_a: {"ticker": "OTHER", "currency": "USD", "marketCapitalization": 5}):
+    for get in (profile(2_000.0), profile(None), profile(0), profile(900.0, "EUR"), profile(900.0, None), lambda *_a: {}, lambda *_a: {"ticker": "OTHER", "currency": "USD", "country": "US", "marketCapitalization": 5}):
         assert run(won, get=get)[0] == []
+
+
+def test_a_foreign_companys_size_is_not_trusted_even_when_finnhub_says_us_dollars():
+    won = [contract("OMNICELL, INC.")]
+    for country in ("ID", "DK", None):
+        assert run(won, get=profile(900.0, country=country))[0] == []
+        stored = Client([{"symbol": "OMCL", "currency": "USD", "country": country, "market_cap_m": 900.0}])
+        assert run(won, client=stored)[0] == []
+
+
+def test_forty_sizes_go_out_at_no_more_than_28_in_any_minute():
+    now, sent = [1_000.0], []
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    def http_get(_url, params, timeout):
+        sent.append(now[0])
+        now[0] += 0.2
+        body = profile(900.0)("", params, "")
+        return type("Response", (), {"status_code": 200, "json": lambda _self: body})()
+
+    def get(path, params, key):
+        return finnhub_http.finnhub_get(path, params, key, sleep=sleep, clock=lambda: now[0], http_get=http_get)
+
+    finnhub_http.reset_throttle()
+    symbols = [f"S{i}" for i in range(50)]
+    _sizes, counts = sc.sizes_of(Client(), {symbol: {"title": symbol} for symbol in symbols}, symbols, "key", NOW, get, sleep)
+    finnhub_http.reset_throttle()
+    assert (len(sent), counts["sizes_waiting"]) == (40, 10)
+    assert max(sum(start <= at < start + 60 for at in sent) for start in sent) <= 28
 
 
 def test_a_size_is_asked_for_once_and_then_kept_in_the_weekly_list():
@@ -134,7 +166,7 @@ def test_a_size_is_asked_for_once_and_then_kept_in_the_weekly_list():
 
 
 def test_a_company_with_no_size_is_left_out_counted_and_not_asked_again():
-    client = Client([{"symbol": "OMCL", "currency": "USD", "market_cap_m": None}])
+    client = Client([{"symbol": "OMCL", "currency": "USD", "country": "US", "market_cap_m": None}])
 
     def never(*_a):
         raise AssertionError("asked")
@@ -172,7 +204,7 @@ def test_a_refused_key_stops_the_asking_and_keeps_what_was_known():
     def refuse(*_a):
         raise FinnhubKeyRefused("no")
 
-    client = Client([{"symbol": "OMCL", "currency": "USD", "market_cap_m": "1479.0"}])
+    client = Client([{"symbol": "OMCL", "currency": "USD", "country": "US", "market_cap_m": "1479.0"}])
     saved, counts = run([contract("OMNICELL, INC."), contract("KELLY SERVICES, INC.", record="B"), contract("SENECA FOODS CORP", record="C")], get=refuse, client=client)
     assert [row["tickers"] for row in saved] == [["OMCL"]]
     assert (counts["sizes_asked"], counts["sizes_failed"]) == (1, 1)

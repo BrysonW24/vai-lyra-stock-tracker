@@ -53,10 +53,12 @@ DEFENCE_DELAY_DAYS = 90
 SMALL_UNDER_USD_M = 2_000
 # The weekly list goes round every company in about a month.
 SIZE_GOOD_FOR_DAYS = 35
-# Finnhub's free plan allows 60 calls a minute, shared with the other jobs. These go out at about 27 a minute. Each
-# answer is kept, so the companies past the limit are asked on the next nights, while their week is still being read.
+# Finnhub's free plan allows 60 calls a minute, shared with the other jobs. A full wait before each call keeps these at
+# about 27 a minute: `finnhub_get` counts its own 1.1 seconds from the start of the call before, so a shorter wait here
+# would take its place and not add to it. Every profile found is kept, so the companies past the limit are asked on the
+# next nights, while their week is still being read. A company Finnhub has no profile for is asked again each night.
 MOST_SIZES_ASKED = 40
-EXTRA_PAUSE_SECONDS = 1.1
+SIZE_PAUSE_SECONDS = 2.2
 
 # A different business registered under a listed company's exact name, by its federal number. The app keeps the same
 # list (NAMESAKE_UEIS in src/lib/ingestion/usaspending.ts); a test fails when they drift.
@@ -160,8 +162,13 @@ def company_of(row: dict[str, Any], winners: dict[str, str], names: dict[str, di
 
 
 def usd_size(row: dict[str, Any]) -> float | None:
-    """Market value in millions of US dollars, from a row of the weekly list. None when Finnhub gave none, or another currency."""
-    return float(row["market_cap_m"]) if row.get("market_cap_m") and row.get("currency") == "USD" else None
+    """Market value in millions of US dollars, from a row of the weekly list. None when it is not surely in US dollars.
+
+    Finnhub's currency word is not proof: on 26 Dec 2026 it said USD beside Bank Negara Indonesia at 381 trillion and
+    Maersk at 306 billion, which fit rupiah and kroner. So the company must be a US one as well.
+    """
+    sure = row.get("currency") == "USD" and row.get("country") == "US"
+    return float(row["market_cap_m"]) if row.get("market_cap_m") and sure else None
 
 
 def stored_sizes(client: Any, symbols: list[str], now: datetime) -> dict[str, float | None]:
@@ -169,7 +176,7 @@ def stored_sizes(client: Any, symbols: list[str], now: datetime) -> dict[str, fl
     if not symbols:
         return {}
     rows = (
-        client.table("reference_stocks").select("symbol,currency,market_cap_m,profiled_at")
+        client.table("reference_stocks").select("symbol,currency,country,market_cap_m,profiled_at")
         .in_("symbol", symbols).gte("profiled_at", (now - timedelta(days=SIZE_GOOD_FOR_DAYS)).isoformat())
         .limit(1000).execute().data or []
     )
@@ -186,8 +193,7 @@ def sizes_of(
     learned: list[dict[str, Any]] = []
     asked = failed = 0
     for symbol in unknown[:MOST_SIZES_ASKED]:
-        if asked:
-            sleep(EXTRA_PAUSE_SECONDS)
+        sleep(SIZE_PAUSE_SECONDS)
         asked += 1
         try:
             profile = get("stock/profile2", {"symbol": symbol}, api_key) or {}

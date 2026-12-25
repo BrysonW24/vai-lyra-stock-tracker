@@ -21,7 +21,8 @@ logger = logging.getLogger("emerging_winner.fresh")
 # An event counts for a week, and a name read in the last week does not come forward again. The two are the same
 # length on purpose: one event moves a company forward once, and a company in the news every day once a week.
 FRESH_DAYS = 7
-# A contract a small listed company won, kept by workers/small_contracts beside the week's 25 largest.
+# A contract a small listed company won, kept by workers/small_contracts beside the week's 25 largest. It moves nobody
+# forward here until its first night has been checked by hand; turning it on goes with SMALL_CONTRACTS_CHECKED.
 SMALL_CONTRACT_KIND = "small_contract"
 # More than any table holds for a week today (47 contracts in the busiest), and under the 1,000 rows an answer is cut at.
 _ROWS = 900
@@ -61,8 +62,7 @@ def fresh_names(client: Any, company_names: dict[str, dict], *, today: date | No
     winners = symbol_of_winner(company_names)
 
     found: list[str] = []
-    contracts = [row for kind in ("new_contract", SMALL_CONTRACT_KIND) for row in _rows(client, "gov_awards", "recipient, tickers, award_date", "award_date", since, kind=kind)]
-    for row in sorted(contracts, key=lambda row: str(row["award_date"]), reverse=True):
+    for row in _rows(client, "gov_awards", "recipient, tickers, award_date", "award_date", since, kind="new_contract"):
         matched = winners.get(normalize_company_name(str(row.get("recipient") or "")))
         found += row.get("tickers") or ([matched] if matched else [])
     for table, columns, day_column in (
