@@ -68,6 +68,7 @@ export function FundamentalsPanel({ symbol, read }: { symbol: string; read: Fund
           </div>
         ))}
       </dl>
+      {f.marketCapNote ? <p className="text-xs leading-snug text-ink-3">{f.marketCapNote}</p> : null}
       <p className="break-words text-xs leading-snug text-ink-3" data-testid="fundamentals-source">
         Source:{' '}
         {f.source?.url ? (

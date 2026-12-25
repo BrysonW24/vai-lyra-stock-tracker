@@ -3,9 +3,10 @@
  * `fundamental_snapshots` (Finnhub company profile and basic financials), with where it came from and when.
  *
  * Read only, server side. Units are the worker's (workers/fundamentals_worker/fundamentals_provider.py):
- * market cap in billions of US dollars, growth and margins already in percent, ratios as plain numbers.
+ * market cap in billions of US dollars (left out when nothing says it is in dollars), growth and margins already in percent, ratios as plain numbers.
  * Nothing here is recomputed: the screen formats what was stored.
  */
+import { checkedCap, listedCurrencies } from '@/lib/market/cap-currency';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export interface FundamentalsSource {
@@ -19,6 +20,8 @@ export interface TickerFundamentals {
   /** The day the snapshot is for (YYYY-MM-DD). */
   snapshotDate: string;
   marketCapBillions: number | null;
+  /** Why the market cap is left out, in one sentence. Absent or null when nothing was left out. */
+  marketCapNote?: string | null;
   revenueGrowthPct: number | null;
   grossMarginPct: number | null;
   operatingMarginPct: number | null;
@@ -76,14 +79,16 @@ function safeUrl(url: string | null | undefined): string | null {
   }
 }
 
-export function mapFundamentalsRow(row: FundamentalsRow): TickerFundamentals | null {
+export function mapFundamentalsRow(row: FundamentalsRow, listed: Record<string, string> = {}): TickerFundamentals | null {
   if (!row.symbol || !row.snapshot_date) return null;
   const day = row.snapshot_date.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const cap = checkedCap(row, listed);
   const fundamentals: TickerFundamentals = {
     symbol: row.symbol.toUpperCase(),
     snapshotDate: day,
-    marketCapBillions: num(row.market_cap),
+    marketCapBillions: num(cap.marketCap),
+    marketCapNote: cap.note,
     revenueGrowthPct: num(row.revenue_growth_yoy),
     grossMarginPct: num(row.gross_margin),
     operatingMarginPct: num(row.operating_margin),
@@ -92,7 +97,7 @@ export function mapFundamentalsRow(row: FundamentalsRow): TickerFundamentals | n
     forwardPe: num(row.forward_pe),
     priceToSales: num(row.price_to_sales),
     evToEbitda: num(row.ev_to_ebitda),
-    source: row.source_name ? { name: row.source_name, url: safeUrl(row.source_url), readAt: row.read_at ?? null } : null,
+    source: cap.sourceName ? { name: cap.sourceName, url: safeUrl(row.source_url), readAt: row.read_at ?? null } : null,
   };
   // A row of blanks is not a snapshot: say "none" rather than draw a panel of dashes.
   const figures = [
@@ -115,7 +120,7 @@ export async function getTickerFundamentals(symbol: string): Promise<Fundamental
       .limit(1);
     if (error) return { status: 'unavailable' };
     const row = (data as FundamentalsRow[] | null)?.[0];
-    const fundamentals = row ? mapFundamentalsRow(row) : null;
+    const fundamentals = row ? mapFundamentalsRow(row, await listedCurrencies(supabase, [row])) : null;
     return fundamentals ? { status: 'ok', fundamentals } : { status: 'none' };
   } catch {
     return { status: 'unavailable' };

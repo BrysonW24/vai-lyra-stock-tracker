@@ -1,5 +1,6 @@
 /** Reads the newest stored price multiples of every scanned name, for priceContext. Stored rows only: no market call. */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { plainSourceName } from '@/lib/market/cap-currency';
 import { priceContext, type PriceContext, type PriceRow } from '@/lib/price-context';
 import { SCANNED_NAMES } from '@/lib/sec/names';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -24,7 +25,7 @@ export function newestMultiples(rows: ReadonlyArray<{ symbol?: unknown; pe?: unk
     const symbol = String(row.symbol ?? '').toUpperCase();
     if (!scanned.has(symbol) || newest.has(symbol)) continue;
     const asOf = typeof row.snapshot_date === 'string' && /^\d{4}-\d\d-\d\d/.test(row.snapshot_date) ? row.snapshot_date.slice(0, 10) : null;
-    const source = typeof row.source_name === 'string' ? row.source_name.trim().slice(0, 80) : '';
+    const source = plainSourceName(row.source_name)?.slice(0, 80) ?? '';
     newest.set(symbol, { symbol, pe: num(row.pe), priceToSales: num(row.price_to_sales), ...(asOf ? { asOf } : {}), ...(source ? { source } : {}) });
   }
   return [...newest.values()];

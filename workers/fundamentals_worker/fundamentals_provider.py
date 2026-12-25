@@ -41,6 +41,8 @@ class Fundamentals:
     ev_to_ebitda: float | None
     ev_to_revenue: float | None
     eps_growth: float | None  # percent YoY
+    # The currency the source gave the market value in. market_cap is kept only when this is USD.
+    market_cap_currency: str | None = None
 
 
 class FundamentalsProvider(Protocol):
@@ -90,11 +92,18 @@ def _num(value: object) -> float | None:
 def fundamentals_from_finnhub(symbol: str, profile: dict, metric: dict) -> Fundamentals | None:
     """Map Finnhub profile2 + stock/metric payloads to a Fundamentals row (pure, so it is testable).
 
-    Units: marketCapitalization is USD millions (we store billions); the *TTM growth and margin
-    fields are already percent. Returns None when neither payload carries a usable number, so a
+    Units: marketCapitalization is millions of the currency profile2 names in `currency`, not of US
+    dollars: Taiwan Semiconductor was stored as US$53,550 billion, a figure that fits Taiwan dollars.
+    So the value is kept (in billions) only when that currency is USD. In any other, or with none named, it is
+    left out: Finnhub does not document the figure's currency, so it is not converted on a guess. The *TTM growth
+    and margin fields are already percent. Returns None when neither payload carries a usable number, so a
     name Finnhub does not cover is 'no data' and not a row of blanks.
     """
+    named = profile.get("currency")
+    currency = named.strip().upper() if isinstance(named, str) else ""
     market_cap_m = _num(profile.get("marketCapitalization")) or _num(metric.get("marketCapitalization"))
+    if currency != "USD":
+        market_cap_m = None
     mapped = dict(
         market_cap=market_cap_m / 1000.0 if market_cap_m else None,
         revenue_growth_yoy=_num(metric.get("revenueGrowthTTMYoy")),
@@ -123,6 +132,7 @@ def fundamentals_from_finnhub(symbol: str, profile: dict, metric: dict) -> Funda
         forward_pe=None,
         ev_to_ebitda=None,
         ev_to_revenue=None,
+        market_cap_currency=currency or None,
         **mapped,
     )
 

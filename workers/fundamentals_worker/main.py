@@ -157,6 +157,14 @@ def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dic
         }
 
 
+def market_cap_source(source_name: str, currency: str | None) -> str:
+    """The snapshot's source, with the currency Finnhub named: the table has no column for it.
+
+    The app reads these words (src/lib/market/cap-currency.ts) and shows a market cap only when they say USD.
+    """
+    return f"{source_name}, market value in {currency}" if currency else source_name
+
+
 def _persist_snapshot(
     repo: SupabaseRepository,
     fundamentals,
@@ -202,6 +210,7 @@ def _persist_snapshot(
             }),
         }
 
+        record["source_name"] = market_cap_source(record["source_name"], getattr(fundamentals, "market_cap_currency", None))
         upsert_with_provenance(repo.client, "fundamental_snapshots", record, "symbol,snapshot_date")
 
         return 1
