@@ -2,6 +2,7 @@ import { LocalTime } from '@/components/LocalTime';
 import { ListCard, PlainRow } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
+import { COMPANY_NOT_CHECKED } from '@/lib/stored-subject';
 import contract from '../../../contracts/market-events.json';
 import type { MarketEvent, readMarketEvents } from './market-events';
 
@@ -53,6 +54,7 @@ export function MarketEvents({ read }: { read: Awaited<ReturnType<typeof readMar
                   <time dateTime={event.session_date}>{sessionDate.format(new Date(event.session_date))}</time>
                   {' · '}Detected <LocalTime iso={event.detected_at} />
                 </p>
+                {event.company_check === 'unread' && <p className="text-xs text-ink-2">{COMPANY_NOT_CHECKED}</p>}
                 {event.source_name
                   ? <SourceLink name={event.source_name} href={event.source_url} readAt={event.read_at} className="max-w-full flex-wrap !text-xs" />
                   : <p className="text-xs text-ink-3">Source not recorded.{event.read_at && <> Read <LocalTime iso={event.read_at} />.</>}</p>}

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import contract from '../../contracts/market-events.json';
 import { env } from '@/lib/env';
+import { checkedNotices } from '@/lib/market/ex-dividend-notices';
 import { regionWords, type IndexNames } from '@/lib/stored-subject';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 
@@ -140,7 +141,8 @@ export async function getStoredTables(): Promise<StoredTableData[]> {
             .order(spec.readAt, { ascending: false }).limit(LIMIT));
         }
         if (error || !data) return { spec, rows: [], readAt: null, unavailable: true };
-        const rows = data as unknown as StoredRow[];
+        const read = data as unknown as StoredRow[];
+        const rows: StoredRow[] = spec.table === 'market_events' ? await checkedNotices(read) : read;
         return { spec, rows, readAt: newestRead(rows, spec.readAt), unavailable: false };
       } catch {
         return { spec, rows: [], readAt: null, unavailable: true };

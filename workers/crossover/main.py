@@ -26,6 +26,7 @@ from workers.crossover.engine import (
     find_crossovers,
     zscore,
 )
+from workers.market_events.companies import EX_DIVIDEND, check_companies
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
@@ -114,7 +115,15 @@ def load_readings(client: Any, today: date, theme_of: dict[str, str]) -> tuple[l
             add("awards", symbol, day, Source(row.get("source_name") or "Federal award", row["source_url"], str(row.get("read_at") or "")) if row.get("source_url") else None)
             if day and day > window_start:
                 weights[symbol].append(Weight("government", "federal award in the window", 1.25))
-    for row in read("market_events", "id,tickers,session_date,source_name,source_url,read_at", "session_date"):
+    events = read("market_events", "id,subject,tickers,session_date,source_name,source_url,read_at", "session_date")
+    # An ex-dividend notice counts only once its ticker is known to be the same company still. Only notices recent
+    # enough to be counted or listed tonight are asked about; the rest are read as before.
+    dated = [row for row in events if str(row.get("subject") or "").startswith(EX_DIVIDEND) and (day := _day(row.get("session_date"))) and day > window_start]
+    refused, unread = check_companies(client, {symbol for row in dated for symbol in row.get("tickers") or []})
+    left_out = {row["id"] for row in dated if set(row.get("tickers") or []) & (refused | unread)}
+    for row in events:
+        if row["id"] in left_out:
+            continue
         day = _day(row.get("session_date"))
         for symbol in row.get("tickers") or []:
             add("market_events", symbol, day, Source(row.get("source_name") or "Market move", row["source_url"], str(row.get("read_at") or "")) if row.get("source_url") else None)
