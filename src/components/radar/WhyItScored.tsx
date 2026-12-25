@@ -161,10 +161,15 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
   );
 }
 
-/** When the score was read. A daily score belongs to a close, and prices may have been read long after it. */
+/**
+ * When the score was read, and the price feed where there can only have been one. A daily score is made in the app
+ * from Yahoo Finance's chart and nothing else; it belongs to a close, and prices may have been read long after it.
+ * A row kept from the stored scan names no feed: which feed that scan read is a setting the row does not carry.
+ */
 function readWords(signal: SignalRow, zone: string): string {
   const read = scannedWords(signal.lastUpdated, zone);
-  return signal.scoredOn === 'daily' && signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, Yahoo Finance prices read ${read}` : `Scanned ${read}`;
+  if (signal.scoredOn !== 'daily') return `Scanned ${read}`;
+  return signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, Yahoo Finance prices read ${read}` : `Prices from Yahoo Finance, read ${read}`;
 }
 
 /**
