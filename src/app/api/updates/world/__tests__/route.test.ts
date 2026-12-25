@@ -28,7 +28,7 @@ function board(): WorldSnapshot {
     { region: 'asia', label: 'Asia', session: '2026-12-17', trading: false, moves: [move('Nikkei 225', 'asia', 'index', '2026-12-17', -3.8)] },
     { region: 'europe', label: 'Europe', session: '2026-12-17', trading: false, moves: [move('STOXX 600', 'europe', 'index', '2026-12-17', -0.6)] },
     { region: 'us', label: 'United States', session: '2026-12-17', trading: false, moves: [move('S&P 500', 'us', 'index', '2026-12-17', 0.3)] },
-    { region: 'australia', label: 'Australia', session: '2026-12-18', trading: true, moves: [move('ASX 200', 'australia', 'index', '2026-12-18', -2.4)] },
+    { region: 'australia', label: 'Australia', session: '2026-12-18', trading: true, moves: [{ ...move('ASX 200', 'australia', 'index', '2026-12-18', -2.4), trading: true }] },
     { region: 'macro', label: 'Macro', session: '2026-12-17', trading: false, moves: [move('VIX', 'macro', 'volatility', '2026-12-17', 12)] },
   ];
   return { asOf: '2026-12-17T21:05:00.000Z', moves: regions.flatMap((r) => r.moves), missing: [], regions, techPulse: { level: 'unknown' }, notable: [] } as unknown as WorldSnapshot;
@@ -99,6 +99,15 @@ describe('with the shared store', () => {
     // A partial board is fresh for one minute, the window after which Updates reads it again.
     expect(body.card.freshUntil).toBe('2026-12-17T21:06:00.000Z');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call an index trading because its region is marked open', async () => {
+    const stored = board();
+    for (const at of stored.regions) for (const one of at.moves) one.trading = false;
+    expect(stored.regions.find((at) => at.region === 'australia')!.trading).toBe(true);
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ result: JSON.stringify(stored) })));
+    const { card } = await (await GET(request())).json();
+    expect(card.rows.find((row: { region: string }) => row.region === 'australia')).toMatchObject({ index: 'ASX 200', trading: false, day: `${sessionLabel('2026-12-18')} close` });
   });
 
   it('is rate limited', async () => {

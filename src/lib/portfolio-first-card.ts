@@ -1,6 +1,6 @@
 import { compareWithIndex, leftOutWords, notCompared, notComparedWords, sameMoneyLines, type Comparison } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, timeWeightedLine, type ClosesBySymbol, type LeftOutOfLine, type LineSpan, type NotInLine, type PeriodSpan } from '@/lib/portfolio-lines';
-import { currencyOf } from '@/lib/portfolio-totals';
+import { currencyOf, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { FrameMarket } from '@/lib/request-portfolio-frame';
 import { dayWords } from '@/lib/track-record';
@@ -176,6 +176,7 @@ export const WHY: Record<NotInLine, string> = {
   cost: 'no cost saved',
   early: 'bought before the daily prices start',
   new: 'bought too recently for a line',
+  unclear: SHARES_UNCLEAR,
 };
 
 /** "AMD (no price); part of TSLA (no purchase date)": each reason once, with the names it holds for. */
