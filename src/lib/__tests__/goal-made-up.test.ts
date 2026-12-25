@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalPlan } from '@/lib/goal';
-import { feeWords, madeUpFor, madeUpHref, readFee } from '@/lib/goal-made-up';
+import { feeWords, madeUpFor, madeUpHref, readFee, withinRange } from '@/lib/goal-made-up';
 import type { PriceHistory } from '@/lib/goal-range';
 
 const history = { firstMonth: '1926-07', moves: Array.from({ length: 1204 }, (_, i) => 1.008 + 0.05 * Math.sin(i * 1.7)) };
@@ -24,6 +24,9 @@ describe('a yearly fee', () => {
 });
 
 describe('the Made-up view', () => {
+  it.each([[null, false], ['2026-12-01', false], ['2027-06-01', false], ['2027-12-26', true], ['2056-12-26', true], ['2060-06-01', false]])('with a goal for %s can be switched to: %s', (day, can) => {
+    expect(withinRange(day, '2026-12-26')).toBe(can);
+  });
   it.each([
     [{ targetDate: null }, 'Add a date', 'Add a date to see a range.'],
     [{ targetDate: '2026-12-01' }, 'Choose a later date', 'The date you set, 1 Dec 2026, has passed.'],

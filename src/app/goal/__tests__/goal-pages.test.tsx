@@ -134,10 +134,22 @@ describe('/goal, the Made-up view', () => {
     await open({ view: 'other' });
     expect(text()).toContain('road over 0 names');
   });
+  it('keeps the switch in place while a view is worked out, where there are two to switch between', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T03:00:00Z') });
+    try {
+      at.madeUp.mockReturnValue(new Promise(() => {}));
+      render(await GoalPage({ searchParams: Promise.resolve({ view: 'made-up' }) }));
+      expect(text()).toContain('Loading the range for your goal');
+      expect(screen.getByRole('radio', { name: 'Made-up' }).getAttribute('aria-checked')).toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it.each([
     [null, 'The market history did not load.'],
     [{ status: 'unreadable' }, 'This goal could not be read.'],
     ['too_many', 'That is a lot of looks in a short time.'],
+    ['too_many', 'Try again in a few minutes.'],
   ])('with %j says so, shows nothing in its place, and keeps the switch', async (answer, line) => {
     at.madeUp.mockResolvedValue(answer);
     await open({ view: 'made-up' });

@@ -25,7 +25,7 @@ import { pathNow, whyTitle } from '@/lib/goal-why';
 import { goalNow, leftOutNote, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
 import { monthlyNow, monthsKeptOnly, monthsWithoutGoal } from '@/lib/goal-monthly';
 import { readGoalMonths } from '@/lib/goal-months-read';
-import { readFee } from '@/lib/goal-made-up';
+import { readFee, withinRange } from '@/lib/goal-made-up';
 import { readGoalRoad, readMadeUp } from '@/lib/goal-road-read';
 import { localDayIso } from '@/lib/local-day';
 import { readSavedGoal } from '@/lib/goal-saved';
@@ -56,7 +56,7 @@ async function MadeUp({ goal, amount, names, feePct, beside }: { goal: SavedGoal
     <>
       <section className={CARD}>
         <div className="px-[16px] pt-[16px]"><MadeUpSwitch view="made-up" /></div>
-        <RoadFailed headline={headline} retry={<TryAgain />} />
+        <RoadFailed headline={headline} then={range === 'too_many' ? 'Try again in a few minutes.' : undefined} retry={<TryAgain />} />
       </section>
       {beside}
     </>
@@ -99,7 +99,7 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
             {'lines' in start ? (
               <><section className={CARD}><NothingToDraw lines={start.lines} {...(start.fix === 'holdings' ? { button: 'Open your holdings', href: '/holdings' } : { button: 'Change your goal' })} /></section>{months}</>
             ) : (
-              <Suspense key={madeUp ? `made-up ${feePct}` : 'past'} fallback={<div role="status" className={`${CARD} p-[16px]`}><span className="sr-only">{madeUp ? 'Loading the range for your goal' : 'Loading the road to your goal'}</span><ChartOutline tall={176} /></div>}>
+              <Suspense key={madeUp ? `made-up ${feePct}` : 'past'} fallback={<div role="status" className={`${CARD} grid gap-[16px] p-[16px]`}>{/* Kept in place while the other view is worked out. */}{madeUp || withinRange(goal.targetDate, localDayIso(new Date())) ? <MadeUpSwitch view={madeUp ? 'made-up' : 'past'} /> : null}<span className="sr-only">{madeUp ? 'Loading the range for your goal' : 'Loading the road to your goal'}</span><ChartOutline tall={176} /></div>}>
                 {madeUp
                   ? <MadeUp goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} feePct={feePct} beside={months} />
                   : <Road goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} firstYears={params?.first === '10'} beside={months} />}

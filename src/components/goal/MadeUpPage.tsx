@@ -133,7 +133,7 @@ function LeftOut({ range, names }: { range: ReadyRange; names: number }) {
 
 /** goal-range-of-outcomes-v3.html: made-up markets run against the goal. One column on a phone, two on a laptop. */
 export function MadeUpPage({ range, names, beside = null }: { range: Exclude<MadeUp, { status: 'unreadable' }>; /** How many companies the reader holds. */ names: number; /** Your months, where the road has them. */ beside?: ReactNode }) {
-  if (range.status === 'nothing') return <><section className={CARD}><NothingToDraw lines={range.lines} button={range.button} /></section>{beside}</>;
+  if (range.status === 'nothing') return <><section className={CARD}><div className="px-[16px] pt-[16px]"><MadeUpSwitch view="made-up" /></div><NothingToDraw lines={range.lines} button={range.button} /></section>{beside}</>;
   const money = (value: number) => formatWholeCurrency(roundly(value), range.currency);
   const { pricesReadOn, separate, years } = range.restsOn;
   return (

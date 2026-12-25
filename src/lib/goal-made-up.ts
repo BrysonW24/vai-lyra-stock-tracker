@@ -1,6 +1,6 @@
 import { formatDay, monthsBetween, readGoal, type GoalPlan } from '@/lib/goal';
 import { goalOutcomes, type GoalOutcomes, type RestsOn } from '@/lib/goal-outcomes';
-import { LONGEST_RANGE_YEARS, type MarketHistory, type PriceHistory } from '@/lib/goal-range';
+import { LONGEST_RANGE_YEARS, SHORTEST_RANGE_YEARS, type MarketHistory, type PriceHistory } from '@/lib/goal-range';
 
 /**
  * The Made-up view of a goal, as goal-range-of-outcomes-v3.html draws it: the sums of goal-outcomes.ts for the reader's
@@ -42,6 +42,12 @@ export const feeWords = (feePct: number): string => `${Number(feePct.toFixed(2))
 
 /** Where the Made-up view is. Only the view and the fee are in the address, never an amount. */
 export const madeUpHref = (feePct = 0): string => `/goal?view=made-up${feePct > 0 ? `&fee=${Number(feePct.toFixed(2))}` : ''}`;
+
+/** Whether a goal is far enough away, and near enough, for a range: the past and Made-up can both be drawn. */
+export function withinRange(targetDate: string | null, today: string): boolean {
+  const months = targetDate === null ? 0 : Math.round(monthsBetween(today, targetDate));
+  return months >= SHORTEST_RANGE_YEARS * 12 && months <= LONGEST_RANGE_YEARS * 12;
+}
 
 /** `amountNow` is what the reader has today, in the plan's own currency. */
 export function madeUpFor(

@@ -59,10 +59,12 @@ describe('the Made-up view', () => {
     render(<MadeUpPage range={range()} names={0} />);
     expect(text()).toContain('A few names of your own');
   });
-  it('with no range to draw, says why with one way on', () => {
+  it('with no range to draw, says why with one way on, and keeps the way back to the past', () => {
     render(<MadeUpPage range={range({ over: { targetDate: null } })} names={4} />);
     expect(text()).toContain('Add a date to see a range.');
     expect(screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Add a date', '/goal/set']]);
+    fireEvent.click(screen.getByRole('radio', { name: 'The past' }));
+    expect(replace).toHaveBeenLastCalledWith('/goal', { scroll: false });
   });
 });
 

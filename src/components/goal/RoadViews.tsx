@@ -157,10 +157,10 @@ export function TooFew({ road }: { road: Extract<GoalRoad, { status: 'too_few' }
   );
 }
 
-export function RoadFailed({ headline = 'The market history did not load.', retry }: { /** What did not load, when it was not the history. */ headline?: string; retry: ReactNode }) {
+export function RoadFailed({ headline = 'The market history did not load.', then, retry }: { /** What did not load, when it was not the history. */ headline?: string; /** When to try again, where trying at once would fail too. */ then?: string; retry: ReactNode }) {
   return (
     <div data-road-failed className="grid gap-[12px] p-[16px]">
-      <Notice kind="trouble" headline={headline} lines={['Nothing is shown in its place.']} />
+      <Notice kind="trouble" headline={headline} lines={['Nothing is shown in its place.', ...(then ? [then] : [])]} />
       {retry}
     </div>
   );
