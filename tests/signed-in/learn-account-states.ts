@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { reader } from './session';
 
 /**
@@ -24,9 +25,37 @@ const PAGES = {
   support: '/support',
 };
 
-export const LEARN_ACCOUNT_STATES = Object.entries(PAGES).map(([name, path]) => ({
-  name,
-  path,
-  user: reader('alerts-reader@example.test'),
-  darkToo: true,
-}));
+const next = (times: number) => async (page: Page) => {
+  for (let i = 0; i < times; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
+};
+
+/** One lesson (learn-lesson-v3.html): each kind of picture, a question answered, and the win. */
+const LESSONS: Array<{ name: string; path: string; open: (page: Page) => Promise<void> }> = [
+  { name: 'lesson-price', path: '/education/lesson/lyra-itself/price-and-momentum', open: next(1) },
+  { name: 'lesson-lines', path: '/education/lesson/how-markets-fit-together/5', open: next(1) },
+  { name: 'lesson-moves', path: '/education/lesson/how-markets-fit-together/4', open: next(1) },
+  { name: 'lesson-amounts', path: '/education/lesson/lyra-itself/5', open: next(1) },
+  {
+    name: 'lesson-answered',
+    path: '/education/lesson/lyra-itself/1',
+    open: async (page) => {
+      await next(2)(page);
+      await page.getByText('A loan to the business').click();
+      await page.getByText('Yes', { exact: true }).waitFor();
+    },
+  },
+  {
+    name: 'lesson-win',
+    path: '/education/lesson/lyra-itself/3',
+    open: async (page) => {
+      await next(3)(page);
+      await page.getByText('Lesson done').waitFor();
+    },
+  },
+];
+
+const each = { user: reader('alerts-reader@example.test'), darkToo: true };
+export const LEARN_ACCOUNT_STATES = [
+  ...Object.entries(PAGES).map(([name, path]) => ({ name, path, ...each })),
+  ...LESSONS.map((lesson) => ({ ...lesson, ...each })),
+];
