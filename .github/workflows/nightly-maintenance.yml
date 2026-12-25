@@ -350,6 +350,10 @@ jobs:
     outputs:
       failed: ${{ steps.report.outputs.failed }}
     steps:
+      # Marking past picks runs after the scoring and stops by this job's 26th minute (outcome_job.py).
+      - name: Note when the job started
+        run: echo "EW_JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-worker
