@@ -68,7 +68,7 @@ describe('price beside the level field', () => {
     await type(container, 'symbol', symbol);
     await settle();
     const note = container.querySelector('[data-price-note]')!.textContent!;
-    expect(note).toContain(`${symbol} was $100.00 at its last close.`);
+    expect(note).toContain(`${symbol} was US$100.00 at its last close.`);
     expect(note.includes('Not scored on Solo.')).toBe(notScored);
   });
 

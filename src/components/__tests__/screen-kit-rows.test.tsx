@@ -180,19 +180,19 @@ describe('the short level bar (K5)', () => {
   it('says how far the price sits from the level in one line, with no price or date, and keeps the full label', () => {
     const { container } = render(<LevelBar short current={439.91} level={430} currency="USD" asOf="11 Dec" distance={2.3} />);
     const line = container.querySelector('p');
-    expect(line?.textContent).toBe('2% above your $430 level');
+    expect(line?.textContent).toBe('2% above your US$430 level');
     expect(line?.querySelector('b')?.textContent).toBe('2% above');
     expect(line?.className).toContain('text-ink-2');
     expect((container.firstElementChild as HTMLElement).className).toContain('mt-[10px]');
-    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('$439.91 is 2.3 percent above your $430.00 level, as of 11 Dec');
+    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('US$439.91 is 2.3 percent above your US$430.00 level, as of 11 Dec');
   });
 
   it('keeps cents on a level that has them, a decimal under 1%, and says At where they meet', () => {
     const near = render(<LevelBar short current={12.4} level={12.5} currency="USD" asOf="11 Dec" distance={-0.8} />);
-    expect(near.container.querySelector('p')?.textContent).toBe('0.8% below your $12.50 level');
+    expect(near.container.querySelector('p')?.textContent).toBe('0.8% below your US$12.50 level');
     cleanup();
     const at = render(<LevelBar short current={150} level={150} currency="USD" asOf="11 Dec" distance={0} />);
-    expect(at.container.querySelector('p')?.textContent).toBe('At your $150 level');
+    expect(at.container.querySelector('p')?.textContent).toBe('At your US$150 level');
   });
 });
 
