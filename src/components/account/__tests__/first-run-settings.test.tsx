@@ -26,15 +26,16 @@ afterEach(() => {
 });
 
 describe('V4-072: what the score levels mean', () => {
-  it('explains 60 and 75 beside the minimum score, and ties the explanation to the slider', async () => {
+  // The slider is now a choice of More or Fewer (v3 review); the two score levels are still explained beside it.
+  it('explains 60 and 75 beside the choice of how many alerts', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: DEFAULT_NOTIFICATION_PREFERENCES }));
     render(<PushNotificationSetup />);
     await screen.findByRole('button', { name: 'On' });
-    fireEvent.click(screen.getByRole('button', { name: /^Minimum score/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^How many/ }));
     const help = document.getElementById('score-floor-help');
     expect(help?.textContent).toMatch(/60 and above is a setup that is forming/);
     expect(help?.textContent).toMatch(/75 and above is a strong one/);
-    expect(document.getElementById('score-floor')?.getAttribute('aria-describedby')).toBe('score-floor-help');
+    expect(screen.getByRole('radio', { name: 'More' })).toBeTruthy();
   });
 });
 
