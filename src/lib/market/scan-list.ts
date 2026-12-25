@@ -34,6 +34,8 @@ export interface ScanListRow extends CompanyFigures {
   dayMove: number | null;
   /** Percent since the last stored price at or before the same day three months ago. */
   threeMonthMove: number | null;
+  /** What a company with no profit lost a share over its last 12 months, in US dollars. Only for one that lost. */
+  lostPerShare?: number;
 }
 
 export interface ScanList {
@@ -99,13 +101,16 @@ function rowFor(signal: SignalRow, stored: Stored, filed: CompanyValueRow | unde
   const price = stored.prices[signal.symbol];
   const apart = price ? signal.close / price.newest : NaN;
   const sameShares = apart < SAME_PRICE && apart > 1 / SAME_PRICE;
+  const figures = figuresAt(signal.close, filed, now.getTime());
+  const shares = Number(filed?.diluted_shares ?? 0);
   return {
     symbol: signal.symbol,
     companyName: signal.companyName,
     price: signal.close,
     dayMove: dayMove(signal.symbol, { signal })?.pct ?? null,
     threeMonthMove: price?.older && sameShares ? (signal.close / price.older - 1) * 100 : null,
-    ...figuresAt(signal.close, filed, now.getTime()),
+    ...(figures.pricePerDollarOfProfit.reason === 'loss' && shares > 0 ? { lostPerShare: -Number(filed!.profit_usd) / shares } : {}),
+    ...figures,
   };
 }
 
