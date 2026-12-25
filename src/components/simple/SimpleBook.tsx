@@ -264,8 +264,9 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   const counted = holdings.filter((h) => !splitUnresolved(h));
   const unpriced = counted.filter((h) => !isPriced(h));
   if (unpriced.length > 0 || counted.length === 0) {
-    // The same card as while it was being read, at the same height: how many cannot be valued goes on the line that
-    // already has its room, and Portfolio names each one, why, and where a purchase date is added.
+    // The same card as while it was being read, at the same height: how many are not valued goes on the line that
+    // already has its room, in words short enough for one line at 320 (a name no longer covered never will be, so no
+    // "yet"), and Portfolio names each one, why, and where a purchase date is added.
     const all = uniqueNames(holdings).length;
     const without = uniqueNames([...unpriced, ...unresolved]).length;
     const stale = priorRows.filter((row) => !visibleQuotes[row.symbol]?.price);
@@ -280,7 +281,7 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
         head={{
           label: sample ? 'A sample portfolio' : 'Your portfolio',
           value: 'No total yet',
-          line: { figure: `${without} of ${all} holding${all === 1 ? '' : 's'}`, words: 'cannot be valued yet' },
+          line: { figure: `${without} of ${all} holding${all === 1 ? '' : 's'}`, words: 'not valued' },
         }}
         total={{ value: 'Open portfolio', second: 'Each holding, and why it has no value' }}
       >
@@ -312,7 +313,8 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   const indexDay = !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
   const indexWords = index ? `· S&P 500 ${signedPct(index.pct)}${indexDay}${index.sample ? ' (sample)' : ''}` : '· S&P 500 not read';
   const names = uniqueNames(holdings).length;
-  const valued = uniqueNames(counted).length;
+  // What the total really holds: a holding in a currency with no rate is left out of it too, not only an unclear split.
+  const valued = uniqueNames(book.valued.map((row) => row.holding)).length;
   const name = sample ? 'Sample portfolio' : 'Your portfolio';
 
   return (

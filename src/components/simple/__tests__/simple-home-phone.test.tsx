@@ -308,7 +308,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
 
       expect(container.querySelector('[data-skeleton]')).toBeNull();
       expect(screen.getByRole('status').textContent).toBe('Still reading prices');
-      expect(container.textContent).toContain('No total yet1 of 1 holding cannot be valued yet');
+      expect(container.textContent).toContain('No total yet1 of 1 holding not valued');
       expect(container.textContent).not.toMatch(/not priced|could not read|\$0\.00/i);
     } finally {
       vi.useRealTimers();
@@ -320,7 +320,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     quotes.current = { 'BHP.AX': { currency: null, splitsRead: 'failed' } };
     const { container } = render(<SimpleBook data={solo} />);
 
-    expect(container.textContent).toContain('No total yet1 of 1 holding cannot be valued yet');
+    expect(container.textContent).toContain('No total yet1 of 1 holding not valued');
     expect(screen.queryByRole('status')).toBeNull();
     expect(container.textContent).not.toMatch(/holding not priced|Reading|\$0\.00/);
   });
@@ -354,7 +354,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
       const { container } = render(<SimpleBook data={solo} />);
       act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
       expect(container.textContent).not.toContain('A$773');
-      expect(container.textContent).toContain('No total yet3 of 4 holdings cannot be valued yet');
+      expect(container.textContent).toContain('No total yet3 of 4 holdings not valued');
       expect(container.textContent).not.toMatch(/WES\.AX|CBA\.AX|OLD/);
       expect(container.textContent).not.toMatch(/holdings? not priced:/);
     } finally {
