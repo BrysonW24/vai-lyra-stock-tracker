@@ -35,6 +35,12 @@ describe('what a big investor did', () => {
     expect(rows(position)[0]).toMatchObject({ title: 'Harbourline Capital held', meta: 'Big investor · on 30 Sep' });
   });
 
+  it.each(['exit', 'options_only'])('only says it held when the same filing also lists its old shares as gone (%s), since a new share number does that', (gone) => {
+    const positions = [line('new', 100_000, 0, { cusip: '2' }), line(gone, 0, 1_000_000)];
+    expect(rows(positions[0]!, { positions })[0]).toMatchObject({ title: 'Harbourline Capital held', meta: 'Big investor · on 30 Sep', value: '100k shares' });
+    expect(rows(positions[0]!, { positions: [...positions].reverse() })).toHaveLength(1);
+  });
+
   it('only says it held when the filing before is more than a quarter older', () => {
     expect(rows(line('increase', 1_200, 1_000), {}, { comparedWithPeriod: '2025-12-31' })[0]).toMatchObject({ title: 'Harbourline Capital held', value: '1,200 shares' });
   });

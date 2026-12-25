@@ -8,6 +8,8 @@ import { oldestCountingPeriod, type Investor } from '@/lib/world-radar';
  * - Only an investor that still held the company's own shares on the last day of the quarter.
  * - "Added" and "cut back" carry how many shares moved. A count that doubled or halved could be a share split, and one
  *   measured against a filing more than a quarter older is not this quarter's change: both say "held", with the total.
+ * - So does a holding "bought" and "sold" in one filing: a share split backwards, or a move of the company's home, gives
+ *   the share a new number, and the filing then lists it as a new holding beside an old one that is gone.
  */
 export interface BigInvestorRow {
   id: string;
@@ -32,9 +34,9 @@ export function sharesText(count: number): string {
 }
 
 /** The change the filing shows, or the holding when the change cannot be told for certain. */
-function moved(action: string, shares: number, before: number | undefined, olderFiling: boolean): { words: string; count: number; change: boolean } {
+function moved(action: string, shares: number, before: number | undefined, notComparable: boolean): { words: string; count: number; change: boolean } {
   const held = { words: 'held', count: shares, change: false };
-  if (olderFiling) return held;
+  if (notComparable) return held;
   if (action === 'new') return { words: 'bought in', count: shares, change: true };
   if ((action !== 'increase' && action !== 'reduce') || !before) return held;
   const ratio = shares / before;
@@ -51,7 +53,8 @@ export function bigInvestorRows(investors: readonly Investor[], symbol: string, 
       // A line with a share class is a bond or a preferred share that carries the company's ticker.
       const move = investor.moves.find((line) => line.symbol.toUpperCase() === symbol.toUpperCase() && !line.shareClass && (line.shares ?? 0) > 0);
       if (!move) return [];
-      const { words, count, change } = moved(move.action, move.shares!, move.sharesBefore, Boolean(investor.comparedWithPeriod));
+      const renumbered = investor.moves.some((line) => line.symbol.toUpperCase() === symbol.toUpperCase() && (line.action === 'exit' || line.action === 'sold_options'));
+      const { words, count, change } = moved(move.action, move.shares!, move.sharesBefore, renumbered || Boolean(investor.comparedWithPeriod));
       const day = `${Number(investor.periodEnd.slice(8, 10))} ${MONTHS[Number(investor.periodEnd.slice(5, 7)) - 1]}`;
       return [{
         change,
