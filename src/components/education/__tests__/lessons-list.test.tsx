@@ -216,6 +216,11 @@ describe('a small picture', () => {
     expect(new Set(steps).size).toBe(3);
   });
 
+  it('has a lesson for every tile shape, so a changed id cannot leave one behind', () => {
+    const ids = TRACKS.flatMap((track) => track.lessons.map((lesson) => lesson.id));
+    expect(Object.keys(LESSON_TILES).filter((id) => !ids.includes(id))).toEqual([]);
+  });
+
   it('keeps every tile shape on its own sheet, with no words', () => {
     for (const [id, tile] of Object.entries(LESSON_TILES)) {
       const [wide, high] = tile.stretch ? [100, 40] : [120, 36];
