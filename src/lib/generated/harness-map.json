@@ -786,6 +786,7 @@
       "paths": [
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
+        "src/lib/loss-mark.ts",
         "src/lib/next-rows.ts",
         "src/lib/next-away.ts",
         "src/lib/next-reader.ts",
