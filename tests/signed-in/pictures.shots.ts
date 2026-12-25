@@ -173,7 +173,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
         price: { sessions: [{ market: 'US', open: false, day: '2026-12-24' }] },
         evidence: {
           reasons: [{ fact: 'Volume 2.1 times its 20-day average', from: "Lyra's scan, Thu 24 Dec" }],
-          count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup' },
+          count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup to Tue 24 Nov' },
           risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
         },
         ...(stop ? { ifWrong: { stopPrice: stop, perShare: 10, loss: 100, currency: 'USD' } } : {}),

@@ -48,11 +48,14 @@ async function read(symbol: string, now: Date): Promise<PracticeEvidence | null>
   ]);
   const day = signal.scoredDay ?? priceDayOf(signal);
   const scan = day ? `Lyra's scan, ${dayInWords(day)}` : "Lyra's scan, its day was not read";
-  const count = past ? ideaCount(past[STRONG_STATUS]) : null;
+  const history = past?.[STRONG_STATUS];
+  // A count with no day it runs to is left out, as any figure with no day is.
+  const upTo = history?.state === 'counted' ? history.newest : null;
+  const count = upTo ? ideaCount(history) : null;
   const solo = data.mode === 'solo';
   return {
     reasons: isStoredRead(signal, solo) ? null : watchReasons(signal, solo).map((reason) => ({ fact: reason.long, from: reason.from ?? scan })),
-    count: count ? { fact: count, from: 'Track Record, every past strong setup' } : null,
+    count: count && upTo ? { fact: count, from: `Track Record, every past strong setup to ${dayInWords(upTo)}` } : null,
     risk,
   };
 }

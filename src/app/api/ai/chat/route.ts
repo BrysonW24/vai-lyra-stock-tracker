@@ -26,8 +26,8 @@ import { alertReply, alertRequest } from '@/lib/ai/alert-request';
 import { LEVEL_HELD } from '@/lib/alert-status';
 import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
-import { buyReply, newIdeaReply } from '@/lib/ai/idea-answer';
-import { asksForIdeas, buyAsk, buyName } from '@/lib/ai/idea-question';
+import { buyReply, newIdeaReply, notScannedReply } from '@/lib/ai/idea-answer';
+import { asksForIdeas, buyAsk, buyName, notScannedName } from '@/lib/ai/idea-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
@@ -292,11 +292,19 @@ export async function POST(request: NextRequest) {
     const buying = last?.role === 'user' ? buyAsk(last.content) : null;
     if (last && buying && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: heldHere })) {
       const data = await getDashboardData().catch(() => null);
-      const symbol = data ? buyName(data.signals, messages.filter((m) => m.role === 'user').map((m) => m.content), screen) : null;
+      const turns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+      const symbol = data ? buyName(data.signals, turns, screen) : null;
       const reply = data && symbol ? await buyReply(buying, symbol, data) : null;
       if (data && reply) {
         if (authenticated) recordQuestionSignal(last.content);
         return NextResponse.json({ ok: true, ...reply, logStep: { symbol: reply.idea.symbol, ...(await cardName(reply.idea.symbol, data)) } });
+      }
+      // A listed name the scan has no row for. Not said of a sample or a failed read, which are no scan at all.
+      const listed = [...(data?.tickers ?? []), ...[...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS].map((row) => ({ symbol: row.symbol, companyName: row.name }))];
+      const missing = data && !symbol && !data.unavailable && data.mode !== 'demo' ? notScannedName(data.signals, listed, turns, screen) : null;
+      if (data && missing) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...notScannedReply(buying, missing), logStep: { symbol: missing, ...(await cardName(missing, data)) } });
       }
     }
 

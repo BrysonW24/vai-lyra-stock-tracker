@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   got.mode = 'supabase';
   got.row = { symbol: 'NVDA', status: 'strong_setup', score: 80, scoredOn: 'daily', scoredDay: '2026-12-23', priceFinal: true, volumeRatio: 1, distanceFromLow: 40, priceVsSma50: 4 };
-  got.history.mockResolvedValue({ strong_setup: { state: 'counted', measured: 119, rose: 61, median: 0, mean: 0, newest: null } });
+  got.history.mockResolvedValue({ strong_setup: { state: 'counted', measured: 119, rose: 61, median: 0, mean: 0, newest: '2026-11-24' } });
   got.risk.mockResolvedValue(RISK);
 });
 
@@ -22,7 +22,7 @@ describe('the evidence above a practice trade', () => {
   it('gives each line its source and day, and names no results date', async () => {
     expect(await readPracticeEvidence('nvda', NOW)).toEqual({
       reasons: [{ fact: '4% above its 50-day average', from: "Lyra's scan, Wed 23 Dec" }],
-      count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup' },
+      count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup to Tue 24 Nov' },
       risk: RISK,
     });
     expect(got.risk).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'NVDA', checkDay: null }));
@@ -43,6 +43,11 @@ describe('the evidence above a practice trade', () => {
     expect((await readPracticeEvidence('NVDA', NOW))?.reasons).toHaveLength(1);
     got.row = { ...got.row, scoredOn: 'daily', priceVsSma50: -3 };
     expect((await readPracticeEvidence('NVDA', NOW))?.reasons).toEqual([]);
+  });
+
+  it('leaves the count out when nothing says what day it runs to', async () => {
+    got.history.mockResolvedValue({ strong_setup: { state: 'counted', measured: 119, rose: 61, median: 0, mean: 0, newest: null } });
+    expect(await readPracticeEvidence('NVDA', NOW)).toMatchObject({ count: null, risk: RISK });
   });
 
   it('keeps the rest when the count could not be read', async () => {

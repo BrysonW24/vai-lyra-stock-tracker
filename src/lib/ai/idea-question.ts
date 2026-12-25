@@ -64,6 +64,13 @@ export function buyName(signals: readonly Pick<SignalRow, 'symbol' | 'companyNam
   return only(before ?? []);
 }
 
+/** The one listed name a buy question is about when the scan has no row for it. `listed` is the names Lyra knows of. */
+export function notScannedName(signals: Parameters<typeof buyName>[0], listed: Parameters<typeof buyName>[0], turns: readonly string[], screen: string | null): string | null {
+  if (askedNames(signals, turns.at(-1) ?? '', null).length > 0) return null;
+  const symbol = buyName(listed, turns, screen);
+  return symbol && !signals.some((row) => row.symbol === symbol) ? symbol : null;
+}
+
 const ASKS_FOR_IDEAS = [
   /\bwhat(?:['\u2019]s| is| are)? new on (?:the |my )?radar\b/i,
   /^\W*(?:(?:do you have|have you got|got|give me|show me|find me|are there|is there)\s+)?(?:any|a|an|some)\s+(?:(?:new|fresh|good|other|stock|share|trade|trading)\s+)*ideas?\b(?!\s+(?:how|what|why|when|where|of|about|if))/i,

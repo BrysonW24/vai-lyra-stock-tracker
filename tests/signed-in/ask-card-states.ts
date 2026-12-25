@@ -17,9 +17,9 @@ const ideaState = (name: string, question: string, text: string, label: string, 
         groups: [
           { label: 'Against', lines: [{ fact: 'Its biggest fall in the past year was 23%, July to October', source: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo)' }] },
           { label: 'For', lines: [{ fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" }, { fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" }] },
-          { label: 'How often this setup rose', lines: [{ fact: '61 of 119 strong setups rose above costs in 20 trading days', source: 'Track Record, every past strong setup. Past results do not predict the next one' }] },
+          { label: 'How often this setup rose', lines: [{ fact: '61 of 119 strong setups rose above costs in 20 trading days', source: 'Track Record, every past strong setup to Tue 24 Nov. Past results do not predict the next one' }] },
         ],
-        note: [...note, 'Price from Yahoo Finance.', 'Not checked: news.'],
+        note: [...note, 'Price from Yahoo Finance, Wed 23 Dec.', 'Not checked: news.'],
       },
       suggestions: [], tryStep: { symbol: 'NVDA', label }, goStep: { label: 'Open NVDA', href: '/tickers/NVDA' }, ...more,
     } }));

@@ -4,12 +4,12 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 const got = vi.hoisted(() => ({ evidence: vi.fn() }));
 vi.mock('@/lib/trading/practice-evidence', () => ({ readPracticeEvidence: got.evidence }));
 
-import { buyReply, newIdeaReply } from '@/lib/ai/idea-answer';
+import { buyReply, newIdeaReply, notScannedReply } from '@/lib/ai/idea-answer';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const row = (over: Partial<SignalRow>): SignalRow => ({
   ...demoDashboardData.signals[0]!, symbol: 'NVDA', companyName: 'NVIDIA', sample: false, status: 'strong_setup', score: 80, close: 182.4, priceChange1d: 1.8,
-  scoredOn: 'daily', scoredDay: '2026-12-23', priceFinal: true, volumeRatio: 2.1, distanceFromLow: 40, priceVsSma50: 4, ...over,
+  scoredOn: 'daily', scoredDay: '2026-12-23', priceDay: '2026-12-23', priceFinal: true, volumeRatio: 2.1, distanceFromLow: 40, priceVsSma50: 4, ...over,
 });
 const data = (signals: SignalRow[], over: Partial<DashboardData> = {}) => ({ ...demoDashboardData, mode: 'supabase', unavailable: false, signals, portfolio: [], watchlist: [], ...over }) as DashboardData;
 const group = (reply: Awaited<ReturnType<typeof buyReply>>, label: string) => reply?.idea.groups.find((one) => one.label === label)?.lines ?? [];
@@ -17,7 +17,7 @@ const group = (reply: Awaited<ReturnType<typeof buyReply>>, label: string) => re
 beforeEach(() => {
   got.evidence.mockReset().mockResolvedValue({
     reasons: [],
-    count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup' },
+    count: { fact: '61 of 119 strong setups rose above costs in 20 trading days', from: 'Track Record, every past strong setup to Tue 24 Nov' },
     risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
   });
 });
@@ -27,6 +27,7 @@ describe('"Should I buy it?" and "Buy it for me"', () => {
     const reply = await buyReply('question', 'NVDA', data([row({})]));
     expect(reply?.text).toMatch(/^Lyra does not say what to buy or sell\. Here is what is on record\.$/);
     expect(reply?.idea).toMatchObject({ symbol: 'NVDA', price: 'US$182.40', move: { tone: 'up' } });
+    expect(reply?.idea.note).toContain('Price from Yahoo Finance, Wed 23 Dec.');
     expect(reply?.idea.groups.map((one) => one.label)).toEqual(['Against', 'For', 'How often this setup rose']);
     expect(group(reply, 'For')).toEqual([
       { fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" },
@@ -70,6 +71,11 @@ describe('"Should I buy it?" and "Buy it for me"', () => {
     expect(await buyReply('question', 'ZZZZ', data([row({})]))).toBeNull();
     expect(await buyReply('question', 'NVDA', data([row({})], { unavailable: true }))).toBeNull();
   });
+});
+
+it('say a name was not scanned, with no figure and no pretend trade', () => {
+  expect(notScannedReply('question', 'SNAP')).toEqual({ text: 'Lyra does not say what to buy or sell. Lyra has not scanned SNAP, so there is no evidence for or against it here.', suggestions: [] });
+  expect(notScannedReply('order', 'SNAP').text).toMatch(/^No order was placed/);
 });
 
 describe('a new idea', () => {

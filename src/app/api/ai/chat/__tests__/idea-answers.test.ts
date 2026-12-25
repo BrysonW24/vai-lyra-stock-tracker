@@ -34,6 +34,23 @@ describe('an answer about one name', () => {
     expect(mocks.answerWith).not.toHaveBeenCalled();
   });
 
+  it('says a listed name was not scanned, and offers only the reader\'s own trade', async () => {
+    const reply = await ask('Should I buy SNOW?');
+    expect(reply.text).toContain('Lyra has not scanned SNOW, so there is no evidence for or against it here.');
+    expect(reply.idea).toBeUndefined();
+    expect(reply.tryStep).toBeUndefined();
+    expect(reply.logStep?.symbol).toBe('SNOW');
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('never says that of a sample or a failed read', async () => {
+    const real = mocks.data as DashboardData;
+    for (const over of [{ mode: 'demo' }, { unavailable: true }]) {
+      mocks.data = { ...real, ...over };
+      expect((await ask('Should I buy SNOW?')).text).not.toContain('has not scanned');
+    }
+  });
+
   it('keeps the plain refusal where there is no name to show', async () => {
     const reply = await ask('Should I buy NVDA or AMD?');
     expect(reply.idea).toBeUndefined();
