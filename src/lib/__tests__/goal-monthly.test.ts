@@ -103,6 +103,8 @@ describe('your months', () => {
     expect(latestMonth([])).toBeNull();
     expect(clearWords(SIX, 'A$500')).toEqual({ headline: 'Your answers for all 6 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
     expect(clearWords(SIX.slice(0, 1), 'A$500').headline).toBe('Your answer and your reason go for good.');
+    // A reader who adds nothing each month now: no amount is spoken of.
+    expect(clearWords(SIX, null).lines.at(-1)).toBe('Your goal stays.');
     // A month that keeps where the path started before: said before the press, since it goes too.
     expect(clearWords([{ ...SIX[0]!, pathStartAmount: 82_000, pathStartOn: '2026-06-23' }, ...SIX.slice(1)], 'A$500').lines).toEqual(['December stays as Not answered, so Lyra does not ask again.', 'Where your path started before goes too.', 'Your goal and your A$500 a month stay.']);
     // With December being asked about and not kept yet, December is the month that stays, and five answers go.

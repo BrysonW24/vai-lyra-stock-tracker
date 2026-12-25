@@ -18,7 +18,7 @@ import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
 import { goalNow, leftOutNote, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
-import { monthlyNow } from '@/lib/goal-monthly';
+import { monthlyNow, monthsKeptOnly } from '@/lib/goal-monthly';
 import { readGoalMonths } from '@/lib/goal-months-read';
 import { readGoalRoad } from '@/lib/goal-road-read';
 import { localDayIso } from '@/lib/local-day';
@@ -52,7 +52,9 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
   const start = goal && !unread ? roadStart(goal, now) : null;
   // Their monthly amount and what they said, month by month. Left out when the months were not read, or they add nothing each month.
   const monthly = goal && kept ? monthlyNow(goal, kept.months, localDayIso(new Date()), { differs: kept.differs, keeps: kept.keeps, amountNow: start && 'amount' in start && !start.given && (now.whole ?? !now.note) ? start.amount : null }) : null;
-  const months = monthly && kept ? <YourMonths monthly={monthly} months={kept.months} /> : goal && goal.monthlyAddition > 0 && !kept ? <MonthsNotLoaded /> : null;
+  // A reader who adds nothing each month now still sees the months kept from when they did, and can clear them. They are never asked.
+  const before = goal && !monthly && kept && kept.months.length > 0 ? <YourMonths monthly={monthsKeptOnly(goal, localDayIso(new Date()))} months={kept.months} /> : null;
+  const months = monthly && kept ? <YourMonths monthly={monthly} months={kept.months} /> : before ? before : goal && goal.monthlyAddition > 0 && !kept ? <MonthsNotLoaded /> : null;
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[16px] pb-28 text-ink lg:max-w-[1160px] xl:pb-6">

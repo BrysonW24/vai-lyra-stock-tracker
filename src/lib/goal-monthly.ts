@@ -84,6 +84,15 @@ export function pathBeforeLines(kept: DepositMonth): string[] {
   return ['Your path started again after this answer.', `Before that it started from ${money(kept.pathStartAmount, kept.currency)} on ${longDay(kept.pathStartOn)}.`, 'Changing this answer does not move it back.'];
 }
 
+/**
+ * For a reader who adds nothing each month now but has months kept from when they did: enough to list what they said
+ * and clear it. Nothing is asked, nothing is next, and no answer is changed. A record they could not see or remove
+ * would be wrong.
+ */
+export function monthsKeptOnly(goal: SavedGoal, today: string): MonthlyNow {
+  return { today, usual: 0, additionDay: goal.additionDay, currency: goal.currency, ask: null, next: null, differs: false, restart: null };
+}
+
 /** Null when they add nothing each month: there is then nothing to ask and nothing next. */
 export function monthlyNow(goal: SavedGoal, months: readonly DepositMonth[], today: string, { differs = false, keeps = false, amountNow = null }: { differs?: boolean; /** Where a path started before can be kept (migration 148). */ keeps?: boolean; /** What they have today, in the goal's currency, when it is known and leaves nothing out. */ amountNow?: number | null } = {}): MonthlyNow | null {
   if (goal.monthlyAddition <= 0) return null;
@@ -152,14 +161,14 @@ export const latestMonth = <Kept extends Pick<DepositMonth, 'month'>>(months: re
 export const canClear = (months: readonly DepositMonth[]): boolean => months.length > 1 || months.some((kept) => kept.answer !== null);
 
 /** What "Clear these months?" says before the press: what goes for good, the one month that stays listed, and what stays. */
-export function clearWords(months: readonly DepositMonth[], usual: string, /** The month being asked about now, when it is not among them yet. */ asked: Pick<DepositMonth, 'month'> | null = null): { headline: string; lines: string[] } {
+export function clearWords(months: readonly DepositMonth[], /** Null when they add nothing each month now. */ usual: string | null, /** The month being asked about now, when it is not among them yet. */ asked: Pick<DepositMonth, 'month'> | null = null): { headline: string; lines: string[] } {
   const latest = latestMonth<Pick<DepositMonth, 'month'>>(asked ? [asked, ...months] : months);
   return {
     headline: months.length === 1 ? 'Your answer and your reason go for good.' : `Your answers for all ${months.length} months and your reasons go for good.`,
     lines: [
       ...(latest ? [`${monthName(latest.month)} stays as Not answered, so Lyra does not ask again.`] : []),
       ...(months.some((kept) => kept.pathStartOn) ? ['Where your path started before goes too.'] : []),
-      `Your goal and your ${usual} a month stay.`,
+      usual ? `Your goal and your ${usual} a month stay.` : 'Your goal stays.',
     ],
   };
 }
