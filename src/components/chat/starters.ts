@@ -1,10 +1,15 @@
-import { CalendarDays, Newspaper, Radar, Star, type LucideIcon } from 'lucide-react';
+import { CalendarDays, GraduationCap, Newspaper, Radar, Rocket, Star, type LucideIcon } from 'lucide-react';
 
 export interface Starter {
   q: string;
   icon: LucideIcon;
-  group: 'desk' | 'discover' | 'research' | 'practice';
+  group: 'desk' | 'discover' | 'research' | 'practice' | 'learn';
 }
+
+const MARKET: Starter = { q: 'What moved the market today?', icon: Newspaper, group: 'research' };
+const CALENDAR: Starter = { q: 'What is on the calendar this week?', icon: CalendarDays, group: 'research' };
+const WATCHLIST: Starter = { q: 'What changed on my watchlist?', icon: Star, group: 'practice' };
+const RADAR: Starter = { q: 'What is new on the radar today?', icon: Radar, group: 'discover' };
 
 /**
  * Three questions to start from, by what Ask can read for this reader: their watchlist when they watch something, and
@@ -12,9 +17,16 @@ export interface Starter {
  * one of them: Ask is not given a holding's move for the day, so it could not answer.
  */
 export function starterQuestions({ watches }: { watches: boolean }): Starter[] {
-  const market: Starter = { q: 'What moved the market today?', icon: Newspaper, group: 'research' };
-  const calendar: Starter = { q: 'What is on the calendar this week?', icon: CalendarDays, group: 'research' };
+  return watches ? [WATCHLIST, CALENDAR, MARKET] : [MARKET, CALENDAR, RADAR];
+}
+
+/**
+ * The five on the Ask page (ask-page-v3.html, 1 and 2). The radar question stands where "What moved my portfolio today?"
+ * is drawn, until Ask is given each holding's move.
+ */
+export function pageStarters({ watches }: { watches: boolean }): Starter[] {
+  const small: Starter = { q: 'What small companies stand out today?', icon: Rocket, group: 'discover' };
   return watches
-    ? [{ q: 'What changed on my watchlist?', icon: Star, group: 'practice' }, calendar, market]
-    : [market, calendar, { q: 'What is new on the radar today?', icon: Radar, group: 'discover' }];
+    ? [small, WATCHLIST, RADAR, MARKET, CALENDAR]
+    : [small, MARKET, CALENDAR, RADAR, { q: 'What does RSI mean?', icon: GraduationCap, group: 'learn' }];
 }
