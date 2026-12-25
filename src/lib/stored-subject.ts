@@ -23,6 +23,9 @@ const REGIONS: Record<string, string> = {
   asia: 'Asia', europe: 'Europe', australia: 'Australia',
 };
 
+/** What an ex-dividend notice says when its ticker could not be checked (lib/market/ex-dividend-notices.ts). */
+export const COMPANY_NOT_CHECKED = 'Lyra could not check that this ticker is still the same company.';
+
 /** A region code in words ("us" reads "United States"); an unknown code shows upper-cased. */
 export function regionWords(code: unknown): string {
   if (typeof code !== 'string' || !code) return '';

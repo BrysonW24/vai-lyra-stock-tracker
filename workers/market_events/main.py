@@ -11,6 +11,7 @@ import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from workers.market_events.companies import check_companies
 from workers.market_events.detect import detect_day, load_contract, symbols_read, thread
 from workers.market_events.names import daily_closes, detect_name
 from workers.market_events.scheduled import scheduled_events
@@ -19,8 +20,6 @@ from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.provenance_columns import upsert_with_provenance
-from workers.stock_scanner.same_company import AnotherCompany, saved_names
-from workers.stock_scanner.splits import YahooSplits, quiet_source
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("market_events")
@@ -125,28 +124,6 @@ def name_events(client: Any, contract: dict[str, Any], now: datetime) -> list[di
     return events
 
 
-def another_companys(client: Any, symbols: set[str]) -> set[str]:
-    """Which of these tickers the price source now gives another company, so their saved dividends are not theirs to announce.
-
-    The dividends job keeps a refused name's old rows. When the source does not answer, nothing can be compared and the
-    saved row still counts, as it does in the app."""
-    if not symbols:
-        return set()
-    history = YahooSplits(saved_names(client))
-    refused: set[str] = set()
-    for symbol in sorted(symbols):
-        try:
-            with quiet_source():  # it names the ticker in its own errors, and this log is public
-                history.splits(symbol)
-        except AnotherCompany:
-            refused.add(symbol)
-        except Exception as exc:  # noqa: BLE001 - one unread name must not stop the rest
-            LOGGER.info("Market events: a company check did not come back: %s", type(exc).__name__)
-    if refused:
-        LOGGER.warning("Market events: saved dividends left out, now another company's: %s", len(refused))  # counted, not named: this log is public
-    return refused
-
-
 def write_scheduled(client: Any, contract: dict[str, Any], now: datetime) -> int:
     """Scheduled events from the day before. An earnings date that moved replaces the old row, never sits beside it."""
     from workers.stock_scanner.supabase_repo import every_row
@@ -156,10 +133,9 @@ def write_scheduled(client: Any, contract: dict[str, Any], now: datetime) -> int
     earnings = every_row(lambda: client.table("company_events").select("event_id,event_date,event_type,ticker,title").eq("event_type", contract["scheduled"]["earnings_event_type"]).gte("event_date", today.isoformat()).lte("event_date", horizon).order("event_id"))
     dividends = every_row(lambda: client.table("dividends").select("symbol,ex_date,amount,currency,source_name,source_url,read_at").gte("ex_date", today.isoformat()).lte("ex_date", horizon).order("symbol"))
     universe = universe_symbols(client)
-    refused = another_companys(client, {row["symbol"] for row in dividends} & universe)
-    for symbol in sorted(refused):
-        # Said the day before, when the ticker still passed: that notice must not stay.
-        client.table("market_events").delete().eq("kind", "scheduled").eq("subject", f"ex-dividend:{symbol}").gte("session_date", today.isoformat()).execute()
+    # A notice already written for a refused ticker is left where it is: whoever reads it makes the same check. One that
+    # could not be checked is still written, and the screens say so beside it.
+    refused = check_companies(client, {row["symbol"] for row in dividends} & universe).refused
     dividends = [row for row in dividends if row["symbol"] not in refused]
     rows = scheduled_events(today, now.isoformat(), int(contract["scheduled"]["notice_days"]), earnings, dividends, universe)
     for row in rows:

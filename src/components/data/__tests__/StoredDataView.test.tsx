@@ -212,6 +212,29 @@ describe('a market event about an index', () => {
   });
 });
 
+describe('an ex-dividend notice whose ticker could not be checked', () => {
+  const notice = { subject: 'ex-dividend:KO', kind: 'scheduled', direction: null, move_pct: null };
+  const withNotice = (extra: Record<string, unknown>): StoredTableData[] => {
+    const tables = live(0);
+    tables[0] = { spec: events, rows: [move(2, { ...notice, ...extra })], readAt: '2026-12-12T00:00:00Z', unavailable: false };
+    return tables;
+  };
+
+  it('says so on its row and again when opened', () => {
+    configured = true;
+    render(<StoredDataView tables={withNotice({ company_check: 'unread' })} />);
+    expect(screen.getByText('United States · Coming date · Company not checked')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /ex-dividend:KO/ }));
+    expect(screen.getByText('Lyra could not check that this ticker is still the same company.')).toBeTruthy();
+  });
+
+  it('says nothing of it when it was checked', () => {
+    configured = true;
+    render(<StoredDataView tables={withNotice({})} />);
+    expect(screen.queryByText(/not checked/)).toBeNull();
+  });
+});
+
 describe('the frames with nothing to show', () => {
   const down = () => live(0).map((t) => ({ ...t, unavailable: true }));
 

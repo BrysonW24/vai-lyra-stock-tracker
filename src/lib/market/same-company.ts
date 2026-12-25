@@ -94,6 +94,17 @@ export async function answersForAnotherCompany(symbol: string, listing: ListingN
   return isAnotherCompany(symbol, await ourNameFor(symbol), theirs);
 }
 
+/**
+ * The same question with its third answer: 'unread' when there was nothing to compare, for a reader that must say so.
+ * Pass undefined for a source that did not answer.
+ */
+export async function companyBehind(symbol: string, listing: ListingNames | undefined): Promise<'same' | 'another' | 'unread'> {
+  const theirs = listing?.longName || listing?.shortName || '';
+  const ours = theirs ? await ourNameFor(symbol) : '';
+  if (!ours || ours.toUpperCase() === symbol.toUpperCase()) return 'unread';
+  return isAnotherCompany(symbol, ours, theirs) ? 'another' : 'same';
+}
+
 /** The same question of a whole chart answer, for a reader that has not taken it apart yet. */
 export function chartIsForAnotherCompany(symbol: string, body: unknown): Promise<boolean> {
   const answer = body as { chart?: { result?: Array<{ meta?: ListingNames }> | null } } | null;

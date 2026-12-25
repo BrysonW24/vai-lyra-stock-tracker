@@ -9,7 +9,7 @@ import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { subjectParts, type IndexNames } from '@/lib/stored-subject';
+import { COMPANY_NOT_CHECKED, subjectParts, type IndexNames } from '@/lib/stored-subject';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import type { StoredRow, StoredTableData } from '@/lib/stored-tables';
 
@@ -63,7 +63,7 @@ function line(spec: StoredTableData['spec'], row: StoredRow, names: Names, index
     return {
       title: part.name,
       // A known name reads as company and industry; a one-day move goes without saying under its day.
-      support: (who && !part.kind ? [who, measured === 'One day' ? '' : measured] : [part.kind, part.region, measured]).filter(Boolean).join(' · '),
+      support: (who && !part.kind ? [who, measured === 'One day' ? '' : measured] : [part.kind, part.region, measured, row.company_check === 'unread' && 'Company not checked']).filter(Boolean).join(' · '),
       value: Number.isFinite(move) ? sign(move) : '-',
       tone: !Number.isFinite(move) || move === 0 ? 'flat' : move > 0 ? 'up' : 'down',
     };
@@ -189,6 +189,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
                               {spec.columns.map((c) => (
                                 <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? cell(spec.table, c.key, row[c.key], row.region, row.subject, indexes)}</p>
                               ))}
+                              {row.company_check === 'unread' && <p>{COMPANY_NOT_CHECKED}</p>}
                               {spec.rowProvenance && (
                                 <SourceLink
                                   name={typeof row.source_name === 'string' && row.source_name ? row.source_name : 'Source unspecified'}

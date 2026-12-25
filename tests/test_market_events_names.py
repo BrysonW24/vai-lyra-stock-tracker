@@ -191,8 +191,8 @@ def test_a_dividend_saved_for_a_ticker_that_is_now_another_company_is_not_announ
     subjects = {row["subject"] for row in client.store["written"]}
     assert ("ex-dividend:KO" in subjects) is said
     assert {"fomc-decision", "earnings:NVDA"} <= subjects  # the rest is still written
-    # A notice written the day before goes too, and only when the ticker is refused.
-    assert (("subject", "ex-dividend:KO") in client.store["filters"]) is not said
+    # A notice already saved is never deleted: the readers leave it out while the ticker is refused.
+    assert ("subject", "ex-dividend:KO") not in client.store["filters"]
     assert asked == ["KO"]  # only a scanned name with a dividend due
     shown = capsys.readouterr()
     assert "KO" not in caplog.text + shown.out + shown.err  # the job's log is public
