@@ -21,7 +21,7 @@ export const DEALT_TOGETHER = 12;
 const MOST_POINTS = 60;
 /** How many markets are handed back as thin lines: the first ones dealt, so nobody picks them. */
 export const THIN_LINES = 36;
-/** Any fixed number does. Changing it redraws every goal's picture. */
+/** Any fixed number does. Changing it redraws every goal's picture. The goal's length is added to it: see `goalOutcomes`. */
 const SEED = 20261226;
 
 export type MarketAssumption =
@@ -57,13 +57,18 @@ export interface PastAverages {
   yearlyGrowthPct: number;
   /** The same measure as the reader's own `yearlySwingPct`, over every 12 months in a row. */
   yearlySwingPct: number;
+  /** Of every 100 stretches of 12 months, how many landed within that swing of the growth above. Say this figure, never a rule of thumb. */
+  withinSwingPct: number;
   /** Null when no prices were given. */
   yearlyPriceRisePct: number | null;
 }
 
 /** One made-up market, in the same money as `points`. */
 export interface MarketRun {
-  /** Never two points less than a year apart: the months behind them may not be passed on. */
+  /**
+   * Never two points less than a year apart, and every `worth` after today to three figures. With the dealing changed for
+   * each length, that keeps two answers from being set side by side to work out a month, which may not be passed on.
+   */
   points: Array<{ month: number; worth: number; putIn: number }>;
   /** The deepest drop from the highest point so far, month by month with the monthly amounts in. It can be deeper than the points show. */
   worstFallPct: number;
@@ -134,10 +139,13 @@ function fromOwn(yearlyGrowthPct: number, yearlySwingPct: number, next: () => nu
   return () => ({ move: Math.exp(drift + swing * Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next())), rise: 1 });
 }
 
+/** 77,431.2 is 77,400. */
+const threeFigures = (value: number) => Number(value.toPrecision(3));
 const oneDecimal = (value: number) => Number(value.toFixed(1)) || 0;
 
 function averagesOf(months: Month[], priced: boolean): PastAverages {
-  const yearly = (each: number[]) => oneDecimal((Math.exp((each.reduce((sum, by) => sum + Math.log(by), 0) * 12) / each.length) - 1) * 100);
+  const usual = (each: number[]) => (each.reduce((sum, by) => sum + Math.log(by), 0) * 12) / each.length;
+  const yearly = (each: number[]) => oneDecimal((Math.exp(usual(each)) - 1) * 100);
   const moves = months.map(({ move }) => move);
   const years = moves.slice(0, 1 - 12).map((_, i) => moves.slice(i, i + 12).reduce((sum, move) => sum + Math.log(move), 0));
   const mean = years.reduce((sum, year) => sum + year, 0) / years.length;
@@ -145,6 +153,7 @@ function averagesOf(months: Month[], priced: boolean): PastAverages {
   return {
     yearlyGrowthPct: yearly(moves),
     yearlySwingPct: oneDecimal((Math.exp(swing) - 1) * 100),
+    withinSwingPct: Math.round((years.filter((year) => Math.abs(year - usual(moves)) <= swing).length * 100) / years.length),
     yearlyPriceRisePct: priced ? yearly(months.map(({ rise }) => rise)) : null,
   };
 }
@@ -178,7 +187,8 @@ export function goalOutcomes(plan: OutcomePlan, assumption: MarketAssumption): G
   if (months <= 0) return { status: 'date_passed' };
   if (months < SHORTEST_RANGE_YEARS * 12 || months > LONGEST_RANGE_YEARS * 12) return { status: 'outside_years' };
 
-  const { next, mark, back } = dealer(SEED);
+  // Each length is dealt afresh. Dealt alike, a goal of 14 months would be the one of 13 with a single real month added.
+  const { next, mark, back } = dealer(SEED + months);
   let past: PastAverages | null = null;
   let deal: Deal;
   let restsOn: RestsOn;
@@ -241,7 +251,7 @@ export function goalOutcomes(plan: OutcomePlan, assumption: MarketAssumption): G
       putIn += month === 0 ? amountNow : monthlyAmount / prices;
       highest = Math.max(highest, real);
       if (highest > 0) fall = Math.max(fall, 1 - real / highest);
-      if (month === runMonths[run.points.length]) run.points.push({ month, worth: cents(real), putIn: cents(putIn) });
+      if (month === runMonths[run.points.length]) run.points.push({ month, worth: month === 0 ? cents(real) : threeFigures(real), putIn: cents(putIn) });
     });
     return { ...run, worstFallPct: oneDecimal(fall * 100) };
   };

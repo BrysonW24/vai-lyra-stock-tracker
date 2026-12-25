@@ -140,9 +140,10 @@ describe('goalOutcomes', () => {
 describe('what the past averaged, by hand', () => {
   it('gives growth, swing and the rise in prices a year', () => {
     // 35 months hold 24 stretches of 12, and 12 of them take in the one month that rose by 21 in 100. Half at 1.21 and
-    // half at 1 are each 1.1 times from the middle. Growth is 1.21 to the power of 12 / 35.
+    // half at 1 are each 1.1 times from the middle. Growth is 1.21 to the power of 12 / 35, or 1.0675: the years at 1 are
+    // within 1.1 times of it, and the years at 1.21 are 1.13 times above.
     const moves = [...steady(11, 1), 1.21, ...steady(23, 1)];
-    expect(ready(plan(), past(moves)).past).toEqual({ yearlyGrowthPct: 6.8, yearlySwingPct: 10, yearlyPriceRisePct: null });
+    expect(ready(plan(), past(moves)).past).toEqual({ yearlyGrowthPct: 6.8, yearlySwingPct: 10, withinSwingPct: 50, yearlyPriceRisePct: null });
     const prices = { firstMonth: '1989-12', levels: Array.from({ length: 36 }, (_, i) => 20 * 1.01 ** i), readOn: '2026-12-25' };
     // 1.01 twelve times over is 1.1268.
     expect(ready(plan(), { kind: 'history', history: { firstMonth: '1990-01', moves }, prices }).past?.yearlyPriceRisePct).toBe(12.7);
@@ -173,9 +174,9 @@ describe('a bad run and a good run, by hand', () => {
     expect(goodRun).toEqual({ points: [{ month: 0, worth: 1000, putIn: 1000 }, { month: 12, worth: 1000, putIn: 1000 }], worstFallPct: 0 });
   });
   it('count the monthly amounts in, and in the fall', () => {
-    // Halving each month with 100 added settles at 200: 200 + 800 / 2 to the power of 12 is 200.20.
+    // Halving each month with 100 added settles at 200: 200 + 800 / 2 to the power of 12 is 200.20, drawn as 200.
     const { badRun } = ready(plan({ monthlyAmount: 100 }), past(steady(24, 0.5)));
-    expect(badRun).toEqual({ points: [{ month: 0, worth: 1000, putIn: 1000 }, { month: 12, worth: 200.2, putIn: 2200 }], worstFallPct: 80 });
+    expect(badRun).toEqual({ points: [{ month: 0, worth: 1000, putIn: 1000 }, { month: 12, worth: 200, putIn: 2200 }], worstFallPct: 80 });
   });
   it("count each amount at what it could buy when it went in, in today's money", () => {
     const prices = { firstMonth: '1989-12', levels: Array.from({ length: 25 }, (_, i) => 20 * 1.02 ** i), readOn: '2026-12-25' };
@@ -187,6 +188,19 @@ describe('a bad run and a good run, by hand', () => {
     const { badRun } = ready(plan(), past(Array.from({ length: 48 }, (_, i) => (i % 12 === 5 ? 0.5 : i % 12 === 6 ? 2 : 1))));
     expect(badRun.points.map(({ month, worth }) => [month, worth])).toEqual([[0, 1000], [12, 1000]]);
     expect(badRun.worstFallPct).toBe(50);
+  });
+  it('are dealt afresh for each length, so two answers never differ by one real month', () => {
+    // Every month here stays level or doubles, so a market carried on for one more month ends the same or doubled.
+    const doubling = past(Array.from({ length: 1204 }, (_, i) => (i % 24 < 6 ? 2 : 1)));
+    const ends = (targetDate: string) => ready(plan({ targetDate }), doubling).thinLines.map((line) => line.at(-1)!);
+    const [shorter, longer] = [ends('2028-01-26'), ends('2028-02-26')];
+    expect(longer.some((end, line) => ![1, 2].includes(end / shorter[line]!))).toBe(true);
+  });
+  it('are given to three figures after today', () => {
+    const { badRun, thinLines } = ready(plan({ amountNow: 1234.56, targetDate: '2030-12-26' }), past(uneven(1204)));
+    expect(badRun.points[0]!.worth).toBe(1234.56);
+    const later = [...badRun.points.slice(1).map(({ worth }) => worth), ...thinLines.flatMap((line) => line.slice(1))];
+    expect(later.every((worth) => worth === Number(worth.toPrecision(3)))).toBe(true);
   });
   it('are never drawn at points less than a year apart, and neither are the thin lines', () => {
     // 125 months: 120 is left out, because the last month is only five after it.
