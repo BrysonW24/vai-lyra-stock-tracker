@@ -6,6 +6,8 @@ import { Action, ICON, Tag, kitLabelClass, ListCard } from '@/components/ScreenK
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
 import { Sheet } from '@/components/ScreenKitForms';
 import { LabSelect, LabOptionList, type LabOption } from '@/components/models/lab/LabSelect';
+import { LogoTile } from '@/components/LogoTile';
+import type { AiCompany } from '@/lib/ai/companies';
 import {
   LAB_MODELS,
   UNIVERSES,
@@ -42,11 +44,11 @@ const AVAIL_TONE: Record<Availability, 'live' | 'not-on' | 'reference' | 'planne
 
 /** Display names, and a second line where the render draws one, for the shared source catalogue
  * (presentation only - the keys and connection states come straight from DATA_SOURCES in lab.ts). */
-const SOURCE_DISPLAY: Record<string, { name: string; blurb?: string }> = {
+const SOURCE_DISPLAY: Record<string, { name: string; blurb?: string; /** Who the second line names. */ company?: AiCompany }> = {
   market: { name: 'Market data', blurb: 'Prices and volume' },
   signals: { name: 'Lyra signals', blurb: 'The fixed-rule scores' },
   themes: { name: 'Theme maps' },
-  fundamentals: { name: 'Fundamentals', blurb: 'SEC filings' },
+  fundamentals: { name: 'Fundamentals', blurb: 'SEC filings', company: 'sec' },
   government: { name: 'Government contracts' },
   insider: { name: 'Insider activity' },
   hiring: { name: 'Hiring history' },
@@ -427,12 +429,17 @@ export function ConfigurePanel({
       <Sheet open={sheet === 'sources'} title="Data sources" onClose={close}>
         <ul>
           {allSources.map((s) => {
-            const display = SOURCE_DISPLAY[s.key] ?? { name: s.label };
+            const display: (typeof SOURCE_DISPLAY)[string] = SOURCE_DISPLAY[s.key] ?? { name: s.label };
             return (
               <li key={s.key} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
                 <span className="min-w-0">
                   <span className="block break-words text-body font-semibold text-ink">{display.name}</span>
-                  {display.blurb ? <span className="block break-words text-xs text-ink-3">{display.blurb}</span> : null}
+                  {display.blurb ? (
+                    <span className="flex items-center gap-[6px] text-xs text-ink-3">
+                      {display.company ? <LogoTile company={display.company} size="small" /> : null}
+                      <span className="min-w-0 break-words">{display.blurb}</span>
+                    </span>
+                  ) : null}
                 </span>
                 <SourceTag source={s} />
               </li>

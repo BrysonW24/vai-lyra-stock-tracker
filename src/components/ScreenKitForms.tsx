@@ -8,6 +8,7 @@ import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, 
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { useModalDialog } from '@/components/useModalDialog';
+import type { AiCompany } from '@/lib/ai/companies';
 import type { LogoBroker } from '@/lib/ticker-logos';
 import { Toggle } from '@/components/Toggle';
 
@@ -816,7 +817,7 @@ export function ConfirmSheet({
 }
 
 /** One choice in a ChoiceList: its name, at most one muted line, and for `pick` an optional icon tile. */
-export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup };
+export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup; /** The mark of the company the choice is about, before its name. */ company?: AiCompany };
 
 /** The keyboard mark for a row whose input is hidden: the app's 2px blue ring, drawn inside the row. */
 const FOCUS_ROW =
@@ -888,6 +889,7 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
                   className="sr-only"
                 />
                 {mark === 'pick' && choice.icon ? <IconTile icon={choice.icon} group={choice.group} row /> : null}
+                {choice.company ? <LogoTile company={choice.company} size="tile" /> : null}
                 <span className="min-w-0 flex-1">
                   <span id={nameId} className={`block text-body text-ink ${mark === 'check' ? '' : 'font-semibold'}`}>
                     {choice.label}{tile && on && <Check aria-hidden size={15} strokeWidth={3} className="ml-1 inline text-blue-info" />}

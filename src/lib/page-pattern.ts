@@ -13,12 +13,12 @@ const PAGES = [
   '/commodities', '/commodities/[slug]', '/comparison', '/data', '/disclaimer', '/economy', '/economy/chart-pack', '/economy/how-to-read', '/economy/[figure]',
   '/education', '/education/glossary', '/education/lesson/[track]/[n]', '/education/path', '/education/practice', '/education/progress', '/education/topics',
   '/education/topics/[id]', '/education/tracks', '/education/tracks/[track]', '/emerging-winners', '/emerging-winners/[symbol]', '/feedback', '/filings', '/filings/[accession]',
-  '/findings', '/flows', '/fundamentals', '/goal', '/goal/set', '/graph', '/holdings', '/intelligence', '/intelligence/[story]', '/investors', '/ipos', '/ipos/[symbol]', '/market', '/market/[sector]', '/models',
+  '/findings', '/flows', '/fundamentals', '/goal', '/goal/pictures', '/goal/set', '/graph', '/holdings', '/intelligence', '/intelligence/[story]', '/investors', '/ipos', '/ipos/[symbol]', '/market', '/market/[sector]', '/models', '/goal/why',
   '/onboarding', '/onboarding/activation', '/paper', '/paper-bot', '/plan', '/portfolio', '/portfolio/sold', '/privacy', '/radar', '/saved', '/settings', '/settings/rules',
   '/simulation', '/small-caps', '/small-caps/[symbol]', '/smart-money', '/story', '/strategy-lab', '/subscribe', '/supply-chain', '/supply-chain/how-to-read',
-  '/supply-chain/[link]', '/support', '/telegram', '/terms', '/themes', '/themes/[slug]', '/themes/[slug]/idea', '/themes/[slug]/[part]', '/themes/[slug]/[part]/all', '/tickers/[symbol]', '/tickers/[symbol]/events', '/tickers/[symbol]/more', '/today', '/track-record', '/track-record/trade/[id]',
+  '/supply-chain/[link]', '/support', '/telegram', '/terms', '/test-an-idea', '/themes', '/themes/[slug]', '/themes/[slug]/idea', '/themes/[slug]/[part]', '/themes/[slug]/[part]/all', '/tickers/[symbol]', '/tickers/[symbol]/events', '/tickers/[symbol]/more', '/today', '/track-record', '/track-record/trade/[id]',
   '/trades', '/trading', '/transparency', '/transparency/helpers', '/transparency/measures', '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
-  '/visual-library/calendar', '/visual-library/market-mood', '/visual-library/markets', '/visual-library/new-this-week', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/watchlist', '/welcome', '/whats-new', '/wire',
+  '/visual-library/calendar', '/visual-library/market-mood', '/visual-library/markets', '/visual-library/new-this-week', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/visual-library/test-an-idea', '/watchlist', '/welcome', '/whats-new', '/wire', '/visual-library/goal-why',
   '/world', '/world/changed', '/world/links', '/world/mood', '/world/then', '/world/[chart]', '/world/then/[route]',
 ];
 

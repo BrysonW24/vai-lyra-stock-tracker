@@ -65,6 +65,14 @@ describe('the sales read for the goal card’s colour', () => {
     expect(db.asked).toHaveLength(2);
   });
 
+  it('reads from the day it is given, for a path that goes back further', async () => {
+    await readGoalSales(TODAY, readers(), '2025-03-01');
+    expect(db.asked).toEqual(expect.arrayContaining([
+      { table: 'sold_lots', filters: expect.arrayContaining(['sold_on>2025-03-01']) },
+      { table: 'user_trade_logs', filters: expect.arrayContaining(['created_at>=2025-02-28T00:00:00Z']) },
+    ]));
+  });
+
   it('is no sales, and asks for no splits, when none is kept', async () => {
     expect(await readGoalSales(TODAY, readers())).toEqual({ parcels: [], leftOut: [], kept: {} });
     expect(splitsAsked).toEqual([]);

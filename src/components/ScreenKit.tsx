@@ -8,6 +8,7 @@ import { Sentences } from '@/components/Sentences';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { NumberDot } from '@/components/ScreenKitCharts';
+import type { AiCompany } from '@/lib/ai/companies';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
@@ -189,6 +190,7 @@ export function PlainRow({
   href,
   onClick,
   icon,
+  company,
   lead,
   group = 'desk',
   chevron = false,
@@ -231,6 +233,8 @@ export function PlainRow({
    * render's: 52px high, a 36px tile and a 16px name.
    */
   icon?: LucideIcon;
+  /** The mark of a company the AI screens name, in place of an icon tile: the row is about that company. */
+  company?: AiCompany;
   /**
    * A chart's own mark before the name in place of a tile, as portfolio-v3.html's "On your line" starts each row with
    * the shape drawn on the chart. Say in the name what the shape says: it is silent.
@@ -269,7 +273,7 @@ export function PlainRow({
       href?: never;
     }
 )) {
-  const tiled = Boolean(icon) || number !== undefined;
+  const tiled = Boolean(icon) || Boolean(company) || number !== undefined;
   const big = tiled || tall;
   const figure = `font-mono tabular-nums ${strong ? 'text-[16px] font-semibold leading-6' : 'text-sm'} ${strong && tone === 'flat' ? 'text-ink' : TONE[tone]}`;
   // With a note or a picture the value is its own column at the right, and the second line stays under the name.
@@ -310,7 +314,7 @@ export function PlainRow({
   const rowish = tiled || Boolean(lead) || chevron || Boolean(tag);
   const inside = rowish ? (
     <>
-      {icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : lead ? <span className="grid w-[20px] shrink-0 place-items-center">{lead}</span> : null}
+      {company ? <LogoTile company={company} /> : icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : lead ? <span className="grid w-[20px] shrink-0 place-items-center">{lead}</span> : null}
       <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
@@ -1178,12 +1182,15 @@ export function ListCard({
   label,
   title,
   titleLook = 'title',
+  sub,
   foot,
   actions,
 }: {
   children: ReactNode;
   label?: string;
   title?: string;
+  /** A few quiet words under the title, as goal-limit-home-card-v3.html counts its rows ("2 holdings"). Drawn only with a title. */
+  sub?: string;
   titleLook?: 'title' | 'label';
   /** The note's sentences, one to a line. */
   foot?: string[];
@@ -1196,6 +1203,7 @@ export function ListCard({
         // -mx-4 undoes the card's 15px sides, so the title starts 16px in, as drawn (12px above, 4px below).
         <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
       ) : null}
+      {title && sub ? <p className="-mx-4 px-[16px] pb-[4px] text-xs text-ink-3">{sub}</p> : null}
       {/* A picked first or last row has the card's own corners: its tint reaches the card's edges. */}
       <ul className={`${title ? '' : '[&>li:first-child]:rounded-t-panel'} ${actions || foot?.length ? '' : '[&>li:last-child]:rounded-b-panel'}`}>{children}</ul>
       {actions ? <div data-card-actions className="grid gap-[12px] py-[16px]">{actions}</div> : null}

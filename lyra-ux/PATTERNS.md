@@ -332,6 +332,12 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `MoveBars`: up and down bars from one line ("What moved your portfolio today", "Biggest moves"),
   green right and red left, the figure at the row's end. The name has 84px: pass the symbol. The caller orders the rows and formats
   each figure.
+- `ColumnsChart` (`src/components/ScreenKitColumns.tsx`, goal-teach-b-v3.html, the founder's yes, 25 Dec 2026): upright
+  columns on one scale, for something that builds year by year, a spread of years, or a few names against a limit. A
+  gain stands on nought and a fall hangs from it; `over` stands a second part on the first. A figure over a column for
+  five or fewer, up to 20 columns without. `level` is a dashed limit across, and what is over it turns amber. `tip` is
+  dark words on one column: an average along the foot is a column, never a line across. `ColumnKeys` under it says
+  what each colour means. `label` carries the figures. A figure that is not known leaves its place empty.
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
@@ -440,7 +446,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   three labels, one shaded part, no scale down the side. Words about a point take its real value, with `side` to go over
   or under it. Real figures need a scale, so they never use it. `RangeBar`
   takes `positive` and `negative` fills, and `bare` when several bars share one key. An idea no chart can show is a
-  `sketch` in the lesson's entry, drawn by `LessonSketch`: lessons only.
+  `sketch` in the lesson's entry, drawn by `LessonSketch`: lessons only. A short list under the reading is the entry's
+  `rows`: one under another when each has a small picture (`art`), two across when it is words alone.
 - Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
   as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
   so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"
@@ -488,7 +495,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   2026): one finished or running trade on an 8px track, red from the stop to the price paid, green on to the target, an
   ink line at the price now or the sale. It stands with only a stop or only a target. Before the buy, use `PlanLine`.
 - `ProgressTrack` (same file): how far along something is, blue on an 8px track with a 2px tick at each day that
-  matters. It has no words, so print "Day 2 of 60" beside it. A score takes `ScoreMeter`.
+  matters. It has no words, so print "Day 2 of 60" beside it, and one `TrackKey` ("Days 5, 20") under the last bar.
+  `tone="accent"` in a Practice card. A score takes `ScoreMeter`.
 - `OfferCard` draws home.html's offer in pixels (the 15px root makes rem sizes miss): 16px inside,
   12px between, a 16px title at 650 and a 14px line beside the icon at the top. `large` is
   telegram-connect.html's head (20px bold, icon centred, line 2px lower, X in ink-3). `preview` sits
