@@ -307,7 +307,13 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     note(`other ${request.method} ${url.pathname} (answered empty)`);
     return send(200, {});
   });
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
+  return new Promise((resolve, reject) => {
+    server.once('error', reject); // a port already taken, say
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
