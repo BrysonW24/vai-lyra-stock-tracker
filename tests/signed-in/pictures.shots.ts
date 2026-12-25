@@ -1,6 +1,7 @@
 import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { ASK_CARD_STATES } from './ask-card-states';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
@@ -108,6 +109,8 @@ const toTheGoal = async (page: Page) => {
   await expect(page.getByText(ROAD_OR_FAILED).first()).toBeVisible({ timeout: 30_000 });
 };
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
+  // Ask, opened from Ones to watch.
+  ...ASK_CARD_STATES,
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
   {
     name: 'telegram-link-waiting', path: '/telegram', user: reader('new-reader@example.test'), before: pairing(600_000),
