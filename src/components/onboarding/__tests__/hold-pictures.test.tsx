@@ -110,7 +110,7 @@ describe('What Lyra knows', () => {
   });
 
   it('still says an older answer as it was given', () => {
-    expect(said('swing_trader', 'weekly')).toEqual(['Style: Swing trader', 'Time frame: Weekly']);
-    expect(said('learning', 'weekly')).toEqual(['You hold for: Not sure yet', 'Time frame: Weekly']);
+    expect(said('swing_trader', 'weekly')).toEqual(['Style: swing trader', 'Time frame: weekly']);
+    expect(said('learning', 'weekly')).toEqual(['You hold for: Not sure yet', 'Time frame: weekly']);
   });
 });
