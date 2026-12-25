@@ -21,7 +21,12 @@ const watchCards = (page: Page) =>
     window.cardsTakenDown = [];
     new MutationObserver((changes) => {
       for (const change of changes) {
-        for (const node of change.removedNodes) if (node instanceof Element && node.matches('[data-widget]')) window.cardsTakenDown!.push(node);
+        for (const node of change.removedNodes) {
+          if (!(node instanceof Element)) continue;
+          // The card itself, or every card inside a part that was thrown away whole (a stack, a row).
+          if (node.matches('[data-widget]')) window.cardsTakenDown!.push(node);
+          window.cardsTakenDown!.push(...node.querySelectorAll('[data-widget]'));
+        }
       }
     }).observe(document, { childList: true, subtree: true });
   });
