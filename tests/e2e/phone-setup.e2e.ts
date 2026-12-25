@@ -1,13 +1,19 @@
 import type { Page } from '@playwright/test';
 import { CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { measureFit } from './label-fit';
-import { expect, stubTickerLookup, test } from './support';
+import { expect, readLocal, started, stubTickerLookup, test } from './support';
 
 /**
  * Phone guard for setup: a newcomer walks every step at 375px, and no step scrolls sideways, sets
  * text under 11px or draws a control under 28px. The steps mirror journeys.e2e.ts.
  */
 test.use({ viewport: { width: 375, height: 812 } });
+
+const TRADES = [
+  'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage',
+  '03/02/2026,N1,B,CBA,10,100,10',
+  '04/02/2026,N2,B,BHP,20,40,10',
+].join('\n');
 
 async function fits(page: Page, step: string) {
   await page.evaluate(async () => { await document.fonts.ready; });
@@ -44,59 +50,58 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   const button = (name: string) => main.getByRole('button', { name, exact: true });
   const heading = (name: RegExp) => expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
 
-  await heading(/How experienced are you\?/);
+  await heading(/What do you own\?/);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 812 });
-    await fits(page, 'experience at ' + width + 'px');
+    await fits(page, 'what you own at ' + width + 'px');
   }
   await page.setViewportSize({ width: 375, height: 812 });
+  await fits(page, 'what you own');
 
-  for (const [step, answer] of [
-    ['experience', /^Intermediate/], ['how long', /^Years/], ['goal', /^Grow my portfolio/],
-    ['risk', /^Balanced/],
-  ] as const) {
-    const option = main.getByRole('radio', { name: answer });
-    await expect(option).toBeVisible();
-    await fits(page, step);
-    await option.click();
-  }
-  await heading(/Which company sizes/);
-  await main.getByRole('checkbox', { name: /^Mega/ }).click();
-  await fits(page, 'company sizes');
-  await button('Continue').click();
+  // A broker file is only read until the reader says it is theirs. The trades are made up.
+  await started(button('Load your CommSec file'));
+  const file = (text: string) => main.locator('input[type="file"]').setInputFiles({ name: 'trades.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await file('this is not a broker file');
+  await expect(main.getByText('That file could not be read')).toBeVisible();
+  await fits(page, 'a file that could not be read');
+  await file(TRADES);
+  await heading(/2 holdings found/);
+  await expect(main.getByRole('region', { name: 'Are these right?' })).toBeVisible();
+  await fits(page, 'check them');
+  expect(await readLocal(page, 'lyra.portfolio.holdings') ?? []).toEqual([]);
+  await button('Fix one').click();
+  await fits(page, 'fix one');
+  await button('Done').click();
+  await button('Back').click();
 
-  const search = main.getByRole('textbox', { name: 'Ticker or company name' });
-  await heading(/What will you watch/);
-  await search.fill('AMD');
+  await heading(/What do you own\?/);
+  await button('Type a holding').click();
+  await heading(/Type a holding/);
+  await fits(page, 'type a holding');
+  await main.getByRole('textbox', { name: 'Ticker or company name' }).fill('NVDA');
   await button('Add').click();
-  await expect(button('Remove AMD')).toBeVisible();
-  await fits(page, 'watchlist');
-  await button('Continue').click();
-
-  await heading(/What do you own/);
-  await search.fill('NVDA');
-  await button('Add').click();
-  await main.getByRole('textbox', { name: 'Shares of NVDA' }).fill('10');
   await main.getByRole('textbox', { name: 'Average price paid for NVDA' }).fill('100');
-  await fits(page, 'holdings');
-  await button('Finish').click();
-  await heading(/Solo cannot message you/);
-  await fits(page, 'Solo account explanation');
-  await button('Finish').click();
+  await button('This is mine').click();
+  await expect(main.getByRole('alert')).toContainText('Enter how many shares you hold');
+  await fits(page, 'a typed holding with its error');
+  await main.getByRole('textbox', { name: 'Shares of NVDA' }).fill('10');
+  await button('This is mine').click();
+  await heading(/Your first holding is in/);
+  await fits(page, 'the last screen');
+  await button('Open Home').click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await expect(page.getByRole('heading', { name: /Review your notification options/ })).toHaveCount(0);
   await fits(page, 'home after setup');
 
   // These answers now open independently after setup. Keep measuring both at phone width.
   await page.goto('/onboarding?beat=strategy&only=1');
-  for (const [title, answer] of [
-    [/How much volatility/, 'Some'],
-  ] as const) {
-    await heading(title);
-    await fits(page, `strategy: ${answer}`);
-    await button(answer).click();
-  }
-  // How long they hold was answered above (Years), so it is not asked again and it leads the match.
+  // Setup no longer asks how long they hold, so it is asked here first, and it leads the match.
+  await heading(/How long do you hold/);
+  await fits(page, 'strategy: how long');
+  await main.getByRole('button', { name: /^Years/ }).click();
+  await heading(/How much volatility/);
+  await fits(page, 'strategy: volatility');
+  await button('Some').click();
   await heading(/Trend Continuation/);
   await fits(page, 'strategy match');
   await button('See all seven').click();

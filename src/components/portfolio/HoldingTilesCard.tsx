@@ -18,7 +18,14 @@ const SHOWN = 6;
  * follow the period picked on the first card and keep each holding's colour from it. Both cards ask for the same
  * prices, which are read once. What each tile says is worked out in `@/lib/portfolio-tiles`; this places kit pieces.
  */
-export function HoldingTilesCard({ holdings, span, ...how }: Omit<TilesInput, 'order' | 'closes' | 'slotOf'>) {
+export function HoldingTilesCard({ holdings, span, title, says, whole = false, ...how }: Omit<TilesInput, 'order' | 'closes' | 'slotOf'> & {
+  /** The card's name where it asks something, as setup's "Are these right?" does. */
+  title?: string;
+  /** Said in place of the first words over the lines. */
+  says?: string;
+  /** Every tile from the start, where each one is there to be checked. */
+  whole?: boolean;
+}) {
   const held = holdingsKey(holdings);
   const range = rangeFor(span);
   const wanted = `${range}:${held}`;
@@ -42,17 +49,17 @@ export function HoldingTilesCard({ holdings, span, ...how }: Omit<TilesInput, 'o
   const names = held.split(',').length;
   const { words, tiles } = tilesCard({ holdings, span, ...how, order: slots.keys(), closes: ready?.closes ?? null, slotOf: (symbol) => slots.get(symbol) ?? 'other' });
   return (
-    <section className="terminal-panel rounded-panel p-4" aria-label="Your holdings" aria-busy={ready ? undefined : true} data-holding-tiles={span}>
-      <h2 className={kitLabelClass}>Your holdings</h2>
+    <section className="terminal-panel rounded-panel p-4" aria-label={title ?? 'Your holdings'} aria-busy={ready ? undefined : true} data-holding-tiles={span}>
+      <h2 className={title ? 'text-body font-[650] text-ink' : kitLabelClass}>{title ?? 'Your holdings'}</h2>
       {ready ? (
         <>
           <p className="mt-[2px] text-xs text-ink-3">
-            <Sentences plain headline={words[0]!} lines={words.slice(1)} />
+            <Sentences plain headline={says && words.length > 1 ? says : words[0]!} lines={words.slice(1)} />
           </p>
           <div className="mt-[12px]">
-            <HoldingTiles tiles={all ? tiles : tiles.slice(0, SHOWN)} label="A small chart for each holding" />
+            <HoldingTiles tiles={all || whole ? tiles : tiles.slice(0, SHOWN)} label="A small chart for each holding" />
           </div>
-          {names > SHOWN ? (
+          {names > SHOWN && !whole ? (
             <RowActions>
               <TextAction label={all ? 'Show fewer' : `Show all ${names}`} ariaLabel={all ? 'Show fewer small charts' : `Show all ${names} small charts`} onClick={() => setAll(!all)} />
             </RowActions>
@@ -61,7 +68,7 @@ export function HoldingTilesCard({ holdings, span, ...how }: Omit<TilesInput, 'o
         </>
       ) : (
         <div className="mt-[12px]">
-          <TilesOutline count={Math.min(names, SHOWN)} />
+          <TilesOutline count={whole ? names : Math.min(names, SHOWN)} />
           <span className="sr-only">Reading the daily prices</span>
         </div>
       )}

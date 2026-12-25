@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { asReturningVisitor, expect, test } from './support';
+import { asReturningVisitor, expect, started, test } from './support';
 
 test.use({ viewport: { width: 768, height: 1024 }, colorScheme: 'light' });
 
@@ -14,33 +14,24 @@ async function checkTargets(controls: Locator, minimumCount: number) {
 test('Solo tablet setup fits answers and explains coverage once', async ({ page }) => {
   await page.goto('/onboarding?resume=1');
   const main = page.getByRole('main');
-  const skip = main.getByRole('button', { name: 'Skip', exact: true });
+  const button = (name: string) => main.getByRole('button', { name, exact: true });
   const caveat = main.getByText(/sample scores written by hand/i);
-  const progress = main.getByRole('progressbar', { name: 'Question' });
-  await expect(progress).toHaveAttribute('aria-valuemax', '7');
-  for (const [i, [answer, count]] of ([
-    [/^Intermediate/, 5], [/^Years/, 4], [/^Grow my portfolio/, 6], [/^Balanced/, 4],
-  ] as const).entries()) {
-    await expect(progress).toHaveAttribute('aria-valuenow', String(i + 1));
-    await checkTargets(main.getByRole('radio'), count);
-    await expect(caveat).toHaveCount(0);
-    await main.getByRole('radio', { name: answer }).click();
-  }
-  await expect(main.getByRole('heading', { name: /Which company sizes/ })).toBeVisible();
-  await checkTargets(main.getByRole('checkbox'), 5);
-  await checkTargets(main.getByRole('button', { name: 'Continue' }), 1);
-  await skip.click();
-  for (const title of [/What will you watch/, /What do you own/]) {
-    await expect(main.getByRole('heading', { name: title })).toBeVisible();
-    await checkTargets(main.getByRole('textbox').or(main.getByRole('button', { name: /^(Add|Continue|Finish)$/ })), 3);
-    await expect(caveat).toHaveCount(0);
-    await skip.click();
-  }
-  await expect(main.getByRole('heading', { name: /Solo cannot message you/ })).toBeVisible();
-  await expect(progress).toHaveAttribute('aria-valuenow', '7');
+  const progress = main.getByRole('progressbar', { name: 'Setup' });
+  await expect(progress).toHaveAttribute('aria-valuemax', '2');
+  await expect(main.getByRole('heading', { name: /What do you own/ })).toBeVisible();
+  await checkTargets(main.getByRole('button', { name: /^(Load your CommSec file|Type a holding|I own nothing yet)/ }), 3);
+  await expect(caveat).toHaveCount(0);
+  await started(button('Type a holding'));
+  await button('Type a holding').click();
+  await checkTargets(main.getByRole('textbox').or(button('Add')), 2);
+  await expect(caveat).toHaveCount(0);
+  await button('Skip').click();
+  await expect(main.getByRole('heading', { name: /You are set up/ })).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuenow', '2');
   await expect(main.getByRole('switch').or(main.getByRole('radio')).or(main.getByRole('checkbox'))).toHaveCount(0);
-  await expect(main.getByRole('link', { name: 'Open Lyra with accounts' })).toBeVisible();
-  await main.getByRole('button', { name: 'Finish' }).click();
+  await expect(main.getByText('Alerts need an account.')).toBeVisible();
+  await checkTargets(main.getByRole('button'), 3);
+  await button('Open Home').click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await expect(main.getByRole('heading', { name: /Review your notification options/ })).toHaveCount(0);
   await expect(main.getByText(/how you want to be alerted|receive setup alerts/i)).toHaveCount(0);
@@ -54,7 +45,11 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
 
   await page.goto('/onboarding?beat=strategy&only=1');
   const choices = main.locator('button[aria-pressed]:visible');
-  // How long they hold was answered above (Years), so only the volatility is asked.
+  // Setup no longer asks how long they hold, so it is asked here first.
+  await expect(main.getByRole('heading', { name: /How long do you hold/ })).toBeVisible();
+  await checkTargets(choices, 3);
+  await main.getByRole('button', { name: /^Years/ }).click();
+  await expect(main.getByRole('heading', { name: /How much volatility/ })).toBeVisible();
   await checkTargets(choices, 3);
   await expect(caveat).toHaveCount(0);
   await main.getByRole('button', { name: 'Some', exact: true }).click();

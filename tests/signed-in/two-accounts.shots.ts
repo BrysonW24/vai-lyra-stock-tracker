@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, test } from '../e2e/support';
+import { expect, started, stubTickerLookup, test } from '../e2e/support';
 
 /** One browser, two sample accounts, in the real app: each finds their own values, and Back after Sign out opens the welcome page. */
 type SampleUser = { id: string; email: string };
@@ -234,16 +234,17 @@ test.describe('a sign-in that comes back after Sign out', () => {
 test.describe('a setup begun in Look around and not finished', () => {
   const question = (page: Page, words: RegExp) => page.getByRole('heading', { name: words });
   async function begin(page: Page) {
+    await stubTickerLookup(page);
     await page.goto('/api/demo');
     await page.goto('/onboarding');
-    // Drawn before it works, so it is pressed until the next question opens.
-    const answer = async (choice: RegExp, next: RegExp) =>
-      expect(async () => {
-        if (!(await question(page, next).isVisible())) await page.getByRole('radio', { name: choice }).click({ timeout: 2_000 });
-        await expect(question(page, next)).toBeVisible({ timeout: 2_000 });
-      }).toPass();
-    await answer(/Advanced/, /How long do you hold\?/);
-    await answer(/A few months/, /What matters most\?/);
+    // A made-up holding typed in, and left there: never said to be theirs, so it is in no book.
+    const typeOne = page.getByRole('button', { name: 'Type a holding', exact: true });
+    await started(typeOne);
+    await typeOne.click();
+    await page.getByRole('textbox', { name: 'Ticker or company name' }).fill('NVDA');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Shares of NVDA' }).fill('10');
+    await expect(page.getByRole('button', { name: 'This is mine', exact: true })).toBeVisible();
   }
 
   test('opens where it was left from Home', async ({ page }) => {
@@ -257,17 +258,16 @@ test.describe('a setup begun in Look around and not finished', () => {
       await expect(link).toBeVisible({ timeout: 2_000 });
     }).toPass();
     await link.click();
-    await expect(question(page, /What matters most\?/)).toBeVisible();
+    await expect(question(page, /1 holding found/)).toBeVisible();
   });
 
   test('comes along to the first account made here, which checks it before it goes on', async ({ page }) => {
     await begin(page);
     await signIn(page, STARTING);
     await page.goto('/onboarding');
-    await expect(heading(page, 'Set up Lyra')).toBeVisible();
-    await expect(page.getByText('Advanced, A few months')).toBeVisible();
-    await page.getByRole('button', { name: /^Answer/ }).click();
-    await expect(question(page, /What matters most\?/)).toBeVisible();
+    await expect(question(page, /1 holding found/)).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Setup' })).toHaveAttribute('aria-valuetext', '3 of 5');
+    await expect(page.getByRole('region', { name: 'Are these right?' })).toBeVisible();
   });
 
   test('stays behind when another account was used here first', async ({ page }) => {
@@ -278,6 +278,6 @@ test.describe('a setup begun in Look around and not finished', () => {
     await begin(page);
     await signIn(page, STARTING);
     await page.goto('/onboarding');
-    await expect(question(page, /How experienced are you\?/)).toBeVisible();
+    await expect(question(page, /What do you own\?/)).toBeVisible();
   });
 });

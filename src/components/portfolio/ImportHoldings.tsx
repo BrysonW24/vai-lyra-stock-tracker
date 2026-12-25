@@ -30,7 +30,7 @@ const BROKER_NAMES: Record<Broker, string> = {
   several: 'Read as files from more than one broker.',
 };
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const place = ({ file, sheet, line }: ImportIssue) => {
+export const place = ({ file, sheet, line }: ImportIssue) => {
   const where = [file, sheet].filter(Boolean).join(', ');
   if (!line) return where && `${where}: `;
   return where ? `${where}, line ${line}: ` : `Line ${line}: `;
@@ -38,7 +38,7 @@ const place = ({ file, sheet, line }: ImportIssue) => {
 const title = (files: string[]) => (files.length === 1 ? files[0] : `${files.length} files`);
 const unread = (file: string, why: string) => `Could not read ${file}. ${why}`;
 /** What stopped it, in this screen's words. */
-function troubleWords(trouble: Trouble): string {
+export function troubleWords(trouble: Trouble): string {
   switch (trouble.kind) {
     case 'large': return `Could not read ${trouble.file}: it is over 1 MB. Export a shorter date range.`;
     case 'unread': return trouble.file ? unread(trouble.file, trouble.why) : trouble.why;
@@ -64,9 +64,10 @@ const count = (quantity: number) => quantity.toLocaleString('en-AU', { maximumFr
 const checkbox = 'h-5 w-5 shrink-0 accent-blue';
 
 /** Replacing is a choice for each share, beside both quantities: a file can cover only part of a holding. */
-function ReplaceChoice({ symbol, now, file, checked, disabled, onChange }: {
+export function ReplaceChoice({ symbol, now, file, checked, disabled, onChange }: {
   symbol: string;
-  now: number;
+  /** Left out where the screen only knows that the share is held, as setup does on an account. */
+  now?: number;
   file: number;
   checked: boolean;
   disabled: boolean;
@@ -77,8 +78,8 @@ function ReplaceChoice({ symbol, now, file, checked, disabled, onChange }: {
       <input type="checkbox" className={`${checkbox} mt-0.5`} disabled={disabled} checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span className="min-w-0">
         <b className="block text-ink">Replace your {symbol}</b>
-        <span className="block">You have {count(now)} now and the file shows {count(file)}</span>
-        {file < now && <span className="block">The file shows fewer, so check that it covers every trade</span>}
+        <span className="block">{now === undefined ? `The file shows ${count(file)}` : `You have ${count(now)} now and the file shows ${count(file)}`}</span>
+        {now === undefined ? <span className="block">Check that it covers every trade</span> : file < now && <span className="block">The file shows fewer, so check that it covers every trade</span>}
       </span>
     </label>
   );

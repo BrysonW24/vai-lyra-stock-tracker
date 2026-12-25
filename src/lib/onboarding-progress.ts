@@ -7,6 +7,7 @@
  */
 import type { OnboardingState } from './onboarding';
 import { SETUP_PATHS } from './onboarding';
+import { profileAnswered } from './onboarding-save';
 import { accountHere, isVisitor, readOwn, removeOwn, writeOwn } from './device-owner';
 
 const KEY = 'lyra.onboarding.progress';
@@ -75,7 +76,8 @@ export async function settleBrought(): Promise<void> {
   if (accountHere() !== id) return;
   const saved = read();
   if (!saved?.visitor) return;
-  const answered = (saved.state.firstQuestion ?? 0) > 0;
+  const { completedSteps, portfolio, watchlist, profile } = saved.state;
+  const answered = completedSteps.length > 0 || portfolio.length > 0 || watchlist.length > 0 || profileAnswered(profile);
   if (none && answered) saveOnboardingProgress({ ...saved, visitor: undefined, phase: 'brought' });
   else clearOnboardingProgress();
 }

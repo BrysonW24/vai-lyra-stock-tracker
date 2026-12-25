@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// Each first-run screen asks one question. Older checkpoints retain their saved answers.
+// Setup is what you own, the goal and your line (join-in-five-v3.html). What it no longer asks waits on Home, and an
+// older checkpoint keeps its saved answers.
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createInitialOnboardingState } from '@/lib/onboarding';
+import { createInitialOnboardingState, type OnboardingState } from '@/lib/onboarding';
 import { loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { buildConstraintsBlock, missingAnswers } from '@/lib/ai/user-context';
@@ -68,94 +69,69 @@ afterEach(() => {
 const sent = (url: string) => calls.filter((call) => call.url === url);
 const counter = () => screen.getByText(/^Step \d+(?: of \d+)?$/).textContent;
 
-/** Presses "Skip for now" until the page goes home; returns the counter shown on each screen. */
+const bar = () => screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext');
+const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+/** Presses Skip until there is none, then Open Home; returns the bar on each screen. */
 async function skipEverything(): Promise<string[]> {
-  const seen: string[] = [];
-  for (let i = 0; i < 12 && replace.mock.calls.length === 0; i += 1) {
-    const skip = screen.queryByRole('button', { name: 'Skip' }) ?? await screen.findByRole('button', { name: 'Finish' });
-    seen.push(screen.getByRole('progressbar').getAttribute('aria-valuetext') ?? '');
+  await screen.findByRole('button', { name: 'Skip' });
+  const seen = [bar()!];
+  for (let skip = screen.queryByRole('button', { name: 'Skip' }); skip; skip = screen.queryByRole('button', { name: 'Skip' })) {
     fireEvent.click(skip);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    seen.push(bar()!);
   }
+  fireEvent.click(screen.getByRole('button', { name: 'Open Home' }));
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
   return seen;
 }
+/** A setup left when it still asked nine questions, at this one. */
+const leftAt = (firstQuestion: number, answers: Partial<OnboardingState>) =>
+  saveOnboardingProgress({ state: { ...createInitialOnboardingState('full_setup'), ...answers, firstQuestion }, currentStep: 2, phase: 'questionnaire', savedAt: '2026-12-20T00:00:00Z' });
 
-describe('the first run is the questions (rows 514, 523, 451)', () => {
-  it('opens on the first question: no reveal, no feature tour, no path picker', async () => {
+describe('the first run is what you own, your goal and your line', () => {
+  it('opens on what you own: no reveal, no feature tour, no questions about the reader', async () => {
     render(<OnboardingPage />);
-    expect(await screen.findByRole('button', { name: 'Skip' })).toBeTruthy();
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Question 1');
-    expect(screen.getByRole('heading', { name: /How experienced are you/ })).toBe(document.activeElement);
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you own?' })).toBeTruthy();
+    expect(bar()).toBe('3 of 5');
     const text = document.body.textContent ?? '';
-    expect(text).not.toMatch(/Set up Lyra|Build your command centre|Quick start|Paper Bot|Models that earn/);
+    expect(text).not.toMatch(/Set up Lyra|Build your command centre|Quick start|Paper Bot|Models that earn|How experienced|How long do you hold/);
   });
 
-  it('"Skip setup" leaves at once from the first question, with every question left for later', async () => {
+  it('is three screens on an account, each with Skip but the last, and ends on Home', async () => {
     render(<OnboardingPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Skip setup' }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(await skipEverything()).toEqual(['3 of 5', '4 of 5', '5 of 5']);
   });
 
-  it('on Solo, "Skip setup" is one tap deeper: Back leads to the welcome page and its "Look around first"', async () => {
-    configured = false;
-    render(<OnboardingPage />);
-    await screen.findByRole('radio', { name: /New to this/ });
-    expect(screen.queryByRole('button', { name: 'Skip setup' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(push).toHaveBeenCalledWith('/welcome');
-  });
-
-  it('is eight short questions and the optional goal, each with Skip, and skipping the last lands home', async () => {
-    render(<OnboardingPage />);
-    const seen = await skipEverything();
-    // The goal is asked of an account before alerts. It is optional, so it is not one of the eight.
-    expect(seen).toEqual(['Question 1', ...Array.from({ length: 6 }, (_, i) => `Question ${i + 2} of 8`), 'Optional', 'Question 8 of 8']);
-    expect(replace).toHaveBeenCalledWith('/');
-  });
-
-  it('a skipped question writes nothing: no defaults, no example names, no money or alert choices', async () => {
+  it('what is skipped, or no longer asked, writes nothing and waits on Home', async () => {
     render(<OnboardingPage />);
     await skipEverything();
-    expect(sent('/api/watchlist')).toHaveLength(0);
-    expect(sent('/api/portfolio')).toHaveLength(0);
-    for (const call of sent('/api/onboarding')) {
-      expect(call.body.profile).toBeUndefined();
-      expect(call.body.capital).toBeUndefined();
-      expect(call.body.alerts).toBeUndefined();
-      expect(call.body.strategy).toBeUndefined();
-    }
+    for (const url of ['/api/watchlist', '/api/portfolio', '/api/onboarding', '/api/preferences']) expect(sent(url), url).toHaveLength(0);
     expect(loadOnboardingSummary()?.skipped?.sort()).toEqual(['alerts', 'capital', 'holdings', 'markets', 'profile', 'strategy', 'watchlist']);
   });
 
-  it('remembers the selected answer on Back, resumes the same question and saves only confirmed fields', async () => {
+  it('Back from the goal, and a reload, both keep the place', async () => {
     const mount = render(<OnboardingPage />);
-    const intermediate = await screen.findByRole('radio', { name: 'Intermediate' });
-    fireEvent.keyDown(intermediate, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Advanced' }));
-    fireEvent.click(intermediate);
+    fireEvent.click(await screen.findByRole('button', { name: /^I own nothing yet/ }));
+    expect(title()).toBe('Your goal');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('radio', { name: 'Intermediate' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('radio', { name: 'Advanced' }));
+    expect(title()).toBe('What do you own?');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     mount.unmount();
     render(<OnboardingPage />);
-    expect(await screen.findByRole('heading', { name: /How long do you hold/ })).toBeTruthy();
-    expect(sent('/api/onboarding')).toHaveLength(0);
-    await skipEverything();
-    expect(sent('/api/onboarding')[0]?.body.profile).toEqual({ tradedBefore: 'yes', experienceLevel: 'advanced' });
-    expect(sent('/api/onboarding')[0]?.body.strategy).toBeUndefined();
-    expect(loadOnboardingSummary()?.skipped).toContain('strategy');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your goal' })).toBeTruthy();
   });
 
-  it('skips the holdings question for a new reader and keeps deferred money for Home', async () => {
-    configured = false;
+  it('a setup left at a question no longer asked keeps every answer, and Home does not ask for them again', async () => {
+    leftAt(4, { profile: { tradedBefore: 'yes', experienceLevel: 'advanced', investingStyle: 'momentum_trader' }, completedSteps: [2] });
     render(<OnboardingPage />);
-    fireEvent.click(await screen.findByRole('radio', { name: /New to this/ }));
-    const rest = await skipEverything();
-    expect(rest).toEqual([...[2, 3, 4, 5, 6].map((at) => `Question ${at} of 6`), 'Last step']);
-    expect(loadOnboardingSummary()?.tradedBefore).toBe('no');
-    expect(loadOnboardingSummary()?.skipped).toContain('capital');
-    expect(sent('/api/portfolio')).toHaveLength(0);
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you own?' })).toBeTruthy();
+    await skipEverything();
+    expect(sent('/api/onboarding')[0]?.body.profile).toMatchObject({ tradedBefore: 'yes', experienceLevel: 'advanced', investingStyle: 'momentum_trader' });
+    expect(sent('/api/onboarding')[0]?.body.alerts).toBeUndefined();
+    expect(sent('/api/onboarding')[0]?.body.strategy).toBeUndefined();
+    const waiting = loadOnboardingSummary()?.skipped;
+    expect(waiting).not.toContain('profile');
+    expect(waiting).toEqual(expect.arrayContaining(['markets', 'watchlist', 'holdings', 'alerts', 'strategy', 'capital']));
   });
 
   it('a checkpoint saved on the old tour or welcome opens on the first question', async () => {
@@ -166,16 +142,18 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
   });
 });
 
-describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
-  it('counts seven questions then explains device limits without writing alert choices', async () => {
+describe('Solo has no account to keep a goal or send alerts (V5B-017)', () => {
+  it('counts two screens, says alerts need an account, and leaves saved alert choices alone', async () => {
     configured = false;
     const existingAlerts = JSON.stringify({ mode: 'quiet', modeChosen: true });
     window.localStorage.setItem('lyra.alertPrefs', existingAlerts);
     render(<OnboardingPage />);
-    const seen = await skipEverything();
-    expect(seen).toEqual(['Question 1', ...Array.from({ length: 6 }, (_, i) => `Question ${i + 2} of 7`), 'Last step']);
-    expect(screen.queryByText('Review your notification options.')).toBeNull();
-    expect(loadOnboardingSummary()?.skipped).toEqual(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+    expect(bar()).toBe('2 of 2');
+    expect(document.body.textContent).toContain('Alerts need an account.');
+    fireEvent.click(screen.getByRole('button', { name: 'Open Home' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(loadOnboardingSummary()?.skipped?.sort()).toEqual(['capital', 'holdings', 'markets', 'profile', 'strategy', 'watchlist']);
     expect(sent('/api/onboarding').every((call) => call.body.alerts === undefined)).toBe(true);
     expect(window.localStorage.getItem('lyra.alertPrefs')).toBe(existingAlerts);
   });

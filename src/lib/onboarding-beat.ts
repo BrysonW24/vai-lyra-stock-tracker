@@ -9,7 +9,7 @@ import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import type { AlertPreferences, OnboardingState } from '@/lib/onboarding';
-import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure, type MoneyFigure } from '@/lib/onboarding-save';
+import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure, profileAnswered, type MoneyFigure } from '@/lib/onboarding-save';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { saveDeviceProfile } from '@/lib/preferences/device';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -20,24 +20,33 @@ import { syncOperatorProfile } from '@/lib/sync-onboarding';
  */
 export type Beat = 'profile' | 'markets' | 'watchlist' | 'holdings' | 'strategy' | 'capital' | 'alerts';
 
-/** "How long do you hold?" takes the style question's number. The time frame it also answers had this one, and is not asked. */
-export const HOLD_AT = 1;
-export const OLD_TIMEFRAME_AT = 3;
+/**
+ * Where setup stands, by the numbers a setup left half done has saved. What you own and the goal keep the numbers they
+ * had when setup asked nine questions; the last screen takes one past them all. The questions that had the others wait
+ * under "Finish setting up" on Home.
+ */
+export const OWN_AT = 7;
+export const GOAL_AT = 10;
+export const LAST_AT = 11;
 
-/** The part of setup each first-run question belongs to, by its number, which a setup left half done has saved. */
-const FIRST_RUN: Beat[] = ['profile', 'profile', 'profile', 'profile', 'profile', 'markets', 'watchlist', 'holdings', 'alerts'];
+/** The place a saved setup opens on: the one it was left at, or what you own where that question is no longer asked. */
+export const placeOf = (saved: number, account: boolean): number =>
+  saved === LAST_AT || saved === OWN_AT ? saved : saved === GOAL_AT ? (account ? GOAL_AT : LAST_AT) : OWN_AT;
+
+const STEP_BEATS: Partial<Record<number, Beat>> = { 2: 'profile', 3: 'markets', 4: 'watchlist', 5: 'holdings', 8: 'alerts' };
 
 /**
- * The questions the first run asks, by number. Left out: a part already had, holdings for someone who has never
- * traded, and alerts where nothing can be sent (`device`). Strategy and money are never here: they wait on Home.
- * One list for the screen that says "Answer 6 questions" and the bar that then counts to 6.
+ * The questions this run has answers to: brought from the device, or answered before setup was five screens. A part
+ * answered only in part counts, so nothing the reader said is cleared.
  */
-export function firstRunQuestions({ have, newHere, device = false }: { have: ReadonlySet<Beat>; newHere: boolean; device?: boolean }): { at: number; beat: Beat }[] {
-  return FIRST_RUN.map((beat, at) => ({ at, beat })).filter(({ at, beat }) =>
-    at !== OLD_TIMEFRAME_AT && (beat === 'profile' || !(have.has(beat) || (beat === 'holdings' && newHere) || (beat === 'alerts' && device))));
+export function answeredBeats(state: OnboardingState): Beat[] {
+  const beats = new Set<Beat>([...(state.have ?? []), ...state.completedSteps.flatMap((step) => STEP_BEATS[step] ?? [])]);
+  if (profileAnswered(state.profile)) beats.add('profile');
+  if (state.capTiers?.length) beats.add('markets');
+  if (state.watchlist.length) beats.add('watchlist');
+  if (state.portfolio.length) beats.add('holdings');
+  return [...beats];
 }
-/** The first answer settles whether holdings are asked. Until then no total would be sure to hold. */
-export const firstRunUnsure = (from: number, have: ReadonlySet<Beat>) => from === 0 && !have.has('holdings');
 
 /** Tickers typed in the markets question, upper-cased, without ones already on the watchlist. */
 export function typedMarketTickers(state: OnboardingState): string[] {
@@ -263,3 +272,6 @@ export async function saveOnboardingBeat(beat: Beat, state: OnboardingState, opt
  * saved answers and book.
  */
 export const CHANGE_SETUP_HREF = '/onboarding?replay=1';
+/** Home, at the row that lists what setup did not ask. The row opens itself for whoever comes to it this way. */
+export const FINISH_SETUP_ID = 'finish-setting-up';
+export const FINISH_SETUP_HREF = `/#${FINISH_SETUP_ID}`;

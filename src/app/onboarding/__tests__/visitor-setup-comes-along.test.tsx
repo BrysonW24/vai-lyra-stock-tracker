@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 /**
- * A setup begun in Look around and not finished comes along to the first account made in this browser. It opens on the
- * answers it has, and nothing reaches the account before the reader says so. Anywhere else setup starts fresh.
+ * A setup begun in Look around and not finished comes along to the first account made in this browser. It opens on what
+ * it has, and nothing reaches the account before the reader says so. Anywhere else setup starts fresh.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadProfile } from '@/lib/account';
 import { forgetOwner } from '@/lib/device-owner';
-import { loadOnboardingProgress } from '@/lib/onboarding-progress';
+import { saveLocalHoldings } from '@/lib/local-portfolio';
+import { createInitialOnboardingState, type OnboardingState } from '@/lib/onboarding';
+import { loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { OWN_AT } from '@/lib/onboarding-beat';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -25,13 +28,13 @@ import { SimpleSetup } from '@/components/simple/SimpleSetup';
 
 /** What the account says it holds. */
 let held: () => Response | Promise<Response>;
-/** Everything sent since the page was opened. */
+/** Everything saved since the page was opened. */
 let sent: string[];
 let profileSent: Record<string, unknown> | undefined;
 const none = () => Response.json({ ok: true, profile: null, baseCurrency: null });
 
 /** The page opened by this account, or in Look around. */
-const open = (id: string | null) => {
+const be = (id: string | null) => {
   cleanup();
   document.cookie = id
     ? `sb-x-auth-token=base64-${Buffer.from(JSON.stringify({ user: { id, email: `${id}@example.test` } })).toString('base64url')}; path=/`
@@ -39,19 +42,48 @@ const open = (id: string | null) => {
   document.cookie = id ? 'lyra_demo=; path=/; max-age=0' : 'lyra_demo=1; path=/';
   forgetOwner();
   sent = [];
+};
+const open = (id: string | null) => {
+  be(id);
   render(<OnboardingPage />);
 };
-const question = (name: RegExp) => screen.findByRole('heading', { name });
-const FIRST = /How experienced are you\?/;
+const question = (name: RegExp) => screen.findByRole('heading', { level: 1, name });
+const FIRST = /What do you own\?/;
+const FOUND = /1 holding found/;
+const LAST = /Your first holding is in|Your line is ready/;
 const page = () => document.body.textContent?.replace(/\u00a0/g, ' ') ?? '';
-/** Two answers in Look around, then the reader leaves. */
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+// Made up: the company is real, the holding is nobody's.
+const NVDA = { symbol: 'NVDA', quantity: 10, averageBuyPrice: 120, purchaseDate: '2025-02-03' };
+/** A holding kept in Look around, setup opened on it and said to be theirs, then the reader leaves. */
 const begin = async () => {
+  be(null);
+  saveLocalHoldings([NVDA]);
+  render(<OnboardingPage />);
+  await question(FOUND);
+  press('This is mine');
+  await question(LAST);
+};
+/** A setup left in Look around while it still asked about the reader. */
+const left = async (answers: Partial<OnboardingState>) => {
   open(null);
   await question(FIRST);
-  fireEvent.click(screen.getByRole('radio', { name: /Advanced/ }));
-  await question(/How long do you hold\?/);
-  fireEvent.click(screen.getByRole('radio', { name: /A few months/ }));
-  await question(/What matters most\?/);
+  cleanup();
+  saveOnboardingProgress({ state: { ...createInitialOnboardingState('full_setup'), firstQuestion: 4, ...answers }, currentStep: 2, phase: 'questionnaire', savedAt: '2026-12-20T00:00:00Z' });
+};
+const ADVANCED = { tradedBefore: 'yes', experienceLevel: 'advanced', investingStyle: 'momentum_trader' } as const;
+/** Setup as a new account's first visit has it: nothing of the one left here. */
+const fresh = async () => {
+  open('new');
+  await question(FIRST);
+  await waitFor(() => expect(loadOnboardingProgress()?.state.firstQuestion).toBe(OWN_AT));
+  expect(loadOnboardingProgress()?.state.profile?.investingStyle).toBeUndefined();
+};
+const finish = async () => {
+  open('new');
+  await question(FIRST);
+  for (const name of ['Skip', 'Skip', 'Open Home']) press(name);
+  await waitFor(() => expect(updateUser).toHaveBeenCalled());
 };
 
 beforeEach(() => {
@@ -64,7 +96,8 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (init?.method && init.method !== 'GET') sent.push(`${init.method} ${url}`);
+    // Reading prices is not saving.
+    if (init?.method && init.method !== 'GET' && !/closes|actions|ticker-lookup|activation/.test(url)) sent.push(`${init.method} ${url}`);
     if (url === '/api/onboarding' && init?.body) profileSent = JSON.parse(String(init.body)).profile;
     if (url === '/api/onboarding' && !init?.body) return held();
     return Response.json({ ok: true, held: [], skipped: [], added: [], alreadyHeld: [] });
@@ -79,122 +112,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('shows the answers it has, saves nothing, and carries on where it was left', async () => {
+it('shows the holding it has, saves nothing, and carries on where it was left', async () => {
   await begin();
   open('new');
-  expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
-  expect(page()).toMatch(/About you\s*Advanced, A few months\s*Started/);
+  await question(FOUND);
+  expect(page()).toContain('From your look around');
+  expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('3 of 5');
   expect([sent, updateUser.mock.calls, loadOnboardingSummary(), loadProfile().displayName]).toEqual([[], [], null, '']);
-  // Two of eight are answered, so six are asked now. The part begun says how many of its own are left.
-  expect(page()).toContain('6 short questions now');
-  expect(page()).toMatch(/About you\s*2 questions/);
-  fireEvent.click(screen.getByRole('button', { name: 'Answer 6 questions' }));
-  await question(/What matters most\?/);
-  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 3 of 8');
-  // From here it is the account's own, and a reload opens the question.
-  await waitFor(() => expect(loadOnboardingProgress()?.state.profile).toMatchObject({ experienceLevel: 'advanced', investingStyle: 'momentum_trader' }));
+  press('This is mine');
+  await question(/Your goal/);
+  expect(sent).toContain('PUT /api/portfolio');
+  // From here it is the account's own, and a reload opens the goal.
+  await waitFor(() => expect(loadOnboardingProgress()?.state.portfolio).toMatchObject([{ symbol: 'NVDA', quantity: 10 }]));
   open('new');
-  await question(/What matters most\?/);
+  await question(/Your goal/);
   expect(sent).toEqual([]);
 });
 
-it.each([
-  ['no Back', [], 3, '6 of 8', ['About you', 'Your markets']],
-  ['one Back, to company sizes', [/Which company sizes\?/], 4, '5 of 8', ['About you']],
-  ['two, into the questions about the reader', [/Which company sizes\?/, /How much risk\?/], 5, '4 of 8', []],
-  ['three', [/Which company sizes\?/, /How much risk\?/, /What matters most\?/], 6, '3 of 8', []],
-])('after %s, the rows add up to the button, and only a part not asked again says Have it', async (_, backs, asked, opensAt, had) => {
-  await begin();
-  for (const [choice, next] of [[/Manage risk/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
-    fireEvent.click(screen.getByRole('radio', { name: choice }));
-    await question(next);
-  }
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await question(/What will you watch\?/);
-  for (const to of backs) {
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await question(to);
-  }
-
-  open('new');
-  const button = await screen.findByRole('button', { name: `Answer ${asked} questions` });
-  const rows = (card: string) => [...screen.getByRole('region', { name: card }).querySelectorAll('li')].map((row) => row.textContent ?? '');
-  expect(rows('Still to ask').reduce((sum, row) => sum + Number(row.match(/(\d+) questions?/)?.[1] ?? 0), 0)).toBe(asked);
-  expect(rows('From your look around').filter((row) => row.includes('Have it')).map((row) => ['About you', 'Your markets'].find((name) => row.startsWith(name)))).toEqual(had);
-  fireEvent.click(button);
-  await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe(`Question ${opensAt}`));
-});
-
-const skip = async () => {
-  open('new');
-  fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
-  await waitFor(() => expect(updateUser).toHaveBeenCalled());
-};
-
-it('"Skip for now" saves About you when all of it was answered', async () => {
-  await begin();
-  for (const [choice, next] of [[/Manage risk/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
-    fireEvent.click(screen.getByRole('radio', { name: choice }));
-    await question(next);
-  }
-  await skip();
-  const answers = { experienceLevel: 'advanced', investingStyle: 'momentum_trader', primaryGoal: 'manage_risk', preferredTimeframe: 'monthly', riskComfort: 'balanced' };
-  expect(profileSent).toMatchObject(answers);
-  expect(loadOnboardingSummary()?.profile).toMatchObject(answers);
+it.each<[string, Partial<OnboardingState['profile']>]>([
+  ['all of it was answered', { experienceLevel: 'advanced', investingStyle: 'momentum_trader', primaryGoal: 'manage_risk', preferredTimeframe: 'monthly', riskComfort: 'balanced' }],
+  ['only some of it was', { experienceLevel: 'advanced', investingStyle: 'momentum_trader' }],
+])('keeps what was said about the reader when %s, and does not ask again', async (_, answers) => {
+  await left({ profile: { tradedBefore: 'yes', ...answers } });
+  await finish();
+  expect(profileSent).toMatchObject({ ...answers });
+  expect(loadOnboardingSummary()?.profile).toMatchObject({ ...answers });
   expect(loadOnboardingSummary()?.skipped).not.toContain('profile');
 });
 
-it('"Skip for now" leaves About you waiting on Home when only some of it was answered', async () => {
-  await begin();
-  await skip();
-  expect(loadOnboardingSummary()?.skipped).toContain('profile');
-  expect(profileSent ?? {}).not.toHaveProperty('investingStyle');
-});
-
-it('does not list holdings for someone new to this, who is never asked what they own', async () => {
-  open(null);
-  await question(FIRST);
-  fireEvent.click(screen.getByRole('radio', { name: /New to this/ }));
-  await question(/How long do you hold\?/);
-  open('new');
-  expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
-  expect(page()).toContain('New to this');
-  expect(page()).not.toContain('Your holdings');
-  // Three more about the reader, the markets, the names and the alerts.
-  expect(page()).toContain('6 short questions now');
-  // On the first of the six parts: the bar counts the part being answered.
-  expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('Step 1 of 6');
-  fireEvent.click(screen.getByRole('button', { name: 'Answer 6 questions' }));
-  await question(/How long do you hold\?/);
-  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 2 of 7');
-});
-
 it('starts fresh on an account that already has a setup', async () => {
-  await begin();
+  await left({ profile: ADVANCED });
   held = () => Response.json({ ok: true, profile: { experienceLevel: 'beginner' } });
-  open('new');
-  await question(FIRST);
-  expect(page()).not.toContain('From your look around');
-  expect(JSON.stringify({ ...window.localStorage })).not.toContain('momentum_trader');
+  await fresh();
 });
 
 it.each<[string, () => Response | Promise<Response>]>([
   ['answers with a fault', () => Response.json({ ok: false }, { status: 500 })],
   ['cannot be reached', () => Promise.reject(new TypeError('Failed to fetch'))],
 ])('starts fresh when the account %s', async (_, says) => {
-  await begin();
+  await left({ profile: ADVANCED });
   held = says;
-  open('new');
-  await question(FIRST);
+  await fresh();
 });
 
 it('starts fresh when another account was used in this browser first', async () => {
   open('other');
   await question(FIRST);
-  await begin();
-  open('new');
-  await question(FIRST);
-  expect(page()).not.toContain('From your look around');
+  await left({ profile: ADVANCED });
+  await fresh();
 });
 
 it('is nothing to bring when no question was answered', async () => {
@@ -207,7 +172,7 @@ it('is nothing to bring when no question was answered', async () => {
 it('is still the visitor’s own when they come back to Look around', async () => {
   await begin();
   open(null);
-  await question(/What matters most\?/);
+  await question(LAST);
 });
 
 it('Home’s "Set up Lyra" opens it where the visitor left off', async () => {
@@ -218,5 +183,5 @@ it('Home’s "Set up Lyra" opens it where the visitor left off', async () => {
   expect(link.getAttribute('href')).toBe('/onboarding');
   window.history.replaceState(null, '', link.getAttribute('href'));
   open(null);
-  await question(/What matters most\?/);
+  await question(LAST);
 });

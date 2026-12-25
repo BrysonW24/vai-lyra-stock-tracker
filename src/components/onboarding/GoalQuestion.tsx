@@ -300,7 +300,6 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
         void save();
       }}
     >
-      <p className="text-sub text-ink-2">Optional, and you can change it any time.</p>
       {held.currency === null ? (
         <div className="grid gap-[8px]">
           <p className="text-sub text-ink-2">Your goal needs a currency, and Lyra does not guess one.</p>

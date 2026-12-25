@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Check, ArrowRight, ChevronDown, SquareCheckBig } from 'lucide-react';
 import { Action, IconTile, Tag } from '@/components/ScreenKit';
 import type { SetupStatus } from '@/lib/setup-status';
 import { useSetupHoldsGradient } from '@/components/GradientTaken';
 import { isFirstDay } from '@/lib/home-gradient';
 import type { Beat } from '@/lib/onboarding-beat';
-import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
+import { CHANGE_SETUP_HREF, FINISH_SETUP_ID } from '@/lib/onboarding-beat';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
@@ -16,8 +16,8 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SKELETON } from '@/components/phone/Figure';
 
 /**
- * "Finish setting up" (rows 514, 523, 451; founder, 11 Dec). Setup asks every question up front, each
- * with "Skip for now". What was skipped is listed here with what answering it unlocks, and a count
+ * "Finish setting up" (rows 514, 523, 451; founder, 11 Dec). Setup asks what you own and, on an account, your
+ * goal. What it did not ask, or was skipped, is listed here with what answering it unlocks, and a count
  * of what is done. Each row opens that one question and comes back home; every question also stays
  * in Change my setup.
  *
@@ -150,6 +150,15 @@ export function SimpleSetup({
   const firstDay = isFirstDay(status, local ?? { holdings: 0, watch: 0 });
   useSetupHoldsGradient(firstDay);
 
+  // Setup's last screen sends its reader to this row, so it opens and is brought into view once it is drawn for them.
+  const steps = useRef<HTMLDetailsElement>(null);
+  const drawn = local !== null;
+  useEffect(() => {
+    if (!drawn || !steps.current || window.location.hash !== `#${FINISH_SETUP_ID}`) return;
+    steps.current.open = true;
+    steps.current.scrollIntoView?.({ block: 'start' });
+  }, [drawn]);
+
   const skipped = local?.skipped ?? null;
   const skippedHere = (beat: Beat) => Boolean(skipped?.includes(beat));
   const beat = (id: Beat) => `/onboarding?beat=${id}&only=1`;
@@ -268,7 +277,7 @@ export function SimpleSetup({
         </Link>
       </div>
     ) : null}
-    <details {...row} data-setup-closes={first && !status.signedIn ? '' : undefined} className="group" open={firstDay}>
+    <details ref={steps} id={FINISH_SETUP_ID} {...row} data-setup-closes={first && !status.signedIn ? '' : undefined} className="group scroll-mt-20" open={firstDay}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-1.5 [&::-webkit-details-marker]:hidden">
         <IconTile icon={SquareCheckBig} group="learn" />
         <span className="min-w-0 flex-1">
