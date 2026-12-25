@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
+import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 
 /**
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
@@ -12,9 +13,12 @@ import { smallTargets } from './tap-sizes';
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>.png        the screen as it first shows
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>-full.png   its whole length
  *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything pressable under the floor, as a list:
- *                                                                          44px as a touch phone at 375, 24px with a
- *                                                                          mouse at 1280
- * The tap-size list is a report for a person to read. It fails nothing.
+ *                                                                          44px as a touch phone, 24px with a mouse
+ *                                                                          at 1280
+ *   signed-in-pictures/sideways/<account state>-<screen>-<width>.txt       made only when the page scrolls sideways:
+ *                                                                          how far, and what sticks out
+ * Safari's engine (the project `iphone`) keeps the same folders under signed-in-pictures/safari, phone widths only.
+ * The two lists are reports for a person to read. They fail nothing.
  */
 
 /** The two account states every screen is pictured in. */
@@ -22,8 +26,13 @@ const STATES = [
   { name: 'alerts-on', user: reader('alerts-reader@example.test') },
   { name: 'briefs-only', user: reader('briefs-reader@example.test') },
 ];
-const WIDTHS = [375, 1280];
-const THEMES = ['light', 'dark'] as const;
+/** The three phone widths the founder has every screen checked at, and a laptop. */
+const WIDTHS = [320, 375, 430, 1280];
+/** Dark changes colours and not layout, so the narrowest and widest phones are pictured in light alone. */
+const themesAt = (width: number) => (width === 320 || width === 430 ? (['light'] as const) : (['light', 'dark'] as const));
+const safari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
+/** Where this engine's pictures go. */
+const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 'signed-in-pictures');
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
@@ -55,8 +64,12 @@ const SCREENS: Screen[] = [
       await expect(dialog(page, /^Alerts$/)).toBeVisible();
     },
   },
+  { name: 'watchlist', path: '/watchlist' },
   { name: 'home', path: '/' },
   { name: 'portfolio', path: '/portfolio' },
+  { name: 'updates', path: '/updates' },
+  // Only its bell differs between the two account states, so it is pictured once.
+  { name: 'stock-page', path: '/tickers/NVDA', only: ['alerts-on'] },
 ];
 
 /**
@@ -100,24 +113,49 @@ const MOUSE_FLOOR = 24;
 /**
  * The tap-size list for one screen (see tap-sizes.ts). At phone width it is measured as a touch phone: the app
  * gives many controls their 44px floor only where the pointer is a finger, so a mouse-sized reading lists
- * controls that are fine on a phone. Touch is on for the measuring only, so the pictures are unchanged.
+ * controls that are fine on a phone. Chromium is given a finger for the measuring only, so its pictures are
+ * unchanged. The Safari project is a touch phone already.
  */
 async function listSmallTargets(page: Page, name: string, width: number) {
   const phone = width < 700;
   const floor = phone ? FINGER_FLOOR : MOUSE_FLOOR;
-  const touch = phone ? await page.context().newCDPSession(page) : null;
+  const chromium = page.context().browser()?.browserType().name() === 'chromium';
+  const touch = phone && chromium ? await page.context().newCDPSession(page) : null;
   await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const finger = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches);
   const small = await page.evaluate(smallTargets, floor);
   await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await touch?.detach();
-  mkdirSync('signed-in-pictures/tap-sizes', { recursive: true });
-  const how = phone ? 'as a touch phone' : 'with a mouse';
-  writeFileSync(`signed-in-pictures/tap-sizes/${name}.txt`, small.length ? `${small.join('\n')}\n` : `Nothing pressable is under ${floor}px, measured ${how}.\n`);
+  const folder = `${folderFor(page)}/tap-sizes`;
+  mkdirSync(folder, { recursive: true });
+  const how = finger ? 'as a touch phone' : 'with a mouse';
+  writeFileSync(`${folder}/${name}.txt`, small.length ? `${small.join('\n')}\n` : `Nothing pressable is under ${floor}px, measured ${how}.\n`);
 }
+
+/** How far the page itself scrolls sideways, by the measure every other phone check uses. A row made to scroll inside its own box does not count. */
+async function listSideways(page: Page, name: string) {
+  const { overflow, wide } = await page.evaluate(measureMobile, { textFloor: TEXT_FLOOR_PX, tapFloor: TAP_FLOOR_PX, controlFloor: CONTROL_FLOOR_PX, bodyFloor: BODY_FLOOR_PX });
+  if (overflow <= 0) return;
+  const folder = `${folderFor(page)}/sideways`;
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${folder}/${name}.txt`, `${name} scrolls sideways by ${overflow}px. Past the edge: ${wide.join(' | ') || 'nothing that shows'}\n`);
+}
+
+/** A page with nothing on it answers 200 and shows no crash words, so it is asked for its own words. The frame round it does not count. */
+async function expectAScreen(page: Page, wait = 10_000) {
+  await expect.poll(async () => (await page.locator('main').first().innerText({ timeout: 1_000 }).catch(() => '')).trim().length, { message: 'the page has no words of its own', timeout: wait }).toBeGreaterThan(40);
+}
+
+test('a blank page is not passed as a picture of a screen', async ({ page }) => {
+  await page.setContent('<header>Lyra Home Watchlist Portfolio Updates Ask Explore</header><main></main>');
+  await expect(expectAScreen(page, 1_000)).rejects.toThrow('the page has no words of its own');
+  await page.setContent('<main><h1>Watchlist</h1><p>No names yet. Add one and Lyra tells you when it sets up.</p></main>');
+  await expectAScreen(page, 1_000);
+});
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of THEMES) {
+    for (const theme of themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });
@@ -135,11 +173,17 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
         // Let the screen's own reads settle. A screen that keeps polling is pictured as it stands.
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
         await expectNoCrash(page);
+        // An iPhone lays its scroll bars over the page. Safari's engine on Linux draws ours instead, as bars that cover the edge.
+        if (safari(page)) await page.addStyleTag({ content: '::-webkit-scrollbar { display: none; }' });
         await screen.open?.(page);
+        await expectAScreen(page);
 
-        const file = `signed-in-pictures/${folder}/${screen.name}-${width}-${theme}`;
+        const file = `${folderFor(page)}/${folder}/${screen.name}-${width}-${theme}`;
         await page.screenshot({ path: `${file}.png` });
-        if (theme === 'light') await listSmallTargets(page, `${folder}-${screen.name}-${width}`, width);
+        if (theme === 'light') {
+          await listSmallTargets(page, `${folder}-${screen.name}-${width}`, width);
+          await listSideways(page, `${folder}-${screen.name}-${width}`);
+        }
         // The whole length. The window is made as tall as the page first, so a bar fixed to the bottom of the
         // screen is drawn at the bottom of the picture and not across the middle of it.
         const length = await page.evaluate(() => document.documentElement.scrollHeight);

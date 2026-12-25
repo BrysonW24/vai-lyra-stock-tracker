@@ -831,7 +831,35 @@
     "name": "NVIDIA Corporation",
     "is_active": true,
     "exchange": "NASDAQ",
-    "currency": "USD"
+    "currency": "USD",
+    "stock_signals": [
+     {
+      "symbol": "NVDA",
+      "timeframe": "1h",
+      "candle_time": "@now-1h",
+      "signal_score": 72,
+      "signal_type": "Hourly scan",
+      "signal_status": "watchlist",
+      "previous_signal_score": 68,
+      "signal_score_delta": 4,
+      "action_state": "watch",
+      "lifecycle_state": "improving",
+      "explanation": null,
+      "raw_payload": {
+       "close": 188,
+       "rsi_14": 44,
+       "previous_rsi_14": 39,
+       "rsi_delta": 5,
+       "macd_histogram": -0.1,
+       "previous_macd_histogram": -0.3,
+       "macd_histogram_slope": 0.2,
+       "macd_state": "Improving",
+       "volume_ratio": 1.4,
+       "price_vs_sma_20": -1.2,
+       "price_vs_sma_50": -4
+      }
+     }
+    ]
    },
    {
     "symbol": "MSFT",
@@ -856,6 +884,23 @@
     "is_active": true,
     "exchange": "ASX",
     "currency": "AUD"
+   }
+  ],
+  "stock_scanner_runs": [
+   {
+    "job_name": "hourly_stock_scanner",
+    "timeframe": "1h",
+    "started_at": "@now-12m",
+    "finished_at": "@now-10m",
+    "status": "success",
+    "tickers_scanned": 4,
+    "candles_saved": 4,
+    "indicators_saved": 4,
+    "signals_created": 1,
+    "portfolio_overlays_created": 3,
+    "watchlist_overlays_created": 4,
+    "alerts_sent": 0,
+    "payload": {}
    }
   ]
  }
