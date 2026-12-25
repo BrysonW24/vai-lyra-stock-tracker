@@ -27,6 +27,7 @@ import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
 import { dayFigure } from '@/lib/portfolio-figures';
+import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -139,6 +140,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // deploy) still consults isSupabaseConfigured(), preserving existing behavior for that case.
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
+  /** Sales from a broker file are saved only in an account. */
+  const salesKept = data.mode === 'supabase' && !demo;
   const [book, setHoldings] = useState<PortfolioHolding[]>(data.portfolio);
   // A tapped Remove hides the holding for UNDO_MS and only then deletes it (row 617): one tap cannot empty the book.
   const [pending, setPending] = useState<PortfolioHolding | null>(null);
@@ -173,7 +176,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     setAdding(false);
     setImportOpen(false);
     setAdded(message);
-    if (window.location.hash === '#add-holding') {
+    if (['#add-holding', '#import'].includes(window.location.hash)) {
       // null, not the entry's own state: Next skips an entry that already carries its state, so it would
       // go on believing the address ends in #add-holding and the next refresh would put it back.
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -195,7 +198,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const { openedKey, openHolding, closeHolding } = useOpenedHolding();
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
-  // The add form waits behind the one Add holding button; a link to #add-holding opens it.
+  // The add form waits behind the one Add holding button; a link to #add-holding opens it, and #import opens it at the broker file.
   const [adding, setAdding] = useState(false);
   // Only when the form opens: opening or closing the import link later leaves the focus where it is.
   const focusedForm = useRef(false);
@@ -207,7 +210,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     document.querySelector<HTMLElement>(selector)?.focus();
   }, [adding, importOpen]);
   useEffect(() => {
-    const open = () => window.location.hash === '#add-holding' && setAdding(true);
+    const open = () => {
+      const { hash } = window.location;
+      if (hash === '#add-holding' || hash === '#import') setAdding(true);
+      if (hash === '#import') setImportOpen(true);
+    };
     open();
     window.addEventListener('hashchange', open);
     return () => window.removeEventListener('hashchange', open);
@@ -647,6 +654,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           />
         </div>
       )}
+      {/* A person who has sold everything can still see and remove their saved sales. */}
+      {empty && !adding && salesKept && <ul className="terminal-panel rounded-card px-4 empty:hidden"><SoldSharesRow /></ul>}
       {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book gets its own later. */}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && (
         <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
@@ -1029,6 +1038,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <DividendsPanel data={{ mode: data.mode, portfolio: holdings }} />
             </OpeningRow>
           )}
+          {salesKept && <SoldSharesRow />}
         </ul>
       )}
       <div className="px-1" data-portfolio-source>

@@ -601,7 +601,8 @@
     {
       "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
       "paths": [
-        "src/lib/true-return/"
+        "src/lib/true-return/",
+        "src/lib/saved-sales-client.ts"
       ],
       "chains": [
         "data-integrity"
