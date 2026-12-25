@@ -61,7 +61,7 @@ export function MoversStrip({ signals, own, waits }: { signals: readonly SignalR
   const off = pastWords(past);
   return (
     <section aria-label="Movers strip" data-movers className="terminal-panel min-w-0 overflow-hidden rounded-panel [container-type:inline-size]">
-      <div className="flex min-h-[44px] items-center gap-[8px] pl-[16px] pr-[4px] pt-[4px] [@container_(min-width:640px)]:pb-[8px] [@container_(min-width:640px)]:pt-[12px]">
+      <div className="flex min-h-[44px] items-center gap-[8px] pl-[16px] pr-[4px] pt-[4px] max-[359px]:pb-[4px] [@container_(min-width:640px)]:pb-[8px] [@container_(min-width:640px)]:pt-[12px]">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-x-[6px] text-small leading-[16px] text-ink-2 [@container_(min-width:640px)]:text-sub">
             <h2 className="font-semibold">Movers strip</h2>
@@ -74,8 +74,9 @@ export function MoversStrip({ signals, own, waits }: { signals: readonly SignalR
           <ChevronDown aria-hidden size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
       </div>
-      {/* On a phone the dots stand in 42px however tall the tallest column is: they sit closer, and none is left out. */}
-      <div className="px-[24px] [--dot:min(5px,var(--pitch))] [--pitch:min(5.2px,calc(42px/var(--rows)))] [@container_(min-width:640px)]:[--dot:8px] [@container_(min-width:640px)]:[--pitch:9px]" style={{ '--rows': tallest + 1 } as CSSProperties}>
+      {/* On a phone the dots stand in 42px however tall the tallest column is: they sit closer, and none is left out.
+          The smallest phones have no room for them above the list or chart below, so there they wait for the press too. */}
+      <div className={`px-[24px] ${open ? '' : 'max-[359px]:hidden'} [--dot:min(5px,var(--pitch))] [--pitch:min(5.2px,calc(42px/var(--rows)))] [@container_(min-width:640px)]:[--dot:8px] [@container_(min-width:640px)]:[--pitch:9px]`} style={{ '--rows': tallest + 1 } as CSSProperties}>
         <div
           role="img"
           aria-label={`${up} names rose, ${down} fell${flat ? ` and ${flat} did not move` : ''}. The middle move was ${formatMove(middle)}.`}

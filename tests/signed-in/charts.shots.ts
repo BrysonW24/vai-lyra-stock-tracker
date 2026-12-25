@@ -33,8 +33,8 @@ const toDots = async (page: Page) => {
 };
 /** A press a finger's width off the dot, as a thumb lands. */
 const pressDot = async (page: Page, symbol: string) => {
-  // Brought to the middle of the screen first, as a reader scrolls to it: the Movers strip sits above the dots.
-  await page.locator(`[data-dot="${symbol}"]`).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  // Brought to the middle of the screen first, as a reader scrolls to it. At once: the site scrolls smoothly, and a place read on the way is wrong.
+  await page.locator(`[data-dot="${symbol}"]`).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const dot = (await page.locator(`[data-dot="${symbol}"]`).boundingBox())!;
   await page.mouse.click(dot.x + dot.width / 2 + 3, dot.y + dot.height / 2 + 3);
   await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
@@ -174,8 +174,8 @@ for (const [width, height] of [[375, 812], [320, 568]] as const) {
       const bar = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
       const [card, top] = [(await strip.boundingBox())!, (await first.boundingBox())!];
       expect.soft(card.height, 'the strip is slim').toBeLessThan(130);
-      // The whole of the first row, or the top of the dots.
-      expect(view === 'Dots' ? top.y : top.y + top.height, `the ${view} is on screen above the bottom bar at ${Math.round(bar.y)}`).toBeLessThan(bar.y);
+      // The whole of the first row, or a clear part of the dots: 60px of them.
+      expect(top.y + (view === 'Dots' ? 60 : top.height), `the ${view} is on screen above the bottom bar at ${Math.round(bar.y)}`).toBeLessThan(bar.y);
     });
   }
 }
