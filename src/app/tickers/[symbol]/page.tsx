@@ -70,7 +70,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   if (!signal || retired) {
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
     // Not in the half-hourly scan, but perhaps scored once a day. A failed scan read is not that, so it is not asked.
-    const daily = !retired && data.mode === 'supabase' && !data.unavailable ? (await readDailyScores())?.find((row) => row.symbol === symbol.toUpperCase()) : undefined;
+    const scores = !retired && data.mode === 'supabase' && !data.unavailable ? await readDailyScores() : [];
+    const daily = scores === null ? 'unread' : scores.find((row) => row.symbol === symbol.toUpperCase());
     const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
     // Three answers, kept apart: a price; a source that answered it has nothing under this symbol (the page says
     // no listing was found); and a read that did not come back, which the lookup gives as not valid without that

@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
@@ -65,6 +67,10 @@ describe('Small companies', () => {
     expect(buildSmallCapsView(withDailyScores([], [daily('POWL')])).scan).toMatch(/^the once-a-day read of hourly prices, .*24 Dec/);
   });
 
+  it('names both reads when some companies are in the scan and some are not', () => {
+    expect(buildSmallCapsView(withDailyScores([scanned('POWL', 62)], [daily('LUNR')])).scan).toBe('the latest scan and once-a-day read');
+  });
+
   it('is unchanged while there are no daily scores', () => {
     expect(buildSmallCapDetail('POWL', withDailyScores([], []))).toEqual(buildSmallCapDetail('POWL', []));
     expect(buildSmallCapsView(withDailyScores([], null))).toEqual(buildSmallCapsView([]));
@@ -109,6 +115,24 @@ describe('the page of a stock outside the scan', () => {
     expect(html).toContain('Read once a day, last after the close on ');
     expect(html).toContain('Scores here use hourly prices.');
     expect(html).not.toContain('No market listing found');
+  });
+
+  it('never says there is no score beside one, whether or not the reader holds the company', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ valid: false })));
+    const draw = async (row: DailyScore | 'unread' | undefined, held: boolean) => {
+      const { container } = render(<TickerNotScanned symbol="POWL" examples={[]} priceRead={null} daily={row} accountLots={held ? [{ quantity: 10, averagePrice: 20 }] : []} />);
+      await screen.findByTestId(held ? 'owned-not-scored' : 'not-scanned-price');
+      const text = container.textContent;
+      cleanup();
+      return text;
+    };
+    for (const held of [true, false]) {
+      expect(await draw(daily('POWL'), held)).not.toMatch(/does not score|no score/);
+      const unread = await draw('unread', held);
+      expect(unread).toContain('The score for POWL could not be read just now.');
+      expect(unread).not.toMatch(/does not score|no score/);
+      expect(await draw(undefined, held)).toContain('does not score POWL');
+    }
   });
 
   it('says what it always said without one', () => {

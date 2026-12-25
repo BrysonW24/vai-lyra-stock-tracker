@@ -22,6 +22,7 @@ import { getDashboardData } from '@/lib/data';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getInsiderFilings, getInsiderFilingsKept } from '@/lib/emerging-winner/insider-filings';
 import { getTickerFundamentals } from '@/lib/fundamentals-live';
+import { readDailyScores } from '@/lib/daily-scores';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
@@ -78,7 +79,8 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
     const listed = data.latestRun?.coverage?.listed;
     const names = data.signals.slice(0, 6);
     // The company's own name under the heading, as drawn; without one, the line says why so little is here.
-    const known = data.tickers.find((candidate) => candidate.symbol.toUpperCase() === symbol)?.companyName ?? (quote?.valid ? quote.name : null);
+    const known = data.tickers.find((candidate) => candidate.symbol.toUpperCase() === symbol)?.companyName ?? (quote?.valid ? quote.name : null)
+      ?? (retired || data.mode !== 'supabase' ? null : (await readDailyScores())?.find((row) => row.symbol === symbol)?.companyName ?? null);
     const company = known && known.toUpperCase() !== symbol ? known : null;
     return (
       <AppShell data={data}>

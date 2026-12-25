@@ -36,9 +36,10 @@ interface Lookup {
 /**
  * On the page of a name Lyra does not score: says the reader HOLDS it, with its price read live and the
  * gain from their own cost, instead of a bare "not in the current scan". The price is the exchange's own
- * quote, never a score; nothing here is a judgement of the stock.
+ * quote, never a score; nothing here is a judgement of the stock. `saysNoScore` is false when the page shows a
+ * once-a-day score, or could not find out whether there is one.
  */
-export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; accountLots?: OwnedLine[] }) {
+export function OwnedNotScored({ symbol, accountLots = [], saysNoScore = true }: { symbol: string; accountLots?: OwnedLine[]; saysNoScore?: boolean }) {
   const [owned, setOwned] = useState<OwnedLine | null>(null);
   const [quote, setQuote] = useState<Lookup | null>(null);
 
@@ -91,7 +92,8 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
         )}
       </p>
       <p className="mt-1 text-[12px] leading-5 text-ink-2">
-        Lyra does not score {symbol} (it is outside the names it scans), so there is no score, RSI or chart here. {quote?.source ? `Source: ${quote.source}.` : 'The price is the exchange’s quote.'}
+        {saysNoScore ? `Lyra does not score ${symbol} (it is outside the names it scans), so there is no score, RSI or chart here. ` : null}
+        {quote?.source ? `Source: ${quote.source}.` : 'The price is the exchange’s quote.'}
       </p>
     </div>
   );

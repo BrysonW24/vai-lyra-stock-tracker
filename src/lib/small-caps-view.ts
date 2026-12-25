@@ -102,6 +102,7 @@ export function scanBehind(companies: ScoredCompany[], signals: MomentumRow[]): 
   const days = new Set(behind.map((signal) => signal.scoredDay ?? null));
   const [day] = days;
   if (behind.length > 0 && behind.every((signal) => signal.onceADay)) return days.size === 1 && day ? `the once-a-day read of hourly prices, ${dayLabel(day)}` : 'the latest once-a-day read of hourly prices';
+  if (behind.some((signal) => signal.onceADay)) return 'the latest scan and once-a-day read';
   return days.size === 1 && day ? `the ${dayLabel(day)} scan` : 'the latest scan';
 }
 

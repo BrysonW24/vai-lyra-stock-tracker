@@ -15,6 +15,7 @@ import { formatSharePrice, statusLabel } from '@/lib/format';
 import type { MarketQuote } from '@/lib/market/quote';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 import { NotScannedPrice, type Lookup } from '@/components/NotScannedPrice';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** The price card's figure when the server read one: the exchange's own quote, never a score. */
 interface KnownPrice {
@@ -41,7 +42,7 @@ export function TickerNotScanned({
   retired = false,
   accountLots = [],
   asxClose,
-  daily,
+  daily: read,
   coverage,
 }: {
   symbol: string;
@@ -58,12 +59,13 @@ export function TickerNotScanned({
   /** The signed-in reader's own lots of this name; Solo readers' are read from the browser. */
   accountLots?: OwnedLine[];
   asxClose?: MarketQuote | null;
-  /** The score read once a day, for a company the half-hourly scan does not cover. */
-  daily?: DailyScore;
+  /** The score read once a day, for a company the half-hourly scan does not cover. 'unread' when those could not be read. */
+  daily?: DailyScore | 'unread';
   /** How much the scan covered: a footnote above the source line, which ends the page. */
   coverage?: ReactNode;
 }) {
   const clean = symbol.trim().toUpperCase();
+  const daily = read === 'unread' ? undefined : read;
   const priced = Boolean(asxClose) || Boolean(priceRead?.valid && typeof priceRead.price === 'number' && priceRead.price > 0);
   const known = retired ? null : knownPrice(clean, asxClose, priceRead);
   const company = retired ? null : asxClose?.name ?? (priced ? priceRead?.name : null) ?? null;
@@ -93,7 +95,7 @@ export function TickerNotScanned({
             {known.href ? <SourceLink name={known.source} href={known.href} className="mt-[8px]" /> : null}
           </section>
         ) : null}
-        {!known && !retired && !notFound ? <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} /> : null}
+        {!known && !retired && !notFound ? <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} saysNoScore={!read} /> : null}
       </div>
 
       <div className="grid min-w-0 gap-[12px]">
@@ -121,6 +123,8 @@ export function TickerNotScanned({
                 </>
               ) : daily ? (
                 <Sentences plain headline={statusLabel(daily.status)} lines={[`Read once a day, last after the close on ${dayInWords(daily.day)}`, ...HOURLY_SCREEN_LINES]} />
+              ) : read === 'unread' ? (
+                <>The score for {clean} could not be read just now.</>
               ) : priced ? (
                 <>Price only for {clean}. Lyra has no score, RSI or chart for this listing.</>
               ) : (
@@ -128,6 +132,7 @@ export function TickerNotScanned({
               )}
             </p>
           )}
+          {daily ? <ScoreLabel /> : null}
           {ended?.now ? (
             <ul className="mt-[4px]">
               <PlainRow tall chevron name={`Open ${ended.now}`} href={`/tickers/${ended.now}`} />
@@ -135,7 +140,7 @@ export function TickerNotScanned({
           ) : null}
           {ended ? <SourceLink name={ended.source.name} href={ended.source.url} className="-ml-2 flex" /> : null}
         </section>
-        {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
+        {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} saysNoScore={!read} />}
       </div>
 
       {!priced ? (

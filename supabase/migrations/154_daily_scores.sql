@@ -14,6 +14,7 @@
 -- Size: under 1 KB a row, so about 30 KB for the 30 companies below and under 1 MB for 501.
 --
 -- Public market data, the same for every reader, so anyone may read it; only the service role writes.
+-- Because anyone can read the list, never fill it from what readers hold or watch.
 -- Idempotent + additive: run again, it keeps each company's `enabled` and readings.
 create table if not exists public.daily_scores (
   symbol          text primary key,
@@ -34,9 +35,11 @@ create table if not exists public.daily_scores (
 );
 
 alter table public.daily_scores enable row level security;
+revoke all on public.daily_scores from public, anon, authenticated;
+grant select on public.daily_scores to anon, authenticated;
 drop policy if exists daily_scores_read on public.daily_scores;
 create policy daily_scores_read on public.daily_scores for select to anon, authenticated using (true);
--- No write policies: the service role only.
+-- No write policies and no write grants: the service role only.
 
 -- The 30 small companies in Lyra's written research (src/lib/generated/theme-companies.json).
 insert into public.daily_scores (symbol, provider_symbol, company_name) values
