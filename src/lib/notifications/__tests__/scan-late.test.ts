@@ -98,7 +98,7 @@ describe('a scan that stops', () => {
     expect(await checkScanIsCurrent(client, TUESDAY + 10 * 60_000)).toBe('already_told');
     expect(await checkScanIsCurrent(client, TUESDAY + 24 * HOUR)).toBe('already_told');
     expect(messages()).toHaveLength(1);
-    expect(messages()[0]?.text).toContain('no scan has finished since Wednesday, 23 December');
+    expect(messages()[0]?.text).toContain('no scan has finished since Wed, 23 Dec, 12:00 am Sydney time');
     expect(messages()[0]?.text).toContain('Sydney time');
 
     db.finishedAt = TUESDAY + 25 * HOUR;
