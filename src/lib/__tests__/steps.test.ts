@@ -53,7 +53,7 @@ describe('your day in steps', () => {
       expect(Math.round(sum(rows.slice(0, -1).map(({ text }) => read(text))) * 100)).toBe(Math.round(total * 100));
     }
     expect(shown([3.333, 3.333, 3.333]).figure).toBe('+A$10.00');
-    expect(shown([410, 265, 40, -115])).toMatchObject({ label: 'Your portfolio on Wednesday', figure: '+A$600', tone: 'up', second: '+0.7%', notes: ['N0 did most of it'] });
+    expect(shown([410, 265, 40, -115])).toMatchObject({ label: 'What moved your portfolio on Wednesday', figure: '+A$600', tone: 'up', second: '+0.7%', notes: ['N0 did most of it'] });
   });
 
   it('counts what fell on a day it fell', () => {
