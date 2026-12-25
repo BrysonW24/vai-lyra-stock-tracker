@@ -96,10 +96,17 @@ export function SimpleSetups({ data, lines, sourced }: { data: DashboardData; li
   const range = oneScale(shown.map(({ signal }) => lineOf(signal.symbol) ?? undefined));
   // The small line is dropped under 360px wide (Spark), so the words that name its span go with it. They have a row of
   // their own, kept while there is no line: Home draws this card before its lines are read, and the page must not move.
+  // Under 375 wide the row says "30 days, -10% to +30%": with "lines show", a scale as long as "-100% to +200%" wrapped.
   const drawn = shown.some(({ signal }) => lineOf(signal.symbol));
   const span = (
     <span data-lines-span aria-hidden={drawn ? undefined : true} className="block first-letter:uppercase max-[359px]:hidden">
-      {drawn ? `lines show 30 days${range ? `, ${lineRangeWords(range)}` : ''}` : '\u00a0'}
+      {drawn ? (
+        <>
+          <span className="max-[374px]:hidden">lines show </span>30 days{range ? <span data-lines-range>{`, ${lineRangeWords(range)}`}</span> : null}
+        </>
+      ) : (
+        '\u00a0'
+      )}
     </span>
   );
   return card(<>{count}{span}</>, (

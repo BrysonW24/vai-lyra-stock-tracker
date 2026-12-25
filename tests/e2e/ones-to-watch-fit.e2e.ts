@@ -70,7 +70,8 @@ for (const width of [360, 375, 390, 430]) {
       const card = span.closest('section')!;
       const tall = () => card.getBoundingClientRect().height;
       const read = tall();
-      span.textContent = 'lines show 30 days, -100% to +200%';
+      // Only the scale changes from day to day; the words before it are the card's own.
+      span.querySelector('[data-lines-range]')!.textContent = ', -100% to +200%';
       const longest = tall();
       span.textContent = '\u00a0';
       return { read, longest, waiting: tall() };
