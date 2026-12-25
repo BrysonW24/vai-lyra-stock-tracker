@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { containFocus, focusableWithin, isTopDialog, registerDialog } from '@/lib/focus-trap';
 
 interface ModalDialogOptions {
@@ -12,6 +12,17 @@ interface ModalDialogOptions {
   initialFocus?: RefObject<HTMLElement | null>;
   /** Called on Escape. May step back a level instead of closing. */
   onEscape: () => void;
+}
+
+/**
+ * The page's right padding with its scroll bar's room added, or null where the bar takes no room: on a phone, whose bar
+ * lies over the page, and under a panel that is already open.
+ */
+function roomForTheBar(): string | null {
+  if (typeof window === 'undefined') return null;
+  const shown = document.documentElement.clientWidth;
+  const bar = shown > 0 ? window.innerWidth - shown : 0;
+  return bar > 0 ? `${parseFloat(getComputedStyle(document.body).paddingRight || '0') + bar}px` : null;
 }
 
 /**
@@ -28,6 +39,10 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
   // re-capture a control inside the panel as the place to return focus to.
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
+  // Measured as the panel is asked for, before it is on the page. Measured once it is there, the page is laid out with the
+  // panel's cover beside the bar, and Safari's engine then leaves that cover 8px short each way when the bar goes: a strip
+  // of page undimmed (measured on GitHub, 25 Dec 2026, with and without the room added).
+  const room = useMemo(() => (open ? roomForTheBar() : null), [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -36,16 +51,9 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
     (initialFocus?.current ?? (panel ? focusableWithin(panel)[0] : undefined))?.focus();
     const unregister = panel ? registerDialog(panel) : undefined;
     const { overflow: previousOverflow, paddingRight: previousPadding } = document.body.style;
-    // Read before the bar goes. Nothing on a phone, whose bar lies over the page, or under a panel already open.
-    const shown = document.documentElement.clientWidth;
-    const bar = shown > 0 ? window.innerWidth - shown : 0;
+    // Nothing about the page is read from here until the bar has gone: see `room`.
+    if (room) document.body.style.paddingRight = room;
     document.body.style.overflow = 'hidden';
-    // The page is laid out with the bar gone before the room is added. Done in one go, the page's own width never changes
-    // and Safari's engine leaves the panel's cover at the size it had beside the bar, with a strip undimmed.
-    if (bar > 0) {
-      document.body.getBoundingClientRect();
-      document.body.style.paddingRight = `${parseFloat(getComputedStyle(document.body).paddingRight || '0') + bar}px`;
-    }
 
     const onKey = (event: KeyboardEvent) => {
       const current = container.current;
@@ -58,9 +66,7 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
       document.removeEventListener('keydown', onKey);
       unregister?.();
       document.body.style.overflow = previousOverflow;
-      // The same the other way, for what is fixed to the page's edges.
-      if (bar > 0) document.body.getBoundingClientRect();
-      document.body.style.paddingRight = previousPadding;
+      if (room) document.body.style.paddingRight = previousPadding;
       opener?.focus?.();
     };
     // The refs are stable; only `open` starts and ends the lifecycle.
