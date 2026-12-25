@@ -2,7 +2,7 @@
  * The one goal message a day: where the reader stands against their own goal, one company worth a look
  * with its evidence, what could go wrong with it, and one next step. Written by code from typed figures.
  *
- * Nothing calls this yet: it has no sender, no schedule and no switch.
+ * Sent by goal-send.ts, from what goal-read.ts reads, and only while GOAL_MESSAGE_ENABLED is '1'.
  *
  * Written for 10am in Sydney, which is after the US close all year: Wall Street shuts at 6am, 7am or 8am
  * there as the two sides change their clocks.
@@ -15,6 +15,7 @@
  * The text says where a person stands and what they hold: it is for their own private chat and nowhere else.
  */
 import { formatWholeCurrency } from '@/lib/format';
+import type { DepositDue } from '@/lib/goal-deposits';
 import { moneyNamed } from '@/lib/money-named';
 import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
 import type { PassMark } from '@/lib/score-test';
@@ -71,17 +72,20 @@ export type SetupRecord = Dated & {
   mark: PassMark;
 };
 
+/** How the newest quarter's sales compare with the same quarter a year before. */
+type Sales = { kind: 'revenue'; pct: number; quarterTo: string };
+
 /** One reason to look. `key` is the filing or story it came from, as the other reads record what they showed. */
 export type Reason = Dated & { key?: string } & (
     | { kind: 'insiders'; people: number; usd: number; /** The day the first of the filings was made. */ since: string }
-    | { kind: 'revenue'; pct: number }
+    | Sales
     | { kind: 'setup'; score: number; word: 'strong setup' | 'watch setup'; record?: SetupRecord }
   );
 
 export type Risk = Dated & (
   | { kind: 'results'; due: string }
   | { kind: 'run'; pct: number; days: number }
-  | { kind: 'revenue'; pct: number }
+  | Sales
 );
 
 export interface Idea {
@@ -118,6 +122,10 @@ export interface GoalSet {
      * the caller, or a deposit would read as a gain.
      */
     dayChange: number | null;
+    /** They hold no shares: the total is only the cash they entered, so it rests on no closing price. */
+    cashOnly?: boolean;
+    /** How much of an amount goal they have, in percent, for a goal with no path to stand against. */
+    progress?: number;
   }) | null;
 }
 
@@ -139,6 +147,8 @@ export interface GoalNoteInput {
   past: Array<{ key: string; on: string }> | null;
   /** The keys of what the morning, midday and evening reads already showed, an `ideaKey` included. */
   shown: string[] | null;
+  /** A monthly amount whose day has passed and that they were never told about. The caller says it once and never again. */
+  deposit?: DepositDue | null;
 }
 
 export interface GoalNote {
@@ -154,6 +164,8 @@ export interface GoalNote {
 }
 
 const DAY = 86_400_000;
+/** A Saturday or a Sunday: the markets are shut, so the message is the goal and no company. */
+export const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay());
 const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
 export const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(at(day)) && new Date(at(day)).toISOString().startsWith(day);
 const age = (on: string, date: string) => Math.round((at(date) - at(on)) / DAY);
@@ -197,16 +209,20 @@ function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
   const text =
     s.status === 'reached' ? `You have reached your goal of ${aim}`
     : s.status === 'on_path' || (gap !== null && Math.abs(gap) < 0.5) ? `You are on ${path}`
+    : s.status === 'no_path' && finite(s.progress) && s.progress >= 0 && s.progress < 100 ? `${s.progress < 1 ? 'Less than 1%' : `${Math.floor(s.progress)}%`} of the way to ${aim}`
     : gap !== null && gap > 0 === (s.status === 'ahead') ? `${money(Math.abs(gap), goal.currency)} ${s.status} ${s.status === 'ahead' ? 'of ' : ''}${path}`
     : null;
   if (!text) return only(`Your goal: ${aim}`);
   // Once a day's close has been told it is not told again: over a weekend the last close is not news.
   const moved = finite(s.dayChange) && Math.abs(s.dayChange) >= 1 && age(s.on, date) <= 1;
+  if (s.cashOnly) return only(text, 'That counts only the cash you entered, as you have no shares saved.');
   return { text, then: moved ? `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} on the day.` : '', close: s };
 }
 
-/** The stored figure compares the last 12 months with the 12 before, not one quarter with another. */
-const revenue = (n: number) => `12-month revenue ${n > 0 ? 'up' : 'down'} ${pct(n)} on the year before`;
+/** Null when the quarter it is for makes no sense. */
+function revenue({ pct: n, quarterTo }: Sales, date: string): string | null {
+  return isDay(quarterTo) && age(quarterTo, date) >= 0 ? `Sales for the quarter to ${short(quarterTo)} ${n > 0 ? 'up' : 'down'} ${pct(n)} on a year before` : null;
+}
 
 /** A reason in words, or null when its own figures do not make sense. */
 function reasonText(r: Reason, date: string): string | null {
@@ -214,13 +230,13 @@ function reasonText(r: Reason, date: string): string | null {
     if (!count(r.people) || !(finite(r.usd) && r.usd > 0) || !isDay(r.since) || age(r.since, date) < 0 || age(r.since, date) > FACT_DAYS) return null;
     return `${r.people} ${r.people === 1 ? 'insider' : 'insiders'} bought ${millions(r.usd)} of shares, filed since ${short(r.since)}`;
   }
-  if (r.kind === 'revenue') return finite(r.pct) && r.pct > 0 ? revenue(r.pct) : null;
+  if (r.kind === 'revenue') return finite(r.pct) && r.pct > 0 ? revenue(r, date) : null;
   return finite(r.score) && r.score >= 0 && r.score <= 100 ? `Lyra score ${Math.round(r.score)} of 100, a ${r.word}` : null;
 }
 
 function riskText(r: Risk, date: string): string | null {
   if (r.kind === 'results') return isDay(r.due) && age(r.due, date) <= 0 && age(date, r.due) <= FACT_DAYS ? `Results due ${short(r.due)} can move it sharply either way` : null;
-  if (r.kind === 'revenue') return finite(r.pct) && r.pct < 0 ? revenue(r.pct) : null;
+  if (r.kind === 'revenue') return finite(r.pct) && r.pct < 0 ? revenue(r, date) : null;
   if (!finite(r.pct) || !count(r.days) || Math.abs(r.pct) < 0.05) return null;
   return r.pct > 0 ? `Already up ${pct(r.pct)} in ${r.days} days` : `Down ${pct(r.pct)} in ${r.days} days, and it can keep falling`;
 }
@@ -335,6 +351,16 @@ function nameLine(pick: Pick, date: string): string {
  */
 export type PracticeLink = (symbol: string) => string | null;
 
+/**
+ * The day they chose for their monthly amount has gone by. Lyra cannot see a bank account, so it never says that the
+ * amount was missed.
+ */
+function depositLines(deposit: GoalNoteInput['deposit'], date: string): string[][] {
+  if (!deposit || !isDay(deposit.dueOn) || age(deposit.dueOn, date) < 1 || !(finite(deposit.amount) && deposit.amount > 0)) return [];
+  const amount = `${money(deposit.amount, deposit.currency)}${deposit.doubled ? ', double the usual' : ''}`;
+  return [[`📅 ${dayLabel(deposit.dueOn)} has passed, the day you planned to add ${amount}.`, 'Lyra cannot see your bank, so it says this once.']];
+}
+
 /** The message for this reader today, or null when there is none to send. */
 export function composeGoalNote(input: GoalNoteInput, app: string, practice: PracticeLink): GoalNote | null {
   const { date, goal } = input;
@@ -356,9 +382,10 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   }
 
   const known = allRead(input);
+  const shut = isWeekend(date);
   // Neither the goal nor a company could be read: there is nothing to tell.
-  if (!known && goal.state === 'unread') return null;
-  const pick = known ? pickIdea(date, input, practice) : null;
+  if ((!known || shut) && goal.state === 'unread') return null;
+  const pick = known && !shut ? pickIdea(date, input, practice) : null;
   const standing = goalLine(goal, date);
   const price = pick && priceOf(pick, date);
   // Every figure from closing prices. When they share one close it is said once, at the foot.
@@ -366,10 +393,12 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   const one = new Set(closes.map((d) => `${d.source.trim()}/${d.on}`)).size === 1;
   const closeOf = (d: Dated | null) => (d && !one ? ` (${esc(d.source.trim())}, ${short(d.on)} close)` : '');
   const top = [head, [`${standing.text}${closeOf(standing.close)}.`, standing.then].filter(Boolean).join(' ')];
+  const owed = depositLines(input.deposit, date);
   const end = [...(one ? [`Prices: ${esc(closes[0]!.source.trim())}, ${dayLabel(closes[0]!.on)} close`] : []), foot];
   if (!pick) {
-    const why = known ? '💡 Nothing new worth a look today.' : '💡 Lyra could not look for a company today.';
-    return { kind: known ? 'quiet' : 'unread', text: said([top, [why], end]), button: null, idea: null, keys: [] };
+    // At a weekend nobody looks for one, so it does not say that there was nothing.
+    const why = shut && input.ideas?.length !== 0 ? '🌙 Markets are shut for the weekend, so there is no company today.' : known ? '💡 Nothing new worth a look today.' : '💡 Lyra could not look for a company today.';
+    return { kind: known || shut ? 'quiet' : 'unread', text: said([top, ...owed, [why], end]), button: null, idea: null, keys: [] };
   }
 
   const { peer, why, wrong } = pick;
@@ -377,7 +406,7 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   const tie = peer ? [`Same industry as ${esc(peer.company?.trim() || peer.symbol)}, which you ${peer.held ? 'hold' : 'watch'}`] : [];
   return {
     kind: 'idea',
-    text: said([top, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line)], end]),
+    text: said([top, ...owed, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line)], end]),
     button: { text: 'Try it with pretend money', url: to(pick.practice) },
     idea: pick.symbol,
     keys: [ideaKey(pick.idea.company), ...why.flatMap((l) => l.key ?? [])],

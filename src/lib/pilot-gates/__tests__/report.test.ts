@@ -65,7 +65,7 @@ describe('gate 1', () => {
     expect(read.value).toBe('3 of 7');
     expect(read.note).toBe('6 accepted, 0 failed');
     expect((await line(sources(), 1, /^alert/)).note).toBe('0 accepted, 3 failed');
-    expect((await line(sources(), 1, /exam case/)).value).toBe('10 of 10');
+    expect((await line(sources(), 1, /exam case/)).value).toBe('11 of 11');
   });
 
   it('says not enough data when the ledger is empty or unreadable', async () => {
