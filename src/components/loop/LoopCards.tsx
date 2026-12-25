@@ -11,10 +11,11 @@ import { Action, EndsLine, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, 
 import { AgainstIndexChart } from '@/components/ScreenKitCharts';
 import { ColumnsChart } from '@/components/ScreenKitColumns';
 import { RangeBar } from '@/components/ScreenKitPlan';
+import { ProgressTrack, TrackKey } from '@/components/ScreenKitTracks';
 import { TryAgain } from '@/components/TryAgain';
 import type { LoopGoal } from '@/lib/loop/goal';
 import { LIMIT_WORDS, type TodaysIdea } from '@/lib/loop/idea';
-import type { PaidResult, TryingRow } from '@/lib/loop/trades';
+import { CHECK_MARKS, type PaidResult, type TryingRow } from '@/lib/loop/trades';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 
 const CARD = 'terminal-panel rounded-panel';
@@ -173,7 +174,7 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
 
 export type TradesState = 'ready' | 'none' | 'failed';
 
-/** The pretend trades still under way: how far each is through its 60 trading days, and the day of its next check. */
+/** The pretend trades still under way: how far each is through its 60 trading days, with a mark at its day 5 and day 20 checks, and the day of the next one. */
 export function LoopTryingCard({ state, rows }: { state: TradesState; rows: TryingRow[] }) {
   if (state === 'failed') {
     return (
@@ -200,11 +201,13 @@ export function LoopTryingCard({ state, rows }: { state: TradesState; rows: Tryi
             <div key={row.id} className="grid gap-[6px]">
               <EndsLine left={row.symbol} right={next} />
               {row.gone !== null ? (
-                <RangeBar fills={[{ name: 'Days gone', share: row.gone, tone: 'accent' }]} label={`${row.symbol}: ${Math.round(row.gone * 100)}% of the way through its 60 trading days: ${next.toLowerCase()}, the day ${row.nextDays} check`} />
+                <ProgressTrack share={row.gone} ticks={[...CHECK_MARKS]} tone="accent" label={`${row.symbol}: ${Math.round(row.gone * 100)}% of the way through its 60 trading days: ${next.toLowerCase()}, the day ${row.nextDays} check`} />
               ) : null}
             </div>
           );
         })}
+        {/* One key for every bar: the marks are the day 5 and day 20 checks. Left out when no row has a bar. */}
+        {rows.some((row) => row.gone !== null) ? <TrackKey>Days 5, 20</TrackKey> : null}
       </div>
     </section>
   );

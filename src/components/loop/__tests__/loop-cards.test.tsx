@@ -117,8 +117,18 @@ describe('trying now', () => {
     expect(words(trying)).toContain('AAPL');
     expect(words(trying)).toContain('Next 29 Dec');
     expect(words(trying)).toContain('MSFT');
-    expect(trying.querySelectorAll('[data-range-bar]')).toHaveLength(2);
+    // A bar for each trade, each with its two marks, and one key for all of them.
+    expect(within(trying).getAllByRole('img', { name: /of the way through its 60 trading days/ })).toHaveLength(2);
+    expect(trying.querySelectorAll('[data-progress-tick]')).toHaveLength(4);
+    expect(trying.querySelectorAll('[data-track-key]')).toHaveLength(1);
+    expect(words(trying)).toContain('Days 5, 20');
     expect(within(trying).getAllByRole('link')[0].getAttribute('href')).toBe('/paper-bot');
+  });
+
+  it('leaves the key out when no row has a bar', () => {
+    render(<LoopTryingCard state="ready" rows={[{ id: 'one', symbol: 'AAPL', nextOn: null, nextDays: 5, gone: null }]} />);
+    expect(words(card('trying'))).toContain('Next check not dated');
+    expect(card('trying').querySelector('[data-track-key]')).toBeNull();
   });
 
   it('says nothing yet with no trades, and says so when they could not be read', () => {
