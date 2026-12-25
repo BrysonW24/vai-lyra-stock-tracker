@@ -64,7 +64,7 @@ const type = (question: string) => {
   fireEvent.change(box(), { target: { value: question } });
   fireEvent.keyDown(box(), { key: 'Enter' });
 };
-const starters = () => screen.findByRole('button', { name: /calendar/i });
+const starters = () => screen.findByRole('button', { name: 'What is on the calendar this week?' });
 /** Asks on the page and waits for the answer to be drawn. */
 async function chatted(question: string, text: string) {
   const view = render(<AskPage />);
