@@ -1,8 +1,0 @@
-{
-  "title": "A stock's page says when you hold it, with or without an account",
-  "highlights": [
-    "Looking around without signing in, the page of a stock you have logged now says that you hold it, with the way to Portfolio. Before, only Portfolio said so.",
-    "On a small phone, the lines about your holding and your watch rule no longer sit against the top edge of their card."
-  ],
-  "bump": "patch"
-}

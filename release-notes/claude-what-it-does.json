@@ -1,8 +1,0 @@
-{
-  "title": "The stock page can say what a company does",
-  "highlights": [
-    "A new card gives one sentence on what a US company does. An AI model writes it from the company's annual report, a second one checks it, and a link opens the report.",
-    "A company with no checked sentence yet has no card."
-  ],
-  "bump": "patch"
-}
