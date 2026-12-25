@@ -60,6 +60,14 @@ afterEach(() => {
 });
 
 describe('Home on Look around', () => {
+  it('tells the server at once when a holding or a name is kept here, so the next page is drawn as Mine from the start', () => {
+    expect(document.cookie).not.toMatch(/lyra_tour/);
+    saveLocalHoldings([BHP]);
+    expect(document.cookie).toContain('lyra_tour_book=mine');
+    addLocalWatchItem({ symbol: 'AMD' });
+    expect(document.cookie).toContain('lyra_tour_names=mine');
+  });
+
   it('opens on the sample, and the page and each card say it is one', async () => {
     render(<Home />);
     expect(tag()).toHaveLength(1);

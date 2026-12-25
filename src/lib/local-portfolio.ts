@@ -8,6 +8,8 @@
  * of truth. Browser-local only; never a secret, never synced.
  */
 
+import { rememberTour, TOUR_BOOK_COOKIE } from '@/lib/looking-around';
+
 export interface LocalHolding {
   symbol: string;
   quantity: number;
@@ -109,7 +111,11 @@ function persist(holdings: LocalHolding[]): boolean {
     // A holding just kept here is what the visitor came to see: an earlier tap on Sample no longer hides it.
     // Kept as a choice of Mine, so it stays Mine when the last holding is removed (look-around-v3.html:
     // "it stays where the visitor left it"), and frame 3 shows, not the sample.
-    if (holdings.length > before) window.localStorage.setItem(TOUR_BOOK_KEY, 'mine');
+    // The cookie is written with it, so the next page the server draws is already Mine and does not change after it shows.
+    if (holdings.length > before) {
+      window.localStorage.setItem(TOUR_BOOK_KEY, 'mine');
+      rememberTour(TOUR_BOOK_COOKIE, 'mine');
+    }
     window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT));
     return true;
   } catch {

@@ -8,6 +8,8 @@
  * the source of truth. Browser-local only; never a secret, never synced.
  */
 
+import { rememberTour, TOUR_NAMES_COOKIE } from '@/lib/looking-around';
+
 export interface LocalWatchItem {
   symbol: string;
   targetBuyPrice?: number;
@@ -96,6 +98,8 @@ export function saveLocalWatchlist(items: LocalWatchItem[]): boolean {
     .map(dated);
   try {
     window.localStorage.setItem(KEY, JSON.stringify(cleaned));
+    // Told to the server too, so the next page it draws is already the right list and does not change after it shows.
+    rememberTour(TOUR_NAMES_COOKIE, cleaned.length > 0 ? 'mine' : 'sample');
     window.dispatchEvent(new Event(WATCHLIST_CHANGED_EVENT));
     return true;
   } catch {
