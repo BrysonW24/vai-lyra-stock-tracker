@@ -38,8 +38,8 @@ describe('Home on a laptop', () => {
     expect(homeStacks(DEFAULT_ON)).toEqual({
       lead: ['book', 'needs-you'],
       top: ['markets-tape'],
-      left: ['setups', 'coming-up', 'alerts'],
-      right: ['watching', 'telegram', 'movers'],
+      left: ['telegram', 'setups', 'coming-up', 'alerts'],
+      right: ['watching', 'movers'],
       bottom: ['news-tape', 'au-tape'],
     });
   });
@@ -131,7 +131,7 @@ describe('Home on a laptop', () => {
     saveCommandLayout({ order: [...DEFAULT_ON, 'evening-briefing'], hidden: [] });
     render(<CommandLayout sections={[...sections, { id: 'evening-briefing', node: <p>widget evening-briefing</p> }]} />);
     await waitFor(() => expect(ids('[data-home-widgets] [data-widget]')).toContain('evening-briefing'));
-    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
     expect(ids('[data-home-wide] > [data-widget]')).toEqual(['markets-tape', 'news-tape', 'au-tape', 'evening-briefing']);
   });
 
@@ -152,8 +152,8 @@ describe('Home on a laptop', () => {
     // The reader's own money is the first row; the Markets tape runs across under it, not at the foot.
     expect(ids('[data-home-lead] > [data-widget]')).toEqual(['book', 'needs-you']);
     expect([...document.querySelector('[data-home-wide]')!.children].map((child) => child.getAttribute('data-widget') ?? (child.hasAttribute('data-home-lead') ? 'lead' : 'stack'))).toEqual(['lead', 'markets-tape', 'stack', 'stack', 'news-tape', 'au-tape']);
-    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
-    expect(ids('[data-home-stack="right"] > [data-widget]')).toEqual(['watching', 'telegram', 'movers']);
+    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
+    expect(ids('[data-home-stack="right"] > [data-widget]')).toEqual(['watching', 'movers']);
     // 12px between cards, down a stack and between rows; 16px between the two columns (Lyra-check-a, 21 Dec).
     const grid = document.querySelector('[data-home-widgets]')!.className.split(' ');
     expect(grid).toEqual(expect.arrayContaining(['gap-[12px]', 'min-[1100px]:gap-[16px]']));
@@ -203,7 +203,7 @@ describe('Home on a laptop', () => {
       render(<CommandLayout sections={sections} />);
       await waitFor(() => expect(document.querySelector('[data-home-wide]')).not.toBeNull());
       expect(ids('[data-home-lead] > [data-widget]')).toEqual(['book', 'needs-you']);
-      expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+      expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
     });
 
     it('gives the new order on a phone too', async () => {
