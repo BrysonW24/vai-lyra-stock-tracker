@@ -406,6 +406,13 @@ describe('StepHeader, setup (Lyra-walk E)', () => {
     expect(skip).toHaveBeenCalledOnce();
   });
 
+  it('says the words it is given in place of a count that would be wrong', () => {
+    render(<StepHeader step={8} of={8} says="Last step" />);
+    expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('Last step');
+    expect(screen.getByText('Last step')).toBeTruthy();
+    expect(screen.queryByText('8 of 8')).toBeNull();
+  });
+
   it('leaves out back and Skip where a step has neither', () => {
     render(<StepHeader step={8} of={8} />);
     expect(screen.queryByRole('button')).toBeNull();

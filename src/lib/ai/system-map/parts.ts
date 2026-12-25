@@ -140,7 +140,7 @@ export const PARTS: Group[] = [
       { id: 'market-read', name: 'Market read', state: 'working', live: 'marketRead', today: ['Writes up the last US session after each close.'] },
       { id: 'evening-news', name: 'Evening news', state: 'working', live: 'eveningNews', today: ['Opens fresh news pages and writes one short item from each.'] },
       { id: 'filing-summaries', name: 'Filing summaries', state: 'working', today: ['Reads new company filings each night.'] },
-      { id: 'what-it-does', name: 'What a company does', state: 'partly', today: ['Built to write one sentence on each company, from its yearly report.', 'No page shows it yet.'], later: 'The sentence on each stock page' },
+      { id: 'what-it-does', name: 'What a company does', state: 'partly', today: ['Each day it reads a few yearly reports, and writes one sentence on each company.', "A stock's page shows the sentence once there is one."], later: 'One for every US company Lyra scans' },
       { id: 'second-look', name: 'Second look', state: 'working', seen: '2026-12-24', today: ['A model marks the market read after it is published.'] },
       { id: 'chart-read', name: '100-chart read', state: 'off', seen: '2026-12-25', today: ['Would write a few lines on 100 market charts.'] },
       { id: 'telegram-reads', name: 'Telegram reads', state: 'working', switch: 'accountReads', today: ['A morning and evening read to every connected chat.'] },

@@ -27,6 +27,8 @@ export const DYNAMIC: Record<string, string> = {
   '/transparency/can-do/[group]/[item]': '/transparency/can-do/answer/in-ask',
   '/transparency/parts/[group]': '/transparency/parts/reads',
   '/transparency/parts/[group]/[item]': '/transparency/parts/reads/prices-scores',
+  // A chart of the registry: CI has no database, so the page says it has no figure.
+  '/world/[chart]': '/world/EQ01',
 };
 
 /** Read the page list from the app itself, so a new page is covered the day it lands. */

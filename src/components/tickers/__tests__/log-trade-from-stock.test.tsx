@@ -133,7 +133,11 @@ describe('Log a trade on a stock page', () => {
     expect(sent()[0]).not.toHaveProperty('tradedOn');
     expect(said.closest('[role="status"]')!.textContent).toMatch(/3 KESTR at .*20\.50.*The day you bought is not known\./);
     expect(form.textContent).toContain('Lyra leaves this holding out of your return against the index until it has a day.');
-    expect(within(form).getByRole('link', { name: 'Add the day' }).getAttribute('href')).toBe('/holdings?date=KESTR');
+    const way = within(form).getByRole('link', { name: 'Add the day' });
+    expect(way.getAttribute('href')).toBe('/holdings');
+    document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+    fireEvent.click(way);
+    expect(takeHandOver('purchase-date')).toBe('KESTR');
     fireEvent.click(within(form).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

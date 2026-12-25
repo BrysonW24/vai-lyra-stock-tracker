@@ -1,0 +1,8 @@
+{
+  "title": "An insider sale with its price in a footnote is no longer missed",
+  "highlights": [
+    "Some insider filings give a trade's price only in a footnote, and Lyra left those trades out. It now keeps them and counts them, and never guesses the price.",
+    "Their amounts stay out of every money total."
+  ],
+  "bump": "patch"
+}

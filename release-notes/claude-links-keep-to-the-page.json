@@ -1,0 +1,7 @@
+{
+  "title": "Purchase date and trade check links open tidier pages",
+  "highlights": [
+    "Add purchase date and the trade check still open on the share you chose, and their pages now have short, plain addresses."
+  ],
+  "bump": "patch"
+}

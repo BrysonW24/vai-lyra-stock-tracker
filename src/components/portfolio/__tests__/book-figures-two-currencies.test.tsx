@@ -33,8 +33,8 @@ it('names the holding of the currency whose move and dividends were not read', (
   read.actions = { 'CBA.AX': paid('AUD', 2), NVDA: null };
   render(<PortfolioView data={data} firstView showDividends />);
   const total = screen.getByRole('region', { name: 'Portfolio total' }).textContent;
-  expect(total).toContain('Worth now, AUD');
-  expect(total).toContain('Worth now, USD');
+  expect(total).toContain('Worth, AUD');
+  expect(total).toContain('Worth, USD');
   expect(total).toContain('+A$5');
   expect(total).toContain("The day's move leaves out NVDA.");
   expect(total).toContain('A$20');
@@ -47,6 +47,6 @@ it('does not say a currency is left out of the total when it has a total of its 
   // A rate, but no currency saved for the account, so the two are not put together.
   render(<PortfolioView data={{ ...data, fx: { asOf: '23 Dec', usdPer: { AUD: 0.5 } }, baseCurrency: null } as unknown as DashboardData} firstView showDividends />);
   const total = screen.getByRole('region', { name: 'Portfolio total' }).textContent;
-  expect(total).toContain('Worth now, USD');
+  expect(total).toContain('Worth, USD');
   expect(total).not.toContain('Not in this total');
 });
