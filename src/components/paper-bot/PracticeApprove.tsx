@@ -1,0 +1,62 @@
+'use client';
+
+import { KeyValueRow, ListCard, Notice, PlainRow, Tag } from '@/components/ScreenKit';
+import { OpeningRow } from '@/components/ScreenKitForms';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
+import { sharePrice } from './PaperAccountPanel';
+import type { BotRun } from './paper-bot-types';
+
+const Dot = ({ risk = false }: { risk?: boolean }) => <span aria-hidden className={`h-[10px] w-[10px] rounded-full ${risk ? 'bg-accent' : 'bg-positive'}`} />;
+
+/** "6.3%". A small part is never called 0%. */
+const percentWords = (percent: number) => (percent < 0.1 ? 'under 0.1%' : `${percent.toFixed(1)}%`);
+
+/**
+ * The approve step of a practice trade, above its button: why, what is lost at the reader's own stop, and how much of
+ * the practice account it takes (mockups/v3-review/ai-and-loop-2026-12-25.html, part 3). Every figure is the server's.
+ * Lyra never picks a stop: with none typed it says nothing limits the loss.
+ */
+export function PracticeApprove({ run, symbol, tour, unsaved }: { run: BotRun; symbol: string; tour: boolean; unsaved: boolean }) {
+  const { evidence, ifWrong, accountShare, verdict, intent, report } = run;
+  const read = [...(verdict?.reasons ?? []), ...(verdict?.missingEvidence ?? []), ...(verdict?.citations ?? [])];
+  return (
+    <section aria-label="Practice trade checks" className="space-y-3">
+      <ListCard title="Why Lyra proposes it" titleLook="label" foot={evidence?.count ? ['Past results do not predict the next one.'] : undefined}>
+        {evidence?.reasons.map(({ fact, from }) => <PlainRow key={fact} tall lead={<Dot />} name={fact} second={from} />)}
+        {evidence?.count ? <PlainRow tall lead={<Dot />} name={evidence.count.fact} second={evidence.count.from} /> : null}
+        {evidence && !evidence.reasons.length ? <PlainRow tall name="Its prices give no reason today" second="Lyra's scan" /> : null}
+        {evidence ? <PlainRow tall lead={<Dot risk />} name={evidence.risk.fact} second={evidence.risk.from} /> : null}
+        {!evidence && !tour ? <PlainRow tall name="The evidence was not read" second="Lyra could not check why, or what could go wrong" /> : null}
+        <OpeningRow name="Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>
+          {verdict?.confidence != null && <p>Confidence {Math.round(verdict.confidence * 100)}%</p>}
+          {read.map((line, i) => <p key={i}>{line}</p>)}
+          <p>The server checks the order again before a practice fill.</p>
+        </OpeningRow>
+      </ListCard>
+      {evidence?.count ? <ScoreLabel /> : null}
+      <ListCard title="If it goes wrong" titleLook="label">
+        {ifWrong ? (
+          <>
+            <KeyValueRow label="Stop" value={sharePrice(ifWrong.stopPrice, ifWrong.currency)} second="Nothing is sold there, and no alert is sent" />
+            <KeyValueRow label="Lost at the stop" value={sharePrice(ifWrong.loss, ifWrong.currency)} second={`${intent?.quantity} × ${sharePrice(ifWrong.perShare, ifWrong.currency)}, before costs`} />
+          </>
+        ) : <KeyValueRow label="Stop" value="Not set" second="Nothing here limits the loss" />}
+        {accountShare ? (
+          <PlainRow
+            tall
+            name={`${intent?.symbol ?? symbol} in your account`}
+            value={`${percentWords(accountShare.percent)} · limit ${accountShare.limit}%`}
+            progress={accountShare.percent / accountShare.limit}
+            progressTone="accent"
+          />
+        ) : null}
+        <li className="flex flex-wrap gap-2 py-3">
+          <Tag kind="good">Order built by code</Tag>
+          <Tag kind="good">Risk check passed</Tag>
+        </li>
+      </ListCard>
+      {report?.warnings?.map((check) => <Notice key={check.id} kind="caution" headline={`${check.label} ${check.detail ?? ''}`.trim()} />)}
+      {unsaved && <p className="text-sub text-ink-2">This fill will not be saved: you are not signed in.</p>}
+    </section>
+  );
+}
