@@ -1,7 +1,8 @@
 import { ChartOutline } from '@/components/ScreenKitCharts';
-import { readDailyCloses } from '@/lib/market/daily-closes';
 import { HowItIsDoingCard } from './HowItIsDoingCard';
-import { doingViews, indexFor } from './how-it-is-doing';
+import { pinsOn } from './numbered-dots';
+import { dotsFor, readDoing } from './read-doing';
+import { readNewRows } from './read-new';
 
 const CARD = 'terminal-panel grid gap-[8px] rounded-panel p-[16px]';
 const TITLE = <h2 className="text-body font-[650] text-ink">How it is doing</h2>;
@@ -19,17 +20,12 @@ export function HowItIsDoingLoading() {
 
 /**
  * One stock's past year against its market's index, read from the public daily closes when the page is opened.
- * Nothing is stored. The five-year read is asked for because a one-year read starts a day after the day a year is
- * measured from. A stock with under a month of closes has nothing to draw, so the card is left out; a read that
+ * Nothing is stored. The numbered dots are the rows under What is new that have a day on the line. A stock with under a month of closes has nothing to draw, so the card is left out; a read that
  * did not come back says so, because that is missing and not empty.
  */
 export async function HowItIsDoing({ symbol }: { symbol: string }) {
-  const index = indexFor(symbol);
-  const [own, market] = await Promise.all([
-    readDailyCloses(symbol, '5y').catch(() => null),
-    index ? readDailyCloses(index.symbol, '5y').catch(() => null) : null,
-  ]);
-  if (!own) {
+  const [doing, items] = await Promise.all([readDoing(symbol), readNewRows(symbol).catch(() => [])]);
+  if (!doing) {
     return (
       <section aria-label="How it is doing" data-testid="ticker-doing-unread" className={CARD}>
         {TITLE}
@@ -37,7 +33,8 @@ export async function HowItIsDoing({ symbol }: { symbol: string }) {
       </section>
     );
   }
-  const views = doingViews(symbol, own, index?.name ?? '', market);
+  const { views, indexName, own } = doing;
   if (views.length === 0) return null;
-  return <HowItIsDoingCard symbol={symbol} indexName={index?.name ?? ''} views={views} />;
+  const { dots } = dotsFor(symbol, doing, items);
+  return <HowItIsDoingCard symbol={symbol} indexName={indexName} views={views} pins={views.map((view) => pinsOn(view, dots, own.dates))} />;
 }

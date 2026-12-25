@@ -38,7 +38,7 @@ describe('a paper fill made by nobody, on a site with accounts', () => {
 
     const account = (await getPaperAccountSummaryAuthAware())!;
     expect(account.signedOut).toBe(true);
-    expect(account).toMatchObject({ fillCount: 0, openPositions: 0, positions: [], dataSource: 'demo' });
+    expect(account).toMatchObject({ fillCount: 0, openPositions: 0, positions: [], dataSource: 'demo', currency: 'USD' });
     expect(account.equity).toBe(account.startingEquity);
   });
 

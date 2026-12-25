@@ -201,6 +201,14 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   );
 }
 
+/**
+ * The share's code and each word of the company's name stay whole. Where the move does not fit beside them its day goes
+ * to a second line, and on the narrowest phones it always does, so the name has the room.
+ */
+const NAME_WHOLE = '[&_.flex-1]:min-w-min [&_.text-right]:min-w-min [&_.text-right]:shrink max-[374px]:[&_.text-right]:w-min';
+/** Breaks only before the day: "+0.4%" then "on Wednesday". "+0.4% today" stays together. */
+const breakBeforeDay = (move: string) => move.replace(/ (?!on |last )/g, '\u00a0');
+
 /** The words on the left never squeeze a figure or a day onto two lines. */
 const WHOLE_FIGURES = '[&_[data-key-value]>b]:shrink-0 [&_[data-key-value]>b]:whitespace-nowrap';
 
@@ -259,6 +267,11 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   const enough = size?.shares === 0 ? offer.sizes.find((other) => other.shares > 0 && other.amount !== null) : undefined;
   const count = shares ? shares.count : size?.shares ?? 0;
   const able = Boolean(size) && count !== null && size?.shares !== 0 && (!size?.refused || pricing);
+
+  // Under the amounts, so nothing above it moves. The old figure is not shown while a new count is worked out.
+  const ofAccount = size && count !== null && size.accountShare != null
+    ? <p data-account-share className="mt-2 text-xs text-ink-3">{offer.symbol} would be {pricing ? '...' : percentWords(size.accountShare)} of your practice account.</p>
+    : null;
 
   const body = () => {
     if (!size) {
@@ -332,8 +345,8 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
 
   return (
     <PinnedFoot clear={{ part: troubleRef, when: trouble }} foot={<>{foot()}<Small>No real money and no real order.</Small></>}>
-      <ul className="-mt-2">
-        <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={offer.move.text} subTone={offer.move.tone} />
+      <ul className={`-mt-2 ${NAME_WHOLE}`}>
+        <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={breakBeforeDay(offer.move.text)} subTone={offer.move.tone} />
       </ul>
       <ReasonTags reasons={offer.reasons} />
       <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
@@ -351,6 +364,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
             onChange={shares.onType}
             error={shares.count === null ? `Enter a whole number from 1 to ${PAPER_BOT_MAX_SHARES.toLocaleString('en-AU')}.` : undefined}
           />
+          {ofAccount}
         </div>
       ) : size ? (
         <div>
@@ -361,12 +375,16 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
             onChange={(amount) => onPick(Number(amount))}
             options={offer.sizes.map(({ amount }) => ({ value: String(amount), label: whole(amount ?? 0) }))}
           />
+          {ofAccount}
         </div>
       ) : null}
       {body()}
     </PinnedFoot>
   );
 }
+
+/** "19%". A small part is never called 0%. */
+const percentWords = (percent: number) => (percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`);
 
 /** One share costs more than the amount: said plainly. The smallest amount that does buy one is the button below. */
 function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {

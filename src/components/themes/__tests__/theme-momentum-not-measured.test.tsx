@@ -23,6 +23,8 @@ const slug = 'power-grid';
 const symbol = scoreThemeCompanies(slug, {})[0]!.symbol;
 
 function momentumOf(scores: Record<string, number>, scanFailed = false) {
+  // A fresh visit: what was open is kept with the page's place in the history.
+  window.history.replaceState(null, '');
   const companies = scoreThemeCompanies(slug, scores).filter((company) => company.symbol === symbol);
   render(<ThemeDossier theme={getTheme(slug)!} nodes={getNodesForTheme(slug)} companies={companies} events={getCapitalEvents(slug)} investors={[]} scanFailed={scanFailed} />);
   fireEvent.click(screen.getAllByRole('button', { expanded: false }).find((button) => button.textContent?.includes(symbol))!);

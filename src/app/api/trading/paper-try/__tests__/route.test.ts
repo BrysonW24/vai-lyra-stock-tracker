@@ -104,7 +104,7 @@ const ask = async (body: unknown) => {
   const answer = (await response.json()) as Record<string, unknown> & { ok: boolean; blocking?: Array<{ id: string }>; order: { id: string; symbol: string; quantity: number; price: number }; token: string };
   return { ...answer, status: response.status };
 };
-type Size = { amount: number | null; shares: number; cost: number; costOwn: number; currencyCost: number | null; cashLeft: number; token: string | null; mostShares: boolean; refused?: { headline: string; line: string } };
+type Size = { amount: number | null; shares: number; cost: number; costOwn: number; currencyCost: number | null; cashLeft: number; token: string | null; accountShare: number | null; mostShares: boolean; refused?: { headline: string; line: string } };
 type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
 const offer = async (over: object = {}) => (await ask({ action: 'offer', symbol: NAME, ...over })) as unknown as Offer;
 /** The first tap for a set number of shares, as a plan makes it: the one order it allows. */
@@ -201,9 +201,16 @@ describe('what it can never do', () => {
     expect(db.saves).toEqual([]);
   });
 
-  it('lets a position through that is large for the practice account', async () => {
+  it('lets a position through that is large for the practice account, and says how much of it that is', async () => {
     db.cash = cheapest.close * 4;
-    expect(await check()).toMatchObject({ ok: true });
+    const answer = await check();
+    expect(answer).toMatchObject({ ok: true });
+    expect(answer.sizes[0].accountShare).toBeCloseTo(50, 0);
+  });
+
+  it('gives no share of the account for an order it refuses', async () => {
+    db.cash = 100;
+    expect((await check()).sizes[0].accountShare).toBeNull();
   });
 
   it.each([

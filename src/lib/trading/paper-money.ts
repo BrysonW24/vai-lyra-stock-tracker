@@ -69,6 +69,8 @@ export interface PracticeRoom {
   accountCurrency: string | null;
   /** The account's currency for one unit of the share's own. */
   perUnit: number;
+  /** False when `equity` is not the whole account: a holding or sale with no rate, one with no price, or no named currency. */
+  valueKnown: boolean;
 }
 
 /** Null when Lyra has no rate for the share, so its cost cannot be set against the account's cash. */
@@ -77,8 +79,13 @@ export async function practiceRoom(summary: PaperAccountSummary, symbol: string)
   const perUnit = summary.currency ? (await paperRates([symbol], summary.currency)).perUnit(symbol) : 1;
   if (perUnit === null) return null;
   const holding = summary.positions.find((position) => position.symbol === symbol && !position.notCounted);
-  return { cash: summary.equity - summary.marketValue, equity: summary.equity, held: holding?.marketValue ?? 0, currency: summary.currency ?? 'USD', accountCurrency: summary.currency ?? null, perUnit };
+  const valueKnown = Boolean(summary.currency) && !summary.notCounted?.length && !summary.positions.some((position) => position.priceMissing);
+  return { cash: summary.equity - summary.marketValue, equity: summary.equity, held: holding?.marketValue ?? 0, currency: summary.currency ?? 'USD', accountCurrency: summary.currency ?? null, perUnit, valueKnown };
 }
+
+/** How much of the account this share would be after a buy, in percent, counting what is held. Null when the account's value is not known. */
+export const shareOfAccount = (room: PracticeRoom, notional: number): number | null =>
+  room.valueKnown && room.equity > 0 ? ((room.held + notional * room.perUnit) / room.equity) * 100 : null;
 
 interface Costed {
   notional: number;
