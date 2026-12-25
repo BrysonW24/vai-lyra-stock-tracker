@@ -24,6 +24,7 @@ import { howItWorks } from '@/lib/how-it-works-links';
 import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceStamp } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
+import { FallCards, NameFallPage, fallKey, fallSymbol, type NameNow } from '@/components/portfolio/FallCards';
 import { BookFigures } from '@/components/portfolio/BookFigures';
 import { dayFigure } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
@@ -532,6 +533,19 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   );
 
   const opened = phone && !adding && openedKey ? holdings.find((holding) => keyOf(holding) === openedKey) : undefined;
+  // One name's fall opens over the page at any width, as a history entry of its own beside the holdings' keys.
+  const fallOf = adding ? null : fallSymbol(openedKey);
+  const fallHeld = fallOf ? holdings.find((holding) => holding.symbol === fallOf) : undefined;
+  /** A name's price and today's move, as its row on this page says them. */
+  function nowOf(symbol: string): NameNow {
+    const holding = holdings.find((row) => row.symbol === symbol);
+    const move = holding ? sessionMove(holding) : null;
+    return {
+      company: companies.get(symbol),
+      price: holding && !holding.retired && isPriced(holding) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : null,
+      move: holding && move !== null ? { text: `${formatSignedPercent(move)} ${moveDayWords([moveSource(holding)])}`, tone: mood(move) } : null,
+    };
+  }
   /** What the opened page says about one holding, worked out here from the same figures as its row. */
   function openedPage(holding: PortfolioHolding) {
     const { symbol } = holding;
@@ -602,7 +616,20 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:max-w-none xl:pb-6">
+    <>
+    {fallHeld && (
+      <NameFallPage
+        key={fallHeld.symbol}
+        symbol={fallHeld.symbol}
+        now={nowOf(fallHeld.symbol)}
+        currency={currencyOf(fallHeld)}
+        account={data.mode === 'supabase'}
+        reason={planRead.state === 'ready' ? planRead.plans.get(fallHeld.symbol)?.reason : undefined}
+        onBack={closeHolding}
+      />
+    )}
+    {/* Kept in place under an opened fall, so Back finds the list as it was left. */}
+    <div hidden={Boolean(fallHeld)} className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:max-w-none xl:pb-6">
     {pending && (
       <div
         role="status"
@@ -648,7 +675,17 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book gets its own later. */}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && (
-        <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
+        <>
+          <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
+          <FallCards
+            holdings={holdings}
+            account={data.mode === 'supabase'}
+            // A book in one currency is given in it, as its worth is.
+            currency={worth.length === 1 ? worth[0]!.currency : (data.baseCurrency ?? deviceCurrency) === 'USD' ? 'USD' : 'AUD'}
+            nowOf={nowOf}
+            onOpen={(symbol) => openHolding(fallKey(symbol))}
+          />
+        </>
       )}
       {bookRead && !empty && !adding && !opened && (
       <div className="space-y-2">
@@ -1033,5 +1070,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </div>
       {alerts.sheet}
     </div>
+    </>
   );
 }

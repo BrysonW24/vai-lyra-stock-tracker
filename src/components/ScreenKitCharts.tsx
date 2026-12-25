@@ -88,7 +88,7 @@ function scaleFor(low: number, high: number): { marks: number[]; top: number; bo
  * "Apr 2026" after it met, or all but met in a wider font, so there a year goes under its month, in the room the chart
  * already keeps below it.
  */
-function FootDays({ days }: { days: string[] }) {
+export function FootDays({ days }: { days: string[] }) {
   return days.map((day, position) => {
     const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
     const lean = at === 0 ? '' : at === 100 ? '-translate-x-full text-right' : '-translate-x-1/2 text-center';

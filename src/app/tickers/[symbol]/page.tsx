@@ -12,6 +12,7 @@ import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
 import { WatchTags } from '@/components/tickers/WhyOneToWatch';
 import { scanReasons } from '@/components/tickers/scan-reasons';
+import { NameFallCard } from '@/components/portfolio/FallCards';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
@@ -21,6 +22,7 @@ import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
+import { currencyOf } from '@/lib/portfolio-totals';
 
 interface TickerPageProps {
   params: Promise<{
@@ -100,6 +102,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             position ? (
               <div className="grid gap-[12px]">
                 <YourPositionCard symbol={signal.symbol} position={position} />
+                <NameFallCard symbol={signal.symbol} currency={currencyOf(held[0]!)} account />
                 {bookSentence}
               </div>
             ) : (
